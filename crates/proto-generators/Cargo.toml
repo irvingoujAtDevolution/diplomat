@@ -1,0 +1,9 @@
+[package]
+name = "ironvnc-proto-generators"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ironvnc-proto = { path = "../proto" }
+proptest = "1.0.0"

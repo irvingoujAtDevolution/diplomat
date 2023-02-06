@@ -1,0 +1,22 @@
+[package]
+name = "ironvnc"
+version = "0.1.0"
+edition = "2021"
+readme = "README.md"
+license = "MIT/Apache-2.0"
+homepage = "https://github.com/Devolutions/IronVNC"
+repository = "https://github.com/Devolutions/IronVNC"
+authors = ["Devolutions Inc. <infos@devolutions.net>"]
+
+[workspace]
+members = [
+  "crates/*",
+  "xtask",
+]
+
+[dependencies]
+ironvnc-proto = { path = "crates/proto" }
+ironvnc-session = { path = "crates/session" }
+ironvnc-graphics = { path = "crates/graphics" }
+ironvnc-input = { path = "crates/input" }
+
