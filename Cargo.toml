@@ -20,3 +20,10 @@ ironvnc-session = { path = "crates/session" }
 ironvnc-graphics = { path = "crates/graphics" }
 ironvnc-input = { path = "crates/input" }
 
+[profile.release-lto]
+inherits = "release"
+lto = true
+
+[profile.release-wasm]
+inherits = "release"
+opt-level = "s"
