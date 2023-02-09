@@ -20,7 +20,12 @@ jobs:
             ~/.cargo/registry/
             ~/.cargo/git/
             ./target/
-          key: ${{ runner.os }}-${{ runner.name }}-${{ github.job }}-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
-      - name: Test [${{ matrix.os }}]
+      - name: Configure Git Identity
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Deploy GitHub pages
         run: cargo xtask deploy gh-pages

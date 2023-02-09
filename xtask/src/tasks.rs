@@ -94,10 +94,10 @@ pub fn deploy_github_pages(sh: &Shell) -> anyhow::Result<()> {
     let initial_branch = cmd!(sh, "git rev-parse --abbrev-ref HEAD").read()?;
 
     println!("Switch branch");
-    cmd!(sh, "git branch -D gh-pages").run()?;
+    let _ = cmd!(sh, "git branch -D gh-pages").run();
     cmd!(sh, "git checkout --orphan gh-pages").run()?;
 
-    let inner = || -> anyhow::Result<()> {
+    let result = || -> anyhow::Result<()> {
         println!("Deploy GitHub pages");
 
         cmd!(sh, "git rm --cached -r .").run()?;
@@ -106,14 +106,14 @@ pub fn deploy_github_pages(sh: &Shell) -> anyhow::Result<()> {
         cmd!(sh, "git add README.md").run()?;
         cmd!(sh, "git add docs/").run()?;
         cmd!(sh, "git add .gitignore").run()?;
-        cmd!(sh, "git clean -df").run()?;
         cmd!(sh, "git commit -m 'docs: generate GitHub pages'").run()?;
-        cmd!(sh, "git push --force").run()?;
+        cmd!(sh, "git push --force --set-upstream origin gh-pages").run()?;
 
         Ok(())
-    };
+    }();
 
-    let result = inner();
+    println!("Clean working tree");
+    cmd!(sh, "git clean -df").run()?;
 
     println!("Switch back to initial branch");
     cmd!(sh, "git checkout {initial_branch}").run()?;
