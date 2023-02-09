@@ -1,0 +1,61 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.6.2"
+
+# 7.6.2.  SetColorMapEntries
+#
+# When the pixel format uses a "color map", this message tells the
+# client that the specified pixel values should be mapped to the given
+# RGB values.  Note that this message may only update part of the color
+# map.  This message should not be sent by the server until after the
+# client has sent at least one FramebufferUpdateRequest, and only when
+# the agreed pixel format uses a color map.
+# 
+# Color map values are always 16 bits, with the range of values running
+# from 0 to 65535, regardless of the display hardware in use.  The
+# color map value for white, for example, is 65535,65535,65535.
+# 
+# The message starts with a header describing the range of colormap
+# entries to be updated.
+# 
+#          +--------------+--------------+------------------+
+#          | No. of bytes | Type [Value] | Description      |
+#          +--------------+--------------+------------------+
+#          | 1            | U8 [1]       | message-type     |
+#          | 1            |              | padding          |
+#          | 2            | U16          | first-color      |
+#          | 2            | U16          | number-of-colors |
+#          +--------------+--------------+------------------+
+# 
+# This header is followed by number-of-colors RGB values, each of which
+# is in this format:
+# 
+#             +--------------+--------------+-------------+
+#             | No. of bytes | Type [Value] | Description |
+#             +--------------+--------------+-------------+
+#             | 2            | U16          | red         |
+#             | 2            | U16          | green       |
+#             | 2            | U16          | blue        |
+#             +--------------+--------------+-------------+
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+When the pixel format uses a "color map", this message tells the
+client that the specified pixel values should be mapped to the given
+RGB values.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+Note that this message may only update part of the color
+map.
+'''
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+This message should not be sent by the server until after the
+client has sent at least one FramebufferUpdateRequest, and only when
+the agreed pixel format uses a color map.
+'''
+

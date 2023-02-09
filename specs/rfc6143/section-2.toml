@@ -1,0 +1,39 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-2"
+
+# 2.  Initial Connection
+#
+# An RFB server is typically a long-lived process that maintains the
+# state of a framebuffer.  RFB clients typically connect, communicate
+# with the server for a period of time to use and manipulate the
+# framebuffer, then disconnect.  A subsequent RFB session will then
+# pick up where a prior session left off, with the state of the
+# framebuffer intact.
+# 
+# An RFB client contacts the server on TCP port 5900.  On systems with
+# multiple RFB servers, server N typically listens on port 5900+N,
+# analogous to the way that X Window servers listen on port 6000+N.
+# 
+# Some browser-based clients use a Java application to run the RFB
+# protocol.  RFB servers sometimes provide a simple HTTP server on port
+# 5800 that provides the requisite Java applet.
+# 
+# In some cases, the initial roles of the client and server are
+# reversed, with the RFB client listening on port 5500, and the RFB
+# server contacting the RFB client.  Once the connection is
+# established, the two sides take their normal roles, with the RFB
+# server sending the first handshake message.
+# 
+# Note that the only port number assigned by IANA for RFB is port 5900,
+# so RFB clients and servers should avoid using other port numbers
+# unless they are communicating with servers or clients known to use
+# the non-standard ports.
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+Note that the only port number assigned by IANA for RFB is port 5900,
+so RFB clients and servers should avoid using other port numbers
+unless they are communicating with servers or clients known to use
+the non-standard ports.
+'''
+

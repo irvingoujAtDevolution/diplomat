@@ -3,8 +3,10 @@ use xshell::{cmd, Shell};
 
 use crate::section::Section;
 
-const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
 const CARGO: &str = env!("CARGO");
+const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
+const DUVET_VERSION: &str = "0.2.0";
+const CARGO_INSTALL_ROOT: &str = "./target/";
 
 pub fn check_formatting(sh: &Shell) -> Result<()> {
     let _s = Section::new("FORMATTING");
@@ -61,6 +63,26 @@ pub fn check_wasm(sh: &Shell) -> Result<()> {
 
     println!("All good!");
 
+    Ok(())
+}
+
+pub fn duvet_install(sh: &Shell) -> Result<()> {
+    let _s = Section::new("DUVET-INSTALL");
+    cmd!(
+        sh,
+        "{CARGO} install duvet --root {CARGO_INSTALL_ROOT} --version ={DUVET_VERSION}"
+    )
+    .run()?;
+    Ok(())
+}
+
+pub fn duvet_report(sh: &Shell) -> Result<()> {
+    let _s = Section::new("DUVET-REPORT");
+    cmd!(
+        sh,
+        "{CARGO_INSTALL_ROOT}/bin/duvet report --spec-pattern 'specs/**/*.toml' --source-pattern 'crates/**/*.rs' --workspace --no-cargo --blob-link 'https://github.com/Devolutions/IronVNC/blob/master' --issue-link 'https://github.com/Devolutions/IronVNC/issues' --html compliance-report.html"
+    )
+    .run()?;
     Ok(())
 }
 

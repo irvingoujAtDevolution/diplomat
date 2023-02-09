@@ -15,6 +15,8 @@ TASKS:
   ci tests        Runs tests
   ci lints        Checks lints
   ci wasm         Ensures wasm module is compatible for the web
+  duvet install   Install appropriate duvet binary in ./target/bin folder
+  duvet report    Generate specification compliance report
   clean           Clean workspace
 ";
 
@@ -29,6 +31,8 @@ pub enum Action {
     CiTests,
     CiLints,
     CiWasm,
+    DuvetInstall,
+    DuvetReport,
     Clean,
 }
 
@@ -46,6 +50,11 @@ pub fn parse_args() -> Result<Action> {
                 Some("wasm") => Action::CiWasm,
                 None => Action::Ci,
                 Some(_) => anyhow::bail!("Unknown CI action"),
+            },
+            Some("duvet") => match args.subcommand().context("Invalid duvet action")?.as_deref() {
+                Some("install") => Action::DuvetInstall,
+                Some("report") => Action::DuvetReport,
+                None | Some(_) => anyhow::bail!("Unknown install action"),
             },
             Some("clean") => Action::Clean,
             None | Some(_) => Action::ShowHelp,

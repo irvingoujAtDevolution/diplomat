@@ -1,0 +1,33 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.3.1"
+
+# 7.3.1.  ClientInit
+#
+#             +--------------+--------------+-------------+
+#             | No. of bytes | Type [Value] | Description |
+#             +--------------+--------------+-------------+
+#             | 1            | U8           | shared-flag |
+#             +--------------+--------------+-------------+
+# 
+# Shared-flag is non-zero (true) if the server should try to share the
+# desktop by leaving other clients connected, and zero (false) if it
+# should give exclusive access to this client by disconnecting all
+# other clients.
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+Shared-flag is non-zero (true) if the server should try to share the
+desktop by leaving other clients connected, and zero (false) if it
+should give exclusive access to this client by disconnecting all
+other clients.
+'''
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+Shared-flag is non-zero (true) if the server should try to share the
+desktop by leaving other clients connected, and zero (false) if it
+should give exclusive access to this client by disconnecting all
+other clients.
+'''
+

@@ -1,0 +1,85 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.4"
+
+# 7.4.  Pixel Format Data Structure
+#
+# Several server-to-client messages include a PIXEL_FORMAT, a 16-byte
+# structure that describes the way a pixel is transmitted.
+# 
+#           +--------------+--------------+-----------------+
+#           | No. of bytes | Type [Value] | Description     |
+#           +--------------+--------------+-----------------+
+#           | 1            | U8           | bits-per-pixel  |
+#           | 1            | U8           | depth           |
+#           | 1            | U8           | big-endian-flag |
+#           | 1            | U8           | true-color-flag |
+#           | 2            | U16          | red-max         |
+#           | 2            | U16          | green-max       |
+#           | 2            | U16          | blue-max        |
+#           | 1            | U8           | red-shift       |
+#           | 1            | U8           | green-shift     |
+#           | 1            | U8           | blue-shift      |
+#           | 3            |              | padding         |
+#           +--------------+--------------+-----------------+
+# 
+# Bits-per-pixel is the number of bits used for each pixel value on the
+# wire.  This must be greater than or equal to the depth, which is the
+# number of useful bits in the pixel value.  Currently bits-per-pixel
+# must be 8, 16, or 32.  Big-endian-flag is non-zero (true) if multi-
+# byte pixels are interpreted as big endian.  Although the depth should
+# be consistent with the bits-per-pixel and the various -max values,
+# clients do not use it when interpreting pixel data.
+# 
+# If true-color-flag is non-zero (true), then the last six items
+# specify how to extract the red, green, and blue intensities from the
+# pixel value.  Red-max is the maximum red value and must be 2^N - 1,
+# where N is the number of bits used for red.  Note the -max values are
+# always in big endian order.  Red-shift is the number of shifts needed
+# 
+# to get the red value in a pixel to the least significant bit.  Green-
+# max, green-shift, blue-max, and blue-shift are similar for green and
+# blue.  For example, to find the red value (between 0 and red-max)
+# from a given pixel, do the following:
+# 
+# o  Swap the pixel value according to big-endian-flag, e.g., if big-
+#    endian-flag is zero (false) and host byte order is big endian,
+#    then swap.
+# 
+# o  Shift right by red-shift.
+# 
+# o  AND with red-max (in host byte order).
+# 
+# If true-color-flag is zero (false), then the server uses pixel values
+# that are not directly composed from the red, green, and blue
+# intensities, but serve as indices into a color map.  Entries in the
+# color map are set by the server using the SetColorMapEntries message
+# (See Section 7.6.2).
+
+[[spec]]
+level = "MUST"
+quote = '''
+This must be greater than or equal to the depth, which is the
+number of useful bits in the pixel value.
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+Currently bits-per-pixel
+must be 8, 16, or 32.
+'''
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+Although the depth should
+be consistent with the bits-per-pixel and the various -max values,
+clients do not use it when interpreting pixel data.
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+Red-max is the maximum red value and must be 2^N - 1,
+where N is the number of bits used for red.
+'''
+

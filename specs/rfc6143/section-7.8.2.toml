@@ -1,0 +1,36 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.8.2"
+
+# 7.8.2.  DesktopSize Pseudo-Encoding
+#
+# A client that requests the DesktopSize pseudo-encoding is declaring
+# that it is capable of coping with a change in the framebuffer width
+# and height.  The server changes the desktop size by sending a
+# rectangle with the DesktopSize pseudo-encoding as the last rectangle
+# in an update.  The rectangle's x-position and y-position are ignored,
+# and width and height indicate the new width and height of the
+# framebuffer.
+# 
+# There is no further data associated with the rectangle.  After
+# changing the desktop size, the server must assume that the client no
+# longer has the previous framebuffer contents.  This will usually
+# result in a complete update of the framebuffer at the next update.
+# However, for maximum interoperability with existing servers the
+# client should preserve the top-left portion of the framebuffer
+# between the old and new sizes.
+
+[[spec]]
+level = "MUST"
+quote = '''
+After
+changing the desktop size, the server must assume that the client no
+longer has the previous framebuffer contents.
+'''
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+However, for maximum interoperability with existing servers the
+client should preserve the top-left portion of the framebuffer
+between the old and new sizes.
+'''
+

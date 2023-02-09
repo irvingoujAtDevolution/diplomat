@@ -1,0 +1,50 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.6.1"
+
+# 7.6.1.  FramebufferUpdate
+#
+# A framebuffer update consists of a sequence of rectangles of pixel
+# data that the client should put into its framebuffer.  It is sent in
+# response to a FramebufferUpdateRequest from the client.  Note that
+# there may be an indefinite period between the
+# FramebufferUpdateRequest and the FramebufferUpdate.
+# 
+#        +--------------+--------------+----------------------+
+#        | No. of bytes | Type [Value] | Description          |
+#        +--------------+--------------+----------------------+
+#        | 1            | U8 [0]       | message-type         |
+#        | 1            |              | padding              |
+#        | 2            | U16          | number-of-rectangles |
+#        +--------------+--------------+----------------------+
+# 
+# This header is followed by number-of-rectangles rectangles of pixel
+# data.  Each rectangle starts with a rectangle header:
+# 
+#            +--------------+--------------+---------------+
+#            | No. of bytes | Type [Value] | Description   |
+#            +--------------+--------------+---------------+
+#            | 2            | U16          | x-position    |
+#            | 2            | U16          | y-position    |
+#            | 2            | U16          | width         |
+#            | 2            | U16          | height        |
+#            | 4            | S32          | encoding-type |
+#            +--------------+--------------+---------------+
+# 
+# The rectangle header is followed by the pixel data in the specified
+# encoding.  See Section 7.7 for the format of the data for each
+# encoding and Section 7.8 for the meaning of pseudo-encodings.
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+A framebuffer update consists of a sequence of rectangles of pixel
+data that the client should put into its framebuffer.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+Note that
+there may be an indefinite period between the
+FramebufferUpdateRequest and the FramebufferUpdate.
+'''
+

@@ -1,0 +1,36 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#appendix-A.1"
+
+# A.1.  Differences in the Version 3.3 Protocol
+#
+# The ProtocolVersion message is:
+# 
+#     RFB 003.003\n (hex 52 46 42 20 30 30 33 2e 30 30 33 0a)
+# 
+# In the security handshake (Section 7.1.2), rather than a two-way
+# negotiation, the server decides the security type and sends a single
+# word:
+# 
+#            +--------------+--------------+---------------+
+#            | No. of bytes | Type [Value] | Description   |
+#            +--------------+--------------+---------------+
+#            | 4            | U32          | security-type |
+#            +--------------+--------------+---------------+
+# 
+# The security-type may only take the value 0, 1, or 2.  A value of 0
+# means that the connection has failed and is followed by a string
+# giving the reason, as described in Section 7.1.2.
+# 
+# If the security-type is 1, for no authentication, the server does not
+# send the SecurityResult message but proceeds directly to the
+# initialization messages (Section 7.3).
+# 
+# In VNC Authentication (Section 7.2.2), if the authentication fails,
+# the server sends the SecurityResult message, but does not send an
+# error message before closing the connection.
+
+[[spec]]
+level = "MAY"
+quote = '''
+The security-type may only take the value 0, 1, or 2.
+'''
+

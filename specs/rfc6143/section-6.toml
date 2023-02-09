@@ -1,0 +1,75 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-6"
+
+# 6.  Protocol Versions and Extensions
+#
+# The RFB protocol has evolved through three published versions: 3.3,
+# 3.7, and 3.8.  This document primarily documents the final version
+# 3.8; differences from the earlier versions, which are minor, are
+# described in Appendix A.  Under no circumstances should an
+# implementation use a protocol version number other than one defined
+# in this document.  Over the years, different implementations of RFB
+# have attempted to use different version numbers to add undocumented
+# extensions, with the result being that to interoperate, any unknown
+# 3.x version must be treated as 3.3, so it is not possible to add a
+# 3.9 or higher version in a backward-compatible fashion.  Future
+# evolution of RFB will use 4.x version numbers.
+# 
+# It is not necessary to change the protocol version number to extend
+# the protocol.  The protocol can be extended within an existing
+# version by:
+# 
+# New encodings
+#    A new encoding type can be added to the protocol relatively easily
+#    while maintaining compatibility with existing clients and servers.
+#    Existing servers will simply ignore requests for a new encoding
+#    that they don't support.  Existing clients will never request the
+#    new encoding so will never see rectangles encoded that way.
+# 
+# Pseudo-encodings
+#    In addition to genuine encodings, a client can request a "pseudo-
+#    encoding" to declare to the server that it supports a certain
+#    extension to the protocol.  A server that does not support the
+#    extension will simply ignore the pseudo-encoding.  Note that this
+#    means the client must assume that the server does not support the
+#    extension until it gets some extension-specific confirmation from
+#    the server.  See Section 7.8 for a description of current pseudo-
+#    encodings.
+# 
+# New security types
+#    Adding a new security type gives full flexibility in modifying the
+#    behavior of the protocol without sacrificing compatibility with
+#    existing clients and servers.  A client and server that agree on a
+#    new security type can effectively talk whatever protocol they like
+#    after that -- it doesn't necessarily have to be anything like the
+#    RFB protocol.
+# 
+# See Section 8 for information on obtaining an ID for a new encoding
+# or security type.
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+Under no circumstances should an
+implementation use a protocol version number other than one defined
+in this document.
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+Over the years, different implementations of RFB
+have attempted to use different version numbers to add undocumented
+extensions, with the result being that to interoperate, any unknown
+3.x version must be treated as 3.3, so it is not possible to add a
+3.9 or higher version in a backward-compatible fashion.
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+Note that this
+means the client must assume that the server does not support the
+extension until it gets some extension-specific confirmation from
+the server.
+'''
+

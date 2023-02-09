@@ -1,0 +1,27 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.7.1"
+
+# 7.7.1.  Raw Encoding
+#
+# The simplest encoding type is raw pixel data.  In this case, the data
+# consists of width*height pixel values (where width and height are the
+# width and height of the rectangle).  The values simply represent each
+# pixel in left-to-right scan line order.  All RFB clients must be able
+# to handle pixel data in this raw encoding, and RFB servers should
+# only produce raw encoding unless the client specifically asks for
+# some other encoding type.
+# 
+#      +----------------------------+--------------+-------------+
+#      | No. of bytes               | Type [Value] | Description |
+#      +----------------------------+--------------+-------------+
+#      | width*height*bytesPerPixel | PIXEL array  | pixels      |
+#      +----------------------------+--------------+-------------+
+
+[[spec]]
+level = "MUST"
+quote = '''
+All RFB clients must be able
+to handle pixel data in this raw encoding, and RFB servers should
+only produce raw encoding unless the client specifically asks for
+some other encoding type.
+'''
+

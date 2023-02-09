@@ -1,0 +1,30 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.6"
+
+# 7.6.  Server-to-Client Messages
+#
+# The server-to-client message types defined in this document are:
+# 
+#                    +--------+--------------------+
+#                    | Number | Name               |
+#                    +--------+--------------------+
+#                    | 0      | FramebufferUpdate  |
+#                    | 1      | SetColorMapEntries |
+#                    | 2      | Bell               |
+#                    | 3      | ServerCutText      |
+#                    +--------+--------------------+
+# 
+# Other private message types exist but are not publicly documented.
+# Before sending a message other than those described in this document
+# a server must have determined that the client supports the relevant
+# extension by receiving some extension-specific confirmation from the
+# client -- usually a request for a given pseudo-encoding.
+
+[[spec]]
+level = "MUST"
+quote = '''
+Before sending a message other than those described in this document
+a server must have determined that the client supports the relevant
+extension by receiving some extension-specific confirmation from the
+client -- usually a request for a given pseudo-encoding.
+'''
+

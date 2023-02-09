@@ -1,0 +1,63 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.7.6"
+
+# 7.7.6.  ZRLE
+#
+# ZRLE stands for Zlib (see [RFC1950] and [RFC1951]) Run-Length
+# Encoding, and combines an encoding similar to TRLE with zlib
+# compression.  On the wire, the rectangle begins with a 4-byte length
+# field, and is followed by that many bytes of zlib-compressed data.  A
+# single zlib "stream" object is used for a given RFB protocol
+# connection, so that ZRLE rectangles must be encoded and decoded
+# strictly in order.
+# 
+#             +--------------+--------------+-------------+
+#             | No. of bytes | Type [Value] | Description |
+#             +--------------+--------------+-------------+
+#             | 4            | U32          | length      |
+#             | length       | U8 array     | zlibData    |
+#             +--------------+--------------+-------------+
+# 
+# The zlibData when uncompressed represents tiles in left-to-right,
+# top-to-bottom order, similar to TRLE, but with a tile size of 64x64
+# pixels.  If the width of the rectangle is not an exact multiple of
+# 64, then the width of the last tile in each row is smaller, and if
+# the height of the rectangle is not an exact multiple of 64, then the
+# height of each tile in the final row is smaller.
+# 
+# The tiles are encoded in exactly the same way as TRLE, except that
+# subencoding may not take the values 127 or 129, i.e., palettes cannot
+# be reused between tiles.
+# 
+# The server flushes the zlib stream to a byte boundary at the end of
+# each ZRLE-encoded rectangle.  It need not flush the stream between
+# tiles within a rectangle.  Since the zlibData for a single rectangle
+# can potentially be quite large, clients can incrementally decode and
+# interpret the zlibData but must not assume that encoded tile data is
+# byte aligned.
+
+[[spec]]
+level = "MUST"
+quote = '''
+A
+single zlib "stream" object is used for a given RFB protocol
+connection, so that ZRLE rectangles must be encoded and decoded
+strictly in order.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+The tiles are encoded in exactly the same way as TRLE, except that
+subencoding may not take the values 127 or 129, i.e., palettes cannot
+be reused between tiles.
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+Since the zlibData for a single rectangle
+can potentially be quite large, clients can incrementally decode and
+interpret the zlibData but must not assume that encoded tile data is
+byte aligned.
+'''
+

@@ -1,0 +1,60 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1"
+
+# 7.1.1.  ProtocolVersion Handshake
+#
+# Handshaking begins by the server sending the client a ProtocolVersion
+# message.  This lets the client know which is the highest RFB protocol
+# version number supported by the server.  The client then replies with
+# a similar message giving the version number of the protocol that
+# should actually be used (which may be different to that quoted by the
+# server).  A client should never request a protocol version higher
+# than that offered by the server.  It is intended that both clients
+# and servers may provide some level of backwards compatibility by this
+# mechanism.
+# 
+# The only published protocol versions at this time are 3.3, 3.7, and
+# 3.8.  Other version numbers are reported by some servers and clients,
+# but should be interpreted as 3.3 since they do not implement the
+# different handshake in 3.7 or 3.8.  Addition of a new encoding or
+# pseudo-encoding type does not require a change in protocol version,
+# since a server can simply ignore encodings it does not understand.
+# 
+# The ProtocolVersion message consists of 12 bytes interpreted as a
+# string of ASCII characters in the format "RFB xxx.yyy\n" where xxx
+# and yyy are the major and minor version numbers, left-padded with
+# zeros:
+# 
+#     RFB 003.008\n (hex 52 46 42 20 30 30 33 2e 30 30 38 0a)
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+The client then replies with
+a similar message giving the version number of the protocol that
+should actually be used (which may be different to that quoted by the
+server).
+'''
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+A client should never request a protocol version higher
+than that offered by the server.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+It is intended that both clients
+and servers may provide some level of backwards compatibility by this
+mechanism.
+'''
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+Other version numbers are reported by some servers and clients,
+but should be interpreted as 3.3 since they do not implement the
+different handshake in 3.7 or 3.8.
+'''
+

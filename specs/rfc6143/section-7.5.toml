@@ -1,0 +1,33 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.5"
+
+# 7.5.  Client-to-Server Messages
+#
+# The client-to-server message types defined in this document are:
+# 
+#                 +--------+--------------------------+
+#                 | Number | Name                     |
+#                 +--------+--------------------------+
+#                 | 0      | SetPixelFormat           |
+#                 | 2      | SetEncodings             |
+#                 | 3      | FramebufferUpdateRequest |
+#                 | 4      | KeyEvent                 |
+#                 | 5      | PointerEvent             |
+#                 | 6      | ClientCutText            |
+#                 +--------+--------------------------+
+# 
+# Other message types exist but are not publicly documented.  Before
+# sending a message other than those described in this document, a
+# client must have determined that the server supports the relevant
+# extension by receiving an appropriate extension-specific confirmation
+# from the server.
+
+[[spec]]
+level = "MUST"
+quote = '''
+Before
+sending a message other than those described in this document, a
+client must have determined that the server supports the relevant
+extension by receiving an appropriate extension-specific confirmation
+from the server.
+'''
+

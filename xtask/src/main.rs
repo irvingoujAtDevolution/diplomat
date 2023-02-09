@@ -33,6 +33,8 @@ fn main() -> anyhow::Result<()> {
         Action::CiTests => tasks::run_tests(&sh)?,
         Action::CiLints => tasks::check_lints(&sh)?,
         Action::CiWasm => tasks::check_wasm(&sh)?,
+        Action::DuvetInstall => tasks::duvet_install(&sh)?,
+        Action::DuvetReport => tasks::duvet_report(&sh)?,
         Action::Clean => tasks::clean_workspace(&sh)?,
     }
 

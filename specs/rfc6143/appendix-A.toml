@@ -1,0 +1,35 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#appendix-A"
+
+# Appendix A.  Differences in Earlier Protocol Versions
+#
+# For maximum interoperability, clients and servers should be prepared
+# to fall back to the earlier 3.3 and 3.7 versions of the RFB protocol.
+# Any version reported other than 3.7 or 3.8 should be treated as 3.3.
+# 
+# All of the differences occur in the initial handshake phase.  Once
+# the session reaches the ClientInit and ServerInit messages, all three
+# protocol versions are identical.  Even within a protocol version,
+# clients and servers may support different subsets of the encoding and
+# pseudo-encoding types.
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+For maximum interoperability, clients and servers should be prepared
+to fall back to the earlier 3.3 and 3.7 versions of the RFB protocol.
+'''
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+Any version reported other than 3.7 or 3.8 should be treated as 3.3.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+Even within a protocol version,
+clients and servers may support different subsets of the encoding and
+pseudo-encoding types.
+'''
+

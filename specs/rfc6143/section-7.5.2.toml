@@ -1,0 +1,68 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.5.2"
+
+# 7.5.2.  SetEncodings
+#
+# A SetEncodings message sets the encoding types in which pixel data
+# can be sent by the server.  The order of the encoding types given in
+# this message is a hint by the client as to its preference (the first
+# encoding specified being most preferred).  The server may or may not
+# choose to make use of this hint.  Pixel data may always be sent in
+# raw encoding even if not specified explicitly here.
+# 
+# In addition to genuine encodings, a client can request "pseudo-
+# encodings" to declare to the server that it supports certain
+# extensions to the protocol.  A server that does not support the
+# extension will simply ignore the pseudo-encoding.  Note that this
+# means the client must assume that the server does not support the
+# extension until it gets some extension-specific confirmation from the
+# server.
+# 
+# See Section 7.7 for a description of each encoding and Section 7.8
+# for the meaning of pseudo-encodings.
+# 
+#         +--------------+--------------+---------------------+
+#         | No. of bytes | Type [Value] | Description         |
+#         +--------------+--------------+---------------------+
+#         | 1            | U8 [2]       | message-type        |
+#         | 1            |              | padding             |
+#         | 2            | U16          | number-of-encodings |
+#         +--------------+--------------+---------------------+
+# 
+# This is followed by number-of-encodings repetitions of the following:
+# 
+#            +--------------+--------------+---------------+
+#            | No. of bytes | Type [Value] | Description   |
+#            +--------------+--------------+---------------+
+#            | 4            | S32          | encoding-type |
+#            +--------------+--------------+---------------+
+
+[[spec]]
+level = "MAY"
+quote = '''
+The server may or may not
+choose to make use of this hint.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+The server may or may not
+choose to make use of this hint.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+Pixel data may always be sent in
+raw encoding even if not specified explicitly here.
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+Note that this
+means the client must assume that the server does not support the
+extension until it gets some extension-specific confirmation from the
+server.
+'''
+

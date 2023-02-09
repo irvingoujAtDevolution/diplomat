@@ -1,0 +1,48 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-5"
+
+# 5.  Representation of Pixel Data
+#
+# Initial interaction between the RFB client and server involves a
+# negotiation of the format and encoding of the pixel data that will be
+# sent.  This negotiation has been designed to make the job of the
+# client as easy as possible.  The server must always be able to supply
+# pixel data in the form the client wants.  However, if the client is
+# able to cope equally with several different formats or encodings, it
+# may choose one that is easier for the server to produce.
+# 
+# Pixel format refers to the representation of individual colors by
+# pixel values.  The most common pixel formats are 24-bit or 16-bit
+# "true color", where bit-fields within the pixel value translate
+# directly to red, green, and blue intensities, and 8-bit "color map"
+# (palette) where the pixel values are indices into a 256-entry table
+# that contains the actual RGB intensities.
+# 
+# Encoding refers to the way that a rectangle of pixel data will be
+# sent to the client.  Every rectangle of pixel data is prefixed by a
+# header giving the X,Y position of the rectangle on the screen, the
+# width and height of the rectangle, and an encoding type which
+# specifies the encoding of the pixel data.  The data itself then
+# follows using the specified encoding.
+# 
+# The encoding types defined at present are: Raw, CopyRect, RRE, TRLE,
+# Hextile, and ZRLE.  In practice, current servers use the ZRLE, TRLE,
+# and CopyRect encodings since they provide the best compression for
+# typical desktops.  Clients generally also support Hextile, which was
+# often used by older RFB servers that didn't support TRLE.  See
+# Section 7.7 for a description of each of the encodings.
+
+[[spec]]
+level = "MUST"
+quote = '''
+The server must always be able to supply
+pixel data in the form the client wants.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+However, if the client is
+able to cope equally with several different formats or encodings, it
+may choose one that is easier for the server to produce.
+'''
+

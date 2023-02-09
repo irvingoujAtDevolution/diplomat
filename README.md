@@ -27,8 +27,37 @@ A collection of Rust crates providing an implementation of the Virtual Network C
 - Use the `bytes` crate for ergonomic and efficient packet encoding and decoding code
 - Free-form automation a-la `make` following [`cargo xtask`](https://github.com/matklad/cargo-xtask) specification
 
+## Specification compliance
+
+A [report][report] displays the current compliance status with the [specification][spec].
+
+The [duvet crate][duvet] is used to automatically generate this report.
+`duvet` extract sections containing keywords (MUST, MUST NOT, SHOULD and so on) from the RFC and
+tracks those via citations as comments in the code.
+As such, when contributing, **the comments should be kept up-to-date with the code**.
+
+From the [report][report], a citation may be created by clicking on a highlighted sentence from a section.
+
+Citation types are:
+
+- *Citation*: standard citation in the source code where the requirement is implemented.
+- *Implication*: citation where the code is self-evident, and thus no test is required.
+- *Test*: citation where the requirement is tested.
+- *Exception*: citation marking that the requirement do not apply. 
+- *Todo*: citation marking that the requirement is not yet implemented.
+
+The [community version][rfbproto] of the specification may also be used as an up-to-date reference.
+This version is documenting extensions quite extensively.
+
+The [h3 crate][h3] is tracking its compliance with RFC in the same fashion.
+
+[duvet]: https://crates.io/crates/duvet
+[spec]: https://www.rfc-editor.org/rfc/rfc6143.html
+[report]: https://ironvnc.github.io/compliance-report.html
+[rfbproto]: https://github.com/rfbproto/rfbproto
+[h3]: https://github.com/hyperium/h3
+
 ## Continuous integration
 
 We use GitHub action and our workflows simply run `cargo xtask`.
 The expectation is that, if `cargo xtask ci` passes locally, the CI will be green as well.
-

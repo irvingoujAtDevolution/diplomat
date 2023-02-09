@@ -1,0 +1,55 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-3"
+
+# 3.  Display Protocol
+#
+# The display side of the protocol is based around a single graphics
+# primitive: "put a rectangle of pixel data at a given x,y position".
+# This might seem an inefficient way of drawing many user interface
+# components.  However, allowing various different encodings for the
+# pixel data gives us a large degree of flexibility in how to trade off
+# various parameters such as network bandwidth, client drawing speed,
+# and server processing speed.
+# 
+# A sequence of these rectangles makes a framebuffer update (simply
+# referred to here as "update").  An update represents a change from
+# one valid framebuffer state to another, so in some ways is similar to
+# a frame of video.  The rectangles in an update are usually but not
+# always disjoint.
+# 
+# The update protocol is demand-driven by the client.  That is, an
+# update is only sent from the server to the client in response to an
+# explicit request from the client.  This gives the protocol an
+# adaptive quality.  The slower the client and the network are, the
+# lower the rate of updates.  With typical applications, changes to the
+# same area of the framebuffer tend to happen soon after one another.
+# With a slow client or network, transient states of the framebuffer
+# can be ignored, resulting in less network traffic and less drawing
+# for the client.
+# 
+# After the initial handshake sequence, the protocol is asynchronous,
+# with each side sending messages as needed.  The server must not send
+# unsolicited updates.  An update must only be sent in response to a
+# request from the client.  When several requests from the client are
+# outstanding, a single update from the server may satisfy all of them.
+
+[[spec]]
+level = "MUST"
+quote = '''
+The server must not send
+unsolicited updates.
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+An update must only be sent in response to a
+request from the client.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+When several requests from the client are
+outstanding, a single update from the server may satisfy all of them.
+'''
+

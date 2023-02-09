@@ -1,0 +1,70 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2"
+
+# 7.1.2.  Security Handshake
+#
+# Once the protocol version has been decided, the server and client
+# must agree on the type of security to be used on the connection.  The
+# server lists the security types that it supports:
+# 
+# +--------------------------+-------------+--------------------------+
+# | No. of bytes             | Type        | Description              |
+# |                          | [Value]     |                          |
+# +--------------------------+-------------+--------------------------+
+# | 1                        | U8          | number-of-security-types |
+# | number-of-security-types | U8 array    | security-types           |
+# +--------------------------+-------------+--------------------------+
+# 
+# If the server listed at least one valid security type supported by
+# the client, the client sends back a single byte indicating which
+# security type is to be used on the connection:
+# 
+#            +--------------+--------------+---------------+
+#            | No. of bytes | Type [Value] | Description   |
+#            +--------------+--------------+---------------+
+#            | 1            | U8           | security-type |
+#            +--------------+--------------+---------------+
+# 
+# If number-of-security-types is zero, then for some reason the
+# connection failed (e.g., the server cannot support the desired
+# protocol version).  This is followed by a string describing the
+# reason (where a string is specified as a length followed by that many
+# ASCII characters):
+# 
+#           +---------------+--------------+---------------+
+#           | No. of bytes  | Type [Value] | Description   |
+#           +---------------+--------------+---------------+
+#           | 4             | U32          | reason-length |
+#           | reason-length | U8 array     | reason-string |
+#           +---------------+--------------+---------------+
+# 
+# The server closes the connection after sending the reason-string.
+# 
+#           The security types defined in this document are:
+# 
+#                    +--------+--------------------+
+#                    | Number | Name               |
+#                    +--------+--------------------+
+#                    | 0      | Invalid            |
+#                    | 1      | None               |
+#                    | 2      | VNC Authentication |
+#                    +--------+--------------------+
+# 
+# Other security types exist but are not publicly documented.
+# 
+# Once the security-type has been decided, data specific to that
+# security-type follows (see Section 7.2 for details).  At the end of
+# the security handshaking phase, the protocol normally continues with
+# the SecurityResult message.
+# 
+# Note that after the security handshaking phase, it is possible that
+# further communication is over an encrypted or otherwise altered
+# channel if the two ends agree on an extended security type beyond the
+# ones described here.
+
+[[spec]]
+level = "MUST"
+quote = '''
+Once the protocol version has been decided, the server and client
+must agree on the type of security to be used on the connection.
+'''
+

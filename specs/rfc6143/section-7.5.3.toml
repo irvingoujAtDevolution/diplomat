@@ -1,0 +1,65 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.5.3"
+
+# 7.5.3.  FramebufferUpdateRequest
+#
+# A FramebufferUpdateRequest message notifies the server that the
+# client is interested in the area of the framebuffer specified by
+# x-position, y-position, width, and height.  The server usually
+# responds to a FramebufferUpdateRequest by sending a
+# FramebufferUpdate.  A single FramebufferUpdate may be sent in reply
+# to several FramebufferUpdateRequests.
+# 
+# The server assumes that the client keeps a copy of all parts of the
+# framebuffer in which it is interested.  This means that normally the
+# server only needs to send incremental updates to the client.
+# 
+# If the client has lost the contents of a particular area that it
+# needs, then the client sends a FramebufferUpdateRequest with
+# incremental set to zero (false).  This requests that the server send
+# the entire contents of the specified area as soon as possible.  The
+# area will not be updated using the CopyRect encoding.
+# 
+# If the client has not lost any contents of the area in which it is
+# interested, then it sends a FramebufferUpdateRequest with incremental
+# set to non-zero (true).  If and when there are changes to the
+# specified area of the framebuffer, the server will send a
+# FramebufferUpdate.  Note that there may be an indefinite period
+# between the FramebufferUpdateRequest and the FramebufferUpdate.
+# 
+# In the case of a fast client, the client may want to regulate the
+# rate at which it sends incremental FramebufferUpdateRequests to avoid
+# excessive network traffic.
+# 
+#            +--------------+--------------+--------------+
+#            | No. of bytes | Type [Value] | Description  |
+#            +--------------+--------------+--------------+
+#            | 1            | U8 [3]       | message-type |
+#            | 1            | U8           | incremental  |
+#            | 2            | U16          | x-position   |
+#            | 2            | U16          | y-position   |
+#            | 2            | U16          | width        |
+#            | 2            | U16          | height       |
+#            +--------------+--------------+--------------+
+
+[[spec]]
+level = "MAY"
+quote = '''
+A single FramebufferUpdate may be sent in reply
+to several FramebufferUpdateRequests.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+Note that there may be an indefinite period
+between the FramebufferUpdateRequest and the FramebufferUpdate.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+In the case of a fast client, the client may want to regulate the
+rate at which it sends incremental FramebufferUpdateRequests to avoid
+excessive network traffic.
+'''
+

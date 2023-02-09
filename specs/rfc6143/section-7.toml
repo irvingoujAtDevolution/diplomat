@@ -1,0 +1,60 @@
+target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7"
+
+# 7.  Protocol Messages
+#
+# The RFB protocol can operate over any reliable transport, either
+# byte-stream or message based.  It usually operates over a TCP/IP
+# connection.  There are three stages to the protocol.  First is the
+# handshaking phase, the purpose of which is to agree upon the protocol
+# version and the type of security to be used.  The second stage is an
+# initialization phase where the client and server exchange ClientInit
+# and ServerInit messages.  The final stage is the normal protocol
+# interaction.  The client can send whichever messages it wants, and
+# may receive messages from the server as a result.  All these messages
+# begin with a message-type byte, followed by message-specific data.
+# 
+# The following descriptions of protocol messages use the basic types
+# U8, U16, U32, S8, S16, and S32.  These represent, respectively, 8-,
+# 16-, and 32-bit unsigned integers and 8-, 16-, and 32-bit signed
+# integers.  All multiple-byte integers (other than pixel values
+# themselves) are in big endian order (most significant byte first).
+# Some messages use arrays of the basic types, with the number of
+# entries in the array determined from fields preceding the array.
+# 
+# The type PIXEL means a pixel value of bytesPerPixel bytes, where
+# bytesPerPixel is the number of bits-per-pixel divided by 8.  The
+# bits-per-pixel is agreed by the client and server, either in the
+# ServerInit message (Section 7.3.2) or a SetPixelFormat message
+# (Section 7.5.1).  See Section 7.4 for the detailed description of the
+# pixel format.
+# 
+# Several message formats include padding bits or bytes.  For maximum
+# compatibility, messages should be generated with padding set to zero,
+# but message recipients should not assume padding has any particular
+# value.
+
+[[spec]]
+level = "MAY"
+quote = '''
+The client can send whichever messages it wants, and
+may receive messages from the server as a result.
+'''
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+For maximum
+compatibility, messages should be generated with padding set to zero,
+but message recipients should not assume padding has any particular
+value.
+'''
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+For maximum
+compatibility, messages should be generated with padding set to zero,
+but message recipients should not assume padding has any particular
+value.
+'''
+
