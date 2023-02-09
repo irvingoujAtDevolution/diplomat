@@ -35,6 +35,7 @@ fn main() -> anyhow::Result<()> {
         Action::CiWasm => tasks::check_wasm(&sh)?,
         Action::DuvetInstall => tasks::duvet_install(&sh)?,
         Action::DuvetReport => tasks::duvet_report(&sh)?,
+        Action::DeployGitHubPages => tasks::deploy_github_pages(&sh)?,
         Action::Clean => tasks::clean_workspace(&sh)?,
     }
 

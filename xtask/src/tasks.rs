@@ -1,4 +1,4 @@
-use anyhow::{Context as _, Result};
+use anyhow::Context as _;
 use xshell::{cmd, Shell};
 
 use crate::section::Section;
@@ -8,7 +8,7 @@ const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
 const DUVET_VERSION: &str = "0.2.0";
 const CARGO_INSTALL_ROOT: &str = "./target/";
 
-pub fn check_formatting(sh: &Shell) -> Result<()> {
+pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
 
     let output = cmd!(sh, "{CARGO} fmt --all -- --check").ignore_status().output()?;
@@ -22,21 +22,21 @@ pub fn check_formatting(sh: &Shell) -> Result<()> {
     Ok(())
 }
 
-pub fn run_tests(sh: &Shell) -> Result<()> {
+pub fn run_tests(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("TESTS");
     cmd!(sh, "{CARGO} test --workspace --locked").run()?;
     println!("All good!");
     Ok(())
 }
 
-pub fn check_lints(sh: &Shell) -> Result<()> {
+pub fn check_lints(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("LINTS");
     cmd!(sh, "{CARGO} clippy --workspace --locked -- -D warnings").run()?;
     println!("All good!");
     Ok(())
 }
 
-pub fn check_wasm(sh: &Shell) -> Result<()> {
+pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("WASM-CHECK");
 
     cmd!(sh, "rustup target add wasm32-unknown-unknown").run()?;
@@ -66,7 +66,7 @@ pub fn check_wasm(sh: &Shell) -> Result<()> {
     Ok(())
 }
 
-pub fn duvet_install(sh: &Shell) -> Result<()> {
+pub fn duvet_install(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("DUVET-INSTALL");
     cmd!(
         sh,
@@ -76,17 +76,54 @@ pub fn duvet_install(sh: &Shell) -> Result<()> {
     Ok(())
 }
 
-pub fn duvet_report(sh: &Shell) -> Result<()> {
+pub fn duvet_report(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("DUVET-REPORT");
+
+    sh.create_dir("docs/")?;
+
     cmd!(
         sh,
-        "{CARGO_INSTALL_ROOT}/bin/duvet report --spec-pattern 'specs/**/*.toml' --source-pattern 'crates/**/*.rs' --workspace --no-cargo --blob-link 'https://github.com/Devolutions/IronVNC/blob/master' --issue-link 'https://github.com/Devolutions/IronVNC/issues' --html compliance-report.html"
+        "{CARGO_INSTALL_ROOT}bin/duvet report --spec-pattern 'specs/**/*.toml' --source-pattern 'crates/**/*.rs' --workspace --no-cargo --blob-link 'https://github.com/Devolutions/IronVNC/blob/master' --issue-link 'https://github.com/Devolutions/IronVNC/issues' --html docs/compliance-report.html"
     )
     .run()?;
+
     Ok(())
 }
 
-pub fn clean_workspace(sh: &Shell) -> Result<()> {
+pub fn deploy_github_pages(sh: &Shell) -> anyhow::Result<()> {
+    let initial_branch = cmd!(sh, "git rev-parse --abbrev-ref HEAD").read()?;
+
+    println!("Switch branch");
+    cmd!(sh, "git branch -D gh-pages").run()?;
+    cmd!(sh, "git checkout --orphan gh-pages").run()?;
+
+    let inner = || -> anyhow::Result<()> {
+        println!("Deploy GitHub pages");
+
+        cmd!(sh, "git rm --cached -r .").run()?;
+        duvet_install(sh)?;
+        duvet_report(sh)?;
+        cmd!(sh, "git add README.md").run()?;
+        cmd!(sh, "git add docs/").run()?;
+        cmd!(sh, "git add .gitignore").run()?;
+        cmd!(sh, "git clean -df").run()?;
+        cmd!(sh, "git commit -m 'docs: generate GitHub pages'").run()?;
+        cmd!(sh, "git push --force").run()?;
+
+        Ok(())
+    };
+
+    let result = inner();
+
+    println!("Switch back to initial branch");
+    cmd!(sh, "git checkout {initial_branch}").run()?;
+
+    result?;
+
+    Ok(())
+}
+
+pub fn clean_workspace(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("CLEAN");
     cmd!(sh, "{CARGO} clean").run()?;
     Ok(())

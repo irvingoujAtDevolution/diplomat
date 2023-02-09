@@ -46,14 +46,14 @@ Citation types are:
 - *Exception*: citation marking that the requirement do not apply. 
 - *Todo*: citation marking that the requirement is not yet implemented.
 
-The [community version][rfbproto] of the specification may also be used as an up-to-date reference.
-This version is documenting extensions quite extensively.
-
 The [h3 crate][h3] is tracking its compliance with RFC in the same fashion.
+
+Also, the [community version][rfbproto] of the specification may also be used as an up-to-date reference.
+This version is documenting extensions quite extensively.
 
 [duvet]: https://crates.io/crates/duvet
 [spec]: https://www.rfc-editor.org/rfc/rfc6143.html
-[report]: https://ironvnc.github.io/compliance-report.html
+[report]: https://devolutions.github.io/IronVNC/compliance-report.html
 [rfbproto]: https://github.com/rfbproto/rfbproto
 [h3]: https://github.com/hyperium/h3
 

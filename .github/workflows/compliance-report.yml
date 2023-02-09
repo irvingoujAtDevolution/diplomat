@@ -1,0 +1,26 @@
+name: Compliance Report
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+jobs:
+  report:
+    name: Compliance Report
+    runs-on: ubuntu-20.04
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Cache
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cargo/registry/
+            ~/.cargo/git/
+            ./target/
+          key: ${{ runner.os }}-${{ runner.name }}-${{ github.job }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Test [${{ matrix.os }}]
+        run: cargo xtask deploy gh-pages

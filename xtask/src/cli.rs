@@ -1,5 +1,3 @@
-use anyhow::{Context as _, Result};
-
 const HELP: &str = "\
 cargo xtask
 
@@ -17,6 +15,7 @@ TASKS:
   ci wasm         Ensures wasm module is compatible for the web
   duvet install   Install appropriate duvet binary in ./target/bin folder
   duvet report    Generate specification compliance report
+  deploy gh-pages Deploys GitHub pages
   clean           Clean workspace
 ";
 
@@ -33,17 +32,18 @@ pub enum Action {
     CiWasm,
     DuvetInstall,
     DuvetReport,
+    DeployGitHubPages,
     Clean,
 }
 
-pub fn parse_args() -> Result<Action> {
+pub fn parse_args() -> anyhow::Result<Action> {
     let mut args = pico_args::Arguments::from_env();
 
     let action = if args.contains(["-h", "--help"]) {
         Action::ShowHelp
     } else {
-        match args.subcommand().context("Invalid subcommand")?.as_deref() {
-            Some("ci") => match args.subcommand().context("Invalid CI action")?.as_deref() {
+        match args.subcommand()?.as_deref() {
+            Some("ci") => match args.subcommand()?.as_deref() {
                 Some("formatting") => Action::CiFormatting,
                 Some("tests") => Action::CiTests,
                 Some("lints") => Action::CiLints,
@@ -51,10 +51,14 @@ pub fn parse_args() -> Result<Action> {
                 None => Action::Ci,
                 Some(_) => anyhow::bail!("Unknown CI action"),
             },
-            Some("duvet") => match args.subcommand().context("Invalid duvet action")?.as_deref() {
+            Some("duvet") => match args.subcommand()?.as_deref() {
                 Some("install") => Action::DuvetInstall,
                 Some("report") => Action::DuvetReport,
                 None | Some(_) => anyhow::bail!("Unknown install action"),
+            },
+            Some("deploy") => match args.subcommand()?.as_deref() {
+                Some("gh-pages") => Action::DeployGitHubPages,
+                None | Some(_) => anyhow::bail!("Unknown deploy action"),
             },
             Some("clean") => Action::Clean,
             None | Some(_) => Action::ShowHelp,
