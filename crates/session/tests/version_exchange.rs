@@ -10,6 +10,7 @@ use proptest::prelude::*;
 fn standard_version_handshake() {
     proptest!(|(mut connector in exchange_version_connector(), (server_version, payload) in payload(protocol_version()))| {
         //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+        //= type=test
         //# Handshaking begins by the server sending the client a ProtocolVersion
         //# message.  This lets the client know which is the highest RFB protocol
         //# version number supported by the server.
