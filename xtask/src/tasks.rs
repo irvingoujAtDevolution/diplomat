@@ -115,11 +115,14 @@ pub fn deploy_github_pages(sh: &Shell) -> anyhow::Result<()> {
         println!("Deploy GitHub pages");
 
         cmd!(sh, "git rm --cached -r .").run()?;
+
         duvet_install(sh)?;
         duvet_report(sh)?;
-        cmd!(sh, "git add README.md").run()?;
+        report_code_coverage(sh)?;
+        sh.remove_path("docs/.gitignore")?;
+        sh.copy_file("README.md", "docs/README.md")?;
+
         cmd!(sh, "git add docs/").run()?;
-        cmd!(sh, "git add .gitignore").run()?;
         cmd!(sh, "git commit -m 'docs: generate GitHub pages'").run()?;
         cmd!(sh, "git push --force --set-upstream origin gh-pages").run()?;
 
@@ -142,6 +145,7 @@ pub fn report_code_coverage(sh: &Shell) -> anyhow::Result<()> {
 
     cmd!(sh, "rustup install nightly --profile=minimal").run()?;
     cmd!(sh, "rustup component add --toolchain nightly llvm-tools-preview").run()?;
+    cmd!(sh, "rustup component add llvm-tools-preview").run()?; // juts in case (got an error in CI because of that)
     cmd!(sh, "{CARGO} install grcov").run()?;
 
     println!("Remove leftovers");
