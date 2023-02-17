@@ -7,6 +7,18 @@ license = "MIT/Apache-2.0"
 homepage = "https://github.com/Devolutions/IronVNC"
 repository = "https://github.com/Devolutions/IronVNC"
 authors = ["Devolutions Inc. <infos@devolutions.net>"]
+build = "build.rs"
 
 [dependencies]
+ironvnc = { path = "../../" }
+ironvnc-session-async = { path = "../session-async" }
+tokio = { version = "1.25.0", features = ["rt", "net"] }
+clap = { version = "4.1.6", features = ["derive"] }
+tracing = "0.1.37"
+tracing-subscriber = { version = "0.3.16", features = ["fmt", "env-filter", "local-time"] }
 anyhow = "1.0.68"
+tap = "1.0.1"
+shadow-rs = "0.20.1"
+
+[build-dependencies]
+shadow-rs = "0.20.1"

@@ -1,0 +1,98 @@
+use bytes::{Bytes, BytesMut};
+use ironvnc_proto::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityType};
+use ironvnc_proto::Message as _;
+use ironvnc_proto_generators::*;
+use ironvnc_session::client::ClientConnector;
+use ironvnc_session::StateMachine as _;
+use ironvnc_session_generators::*;
+use proptest::prelude::*;
+
+pub fn security_list_v37_supported_types() -> impl Strategy<Value = SecurityListV37> {
+    prop_oneof![
+        Just(SecurityListV37::Success {
+            security_types: vec![SecurityType::NONE]
+        }),
+        vnc_string().prop_map(|reason| SecurityListV37::Failure { reason }),
+    ]
+}
+
+pub fn security_choice_v33_supported_type() -> impl Strategy<Value = SecurityChoiceV33> {
+    prop_oneof![
+        Just(SecurityChoiceV33::Success {
+            security_type: SecurityType::NONE,
+        }),
+        vnc_string().prop_map(|reason| SecurityChoiceV33::Failure { reason }),
+    ]
+}
+
+pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &'static str, Bytes)> {
+    exchange_security_connector().prop_flat_map(|connector| {
+        let version = connector.version().unwrap();
+        if version >= ProtocolVersion::V3_7 {
+            (
+                Just(connector),
+                Just(SecurityListV37::NAME),
+                payload(security_list_v37_supported_types())
+                    .prop_map(|(_, payload)| payload)
+                    .boxed(),
+            )
+        } else {
+            (
+                Just(connector),
+                Just(SecurityChoiceV33::NAME),
+                payload(security_choice_v33_supported_type())
+                    .prop_map(|(_, payload)| payload)
+                    .boxed(),
+            )
+        }
+    })
+}
+
+#[test]
+fn security_exchange() {
+    proptest!(|((mut connector, _message_name, payload) in security_exchange_strategy())| {
+        let version = connector.version().expect("vnc_version");
+        assert!(connector.state.is_exchange_security());
+
+        //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
+        //= type=test
+        //# Once the protocol version has been decided, the server and client
+        //# must agree on the type of security to be used on the connection.
+
+        let mut response = BytesMut::new();
+
+        match connector.step(payload, &mut response) {
+            Ok(()) => {
+                let security_type = connector.security_type().expect("security type");
+
+                if security_type == SecurityType::NONE {
+                    assert!(connector.state.is_wait_for_security_result());
+                } else {
+                    assert!(connector.state.is_security_handshake());
+                }
+
+                if version >= ProtocolVersion::V3_7 {
+                    //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
+                    //= type=test
+                    //# If the server listed at least one valid security type supported by
+                    //# the client, the client sends back a single byte indicating which
+                    //# security type is to be used on the connection
+
+                    let client_choice = SecurityChoiceV37::decode(&mut response.freeze()).expect("client choice response");
+                    assert_eq!(client_choice.security_type, security_type);
+                }
+            }
+            Err(e) => {
+                //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
+                //= type=test
+                //# If number-of-security-types is zero, then for some reason the
+                //# connection failed (e.g., the server cannot support the desired
+                //# protocol version).
+
+                assert_eq!(e.context, "connection failed");
+                assert!(e.reason.is_some());
+                assert_eq!(e.state.unwrap().name(), "ExchangeSecurity");
+            }
+        }
+    })
+}

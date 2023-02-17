@@ -68,3 +68,18 @@ Once the protocol version has been decided, the server and client
 must agree on the type of security to be used on the connection.
 '''
 
+[[spec]]
+level = "MUST"
+quote = '''
+If the server listed at least one valid security type supported by
+the client, the client sends back a single byte indicating which
+security type is to be used on the connection
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+If number-of-security-types is zero, then for some reason the
+connection failed (e.g., the server cannot support the desired
+protocol version).
+'''

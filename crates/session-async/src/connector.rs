@@ -1,0 +1,83 @@
+use std::io;
+
+use bytes::BytesMut;
+#[cfg(feature = "futures")]
+use futures_util::io::{AsyncRead, AsyncWrite};
+use ironvnc_proto::handshake::{ProtocolVersion, SecurityType};
+use ironvnc_session::client::{ClientConnector, ClientConnectorState};
+use ironvnc_session::{NextFrameInfo, StateMachine as _};
+#[cfg(feature = "tokio")]
+use tokio::io::{AsyncRead, AsyncWrite};
+
+use crate::framed::Framed;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConnectionResult {
+    pub version: ProtocolVersion,
+    pub security: SecurityType,
+}
+
+#[instrument(skip_all, fields(version))]
+pub async fn connect<S>(stream: S, mut connector: ClientConnector) -> io::Result<ConnectionResult>
+where
+    S: Unpin + AsyncRead + AsyncWrite,
+{
+    let mut framed = Framed::new(stream);
+    let mut dst = BytesMut::new();
+
+    info!("Begin connection procedure");
+
+    while !connector.state().is_terminal() {
+        debug!(
+            connector.state = connector.state().name(),
+            next_frame = connector.next_frame_hint(),
+            "Wait for next frame",
+        );
+
+        let n_read = framed.read().await?;
+
+        match connector.next_frame_info(framed.peek()) {
+            NextFrameInfo::Length(frame_length) => {
+                trace!(frame_length, "Read frame");
+                let frame = framed.read_exact(frame_length).await?;
+                trace!("Frame received");
+
+                connector.step(frame, &mut dst)?;
+
+                if let ClientConnectorState::ExchangeSecurity { version } = connector.state {
+                    tracing::Span::current().record("version", version.to_string());
+                }
+
+                trace!("Frame processed");
+
+                let response = dst.split().freeze();
+                trace!(response_len = response.len(), "Send response",);
+                framed.write_all(&response).await?;
+            }
+            NextFrameInfo::UnknownLength => {
+                trace!("Read {n_read} bytes. Not enough...");
+            }
+            NextFrameInfo::Unexpected => break,
+        }
+
+        if n_read == 0 {
+            debug!("EOF detected");
+
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "connection sequence ended prematurely",
+            ));
+        }
+    }
+
+    info!("Connected with success");
+
+    // Ensures there are no leftovers
+    let _ = framed.into_inner_no_leftover();
+
+    let ClientConnectorState::Connected { version, security } = connector.state else {
+        return Err(ironvnc_session::Error::new("Unexpected state").with_state(&connector.state).into());
+    };
+
+    Ok(ConnectionResult { version, security })
+}

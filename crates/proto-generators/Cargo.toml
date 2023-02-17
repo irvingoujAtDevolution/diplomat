@@ -6,4 +6,5 @@ publish = false
 
 [dependencies]
 ironvnc-proto = { path = "../proto" }
-proptest = "1.0.0"
+proptest = "1.1.0"
+bytes = "1.4.0"

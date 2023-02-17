@@ -4,9 +4,9 @@ use xshell::{cmd, Shell};
 use crate::section::Section;
 
 const CARGO: &str = env!("CARGO");
-const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
 const DUVET_VERSION: &str = "0.2.0";
-const CARGO_INSTALL_ROOT: &str = "./target/";
+const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
+const FUZZ_TARGETS: &[&str] = &["message_decoding", "round_trip", "client_connector"];
 
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
@@ -66,13 +66,27 @@ pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
     Ok(())
 }
 
+pub fn check_fuzz(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("FUZZ");
+
+    cmd!(sh, "{CARGO} install cargo-fuzz").run()?;
+    cmd!(sh, "rustup install nightly --profile=minimal").run()?;
+
+    let _guard = sh.push_dir("./fuzz");
+
+    for target in FUZZ_TARGETS {
+        cmd!(sh, "rustup run nightly cargo fuzz run {target} -- -max_total_time=3s").run()?;
+    }
+
+    println!("All good!");
+
+    Ok(())
+}
+
 pub fn duvet_install(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("DUVET-INSTALL");
-    cmd!(
-        sh,
-        "{CARGO} install duvet --root {CARGO_INSTALL_ROOT} --version ={DUVET_VERSION}"
-    )
-    .run()?;
+    // NOTE: Since duvet version is pinned, we install locally to prevent version conflict with other projects
+    cmd!(sh, "{CARGO} install duvet --root ./target/ --version ={DUVET_VERSION}").run()?;
     Ok(())
 }
 
@@ -83,7 +97,7 @@ pub fn duvet_report(sh: &Shell) -> anyhow::Result<()> {
 
     cmd!(
         sh,
-        "{CARGO_INSTALL_ROOT}bin/duvet report --spec-pattern 'specs/**/*.toml' --source-pattern 'crates/**/*.rs' --workspace --no-cargo --blob-link 'https://github.com/Devolutions/IronVNC/blob/master' --issue-link 'https://github.com/Devolutions/IronVNC/issues' --html docs/compliance-report.html"
+        "./target/bin/duvet report --spec-pattern 'specs/**/*.toml' --source-pattern 'crates/**/*.rs' --workspace --no-cargo --blob-link 'https://github.com/Devolutions/IronVNC/blob/master' --issue-link 'https://github.com/Devolutions/IronVNC/issues' --html docs/compliance-report.html"
     )
     .run()?;
 
@@ -119,6 +133,80 @@ pub fn deploy_github_pages(sh: &Shell) -> anyhow::Result<()> {
     cmd!(sh, "git checkout {initial_branch}").run()?;
 
     result?;
+
+    Ok(())
+}
+
+pub fn report_code_coverage(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("COVERAGE");
+
+    cmd!(sh, "rustup install nightly --profile=minimal").run()?;
+    cmd!(sh, "rustup component add --toolchain nightly llvm-tools-preview").run()?;
+    cmd!(sh, "{CARGO} install grcov").run()?;
+
+    println!("Remove leftovers");
+    sh.remove_path("./fuzz/coverage/")?;
+    sh.remove_path("./coverage/")?;
+
+    sh.create_dir("coverage/binaries")?;
+
+    {
+        // Fuzz coverage
+
+        let _guard = sh.push_dir("./fuzz");
+
+        cmd!(sh, "{CARGO} install cargo-fuzz").run()?;
+
+        cmd!(sh, "{CARGO} clean").run()?;
+
+        for target in FUZZ_TARGETS {
+            cmd!(sh, "rustup run nightly cargo fuzz coverage {target}").run()?;
+        }
+
+        cmd!(sh, "cp -r ./target ../coverage/binaries/").run()?;
+    }
+
+    {
+        // Test coverage
+
+        cmd!(sh, "cargo clean").run()?;
+
+        cmd!(sh, "rustup run nightly cargo test --workspace")
+            .env("CARGO_INCREMENTAL", "0")
+            .env("RUSTFLAGS", "-C instrument-coverage")
+            .env("LLVM_PROFILE_FILE", "./coverage/default-%m-%p.profraw")
+            .run()?;
+
+        cmd!(sh, "cp -r ./target/debug ./coverage/binaries/").run()?;
+    }
+
+    cmd!(
+        sh,
+        "grcov . ./fuzz
+        --source-dir .
+        --binary-path ./coverage/binaries/
+        --output-type html
+        --branch
+        --ignore-not-existing
+        --ignore xtask/*
+        --ignore src/*
+        --ignore **/tests/*
+        --ignore crates/*-generators/*
+        --ignore crates/web/*
+        --ignore crates/cli/*
+        --ignore crates/wgpu/*
+        --ignore fuzz/fuzz_targets/*
+        --excl-start begin-no-coverage
+        --excl-stop end-no-coverage
+        -o ./docs/coverage"
+    )
+    .run()?;
+
+    println!("Code coverage report available in `./docs/coverage` folder");
+
+    println!("Clean up");
+    sh.remove_path("./coverage/")?;
+    sh.remove_path("./fuzz/coverage/")?;
 
     Ok(())
 }

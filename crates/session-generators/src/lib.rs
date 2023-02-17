@@ -1,0 +1,103 @@
+use ironvnc_proto_generators::{any_valid_security_type, protocol_version};
+use ironvnc_session::client::{
+    ClientConnector, ClientConnectorState, DefaultSecuritySelector, NoSecurityHandshake, SecurityHandshake,
+};
+use proptest::prelude::*;
+
+pub fn security_handshake() -> impl Strategy<Value = Box<dyn SecurityHandshake>> {
+    prop_oneof![Just(Box::new(NoSecurityHandshake) as Box<_>)].no_shrink()
+}
+
+pub fn exchange_version_state() -> impl Strategy<Value = ClientConnectorState> {
+    Just(ClientConnectorState::ExchangeVersion)
+}
+
+pub fn exchange_security_state() -> impl Strategy<Value = ClientConnectorState> {
+    protocol_version().prop_map(|version| ClientConnectorState::ExchangeSecurity { version })
+}
+
+pub fn security_handshake_state() -> impl Strategy<Value = ClientConnectorState> {
+    (protocol_version(), any_valid_security_type(), security_handshake()).prop_map(|(version, security, handshake)| {
+        ClientConnectorState::SecurityHandshake {
+            version,
+            security,
+            handshake,
+        }
+    })
+}
+
+pub fn wait_for_security_result_state() -> impl Strategy<Value = ClientConnectorState> {
+    (protocol_version(), any_valid_security_type())
+        .prop_map(|(version, security)| ClientConnectorState::WaitForSecurityResult { version, security })
+}
+
+pub fn wait_for_server_init_state() -> impl Strategy<Value = ClientConnectorState> {
+    (protocol_version(), any_valid_security_type())
+        .prop_map(|(version, security)| ClientConnectorState::WaitForServerInit { version, security })
+}
+
+pub fn connected_state() -> impl Strategy<Value = ClientConnectorState> {
+    (protocol_version(), any_valid_security_type())
+        .prop_map(|(version, security)| ClientConnectorState::Connected { version, security })
+}
+
+pub fn any_client_connector_state() -> impl Strategy<Value = ClientConnectorState> {
+    prop_oneof![
+        exchange_version_state(),
+        exchange_security_state(),
+        security_handshake_state(),
+        wait_for_security_result_state(),
+        wait_for_server_init_state(),
+        connected_state(),
+    ]
+    .no_shrink()
+}
+
+pub fn exchange_version_connector() -> impl Strategy<Value = ClientConnector> {
+    exchange_version_state().prop_map(|state| ClientConnector {
+        state,
+        security_selector: Box::new(DefaultSecuritySelector),
+    })
+}
+
+pub fn exchange_security_connector() -> impl Strategy<Value = ClientConnector> {
+    exchange_security_state().prop_map(|state| ClientConnector {
+        state,
+        security_selector: Box::new(DefaultSecuritySelector),
+    })
+}
+
+pub fn security_handshake_connector() -> impl Strategy<Value = ClientConnector> {
+    security_handshake_state().prop_map(|state| ClientConnector {
+        state,
+        security_selector: Box::new(DefaultSecuritySelector),
+    })
+}
+
+pub fn wait_for_security_result_connector() -> impl Strategy<Value = ClientConnector> {
+    wait_for_security_result_state().prop_map(|state| ClientConnector {
+        state,
+        security_selector: Box::new(DefaultSecuritySelector),
+    })
+}
+
+pub fn wait_for_server_init_connector() -> impl Strategy<Value = ClientConnector> {
+    wait_for_server_init_state().prop_map(|state| ClientConnector {
+        state,
+        security_selector: Box::new(DefaultSecuritySelector),
+    })
+}
+
+pub fn connected_connector() -> impl Strategy<Value = ClientConnector> {
+    connected_state().prop_map(|state| ClientConnector {
+        state,
+        security_selector: Box::new(DefaultSecuritySelector),
+    })
+}
+
+pub fn any_client_connector() -> impl Strategy<Value = ClientConnector> {
+    any_client_connector_state().prop_map(|state| ClientConnector {
+        state,
+        security_selector: Box::new(DefaultSecuritySelector),
+    })
+}

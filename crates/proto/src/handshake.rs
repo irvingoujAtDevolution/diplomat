@@ -1,0 +1,560 @@
+//! Handshaking messages
+
+use alloc::vec::Vec;
+use core::fmt;
+
+use bytes::{Buf as _, BufMut as _, Bytes, BytesMut};
+use tap::prelude::*;
+
+use crate::string::VncString;
+use crate::{Error, Message};
+
+/// The ProtocolVersion message consists of 12 bytes interpreted as a string of ASCII characters
+/// in the format "RFB xxx.yyy\n" where xxx and yyy are the major and minor version numbers,
+/// padded with zeros.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#protocolversion)
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct ProtocolVersion([u8; 7]);
+
+// begin-no-coverage //
+impl fmt::Debug for ProtocolVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ProtocolVersion")
+            .field(&bstr::BStr::new(&self.0))
+            .finish()
+    }
+}
+
+impl fmt::Display for ProtocolVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "RFB {}", bstr::BStr::new(&self.0))
+    }
+}
+// end-no-coverage //
+
+impl ProtocolVersion {
+    //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+    //= type=implication
+    //# The ProtocolVersion message consists of 12 bytes interpreted as a
+    //# string of ASCII characters in the format "RFB xxx.yyy\n" where xxx
+    //# and yyy are the major and minor version numbers, left-padded with
+    //# zeros:
+    //#
+    //#     RFB 003.008\n (hex 52 46 42 20 30 30 33 2e 30 30 38 0a)
+
+    pub const fn new(version: &[u8; 7]) -> Self {
+        Self(*version)
+    }
+
+    pub const V3_3: Self = Self::new(b"003.003");
+    pub const V3_7: Self = Self::new(b"003.007");
+    pub const V3_8: Self = Self::new(b"003.008");
+}
+
+impl Message for ProtocolVersion {
+    const NAME: &'static str = "ProtocolVersion";
+
+    const FIXED_PART_SIZE: usize = 12 /* version message */;
+
+    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+        dst.put(b"RFB ".as_slice());
+        dst.put(self.0.as_slice());
+        dst.put_u8(b'\n');
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        Self::FIXED_PART_SIZE
+    }
+
+    fn decode(src: &mut Bytes) -> Result<Self, Error>
+    where
+        Self: Sized,
+    {
+        ensure_fixed_part_size!(in: src);
+
+        if src[0..3] != *b"RFB" {
+            return Err(Error::InvalidMessage {
+                name: ProtocolVersion::NAME,
+                field: "version-message",
+                reason: "does not start with `RFB`",
+            });
+        }
+
+        let version: [u8; 7] = src[4..11].try_into().expect("7-bytes version number");
+
+        // Consume buffer bytes
+        src.advance(Self::FIXED_PART_SIZE);
+
+        Ok(Self(version))
+    }
+
+    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::FIXED_PART_SIZE)
+    }
+}
+
+/// The server lists the security types which it supports.
+/// If number-of-security-types is zero, then for some reason the connection failed
+/// (e.g. the server cannot support the desired protocol version).
+/// This is followed by a string describing the reason (where a string is specified as a
+/// length followed by that many ASCII characters)
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#security)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum SecurityListV37 {
+    Success { security_types: Vec<SecurityType> },
+    Failure { reason: VncString },
+}
+
+impl Message for SecurityListV37 {
+    const NAME: &'static str = "SecurityListV37";
+
+    const FIXED_PART_SIZE: usize = 1 /* number-of-security-types */;
+
+    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+        match self {
+            SecurityListV37::Success { security_types } => {
+                let length = cast_length!(security_types.len(), "security-types")?;
+
+                if length == 0 {
+                    return Err(Error::InvalidMessage {
+                        name: Self::NAME,
+                        field: "number-of-security-types",
+                        reason: "expected number-of-security-types to be non-zero",
+                    });
+                }
+
+                dst.put_u8(length);
+
+                for security_type in security_types {
+                    dst.put_u8(u8::from(*security_type));
+                }
+            }
+            SecurityListV37::Failure { reason } => {
+                dst.put_u8(0);
+                encode_string!(dst, reason, "reason")?;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        let additional_length = match self {
+            SecurityListV37::Success { security_types } => security_types.len(),
+            SecurityListV37::Failure { reason } => reason.len() + 4,
+        };
+
+        Self::FIXED_PART_SIZE + additional_length
+    }
+
+    fn decode(src: &mut Bytes) -> Result<Self, Error>
+    where
+        Self: Sized,
+    {
+        ensure_fixed_part_size!(in: src);
+
+        let number_of_security_types = src.get_u8().pipe(usize::from);
+
+        if number_of_security_types == 0 {
+            //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
+            //# If number-of-security-types is zero, then for some reason the
+            //# connection failed (e.g., the server cannot support the desired
+            //# protocol version).
+
+            Ok(Self::Failure {
+                reason: decode_string!(src, "reason")?,
+            })
+        } else {
+            ensure_size!(name: Self::NAME, in: src, size: number_of_security_types);
+
+            let security_types = (0..number_of_security_types)
+                .map(|_| SecurityType::from(src.get_u8()))
+                .collect();
+
+            Ok(Self::Success { security_types })
+        }
+    }
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_fixed_part_size!(in: bytes);
+
+        let additional_length = match bytes[0] {
+            0 => string_expected_length!(in: bytes, offset: 1, field: "reason")?,
+            1.. => usize::from(bytes[0]), // number-of-security-types
+        };
+
+        let total_length = Self::FIXED_PART_SIZE + additional_length;
+
+        Ok(total_length)
+    }
+}
+
+/// The client sends back a single byte indicating which security type is to be used on the connection.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#security)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct SecurityChoiceV37 {
+    pub security_type: SecurityType,
+}
+
+impl Message for SecurityChoiceV37 {
+    const NAME: &'static str = "SecurityChoiceV37";
+
+    const FIXED_PART_SIZE: usize = 1 /* security-type */;
+
+    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+        dst.put_u8(u8::from(self.security_type));
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        Self::FIXED_PART_SIZE
+    }
+
+    fn decode(src: &mut Bytes) -> Result<Self, Error>
+    where
+        Self: Sized,
+    {
+        ensure_fixed_part_size!(in: src);
+
+        let security_type = src.get_u8().pipe(SecurityType::from);
+
+        Ok(Self { security_type })
+    }
+
+    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::FIXED_PART_SIZE)
+    }
+}
+
+/// The server decides the security type and sends a single word.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#security)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum SecurityChoiceV33 {
+    Success { security_type: SecurityType },
+    Failure { reason: VncString },
+}
+
+impl Message for SecurityChoiceV33 {
+    const NAME: &'static str = "SecurityChoiceV33";
+
+    const FIXED_PART_SIZE: usize = 4 /* security-type */;
+
+    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+        match self {
+            SecurityChoiceV33::Success { security_type } => {
+                // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#security
+                // The security-type may only take the value 0, 1 or 2.
+                let security_type = match u8::from(*security_type) {
+                    0 => {
+                        return Err(Error::InvalidMessage {
+                            name: Self::NAME,
+                            field: "security-type",
+                            reason: "expected security-type to be non-zero (non-invalid)",
+                        })
+                    }
+                    value @ 1..=2 => u32::from(value),
+                    3.. => {
+                        return Err(Error::InvalidMessage {
+                            name: Self::NAME,
+                            field: "security-type",
+                            reason: "may only take the value 0, 1 or 2",
+                        })
+                    }
+                };
+
+                dst.put_u32(security_type);
+            }
+            SecurityChoiceV33::Failure { reason } => {
+                dst.put_u32(u32::from(SecurityType::INVALID));
+                encode_string!(dst, reason, "reason")?;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        let additional_length = match self {
+            SecurityChoiceV33::Success { .. } => 0,
+            SecurityChoiceV33::Failure { reason } => reason.len() + 4,
+        };
+
+        Self::FIXED_PART_SIZE + additional_length
+    }
+
+    fn decode(src: &mut Bytes) -> Result<Self, Error>
+    where
+        Self: Sized,
+    {
+        ensure_fixed_part_size!(in: src);
+
+        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#security
+        // The security-type may only take the value 0, 1 or 2.
+        let security_type = match src.get_u32() {
+            value @ 0..=2 => SecurityType::from(value as u8),
+            3.. => {
+                return Err(Error::InvalidMessage {
+                    name: Self::NAME,
+                    field: "security-type",
+                    reason: "may only take the value 0, 1 or 2",
+                })
+            }
+        };
+
+        if security_type == SecurityType::INVALID {
+            Ok(Self::Failure {
+                reason: decode_string!(src, "reason")?,
+            })
+        } else {
+            Ok(Self::Success { security_type })
+        }
+    }
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_fixed_part_size!(in: bytes);
+
+        let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
+            0 => string_expected_length!(in: bytes, offset: 4, field: "reason")?,
+            1.. => 0,
+        };
+
+        Ok(Self::FIXED_PART_SIZE + additional_length)
+    }
+}
+
+/// The server sends a word to inform the client whether the security handshaking was successful.
+/// If unsuccessful, the server sends a string describing the reason for the failure, and then closes the connection.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#securityresult)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum SecurityResultV38 {
+    Ok,
+    Failed { reason: VncString },
+    FailedTooManyAttempts { reason: VncString },
+}
+
+impl Message for SecurityResultV38 {
+    const NAME: &'static str = "SecurityResultV38";
+
+    const FIXED_PART_SIZE: usize = 4 /* status */;
+
+    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+        match self {
+            Self::Ok => {
+                dst.put_u32(0);
+            }
+            Self::Failed { reason } => {
+                dst.put_u32(1);
+                encode_string!(dst, reason, "reason")?;
+            }
+            Self::FailedTooManyAttempts { reason } => {
+                dst.put_u32(2);
+                encode_string!(dst, reason, "reason")?;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        let additional_length = match self {
+            SecurityResultV38::Ok => 0,
+            SecurityResultV38::Failed { reason } | SecurityResultV38::FailedTooManyAttempts { reason } => {
+                reason.len() + 4
+            }
+        };
+
+        Self::FIXED_PART_SIZE + additional_length
+    }
+
+    fn decode(src: &mut Bytes) -> Result<Self, Error>
+    where
+        Self: Sized,
+    {
+        ensure_fixed_part_size!(in: src);
+
+        let status = src.get_u32();
+
+        match status {
+            0 => Ok(Self::Ok),
+            1 => Ok(Self::Failed {
+                reason: decode_string!(src, "reason")?,
+            }),
+            2 => Ok(Self::FailedTooManyAttempts {
+                reason: decode_string!(src, "reason")?,
+            }),
+            3.. => Err(Error::InvalidMessage {
+                name: Self::NAME,
+                field: "status",
+                reason: "unknown status",
+            }),
+        }
+    }
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_fixed_part_size!(in: bytes);
+
+        let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
+            1..=2 => string_expected_length!(in: bytes, offset: 4, field: "reason")?,
+            0 | 3.. => 0,
+        };
+
+        Ok(Self::FIXED_PART_SIZE + additional_length)
+    }
+}
+
+/// The server sends a word to inform the client whether the security handshaking was successful.
+/// If unsuccessful, the server closes the connection.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#securityresult)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum SecurityResultV33 {
+    Ok,
+    Failed,
+    FailedTooManyAttempts,
+}
+
+impl Message for SecurityResultV33 {
+    const NAME: &'static str = "SecurityResultV33";
+
+    const FIXED_PART_SIZE: usize = 4 /* status */;
+
+    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+        match self {
+            Self::Ok => {
+                dst.put_u32(0);
+            }
+            Self::Failed => {
+                dst.put_u32(1);
+            }
+            Self::FailedTooManyAttempts => {
+                dst.put_u32(2);
+            }
+        }
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        Self::FIXED_PART_SIZE
+    }
+
+    fn decode(src: &mut Bytes) -> Result<Self, Error>
+    where
+        Self: Sized,
+    {
+        ensure_fixed_part_size!(in: src);
+
+        let status = src.get_u32();
+
+        match status {
+            0 => Ok(Self::Ok),
+            1 => Ok(Self::Failed),
+            2 => Ok(Self::FailedTooManyAttempts),
+            3.. => Err(Error::InvalidMessage {
+                name: Self::NAME,
+                field: "status",
+                reason: "unknown status",
+            }),
+        }
+    }
+
+    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::FIXED_PART_SIZE)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[repr(transparent)]
+pub struct SecurityType(u8);
+
+impl SecurityType {
+    pub const INVALID: Self = Self(0);
+    pub const NONE: Self = Self(1);
+    pub const VNC_AUTHENTICATION: Self = Self(2);
+    pub const RSA_AES: Self = Self(5);
+    pub const RSA_AES_UNENCRYPTED: Self = Self(6);
+    pub const RSA_AES_TWO_STEP: Self = Self(13);
+    pub const TIGHT: Self = Self(16);
+    pub const ULTRA: Self = Self(17);
+    pub const TLS: Self = Self(18);
+    pub const VENCRYPT: Self = Self(19);
+    pub const SASL: Self = Self(20);
+    pub const MD5_HASH_AUTHENTICATION: Self = Self(21);
+    pub const XVP_AUTHENTICATION: Self = Self(22);
+    pub const SECURE_TUNNEL: Self = Self(23);
+    pub const INTEGRATED_SSH: Self = Self(24);
+    pub const DIFFIE_HELLMAN_AUTHENTICATION: Self = Self(30);
+    pub const MSLOGONII_AUTHENTICATION: Self = Self(113);
+    pub const RSA_AES_256: Self = Self(129);
+    pub const RSA_AES_256_UNENCRYPTED: Self = Self(130);
+    pub const RSA_AES_256_TWO_STEP: Self = Self(133);
+}
+
+impl From<u8> for SecurityType {
+    fn from(value: u8) -> Self {
+        SecurityType(value)
+    }
+}
+
+impl From<SecurityType> for u8 {
+    fn from(value: SecurityType) -> Self {
+        value.0
+    }
+}
+
+impl From<SecurityType> for u32 {
+    fn from(value: SecurityType) -> Self {
+        u32::from(value.0)
+    }
+}
+
+// begin-no-coverage //
+impl fmt::Debug for SecurityType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}{{{:03}}}", self, self.0)
+    }
+}
+
+impl fmt::Display for SecurityType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::INVALID => write!(f, "INVALID"),
+            Self::NONE => write!(f, "NONE"),
+            Self::VNC_AUTHENTICATION => write!(f, "VNC AUTHENTICATION"),
+            Self::RSA_AES => write!(f, "RSA AES"),
+            Self::RSA_AES_UNENCRYPTED => write!(f, "RSA AES UNENCRYPTED"),
+            Self::RSA_AES_TWO_STEP => write!(f, "RSA AES TWO STEP"),
+            Self::TIGHT => write!(f, "TIGHT"),
+            Self::ULTRA => write!(f, "ULTRA"),
+            Self::TLS => write!(f, "TLS"),
+            Self::VENCRYPT => write!(f, "VENCRYPT"),
+            Self::SASL => write!(f, "SASL"),
+            Self::MD5_HASH_AUTHENTICATION => write!(f, "MD5 HASH AUTHENTICATION"),
+            Self::XVP_AUTHENTICATION => write!(f, "XVP AUTHENTICATION"),
+            Self::SECURE_TUNNEL => write!(f, "SECURE TUNNEL"),
+            Self::INTEGRATED_SSH => write!(f, "INTEGRATED SSH"),
+            Self::DIFFIE_HELLMAN_AUTHENTICATION => write!(f, "DIFFIE HELLMAN AUTHENTICATION"),
+            Self::MSLOGONII_AUTHENTICATION => write!(f, "MSLOGONII AUTHENTICATION"),
+            Self::RSA_AES_256 => write!(f, "RSA AES 256"),
+            Self::RSA_AES_256_UNENCRYPTED => write!(f, "RSA AES 256 UNENCRYPTED"),
+            Self::RSA_AES_256_TWO_STEP => write!(f, "RSA AES 256 TWO STEP"),
+            Self(_) => write!(f, "OTHER"),
+        }
+    }
+}
+// end-no-coverage //

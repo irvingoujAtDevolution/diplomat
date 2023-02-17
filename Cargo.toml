@@ -23,6 +23,10 @@ inherits = "release"
 opt-level = "s"
 lto = true
 
+[features]
+default = []
+std = ["ironvnc-proto/std", "ironvnc-session/std", "ironvnc-graphics/std", "ironvnc-input/std"]
+
 [dependencies]
 ironvnc-proto = { path = "crates/proto" }
 ironvnc-session = { path = "crates/session" }

@@ -8,14 +8,17 @@ FLAGS:
   -h, --help      Prints help information
 
 TASKS:
-  ci              Runs checks required on CI
-  ci formatting   Checks formatting
-  ci tests        Runs tests
-  ci lints        Checks lints
-  ci wasm         Ensures wasm module is compatible for the web
+  ci              Runs all checks required on CI
+  check [all]     Runs all checks
+  check fmt       Checks formatting
+  check tests     Runs tests
+  check lints     Checks lints
+  check wasm      Ensures wasm module is compatible for the web
+  check fuzz      Fuzz all targets for a few seconds
   duvet install   Install appropriate duvet binary in ./target/bin folder
   duvet report    Generate specification compliance report
   deploy gh-pages Deploys GitHub pages
+  coverage        Generate code-coverage data using all fuzz targets
   clean           Clean workspace
 ";
 
@@ -25,14 +28,16 @@ pub fn print_help() {
 
 pub enum Action {
     ShowHelp,
-    Ci,
-    CiFormatting,
-    CiTests,
-    CiLints,
-    CiWasm,
+    CheckAll,
+    CheckFmt,
+    CheckTests,
+    CheckLints,
+    CheckWasm,
+    CheckFuzz,
     DuvetInstall,
     DuvetReport,
     DeployGitHubPages,
+    Coverage,
     Clean,
 }
 
@@ -43,24 +48,27 @@ pub fn parse_args() -> anyhow::Result<Action> {
         Action::ShowHelp
     } else {
         match args.subcommand()?.as_deref() {
-            Some("ci") => match args.subcommand()?.as_deref() {
-                Some("formatting") => Action::CiFormatting,
-                Some("tests") => Action::CiTests,
-                Some("lints") => Action::CiLints,
-                Some("wasm") => Action::CiWasm,
-                None => Action::Ci,
-                Some(_) => anyhow::bail!("Unknown CI action"),
+            Some("ci") => Action::CheckAll,
+            Some("check") => match args.subcommand()?.as_deref() {
+                Some("fmt") => Action::CheckFmt,
+                Some("tests") => Action::CheckTests,
+                Some("lints") => Action::CheckLints,
+                Some("wasm") => Action::CheckWasm,
+                Some("fuzz") => Action::CheckFuzz,
+                Some("all") | None => Action::CheckAll,
+                Some(_) => anyhow::bail!("Unknown check action"),
             },
             Some("duvet") => match args.subcommand()?.as_deref() {
                 Some("install") => Action::DuvetInstall,
                 Some("report") => Action::DuvetReport,
-                None | Some(_) => anyhow::bail!("Unknown install action"),
+                None | Some(_) => anyhow::bail!("Unknown duvet action"),
             },
             Some("deploy") => match args.subcommand()?.as_deref() {
                 Some("gh-pages") => Action::DeployGitHubPages,
                 None | Some(_) => anyhow::bail!("Unknown deploy action"),
             },
             Some("clean") => Action::Clean,
+            Some("coverage") => Action::Coverage,
             None | Some(_) => Action::ShowHelp,
         }
     };

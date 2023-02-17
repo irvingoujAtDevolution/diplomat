@@ -8,4 +8,11 @@ homepage = "https://github.com/Devolutions/IronVNC"
 repository = "https://github.com/Devolutions/IronVNC"
 authors = ["Devolutions Inc. <infos@devolutions.net>"]
 
+[features]
+default = []
+std = []
+
 [dependencies]
+
+[dev-dependencies]
+proptest = "1.1.0"

@@ -23,19 +23,22 @@ fn main() -> anyhow::Result<()> {
 
     match action {
         Action::ShowHelp => cli::print_help(),
-        Action::Ci => {
+        Action::CheckAll => {
             tasks::check_formatting(&sh)?;
             tasks::run_tests(&sh)?;
             tasks::check_lints(&sh)?;
             tasks::check_wasm(&sh)?;
+            tasks::check_fuzz(&sh)?;
         }
-        Action::CiFormatting => tasks::check_formatting(&sh)?,
-        Action::CiTests => tasks::run_tests(&sh)?,
-        Action::CiLints => tasks::check_lints(&sh)?,
-        Action::CiWasm => tasks::check_wasm(&sh)?,
+        Action::CheckFmt => tasks::check_formatting(&sh)?,
+        Action::CheckTests => tasks::run_tests(&sh)?,
+        Action::CheckLints => tasks::check_lints(&sh)?,
+        Action::CheckWasm => tasks::check_wasm(&sh)?,
+        Action::CheckFuzz => tasks::check_fuzz(&sh)?,
         Action::DuvetInstall => tasks::duvet_install(&sh)?,
         Action::DuvetReport => tasks::duvet_report(&sh)?,
         Action::DeployGitHubPages => tasks::deploy_github_pages(&sh)?,
+        Action::Coverage => tasks::report_code_coverage(&sh)?,
         Action::Clean => tasks::clean_workspace(&sh)?,
     }
 

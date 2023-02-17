@@ -7,7 +7,8 @@ pub struct Section {
 
 impl Section {
     pub fn new(name: &'static str) -> Section {
-        println!("::group::{name}");
+        flush_all();
+        eprintln!("::group::{name}");
         let start = Instant::now();
         Section { name, start }
     }
@@ -15,7 +16,15 @@ impl Section {
 
 impl Drop for Section {
     fn drop(&mut self) {
-        println!("{}: {:.2?}", self.name, self.start.elapsed());
-        println!("::endgroup::");
+        flush_all();
+        eprintln!("{}: {:.2?}", self.name, self.start.elapsed());
+        eprintln!("::endgroup::");
     }
+}
+
+fn flush_all() {
+    use std::io::{self, Write as _};
+
+    let _ = io::stdout().flush();
+    let _ = io::stderr().flush();
 }

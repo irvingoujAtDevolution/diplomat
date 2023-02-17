@@ -27,7 +27,15 @@ target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1"
 #     RFB 003.008\n (hex 52 46 42 20 30 30 33 2e 30 30 38 0a)
 
 [[spec]]
-level = "SHOULD"
+level = "MUST"
+quote = '''
+Handshaking begins by the server sending the client a ProtocolVersion
+message.  This lets the client know which is the highest RFB protocol
+version number supported by the server.
+'''
+
+[[spec]]
+level = "MUST"
 quote = '''
 The client then replies with
 a similar message giving the version number of the protocol that
@@ -39,13 +47,7 @@ server).
 level = "SHOULD"
 quote = '''
 A client should never request a protocol version higher
-than that offered by the server.
-'''
-
-[[spec]]
-level = "MAY"
-quote = '''
-It is intended that both clients
+than that offered by the server. It is intended that both clients
 and servers may provide some level of backwards compatibility by this
 mechanism.
 '''
@@ -58,3 +60,13 @@ but should be interpreted as 3.3 since they do not implement the
 different handshake in 3.7 or 3.8.
 '''
 
+[[spec]]
+level = "MUST"
+quote = '''
+The ProtocolVersion message consists of 12 bytes interpreted as a
+string of ASCII characters in the format "RFB xxx.yyy\n" where xxx
+and yyy are the major and minor version numbers, left-padded with
+zeros:
+
+    RFB 003.008\n (hex 52 46 42 20 30 30 33 2e 30 30 38 0a)
+'''

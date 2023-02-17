@@ -1,1 +1,127 @@
-#![no_std]
+#![cfg_attr(not(feature = "std"), no_std)]
+
+extern crate alloc;
+
+#[macro_use]
+mod macros;
+
+pub mod client;
+pub mod encoding;
+pub mod handshake;
+pub mod initialisation;
+pub mod padding;
+pub mod security;
+pub mod server;
+pub mod string;
+
+use core::fmt;
+
+use bytes::{Bytes, BytesMut};
+
+pub trait Message {
+    const NAME: &'static str;
+
+    const FIXED_PART_SIZE: usize;
+
+    fn name(&self) -> &'static str {
+        Self::NAME
+    }
+
+    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error>;
+
+    fn frame_length(&self) -> usize;
+
+    fn decode(src: &mut Bytes) -> Result<Self, Error>
+    where
+        Self: Sized;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error>;
+}
+
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub enum Error {
+    NotEnoughBytes {
+        name: &'static str,
+        received: usize,
+        expected: usize,
+    },
+    InvalidMessage {
+        name: &'static str,
+        field: &'static str,
+        reason: &'static str,
+    },
+    UnexpectedMessageType {
+        name: &'static str,
+        got: u8,
+    },
+}
+
+#[cfg(feature = "std")]
+impl std::error::Error for Error {}
+
+#[cfg(feature = "std")]
+impl From<Error> for std::io::Error {
+    fn from(error: Error) -> Self {
+        std::io::Error::new(std::io::ErrorKind::Other, error)
+    }
+}
+
+// begin-no-coverage //
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::NotEnoughBytes {
+                name,
+                received,
+                expected,
+            } => write!(
+                f,
+                "Not enough bytes provided to decode {name}: received {received} bytes, expected {expected} bytes"
+            ),
+            Error::InvalidMessage { name, field, reason } => {
+                write!(f, "Invalid `{field}` in {name}: {reason}")
+            }
+            Error::UnexpectedMessageType { name, got } => {
+                write!(f, "Invalid message type ({got}) for {name}")
+            }
+        }
+    }
+}
+// end-no-coverage //
+
+pub fn decode_frame<T: Message>(src: &mut BytesMut) -> Result<Option<T>, Error> {
+    let expected_frame_length = match T::find_frame_length(src) {
+        Ok(length) => length,
+        Err(Error::NotEnoughBytes { received, expected, .. }) => {
+            // Not enough bytes to find the frame length, reserve more space immediately
+            src.reserve(expected - received);
+            return Ok(None);
+        }
+        Err(e) => return Err(e),
+    };
+
+    if src.len() < expected_frame_length {
+        // The full packet has not arrived yet.
+        // Reserve enough space in the buffer to fit the whole frame (good performance-wise).
+        src.reserve(expected_frame_length - src.len());
+
+        // Inform the caller that more bytes are required to form the next frame.
+        return Ok(None);
+    }
+
+    // `split_to` is modifying `src` such that it no longer contains this frame (`advance` could have been used as well)
+    let mut packet_bytes = src.split_to(expected_frame_length).freeze();
+
+    // Parse the VNC message contained in this frame
+    let message = T::decode(&mut packet_bytes)?;
+    debug_assert_eq!(packet_bytes.len(), 0);
+
+    // Hands the frame
+    Ok(Some(message))
+}
+
+pub fn encode_frame<T: Message>(item: T, dst: &mut BytesMut) -> Result<(), Error> {
+    item.encode(dst)?;
+    Ok(())
+}

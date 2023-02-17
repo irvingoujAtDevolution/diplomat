@@ -1,0 +1,11 @@
+[package]
+name = "ironvnc-session-generators"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+ironvnc-session = { path = "../session" }
+ironvnc-proto-generators = { path = "../proto-generators" }
+proptest = "1.1.0"
+bytes = "1.4.0"

@@ -1,0 +1,40 @@
+[package]
+name = "ironvnc-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Prevent this from interfering with workspaces
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[dependencies]
+ironvnc-proto = { path = "../crates/proto", features = ["arbitrary"] }
+ironvnc-session = { path = "../crates/session", features = ["arbitrary"] }
+libfuzzer-sys = "0.4"
+bytes = "1.4.0"
+arbitrary = { version = "1", features = ["derive"] }
+
+[[bin]]
+name = "message_decoding"
+path = "fuzz_targets/message_decoding.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "round_trip"
+path = "fuzz_targets/round_trip.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "client_connector"
+path = "fuzz_targets/client_connector.rs"
+test = false
+doc = false
