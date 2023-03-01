@@ -15,7 +15,7 @@ members = ["."]
 debug = 1
 
 [dependencies]
-ironvnc-proto = { path = "../crates/proto", features = ["arbitrary"] }
+ironvnc-pdu = { path = "../crates/pdu", features = ["arbitrary"] }
 ironvnc-session = { path = "../crates/session", features = ["arbitrary"] }
 libfuzzer-sys = "0.4"
 bytes = "1.4.0"

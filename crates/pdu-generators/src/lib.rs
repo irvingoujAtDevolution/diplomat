@@ -1,9 +1,9 @@
-use ironvnc_proto::handshake::{
+use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
     SecurityType,
 };
-use ironvnc_proto::string::VncString;
-use ironvnc_proto::Message;
+use ironvnc_pdu::string::VncString;
+use ironvnc_pdu::{PduDecode as _, PduEncode, PduHint};
 use proptest::collection::vec;
 use proptest::prelude::*;
 
@@ -14,7 +14,7 @@ pub fn vnc_string() -> impl Strategy<Value = VncString> {
 pub fn payload<M>(message: M) -> impl Strategy<Value = (M::Value, bytes::Bytes)>
 where
     M: Strategy,
-    M::Value: Message,
+    M::Value: PduEncode,
 {
     message.prop_map(|message| {
         let mut buf = bytes::BytesMut::new();
@@ -23,14 +23,14 @@ where
     })
 }
 
-pub fn any_payload() -> impl Strategy<Value = (&'static str, bytes::Bytes)> {
+pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, bytes::Bytes)> {
     prop_oneof![
-        payload(protocol_version()).prop_map(|(m, payload)| (m.name(), payload)),
-        payload(security_list_v37()).prop_map(|(m, payload)| (m.name(), payload)),
-        payload(security_choice_v37()).prop_map(|(m, payload)| (m.name(), payload)),
-        payload(security_choice_v33()).prop_map(|(m, payload)| (m.name(), payload)),
-        payload(security_result_v38()).prop_map(|(m, payload)| (m.name(), payload)),
-        payload(security_result_v33()).prop_map(|(m, payload)| (m.name(), payload)),
+        payload(protocol_version()).prop_map(|(_, payload)| (ProtocolVersion::HINT, payload)),
+        payload(security_list_v37()).prop_map(|(_, payload)| (SecurityListV37::HINT, payload)),
+        payload(security_choice_v37()).prop_map(|(_, payload)| (SecurityChoiceV37::HINT, payload)),
+        payload(security_choice_v33()).prop_map(|(_, payload)| (SecurityChoiceV33::HINT, payload)),
+        payload(security_result_v38()).prop_map(|(_, payload)| (SecurityResultV38::HINT, payload)),
+        payload(security_result_v33()).prop_map(|(_, payload)| (SecurityResultV33::HINT, payload)),
     ]
     .no_shrink()
 }

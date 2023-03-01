@@ -1,5 +1,5 @@
 use bytes::{Bytes, BytesMut};
-use ironvnc_proto::padding::Padding;
+use ironvnc_pdu::padding::Padding;
 use proptest::prelude::*;
 
 //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7

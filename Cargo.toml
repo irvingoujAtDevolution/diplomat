@@ -25,10 +25,10 @@ lto = true
 
 [features]
 default = []
-std = ["ironvnc-proto/std", "ironvnc-session/std", "ironvnc-graphics/std", "ironvnc-input/std"]
+std = ["ironvnc-pdu/std", "ironvnc-session/std", "ironvnc-graphics/std", "ironvnc-input/std"]
 
 [dependencies]
-ironvnc-proto = { path = "crates/proto" }
+ironvnc-pdu = { path = "crates/pdu" }
 ironvnc-session = { path = "crates/session" }
 ironvnc-graphics = { path = "crates/graphics" }
 ironvnc-input = { path = "crates/input" }

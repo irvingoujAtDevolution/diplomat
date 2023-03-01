@@ -1,7 +1,7 @@
 use bytes::{Bytes, BytesMut};
-use ironvnc_proto::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityType};
-use ironvnc_proto::Message as _;
-use ironvnc_proto_generators::*;
+use ironvnc_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityType};
+use ironvnc_pdu::{PduDecode as _, PduHint};
+use ironvnc_pdu_generators::*;
 use ironvnc_session::client::ClientConnector;
 use ironvnc_session::StateMachine as _;
 use ironvnc_session_generators::*;
@@ -25,13 +25,13 @@ pub fn security_choice_v33_supported_type() -> impl Strategy<Value = SecurityCho
     ]
 }
 
-pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &'static str, Bytes)> {
+pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &'static dyn PduHint, Bytes)> {
     exchange_security_connector().prop_flat_map(|connector| {
         let version = connector.version().unwrap();
         if version >= ProtocolVersion::V3_7 {
             (
                 Just(connector),
-                Just(SecurityListV37::NAME),
+                Just(SecurityListV37::HINT),
                 payload(security_list_v37_supported_types())
                     .prop_map(|(_, payload)| payload)
                     .boxed(),
@@ -39,7 +39,7 @@ pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &
         } else {
             (
                 Just(connector),
-                Just(SecurityChoiceV33::NAME),
+                Just(SecurityChoiceV33::HINT),
                 payload(security_choice_v33_supported_type())
                     .prop_map(|(_, payload)| payload)
                     .boxed(),

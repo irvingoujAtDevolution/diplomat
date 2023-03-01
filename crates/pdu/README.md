@@ -1,6 +1,6 @@
-# IronVNC Proto
+# IronVNC PDU
 
-This crate provides the building blocks to implement VNC packet encoding and decoding.
+This crate provides the building blocks to implement VNC PDU encoding and decoding.
 It only implements the most basic VNC messages (everything found in `RFC6143`).
 More advanced extensions are provided in separate crates.
 

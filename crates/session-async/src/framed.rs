@@ -1,7 +1,7 @@
 use std::io;
 
 use bytes::BytesMut;
-use ironvnc_proto::Message;
+use ironvnc_pdu::{PduDecode, PduEncode};
 
 pub struct Framed<S> {
     stream: S,
@@ -40,8 +40,8 @@ impl<S> Framed<S> {
 }
 
 /// Function to call when there are no more bytes available to be read from the underlying I/O.
-fn decode_frame_eof<T: Message>(buf: &mut BytesMut) -> io::Result<Option<T>> {
-    match ironvnc_proto::decode_frame::<T>(buf)? {
+fn decode_frame_eof<T: PduDecode>(buf: &mut BytesMut) -> io::Result<Option<T>> {
+    match ironvnc_pdu::decode_frame::<T>(buf)? {
         Some(frame) => Ok(Some(frame)),
         None => {
             if buf.is_empty() {
@@ -64,12 +64,12 @@ mod __tokio_impl {
     where
         S: Unpin + AsyncRead,
     {
-        pub async fn read_frame<T: Message>(&mut self) -> io::Result<Option<T>> {
+        pub async fn read_frame<T: PduDecode>(&mut self) -> io::Result<Option<T>> {
             use tokio::io::AsyncReadExt as _;
 
             loop {
                 // Try decoding and see if a frame has been received already
-                if let Some(frame) = ironvnc_proto::decode_frame(&mut self.buf)? {
+                if let Some(frame) = ironvnc_pdu::decode_frame(&mut self.buf)? {
                     return Ok(Some(frame));
                 }
 
@@ -118,7 +118,7 @@ mod __tokio_impl {
     where
         S: Unpin + AsyncWrite,
     {
-        pub async fn write_frame<T: Message>(&mut self, message: &T) -> io::Result<()> {
+        pub async fn write_frame<T: PduEncode>(&mut self, message: &T) -> io::Result<()> {
             use tokio::io::AsyncWriteExt as _;
 
             let frame_length = message.frame_length();
@@ -153,12 +153,12 @@ mod __futures_impl {
     where
         S: Unpin + AsyncRead,
     {
-        pub async fn read_frame<T: Message>(&mut self) -> io::Result<Option<T>> {
+        pub async fn read_frame<T: PduDecode>(&mut self) -> io::Result<Option<T>> {
             use futures_util::io::AsyncReadExt as _;
 
             loop {
                 // Try decoding and see if a frame has been received already
-                if let Some(frame) = ironvnc_proto::decode_frame(&mut self.buf)? {
+                if let Some(frame) = ironvnc_pdu::decode_frame(&mut self.buf)? {
                     return Ok(Some(frame));
                 }
 
@@ -218,7 +218,7 @@ mod __futures_impl {
     where
         S: Unpin + AsyncWrite,
     {
-        pub async fn write_frame<T: Message>(&mut self, message: &T) -> io::Result<()> {
+        pub async fn write_frame<T: PduEncode>(&mut self, message: &T) -> io::Result<()> {
             use futures_util::io::AsyncWriteExt as _;
 
             let frame_length = message.frame_length();

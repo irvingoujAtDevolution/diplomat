@@ -1,4 +1,4 @@
-use ironvnc_proto_generators::{any_valid_security_type, protocol_version};
+use ironvnc_pdu_generators::{any_valid_security_type, protocol_version};
 use ironvnc_session::client::{
     ClientConnector, ClientConnectorState, DefaultSecuritySelector, NoSecurityHandshake, SecurityHandshake,
 };

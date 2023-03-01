@@ -3,7 +3,7 @@ use std::io;
 use bytes::BytesMut;
 #[cfg(feature = "futures")]
 use futures_util::io::{AsyncRead, AsyncWrite};
-use ironvnc_proto::handshake::{ProtocolVersion, SecurityType};
+use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
 use ironvnc_session::client::{ClientConnector, ClientConnectorState};
 use ironvnc_session::{NextFrameInfo, StateMachine as _};
 #[cfg(feature = "tokio")]
@@ -28,17 +28,16 @@ where
     info!("Begin connection procedure");
 
     while !connector.state().is_terminal() {
-        debug!(
-            connector.state = connector.state().name(),
-            next_frame = connector.next_frame_hint(),
-            "Wait for next frame",
-        );
+        debug!(connector.state = connector.state().name(), "Wait for next frame",);
 
         let n_read = framed.read().await?;
 
         match connector.next_frame_info(framed.peek()) {
-            NextFrameInfo::Length(frame_length) => {
-                trace!(frame_length, "Read frame");
+            NextFrameInfo::KnownLength {
+                len: frame_length,
+                hint: frame_hint,
+            } => {
+                trace!(frame_length, frame_hint = frame_hint.as_str(), "Read frame");
                 let frame = framed.read_exact(frame_length).await?;
                 trace!("Frame received");
 
@@ -54,8 +53,8 @@ where
                 trace!(response_len = response.len(), "Send response",);
                 framed.write_all(&response).await?;
             }
-            NextFrameInfo::UnknownLength => {
-                trace!("Read {n_read} bytes. Not enough...");
+            NextFrameInfo::UnknownLength { hint: frame_hint } => {
+                trace!(frame_hint = frame_hint.as_str(), "Read {n_read} bytes. Not enough...");
             }
             NextFrameInfo::Unexpected => break,
         }

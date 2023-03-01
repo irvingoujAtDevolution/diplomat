@@ -4,15 +4,19 @@ extern crate alloc;
 #[macro_use]
 extern crate tracing;
 
+#[macro_use]
+mod macros;
+
 pub mod client;
 
 use alloc::boxed::Box;
 use core::fmt;
 
 use bytes::{Bytes, BytesMut};
-use ironvnc_proto::string::VncString;
+use ironvnc_pdu::string::VncString;
+use ironvnc_pdu::PduHint;
 
-pub trait State: Send + Sync + core::fmt::Debug {
+pub trait State: Send + Sync + core::fmt::Debug + core::any::Any {
     fn name(&self) -> &'static str;
     fn is_terminal(&self) -> bool;
     fn boxed_clone(&self) -> Box<dyn State>;
@@ -38,19 +42,34 @@ impl Clone for Box<dyn State> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub enum NextFrameInfo {
-    Length(usize),
-    UnknownLength,
+    KnownLength { len: usize, hint: &'static dyn PduHint },
+    UnknownLength { hint: &'static dyn PduHint },
     Unexpected,
 }
 
 impl NextFrameInfo {
+    pub fn expected(len: Option<usize>, hint: &'static dyn PduHint) -> Self {
+        match len {
+            Some(len) => Self::KnownLength { len, hint },
+            None => Self::UnknownLength { hint },
+        }
+    }
+
     pub fn length(self) -> Option<usize> {
-        if let Self::Length(len) = self {
+        if let Self::KnownLength { len, .. } = self {
             Some(len)
         } else {
             None
+        }
+    }
+
+    pub fn hint(self) -> Option<&'static dyn PduHint> {
+        match self {
+            NextFrameInfo::KnownLength { hint, .. } => Some(hint),
+            NextFrameInfo::UnknownLength { hint } => Some(hint),
+            NextFrameInfo::Unexpected => None,
         }
     }
 }
@@ -58,16 +77,17 @@ impl NextFrameInfo {
 pub trait StateMachine: Send + Sync {
     fn step(&mut self, input: Bytes, output: &mut BytesMut) -> Result<(), Error>;
     fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo;
-    fn next_frame_hint(&self) -> &'static str;
     fn state(&self) -> &dyn State;
 }
+
+static_assertions::assert_obj_safe!(StateMachine);
 
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct Error {
     pub context: &'static str,
     pub state: Option<Box<dyn State>>,
-    pub source: Option<ironvnc_proto::Error>,
+    pub source: Option<ironvnc_pdu::Error>,
     pub reason: Option<VncString>,
 }
 
@@ -86,7 +106,7 @@ impl Error {
         self
     }
 
-    pub fn with_source(mut self, source: ironvnc_proto::Error) -> Self {
+    pub fn with_source(mut self, source: ironvnc_pdu::Error) -> Self {
         self.source = Some(source);
         self
     }
@@ -107,8 +127,8 @@ impl From<Error> for std::io::Error {
     }
 }
 
-impl From<ironvnc_proto::Error> for Error {
-    fn from(value: ironvnc_proto::Error) -> Self {
+impl From<ironvnc_pdu::Error> for Error {
+    fn from(value: ironvnc_pdu::Error) -> Self {
         Self {
             context: "invalid payload",
             state: None,

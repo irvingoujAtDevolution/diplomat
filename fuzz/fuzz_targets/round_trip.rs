@@ -1,7 +1,7 @@
 #![no_main]
 
 use bytes::{Bytes, BytesMut};
-use ironvnc_proto::handshake::*;
+use ironvnc_pdu::handshake::*;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|message: AnyMessage| {
@@ -31,14 +31,14 @@ macro_rules! wrapper {
         }
 
         impl $name {
-            fn encode(&self, dst: &mut BytesMut) -> Result<&'static str, ironvnc_proto::Error> {
-                use ironvnc_proto::Message as _;
+            fn encode(&self, dst: &mut BytesMut) -> Result<&'static str, ironvnc_pdu::Error> {
+                use ironvnc_pdu::{PduEncode as _, PduDecode as _};
 
                 let name = match self {
                     $(
                         Self::$msg_ty(message) => {
                             message.encode(dst)?;
-                            $msg_ty::NAME
+                            $msg_ty::HINT.as_str()
                         }
                     )+
                 };
@@ -47,7 +47,7 @@ macro_rules! wrapper {
             }
 
             fn frame_length(&self) -> usize {
-                use ironvnc_proto::Message as _;
+                use ironvnc_pdu::PduEncode as _;
 
                 match self {
                     $(
@@ -56,23 +56,23 @@ macro_rules! wrapper {
                 }
             }
 
-            fn decode(name: &str, src: &mut Bytes) -> Result<Self, ironvnc_proto::Error> {
-                use ironvnc_proto::Message as _;
+            fn decode(name: &str, src: &mut Bytes) -> Result<Self, ironvnc_pdu::Error> {
+                use ironvnc_pdu::PduDecode as _;
 
                 match name {
                     $(
-                        $msg_ty::NAME => $msg_ty::decode(src).map(Self::$msg_ty),
+                        _ if name == $msg_ty::HINT.as_str() => $msg_ty::decode(src).map(Self::$msg_ty),
                     )+
                     _ => panic!("unexpected case"),
                 }
             }
 
-            fn find_frame_length(name: &str, bytes: &[u8]) -> Result<usize, ironvnc_proto::Error> {
-                use ironvnc_proto::Message as _;
+            fn find_frame_length(name: &str, bytes: &[u8]) -> Result<usize, ironvnc_pdu::Error> {
+                use ironvnc_pdu::PduDecode as _;
 
                 match name {
                     $(
-                        $msg_ty::NAME => $msg_ty::find_frame_length(bytes),
+                        _ if name == $msg_ty::HINT.as_str() => $msg_ty::find_frame_length(bytes),
                     )+
                     _ => panic!("unexpected case"),
                 }

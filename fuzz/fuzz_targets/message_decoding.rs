@@ -1,15 +1,15 @@
 #![no_main]
 
 use bytes::Bytes;
-use ironvnc_proto::handshake::{
+use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_proto::Message;
+use ironvnc_pdu::PduDecode;
 use libfuzzer_sys::fuzz_target;
 
 fn decode<M>(mut src: Bytes)
 where
-    M: core::fmt::Debug + Message + PartialEq,
+    M: core::fmt::Debug + PduDecode + PartialEq,
 {
     let frame_length_res = M::find_frame_length(&src);
 
@@ -23,12 +23,12 @@ where
                 src_len_before - src_len_after,
                 frame_length,
                 "Message name: {}",
-                M::NAME
+                M::HINT.as_str()
             );
         }
         (Ok(_), Err(_)) => panic!(
             "was able to decode a {} message but not to find the frame length",
-            M::NAME
+            M::HINT.as_str()
         ),
         _ => {}
     }

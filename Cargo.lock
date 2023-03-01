@@ -524,7 +524,7 @@ version = "0.1.0"
 dependencies = [
  "ironvnc-graphics",
  "ironvnc-input",
- "ironvnc-proto",
+ "ironvnc-pdu",
  "ironvnc-session",
 ]
 
@@ -561,23 +561,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "ironvnc-proto"
+name = "ironvnc-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
  "bstr",
  "bytes",
- "ironvnc-proto-generators",
+ "ironvnc-pdu-generators",
  "proptest",
+ "static_assertions",
  "tap",
 ]
 
 [[package]]
-name = "ironvnc-proto-generators"
+name = "ironvnc-pdu-generators"
 version = "0.0.0"
 dependencies = [
  "bytes",
- "ironvnc-proto",
+ "ironvnc-pdu",
  "proptest",
 ]
 
@@ -587,10 +588,11 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "bytes",
- "ironvnc-proto",
- "ironvnc-proto-generators",
+ "ironvnc-pdu",
+ "ironvnc-pdu-generators",
  "ironvnc-session-generators",
  "proptest",
+ "static_assertions",
  "tap",
  "tracing",
 ]
@@ -601,7 +603,7 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "futures-util",
- "ironvnc-proto",
+ "ironvnc-pdu",
  "ironvnc-session",
  "rstest",
  "tap",
@@ -615,7 +617,7 @@ name = "ironvnc-session-generators"
 version = "0.0.0"
 dependencies = [
  "bytes",
- "ironvnc-proto-generators",
+ "ironvnc-pdu-generators",
  "ironvnc-session",
  "proptest",
 ]
@@ -1171,6 +1173,12 @@ dependencies = [
  "libc",
  "winapi",
 ]
+
+[[package]]
+name = "static_assertions"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "strsim"

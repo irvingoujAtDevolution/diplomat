@@ -11,7 +11,6 @@ fuzz_target!(|input: Input<'_>| {
     let _ = connector.state().name();
     let _ = connector.version();
     let _ = connector.security_type();
-    let _ = connector.next_frame_hint();
 
     let next_frame_info = connector.next_frame_info(payload);
 
@@ -19,6 +18,7 @@ fuzz_target!(|input: Input<'_>| {
     let mut response = BytesMut::new();
 
     if connector.step(payload.clone(), &mut response).is_ok() {
+        let _ = next_frame_info.hint().expect("hint");
         let frame_length = next_frame_info.length().expect("frame length");
         assert!(payload.len() >= frame_length);
     }

@@ -3,10 +3,10 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use bytes::BytesMut;
-use ironvnc_proto::handshake::{
+use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38, SecurityType,
 };
-use ironvnc_proto::Message;
+use ironvnc_pdu::PduEncode;
 use ironvnc_session::client::{ClientConnector, NoSecurityHandshake, SecurityHandshake, SecuritySelector};
 use ironvnc_session_async::connector::ConnectionResult;
 use rstest::rstest;
@@ -25,9 +25,9 @@ impl MockStream {
         }
     }
 
-    fn with<M: Message>(mut self, message: M) -> Self {
+    fn with<M: PduEncode>(mut self, message: M) -> Self {
         let mut dst = BytesMut::with_capacity(message.frame_length());
-        message.encode(&mut dst).expect(M::NAME);
+        message.encode(&mut dst).expect(message.hint().as_str());
         self.msg_queue.push(dst);
         self
     }

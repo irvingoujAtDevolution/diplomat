@@ -10,17 +10,18 @@ authors = ["Devolutions Inc. <infos@devolutions.net>"]
 
 [features]
 default = []
-std = ["ironvnc-proto/std"]
-arbitrary = ["std", "dep:arbitrary", "ironvnc-proto/arbitrary"]
+std = ["ironvnc-pdu/std"]
+arbitrary = ["std", "dep:arbitrary", "ironvnc-pdu/arbitrary"]
 
 [dependencies]
-ironvnc-proto = { path = "../proto", version = "0.1.0" }
+ironvnc-pdu = { path = "../pdu", version = "0.1.0" }
 bytes = "1.4.0"
 tap = "1.0.1"
 arbitrary = { version = "1", features = ["derive"], optional = true }
 tracing = "0.1.37"
+static_assertions = { version = "1.1.0" }
 
 [dev-dependencies]
 proptest = "1.1.0"
-ironvnc-proto-generators = { path = "../proto-generators" }
+ironvnc-pdu-generators = { path = "../pdu-generators" }
 ironvnc-session-generators = { path = "../session-generators" }

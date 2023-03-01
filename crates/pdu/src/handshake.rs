@@ -7,7 +7,40 @@ use bytes::{Buf as _, BufMut as _, Bytes, BytesMut};
 use tap::prelude::*;
 
 use crate::string::VncString;
-use crate::{Error, Message};
+use crate::{Error, PduDecode, PduEncode, PduHint};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum HandshakePduHint {
+    ProtocolVersion,
+    SecurityListV37,
+    SecurityChoiceV37,
+    SecurityChoiceV33,
+    SecurityResultV38,
+    SecurityResultV33,
+}
+
+impl fmt::Debug for HandshakePduHint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "HandshakePduHint::{}", self.as_str())
+    }
+}
+
+impl PduHint for HandshakePduHint {
+    fn as_str(&self) -> &'static str {
+        match self {
+            Self::ProtocolVersion => "ProtocolVersion",
+            Self::SecurityListV37 => "SecurityListV37",
+            Self::SecurityChoiceV37 => "SecurityChoiceV37",
+            Self::SecurityChoiceV33 => "SecurityChoiceV33",
+            Self::SecurityResultV38 => "SecurityResultV38",
+            Self::SecurityResultV33 => "SecurityResultV33",
+        }
+    }
+
+    fn as_any(&self) -> &dyn core::any::Any {
+        self
+    }
+}
 
 /// The ProtocolVersion message consists of 12 bytes interpreted as a string of ASCII characters
 /// in the format "RFB xxx.yyy\n" where xxx and yyy are the major and minor version numbers,
@@ -53,11 +86,7 @@ impl ProtocolVersion {
     pub const V3_8: Self = Self::new(b"003.008");
 }
 
-impl Message for ProtocolVersion {
-    const NAME: &'static str = "ProtocolVersion";
-
-    const FIXED_PART_SIZE: usize = 12 /* version message */;
-
+impl PduEncode for ProtocolVersion {
     fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
         dst.put(b"RFB ".as_slice());
         dst.put(self.0.as_slice());
@@ -66,9 +95,19 @@ impl Message for ProtocolVersion {
         Ok(())
     }
 
+    fn hint(&self) -> &'static dyn PduHint {
+        Self::HINT
+    }
+
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE
     }
+}
+
+impl PduDecode for ProtocolVersion {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::ProtocolVersion;
+
+    const FIXED_PART_SIZE: usize = 12 /* version message */;
 
     fn decode(src: &mut Bytes) -> Result<Self, Error>
     where
@@ -78,7 +117,7 @@ impl Message for ProtocolVersion {
 
         if src[0..3] != *b"RFB" {
             return Err(Error::InvalidMessage {
-                name: ProtocolVersion::NAME,
+                name: Self::HINT.as_str(),
                 field: "version-message",
                 reason: "does not start with `RFB`",
             });
@@ -111,11 +150,7 @@ pub enum SecurityListV37 {
     Failure { reason: VncString },
 }
 
-impl Message for SecurityListV37 {
-    const NAME: &'static str = "SecurityListV37";
-
-    const FIXED_PART_SIZE: usize = 1 /* number-of-security-types */;
-
+impl PduEncode for SecurityListV37 {
     fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
         match self {
             SecurityListV37::Success { security_types } => {
@@ -123,7 +158,7 @@ impl Message for SecurityListV37 {
 
                 if length == 0 {
                     return Err(Error::InvalidMessage {
-                        name: Self::NAME,
+                        name: Self::HINT.as_str(),
                         field: "number-of-security-types",
                         reason: "expected number-of-security-types to be non-zero",
                     });
@@ -144,6 +179,10 @@ impl Message for SecurityListV37 {
         Ok(())
     }
 
+    fn hint(&self) -> &'static dyn PduHint {
+        Self::HINT
+    }
+
     fn frame_length(&self) -> usize {
         let additional_length = match self {
             SecurityListV37::Success { security_types } => security_types.len(),
@@ -152,6 +191,12 @@ impl Message for SecurityListV37 {
 
         Self::FIXED_PART_SIZE + additional_length
     }
+}
+
+impl PduDecode for SecurityListV37 {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityListV37;
+
+    const FIXED_PART_SIZE: usize = 1 /* number-of-security-types */;
 
     fn decode(src: &mut Bytes) -> Result<Self, Error>
     where
@@ -171,7 +216,7 @@ impl Message for SecurityListV37 {
                 reason: decode_string!(src, "reason")?,
             })
         } else {
-            ensure_size!(name: Self::NAME, in: src, size: number_of_security_types);
+            ensure_size!(in: src, size: number_of_security_types);
 
             let security_types = (0..number_of_security_types)
                 .map(|_| SecurityType::from(src.get_u8()))
@@ -204,20 +249,26 @@ pub struct SecurityChoiceV37 {
     pub security_type: SecurityType,
 }
 
-impl Message for SecurityChoiceV37 {
-    const NAME: &'static str = "SecurityChoiceV37";
-
-    const FIXED_PART_SIZE: usize = 1 /* security-type */;
-
+impl PduEncode for SecurityChoiceV37 {
     fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
         dst.put_u8(u8::from(self.security_type));
 
         Ok(())
     }
 
+    fn hint(&self) -> &'static dyn PduHint {
+        Self::HINT
+    }
+
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE
     }
+}
+
+impl PduDecode for SecurityChoiceV37 {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityChoiceV37;
+
+    const FIXED_PART_SIZE: usize = 1 /* security-type */;
 
     fn decode(src: &mut Bytes) -> Result<Self, Error>
     where
@@ -245,11 +296,7 @@ pub enum SecurityChoiceV33 {
     Failure { reason: VncString },
 }
 
-impl Message for SecurityChoiceV33 {
-    const NAME: &'static str = "SecurityChoiceV33";
-
-    const FIXED_PART_SIZE: usize = 4 /* security-type */;
-
+impl PduEncode for SecurityChoiceV33 {
     fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
         match self {
             SecurityChoiceV33::Success { security_type } => {
@@ -258,7 +305,7 @@ impl Message for SecurityChoiceV33 {
                 let security_type = match u8::from(*security_type) {
                     0 => {
                         return Err(Error::InvalidMessage {
-                            name: Self::NAME,
+                            name: Self::HINT.as_str(),
                             field: "security-type",
                             reason: "expected security-type to be non-zero (non-invalid)",
                         })
@@ -266,7 +313,7 @@ impl Message for SecurityChoiceV33 {
                     value @ 1..=2 => u32::from(value),
                     3.. => {
                         return Err(Error::InvalidMessage {
-                            name: Self::NAME,
+                            name: Self::HINT.as_str(),
                             field: "security-type",
                             reason: "may only take the value 0, 1 or 2",
                         })
@@ -284,6 +331,10 @@ impl Message for SecurityChoiceV33 {
         Ok(())
     }
 
+    fn hint(&self) -> &'static dyn PduHint {
+        Self::HINT
+    }
+
     fn frame_length(&self) -> usize {
         let additional_length = match self {
             SecurityChoiceV33::Success { .. } => 0,
@@ -292,6 +343,12 @@ impl Message for SecurityChoiceV33 {
 
         Self::FIXED_PART_SIZE + additional_length
     }
+}
+
+impl PduDecode for SecurityChoiceV33 {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityChoiceV33;
+
+    const FIXED_PART_SIZE: usize = 4 /* security-type */;
 
     fn decode(src: &mut Bytes) -> Result<Self, Error>
     where
@@ -305,7 +362,7 @@ impl Message for SecurityChoiceV33 {
             value @ 0..=2 => SecurityType::from(value as u8),
             3.. => {
                 return Err(Error::InvalidMessage {
-                    name: Self::NAME,
+                    name: Self::HINT.as_str(),
                     field: "security-type",
                     reason: "may only take the value 0, 1 or 2",
                 })
@@ -345,11 +402,7 @@ pub enum SecurityResultV38 {
     FailedTooManyAttempts { reason: VncString },
 }
 
-impl Message for SecurityResultV38 {
-    const NAME: &'static str = "SecurityResultV38";
-
-    const FIXED_PART_SIZE: usize = 4 /* status */;
-
+impl PduEncode for SecurityResultV38 {
     fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
         match self {
             Self::Ok => {
@@ -368,6 +421,10 @@ impl Message for SecurityResultV38 {
         Ok(())
     }
 
+    fn hint(&self) -> &'static dyn PduHint {
+        Self::HINT
+    }
+
     fn frame_length(&self) -> usize {
         let additional_length = match self {
             SecurityResultV38::Ok => 0,
@@ -378,6 +435,12 @@ impl Message for SecurityResultV38 {
 
         Self::FIXED_PART_SIZE + additional_length
     }
+}
+
+impl PduDecode for SecurityResultV38 {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityResultV38;
+
+    const FIXED_PART_SIZE: usize = 4 /* status */;
 
     fn decode(src: &mut Bytes) -> Result<Self, Error>
     where
@@ -396,7 +459,7 @@ impl Message for SecurityResultV38 {
                 reason: decode_string!(src, "reason")?,
             }),
             3.. => Err(Error::InvalidMessage {
-                name: Self::NAME,
+                name: Self::HINT.as_str(),
                 field: "status",
                 reason: "unknown status",
             }),
@@ -427,11 +490,7 @@ pub enum SecurityResultV33 {
     FailedTooManyAttempts,
 }
 
-impl Message for SecurityResultV33 {
-    const NAME: &'static str = "SecurityResultV33";
-
-    const FIXED_PART_SIZE: usize = 4 /* status */;
-
+impl PduEncode for SecurityResultV33 {
     fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
         match self {
             Self::Ok => {
@@ -448,9 +507,19 @@ impl Message for SecurityResultV33 {
         Ok(())
     }
 
+    fn hint(&self) -> &'static dyn PduHint {
+        Self::HINT
+    }
+
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE
     }
+}
+
+impl PduDecode for SecurityResultV33 {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityResultV33;
+
+    const FIXED_PART_SIZE: usize = 4 /* status */;
 
     fn decode(src: &mut Bytes) -> Result<Self, Error>
     where
@@ -465,7 +534,7 @@ impl Message for SecurityResultV33 {
             1 => Ok(Self::Failed),
             2 => Ok(Self::FailedTooManyAttempts),
             3.. => Err(Error::InvalidMessage {
-                name: Self::NAME,
+                name: Self::HINT.as_str(),
                 field: "status",
                 reason: "unknown status",
             }),

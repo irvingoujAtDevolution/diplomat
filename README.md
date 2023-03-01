@@ -4,15 +4,15 @@ A collection of Rust crates providing an implementation of the Virtual Network C
 
 ## Crates
 
-- `ironvnc` (root package): simply re-export `ironvnc-proto,` `ironvnc-session,` `ironvnc-graphics` and `ironvnc-input` for convenience,
-- `ironvnc-proto` (`crates/proto`): packet encoding and decoding (no I/O, trivial to fuzz),
+- `ironvnc` (root package): simply re-export `ironvnc-pdu,` `ironvnc-session,` `ironvnc-graphics` and `ironvnc-input` for convenience,
+- `ironvnc-pdu` (`crates/pdu`): PDU encoding and decoding (no I/O, trivial to fuzz),
 - `ironvnc-graphics` (`crates/graphics`): image processing primitives (no I/O, trivial to fuzz),
 - `ironvnc-session` (`crates/session`): state machine to drive a complete VNC session (no I/O, not _too_ hard to fuzz),
 - `ironvnc-input` (`crates/input`): utilities to manage and build input packets (no I/O),
 - `ironvnc-session-async` (`crates/session-async`): provides `Future`s wrapping the session state machine conveniently,
 - `ironvnc-cli` (`crates/cli`): basic CLI application for testing purposes,
 - `ironvnc-wgpu` (`crates/wgpu`): basic GUI application using [WebGPU graphics API](https://www.w3.org/TR/webgpu/),
-- `ironvnc-proto-generators` (`crates/proto-generators`): `proptest` generators for `ironvnc-proto` types,
+- `ironvnc-pdu-generators` (`crates/proto-generators`): `proptest` generators for `ironvnc-pdu` types,
 - `ironvnc-session-generators` (`crates/session-generators`): `proptest` generators for `ironvnc-session` types,
 - `ironvnc-web` (`crates/web`): WebAssembly high-level bindings targeting web browsers,
 - and finally, `ironvnc-fuzz` (`fuzz`): fuzz targets for core crates.

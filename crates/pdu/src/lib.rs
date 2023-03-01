@@ -14,22 +14,32 @@ pub mod security;
 pub mod server;
 pub mod string;
 
-use core::fmt;
+use core::{any::Any, fmt};
 
 use bytes::{Bytes, BytesMut};
 
-pub trait Message {
-    const NAME: &'static str;
+pub trait PduHint: core::fmt::Debug {
+    fn as_str(&self) -> &'static str;
 
-    const FIXED_PART_SIZE: usize;
+    fn as_any(&self) -> &dyn Any;
+}
 
-    fn name(&self) -> &'static str {
-        Self::NAME
-    }
+static_assertions::assert_obj_safe!(PduHint);
 
+pub trait PduEncode {
     fn encode(&self, dst: &mut BytesMut) -> Result<(), Error>;
 
+    fn hint(&self) -> &'static dyn PduHint;
+
     fn frame_length(&self) -> usize;
+}
+
+static_assertions::assert_obj_safe!(PduEncode);
+
+pub trait PduDecode {
+    const HINT: &'static dyn PduHint;
+
+    const FIXED_PART_SIZE: usize;
 
     fn decode(src: &mut Bytes) -> Result<Self, Error>
     where
@@ -90,7 +100,7 @@ impl fmt::Display for Error {
 }
 // end-no-coverage //
 
-pub fn decode_frame<T: Message>(src: &mut BytesMut) -> Result<Option<T>, Error> {
+pub fn decode_frame<T: PduDecode>(src: &mut BytesMut) -> Result<Option<T>, Error> {
     let expected_frame_length = match T::find_frame_length(src) {
         Ok(length) => length,
         Err(Error::NotEnoughBytes { received, expected, .. }) => {
@@ -121,7 +131,15 @@ pub fn decode_frame<T: Message>(src: &mut BytesMut) -> Result<Option<T>, Error> 
     Ok(Some(message))
 }
 
-pub fn encode_frame<T: Message>(item: T, dst: &mut BytesMut) -> Result<(), Error> {
+pub fn encode_frame<T: PduEncode>(item: &T, dst: &mut BytesMut) -> Result<(), Error> {
     item.encode(dst)?;
     Ok(())
+}
+
+pub fn hint_downcast<T: PduHint + Any>(hint: &dyn PduHint) -> Option<&T> {
+    hint.as_any().downcast_ref()
+}
+
+pub fn hint_is<T: PduHint + Any>(hint: &dyn PduHint) -> bool {
+    hint.as_any().is::<T>()
 }

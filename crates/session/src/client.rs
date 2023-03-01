@@ -1,11 +1,11 @@
 use alloc::boxed::Box;
 
 use bytes::{Bytes, BytesMut};
-use ironvnc_proto::handshake::{
+use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
     SecurityType,
 };
-use ironvnc_proto::Message;
+use ironvnc_pdu::{PduDecode as _, PduEncode as _};
 use tap::prelude::*;
 
 use crate::{Error, NextFrameInfo, SessionResultExt as _, State, StateMachine};
@@ -324,60 +324,27 @@ impl StateMachine for ClientConnector {
 
     fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo {
         match self.state {
-            ClientConnectorState::ExchangeVersion => ProtocolVersion::find_frame_length(bytes)
-                .map(NextFrameInfo::Length)
-                .unwrap_or(NextFrameInfo::UnknownLength),
+            ClientConnectorState::ExchangeVersion => expect_next_frame!(ProtocolVersion, bytes),
             ClientConnectorState::ExchangeSecurity { version, .. } => {
                 if version >= ProtocolVersion::V3_7 {
-                    SecurityListV37::find_frame_length(bytes)
-                        .map(NextFrameInfo::Length)
-                        .unwrap_or(NextFrameInfo::UnknownLength)
+                    expect_next_frame!(SecurityListV37, bytes)
                 } else {
-                    SecurityChoiceV33::find_frame_length(bytes)
-                        .map(NextFrameInfo::Length)
-                        .unwrap_or(NextFrameInfo::UnknownLength)
+                    expect_next_frame!(SecurityChoiceV33, bytes)
                 }
             }
             ClientConnectorState::SecurityHandshake { ref handshake, .. } => handshake.next_frame_info(bytes),
             ClientConnectorState::WaitForSecurityResult { version, .. } => {
                 if version >= ProtocolVersion::V3_8 {
-                    SecurityResultV38::find_frame_length(bytes)
-                        .map(NextFrameInfo::Length)
-                        .unwrap_or(NextFrameInfo::UnknownLength)
+                    expect_next_frame!(SecurityResultV38, bytes)
                 } else {
-                    SecurityResultV33::find_frame_length(bytes)
-                        .map(NextFrameInfo::Length)
-                        .unwrap_or(NextFrameInfo::UnknownLength)
+                    expect_next_frame!(SecurityResultV33, bytes)
                 }
             }
             ClientConnectorState::WaitForServerInit { .. } => {
-                // TODO: ServerInit::find_frame_length(bytes)
-                NextFrameInfo::UnknownLength
+                // TODO: expect_next_frame!(ServerInit, bytes)
+                NextFrameInfo::Unexpected
             }
             ClientConnectorState::Connected { .. } => NextFrameInfo::Unexpected,
-        }
-    }
-
-    fn next_frame_hint(&self) -> &'static str {
-        match self.state {
-            ClientConnectorState::ExchangeVersion => ProtocolVersion::NAME,
-            ClientConnectorState::ExchangeSecurity { version } => {
-                if version >= ProtocolVersion::V3_7 {
-                    SecurityListV37::NAME
-                } else {
-                    SecurityChoiceV33::NAME
-                }
-            }
-            ClientConnectorState::SecurityHandshake { ref handshake, .. } => handshake.next_frame_hint(),
-            ClientConnectorState::WaitForSecurityResult { version, .. } => {
-                if version >= ProtocolVersion::V3_8 {
-                    SecurityResultV38::NAME
-                } else {
-                    SecurityResultV33::NAME
-                }
-            }
-            ClientConnectorState::WaitForServerInit { .. } => "ServerInit", // TODO: ServerInit::NAME,
-            ClientConnectorState::Connected { .. } => "(unexpected)",
         }
     }
 
@@ -463,10 +430,6 @@ impl StateMachine for NoSecurityHandshake {
 
     fn next_frame_info(&self, _: &[u8]) -> NextFrameInfo {
         NextFrameInfo::Unexpected
-    }
-
-    fn next_frame_hint(&self) -> &'static str {
-        "(unexpected)"
     }
 
     fn state(&self) -> &dyn State {
