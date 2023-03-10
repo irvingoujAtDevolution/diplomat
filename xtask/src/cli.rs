@@ -8,18 +8,21 @@ FLAGS:
   -h, --help      Prints help information
 
 TASKS:
-  ci              Runs all checks required on CI
-  check [all]     Runs all checks
-  check fmt       Checks formatting
-  check tests     Runs tests
-  check lints     Checks lints
-  check wasm      Ensures wasm module is compatible for the web
-  check fuzz      Fuzz all targets for a few seconds
-  duvet install   Install appropriate duvet binary in ./target/bin folder
-  duvet report    Generate specification compliance report
-  deploy gh-pages Deploys GitHub pages
-  coverage        Generate code-coverage data using all fuzz targets
-  clean           Clean workspace
+  ci                Runs all checks required on CI
+  check [all]       Runs all checks
+  check fmt         Checks formatting
+  check tests       Runs tests
+  check lints       Checks lints
+  check wasm        Ensures wasm module is compatible for the web
+  fuzz run          Fuzz all targets for a few seconds
+  fuzz corpus-min   Minify fuzzing corpus
+  fuzz corpus-fetch Minify fuzzing corpus
+  fuzz corpus-push  Minify fuzzing corpus
+  duvet install     Install appropriate duvet binary in ./target/bin folder
+  duvet report      Generate specification compliance report
+  deploy gh-pages   Deploys GitHub pages
+  coverage          Generate code-coverage data using tests and fuzz targets
+  clean             Clean workspace
 ";
 
 pub fn print_help() {
@@ -33,7 +36,10 @@ pub enum Action {
     CheckTests,
     CheckLints,
     CheckWasm,
-    CheckFuzz,
+    FuzzRun,
+    FuzzCorpusMin,
+    FuzzCorpusFetch,
+    FuzzCorpusPush,
     DuvetInstall,
     DuvetReport,
     DeployGitHubPages,
@@ -54,9 +60,15 @@ pub fn parse_args() -> anyhow::Result<Action> {
                 Some("tests") => Action::CheckTests,
                 Some("lints") => Action::CheckLints,
                 Some("wasm") => Action::CheckWasm,
-                Some("fuzz") => Action::CheckFuzz,
                 Some("all") | None => Action::CheckAll,
                 Some(_) => anyhow::bail!("Unknown check action"),
+            },
+            Some("fuzz") => match args.subcommand()?.as_deref() {
+                Some("run") | None => Action::FuzzRun,
+                Some("corpus-min") => Action::FuzzCorpusMin,
+                Some("corpus-fetch") => Action::FuzzCorpusFetch,
+                Some("corpus-push") => Action::FuzzCorpusPush,
+                Some(_) => anyhow::bail!("Unknown fuzz action"),
             },
             Some("duvet") => match args.subcommand()?.as_deref() {
                 Some("install") => Action::DuvetInstall,

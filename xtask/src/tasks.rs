@@ -66,19 +66,58 @@ pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn check_fuzz(sh: &Shell) -> anyhow::Result<()> {
-    let _s = Section::new("FUZZ");
-
-    cmd!(sh, "{CARGO} install cargo-fuzz").run()?;
-    cmd!(sh, "rustup install nightly --profile=minimal").run()?;
+pub fn fuzz_run(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("FUZZ-RUN");
 
     let _guard = sh.push_dir("./fuzz");
 
     for target in FUZZ_TARGETS {
-        cmd!(sh, "rustup run nightly cargo fuzz run {target} -- -max_total_time=3s").run()?;
+        cmd!(sh, "rustup run nightly cargo fuzz run {target} -- -max_total_time=5s").run()?;
     }
 
     println!("All good!");
+
+    Ok(())
+}
+
+pub fn fuzz_corpus_minify(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("FUZZ-CORPUS-MINIFY");
+
+    let _guard = sh.push_dir("./fuzz");
+
+    for target in FUZZ_TARGETS {
+        cmd!(sh, "rustup run nightly cargo fuzz cmin {target}").run()?;
+    }
+
+    Ok(())
+}
+
+pub fn fuzz_corpus_fetch(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("FUZZ-CORPUS-FETCH");
+
+    cmd!(
+        sh,
+        "az storage blob download-batch --account-name fuzzingcorpus --source ironvnc --destination fuzz --output none"
+    )
+    .run()?;
+
+    Ok(())
+}
+
+pub fn fuzz_corpus_push(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("FUZZ-CORPUS-PUSH");
+
+    cmd!(
+        sh,
+        "az storage blob sync --account-name fuzzingcorpus --container ironvnc --source fuzz/corpus --destination corpus --delete-destination true --output none"
+    )
+    .run()?;
+
+    cmd!(
+        sh,
+        "az storage blob sync --account-name fuzzingcorpus --container ironvnc --source fuzz/artifacts --destination artifacts --delete-destination true --output none"
+    )
+    .run()?;
 
     Ok(())
 }
@@ -143,11 +182,6 @@ pub fn deploy_github_pages(sh: &Shell) -> anyhow::Result<()> {
 pub fn report_code_coverage(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("COVERAGE");
 
-    cmd!(sh, "rustup install nightly --profile=minimal").run()?;
-    cmd!(sh, "rustup component add --toolchain nightly llvm-tools-preview").run()?;
-    cmd!(sh, "rustup component add llvm-tools-preview").run()?; // juts in case (got an error in CI because of that)
-    cmd!(sh, "{CARGO} install grcov").run()?;
-
     println!("Remove leftovers");
     sh.remove_path("./fuzz/coverage/")?;
     sh.remove_path("./coverage/")?;
@@ -158,8 +192,6 @@ pub fn report_code_coverage(sh: &Shell) -> anyhow::Result<()> {
         // Fuzz coverage
 
         let _guard = sh.push_dir("./fuzz");
-
-        cmd!(sh, "{CARGO} install cargo-fuzz").run()?;
 
         cmd!(sh, "{CARGO} clean").run()?;
 

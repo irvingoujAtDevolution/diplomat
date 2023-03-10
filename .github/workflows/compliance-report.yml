@@ -27,5 +27,15 @@ jobs:
           git config --local user.name "github-actions[bot]"
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
 
+      - name: Prepare runner
+        run: |
+          rustup install nightly --profile=minimal
+          rustup component add --toolchain nightly llvm-tools-preview
+          rustup component add llvm-tools-preview
+          cargo install grcov
+
+      - name: Download fuzzing corpus
+        run: cargo xtask fuzz corpus-fetch
+
       - name: Deploy GitHub pages
         run: cargo xtask deploy gh-pages

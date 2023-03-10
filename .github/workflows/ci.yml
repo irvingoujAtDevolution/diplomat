@@ -8,6 +8,9 @@ on:
     types: [ opened, synchronize, reopened ]
   workflow_dispatch:
 
+env:
+  CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+
 jobs:
   formatting:
     name: Check formatting
@@ -15,15 +18,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v3
-
-      - name: Cache
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.cargo/registry/
-            ~/.cargo/git/
-            ./target/
-          key: ${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
       - name: Check formatting
         run: cargo xtask check fmt
@@ -105,6 +99,8 @@ jobs:
     name: Fuzzing
     runs-on: ubuntu-20.04
     needs: formatting
+    env:
+      AZURE_STORAGE_KEY: ${{ secrets.CORPUS_AZURE_STORAGE_KEY }}
 
     steps:
       - uses: actions/checkout@v3
@@ -124,7 +120,32 @@ jobs:
           path: |
             ./fuzz/target/
             ./artifacts/
-          key: ${{ runner.os }}-fuzz-${{ hashFiles('./fuzz/Cargo.lock') }}
+          key: ${{ runner.os }}-fuzz-${{ hashFiles('fuzz/Cargo.lock') }}
+
+      - name: Fuzz subcommand installation cache
+        uses: actions/cache@v3
+        with:
+          path: ~/.cargo/bin/cargo-fuzz
+          key: ${{ runner.os }}-binary-cargo-fuzz
+
+      - name: Prepare runner
+        shell: pwsh
+        run: |
+          if (-Not (Test-Path -Path ~/.cargo/bin/cargo-fuzz -PathType Leaf)) {
+            # Install in debug because it's faster to compile and we don't need execution speed anyway
+            cargo install --debug --locked cargo-fuzz
+          }
+
+          rustup install nightly --profile=minimal
+
+      - name: Download fuzzing corpus
+        run: cargo xtask fuzz corpus-fetch
 
       - name: Fuzz
-        run: cargo xtask check fuzz
+        run: cargo xtask fuzz run
+
+      - name: Minify fuzzing corpus
+        run: cargo xtask fuzz corpus-min
+
+      - name: Upload fuzzing corpus
+        run: cargo xtask fuzz corpus-push
