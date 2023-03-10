@@ -83,7 +83,6 @@ pub trait StateMachine: Send + Sync {
 static_assertions::assert_obj_safe!(StateMachine);
 
 #[derive(Debug, Clone)]
-#[non_exhaustive]
 pub struct Error {
     pub context: &'static str,
     pub state: Option<Box<dyn State>>,

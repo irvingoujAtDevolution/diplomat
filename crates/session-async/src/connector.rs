@@ -28,7 +28,7 @@ where
     info!("Begin connection procedure");
 
     while !connector.state().is_terminal() {
-        debug!(connector.state = connector.state().name(), "Wait for next frame",);
+        debug!(connector.state = connector.state().name(), "Wait for next frame");
 
         let n_read = framed.read().await?;
 
@@ -50,7 +50,7 @@ where
                 trace!("Frame processed");
 
                 let response = dst.split().freeze();
-                trace!(response_len = response.len(), "Send response",);
+                trace!(response_len = response.len(), "Send response");
                 framed.write_all(&response).await?;
             }
             NextFrameInfo::UnknownLength { hint: frame_hint } => {

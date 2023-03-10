@@ -49,7 +49,6 @@ pub trait PduDecode {
 }
 
 #[derive(Debug, Clone)]
-#[non_exhaustive]
 pub enum Error {
     NotEnoughBytes {
         name: &'static str,
