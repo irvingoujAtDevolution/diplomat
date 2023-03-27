@@ -10,11 +10,13 @@ pub mod encoding;
 pub mod handshake;
 pub mod initialisation;
 pub mod padding;
+pub mod pixel_format;
 pub mod security;
 pub mod server;
 pub mod string;
 
-use core::{any::Any, fmt};
+use core::any::Any;
+use core::fmt;
 
 use bytes::{Bytes, BytesMut};
 

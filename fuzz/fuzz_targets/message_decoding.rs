@@ -4,6 +4,7 @@ use bytes::Bytes;
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
+use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_pdu::PduDecode;
 use libfuzzer_sys::fuzz_target;
 
@@ -43,4 +44,6 @@ fuzz_target!(|data: &[u8]| {
     decode::<SecurityChoiceV33>(payload.clone());
     decode::<SecurityResultV38>(payload.clone());
     decode::<SecurityResultV33>(payload.clone());
+    decode::<ClientInit>(payload.clone());
+    decode::<ServerInit>(payload.clone());
 });

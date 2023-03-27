@@ -2,10 +2,15 @@ use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
     SecurityType,
 };
+use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
+use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
 use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{PduDecode as _, PduEncode, PduHint};
 use proptest::collection::vec;
 use proptest::prelude::*;
+
+// NOTE: shrinking is disabled for big ranges strategies because
+// the shrinking step can become quite slow otherwise.
 
 pub fn vnc_string() -> impl Strategy<Value = VncString> {
     vec(any::<u8>(), 0..128).prop_map(VncString::from).no_shrink()
@@ -31,6 +36,8 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, bytes::Byte
         payload(security_choice_v33()).prop_map(|(_, payload)| (SecurityChoiceV33::HINT, payload)),
         payload(security_result_v38()).prop_map(|(_, payload)| (SecurityResultV38::HINT, payload)),
         payload(security_result_v33()).prop_map(|(_, payload)| (SecurityResultV33::HINT, payload)),
+        payload(client_init()).prop_map(|(_, payload)| (ClientInit::HINT, payload)),
+        payload(server_init()).prop_map(|(_, payload)| (ServerInit::HINT, payload)),
     ]
     .no_shrink()
 }
@@ -44,28 +51,28 @@ pub fn protocol_version() -> impl Strategy<Value = ProtocolVersion> {
     .no_shrink()
 }
 
-pub fn any_valid_security_type() -> impl Strategy<Value = SecurityType> {
+pub fn valid_security_type_v37() -> impl Strategy<Value = SecurityType> {
     (1..u8::MAX).prop_map(SecurityType::from).no_shrink()
 }
 
-pub fn v33_valid_security_type() -> impl Strategy<Value = SecurityType> {
+pub fn valid_security_type_v33() -> impl Strategy<Value = SecurityType> {
     (1u8..2).prop_map(SecurityType::from).no_shrink()
 }
 
 pub fn security_list_v37() -> impl Strategy<Value = SecurityListV37> {
     prop_oneof![
-        vec(any_valid_security_type(), 1..3).prop_map(|security_types| SecurityListV37::Success { security_types }),
+        vec(valid_security_type_v37(), 1..3).prop_map(|security_types| SecurityListV37::Success { security_types }),
         vnc_string().prop_map(|reason| SecurityListV37::Failure { reason }),
     ]
 }
 
 pub fn security_choice_v37() -> impl Strategy<Value = SecurityChoiceV37> {
-    any_valid_security_type().prop_map(|security_type| SecurityChoiceV37 { security_type })
+    valid_security_type_v37().prop_map(|security_type| SecurityChoiceV37 { security_type })
 }
 
 pub fn security_choice_v33() -> impl Strategy<Value = SecurityChoiceV33> {
     prop_oneof![
-        v33_valid_security_type().prop_map(|security_type| SecurityChoiceV33::Success { security_type }),
+        valid_security_type_v33().prop_map(|security_type| SecurityChoiceV33::Success { security_type }),
         vnc_string().prop_map(|reason| SecurityChoiceV33::Failure { reason }),
     ]
 }
@@ -84,4 +91,62 @@ pub fn security_result_v33() -> impl Strategy<Value = SecurityResultV33> {
         Just(SecurityResultV33::Failed),
         Just(SecurityResultV33::FailedTooManyAttempts),
     ]
+}
+
+pub fn client_init() -> impl Strategy<Value = ClientInit> {
+    any::<bool>().prop_map(|shared_flag| ClientInit { shared_flag })
+}
+
+pub fn valid_bits_per_pixel() -> impl Strategy<Value = BitsPerPixel> {
+    prop_oneof![
+        Just(BitsPerPixel::Bpp8),
+        Just(BitsPerPixel::Bpp16),
+        Just(BitsPerPixel::Bpp32),
+    ]
+}
+
+pub fn pixel_format() -> impl Strategy<Value = PixelFormat> {
+    (
+        valid_bits_per_pixel(),
+        prop::bool::ANY,
+        prop::bool::ANY,
+        prop::num::u8::ANY.no_shrink(),
+        prop::num::u8::ANY.no_shrink(),
+        prop::num::u8::ANY.no_shrink(),
+    )
+        .prop_map(
+            |(bits_per_pixel, big_endian, true_color, red_shift, green_shift, blue_shift)| {
+                let color_max = 2_u16.pow(bits_per_pixel as u32 / 4) - 1;
+
+                PixelFormat {
+                    bits_per_pixel,
+                    depth: (bits_per_pixel as u8 / 4) * 3,
+                    big_endian,
+                    true_color,
+                    red_max: color_max,
+                    green_max: color_max,
+                    blue_max: color_max,
+                    red_shift,
+                    green_shift,
+                    blue_shift,
+                }
+            },
+        )
+}
+
+pub fn server_init() -> impl Strategy<Value = ServerInit> {
+    (
+        (1..u16::MAX).no_shrink(),
+        (1..u16::MAX).no_shrink(),
+        pixel_format(),
+        vnc_string(),
+    )
+        .prop_map(
+            |(framebuffer_width, framebuffer_height, pixel_format, name)| ServerInit {
+                framebuffer_width,
+                framebuffer_height,
+                pixel_format,
+                name,
+            },
+        )
 }

@@ -17,6 +17,8 @@ pub enum HandshakePduHint {
     SecurityChoiceV33,
     SecurityResultV38,
     SecurityResultV33,
+    ClientInit,
+    ServerInit,
 }
 
 impl fmt::Debug for HandshakePduHint {
@@ -34,6 +36,8 @@ impl PduHint for HandshakePduHint {
             Self::SecurityChoiceV33 => "SecurityChoiceV33",
             Self::SecurityResultV38 => "SecurityResultV38",
             Self::SecurityResultV33 => "SecurityResultV33",
+            Self::ClientInit => "ClientInit",
+            Self::ServerInit => "ServerInit",
         }
     }
 
@@ -230,7 +234,7 @@ impl PduDecode for SecurityListV37 {
         ensure_fixed_part_size!(in: bytes);
 
         let additional_length = match bytes[0] {
-            0 => string_expected_length!(in: bytes, offset: 1, field: "reason")?,
+            0 => string_expected_length!(in: bytes, offset: 1, field: "reason")? + 4,
             1.. => usize::from(bytes[0]), // number-of-security-types
         };
 
@@ -382,7 +386,7 @@ impl PduDecode for SecurityChoiceV33 {
         ensure_fixed_part_size!(in: bytes);
 
         let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
-            0 => string_expected_length!(in: bytes, offset: 4, field: "reason")?,
+            0 => string_expected_length!(in: bytes, offset: 4, field: "reason")? + 4,
             1.. => 0,
         };
 
@@ -470,7 +474,7 @@ impl PduDecode for SecurityResultV38 {
         ensure_fixed_part_size!(in: bytes);
 
         let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
-            1..=2 => string_expected_length!(in: bytes, offset: 4, field: "reason")?,
+            1..=2 => string_expected_length!(in: bytes, offset: 4, field: "reason")? + 4,
             0 | 3.. => 0,
         };
 

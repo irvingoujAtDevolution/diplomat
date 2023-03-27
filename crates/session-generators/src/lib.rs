@@ -1,4 +1,4 @@
-use ironvnc_pdu_generators::{any_valid_security_type, protocol_version};
+use ironvnc_pdu_generators::{protocol_version, server_init, valid_security_type_v37};
 use ironvnc_session::client::{
     ClientConnector, ClientConnectorState, DefaultSecuritySelector, NoSecurityHandshake, SecurityHandshake,
 };
@@ -17,7 +17,7 @@ pub fn exchange_security_state() -> impl Strategy<Value = ClientConnectorState> 
 }
 
 pub fn security_handshake_state() -> impl Strategy<Value = ClientConnectorState> {
-    (protocol_version(), any_valid_security_type(), security_handshake()).prop_map(|(version, security, handshake)| {
+    (protocol_version(), valid_security_type_v37(), security_handshake()).prop_map(|(version, security, handshake)| {
         ClientConnectorState::SecurityHandshake {
             version,
             security,
@@ -27,18 +27,23 @@ pub fn security_handshake_state() -> impl Strategy<Value = ClientConnectorState>
 }
 
 pub fn wait_for_security_result_state() -> impl Strategy<Value = ClientConnectorState> {
-    (protocol_version(), any_valid_security_type())
+    (protocol_version(), valid_security_type_v37())
         .prop_map(|(version, security)| ClientConnectorState::WaitForSecurityResult { version, security })
 }
 
 pub fn wait_for_server_init_state() -> impl Strategy<Value = ClientConnectorState> {
-    (protocol_version(), any_valid_security_type())
+    (protocol_version(), valid_security_type_v37())
         .prop_map(|(version, security)| ClientConnectorState::WaitForServerInit { version, security })
 }
 
 pub fn connected_state() -> impl Strategy<Value = ClientConnectorState> {
-    (protocol_version(), any_valid_security_type())
-        .prop_map(|(version, security)| ClientConnectorState::Connected { version, security })
+    (protocol_version(), valid_security_type_v37(), server_init()).prop_map(|(version, security, server_init)| {
+        ClientConnectorState::Connected {
+            version,
+            security,
+            server_init,
+        }
+    })
 }
 
 pub fn any_client_connector_state() -> impl Strategy<Value = ClientConnectorState> {

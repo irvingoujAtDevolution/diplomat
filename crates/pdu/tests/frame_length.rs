@@ -4,6 +4,7 @@ use ironvnc_pdu::handshake::{
     HandshakePduHint, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33,
     SecurityResultV38,
 };
+use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_pdu::{PduDecode, PduEncode};
 use ironvnc_pdu_generators::any_payload;
 use proptest::prelude::*;
@@ -34,6 +35,8 @@ fn consume_as_much_as_advertised() {
                 HandshakePduHint::SecurityChoiceV33 => assert_consumed_equal_frame_length_property::<SecurityChoiceV33>(payload),
                 HandshakePduHint::SecurityResultV38 => assert_consumed_equal_frame_length_property::<SecurityResultV38>(payload),
                 HandshakePduHint::SecurityResultV33 => assert_consumed_equal_frame_length_property::<SecurityResultV33>(payload),
+                HandshakePduHint::ClientInit => assert_consumed_equal_frame_length_property::<ClientInit>(payload),
+                HandshakePduHint::ServerInit => assert_consumed_equal_frame_length_property::<ServerInit>(payload),
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
             assert_consumed_equal_frame_length_property::<MandatoryClientMessage>(payload);
@@ -75,4 +78,6 @@ frame_length_tests! {
     security_choice_v33;
     security_result_v38;
     security_result_v33;
+    client_init;
+    server_init;
 }

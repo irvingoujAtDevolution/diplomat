@@ -4,6 +4,7 @@ use ironvnc_pdu::handshake::{
     HandshakePduHint, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33,
     SecurityResultV38,
 };
+use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_pdu::{PduDecode, PduEncode};
 use proptest::prelude::*;
 
@@ -43,6 +44,8 @@ encode_decode_round_trip_tests! {
     security_choice_v33;
     security_result_v38;
     security_result_v33;
+    client_init;
+    server_init;
 }
 
 fn assert_decode_encode_round_trip_property<T>(original_payload: Bytes)
@@ -76,6 +79,8 @@ fn any_payload() {
                 HandshakePduHint::SecurityChoiceV33 => assert_decode_encode_round_trip_property::<SecurityChoiceV33>(payload),
                 HandshakePduHint::SecurityResultV38 => assert_decode_encode_round_trip_property::<SecurityResultV38>(payload),
                 HandshakePduHint::SecurityResultV33 => assert_decode_encode_round_trip_property::<SecurityResultV33>(payload),
+                HandshakePduHint::ClientInit => assert_decode_encode_round_trip_property::<ClientInit>(payload),
+                HandshakePduHint::ServerInit => assert_decode_encode_round_trip_property::<ServerInit>(payload),
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
             assert_decode_encode_round_trip_property::<MandatoryClientMessage>(payload);

@@ -85,7 +85,7 @@ macro_rules! string_expected_length {
             let to = $from + 4;
             $crate::ensure_size!(name: $name, in: $bytes, size: to);
             let length: usize = $crate::cast_length!(u32::from_be_bytes($bytes[$from..to].try_into().unwrap()), $name, $field)?;
-            Ok(4 + length)
+            Ok(length)
         }()
     }};
     (in: $bytes:ident, offset: $from:expr, field: $field:expr) => {{

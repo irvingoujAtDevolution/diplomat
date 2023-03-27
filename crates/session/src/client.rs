@@ -5,6 +5,7 @@ use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
     SecurityType,
 };
+use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_pdu::{PduDecode as _, PduEncode as _};
 use tap::prelude::*;
 
@@ -33,6 +34,7 @@ pub enum ClientConnectorState {
     Connected {
         version: ProtocolVersion,
         security: SecurityType,
+        server_init: ServerInit,
     },
 }
 
@@ -122,6 +124,14 @@ impl ClientConnector {
             ClientConnectorState::WaitForSecurityResult { security, .. } => Some(security),
             ClientConnectorState::WaitForServerInit { security, .. } => Some(security),
             ClientConnectorState::Connected { security, .. } => Some(security),
+        }
+    }
+
+    pub fn server_init(&self) -> Option<&ServerInit> {
+        if let ClientConnectorState::Connected { server_init, .. } = &self.state {
+            Some(server_init)
+        } else {
+            None
         }
     }
 }
@@ -267,7 +277,7 @@ impl StateMachine for ClientConnector {
                     self.state = ClientConnectorState::WaitForSecurityResult { version, security }
                 }
             }
-            ClientConnectorState::WaitForSecurityResult { version, .. } => {
+            ClientConnectorState::WaitForSecurityResult { version, security } => {
                 if version >= ProtocolVersion::V3_8 {
                     match SecurityResultV38::decode(&mut input)
                         .map_err(Error::from)
@@ -303,16 +313,26 @@ impl StateMachine for ClientConnector {
                     }
                 }
 
-                //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.3.1
-                //= type=TODO
-                //# Shared-flag is non-zero (true) if the server should try to share the
-                //# desktop by leaving other clients connected, and zero (false) if it
-                //# should give exclusive access to this client by disconnecting all
-                //# other clients.
-                return Err(Error::new("ClientInit not yet implemented").with_state(&self.state));
+                ClientInit { shared_flag: true }
+                    .tap(|message| debug!(?message, "Send"))
+                    .encode(output)
+                    .map_err(Error::from)
+                    .with_state(&self.state)?;
+
+                self.state = ClientConnectorState::WaitForServerInit { version, security };
             }
-            ClientConnectorState::WaitForServerInit { .. } => {
-                return Err(Error::new("ServerInit not yet implemented").with_state(&self.state));
+            ClientConnectorState::WaitForServerInit { version, security } => {
+                let server_init = ServerInit::decode(&mut input)
+                    .map_err(Error::from)
+                    .with_state(&self.state)?;
+
+                debug!(message = ?server_init, "Received");
+
+                self.state = ClientConnectorState::Connected {
+                    version,
+                    security,
+                    server_init,
+                };
             }
             ClientConnectorState::Connected { .. } => {
                 return Err(Error::new("Already connected").with_state(&self.state));
@@ -341,8 +361,7 @@ impl StateMachine for ClientConnector {
                 }
             }
             ClientConnectorState::WaitForServerInit { .. } => {
-                // TODO: expect_next_frame!(ServerInit, bytes)
-                NextFrameInfo::Unexpected
+                expect_next_frame!(ServerInit, bytes)
             }
             ClientConnectorState::Connected { .. } => NextFrameInfo::Unexpected,
         }

@@ -6,6 +6,9 @@ use bytes::BytesMut;
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38, SecurityType,
 };
+use ironvnc_pdu::initialisation::ServerInit;
+use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
+use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::PduEncode;
 use ironvnc_session::client::{ClientConnector, NoSecurityHandshake, SecurityHandshake, SecuritySelector};
 use ironvnc_session_async::connector::ConnectionResult;
@@ -88,6 +91,26 @@ impl SecuritySelector for NoSecuritySelector {
     }
 }
 
+fn server_init() -> ServerInit {
+    ServerInit {
+        framebuffer_width: 600,
+        framebuffer_height: 600,
+        pixel_format: PixelFormat {
+            bits_per_pixel: BitsPerPixel::Bpp32,
+            depth: 24,
+            big_endian: false,
+            true_color: true,
+            red_max: 255,
+            green_max: 255,
+            blue_max: 255,
+            red_shift: 16,
+            green_shift: 8,
+            blue_shift: 0,
+        },
+        name: VncString::from_static(b"some name"),
+    }
+}
+
 struct TestCase {
     stream: MockStream,
     connector: ClientConnector,
@@ -101,11 +124,13 @@ fn v38_no_security_case() -> TestCase {
             .with(SecurityListV37::Success {
                 security_types: vec![SecurityType::NONE],
             })
-            .with(SecurityResultV38::Ok), // TODO: add ServerInit message
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
         connector: ClientConnector::new().with_security_selector(NoSecuritySelector),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::NONE,
+            server_init: server_init(),
         },
     }
 }
@@ -117,11 +142,13 @@ fn v33_no_security_case() -> TestCase {
             .with(SecurityChoiceV33::Success {
                 security_type: SecurityType::NONE,
             })
-            .with(SecurityResultV33::Ok), // TODO: add ServerInit message
+            .with(SecurityResultV33::Ok)
+            .with(server_init()),
         connector: ClientConnector::new().with_security_selector(NoSecuritySelector),
         result: ConnectionResult {
             version: ProtocolVersion::V3_3,
             security: SecurityType::NONE,
+            server_init: server_init(),
         },
     }
 }
@@ -133,20 +160,8 @@ fn v33_no_security_case() -> TestCase {
 // TODO: other cases
 #[tokio::test]
 async fn connect(#[case] test_case: TestCase) {
-    // TODO: uncomment once done
-    // let result = ironvnc_session_async::connector::connect(test_case.stream, test_case.connector)
-    //     .await
-    //     .expect("connection result");
-    // assert_eq!(result, test_case.result);
-
-    // TODO: remove this once connection sequence is fully implemented
-    let error = ironvnc_session_async::connector::connect(test_case.stream, test_case.connector)
+    let result = ironvnc_session_async::connector::connect(test_case.stream, test_case.connector)
         .await
-        .unwrap_err()
-        .into_inner()
-        .expect("source");
-    let error = error.downcast_ref::<ironvnc_session::Error>().expect("session error");
-    assert_eq!(error.context, "ClientInit not yet implemented");
-    assert_eq!(error.state.as_ref().unwrap().name(), "WaitForSecurityResult");
-    let _ = test_case.result;
+        .expect("connection result");
+    assert_eq!(result, test_case.result);
 }

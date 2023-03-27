@@ -4,6 +4,7 @@ use bytes::BytesMut;
 #[cfg(feature = "futures")]
 use futures_util::io::{AsyncRead, AsyncWrite};
 use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
+use ironvnc_pdu::initialisation::ServerInit;
 use ironvnc_session::client::{ClientConnector, ClientConnectorState};
 use ironvnc_session::{NextFrameInfo, StateMachine as _};
 #[cfg(feature = "tokio")]
@@ -15,6 +16,7 @@ use crate::framed::Framed;
 pub struct ConnectionResult {
     pub version: ProtocolVersion,
     pub security: SecurityType,
+    pub server_init: ServerInit,
 }
 
 #[instrument(skip_all, fields(version))]
@@ -74,9 +76,13 @@ where
     // Ensures there are no leftovers
     let _ = framed.into_inner_no_leftover();
 
-    let ClientConnectorState::Connected { version, security } = connector.state else {
+    let ClientConnectorState::Connected { version, security, server_init } = connector.state else {
         return Err(ironvnc_session::Error::new("Unexpected state").with_state(&connector.state).into());
     };
 
-    Ok(ConnectionResult { version, security })
+    Ok(ConnectionResult {
+        version,
+        security,
+        server_init,
+    })
 }

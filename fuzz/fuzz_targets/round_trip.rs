@@ -2,6 +2,7 @@
 
 use bytes::{Bytes, BytesMut};
 use ironvnc_pdu::handshake::*;
+use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|message: AnyMessage| {
@@ -90,4 +91,6 @@ wrapper! {
         SecurityChoiceV33,
         SecurityResultV38,
         SecurityResultV33,
+        ClientInit,
+        ServerInit,
 }
