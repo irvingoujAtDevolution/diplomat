@@ -35,6 +35,8 @@ jobs:
           cargo install grcov
 
       - name: Download fuzzing corpus
+        env:
+          AZURE_STORAGE_KEY: ${{ secrets.CORPUS_AZURE_STORAGE_KEY }}
         run: cargo xtask fuzz corpus-fetch
 
       - name: Deploy GitHub pages
