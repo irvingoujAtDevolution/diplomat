@@ -1,44 +1,43 @@
 #![no_main]
 
-use bytes::{Bytes, BytesMut};
+use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::*;
-use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
+use ironvnc_pdu::initialisation::*;
 use libfuzzer_sys::fuzz_target;
 
-fuzz_target!(|message: AnyMessage| {
-    let mut dst = bytes::BytesMut::new();
-
+fuzz_target!(|message: AnyMessage<'_>| {
     let expected_frame_length = message.frame_length();
 
-    if let Ok(message_name) = message.encode(&mut dst) {
-        assert_eq!(dst.len(), expected_frame_length);
+    let mut buf = vec![0; expected_frame_length];
+    let mut cursor = WriteCursor::new(&mut buf);
 
-        let mut src = dst.freeze();
+    if let Ok(message_name) = message.encode_cursor(&mut cursor) {
+        assert_eq!(cursor.pos(), expected_frame_length);
 
-        let expected_length = AnyMessage::find_frame_length(message_name, &src).expect("frame length");
-        assert_eq!(src.len(), expected_length);
+        let expected_length = AnyMessage::find_frame_length(message_name, &buf).expect("frame length");
+        assert_eq!(buf.len(), expected_length);
 
-        let round_tripped_message = AnyMessage::decode(message_name, &mut src).expect("message");
+        let round_tripped_message = AnyMessage::decode(message_name, &buf).expect("message");
 
         assert_eq!(message, round_tripped_message);
     }
 });
 
 macro_rules! wrapper {
-    (enum $name:ident; with $( $msg_ty:ident, )+) => {
+    (enum $name:ident $( < $lt:lifetime > )? ; with $( $msg_ty:ident $( < $variant_lt:lifetime > )?, )+) => {
         #[derive(arbitrary::Arbitrary, Debug, PartialEq)]
-        enum $name {
-            $( $msg_ty($msg_ty), )+
+        enum $name $( < $lt > )? {
+            $( $msg_ty ( $msg_ty $( < $variant_lt > )? ) ),+
         }
 
-        impl $name {
-            fn encode(&self, dst: &mut BytesMut) -> Result<&'static str, ironvnc_pdu::Error> {
-                use ironvnc_pdu::{PduEncode as _, PduDecode as _};
+        impl $( < $lt > )? $name $( < $lt > )? {
+            fn encode_cursor(&self, cursor: &mut WriteCursor<'_>) -> Result<&'static str, ironvnc_pdu::Error> {
+                use ironvnc_pdu::{Pdu as _, PduEncode as _};
 
                 let name = match self {
                     $(
                         Self::$msg_ty(message) => {
-                            message.encode(dst)?;
+                            message.encode_cursor(cursor)?;
                             $msg_ty::HINT.as_str()
                         }
                     )+
@@ -57,8 +56,8 @@ macro_rules! wrapper {
                 }
             }
 
-            fn decode(name: &str, src: &mut Bytes) -> Result<Self, ironvnc_pdu::Error> {
-                use ironvnc_pdu::PduDecode as _;
+            fn decode(name: &str, src: & $( $lt )? [u8]) -> Result<Self, ironvnc_pdu::Error> {
+                use ironvnc_pdu::{Pdu as _, PduDecode as _};
 
                 match name {
                     $(
@@ -69,7 +68,7 @@ macro_rules! wrapper {
             }
 
             fn find_frame_length(name: &str, bytes: &[u8]) -> Result<usize, ironvnc_pdu::Error> {
-                use ironvnc_pdu::PduDecode as _;
+                use ironvnc_pdu::Pdu as _;
 
                 match name {
                     $(
@@ -83,14 +82,14 @@ macro_rules! wrapper {
 }
 
 wrapper! {
-    enum AnyMessage;
+    enum AnyMessage<'a>;
     with
         ProtocolVersion,
-        SecurityListV37,
+        SecurityListV37<'a>,
         SecurityChoiceV37,
-        SecurityChoiceV33,
-        SecurityResultV38,
+        SecurityChoiceV33<'a>,
+        SecurityResultV38<'a>,
         SecurityResultV33,
         ClientInit,
-        ServerInit,
+        ServerInit<'a>,
 }

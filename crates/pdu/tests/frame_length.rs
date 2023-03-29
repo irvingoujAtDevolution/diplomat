@@ -1,27 +1,29 @@
-use bytes::{Bytes, BytesMut};
 use ironvnc_pdu::client::{MandatoryClientMessage, MandatoryClientMessageHint};
+use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc_pdu::handshake::{
     HandshakePduHint, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33,
     SecurityResultV38,
 };
-use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
-use ironvnc_pdu::{PduDecode, PduEncode};
+use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
+use ironvnc_pdu::{Pdu, PduDecode, PduEncode};
 use ironvnc_pdu_generators::any_payload;
 use proptest::prelude::*;
 
-fn assert_consumed_equal_frame_length_property<T>(mut src: Bytes)
+fn assert_consumed_equal_frame_length_property<'a, T>(src: &'a [u8])
 where
-    T: core::fmt::Debug + PduDecode + PartialEq,
+    T: core::fmt::Debug + PduDecode<'a> + Pdu + PartialEq,
 {
     let frame_length = T::find_frame_length(&src).expect("required length");
     assert!(src.len() >= frame_length);
 
-    let src_len_before = src.len();
-    let _ = T::decode(&mut src).expect("message");
-    let src_len_after = src.len();
+    let mut cursor = ReadCursor::new(src);
+    let cursor_len_before = cursor.len();
+    let _ = T::decode_cursor(&mut cursor).expect("message");
+    let cursor_len_after = cursor.len();
 
     // Make sure we consumed as much bytes as expected
-    assert_eq!(src_len_before - src_len_after, frame_length);
+    assert_eq!(cursor_len_before - cursor_len_after, frame_length, "frame length");
+    assert_eq!(cursor.pos(), frame_length, "cursor position");
 }
 
 #[test]
@@ -29,19 +31,22 @@ fn consume_as_much_as_advertised() {
     proptest!(|((hint, payload) in any_payload())| {
         if let Some(hint) = ironvnc_pdu::hint_downcast::<HandshakePduHint>(hint).copied() {
             match hint {
-                HandshakePduHint::ProtocolVersion => assert_consumed_equal_frame_length_property::<ProtocolVersion>(payload),
-                HandshakePduHint::SecurityListV37 => assert_consumed_equal_frame_length_property::<SecurityListV37>(payload),
-                HandshakePduHint::SecurityChoiceV37 => assert_consumed_equal_frame_length_property::<SecurityChoiceV37>(payload),
-                HandshakePduHint::SecurityChoiceV33 => assert_consumed_equal_frame_length_property::<SecurityChoiceV33>(payload),
-                HandshakePduHint::SecurityResultV38 => assert_consumed_equal_frame_length_property::<SecurityResultV38>(payload),
-                HandshakePduHint::SecurityResultV33 => assert_consumed_equal_frame_length_property::<SecurityResultV33>(payload),
-                HandshakePduHint::ClientInit => assert_consumed_equal_frame_length_property::<ClientInit>(payload),
-                HandshakePduHint::ServerInit => assert_consumed_equal_frame_length_property::<ServerInit>(payload),
+                HandshakePduHint::ProtocolVersion => assert_consumed_equal_frame_length_property::<ProtocolVersion>(&payload),
+                HandshakePduHint::SecurityListV37 => assert_consumed_equal_frame_length_property::<SecurityListV37>(&payload),
+                HandshakePduHint::SecurityChoiceV37 => assert_consumed_equal_frame_length_property::<SecurityChoiceV37>(&payload),
+                HandshakePduHint::SecurityChoiceV33 => assert_consumed_equal_frame_length_property::<SecurityChoiceV33>(&payload),
+                HandshakePduHint::SecurityResultV38 => assert_consumed_equal_frame_length_property::<SecurityResultV38>(&payload),
+                HandshakePduHint::SecurityResultV33 => assert_consumed_equal_frame_length_property::<SecurityResultV33>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<InitPduHint>(hint).copied() {
+            match hint {
+                InitPduHint::ClientInit => assert_consumed_equal_frame_length_property::<ClientInit>(&payload),
+                InitPduHint::ServerInit => assert_consumed_equal_frame_length_property::<ServerInit>(&payload),
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
-            assert_consumed_equal_frame_length_property::<MandatoryClientMessage>(payload);
+            assert_consumed_equal_frame_length_property::<MandatoryClientMessage>(&payload);
         } else {
-            panic!("Unexpected PDU hint type ({hint:?})");
+            panic!("Unexpected PDU hint type: {hint:?}");
         }
     })
 }
@@ -51,11 +56,11 @@ where
     T: core::fmt::Debug + PduEncode + PartialEq,
 {
     let expected_frame_length = message.frame_length();
-
-    let mut dst = BytesMut::new();
-    message.encode(&mut dst).expect("message payload");
-
-    assert_eq!(dst.len(), expected_frame_length);
+    let mut dst = vec![0; expected_frame_length];
+    let mut cursor = WriteCursor::new(&mut dst);
+    message.encode_cursor(&mut cursor).expect("message payload");
+    assert!(cursor.eof());
+    assert_eq!(cursor.pos(), expected_frame_length);
 }
 
 macro_rules! frame_length_tests {
@@ -80,4 +85,5 @@ frame_length_tests! {
     security_result_v33;
     client_init;
     server_init;
+    mandatory_client_message;
 }

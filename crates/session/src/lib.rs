@@ -10,10 +10,10 @@ mod macros;
 pub mod client;
 
 use alloc::boxed::Box;
+use alloc::vec::Vec;
 use core::fmt;
 
-use bytes::{Bytes, BytesMut};
-use ironvnc_pdu::string::VncString;
+use ironvnc_pdu::string::{VncStr, VncString};
 use ironvnc_pdu::PduHint;
 
 pub trait State: Send + Sync + core::fmt::Debug + core::any::Any {
@@ -75,7 +75,7 @@ impl NextFrameInfo {
 }
 
 pub trait StateMachine: Send + Sync {
-    fn step(&mut self, input: Bytes, output: &mut BytesMut) -> Result<(), Error>;
+    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<(), Error>;
     fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo;
     fn state(&self) -> &dyn State;
 }
@@ -110,8 +110,8 @@ impl Error {
         self
     }
 
-    pub fn with_reason(mut self, reason: VncString) -> Self {
-        self.reason = Some(reason);
+    pub fn with_reason(mut self, reason: VncStr<'_>) -> Self {
+        self.reason = Some(reason.into_owned());
         self
     }
 }

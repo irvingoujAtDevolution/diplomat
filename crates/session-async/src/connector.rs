@@ -1,10 +1,9 @@
 use std::io;
 
-use bytes::BytesMut;
 #[cfg(feature = "futures")]
 use futures_util::io::{AsyncRead, AsyncWrite};
 use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
-use ironvnc_pdu::initialisation::ServerInit;
+use ironvnc_pdu::initialisation::OwnedServerInit;
 use ironvnc_session::client::{ClientConnector, ClientConnectorState};
 use ironvnc_session::{NextFrameInfo, StateMachine as _};
 #[cfg(feature = "tokio")]
@@ -16,7 +15,7 @@ use crate::framed::Framed;
 pub struct ConnectionResult {
     pub version: ProtocolVersion,
     pub security: SecurityType,
-    pub server_init: ServerInit,
+    pub server_init: OwnedServerInit,
 }
 
 #[instrument(skip_all, fields(version))]
@@ -25,7 +24,7 @@ where
     S: Unpin + AsyncRead + AsyncWrite,
 {
     let mut framed = Framed::new(stream);
-    let mut dst = BytesMut::new();
+    let mut buf = Vec::new();
 
     info!("Begin connection procedure");
 
@@ -43,7 +42,7 @@ where
                 let frame = framed.read_exact(frame_length).await?;
                 trace!("Frame received");
 
-                connector.step(frame, &mut dst)?;
+                connector.step(&frame, &mut buf)?;
 
                 if let ClientConnectorState::ExchangeSecurity { version } = connector.state {
                     tracing::Span::current().record("version", version.to_string());
@@ -51,9 +50,8 @@ where
 
                 trace!("Frame processed");
 
-                let response = dst.split().freeze();
-                trace!(response_len = response.len(), "Send response");
-                framed.write_all(&response).await?;
+                trace!(response_len = buf.len(), "Send response");
+                framed.write_all(&buf).await?;
             }
             NextFrameInfo::UnknownLength { hint: frame_hint } => {
                 trace!(frame_hint = frame_hint.as_str(), "Read {n_read} bytes. Not enough...");

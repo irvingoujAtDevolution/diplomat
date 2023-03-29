@@ -6,6 +6,7 @@ extern crate alloc;
 mod macros;
 
 pub mod client;
+pub mod cursor;
 pub mod encoding;
 pub mod handshake;
 pub mod initialisation;
@@ -15,39 +16,85 @@ pub mod security;
 pub mod server;
 pub mod string;
 
+use alloc::vec::Vec;
 use core::any::Any;
 use core::fmt;
 
-use bytes::{Bytes, BytesMut};
+use cursor::WriteCursor;
 
+use crate::cursor::ReadCursor;
+
+/// A hint attached to a specific PDU.
+///
+/// Helps deciding which concrete PDU type should be used dynamically.
 pub trait PduHint: core::fmt::Debug {
     fn as_str(&self) -> &'static str;
 
     fn as_any(&self) -> &dyn Any;
 }
 
-static_assertions::assert_obj_safe!(PduHint);
+assert_obj_safe!(PduHint);
 
+/// A VNC/RFB protocol PDU.
+pub trait Pdu {
+    /// Hint associated to this PDU.
+    const HINT: &'static dyn PduHint;
+
+    /// Size of the fixed part of the binary representation.
+    const FIXED_PART_SIZE: usize;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error>;
+}
+
+/// PDU that can be encoded into its binary form.
+///
+/// This trait is object-safe and may be used in a dynamic context.
 pub trait PduEncode {
-    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error>;
+    fn encode(&self, dst: &mut [u8]) -> Result<(), Error> {
+        let mut cursor = WriteCursor::new(dst);
+        self.encode_cursor(&mut cursor)
+    }
+
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error>;
+
+    fn encode_buf(&self, buf: &mut Vec<u8>) -> Result<(), Error> {
+        let frame_length = self.frame_length();
+        buf.resize(frame_length, 0);
+        self.encode(buf)
+    }
 
     fn hint(&self) -> &'static dyn PduHint;
 
     fn frame_length(&self) -> usize;
 }
 
-static_assertions::assert_obj_safe!(PduEncode);
+assert_obj_safe!(PduEncode);
 
-pub trait PduDecode {
-    const HINT: &'static dyn PduHint;
+/// PDU that can be decoded from a binary input.
+pub trait PduDecode<'de>: Sized {
+    fn decode(src: &'de [u8]) -> Result<Self, Error> {
+        let mut cursor = ReadCursor::new(src);
+        Self::decode_cursor(&mut cursor)
+    }
 
-    const FIXED_PART_SIZE: usize;
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>;
+}
 
-    fn decode(src: &mut Bytes) -> Result<Self, Error>
-    where
-        Self: Sized;
+/// Trait used to produce an owned version of a given PDU.
+pub trait IntoOwnedPdu: Sized {
+    type Owned: 'static;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error>;
+    fn into_owned_pdu(self) -> Self::Owned;
+}
+
+/// Similar to PduDecode but unconditionnaly returns an owned type.
+pub trait PduDecodeOwned: Sized {
+    fn decode_owned(src: &[u8]) -> Result<Self, Error> {
+        let mut cursor = ReadCursor::new(src);
+        Self::decode_owned_cursor(&mut cursor)
+    }
+
+    fn decode_owned_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error>;
 }
 
 #[derive(Debug, Clone)]
@@ -101,7 +148,19 @@ impl fmt::Display for Error {
 }
 // end-no-coverage //
 
-pub fn decode_frame<T: PduDecode>(src: &mut BytesMut) -> Result<Option<T>, Error> {
+pub fn hint_downcast<T: PduHint + Any>(hint: &dyn PduHint) -> Option<&T> {
+    hint.as_any().downcast_ref()
+}
+
+pub fn hint_is<T: PduHint + Any>(hint: &dyn PduHint) -> bool {
+    hint.as_any().is::<T>()
+}
+
+#[cfg(feature = "bytes")]
+pub fn decode_frame<T>(src: &mut bytes::BytesMut) -> Result<Option<T>, Error>
+where
+    T: Pdu + PduDecodeOwned,
+{
     let expected_frame_length = match T::find_frame_length(src) {
         Ok(length) => length,
         Err(Error::NotEnoughBytes { received, expected, .. }) => {
@@ -122,25 +181,20 @@ pub fn decode_frame<T: PduDecode>(src: &mut BytesMut) -> Result<Option<T>, Error
     }
 
     // `split_to` is modifying `src` such that it no longer contains this frame (`advance` could have been used as well)
-    let mut packet_bytes = src.split_to(expected_frame_length).freeze();
+    let packet_bytes = src.split_to(expected_frame_length).freeze();
 
     // Parse the VNC message contained in this frame
-    let message = T::decode(&mut packet_bytes)?;
+    let message = T::decode_owned(&packet_bytes)?;
     debug_assert_eq!(packet_bytes.len(), 0);
 
     // Hands the frame
     Ok(Some(message))
 }
 
-pub fn encode_frame<T: PduEncode>(item: &T, dst: &mut BytesMut) -> Result<(), Error> {
+#[cfg(feature = "bytes")]
+pub fn encode_frame<T: PduEncode>(item: &T, dst: &mut bytes::BytesMut) -> Result<(), Error> {
+    let frame_length = item.frame_length();
+    dst.resize(frame_length, 0);
     item.encode(dst)?;
     Ok(())
-}
-
-pub fn hint_downcast<T: PduHint + Any>(hint: &dyn PduHint) -> Option<&T> {
-    hint.as_any().downcast_ref()
-}
-
-pub fn hint_is<T: PduHint + Any>(hint: &dyn PduHint) -> bool {
-    hint.as_any().is::<T>()
 }

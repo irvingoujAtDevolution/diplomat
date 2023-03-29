@@ -3,11 +3,9 @@
 use alloc::vec::Vec;
 use core::fmt;
 
-use bytes::{Buf as _, BufMut as _, Bytes, BytesMut};
-use tap::prelude::*;
-
-use crate::string::VncString;
-use crate::{Error, PduDecode, PduEncode, PduHint};
+use crate::cursor::{ReadCursor, WriteCursor};
+use crate::string::VncStr;
+use crate::{Error, IntoOwnedPdu, Pdu, PduDecode, PduEncode, PduHint};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum HandshakePduHint {
@@ -17,8 +15,6 @@ pub enum HandshakePduHint {
     SecurityChoiceV33,
     SecurityResultV38,
     SecurityResultV33,
-    ClientInit,
-    ServerInit,
 }
 
 impl fmt::Debug for HandshakePduHint {
@@ -36,8 +32,6 @@ impl PduHint for HandshakePduHint {
             Self::SecurityChoiceV33 => "SecurityChoiceV33",
             Self::SecurityResultV38 => "SecurityResultV38",
             Self::SecurityResultV33 => "SecurityResultV33",
-            Self::ClientInit => "ClientInit",
-            Self::ServerInit => "ServerInit",
         }
     }
 
@@ -55,18 +49,25 @@ impl PduHint for HandshakePduHint {
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ProtocolVersion([u8; 7]);
 
+impl_pdu_pod!(ProtocolVersion);
+
 // begin-no-coverage //
 impl fmt::Debug for ProtocolVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("ProtocolVersion")
-            .field(&bstr::BStr::new(&self.0))
-            .finish()
+        write!(f, "ProtocolVersion(")?;
+        if let Ok(utf8) = core::str::from_utf8(&self.0) {
+            fmt::Debug::fmt(utf8, f)?;
+        } else {
+            write!(f, "0x")?;
+            self.0.iter().try_for_each(|byte| write!(f, "{byte:02X}"))?;
+        }
+        write!(f, ")")
     }
 }
 
 impl fmt::Display for ProtocolVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "RFB {}", bstr::BStr::new(&self.0))
+        VncStr::from_slice(&self.0).fmt(f)
     }
 }
 // end-no-coverage //
@@ -90,11 +91,21 @@ impl ProtocolVersion {
     pub const V3_8: Self = Self::new(b"003.008");
 }
 
+impl Pdu for ProtocolVersion {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::ProtocolVersion;
+
+    const FIXED_PART_SIZE: usize = 12 /* version message */;
+
+    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::FIXED_PART_SIZE)
+    }
+}
+
 impl PduEncode for ProtocolVersion {
-    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
-        dst.put(b"RFB ".as_slice());
-        dst.put(self.0.as_slice());
-        dst.put_u8(b'\n');
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_slice(b"RFB ");
+        dst.write_array(self.0);
+        dst.write_u8(b'\n');
 
         Ok(())
     }
@@ -108,18 +119,11 @@ impl PduEncode for ProtocolVersion {
     }
 }
 
-impl PduDecode for ProtocolVersion {
-    const HINT: &'static dyn PduHint = &HandshakePduHint::ProtocolVersion;
-
-    const FIXED_PART_SIZE: usize = 12 /* version message */;
-
-    fn decode(src: &mut Bytes) -> Result<Self, Error>
-    where
-        Self: Sized,
-    {
+impl<'de> PduDecode<'de> for ProtocolVersion {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        if src[0..3] != *b"RFB" {
+        if src.read_array::<3>() != *b"RFB" {
             return Err(Error::InvalidMessage {
                 name: Self::HINT.as_str(),
                 field: "version-message",
@@ -127,16 +131,13 @@ impl PduDecode for ProtocolVersion {
             });
         }
 
-        let version: [u8; 7] = src[4..11].try_into().expect("7-bytes version number");
+        src.advance(1); // ignore ` `
 
-        // Consume buffer bytes
-        src.advance(Self::FIXED_PART_SIZE);
+        let version = src.read_array::<7>();
+
+        src.advance(1); // ignore `\n`
 
         Ok(Self(version))
-    }
-
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
     }
 }
 
@@ -149,13 +150,47 @@ impl PduDecode for ProtocolVersion {
 /// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#security)
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum SecurityListV37 {
+pub enum SecurityListV37<'a> {
     Success { security_types: Vec<SecurityType> },
-    Failure { reason: VncString },
+    Failure { reason: VncStr<'a> },
 }
 
-impl PduEncode for SecurityListV37 {
-    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+impl_pdu_borrowing!(SecurityListV37, OwnedSecurityListV37);
+
+impl IntoOwnedPdu for SecurityListV37<'_> {
+    type Owned = OwnedSecurityListV37;
+
+    fn into_owned_pdu(self) -> Self::Owned {
+        match self {
+            Self::Success { security_types } => SecurityListV37::Success { security_types },
+            Self::Failure { reason } => SecurityListV37::Failure {
+                reason: reason.into_owned(),
+            },
+        }
+    }
+}
+
+impl Pdu for SecurityListV37<'_> {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityListV37;
+
+    const FIXED_PART_SIZE: usize = 1 /* number-of-security-types */;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_fixed_part_size!(in: bytes);
+
+        let additional_length = match bytes[0] {
+            0 => string_expected_length!(in: bytes, offset: 1, field: "reason") + 4,
+            1.. => usize::from(bytes[0]), // number-of-security-types
+        };
+
+        let total_length = Self::FIXED_PART_SIZE + additional_length;
+
+        Ok(total_length)
+    }
+}
+
+impl PduEncode for SecurityListV37<'_> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             SecurityListV37::Success { security_types } => {
                 let length = cast_length!(security_types.len(), "security-types")?;
@@ -168,15 +203,15 @@ impl PduEncode for SecurityListV37 {
                     });
                 }
 
-                dst.put_u8(length);
+                dst.write_u8(length);
 
                 for security_type in security_types {
-                    dst.put_u8(u8::from(*security_type));
+                    dst.write_u8(u8::from(security_type));
                 }
             }
             SecurityListV37::Failure { reason } => {
-                dst.put_u8(0);
-                encode_string!(dst, reason, "reason")?;
+                dst.write_u8(0);
+                encode_string!(dst, reason, "reason");
             }
         }
 
@@ -197,18 +232,11 @@ impl PduEncode for SecurityListV37 {
     }
 }
 
-impl PduDecode for SecurityListV37 {
-    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityListV37;
-
-    const FIXED_PART_SIZE: usize = 1 /* number-of-security-types */;
-
-    fn decode(src: &mut Bytes) -> Result<Self, Error>
-    where
-        Self: Sized,
-    {
+impl<'de> PduDecode<'de> for SecurityListV37<'de> {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let number_of_security_types = src.get_u8().pipe(usize::from);
+        let number_of_security_types = usize::from(src.read_u8());
 
         if number_of_security_types == 0 {
             //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
@@ -217,30 +245,17 @@ impl PduDecode for SecurityListV37 {
             //# protocol version).
 
             Ok(Self::Failure {
-                reason: decode_string!(src, "reason")?,
+                reason: decode_string!(src, "reason"),
             })
         } else {
             ensure_size!(in: src, size: number_of_security_types);
 
             let security_types = (0..number_of_security_types)
-                .map(|_| SecurityType::from(src.get_u8()))
+                .map(|_| SecurityType::from(src.read_u8()))
                 .collect();
 
             Ok(Self::Success { security_types })
         }
-    }
-
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
-
-        let additional_length = match bytes[0] {
-            0 => string_expected_length!(in: bytes, offset: 1, field: "reason")? + 4,
-            1.. => usize::from(bytes[0]), // number-of-security-types
-        };
-
-        let total_length = Self::FIXED_PART_SIZE + additional_length;
-
-        Ok(total_length)
     }
 }
 
@@ -253,9 +268,21 @@ pub struct SecurityChoiceV37 {
     pub security_type: SecurityType,
 }
 
+impl_pdu_pod!(SecurityChoiceV37);
+
+impl Pdu for SecurityChoiceV37 {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityChoiceV37;
+
+    const FIXED_PART_SIZE: usize = 1 /* security-type */;
+
+    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::FIXED_PART_SIZE)
+    }
+}
+
 impl PduEncode for SecurityChoiceV37 {
-    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
-        dst.put_u8(u8::from(self.security_type));
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u8(u8::from(self.security_type));
 
         Ok(())
     }
@@ -269,24 +296,13 @@ impl PduEncode for SecurityChoiceV37 {
     }
 }
 
-impl PduDecode for SecurityChoiceV37 {
-    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityChoiceV37;
-
-    const FIXED_PART_SIZE: usize = 1 /* security-type */;
-
-    fn decode(src: &mut Bytes) -> Result<Self, Error>
-    where
-        Self: Sized,
-    {
+impl<'de> PduDecode<'de> for SecurityChoiceV37 {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let security_type = src.get_u8().pipe(SecurityType::from);
+        let security_type = SecurityType::from(src.read_u8());
 
         Ok(Self { security_type })
-    }
-
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
     }
 }
 
@@ -295,18 +311,50 @@ impl PduDecode for SecurityChoiceV37 {
 /// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#security)
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum SecurityChoiceV33 {
+pub enum SecurityChoiceV33<'a> {
     Success { security_type: SecurityType },
-    Failure { reason: VncString },
+    Failure { reason: VncStr<'a> },
 }
 
-impl PduEncode for SecurityChoiceV33 {
-    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+impl_pdu_borrowing!(SecurityChoiceV33, OwnedSecurityChoiceV33);
+
+impl IntoOwnedPdu for SecurityChoiceV33<'_> {
+    type Owned = OwnedSecurityChoiceV33;
+
+    fn into_owned_pdu(self) -> Self::Owned {
+        match self {
+            Self::Success { security_type } => SecurityChoiceV33::Success { security_type },
+            Self::Failure { reason } => SecurityChoiceV33::Failure {
+                reason: reason.into_owned(),
+            },
+        }
+    }
+}
+
+impl Pdu for SecurityChoiceV33<'_> {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityChoiceV33;
+
+    const FIXED_PART_SIZE: usize = 4 /* security-type */;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_fixed_part_size!(in: bytes);
+
+        let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
+            0 => string_expected_length!(in: bytes, offset: 4, field: "reason") + 4,
+            1.. => 0,
+        };
+
+        Ok(Self::FIXED_PART_SIZE + additional_length)
+    }
+}
+
+impl PduEncode for SecurityChoiceV33<'_> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             SecurityChoiceV33::Success { security_type } => {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#security
                 // The security-type may only take the value 0, 1 or 2.
-                let security_type = match u8::from(*security_type) {
+                let security_type = match u8::from(security_type) {
                     0 => {
                         return Err(Error::InvalidMessage {
                             name: Self::HINT.as_str(),
@@ -324,11 +372,11 @@ impl PduEncode for SecurityChoiceV33 {
                     }
                 };
 
-                dst.put_u32(security_type);
+                dst.write_u32(security_type);
             }
             SecurityChoiceV33::Failure { reason } => {
-                dst.put_u32(u32::from(SecurityType::INVALID));
-                encode_string!(dst, reason, "reason")?;
+                dst.write_u32(u32::from(SecurityType::INVALID));
+                encode_string!(dst, reason, "reason");
             }
         }
 
@@ -349,20 +397,13 @@ impl PduEncode for SecurityChoiceV33 {
     }
 }
 
-impl PduDecode for SecurityChoiceV33 {
-    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityChoiceV33;
-
-    const FIXED_PART_SIZE: usize = 4 /* security-type */;
-
-    fn decode(src: &mut Bytes) -> Result<Self, Error>
-    where
-        Self: Sized,
-    {
+impl<'de> PduDecode<'de> for SecurityChoiceV33<'de> {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#security
         // The security-type may only take the value 0, 1 or 2.
-        let security_type = match src.get_u32() {
+        let security_type = match src.read_u32() {
             value @ 0..=2 => SecurityType::from(value as u8),
             3.. => {
                 return Err(Error::InvalidMessage {
@@ -375,22 +416,11 @@ impl PduDecode for SecurityChoiceV33 {
 
         if security_type == SecurityType::INVALID {
             Ok(Self::Failure {
-                reason: decode_string!(src, "reason")?,
+                reason: decode_string!(src, "reason"),
             })
         } else {
             Ok(Self::Success { security_type })
         }
-    }
-
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
-
-        let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
-            0 => string_expected_length!(in: bytes, offset: 4, field: "reason")? + 4,
-            1.. => 0,
-        };
-
-        Ok(Self::FIXED_PART_SIZE + additional_length)
     }
 }
 
@@ -400,25 +430,60 @@ impl PduDecode for SecurityChoiceV33 {
 /// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#securityresult)
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum SecurityResultV38 {
+pub enum SecurityResultV38<'a> {
     Ok,
-    Failed { reason: VncString },
-    FailedTooManyAttempts { reason: VncString },
+    Failed { reason: VncStr<'a> },
+    FailedTooManyAttempts { reason: VncStr<'a> },
 }
 
-impl PduEncode for SecurityResultV38 {
-    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+impl_pdu_borrowing!(SecurityResultV38, OwnedSecurityResultV38);
+
+impl IntoOwnedPdu for SecurityResultV38<'_> {
+    type Owned = OwnedSecurityResultV38;
+
+    fn into_owned_pdu(self) -> Self::Owned {
+        match self {
+            Self::Ok => SecurityResultV38::Ok,
+            Self::Failed { reason } => SecurityResultV38::Failed {
+                reason: reason.into_owned(),
+            },
+            Self::FailedTooManyAttempts { reason } => SecurityResultV38::FailedTooManyAttempts {
+                reason: reason.into_owned(),
+            },
+        }
+    }
+}
+
+impl Pdu for SecurityResultV38<'_> {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityResultV38;
+
+    const FIXED_PART_SIZE: usize = 4 /* status */;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_fixed_part_size!(in: bytes);
+
+        let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
+            1..=2 => string_expected_length!(in: bytes, offset: 4, field: "reason") + 4,
+            0 | 3.. => 0,
+        };
+
+        Ok(Self::FIXED_PART_SIZE + additional_length)
+    }
+}
+
+impl PduEncode for SecurityResultV38<'_> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             Self::Ok => {
-                dst.put_u32(0);
+                dst.write_u32(0);
             }
             Self::Failed { reason } => {
-                dst.put_u32(1);
-                encode_string!(dst, reason, "reason")?;
+                dst.write_u32(1);
+                encode_string!(dst, reason, "reason");
             }
             Self::FailedTooManyAttempts { reason } => {
-                dst.put_u32(2);
-                encode_string!(dst, reason, "reason")?;
+                dst.write_u32(2);
+                encode_string!(dst, reason, "reason");
             }
         }
 
@@ -441,26 +506,19 @@ impl PduEncode for SecurityResultV38 {
     }
 }
 
-impl PduDecode for SecurityResultV38 {
-    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityResultV38;
-
-    const FIXED_PART_SIZE: usize = 4 /* status */;
-
-    fn decode(src: &mut Bytes) -> Result<Self, Error>
-    where
-        Self: Sized,
-    {
+impl<'de> PduDecode<'de> for SecurityResultV38<'de> {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let status = src.get_u32();
+        let status = src.read_u32();
 
         match status {
             0 => Ok(Self::Ok),
             1 => Ok(Self::Failed {
-                reason: decode_string!(src, "reason")?,
+                reason: decode_string!(src, "reason"),
             }),
             2 => Ok(Self::FailedTooManyAttempts {
-                reason: decode_string!(src, "reason")?,
+                reason: decode_string!(src, "reason"),
             }),
             3.. => Err(Error::InvalidMessage {
                 name: Self::HINT.as_str(),
@@ -468,17 +526,6 @@ impl PduDecode for SecurityResultV38 {
                 reason: "unknown status",
             }),
         }
-    }
-
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
-
-        let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
-            1..=2 => string_expected_length!(in: bytes, offset: 4, field: "reason")? + 4,
-            0 | 3.. => 0,
-        };
-
-        Ok(Self::FIXED_PART_SIZE + additional_length)
     }
 }
 
@@ -494,17 +541,29 @@ pub enum SecurityResultV33 {
     FailedTooManyAttempts,
 }
 
+impl_pdu_pod!(SecurityResultV33);
+
+impl Pdu for SecurityResultV33 {
+    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityResultV33;
+
+    const FIXED_PART_SIZE: usize = 4 /* status */;
+
+    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::FIXED_PART_SIZE)
+    }
+}
+
 impl PduEncode for SecurityResultV33 {
-    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             Self::Ok => {
-                dst.put_u32(0);
+                dst.write_u32(0);
             }
             Self::Failed => {
-                dst.put_u32(1);
+                dst.write_u32(1);
             }
             Self::FailedTooManyAttempts => {
-                dst.put_u32(2);
+                dst.write_u32(2);
             }
         }
 
@@ -520,18 +579,14 @@ impl PduEncode for SecurityResultV33 {
     }
 }
 
-impl PduDecode for SecurityResultV33 {
-    const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityResultV33;
-
-    const FIXED_PART_SIZE: usize = 4 /* status */;
-
-    fn decode(src: &mut Bytes) -> Result<Self, Error>
+impl<'de> PduDecode<'de> for SecurityResultV33 {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
     {
         ensure_fixed_part_size!(in: src);
 
-        let status = src.get_u32();
+        let status = src.read_u32();
 
         match status {
             0 => Ok(Self::Ok),
@@ -543,10 +598,6 @@ impl PduDecode for SecurityResultV33 {
                 reason: "unknown status",
             }),
         }
-    }
-
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
     }
 }
 
@@ -590,8 +641,20 @@ impl From<SecurityType> for u8 {
     }
 }
 
+impl From<&SecurityType> for u8 {
+    fn from(value: &SecurityType) -> Self {
+        value.0
+    }
+}
+
 impl From<SecurityType> for u32 {
     fn from(value: SecurityType) -> Self {
+        u32::from(value.0)
+    }
+}
+
+impl From<&SecurityType> for u32 {
+    fn from(value: &SecurityType) -> Self {
         u32::from(value.0)
     }
 }

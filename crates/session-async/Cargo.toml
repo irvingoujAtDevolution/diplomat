@@ -14,14 +14,14 @@ tokio = ["dep:tokio", "dep:tokio-util"]
 futures = ["dep:futures-util"]
 
 [dependencies]
-ironvnc-pdu = { path = "../pdu", features = ["std"], version = "0.1.0" }
+ironvnc-pdu = { path = "../pdu", features = ["std", "bytes"], version = "0.1.0" }
 ironvnc-session = { path = "../session", features = ["std"], version = "0.1.0" }
 bytes = "1.4.0"
 tap = "1.0.1"
+tracing = "0.1.37"
 tokio = { version = "1.25.0", features = ["io-util"], optional = true }
 tokio-util = { version = "0.7.7", features = ["codec"], optional = true }
 futures-util = { version = "0.3.26", features = ["io"], optional = true }
-tracing = "0.1.37"
 
 [dev-dependencies]
 tokio = { version = "1.25.0", features = ["rt", "macros"] }

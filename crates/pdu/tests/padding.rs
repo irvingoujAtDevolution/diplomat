@@ -1,4 +1,5 @@
-use bytes::{Bytes, BytesMut};
+use bytes::Bytes;
+use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc_pdu::padding::Padding;
 use proptest::prelude::*;
 
@@ -10,10 +11,12 @@ use proptest::prelude::*;
 //# value.
 
 fn assert_generated_padding_is_zeroed<const N: usize>() {
-    let mut dst = BytesMut::new();
-    Padding::<N>::write(&mut dst);
-    assert_eq!(dst.len(), N);
-    assert_eq!(dst.as_ref(), &[0; N]);
+    let mut dst = [0; N];
+    let mut cursor = WriteCursor::new(&mut dst);
+    Padding::<N>::write(&mut cursor);
+    assert!(cursor.eof());
+    assert_eq!(cursor.pos(), N);
+    assert_eq!(cursor.inner(), &[0; N]);
 }
 
 #[test]
@@ -25,17 +28,20 @@ fn generate_with_zeros() {
     assert_generated_padding_is_zeroed::<4>();
 }
 
-fn assert_padding_is_ignored<const N: usize>(mut src: Bytes) {
+fn assert_padding_is_ignored<const N: usize>(src: &[u8]) {
     if src.len() < N {
         // ignore
         return;
     }
 
-    let before = src.len();
-    Padding::<N>::read(&mut src);
-    let after = src.len();
+    let mut cursor = ReadCursor::new(src);
+
+    let before = cursor.len();
+    Padding::<N>::read(&mut cursor);
+    let after = cursor.len();
 
     assert_eq!(before - after, N);
+    assert_eq!(cursor.pos(), N);
 }
 
 fn buffer() -> impl Strategy<Value = Bytes> {
@@ -45,10 +51,10 @@ fn buffer() -> impl Strategy<Value = Bytes> {
 #[test]
 fn ignore_padding() {
     proptest!(|(src in buffer())| {
-        assert_padding_is_ignored::<0>(src.clone());
-        assert_padding_is_ignored::<1>(src.clone());
-        assert_padding_is_ignored::<2>(src.clone());
-        assert_padding_is_ignored::<3>(src.clone());
-        assert_padding_is_ignored::<4>(src);
+        assert_padding_is_ignored::<0>(&src);
+        assert_padding_is_ignored::<1>(&src);
+        assert_padding_is_ignored::<2>(&src);
+        assert_padding_is_ignored::<3>(&src);
+        assert_padding_is_ignored::<4>(&src);
     });
 }

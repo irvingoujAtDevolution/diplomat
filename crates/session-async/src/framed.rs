@@ -1,7 +1,7 @@
 use std::io;
 
 use bytes::BytesMut;
-use ironvnc_pdu::{PduDecode, PduEncode};
+use ironvnc_pdu::{Pdu, PduDecodeOwned, PduEncode};
 
 pub struct Framed<S> {
     stream: S,
@@ -40,8 +40,11 @@ impl<S> Framed<S> {
 }
 
 /// Function to call when there are no more bytes available to be read from the underlying I/O.
-fn decode_frame_eof<T: PduDecode>(buf: &mut BytesMut) -> io::Result<Option<T>> {
-    match ironvnc_pdu::decode_frame::<T>(buf)? {
+fn decode_frame_eof<T>(buf: &mut BytesMut) -> io::Result<Option<T>>
+where
+    T: PduDecodeOwned + Pdu,
+{
+    match ironvnc_pdu::decode_frame(buf)? {
         Some(frame) => Ok(Some(frame)),
         None => {
             if buf.is_empty() {
@@ -64,7 +67,10 @@ mod __tokio_impl {
     where
         S: Unpin + AsyncRead,
     {
-        pub async fn read_frame<T: PduDecode>(&mut self) -> io::Result<Option<T>> {
+        pub async fn read_frame<T>(&mut self) -> io::Result<Option<T>>
+        where
+            T: PduDecodeOwned + Pdu,
+        {
             use tokio::io::AsyncReadExt as _;
 
             loop {
@@ -121,9 +127,8 @@ mod __tokio_impl {
         pub async fn write_frame<T: PduEncode>(&mut self, message: &T) -> io::Result<()> {
             use tokio::io::AsyncWriteExt as _;
 
-            let frame_length = message.frame_length();
-            let mut buf = BytesMut::with_capacity(frame_length);
-            message.encode(&mut buf)?;
+            let mut buf = BytesMut::new();
+            ironvnc_pdu::encode_frame(message, &mut buf)?;
 
             self.stream.write_all(&buf).await?;
             self.stream.flush().await?;
@@ -153,7 +158,10 @@ mod __futures_impl {
     where
         S: Unpin + AsyncRead,
     {
-        pub async fn read_frame<T: PduDecode>(&mut self) -> io::Result<Option<T>> {
+        pub async fn read_frame<T>(&mut self) -> io::Result<Option<T>>
+        where
+            T: PduDecodeOwned + Pdu,
+        {
             use futures_util::io::AsyncReadExt as _;
 
             loop {
@@ -221,9 +229,8 @@ mod __futures_impl {
         pub async fn write_frame<T: PduEncode>(&mut self, message: &T) -> io::Result<()> {
             use futures_util::io::AsyncWriteExt as _;
 
-            let frame_length = message.frame_length();
-            let mut buf = BytesMut::with_capacity(frame_length);
-            message.encode(&mut buf)?;
+            let mut buf = BytesMut::new();
+            ironvnc_pdu::encode_frame(message, &mut buf)?;
 
             self.stream.write_all(&buf).await?;
             self.stream.flush().await?;

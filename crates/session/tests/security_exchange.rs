@@ -1,13 +1,15 @@
-use bytes::{Bytes, BytesMut};
-use ironvnc_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityType};
-use ironvnc_pdu::{PduDecode as _, PduHint};
+use ironvnc_pdu::handshake::{
+    OwnedSecurityChoiceV33, OwnedSecurityListV37, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37,
+    SecurityListV37, SecurityType,
+};
+use ironvnc_pdu::{Pdu as _, PduDecode as _, PduHint};
 use ironvnc_pdu_generators::*;
 use ironvnc_session::client::ClientConnector;
 use ironvnc_session::StateMachine as _;
 use ironvnc_session_generators::*;
 use proptest::prelude::*;
 
-pub fn security_list_v37_supported_types() -> impl Strategy<Value = SecurityListV37> {
+pub fn security_list_v37_supported_types() -> impl Strategy<Value = OwnedSecurityListV37> {
     prop_oneof![
         Just(SecurityListV37::Success {
             security_types: vec![SecurityType::NONE]
@@ -16,7 +18,7 @@ pub fn security_list_v37_supported_types() -> impl Strategy<Value = SecurityList
     ]
 }
 
-pub fn security_choice_v33_supported_type() -> impl Strategy<Value = SecurityChoiceV33> {
+pub fn security_choice_v33_supported_type() -> impl Strategy<Value = OwnedSecurityChoiceV33> {
     prop_oneof![
         Just(SecurityChoiceV33::Success {
             security_type: SecurityType::NONE,
@@ -25,7 +27,7 @@ pub fn security_choice_v33_supported_type() -> impl Strategy<Value = SecurityCho
     ]
 }
 
-pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &'static dyn PduHint, Bytes)> {
+pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &'static dyn PduHint, Vec<u8>)> {
     exchange_security_connector().prop_flat_map(|connector| {
         let version = connector.version().unwrap();
         if version >= ProtocolVersion::V3_7 {
@@ -59,9 +61,9 @@ fn security_exchange() {
         //# Once the protocol version has been decided, the server and client
         //# must agree on the type of security to be used on the connection.
 
-        let mut response = BytesMut::new();
+        let mut buf = Vec::new();
 
-        match connector.step(payload, &mut response) {
+        match connector.step(&payload, &mut buf) {
             Ok(()) => {
                 let security_type = connector.security_type().expect("security type");
 
@@ -78,7 +80,7 @@ fn security_exchange() {
                     //# the client, the client sends back a single byte indicating which
                     //# security type is to be used on the connection
 
-                    let client_choice = SecurityChoiceV37::decode(&mut response.freeze()).expect("client choice response");
+                    let client_choice = SecurityChoiceV37::decode(&mut buf).expect("client choice response");
                     assert_eq!(client_choice.security_type, security_type);
                 }
             }

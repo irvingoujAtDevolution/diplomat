@@ -1,20 +1,23 @@
 use std::io;
 
 use bytes::BytesMut;
-use ironvnc_pdu::{PduDecode, PduEncode};
+use ironvnc_pdu::{Pdu, PduDecodeOwned, PduEncode};
 use tokio_util::codec::{Decoder, Encoder};
 
 /// VNC `Decoder` and `Encoder`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VncCodec<T>(core::marker::PhantomData<T>);
 
-impl<T: PduDecode> Decoder for VncCodec<T> {
+impl<T> Decoder for VncCodec<T>
+where
+    T: PduDecodeOwned + Pdu,
+{
     type Item = T;
 
     type Error = io::Error;
 
     fn decode(&mut self, src: &mut BytesMut) -> Result<Option<Self::Item>, Self::Error> {
-        let item = ironvnc_pdu::decode_frame::<T>(src)?;
+        let item = ironvnc_pdu::decode_frame(src)?;
         Ok(item)
     }
 }

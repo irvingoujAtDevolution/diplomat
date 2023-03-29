@@ -1,11 +1,9 @@
+use alloc::borrow::Cow;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::borrow::Borrow;
 use core::fmt;
 use core::ops::Deref;
-
-use bstr::{BStr, ByteSlice as _};
-use bytes::Bytes;
 
 /// Use this when handling VNC byte strings
 ///
@@ -34,44 +32,69 @@ use bytes::Bytes;
 ///
 /// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#6string-encodings)
 #[derive(Clone, PartialEq, Eq)]
-pub struct VncString(Bytes);
+pub struct VncStr<'a>(Cow<'a, [u8]>);
+
+/// Owned version of `VncStr`.
+pub type VncString = VncStr<'static>;
 
 impl VncString {
     pub const fn from_static(bytes: &'static [u8]) -> Self {
-        Self(Bytes::from_static(bytes))
+        Self(Cow::Borrowed(bytes))
     }
 
-    pub fn into_inner(self) -> Bytes {
+    pub const fn from_bytes(bytes: Vec<u8>) -> Self {
+        Self(Cow::Owned(bytes))
+    }
+}
+
+impl<'a> VncStr<'a> {
+    pub fn from_slice(bytes: &'a [u8]) -> Self {
+        Self(Cow::Borrowed(bytes))
+    }
+
+    pub fn into_inner(self) -> Cow<'a, [u8]> {
         self.0
     }
 
+    pub fn into_owned(self) -> VncString {
+        VncStr(Cow::Owned(self.0.into_owned()))
+    }
+}
+
+impl VncStr<'_> {
     pub fn as_bytes(&self) -> &[u8] {
-        self.0.as_bytes()
+        &self.0
+    }
+
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.0.into_owned()
     }
 
     /// Returns a `BStr` wrapper on this string.
     ///
     /// The `bstr` crate enables us to handle arbitrary bytes that we expect to be mostly UTF-8.
-    pub fn as_bstr(&self) -> &BStr {
+    #[cfg(feature = "bstr")]
+    pub fn as_bstr(&self) -> &bstr::BStr {
+        use bstr::ByteSlice as _;
         self.0.as_bstr()
     }
 }
 
-impl From<&[u8]> for VncString {
-    fn from(value: &[u8]) -> Self {
-        Self(Bytes::copy_from_slice(value))
+impl<'a> From<&'a [u8]> for VncStr<'a> {
+    fn from(value: &'a [u8]) -> Self {
+        Self::from_slice(value)
     }
 }
 
-impl From<&str> for VncString {
-    fn from(value: &str) -> Self {
+impl<'a> From<&'a str> for VncStr<'a> {
+    fn from(value: &'a str) -> Self {
         Self::from(value.as_bytes())
     }
 }
 
 impl From<Vec<u8>> for VncString {
     fn from(value: Vec<u8>) -> Self {
-        Self(Bytes::from(value))
+        Self::from_bytes(value)
     }
 }
 
@@ -81,19 +104,7 @@ impl From<String> for VncString {
     }
 }
 
-impl From<Bytes> for VncString {
-    fn from(value: Bytes) -> Self {
-        Self(value)
-    }
-}
-
-impl From<VncString> for Bytes {
-    fn from(value: VncString) -> Self {
-        value.0
-    }
-}
-
-impl Deref for VncString {
+impl Deref for VncStr<'_> {
     type Target = [u8];
 
     #[inline]
@@ -102,35 +113,42 @@ impl Deref for VncString {
     }
 }
 
-impl AsRef<[u8]> for VncString {
+impl AsRef<[u8]> for VncStr<'_> {
     #[inline]
     fn as_ref(&self) -> &[u8] {
         self
     }
 }
 
-impl Borrow<[u8]> for VncString {
+impl Borrow<[u8]> for VncStr<'_> {
     fn borrow(&self) -> &[u8] {
         self
     }
 }
 
-impl fmt::Debug for VncString {
+impl fmt::Debug for VncStr<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("VncString").field(&self.as_bstr()).finish()
+        write!(f, "VncStr(")?;
+        if let Ok(utf8) = core::str::from_utf8(&self.0) {
+            fmt::Debug::fmt(utf8, f)?;
+        } else {
+            write!(f, "0x")?;
+            self.0.iter().try_for_each(|byte| write!(f, "{byte:02X}"))?;
+        }
+        write!(f, ")")
     }
 }
 
-impl fmt::Display for VncString {
+impl fmt::Display for VncStr<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.as_bstr().fmt(f)
+        fmt::Display::fmt(&String::from_utf8_lossy(&self.0), f)
     }
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'a> arbitrary::Arbitrary<'a> for VncString {
+impl<'a> arbitrary::Arbitrary<'a> for VncStr<'a> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        let bytes = <Vec<u8>>::arbitrary(u)?;
+        let bytes = <&[u8]>::arbitrary(u)?;
         Ok(Self::from(bytes))
     }
 }

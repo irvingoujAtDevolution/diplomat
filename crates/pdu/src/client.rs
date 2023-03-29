@@ -13,25 +13,58 @@
 
 use core::fmt;
 
-use bytes::{Buf as _, BufMut as _, Bytes, BytesMut};
-use tap::prelude::*;
-
+use crate::cursor::{ReadCursor, WriteCursor};
 use crate::padding::Padding;
-use crate::{Error, PduDecode, PduEncode, PduHint};
+use crate::pixel_format::PixelFormat;
+use crate::{Error, Pdu, PduDecode, PduEncode, PduHint};
+
+pub trait ClientPdu {
+    const HINT: &'static dyn PduHint;
+
+    const MESSAGE_TYPE: u8;
+
+    const BODY_FIXED_PART_SIZE: usize;
+
+    fn find_body_length(bytes: &[u8]) -> Result<usize, Error>;
+}
+
+impl<T> Pdu for T
+where
+    T: ClientPdu,
+{
+    const HINT: &'static dyn PduHint = <Self as ClientPdu>::HINT;
+
+    const FIXED_PART_SIZE: usize = 1 /* message-type */ + <Self as ClientPdu>::BODY_FIXED_PART_SIZE;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_fixed_part_size!(in: bytes);
+        let body_length = Self::find_body_length(&bytes[1..])?;
+        Ok(1 + body_length)
+    }
+}
 
 pub trait ClientPduEncode {
-    fn encode_body(&self, dst: &mut BytesMut) -> Result<(), Error>;
+    fn encode_body(&self, dst: &mut [u8]) -> Result<(), Error> {
+        let mut cursor = WriteCursor::new(dst);
+        self.encode_body_cursor(&mut cursor)
+    }
+
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error>;
 
     fn hint(&self) -> &'static dyn PduHint;
 
     fn body_length(&self) -> usize;
 }
 
-impl<T: ClientPduEncode + ClientPduDecode> PduEncode for T {
-    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
-        dst.put_u8(T::MESSAGE_TYPE);
+assert_obj_safe!(ClientPduEncode);
 
-        self.encode_body(dst)
+impl<T> PduEncode for T
+where
+    T: ClientPduEncode + ClientPdu,
+{
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u8(T::MESSAGE_TYPE);
+        self.encode_body_cursor(dst)
     }
 
     fn hint(&self) -> &'static dyn PduHint {
@@ -39,36 +72,27 @@ impl<T: ClientPduEncode + ClientPduDecode> PduEncode for T {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.body_length()
+        1 + self.body_length()
     }
 }
 
-pub trait ClientPduDecode {
-    const HINT: &'static dyn PduHint;
+pub trait ClientPduDecode<'de>: Sized {
+    fn decode_body(src: &'de [u8]) -> Result<Self, Error> {
+        let mut cursor = ReadCursor::new(src);
+        Self::decode_body_cursor(&mut cursor)
+    }
 
-    const MESSAGE_TYPE: u8;
-
-    const BODY_FIXED_PART_SIZE: usize;
-
-    fn decode_body(src: &mut Bytes) -> Result<Self, Error>
-    where
-        Self: Sized;
-
-    fn find_body_length(bytes: &[u8]) -> Result<usize, Error>;
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>;
 }
 
-impl<T: ClientPduDecode> PduDecode for T {
-    const HINT: &'static dyn PduHint = <Self as ClientPduDecode>::HINT;
-
-    const FIXED_PART_SIZE: usize = 1 /* message-type */ + <Self as ClientPduDecode>::BODY_FIXED_PART_SIZE;
-
-    fn decode(src: &mut Bytes) -> Result<Self, Error>
-    where
-        Self: Sized,
-    {
+impl<'de, T> PduDecode<'de> for T
+where
+    T: ClientPduDecode<'de> + ClientPdu,
+{
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let message_type = src.get_u8();
+        let message_type = src.read_u8();
 
         if message_type != T::MESSAGE_TYPE {
             return Err(Error::UnexpectedMessageType {
@@ -77,13 +101,7 @@ impl<T: ClientPduDecode> PduDecode for T {
             });
         }
 
-        Self::decode_body(src)
-    }
-
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
-        let body_length = Self::find_body_length(&bytes[1..])?;
-        Ok(Self::FIXED_PART_SIZE + body_length)
+        Self::decode_body_cursor(src)
     }
 }
 
@@ -145,10 +163,35 @@ pub enum MandatoryClientMessage {
     ClientCutText(()),            // TODO: ClientCutText
 }
 
+impl_pdu_pod!(MandatoryClientMessage);
+
+impl Pdu for MandatoryClientMessage {
+    const HINT: &'static dyn PduHint = &MandatoryClientMessageHint;
+
+    const FIXED_PART_SIZE: usize = 1 /* message-type */;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_fixed_part_size!(in: bytes);
+
+        match bytes[0] {
+            0 => SetPixelFormat::find_frame_length(bytes),
+            2 => todo!(),
+            3 => todo!(),
+            4 => todo!(),
+            5 => todo!(),
+            6 => todo!(),
+            unexpected @ (1 | 7..) => Err(Error::UnexpectedMessageType {
+                name: Self::HINT.as_str(),
+                got: unexpected,
+            }),
+        }
+    }
+}
+
 impl PduEncode for MandatoryClientMessage {
-    fn encode(&self, dst: &mut BytesMut) -> Result<(), Error> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
-            Self::SetPixelFormat(message) => message.encode(dst),
+            Self::SetPixelFormat(message) => message.encode_cursor(dst),
             Self::SetEncodings(_) => todo!(),
             Self::FramebufferUpdateRequest(_) => todo!(),
             Self::KeyEvent(_) => todo!(),
@@ -159,7 +202,7 @@ impl PduEncode for MandatoryClientMessage {
 
     fn hint(&self) -> &'static dyn PduHint {
         match self {
-            Self::SetPixelFormat(_) => <SetPixelFormat as PduDecode>::HINT,
+            Self::SetPixelFormat(_) => <SetPixelFormat as ClientPdu>::HINT,
             Self::SetEncodings(_) => todo!(),
             Self::FramebufferUpdateRequest(_) => todo!(),
             Self::KeyEvent(_) => todo!(),
@@ -180,19 +223,15 @@ impl PduEncode for MandatoryClientMessage {
     }
 }
 
-impl PduDecode for MandatoryClientMessage {
-    const HINT: &'static dyn PduHint = &MandatoryClientMessageHint;
-
-    const FIXED_PART_SIZE: usize = 1 /* message-type */;
-
-    fn decode(buf: &mut Bytes) -> Result<Self, Error>
+impl<'de> PduDecode<'de> for MandatoryClientMessage {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
     {
-        ensure_fixed_part_size!(in: buf);
+        ensure_fixed_part_size!(in: src);
 
-        let message = match buf[0] {
-            0 => SetPixelFormat::decode(buf)?.pipe(MandatoryClientMessage::SetPixelFormat),
+        let message = match src.peek_u8() {
+            0 => SetPixelFormat::decode_cursor(src).map(MandatoryClientMessage::SetPixelFormat)?,
             2 => todo!(),
             3 => todo!(),
             4 => todo!(),
@@ -207,23 +246,6 @@ impl PduDecode for MandatoryClientMessage {
         };
 
         Ok(message)
-    }
-
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
-
-        match bytes[0] {
-            0 => SetPixelFormat::find_frame_length(bytes),
-            2 => todo!(),
-            3 => todo!(),
-            4 => todo!(),
-            5 => todo!(),
-            6 => todo!(),
-            unexpected @ (1 | 7..) => Err(Error::UnexpectedMessageType {
-                name: Self::HINT.as_str(),
-                got: unexpected,
-            }),
-        }
     }
 }
 
@@ -245,17 +267,34 @@ impl PduDecode for MandatoryClientMessage {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct SetPixelFormat {
-    pub pixel_format: (),
+    pub pixel_format: PixelFormat,
+}
+
+impl_pdu_pod!(SetPixelFormat);
+
+impl ClientPdu for SetPixelFormat {
+    const HINT: &'static dyn PduHint = &ClientPduHint::SetPixelFormat;
+
+    const BODY_FIXED_PART_SIZE: usize = 3 /* padding */ + PixelFormat::SIZE /* pixel-format */;
+
+    const MESSAGE_TYPE: u8 = 0;
+
+    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::BODY_FIXED_PART_SIZE)
+    }
 }
 
 impl ClientPduEncode for SetPixelFormat {
-    fn encode_body(&self, dst: &mut BytesMut) -> Result<(), Error> {
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         Padding::<3>::write(dst);
-        todo!("pixel-format")
+
+        self.pixel_format.write(dst);
+
+        Ok(())
     }
 
     fn hint(&self) -> &'static dyn PduHint {
-        <Self as ClientPduDecode>::HINT
+        <Self as ClientPdu>::HINT
     }
 
     fn body_length(&self) -> usize {
@@ -263,22 +302,15 @@ impl ClientPduEncode for SetPixelFormat {
     }
 }
 
-impl ClientPduDecode for SetPixelFormat {
-    const HINT: &'static dyn PduHint = &ClientPduHint::SetPixelFormat;
-
-    const BODY_FIXED_PART_SIZE: usize = 3 /* padding */ + 16 /* pixel-format */;
-
-    const MESSAGE_TYPE: u8 = 0;
-
-    fn decode_body(src: &mut Bytes) -> Result<Self, Error>
+impl<'de> ClientPduDecode<'de> for SetPixelFormat {
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
     {
         Padding::<3>::read(src);
-        todo!("pixel-format")
-    }
 
-    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::BODY_FIXED_PART_SIZE)
+        Ok(Self {
+            pixel_format: PixelFormat::read(src)?,
+        })
     }
 }

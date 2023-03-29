@@ -16,14 +16,14 @@ macro_rules! ensure_size {
         }
     }};
     (in: $buf:ident, size: $expected:expr) => {{
-        $crate::ensure_size!(name: Self::HINT.as_str(), in: $buf, size: $expected)
+        $crate::ensure_size!(name: <Self as $crate::Pdu>::HINT.as_str(), in: $buf, size: $expected)
     }};
 }
 
 #[macro_export]
 macro_rules! ensure_fixed_part_size {
     (in: $buf:ident) => {{
-        $crate::ensure_size!(name: Self::HINT.as_str(), in: $buf, size: Self::FIXED_PART_SIZE)
+        $crate::ensure_size!(name: <Self as $crate::Pdu>::HINT.as_str(), in: $buf, size: <Self as $crate::Pdu>::FIXED_PART_SIZE)
     }};
 }
 
@@ -37,7 +37,7 @@ macro_rules! cast_length {
         })
     }};
     ($len:expr, $field:expr) => {{
-        $crate::cast_length!($len, Self::HINT.as_str(), $field)
+        $crate::cast_length!($len, <Self as $crate::Pdu>::HINT.as_str(), $field)
     }};
 }
 
@@ -45,17 +45,12 @@ macro_rules! cast_length {
 #[macro_export]
 macro_rules! encode_string {
     ($buf:expr, $string:expr, $name:expr, $field:expr) => {{
-        use bytes::BufMut as _;
-
-        || -> Result<(), Error> {
-            let length = $crate::cast_length!($string.len(), $name, $field)?;
-            $buf.put_u32(length);
-            $buf.put($string.as_bytes());
-            Ok(())
-        }()
+        let length = $crate::cast_length!($string.len(), $name, $field)?;
+        $buf.write_u32(length);
+        $buf.write_slice($string.as_bytes());
     }};
     ($buf:expr, $string:expr, $field:expr) => {{
-        $crate::encode_string!($buf, $string, Self::HINT.as_str(), $field)
+        $crate::encode_string!($buf, $string, <Self as $crate::Pdu>::HINT.as_str(), $field)
     }};
 }
 
@@ -63,17 +58,13 @@ macro_rules! encode_string {
 #[macro_export]
 macro_rules! decode_string {
     ($buf:ident, $name:expr, $field:expr) => {{
-        use bytes::{Buf as _, Bytes};
-
-        || -> Result<Bytes, Error> {
-            $crate::ensure_size!(name: $name, in: $buf, size: 4);
-            let length: usize = cast_length!($buf.get_u32(), $name, $field)?;
-            $crate::ensure_size!(name: $name, in: $buf, size: length);
-            Ok($buf.split_to(length))
-        }().map(Into::into)
+        $crate::ensure_size!(name: $name, in: $buf, size: 4);
+        let length: usize = cast_length!($buf.read_u32(), $name, $field)?;
+        $crate::ensure_size!(name: $name, in: $buf, size: length);
+        VncStr::from_slice($buf.read_slice(length))
     }};
     ($buf:ident, $field:expr) => {{
-        $crate::decode_string!($buf, Self::HINT.as_str(), $field)
+        $crate::decode_string!($buf, <Self as $crate::Pdu>::HINT.as_str(), $field)
     }};
 }
 
@@ -81,14 +72,57 @@ macro_rules! decode_string {
 #[macro_export]
 macro_rules! string_expected_length {
     (in: $bytes:ident, offset: $from:expr, name: $name:expr, field: $field:expr) => {{
-        || -> Result<usize, Error> {
-            let to = $from + 4;
-            $crate::ensure_size!(name: $name, in: $bytes, size: to);
-            let length: usize = $crate::cast_length!(u32::from_be_bytes($bytes[$from..to].try_into().unwrap()), $name, $field)?;
-            Ok(length)
-        }()
+        let to = $from + 4;
+        $crate::ensure_size!(name: $name, in: $bytes, size: to);
+        let length: usize = $crate::cast_length!(u32::from_be_bytes($bytes[$from..to].try_into().unwrap()), $name, $field)?;
+        length
     }};
     (in: $bytes:ident, offset: $from:expr, field: $field:expr) => {{
-        $crate::string_expected_length!(in: $bytes, offset: $from, name: Self::HINT.as_str(), field: $field)
+        $crate::string_expected_length!(in: $bytes, offset: $from, name: <Self as $crate::Pdu>::HINT.as_str(), field: $field)
     }};
+}
+
+/// Asserts that the traits support dynamic dispatch.
+///
+/// From https://docs.rs/static_assertions/latest/src/static_assertions/assert_obj_safe.rs.html#72-76
+#[macro_export]
+macro_rules! assert_obj_safe {
+    ($($xs:path),+ $(,)?) => {
+        $(const _: Option<&dyn $xs> = None;)+
+    };
+}
+
+/// Implements additional traits for a plain old data structure (POD).
+#[macro_export]
+macro_rules! impl_pdu_pod {
+    ($pdu_ty:ty) => {
+        impl $crate::IntoOwnedPdu for $pdu_ty {
+            type Owned = Self;
+
+            fn into_owned_pdu(self) -> Self::Owned {
+                self
+            }
+        }
+
+        impl $crate::PduDecodeOwned for $pdu_ty {
+            fn decode_owned_cursor(src: &mut $crate::cursor::ReadCursor<'_>) -> Result<Self, $crate::Error> {
+                <Self as $crate::PduDecode>::decode_cursor(src)
+            }
+        }
+    };
+}
+
+/// Implements additional traits for a borrowing PDU and defines a static-bounded owned version.
+#[macro_export]
+macro_rules! impl_pdu_borrowing {
+    ($pdu_ty:ident, $owned_ty:ident) => {
+        pub type $owned_ty = $pdu_ty<'static>;
+
+        impl $crate::PduDecodeOwned for $owned_ty {
+            fn decode_owned_cursor(src: &mut $crate::cursor::ReadCursor<'_>) -> Result<Self, $crate::Error> {
+                let pdu = <$pdu_ty as $crate::PduDecode>::decode_cursor(src)?;
+                Ok($crate::IntoOwnedPdu::into_owned_pdu(pdu))
+            }
+        }
+    };
 }

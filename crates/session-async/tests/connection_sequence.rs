@@ -6,9 +6,9 @@ use bytes::BytesMut;
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38, SecurityType,
 };
-use ironvnc_pdu::initialisation::ServerInit;
+use ironvnc_pdu::initialisation::{OwnedServerInit, ServerInit};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
-use ironvnc_pdu::string::VncString;
+use ironvnc_pdu::string::VncStr;
 use ironvnc_pdu::PduEncode;
 use ironvnc_session::client::{ClientConnector, NoSecurityHandshake, SecurityHandshake, SecuritySelector};
 use ironvnc_session_async::connector::ConnectionResult;
@@ -29,8 +29,8 @@ impl MockStream {
     }
 
     fn with<M: PduEncode>(mut self, message: M) -> Self {
-        let mut dst = BytesMut::with_capacity(message.frame_length());
-        message.encode(&mut dst).expect(message.hint().as_str());
+        let mut dst = BytesMut::new();
+        ironvnc_pdu::encode_frame(&message, &mut dst).expect(message.hint().as_str());
         self.msg_queue.push(dst);
         self
     }
@@ -91,7 +91,7 @@ impl SecuritySelector for NoSecuritySelector {
     }
 }
 
-fn server_init() -> ServerInit {
+fn server_init() -> OwnedServerInit {
     ServerInit {
         framebuffer_width: 600,
         framebuffer_height: 600,
@@ -107,7 +107,7 @@ fn server_init() -> ServerInit {
             green_shift: 8,
             blue_shift: 0,
         },
-        name: VncString::from_static(b"some name"),
+        name: VncStr::from_static(b"some name"),
     }
 }
 

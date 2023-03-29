@@ -14,7 +14,6 @@ std = []
 arbitrary = ["std", "dep:arbitrary"]
 
 [dependencies]
-bytes = "1.4.0"
 tap = "1.0.1"
 arbitrary = { version = "1", features = ["derive"], optional = true }
 

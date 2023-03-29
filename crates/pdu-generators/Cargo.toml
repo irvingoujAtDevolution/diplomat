@@ -7,4 +7,3 @@ publish = false
 [dependencies]
 ironvnc-pdu = { path = "../pdu" }
 proptest = "1.1.0"
-bytes = "1.4.0"

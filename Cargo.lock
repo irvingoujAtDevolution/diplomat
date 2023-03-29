@@ -548,7 +548,6 @@ name = "ironvnc-graphics"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "bytes",
  "proptest",
  "tap",
 ]
@@ -569,15 +568,12 @@ dependencies = [
  "bytes",
  "ironvnc-pdu-generators",
  "proptest",
- "static_assertions",
- "tap",
 ]
 
 [[package]]
 name = "ironvnc-pdu-generators"
 version = "0.0.0"
 dependencies = [
- "bytes",
  "ironvnc-pdu",
  "proptest",
 ]
@@ -587,7 +583,6 @@ name = "ironvnc-session"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "bytes",
  "ironvnc-pdu",
  "ironvnc-pdu-generators",
  "ironvnc-session-generators",
@@ -616,7 +611,6 @@ dependencies = [
 name = "ironvnc-session-generators"
 version = "0.0.0"
 dependencies = [
- "bytes",
  "ironvnc-pdu-generators",
  "ironvnc-session",
  "proptest",

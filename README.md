@@ -26,7 +26,6 @@ A collection of Rust crates providing an implementation of the Virtual Network C
 - Facilitate fuzzing
 - In libraries, provide concrete error types either hand-crafted or using `thiserror` crate
 - In binaries, use the convenient catch-all error type `anyhow::Error`
-- Use the `bytes` crate for ergonomic and efficient packet encoding and decoding code
 - Free-form automation a-la `make` following [`cargo xtask`](https://github.com/matklad/cargo-xtask) specification
 
 ## Specification compliance

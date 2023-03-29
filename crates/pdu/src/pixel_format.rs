@@ -1,5 +1,4 @@
-use bytes::{Buf, BufMut, Bytes, BytesMut};
-
+use crate::cursor::{ReadCursor, WriteCursor};
 use crate::padding::Padding;
 use crate::Error;
 
@@ -23,12 +22,12 @@ impl BitsPerPixel {
 }
 
 impl BitsPerPixel {
-    pub fn write(&self, dst: &mut BytesMut) {
-        dst.put_u8(self.as_u8());
+    pub fn write(&self, dst: &mut WriteCursor<'_>) {
+        dst.write_u8(self.as_u8());
     }
 
-    pub fn read(src: &mut Bytes) -> Result<Self, &'static str> {
-        match src.get_u8() {
+    pub fn read(src: &mut ReadCursor<'_>) -> Result<Self, &'static str> {
+        match src.read_u8() {
             8 => Ok(Self::Bpp8),
             16 => Ok(Self::Bpp16),
             32 => Ok(Self::Bpp32),
@@ -56,25 +55,25 @@ pub struct PixelFormat {
 impl PixelFormat {
     pub const SIZE: usize = 16;
 
-    pub fn write(&self, dst: &mut BytesMut) {
+    pub fn write(&self, dst: &mut WriteCursor<'_>) {
         self.bits_per_pixel.write(dst);
 
-        dst.put_u8(self.depth);
-        dst.put_u8(self.big_endian as u8);
-        dst.put_u8(self.true_color as u8);
+        dst.write_u8(self.depth);
+        dst.write_u8(self.big_endian as u8);
+        dst.write_u8(self.true_color as u8);
 
-        dst.put_u16(self.red_max);
-        dst.put_u16(self.green_max);
-        dst.put_u16(self.blue_max);
+        dst.write_u16(self.red_max);
+        dst.write_u16(self.green_max);
+        dst.write_u16(self.blue_max);
 
-        dst.put_u8(self.red_shift);
-        dst.put_u8(self.green_shift);
-        dst.put_u8(self.blue_shift);
+        dst.write_u8(self.red_shift);
+        dst.write_u8(self.green_shift);
+        dst.write_u8(self.blue_shift);
 
         Padding::<3>::write(dst);
     }
 
-    pub fn read(src: &mut Bytes) -> Result<Self, Error> {
+    pub fn read(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_size!(name: "PixelFormat", in: src, size: Self::SIZE);
 
         let pixel_format = Self {
@@ -83,15 +82,15 @@ impl PixelFormat {
                 field: "bits-per-pixel",
                 reason,
             })?,
-            depth: src.get_u8(),
-            big_endian: src.get_u8() != 0,
-            true_color: src.get_u8() != 0,
-            red_max: src.get_u16(),
-            green_max: src.get_u16(),
-            blue_max: src.get_u16(),
-            red_shift: src.get_u8(),
-            green_shift: src.get_u8(),
-            blue_shift: src.get_u8(),
+            depth: src.read_u8(),
+            big_endian: src.read_u8() != 0,
+            true_color: src.read_u8() != 0,
+            red_max: src.read_u16(),
+            green_max: src.read_u16(),
+            blue_max: src.read_u16(),
+            red_shift: src.read_u8(),
+            green_shift: src.read_u8(),
+            blue_shift: src.read_u8(),
         };
 
         Padding::<3>::read(src);

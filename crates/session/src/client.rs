@@ -1,18 +1,17 @@
 use alloc::boxed::Box;
+use alloc::vec::Vec;
 
-use bytes::{Bytes, BytesMut};
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
     SecurityType,
 };
-use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
-use ironvnc_pdu::{PduDecode as _, PduEncode as _};
+use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
+use ironvnc_pdu::{IntoOwnedPdu as _, PduDecode as _, PduEncode as _};
 use tap::prelude::*;
 
 use crate::{Error, NextFrameInfo, SessionResultExt as _, State, StateMachine};
 
 #[derive(Debug, Clone)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum ClientConnectorState {
     ExchangeVersion,
     ExchangeSecurity {
@@ -34,7 +33,7 @@ pub enum ClientConnectorState {
     Connected {
         version: ProtocolVersion,
         security: SecurityType,
-        server_init: ServerInit,
+        server_init: OwnedServerInit,
     },
 }
 
@@ -85,6 +84,39 @@ impl State for ClientConnectorState {
     }
 }
 
+#[cfg(feature = "arbitrary")]
+impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for ClientConnectorState {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'arbitrary>) -> arbitrary::Result<Self> {
+        let state = match u.int_in_range(0..=5)? {
+            0 => ClientConnectorState::ExchangeVersion,
+            1 => ClientConnectorState::ExchangeSecurity {
+                version: arbitrary::Arbitrary::arbitrary(u)?,
+            },
+            2 => ClientConnectorState::SecurityHandshake {
+                version: arbitrary::Arbitrary::arbitrary(u)?,
+                security: arbitrary::Arbitrary::arbitrary(u)?,
+                handshake: arbitrary::Arbitrary::arbitrary(u)?,
+            },
+            3 => ClientConnectorState::WaitForSecurityResult {
+                version: arbitrary::Arbitrary::arbitrary(u)?,
+                security: arbitrary::Arbitrary::arbitrary(u)?,
+            },
+            4 => ClientConnectorState::WaitForServerInit {
+                version: arbitrary::Arbitrary::arbitrary(u)?,
+                security: arbitrary::Arbitrary::arbitrary(u)?,
+            },
+            5 => ClientConnectorState::Connected {
+                version: arbitrary::Arbitrary::arbitrary(u)?,
+                security: arbitrary::Arbitrary::arbitrary(u)?,
+                server_init: ServerInit::arbitrary(u)?.into_owned_pdu(), // <- this can’t be automatically derived
+            },
+            _ => unreachable!(),
+        };
+
+        Ok(state)
+    }
+}
+
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ClientConnector {
@@ -127,7 +159,7 @@ impl ClientConnector {
         }
     }
 
-    pub fn server_init(&self) -> Option<&ServerInit> {
+    pub fn server_init(&self) -> Option<&OwnedServerInit> {
         if let ClientConnectorState::Connected { server_init, .. } = &self.state {
             Some(server_init)
         } else {
@@ -146,14 +178,14 @@ impl Default for ClientConnector {
 }
 
 impl StateMachine for ClientConnector {
-    fn step(&mut self, mut input: Bytes, output: &mut BytesMut) -> Result<(), Error> {
+    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<(), Error> {
         match self.state {
             ClientConnectorState::ExchangeVersion => {
                 //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
                 //# Handshaking begins by the server sending the client a ProtocolVersion
                 //# message.  This lets the client know which is the highest RFB protocol
                 //# version number supported by the server.
-                let server_version = ProtocolVersion::decode(&mut input)
+                let server_version = ProtocolVersion::decode(input)
                     .map_err(Error::from)
                     .with_state(&self.state)?;
 
@@ -196,7 +228,7 @@ impl StateMachine for ClientConnector {
                 //# should actually be used (which may be different to that quoted by the
                 //# server).
                 selected_version
-                    .encode(output)
+                    .encode_buf(output)
                     .map_err(Error::from)
                     .with_state(&self.state)?;
 
@@ -210,7 +242,7 @@ impl StateMachine for ClientConnector {
                 //# must agree on the type of security to be used on the connection.
 
                 let security_types = if version >= ProtocolVersion::V3_7 {
-                    match SecurityListV37::decode(&mut input)
+                    match SecurityListV37::decode(input)
                         .map_err(Error::from)
                         .with_state(&self.state)?
                         .tap(|message| debug!(?message, "Received"))
@@ -223,7 +255,7 @@ impl StateMachine for ClientConnector {
                         }
                     }
                 } else {
-                    match SecurityChoiceV33::decode(&mut input)
+                    match SecurityChoiceV33::decode(input)
                         .map_err(Error::from)
                         .with_state(&self.state)?
                         .tap(|message| debug!(?message, "Received"))
@@ -248,7 +280,7 @@ impl StateMachine for ClientConnector {
                     //# security type is to be used on the connection
                     SecurityChoiceV37 { security_type }
                         .tap(|message| debug!(?message, "Send"))
-                        .encode(output)
+                        .encode_buf(output)
                         .map_err(Error::from)
                         .with_state(&self.state)?;
                 }
@@ -279,7 +311,7 @@ impl StateMachine for ClientConnector {
             }
             ClientConnectorState::WaitForSecurityResult { version, security } => {
                 if version >= ProtocolVersion::V3_8 {
-                    match SecurityResultV38::decode(&mut input)
+                    match SecurityResultV38::decode(input)
                         .map_err(Error::from)
                         .with_state(&self.state)?
                         .tap(|message| debug!(?message, "Received"))
@@ -297,7 +329,7 @@ impl StateMachine for ClientConnector {
                         }
                     }
                 } else {
-                    match SecurityResultV33::decode(&mut input)
+                    match SecurityResultV33::decode(input)
                         .map_err(Error::from)
                         .with_state(&self.state)?
                         .tap(|message| debug!(?message, "Received"))
@@ -315,16 +347,17 @@ impl StateMachine for ClientConnector {
 
                 ClientInit { shared_flag: true }
                     .tap(|message| debug!(?message, "Send"))
-                    .encode(output)
+                    .encode_buf(output)
                     .map_err(Error::from)
                     .with_state(&self.state)?;
 
                 self.state = ClientConnectorState::WaitForServerInit { version, security };
             }
             ClientConnectorState::WaitForServerInit { version, security } => {
-                let server_init = ServerInit::decode(&mut input)
+                let server_init = ServerInit::decode(input)
                     .map_err(Error::from)
-                    .with_state(&self.state)?;
+                    .with_state(&self.state)?
+                    .into_owned_pdu();
 
                 debug!(message = ?server_init, "Received");
 
@@ -443,7 +476,7 @@ impl SecuritySelector for DefaultSecuritySelector {
 pub struct NoSecurityHandshake;
 
 impl StateMachine for NoSecurityHandshake {
-    fn step(&mut self, _: Bytes, _: &mut BytesMut) -> Result<(), Error> {
+    fn step(&mut self, _: &[u8], _: &mut Vec<u8>) -> Result<(), Error> {
         Err(Error::new("no security handshake expected"))
     }
 

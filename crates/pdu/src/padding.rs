@@ -1,4 +1,4 @@
-use bytes::{Buf as _, BufMut as _, Bytes, BytesMut};
+use crate::cursor::{ReadCursor, WriteCursor};
 
 /// Use this when handling padding
 pub struct Padding<const N: usize>();
@@ -10,11 +10,11 @@ impl<const N: usize> Padding<N> {
     //# but message recipients should not assume padding has any particular
     //# value.
 
-    pub fn write(buf: &mut BytesMut) {
-        buf.put_bytes(0, N);
+    pub fn write(dst: &mut WriteCursor<'_>) {
+        dst.write_array([0; N]);
     }
 
-    pub fn read(buf: &mut Bytes) {
-        buf.advance(N);
+    pub fn read(src: &mut ReadCursor<'_>) {
+        src.advance(N);
     }
 }

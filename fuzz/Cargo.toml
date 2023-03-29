@@ -18,7 +18,6 @@ debug = 1
 ironvnc-pdu = { path = "../crates/pdu", features = ["arbitrary"] }
 ironvnc-session = { path = "../crates/session", features = ["arbitrary"] }
 libfuzzer-sys = "0.4"
-bytes = "1.4.0"
 arbitrary = { version = "1", features = ["derive"] }
 
 [[bin]]

@@ -1,11 +1,36 @@
 //! Initialisation messages
 
-use bytes::{Buf, BufMut};
+use core::fmt;
 
-use crate::handshake::HandshakePduHint;
+use crate::cursor::{ReadCursor, WriteCursor};
 use crate::pixel_format::PixelFormat;
-use crate::string::VncString;
-use crate::{Error, PduDecode, PduEncode, PduHint};
+use crate::string::VncStr;
+use crate::{Error, IntoOwnedPdu, Pdu, PduDecode, PduEncode, PduHint};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum InitPduHint {
+    ClientInit,
+    ServerInit,
+}
+
+impl fmt::Debug for InitPduHint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "InitPduHint::{}", self.as_str())
+    }
+}
+
+impl PduHint for InitPduHint {
+    fn as_str(&self) -> &'static str {
+        match self {
+            Self::ClientInit => "ClientInit",
+            Self::ServerInit => "ServerInit",
+        }
+    }
+
+    fn as_any(&self) -> &dyn core::any::Any {
+        self
+    }
+}
 
 /// [ClientInit](https://www.rfc-editor.org/rfc/rfc6143#section-7.3.1)
 ///
@@ -17,9 +42,21 @@ pub struct ClientInit {
     pub shared_flag: bool,
 }
 
+impl_pdu_pod!(ClientInit);
+
+impl Pdu for ClientInit {
+    const HINT: &'static dyn PduHint = &InitPduHint::ClientInit;
+
+    const FIXED_PART_SIZE: usize = 1 /* shared-flag */;
+
+    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::FIXED_PART_SIZE)
+    }
+}
+
 impl PduEncode for ClientInit {
-    fn encode(&self, dst: &mut bytes::BytesMut) -> Result<(), Error> {
-        dst.put_u8(self.shared_flag as u8);
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u8(self.shared_flag as u8);
 
         Ok(())
     }
@@ -33,12 +70,8 @@ impl PduEncode for ClientInit {
     }
 }
 
-impl PduDecode for ClientInit {
-    const HINT: &'static dyn PduHint = &HandshakePduHint::ClientInit;
-
-    const FIXED_PART_SIZE: usize = 1;
-
-    fn decode(src: &mut bytes::Bytes) -> Result<Self, Error>
+impl<'de> PduDecode<'de> for ClientInit {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
     {
@@ -51,12 +84,8 @@ impl PduDecode for ClientInit {
             //# desktop by leaving other clients connected, and zero (false) if it
             //# should give exclusive access to this client by disconnecting all
             //# other clients.
-            shared_flag: src.get_u8() != 0,
+            shared_flag: src.read_u8() != 0,
         })
-    }
-
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
     }
 }
 
@@ -66,22 +95,46 @@ impl PduDecode for ClientInit {
 /// and the name associated with the desktop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct ServerInit {
+pub struct ServerInit<'a> {
     pub framebuffer_width: u16,
     pub framebuffer_height: u16,
     pub pixel_format: PixelFormat,
-    pub name: VncString,
+    pub name: VncStr<'a>,
 }
 
-impl PduEncode for ServerInit {
-    fn encode(&self, dst: &mut bytes::BytesMut) -> Result<(), Error> {
-        dst.put_u16(self.framebuffer_width);
-        dst.put_u16(self.framebuffer_height);
+impl_pdu_borrowing!(ServerInit, OwnedServerInit);
+
+impl IntoOwnedPdu for ServerInit<'_> {
+    type Owned = OwnedServerInit;
+
+    fn into_owned_pdu(self) -> Self::Owned {
+        ServerInit {
+            name: self.name.into_owned(),
+            ..self
+        }
+    }
+}
+
+impl Pdu for ServerInit<'_> {
+    const HINT: &'static dyn PduHint = &InitPduHint::ServerInit;
+
+    const FIXED_PART_SIZE: usize = 2 /* width */ + 2 /* height */ + PixelFormat::SIZE /* pixel-format */ + 4 /* name length */;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_fixed_part_size!(in: bytes);
+        let name_len = string_expected_length!(in: bytes, offset: Self::FIXED_PART_SIZE - 4, field: "name");
+        Ok(Self::FIXED_PART_SIZE + name_len)
+    }
+}
+
+impl PduEncode for ServerInit<'_> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u16(self.framebuffer_width);
+        dst.write_u16(self.framebuffer_height);
 
         self.pixel_format.write(dst);
 
-        dst.put_u32(self.name.as_ref().len() as u32);
-        dst.put_slice(self.name.as_ref());
+        encode_string!(dst, self.name, "name");
 
         Ok(())
     }
@@ -95,36 +148,18 @@ impl PduEncode for ServerInit {
     }
 }
 
-impl PduDecode for ServerInit {
-    const HINT: &'static dyn PduHint = &HandshakePduHint::ServerInit;
-
-    const FIXED_PART_SIZE: usize = 2 /* width */ + 2 /* height */ + PixelFormat::SIZE /* pixel-format */ + 4 /* name length */;
-
-    fn decode(src: &mut bytes::Bytes) -> Result<Self, Error>
+impl<'de> PduDecode<'de> for ServerInit<'de> {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
     {
         ensure_fixed_part_size!(in: src);
 
         Ok(Self {
-            framebuffer_width: src.get_u16(),
-            framebuffer_height: src.get_u16(),
+            framebuffer_width: src.read_u16(),
+            framebuffer_height: src.read_u16(),
             pixel_format: PixelFormat::read(src)?,
-            name: {
-                let name_len = src.get_u32();
-                ensure_size!(in: src, size: name_len as usize);
-                let name_bytes = src.copy_to_bytes(name_len as usize);
-
-                VncString::from(name_bytes.to_vec())
-            },
+            name: decode_string!(src, "name"),
         })
-    }
-
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
-
-        let name_len = string_expected_length!(in: bytes, offset: Self::FIXED_PART_SIZE - 4, field: "name")?;
-
-        Ok(Self::FIXED_PART_SIZE + name_len)
     }
 }
