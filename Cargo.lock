@@ -515,10 +515,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ironrdp-wgpu"
-version = "0.1.0"
-
-[[package]]
 name = "ironvnc"
 version = "0.1.0"
 dependencies = [
@@ -630,6 +626,10 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
 ]
+
+[[package]]
+name = "ironvnc-wgpu"
+version = "0.1.0"
 
 [[package]]
 name = "is-terminal"
