@@ -22,17 +22,39 @@ jobs:
             ./target/
           key: ${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
+      - name: Fuzz subcommand installation cache
+        uses: actions/cache@v3
+        with:
+          path: ~/.cargo/bin/cargo-fuzz
+          key: ${{ runner.os }}-binary-cargo-fuzz
+
+      - name: grcov installation cache
+        uses: actions/cache@v3
+        with:
+          path: ~/.cargo/bin/grcov
+          key: ${{ runner.os }}-binary-grcov
+
       - name: Configure Git Identity
         run: |
           git config --local user.name "github-actions[bot]"
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Prepare runner
+        shell: pwsh
         run: |
           rustup install nightly --profile=minimal
           rustup component add --toolchain nightly llvm-tools-preview
           rustup component add llvm-tools-preview
-          cargo install grcov
+
+          # Install in debug because it's faster to compile and we don't need execution speed anyway
+
+          if (-Not (Test-Path -Path ~/.cargo/bin/grcov -PathType Leaf)) {
+            cargo install --debug --locked grcov
+          }
+
+          if (-Not (Test-Path -Path ~/.cargo/bin/cargo-fuzz -PathType Leaf)) {
+            cargo install --debug --locked cargo-fuzz
+          }
 
       - name: Download fuzzing corpus
         env:

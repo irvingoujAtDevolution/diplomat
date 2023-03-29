@@ -232,6 +232,7 @@ pub fn report_code_coverage(sh: &Shell) -> anyhow::Result<()> {
         --ignore crates/cli/*
         --ignore crates/wgpu/*
         --ignore fuzz/fuzz_targets/*
+        --ignore target/*
         --excl-start begin-no-coverage
         --excl-stop end-no-coverage
         -o ./docs/coverage"
