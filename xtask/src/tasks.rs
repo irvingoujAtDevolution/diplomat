@@ -14,7 +14,7 @@ pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let output = cmd!(sh, "{CARGO} fmt --all -- --check").ignore_status().output()?;
 
     if !output.status.success() {
-        anyhow::bail!("Bad formatting, please run '{CARGO} +stable fmt --all'");
+        anyhow::bail!("Bad formatting, please run 'cargo +stable fmt --all'");
     }
 
     println!("All good!");
@@ -186,7 +186,7 @@ pub fn report_code_coverage(sh: &Shell) -> anyhow::Result<()> {
     sh.remove_path("./fuzz/coverage/")?;
     sh.remove_path("./coverage/")?;
 
-    sh.create_dir("coverage/binaries")?;
+    sh.create_dir("./coverage/binaries")?;
 
     {
         // Fuzz coverage
@@ -205,7 +205,7 @@ pub fn report_code_coverage(sh: &Shell) -> anyhow::Result<()> {
     {
         // Test coverage
 
-        cmd!(sh, "cargo clean").run()?;
+        cmd!(sh, "{CARGO} clean").run()?;
 
         cmd!(sh, "rustup run nightly cargo test --workspace")
             .env("CARGO_INCREMENTAL", "0")
@@ -233,6 +233,7 @@ pub fn report_code_coverage(sh: &Shell) -> anyhow::Result<()> {
         --ignore crates/wgpu/*
         --ignore fuzz/fuzz_targets/*
         --ignore target/*
+        --ignore fuzz/target/*
         --excl-start begin-no-coverage
         --excl-stop end-no-coverage
         -o ./docs/coverage"
@@ -242,8 +243,21 @@ pub fn report_code_coverage(sh: &Shell) -> anyhow::Result<()> {
     println!("Code coverage report available in `./docs/coverage` folder");
 
     println!("Clean up");
+
     sh.remove_path("./coverage/")?;
     sh.remove_path("./fuzz/coverage/")?;
+    sh.remove_path("./xtask/coverage/")?;
+
+    sh.read_dir("./crates")?
+        .into_iter()
+        .try_for_each(|crate_path| -> xshell::Result<()> {
+            for path in sh.read_dir(crate_path)? {
+                if path.ends_with("coverage") {
+                    sh.remove_path(path)?;
+                }
+            }
+            Ok(())
+        })?;
 
     Ok(())
 }
