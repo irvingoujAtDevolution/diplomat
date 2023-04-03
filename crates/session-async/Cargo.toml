@@ -1,12 +1,15 @@
 [package]
 name = "ironvnc-session-async"
 version = "0.1.0"
-edition = "2021"
 readme = "README.md"
-license = "MIT/Apache-2.0"
-homepage = "https://github.com/Devolutions/IronVNC"
-repository = "https://github.com/Devolutions/IronVNC"
-authors = ["Devolutions Inc. <infos@devolutions.net>"]
+description = "Provides `Future`s wrapping the session state machines conveniently"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [features]
 default = ["tokio"]
@@ -14,15 +17,15 @@ tokio = ["dep:tokio", "dep:tokio-util"]
 futures = ["dep:futures-util"]
 
 [dependencies]
-ironvnc-pdu = { path = "../pdu", features = ["std", "bytes"], version = "0.1.0" }
-ironvnc-session = { path = "../session", features = ["std"], version = "0.1.0" }
+ironvnc-pdu = { workspace = true, features = ["std", "bytes"] }
+ironvnc-session = { workspace = true, features = ["std"] }
 bytes = "1.4.0"
 tap = "1.0.1"
-tracing = "0.1.37"
+tracing.workspace = true
 tokio = { version = "1.25.0", features = ["io-util"], optional = true }
 tokio-util = { version = "0.7.7", features = ["codec"], optional = true }
 futures-util = { version = "0.3.26", features = ["io"], optional = true }
 
 [dev-dependencies]
 tokio = { version = "1.25.0", features = ["rt", "macros"] }
-rstest = "0.16.0"
+rstest.workspace = true

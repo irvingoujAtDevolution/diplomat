@@ -1,10 +1,12 @@
 [package]
 name = "ironvnc-session-generators"
 version = "0.0.0"
-edition = "2021"
+readme = "README.md"
+description = "`proptest` generators for `ironvnc-session` types"
+edition.workspace = true
 publish = false
 
 [dependencies]
-ironvnc-session = { path = "../session" }
-ironvnc-pdu-generators = { path = "../pdu-generators" }
-proptest = "1.1.0"
+ironvnc-session.workspace = true
+ironvnc-pdu-generators.workspace = true
+proptest.workspace = true

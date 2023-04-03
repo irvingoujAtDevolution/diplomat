@@ -1,18 +1,64 @@
 [package]
 name = "ironvnc"
 version = "0.1.0"
-edition = "2021"
 readme = "README.md"
-license = "MIT/Apache-2.0"
-homepage = "https://github.com/Devolutions/IronVNC"
-repository = "https://github.com/Devolutions/IronVNC"
-authors = ["Devolutions Inc. <infos@devolutions.net>"]
+description = "A Rust implementation of the Virtual Network Computing Protocol (RDP)"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+std = ["ironvnc-pdu/std", "ironvnc-session/std", "ironvnc-graphics/std", "ironvnc-input/std"]
+
+[dependencies]
+ironvnc-pdu.workspace = true
+ironvnc-session.workspace = true
+ironvnc-graphics.workspace = true
+ironvnc-input.workspace = true
 
 [workspace]
 members = [
   "crates/*",
   "xtask",
 ]
+default-members = [
+  "crates/pdu",
+  "crates/session",
+  "crates/graphics",
+  "crates/input",
+  "crates/session-async",
+  "crates/cli",
+]
+
+[workspace.package]
+edition = "2021"
+license = "MIT/Apache-2.0"
+homepage = "https://github.com/Devolutions/IronVNC"
+repository = "https://github.com/Devolutions/IronVNC"
+authors = ["Devolutions Inc. <infos@devolutions.net>"]
+keywords = ["vnc", "rfb", "remote-desktop", "network", "protocol"]
+categories = ["network-programming"]
+
+[workspace.dependencies]
+ironvnc = { version = "0.1", path = "." }
+ironvnc-pdu = { version = "0.1", path = "crates/pdu" }
+ironvnc-graphics = { version = "0.1", path = "crates/graphics" }
+ironvnc-session = { version = "0.1", path = "crates/session" }
+ironvnc-input = { version = "0.1", path = "crates/input" }
+ironvnc-session-async = { version = "0.1", path = "crates/session-async" }
+ironvnc-pdu-generators = { path = "crates/pdu-generators" }
+ironvnc-session-generators = { path = "crates/session-generators" }
+tracing = "0.1.37"
+proptest = "1.1.0"
+rstest = "0.17.0"
+
+[profile.dev]
+opt-level = 1
 
 [profile.production]
 inherits = "release"
@@ -22,13 +68,3 @@ lto = true
 inherits = "release"
 opt-level = "s"
 lto = true
-
-[features]
-default = []
-std = ["ironvnc-pdu/std", "ironvnc-session/std", "ironvnc-graphics/std", "ironvnc-input/std"]
-
-[dependencies]
-ironvnc-pdu = { path = "crates/pdu" }
-ironvnc-session = { path = "crates/session" }
-ironvnc-graphics = { path = "crates/graphics" }
-ironvnc-input = { path = "crates/input" }

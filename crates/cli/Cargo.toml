@@ -1,20 +1,23 @@
 [package]
 name = "ironvnc-cli"
 version = "0.1.0"
-edition = "2021"
 readme = "README.md"
-license = "MIT/Apache-2.0"
-homepage = "https://github.com/Devolutions/IronVNC"
-repository = "https://github.com/Devolutions/IronVNC"
-authors = ["Devolutions Inc. <infos@devolutions.net>"]
+description = "Basic CLI application for testing purposes"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
 build = "build.rs"
 
 [dependencies]
-ironvnc = { path = "../../" }
-ironvnc-session-async = { path = "../session-async" }
+ironvnc.workspace = true
+ironvnc-session-async.workspace = true
 tokio = { version = "1.25.0", features = ["rt", "net"] }
 clap = { version = "4.1.6", features = ["derive"] }
-tracing = "0.1.37"
+tracing.workspace = true
 tracing-subscriber = { version = "0.3.16", features = ["fmt", "env-filter", "local-time"] }
 anyhow = "1.0.68"
 tap = "1.0.1"
