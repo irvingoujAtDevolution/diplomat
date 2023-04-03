@@ -40,9 +40,10 @@ pub trait Pdu {
     /// Hint associated to this PDU.
     const HINT: &'static dyn PduHint;
 
-    /// Size of the fixed part of the binary representation.
+    /// Size of the fixed part of this PDU.
     const FIXED_PART_SIZE: usize;
 
+    /// Try to find the length of this frame given the first bytes.
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error>;
 }
 
@@ -50,21 +51,31 @@ pub trait Pdu {
 ///
 /// This trait is object-safe and may be used in a dynamic context.
 pub trait PduEncode {
-    fn encode(&self, dst: &mut [u8]) -> Result<(), Error> {
+    /// Encodes this PDU in-place into the provided buffer and returns the number of bytes written.
+    fn encode(&self, dst: &mut [u8]) -> Result<usize, Error> {
         let mut cursor = WriteCursor::new(dst);
-        self.encode_cursor(&mut cursor)
+        self.encode_cursor(&mut cursor)?;
+        Ok(cursor.pos())
     }
 
+    /// Encodes this PDU in-place using the provided `WriteCursor`.
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error>;
 
-    fn encode_buf(&self, buf: &mut Vec<u8>) -> Result<(), Error> {
+    /// Same as `encode` but resizes the buffer when it is too small to fit the PDU.
+    fn encode_buf(&self, buf: &mut Vec<u8>) -> Result<usize, Error> {
         let frame_length = self.frame_length();
-        buf.resize(frame_length, 0);
+
+        if buf.len() < frame_length {
+            buf.resize(frame_length, 0);
+        }
+
         self.encode(buf)
     }
 
+    /// Returns the PDU Hint associated to this PDU.
     fn hint(&self) -> &'static dyn PduHint;
 
+    /// Computes the size in bytes for this PDU.
     fn frame_length(&self) -> usize;
 }
 
@@ -87,7 +98,7 @@ pub trait IntoOwnedPdu: Sized {
     fn into_owned_pdu(self) -> Self::Owned;
 }
 
-/// Similar to PduDecode but unconditionnaly returns an owned type.
+/// Similar to `PduDecode` but unconditionnaly returns an owned type.
 pub trait PduDecodeOwned: Sized {
     fn decode_owned(src: &[u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
@@ -156,6 +167,10 @@ pub fn hint_is<T: PduHint + Any>(hint: &dyn PduHint) -> bool {
     hint.as_any().is::<T>()
 }
 
+/// Decodes a PDU from the given buffer.
+///
+/// If more bytes are required to form the next frame, `Ok(None)` is returned.
+/// If a full frame is available, the bytes are consumed and `Ok(Some(frame))` is returned.
 #[cfg(feature = "bytes")]
 pub fn decode_frame<T>(src: &mut bytes::BytesMut) -> Result<Option<T>, Error>
 where
@@ -191,10 +206,19 @@ where
     Ok(Some(message))
 }
 
+/// Encodes and appends the PDU to the provided buffer.
 #[cfg(feature = "bytes")]
-pub fn encode_frame<T: PduEncode>(item: &T, dst: &mut bytes::BytesMut) -> Result<(), Error> {
+pub fn encode_frame<T: PduEncode>(item: &T, buf: &mut bytes::BytesMut) -> Result<(), Error> {
+    let initial_buf_len = buf.len();
     let frame_length = item.frame_length();
-    dst.resize(frame_length, 0);
-    item.encode(dst)?;
+
+    // Resize the destination buffer such that the whole frame can be written to it.
+    buf.resize(initial_buf_len + frame_length, 0);
+
+    // Encode in-place at the end.
+    let dst = &mut buf[initial_buf_len..];
+    let written = item.encode(dst)?;
+    debug_assert_eq!(written, frame_length);
+
     Ok(())
 }

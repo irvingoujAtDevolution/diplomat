@@ -11,15 +11,27 @@ pub mod client;
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
+use core::any::Any;
 use core::fmt;
 
 use ironvnc_pdu::string::{VncStr, VncString};
 use ironvnc_pdu::PduHint;
 
-pub trait State: Send + Sync + core::fmt::Debug + core::any::Any {
+pub trait State: Send + Sync + core::fmt::Debug {
     fn name(&self) -> &'static str;
     fn is_terminal(&self) -> bool;
     fn boxed_clone(&self) -> Box<dyn State>;
+    fn as_any(&self) -> &dyn Any;
+}
+
+ironvnc_pdu::assert_obj_safe!(State);
+
+pub fn state_downcast<T: State + Any>(state: &dyn State) -> Option<&T> {
+    state.as_any().downcast_ref()
+}
+
+pub fn state_is<T: State + Any>(state: &dyn State) -> bool {
+    state.as_any().is::<T>()
 }
 
 impl State for () {
@@ -33,6 +45,10 @@ impl State for () {
 
     fn boxed_clone(&self) -> Box<dyn State> {
         Box::new(())
+    }
+
+    fn as_any(&self) -> &dyn core::any::Any {
+        self
     }
 }
 
@@ -74,13 +90,18 @@ impl NextFrameInfo {
     }
 }
 
-pub trait StateMachine: Send + Sync {
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<(), Error>;
+pub trait Sequence: Send + Sync {
+    /// Performs a single step. Returns the number of bytes written into the `output` buffer.
+    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error>;
+
+    /// Peeks at next frame bytes and returns information about it.
     fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo;
+
+    /// Returns the current state of the sequence.
     fn state(&self) -> &dyn State;
 }
 
-static_assertions::assert_obj_safe!(StateMachine);
+ironvnc_pdu::assert_obj_safe!(Sequence);
 
 #[derive(Debug, Clone)]
 pub struct Error {

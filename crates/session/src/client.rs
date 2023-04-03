@@ -9,7 +9,7 @@ use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use ironvnc_pdu::{IntoOwnedPdu as _, PduDecode as _, PduEncode as _};
 use tap::prelude::*;
 
-use crate::{Error, NextFrameInfo, SessionResultExt as _, State, StateMachine};
+use crate::{Error, NextFrameInfo, Sequence, SessionResultExt as _, State};
 
 #[derive(Debug, Clone)]
 pub enum ClientConnectorState {
@@ -81,6 +81,10 @@ impl State for ClientConnectorState {
 
     fn boxed_clone(&self) -> Box<dyn State> {
         Box::new(self.clone())
+    }
+
+    fn as_any(&self) -> &dyn core::any::Any {
+        self
     }
 }
 
@@ -177,8 +181,8 @@ impl Default for ClientConnector {
     }
 }
 
-impl StateMachine for ClientConnector {
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<(), Error> {
+impl Sequence for ClientConnector {
+    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
         match self.state {
             ClientConnectorState::ExchangeVersion => {
                 //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
@@ -227,7 +231,7 @@ impl StateMachine for ClientConnector {
                 //# a similar message giving the version number of the protocol that
                 //# should actually be used (which may be different to that quoted by the
                 //# server).
-                selected_version
+                let written = selected_version
                     .encode_buf(output)
                     .map_err(Error::from)
                     .with_state(&self.state)?;
@@ -235,6 +239,8 @@ impl StateMachine for ClientConnector {
                 self.state = ClientConnectorState::ExchangeSecurity {
                     version: selected_version,
                 };
+
+                Ok(written)
             }
             ClientConnectorState::ExchangeSecurity { version } => {
                 //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
@@ -273,7 +279,7 @@ impl StateMachine for ClientConnector {
                     return Err(Error::new("server did not send any supported security type").with_state(&self.state));
                 };
 
-                if version >= ProtocolVersion::V3_7 {
+                let written = if version >= ProtocolVersion::V3_7 {
                     //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
                     //# If the server listed at least one valid security type supported by
                     //# the client, the client sends back a single byte indicating which
@@ -282,8 +288,10 @@ impl StateMachine for ClientConnector {
                         .tap(|message| debug!(?message, "Send"))
                         .encode_buf(output)
                         .map_err(Error::from)
-                        .with_state(&self.state)?;
-                }
+                        .with_state(&self.state)?
+                } else {
+                    0
+                };
 
                 if security_type == SecurityType::NONE {
                     self.state = ClientConnectorState::WaitForSecurityResult {
@@ -297,17 +305,21 @@ impl StateMachine for ClientConnector {
                         handshake: security_handshake,
                     }
                 }
+
+                Ok(written)
             }
             ClientConnectorState::SecurityHandshake {
                 version,
                 security,
                 ref mut handshake,
             } => {
-                handshake.step(input, output)?;
+                let written = handshake.step(input, output)?;
 
                 if handshake.state().is_terminal() {
                     self.state = ClientConnectorState::WaitForSecurityResult { version, security }
                 }
+
+                Ok(written)
             }
             ClientConnectorState::WaitForSecurityResult { version, security } => {
                 if version >= ProtocolVersion::V3_8 {
@@ -345,13 +357,15 @@ impl StateMachine for ClientConnector {
                     }
                 }
 
-                ClientInit { shared_flag: true }
+                let written = ClientInit { shared_flag: true }
                     .tap(|message| debug!(?message, "Send"))
                     .encode_buf(output)
                     .map_err(Error::from)
                     .with_state(&self.state)?;
 
                 self.state = ClientConnectorState::WaitForServerInit { version, security };
+
+                Ok(written)
             }
             ClientConnectorState::WaitForServerInit { version, security } => {
                 let server_init = ServerInit::decode(input)
@@ -366,13 +380,11 @@ impl StateMachine for ClientConnector {
                     security,
                     server_init,
                 };
-            }
-            ClientConnectorState::Connected { .. } => {
-                return Err(Error::new("Already connected").with_state(&self.state));
-            }
-        }
 
-        Ok(())
+                Ok(0)
+            }
+            ClientConnectorState::Connected { .. } => Err(Error::new("Already connected").with_state(&self.state)),
+        }
     }
 
     fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo {
@@ -428,7 +440,7 @@ impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecuritySelector> {
     }
 }
 
-pub trait SecurityHandshake: StateMachine + core::fmt::Debug {
+pub trait SecurityHandshake: Sequence + core::fmt::Debug {
     fn boxed_clone(&self) -> Box<dyn SecurityHandshake>;
 }
 
@@ -475,8 +487,8 @@ impl SecuritySelector for DefaultSecuritySelector {
 #[derive(Copy, Clone, Debug)]
 pub struct NoSecurityHandshake;
 
-impl StateMachine for NoSecurityHandshake {
-    fn step(&mut self, _: &[u8], _: &mut Vec<u8>) -> Result<(), Error> {
+impl Sequence for NoSecurityHandshake {
+    fn step(&mut self, _: &[u8], _: &mut Vec<u8>) -> Result<usize, Error> {
         Err(Error::new("no security handshake expected"))
     }
 

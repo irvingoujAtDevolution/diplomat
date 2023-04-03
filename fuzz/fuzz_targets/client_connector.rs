@@ -1,7 +1,7 @@
 #![no_main]
 
 use ironvnc_session::client::ClientConnector;
-use ironvnc_session::StateMachine as _;
+use ironvnc_session::Sequence as _;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|input: Input<'_>| {
@@ -15,7 +15,8 @@ fuzz_target!(|input: Input<'_>| {
 
     let mut buf = Vec::new();
 
-    if connector.step(payload, &mut buf).is_ok() {
+    if let Ok(response_len) = connector.step(payload, &mut buf) {
+        assert!(buf.len() >= response_len);
         let _ = next_frame_info.hint().expect("hint");
         let frame_length = next_frame_info.length().expect("frame length");
         assert!(payload.len() >= frame_length);

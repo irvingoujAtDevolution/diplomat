@@ -5,7 +5,7 @@ use ironvnc_pdu::handshake::{
 use ironvnc_pdu::{Pdu as _, PduDecode as _, PduHint};
 use ironvnc_pdu_generators::*;
 use ironvnc_session::client::ClientConnector;
-use ironvnc_session::StateMachine as _;
+use ironvnc_session::Sequence as _;
 use ironvnc_session_generators::*;
 use proptest::prelude::*;
 
@@ -64,7 +64,7 @@ fn security_exchange() {
         let mut buf = Vec::new();
 
         match connector.step(&payload, &mut buf) {
-            Ok(()) => {
+            Ok(written) => {
                 let security_type = connector.security_type().expect("security type");
 
                 if security_type == SecurityType::NONE {
@@ -80,8 +80,11 @@ fn security_exchange() {
                     //# the client, the client sends back a single byte indicating which
                     //# security type is to be used on the connection
 
-                    let client_choice = SecurityChoiceV37::decode(&mut buf).expect("client choice response");
+                    assert_ne!(written, 0);
+                    let client_choice = SecurityChoiceV37::decode(&buf[..written]).expect("client choice response");
                     assert_eq!(client_choice.security_type, security_type);
+                } else {
+                    assert_eq!(written, 0);
                 }
             }
             Err(e) => {

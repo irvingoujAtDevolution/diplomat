@@ -1,7 +1,7 @@
 use ironvnc_pdu::handshake::ProtocolVersion;
 use ironvnc_pdu::PduDecode as _;
 use ironvnc_pdu_generators::*;
-use ironvnc_session::StateMachine as _;
+use ironvnc_session::Sequence as _;
 use ironvnc_session_generators::*;
 use proptest::prelude::*;
 

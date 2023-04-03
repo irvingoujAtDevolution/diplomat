@@ -5,7 +5,7 @@ use futures_util::io::{AsyncRead, AsyncWrite};
 use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
 use ironvnc_pdu::initialisation::OwnedServerInit;
 use ironvnc_session::client::{ClientConnector, ClientConnectorState};
-use ironvnc_session::{NextFrameInfo, StateMachine as _};
+use ironvnc_session::{NextFrameInfo, Sequence as _};
 #[cfg(feature = "tokio")]
 use tokio::io::{AsyncRead, AsyncWrite};
 
@@ -42,7 +42,8 @@ where
                 let frame = framed.read_exact(frame_length).await?;
                 trace!("Frame received");
 
-                connector.step(&frame, &mut buf)?;
+                let response_len = connector.step(&frame, &mut buf)?;
+                let response = &buf[..response_len];
 
                 if let ClientConnectorState::ExchangeSecurity { version } = connector.state {
                     tracing::Span::current().record("version", version.to_string());
@@ -50,8 +51,8 @@ where
 
                 trace!("Frame processed");
 
-                trace!(response_len = buf.len(), "Send response");
-                framed.write_all(&buf).await?;
+                trace!(response_len, "Send response");
+                framed.write_all(response).await?;
             }
             NextFrameInfo::UnknownLength { hint: frame_hint } => {
                 trace!(frame_hint = frame_hint.as_str(), "Read {n_read} bytes. Not enough...");
