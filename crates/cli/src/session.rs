@@ -1,14 +1,15 @@
 use anyhow::Context;
+use ironvnc::session::client::GenericAuthIdentity;
 use tokio::net::TcpStream;
 
-#[instrument]
-pub async fn start(host: String, port: u16) -> anyhow::Result<()> {
+#[instrument(skip(auth_identity))]
+pub async fn start(host: String, port: u16, auth_identity: GenericAuthIdentity) -> anyhow::Result<()> {
     info!("Connecting to server...");
 
     let mut stream = TcpStream::connect((host, port))
         .await
-        .context("Couldn’t connect to host using TCP")?;
-    let connector = ironvnc::session::client::ClientConnector::default();
+        .context("Couldn't connect to host using TCP")?;
+    let connector = ironvnc::session::client::ClientConnector::from_auth_identity(auth_identity);
 
     info!("TCP connection established");
 

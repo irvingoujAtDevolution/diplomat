@@ -1,4 +1,5 @@
 use anyhow::Context as _;
+use ironvnc::session::client::GenericAuthIdentity;
 use ironvnc_cli::{cli, session};
 use tap::prelude::*;
 
@@ -36,11 +37,16 @@ fn run(args: cli::Args) -> anyhow::Result<()> {
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .context("Couldn’t build async runtime")?;
+        .context("Couldn't build async runtime")?;
 
     trace!("Start VNC session");
 
-    rt.block_on(session::start(args.host, args.port)).tap(|res| match res {
+    rt.block_on(session::start(
+        args.host,
+        args.port,
+        GenericAuthIdentity::new(args.password),
+    ))
+    .tap(|res| match res {
         Ok(()) => {
             info!("VNC session terminated normally");
         }

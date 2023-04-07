@@ -3,6 +3,7 @@
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::*;
 use ironvnc_pdu::initialisation::*;
+use ironvnc_pdu::security::{VncAuthenticationChallenge, VncAuthenticationResponse};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|message: AnyMessage<'_>| {
@@ -92,4 +93,6 @@ wrapper! {
         SecurityResultV33,
         ClientInit,
         ServerInit<'a>,
+        VncAuthenticationChallenge,
+        VncAuthenticationResponse,
 }

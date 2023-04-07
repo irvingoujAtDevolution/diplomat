@@ -4,6 +4,7 @@ use ironvnc_pdu::handshake::{
     SecurityResultV38,
 };
 use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
+use ironvnc_pdu::security::{VncAuthenticationChallenge, VncAuthenticationPduHint, VncAuthenticationResponse};
 use ironvnc_pdu::{Pdu, PduDecode, PduDecodeOwned, PduEncode};
 use proptest::prelude::*;
 
@@ -45,6 +46,8 @@ encode_decode_round_trip_tests! {
     client_init;
     server_init;
     mandatory_client_message;
+    vnc_authentication_challenge;
+    vnc_authentication_response;
 }
 
 fn assert_decode_encode_round_trip_property<'a, T>(original_payload: &'a [u8])
@@ -80,6 +83,11 @@ fn any_payload() {
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
             assert_decode_encode_round_trip_property::<MandatoryClientMessage>(&payload);
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
+            match hint {
+                VncAuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<VncAuthenticationChallenge>(&payload),
+                VncAuthenticationPduHint::Response => assert_decode_encode_round_trip_property::<VncAuthenticationResponse>(&payload),
+            }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }

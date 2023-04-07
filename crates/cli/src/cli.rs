@@ -1,4 +1,5 @@
 use clap::Parser;
+use ironvnc::session::Secret;
 use shadow_rs::shadow;
 
 shadow!(build);
@@ -12,6 +13,10 @@ pub struct Args {
     /// Port the target VNC server is listening to
     #[arg(short, long, default_value_t = 5900)]
     pub port: u16,
+
+    /// Target server password
+    #[arg(long)]
+    pub password: Option<Secret<String>>,
 }
 
 impl Args {

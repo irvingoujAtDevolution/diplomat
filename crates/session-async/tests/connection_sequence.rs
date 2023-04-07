@@ -8,9 +8,11 @@ use ironvnc_pdu::handshake::{
 };
 use ironvnc_pdu::initialisation::{OwnedServerInit, ServerInit};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
+use ironvnc_pdu::security::VncAuthenticationChallenge;
 use ironvnc_pdu::string::VncStr;
 use ironvnc_pdu::PduEncode;
-use ironvnc_session::client::{ClientConnector, NoSecurityHandshake, SecurityHandshake, SecuritySelector};
+use ironvnc_session::client::{ClientConnector, GenericAuthIdentity, SecurityHandshake, SecuritySelector};
+use ironvnc_session::security_handshake::{NoSecurityHandshake, VncAuthenticationHandshake};
 use ironvnc_session_async::connector::ConnectionResult;
 use rstest::rstest;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
@@ -78,9 +80,34 @@ impl SecuritySelector for NoSecuritySelector {
         &self,
         types: &[SecurityType],
         _: ProtocolVersion,
-    ) -> Option<(SecurityType, Box<dyn SecurityHandshake>)> {
+        _: GenericAuthIdentity,
+    ) -> Option<Box<dyn SecurityHandshake>> {
         if types.contains(&SecurityType::NONE) {
-            Some((SecurityType::NONE, Box::new(NoSecurityHandshake)))
+            Some(Box::new(NoSecurityHandshake))
+        } else {
+            None
+        }
+    }
+
+    fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+        Box::new(Self)
+    }
+}
+
+#[derive(Debug)]
+pub struct VncAuthenticationSecuritySelector;
+
+impl SecuritySelector for VncAuthenticationSecuritySelector {
+    fn select_security(
+        &self,
+        types: &[SecurityType],
+        _: ProtocolVersion,
+        auth_identity: GenericAuthIdentity,
+    ) -> Option<Box<dyn SecurityHandshake>> {
+        if types.contains(&SecurityType::VNC_AUTHENTICATION) {
+            Some(Box::new(VncAuthenticationHandshake::new(
+                auth_identity.try_into().ok()?,
+            )))
         } else {
             None
         }
@@ -153,10 +180,56 @@ fn v33_no_security_case() -> TestCase {
     }
 }
 
+fn v33_vnc_authentication_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_3)
+            .with(SecurityChoiceV33::Success {
+                security_type: SecurityType::VNC_AUTHENTICATION,
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV33::Ok)
+            .with(server_init()),
+        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
+            password: Some("password".to_owned().into()),
+        })
+        .with_security_selector(VncAuthenticationSecuritySelector),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_3,
+            security: SecurityType::VNC_AUTHENTICATION,
+            server_init: server_init(),
+        },
+    }
+}
+
+fn v38_vnc_authentication_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VNC_AUTHENTICATION, SecurityType::NONE],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
+            password: Some("password".to_owned().into()),
+        })
+        .with_security_selector(VncAuthenticationSecuritySelector),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::VNC_AUTHENTICATION,
+            server_init: server_init(),
+        },
+    }
+}
+
 #[rstest]
 #[timeout(Duration::from_millis(100))]
 #[case::v38_no_security(v38_no_security_case())]
 #[case::v33_no_security(v33_no_security_case())]
+#[case::v38_vnc_authentication(v38_vnc_authentication_security_case())]
+#[case::v33_vnc_authentication(v33_vnc_authentication_security_case())]
 // TODO: other cases
 #[tokio::test]
 async fn connect(#[case] test_case: TestCase) {

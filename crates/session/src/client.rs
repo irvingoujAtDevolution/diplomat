@@ -1,5 +1,7 @@
 use alloc::boxed::Box;
+use alloc::string::String;
 use alloc::vec::Vec;
+use core::mem::take;
 
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
@@ -9,7 +11,8 @@ use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use ironvnc_pdu::{IntoOwnedPdu as _, PduDecode as _, PduEncode as _};
 use tap::prelude::*;
 
-use crate::{Error, NextFrameInfo, Sequence, SessionResultExt as _, State};
+use crate::security_handshake::{NoSecurityHandshake, VncAuthenticationHandshake};
+use crate::{Error, NextFrameInfo, Secret, Sequence, SessionResultExt as _, State};
 
 #[derive(Debug, Clone)]
 pub enum ClientConnectorState {
@@ -19,7 +22,6 @@ pub enum ClientConnectorState {
     },
     SecurityHandshake {
         version: ProtocolVersion,
-        security: SecurityType,
         handshake: Box<dyn SecurityHandshake>,
     },
     WaitForSecurityResult {
@@ -98,7 +100,6 @@ impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for ClientConnectorState {
             },
             2 => ClientConnectorState::SecurityHandshake {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
-                security: arbitrary::Arbitrary::arbitrary(u)?,
                 handshake: arbitrary::Arbitrary::arbitrary(u)?,
             },
             3 => ClientConnectorState::WaitForSecurityResult {
@@ -121,16 +122,37 @@ impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for ClientConnectorState {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct GenericAuthIdentity {
+    pub password: Option<Secret<String>>,
+}
+
+impl GenericAuthIdentity {
+    pub fn new(password: Option<Secret<String>>) -> Self {
+        Self { password }
+    }
+}
+
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ClientConnector {
     pub state: ClientConnectorState,
     pub security_selector: Box<dyn SecuritySelector>,
+    pub auth_identity: GenericAuthIdentity,
 }
 
 impl ClientConnector {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn from_auth_identity(auth_identity: GenericAuthIdentity) -> Self {
+        Self {
+            state: ClientConnectorState::ExchangeVersion,
+            security_selector: Box::new(DefaultSecuritySelector),
+            auth_identity,
+        }
     }
 
     pub fn with_security_selector<T>(mut self, selector: T) -> Self
@@ -156,7 +178,7 @@ impl ClientConnector {
         match self.state {
             ClientConnectorState::ExchangeVersion => None,
             ClientConnectorState::ExchangeSecurity { .. } => None,
-            ClientConnectorState::SecurityHandshake { security, .. } => Some(security),
+            ClientConnectorState::SecurityHandshake { ref handshake, .. } => Some(handshake.security_type()),
             ClientConnectorState::WaitForSecurityResult { security, .. } => Some(security),
             ClientConnectorState::WaitForServerInit { security, .. } => Some(security),
             ClientConnectorState::Connected { security, .. } => Some(security),
@@ -177,6 +199,7 @@ impl Default for ClientConnector {
         Self {
             state: ClientConnectorState::ExchangeVersion,
             security_selector: Box::new(DefaultSecuritySelector),
+            auth_identity: Default::default(),
         }
     }
 }
@@ -275,9 +298,14 @@ impl Sequence for ClientConnector {
                     }
                 };
 
-                let Some((security_type, security_handshake)) = self.security_selector.select_security(&security_types, version) else {
+                let auth_identity = take(&mut self.auth_identity);
+                let Some(handshake) = self.security_selector.select_security(&security_types, version, auth_identity) else {
                     return Err(Error::new("server did not send any supported security type").with_state(&self.state));
                 };
+
+                let security_type = handshake.security_type();
+
+                info!(security_type = ?security_type, "selected security type");
 
                 let written = if version >= ProtocolVersion::V3_7 {
                     //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
@@ -299,24 +327,22 @@ impl Sequence for ClientConnector {
                         security: security_type,
                     }
                 } else {
-                    self.state = ClientConnectorState::SecurityHandshake {
-                        version,
-                        security: security_type,
-                        handshake: security_handshake,
-                    }
+                    self.state = ClientConnectorState::SecurityHandshake { version, handshake }
                 }
 
                 Ok(written)
             }
             ClientConnectorState::SecurityHandshake {
                 version,
-                security,
                 ref mut handshake,
             } => {
                 let written = handshake.step(input, output)?;
 
                 if handshake.state().is_terminal() {
-                    self.state = ClientConnectorState::WaitForSecurityResult { version, security }
+                    self.state = ClientConnectorState::WaitForSecurityResult {
+                        version,
+                        security: handshake.security_type(),
+                    }
                 }
 
                 Ok(written)
@@ -422,7 +448,8 @@ pub trait SecuritySelector: Send + Sync + core::fmt::Debug {
         &self,
         types: &[SecurityType],
         version: ProtocolVersion,
-    ) -> Option<(SecurityType, Box<dyn SecurityHandshake>)>;
+        auth_identity: GenericAuthIdentity,
+    ) -> Option<Box<dyn SecurityHandshake>>;
 
     fn boxed_clone(&self) -> Box<dyn SecuritySelector>;
 }
@@ -441,6 +468,8 @@ impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecuritySelector> {
 }
 
 pub trait SecurityHandshake: Sequence + core::fmt::Debug {
+    fn security_type(&self) -> SecurityType;
+
     fn boxed_clone(&self) -> Box<dyn SecurityHandshake>;
 }
 
@@ -468,41 +497,20 @@ impl SecuritySelector for DefaultSecuritySelector {
         &self,
         types: &[SecurityType],
         _: ProtocolVersion,
-    ) -> Option<(SecurityType, Box<dyn SecurityHandshake>)> {
+        auth_identity: GenericAuthIdentity,
+    ) -> Option<Box<dyn SecurityHandshake>> {
         if types.contains(&SecurityType::VNC_AUTHENTICATION) {
-            // TODO: VNC Authentication Handshake
-            None
+            Some(Box::new(VncAuthenticationHandshake::new(
+                auth_identity.try_into().ok()?,
+            )))
         } else if types.contains(&SecurityType::NONE) {
-            Some((SecurityType::NONE, Box::new(NoSecurityHandshake)))
+            Some(Box::new(NoSecurityHandshake))
         } else {
             None
         }
     }
 
     fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
-        Box::new(Self)
-    }
-}
-
-#[derive(Copy, Clone, Debug)]
-pub struct NoSecurityHandshake;
-
-impl Sequence for NoSecurityHandshake {
-    fn step(&mut self, _: &[u8], _: &mut Vec<u8>) -> Result<usize, Error> {
-        Err(Error::new("no security handshake expected"))
-    }
-
-    fn next_frame_info(&self, _: &[u8]) -> NextFrameInfo {
-        NextFrameInfo::Unexpected
-    }
-
-    fn state(&self) -> &dyn State {
-        &()
-    }
-}
-
-impl SecurityHandshake for NoSecurityHandshake {
-    fn boxed_clone(&self) -> Box<dyn SecurityHandshake> {
         Box::new(Self)
     }
 }

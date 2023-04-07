@@ -21,6 +21,11 @@ ironvnc-pdu.workspace = true
 tap = "1.0.1"
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
+zeroize = { version = "1.6.0", features = ["zeroize_derive"] }
+
+# for the VNC authentication security type
+ecb = "0.1.1"
+des = "0.8.1"
 
 [dev-dependencies]
 proptest.workspace = true

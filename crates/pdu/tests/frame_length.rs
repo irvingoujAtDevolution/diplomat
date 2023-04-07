@@ -5,6 +5,7 @@ use ironvnc_pdu::handshake::{
     SecurityResultV38,
 };
 use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
+use ironvnc_pdu::security::{VncAuthenticationChallenge, VncAuthenticationPduHint, VncAuthenticationResponse};
 use ironvnc_pdu::{Pdu, PduDecode, PduEncode};
 use ironvnc_pdu_generators::any_payload;
 use proptest::prelude::*;
@@ -45,6 +46,11 @@ fn consume_as_much_as_advertised() {
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
             assert_consumed_equal_frame_length_property::<MandatoryClientMessage>(&payload);
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
+            match hint {
+                VncAuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<VncAuthenticationChallenge>(&payload),
+                VncAuthenticationPduHint::Response => assert_consumed_equal_frame_length_property::<VncAuthenticationResponse>(&payload),
+            }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -86,4 +92,6 @@ frame_length_tests! {
     client_init;
     server_init;
     mandatory_client_message;
+    vnc_authentication_challenge;
+    vnc_authentication_response;
 }

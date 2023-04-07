@@ -1,4 +1,3 @@
-use bytes::Bytes;
 use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc_pdu::padding::Padding;
 use proptest::prelude::*;
@@ -44,8 +43,8 @@ fn assert_padding_is_ignored<const N: usize>(src: &[u8]) {
     assert_eq!(cursor.pos(), N);
 }
 
-fn buffer() -> impl Strategy<Value = Bytes> {
-    (proptest::collection::vec(any::<u8>(), 0..5)).prop_map(Bytes::from)
+fn buffer() -> impl Strategy<Value = Vec<u8>> {
+    proptest::collection::vec(any::<u8>(), 0..5)
 }
 
 #[test]

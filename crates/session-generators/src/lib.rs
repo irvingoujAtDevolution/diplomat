@@ -1,11 +1,14 @@
 use ironvnc_pdu_generators::{protocol_version, server_init, valid_security_type_v37};
-use ironvnc_session::client::{
-    ClientConnector, ClientConnectorState, DefaultSecuritySelector, NoSecurityHandshake, SecurityHandshake,
-};
+use ironvnc_session::client::{ClientConnector, ClientConnectorState, DefaultSecuritySelector, SecurityHandshake};
+use ironvnc_session::security_handshake::{NoSecurityHandshake, VncAuthenticationHandshake};
 use proptest::prelude::*;
 
 pub fn security_handshake() -> impl Strategy<Value = Box<dyn SecurityHandshake>> {
-    prop_oneof![Just(Box::new(NoSecurityHandshake) as Box<_>)].no_shrink()
+    prop_oneof![
+        Just(Box::new(NoSecurityHandshake) as Box<_>),
+        Just(Box::new(VncAuthenticationHandshake::new(Default::default())) as Box<_>)
+    ]
+    .no_shrink()
 }
 
 pub fn exchange_version_state() -> impl Strategy<Value = ClientConnectorState> {
@@ -17,13 +20,8 @@ pub fn exchange_security_state() -> impl Strategy<Value = ClientConnectorState> 
 }
 
 pub fn security_handshake_state() -> impl Strategy<Value = ClientConnectorState> {
-    (protocol_version(), valid_security_type_v37(), security_handshake()).prop_map(|(version, security, handshake)| {
-        ClientConnectorState::SecurityHandshake {
-            version,
-            security,
-            handshake,
-        }
-    })
+    (protocol_version(), security_handshake())
+        .prop_map(|(version, handshake)| ClientConnectorState::SecurityHandshake { version, handshake })
 }
 
 pub fn wait_for_security_result_state() -> impl Strategy<Value = ClientConnectorState> {
@@ -62,6 +60,7 @@ pub fn exchange_version_connector() -> impl Strategy<Value = ClientConnector> {
     exchange_version_state().prop_map(|state| ClientConnector {
         state,
         security_selector: Box::new(DefaultSecuritySelector),
+        auth_identity: Default::default(),
     })
 }
 
@@ -69,6 +68,7 @@ pub fn exchange_security_connector() -> impl Strategy<Value = ClientConnector> {
     exchange_security_state().prop_map(|state| ClientConnector {
         state,
         security_selector: Box::new(DefaultSecuritySelector),
+        auth_identity: Default::default(),
     })
 }
 
@@ -76,6 +76,7 @@ pub fn security_handshake_connector() -> impl Strategy<Value = ClientConnector> 
     security_handshake_state().prop_map(|state| ClientConnector {
         state,
         security_selector: Box::new(DefaultSecuritySelector),
+        auth_identity: Default::default(),
     })
 }
 
@@ -83,6 +84,7 @@ pub fn wait_for_security_result_connector() -> impl Strategy<Value = ClientConne
     wait_for_security_result_state().prop_map(|state| ClientConnector {
         state,
         security_selector: Box::new(DefaultSecuritySelector),
+        auth_identity: Default::default(),
     })
 }
 
@@ -90,6 +92,7 @@ pub fn wait_for_server_init_connector() -> impl Strategy<Value = ClientConnector
     wait_for_server_init_state().prop_map(|state| ClientConnector {
         state,
         security_selector: Box::new(DefaultSecuritySelector),
+        auth_identity: Default::default(),
     })
 }
 
@@ -97,6 +100,7 @@ pub fn connected_connector() -> impl Strategy<Value = ClientConnector> {
     connected_state().prop_map(|state| ClientConnector {
         state,
         security_selector: Box::new(DefaultSecuritySelector),
+        auth_identity: Default::default(),
     })
 }
 
@@ -104,5 +108,6 @@ pub fn any_client_connector() -> impl Strategy<Value = ClientConnector> {
     any_client_connector_state().prop_map(|state| ClientConnector {
         state,
         security_selector: Box::new(DefaultSecuritySelector),
+        auth_identity: Default::default(),
     })
 }
