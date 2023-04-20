@@ -1,6 +1,7 @@
 use anyhow::Context as _;
 use ironvnc::session::client::GenericAuthIdentity;
 use ironvnc_cli::{cli, session};
+use ironvnc_session_async::rand::OsRand;
 use tap::prelude::*;
 
 #[macro_use]
@@ -44,7 +45,7 @@ fn run(args: cli::Args) -> anyhow::Result<()> {
     rt.block_on(session::start(
         args.host,
         args.port,
-        GenericAuthIdentity::new(args.password),
+        GenericAuthIdentity::new(args.username, args.password, Some(Box::<OsRand>::default())),
     ))
     .tap(|res| match res {
         Ok(()) => {

@@ -3,11 +3,17 @@ use alloc::vec::Vec;
 
 use ironvnc_pdu::handshake::SecurityType;
 
-use crate::client::SecurityHandshake;
+use crate::client::{GenericAuthIdentity, SecurityHandshake};
 use crate::{Error, NextFrameInfo, Sequence, State};
 
 #[derive(Copy, Clone, Debug)]
 pub struct NoSecurityHandshake;
+
+impl NoSecurityHandshake {
+    pub fn new(_auth_identity: GenericAuthIdentity) -> Self {
+        Self
+    }
+}
 
 impl Sequence for NoSecurityHandshake {
     fn step(&mut self, _: &[u8], _: &mut Vec<u8>) -> Result<usize, Error> {

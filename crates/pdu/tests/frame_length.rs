@@ -5,7 +5,10 @@ use ironvnc_pdu::handshake::{
     SecurityResultV38,
 };
 use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
-use ironvnc_pdu::security::{VncAuthenticationChallenge, VncAuthenticationPduHint, VncAuthenticationResponse};
+use ironvnc_pdu::security::{
+    DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
+    VncAuthenticationResponse,
+};
 use ironvnc_pdu::{Pdu, PduDecode, PduEncode};
 use ironvnc_pdu_generators::any_payload;
 use proptest::prelude::*;
@@ -14,7 +17,7 @@ fn assert_consumed_equal_frame_length_property<'a, T>(src: &'a [u8])
 where
     T: core::fmt::Debug + PduDecode<'a> + Pdu + PartialEq,
 {
-    let frame_length = T::find_frame_length(&src).expect("required length");
+    let frame_length = T::find_frame_length(src).expect("required length");
     assert!(src.len() >= frame_length);
 
     let mut cursor = ReadCursor::new(src);
@@ -25,6 +28,26 @@ where
     // Make sure we consumed as much bytes as expected
     assert_eq!(cursor_len_before - cursor_len_after, frame_length, "frame length");
     assert_eq!(cursor.pos(), frame_length, "cursor position");
+}
+
+#[test]
+fn assert_consumed_equal_frame_length_property_dh_response() {
+    proptest!(|(message in ironvnc_pdu_generators::dh_response())| {
+        let key_size = message.client_public_key.len();
+        let frame_length = message.frame_length();
+
+        let mut src = Vec::new();
+        message.encode_buf(&mut src).expect("message payload");
+
+        let mut cursor = ReadCursor::new(src.as_slice());
+        let cursor_len_before = cursor.len();
+        DhResponse::read(key_size, &mut cursor).expect("message");
+        let cursor_len_after = cursor.len();
+
+        // Make sure we consumed as much bytes as expected
+        assert_eq!(cursor_len_before - cursor_len_after, frame_length, "frame length");
+        assert_eq!(cursor.pos(), frame_length, "cursor position");
+    })
 }
 
 #[test]
@@ -50,6 +73,11 @@ fn consume_as_much_as_advertised() {
             match hint {
                 VncAuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<VncAuthenticationChallenge>(&payload),
                 VncAuthenticationPduHint::Response => assert_consumed_equal_frame_length_property::<VncAuthenticationResponse>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<DhAuthenticationPduHint>(hint).copied() {
+            match hint {
+                DhAuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<DhChallenge>(&payload),
+                _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
@@ -94,4 +122,6 @@ frame_length_tests! {
     mandatory_client_message;
     vnc_authentication_challenge;
     vnc_authentication_response;
+    dh_challenge;
+    dh_response;
 }

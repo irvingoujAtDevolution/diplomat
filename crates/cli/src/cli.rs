@@ -14,6 +14,10 @@ pub struct Args {
     #[arg(short, long, default_value_t = 5900)]
     pub port: u16,
 
+    /// Target server username
+    #[arg(long)]
+    pub username: Option<String>,
+
     /// Target server password
     #[arg(long)]
     pub password: Option<Secret<String>>,

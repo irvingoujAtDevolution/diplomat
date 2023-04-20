@@ -89,6 +89,9 @@ impl ProtocolVersion {
     pub const V3_3: Self = Self::new(b"003.003");
     pub const V3_7: Self = Self::new(b"003.007");
     pub const V3_8: Self = Self::new(b"003.008");
+
+    //= Apple Remote Desktop is using a non-standard RFB (VNC) protocol version 003.889
+    pub const V_ARD: Self = Self::new(b"003.889");
 }
 
 impl Pdu for ProtocolVersion {
@@ -623,6 +626,16 @@ impl SecurityType {
     pub const SECURE_TUNNEL: Self = Self(23);
     pub const INTEGRATED_SSH: Self = Self(24);
     pub const DIFFIE_HELLMAN_AUTHENTICATION: Self = Self(30);
+    // This security type is not publicly described anywhere
+    // and used only when connecting to the MacOS VNC server.
+    // It performs similar authentication as DIFFIE_HELLMAN_AUTHENTICATION.
+    // 31 tells the server that we want to observe the machine.
+    pub const ASK_TO_OBSERVE: Self = Self(31);
+    // This security type is not publicly described anywhere
+    // and used only when connecting to the MacOS VNC server.
+    // It performs similar authentication as DIFFIE_HELLMAN_AUTHENTICATION.
+    // 32 tells the server that we want to control the machine.
+    pub const ASK_TO_CONTROL: Self = Self(32);
     pub const MSLOGONII_AUTHENTICATION: Self = Self(113);
     pub const RSA_AES_256: Self = Self(129);
     pub const RSA_AES_256_UNENCRYPTED: Self = Self(130);

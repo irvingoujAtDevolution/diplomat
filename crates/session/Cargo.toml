@@ -27,6 +27,12 @@ zeroize = { version = "1.6.0", features = ["zeroize_derive"] }
 ecb = "0.1.1"
 des = "0.8.1"
 
+# for the Diffie-Hellman (Ard) authentication security type
+md5 = { version = "0.7.0", default-features = false }
+rand_core = "0.6.4"
+aes = { version = "0.8.2", features = ["zeroize"] }
+num-bigint-dig = { version = "0.8.2", default-features = false }
+
 [dev-dependencies]
 proptest.workspace = true
 ironvnc-pdu-generators.workspace = true

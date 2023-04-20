@@ -8,6 +8,7 @@ extern crate tracing;
 mod macros;
 
 pub mod client;
+pub mod rand;
 mod secret;
 pub mod security_handshake;
 

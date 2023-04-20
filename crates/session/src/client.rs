@@ -1,4 +1,5 @@
 use alloc::boxed::Box;
+use alloc::fmt::Debug;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::mem::take;
@@ -11,7 +12,11 @@ use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use ironvnc_pdu::{IntoOwnedPdu as _, PduDecode as _, PduEncode as _};
 use tap::prelude::*;
 
-use crate::security_handshake::{NoSecurityHandshake, VncAuthenticationHandshake};
+use crate::rand::VncRand;
+use crate::security_handshake::{
+    AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, NoSecurityHandshake,
+    VncAuthenticationHandshake,
+};
 use crate::{Error, NextFrameInfo, Secret, Sequence, SessionResultExt as _, State};
 
 #[derive(Debug, Clone)]
@@ -122,15 +127,51 @@ impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for ClientConnectorState {
     }
 }
 
-#[derive(Debug, Clone, Default)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[derive(Default)]
 pub struct GenericAuthIdentity {
     pub password: Option<Secret<String>>,
+    pub username: Option<String>,
+    pub rand: Option<Box<dyn VncRand>>,
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for GenericAuthIdentity {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        Ok(Self {
+            password: arbitrary::Arbitrary::arbitrary(u)?,
+            username: arbitrary::Arbitrary::arbitrary(u)?,
+            rand: None,
+        })
+    }
 }
 
 impl GenericAuthIdentity {
-    pub fn new(password: Option<Secret<String>>) -> Self {
-        Self { password }
+    pub fn new(username: Option<String>, password: Option<Secret<String>>, rand: Option<Box<dyn VncRand>>) -> Self {
+        Self {
+            username,
+            password,
+            rand,
+        }
+    }
+}
+
+impl Debug for GenericAuthIdentity {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("GenericAuthIdentity")
+            .field("password", &self.password)
+            .field("username", &self.username)
+            .field("rand", &"Rand")
+            .finish()
+    }
+}
+
+impl Clone for GenericAuthIdentity {
+    fn clone(&self) -> Self {
+        Self {
+            password: self.password.clone(),
+            username: self.username.clone(),
+            rand: self.rand.as_ref().map(|r| r.boxed_clone()),
+        }
     }
 }
 
@@ -230,7 +271,9 @@ impl Sequence for ClientConnector {
                     //# Under no circumstances should an
                     //# implementation use a protocol version number other than one defined
                     //# in this document.
-                    ProtocolVersion::V3_3 | ProtocolVersion::V3_7 | ProtocolVersion::V3_8 => server_version,
+                    ProtocolVersion::V3_3 | ProtocolVersion::V3_7 | ProtocolVersion::V3_8 | ProtocolVersion::V_ARD => {
+                        server_version
+                    }
 
                     //= https://www.rfc-editor.org/rfc/rfc6143.html#section-6
                     //= type=implication
@@ -499,7 +542,17 @@ impl SecuritySelector for DefaultSecuritySelector {
         _: ProtocolVersion,
         auth_identity: GenericAuthIdentity,
     ) -> Option<Box<dyn SecurityHandshake>> {
-        if types.contains(&SecurityType::VNC_AUTHENTICATION) {
+        if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
+            Some(Box::new(DhSecurityHandshake::new(auth_identity.try_into().ok()?)))
+        } else if types.contains(&SecurityType::ASK_TO_OBSERVE) && auth_identity.username.is_some() {
+            Some(Box::new(AskToObserveSecurityHandshake::new(
+                auth_identity.try_into().ok()?,
+            )))
+        } else if types.contains(&SecurityType::ASK_TO_CONTROL) && auth_identity.username.is_some() {
+            Some(Box::new(AskToControlSecurityHandshake::new(
+                auth_identity.try_into().ok()?,
+            )))
+        } else if types.contains(&SecurityType::VNC_AUTHENTICATION) && auth_identity.password.is_some() {
             Some(Box::new(VncAuthenticationHandshake::new(
                 auth_identity.try_into().ok()?,
             )))

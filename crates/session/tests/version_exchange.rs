@@ -58,7 +58,7 @@ fn strange_version_handshake() {
         let vnc_version = connector.version().expect("VNC version");
 
         match server_version {
-            ProtocolVersion::V3_3 | ProtocolVersion::V3_7 | ProtocolVersion::V3_8 => assert_eq!(vnc_version, server_version),
+            ProtocolVersion::V3_3 | ProtocolVersion::V3_7 | ProtocolVersion::V3_8 | ProtocolVersion::V_ARD => assert_eq!(vnc_version, server_version),
 
             //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
             //= type=test

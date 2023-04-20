@@ -93,7 +93,7 @@ impl Sequence for VncAuthenticationHandshake {
                 let challenge = VncAuthenticationChallenge::decode(input)?;
                 let frame_len = challenge.frame_length();
 
-                type DecEcbEnc = Encryptor<Des>;
+                type DesEcbEnc = Encryptor<Des>;
 
                 let mut key = take(&mut self.auth_identity.password);
                 //= https://www.rfc-editor.org/rfc/rfc6143#section-7.2.2
@@ -109,7 +109,7 @@ impl Sequence for VncAuthenticationHandshake {
 
                 let mut response = challenge.challenge;
                 let response_len = response.len();
-                let _ = DecEcbEnc::new(key.as_ref().as_slice().into())
+                let _ = DesEcbEnc::new(key.as_ref().as_slice().into())
                     .encrypt_padded_mut::<NoPadding>(&mut response, response_len)
                     .map_err(|_| Error::new("DES padding error").with_state(&self.state))?;
 

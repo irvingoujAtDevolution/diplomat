@@ -1,12 +1,23 @@
+pub mod rand;
+
 use ironvnc_pdu_generators::{protocol_version, server_init, valid_security_type_v37};
 use ironvnc_session::client::{ClientConnector, ClientConnectorState, DefaultSecuritySelector, SecurityHandshake};
-use ironvnc_session::security_handshake::{NoSecurityHandshake, VncAuthenticationHandshake};
+use ironvnc_session::security_handshake::{
+    DhAuthIdentity, DhSecurityHandshake, NoSecurityHandshake, VncAuthenticationHandshake,
+};
 use proptest::prelude::*;
+
+use crate::rand::DummyRand;
 
 pub fn security_handshake() -> impl Strategy<Value = Box<dyn SecurityHandshake>> {
     prop_oneof![
         Just(Box::new(NoSecurityHandshake) as Box<_>),
-        Just(Box::new(VncAuthenticationHandshake::new(Default::default())) as Box<_>)
+        Just(Box::new(VncAuthenticationHandshake::new(Default::default())) as Box<_>),
+        Just(Box::new(DhSecurityHandshake::new(DhAuthIdentity {
+            username: Default::default(),
+            password: Default::default(),
+            rand: Box::<DummyRand>::default(),
+        })) as Box<_>),
     ]
     .no_shrink()
 }

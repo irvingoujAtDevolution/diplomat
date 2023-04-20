@@ -1,10 +1,14 @@
 use ironvnc_pdu::client::{MandatoryClientMessage, MandatoryClientMessageHint};
+use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::handshake::{
     HandshakePduHint, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33,
     SecurityResultV38,
 };
 use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
-use ironvnc_pdu::security::{VncAuthenticationChallenge, VncAuthenticationPduHint, VncAuthenticationResponse};
+use ironvnc_pdu::security::{
+    DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
+    VncAuthenticationResponse,
+};
 use ironvnc_pdu::{Pdu, PduDecode, PduDecodeOwned, PduEncode};
 use proptest::prelude::*;
 
@@ -21,6 +25,21 @@ where
     let round_tripped_message = T::decode_owned(&buf).expect("message");
 
     assert_eq!(message, round_tripped_message, "round tripped message");
+}
+
+#[test]
+fn dh_response() {
+    proptest!(|(message in ironvnc_pdu_generators::dh_response())| {
+        let key_size = message.client_public_key.len();
+
+        let mut buf = Vec::new();
+        message.encode_buf(&mut buf).expect("message payload");
+
+        let mut cursor = ReadCursor::new(buf.as_slice());
+        let round_tripped_message = DhResponse::read(key_size, &mut cursor).expect("message");
+
+        assert_eq!(message, round_tripped_message, "round tripped message");
+    })
 }
 
 macro_rules! encode_decode_round_trip_tests {
@@ -48,14 +67,14 @@ encode_decode_round_trip_tests! {
     mandatory_client_message;
     vnc_authentication_challenge;
     vnc_authentication_response;
+    dh_challenge;
 }
 
 fn assert_decode_encode_round_trip_property<'a, T>(original_payload: &'a [u8])
 where
     T: core::fmt::Debug + PduDecode<'a> + PduEncode + PartialEq,
 {
-    let mut src = original_payload.clone();
-    let decoded = T::decode(&mut src).expect("message");
+    let decoded = T::decode(original_payload).expect("message");
 
     let mut dst = Vec::new();
     decoded.encode_buf(&mut dst).expect("message payload");
@@ -87,6 +106,11 @@ fn any_payload() {
             match hint {
                 VncAuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<VncAuthenticationChallenge>(&payload),
                 VncAuthenticationPduHint::Response => assert_decode_encode_round_trip_property::<VncAuthenticationResponse>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<DhAuthenticationPduHint>(hint).copied() {
+            match hint {
+                DhAuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<DhChallenge>(&payload),
+                _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");

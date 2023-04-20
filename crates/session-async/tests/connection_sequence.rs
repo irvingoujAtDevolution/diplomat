@@ -8,12 +8,13 @@ use ironvnc_pdu::handshake::{
 };
 use ironvnc_pdu::initialisation::{OwnedServerInit, ServerInit};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
-use ironvnc_pdu::security::VncAuthenticationChallenge;
+use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge};
 use ironvnc_pdu::string::VncStr;
 use ironvnc_pdu::PduEncode;
-use ironvnc_session::client::{ClientConnector, GenericAuthIdentity, SecurityHandshake, SecuritySelector};
-use ironvnc_session::security_handshake::{NoSecurityHandshake, VncAuthenticationHandshake};
+use ironvnc_session::client::{ClientConnector, GenericAuthIdentity};
+use ironvnc_session::Secret;
 use ironvnc_session_async::connector::ConnectionResult;
+use ironvnc_session_async::rand::OsRand;
 use rstest::rstest;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
@@ -32,7 +33,7 @@ impl MockStream {
 
     fn with<M: PduEncode>(mut self, message: M) -> Self {
         let mut dst = BytesMut::new();
-        ironvnc_pdu::encode_frame(&message, &mut dst).expect(message.hint().as_str());
+        ironvnc_pdu::encode_frame(&message, &mut dst).unwrap_or_else(|_| panic!("{:?}", message.hint().as_str()));
         self.msg_queue.push(dst);
         self
     }
@@ -72,51 +73,51 @@ impl AsyncWrite for MockStream {
     }
 }
 
-#[derive(Debug)]
-pub struct NoSecuritySelector;
+mod security_selectors {
+    use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
+    use ironvnc_session::client::{GenericAuthIdentity, SecurityHandshake, SecuritySelector};
+    use ironvnc_session::security_handshake::{DhSecurityHandshake, NoSecurityHandshake, VncAuthenticationHandshake};
 
-impl SecuritySelector for NoSecuritySelector {
-    fn select_security(
-        &self,
-        types: &[SecurityType],
-        _: ProtocolVersion,
-        _: GenericAuthIdentity,
-    ) -> Option<Box<dyn SecurityHandshake>> {
-        if types.contains(&SecurityType::NONE) {
-            Some(Box::new(NoSecurityHandshake))
-        } else {
-            None
-        }
+    macro_rules! create_security_selector {
+        ($name:ident, $security:ty, $security_type:expr) => {
+            #[derive(Debug)]
+            pub struct $name;
+
+            impl SecuritySelector for $name {
+                fn select_security(
+                    &self,
+                    types: &[SecurityType],
+                    _: ProtocolVersion,
+                    auth_identity: GenericAuthIdentity,
+                ) -> Option<Box<dyn SecurityHandshake>> {
+                    if types.contains(&$security_type) {
+                        Some(Box::new(<$security>::new(auth_identity.try_into().ok()?)))
+                    } else {
+                        None
+                    }
+                }
+
+                fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+                    Box::new(Self)
+                }
+            }
+        };
     }
 
-    fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
-        Box::new(Self)
-    }
+    create_security_selector!(NoSecuritySelector, NoSecurityHandshake, SecurityType::NONE);
+    create_security_selector!(
+        VncAuthenticationSecuritySelector,
+        VncAuthenticationHandshake,
+        SecurityType::VNC_AUTHENTICATION
+    );
+    create_security_selector!(
+        DhSecuritySelector,
+        DhSecurityHandshake,
+        SecurityType::DIFFIE_HELLMAN_AUTHENTICATION
+    );
 }
 
-#[derive(Debug)]
-pub struct VncAuthenticationSecuritySelector;
-
-impl SecuritySelector for VncAuthenticationSecuritySelector {
-    fn select_security(
-        &self,
-        types: &[SecurityType],
-        _: ProtocolVersion,
-        auth_identity: GenericAuthIdentity,
-    ) -> Option<Box<dyn SecurityHandshake>> {
-        if types.contains(&SecurityType::VNC_AUTHENTICATION) {
-            Some(Box::new(VncAuthenticationHandshake::new(
-                auth_identity.try_into().ok()?,
-            )))
-        } else {
-            None
-        }
-    }
-
-    fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
-        Box::new(Self)
-    }
-}
+use security_selectors::*;
 
 fn server_init() -> OwnedServerInit {
     ServerInit {
@@ -191,7 +192,9 @@ fn v33_vnc_authentication_security_case() -> TestCase {
             .with(SecurityResultV33::Ok)
             .with(server_init()),
         connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            password: Some("password".to_owned().into()),
+            username: None,
+            password: Some(Secret::new("password".into())),
+            rand: None,
         })
         .with_security_selector(VncAuthenticationSecuritySelector),
         result: ConnectionResult {
@@ -213,12 +216,65 @@ fn v38_vnc_authentication_security_case() -> TestCase {
             .with(SecurityResultV38::Ok)
             .with(server_init()),
         connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            password: Some("password".to_owned().into()),
+            username: None,
+            password: Some(Secret::new("password".into())),
+            rand: None,
         })
         .with_security_selector(VncAuthenticationSecuritySelector),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VNC_AUTHENTICATION,
+            server_init: server_init(),
+        },
+    }
+}
+
+fn v3_889_dh_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V_ARD)
+            .with(SecurityListV37::Success {
+                security_types: vec![
+                    SecurityType::DIFFIE_HELLMAN_AUTHENTICATION,
+                    SecurityType::VNC_AUTHENTICATION,
+                    SecurityType::NONE,
+                ],
+            })
+            .with(DhChallenge {
+                generator: 2,
+                prime_modulus: [
+                    255_u8, 255, 255, 255, 255, 255, 255, 255, 201, 15, 218, 162, 33, 104, 194, 52, 196, 198, 98, 139,
+                    128, 220, 28, 209, 41, 2, 78, 8, 138, 103, 204, 116, 2, 11, 190, 166, 59, 19, 155, 34, 81, 74, 8,
+                    121, 142, 52, 4, 221, 239, 149, 25, 179, 205, 58, 67, 27, 48, 43, 10, 109, 242, 95, 20, 55, 79,
+                    225, 53, 109, 109, 81, 194, 69, 228, 133, 181, 118, 98, 94, 126, 198, 244, 76, 66, 233, 166, 55,
+                    237, 107, 11, 255, 92, 182, 244, 6, 183, 237, 238, 56, 107, 251, 90, 137, 159, 165, 174, 159, 36,
+                    17, 124, 75, 31, 230, 73, 40, 102, 81, 236, 230, 83, 129, 255, 255, 255, 255, 255, 255, 255, 255,
+                ]
+                .as_slice()
+                .into(),
+                public_value: [
+                    54_u8, 239, 34, 212, 108, 235, 69, 97, 247, 154, 30, 181, 98, 137, 17, 63, 218, 44, 5, 93, 135,
+                    179, 34, 223, 38, 220, 107, 50, 209, 9, 204, 37, 51, 103, 55, 112, 80, 111, 64, 224, 121, 53, 50,
+                    144, 175, 181, 11, 189, 221, 248, 59, 206, 29, 207, 103, 204, 148, 117, 2, 56, 232, 151, 149, 237,
+                    81, 119, 89, 162, 247, 54, 204, 181, 72, 116, 84, 137, 123, 101, 65, 26, 12, 175, 207, 131, 106,
+                    84, 210, 29, 81, 129, 193, 14, 38, 238, 239, 221, 189, 33, 236, 50, 223, 10, 146, 158, 121, 62,
+                    220, 20, 195, 108, 189, 200, 191, 92, 181, 6, 64, 142, 177, 211, 126, 183, 32, 116, 139, 13, 98,
+                    209,
+                ]
+                .as_slice()
+                .into(),
+            })
+            .with(SecurityResultV33::Ok)
+            .with(server_init()),
+        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
+            username: Some("username".into()),
+            password: Some(Secret::new("password".into())),
+            rand: Some(Box::<OsRand>::default()),
+        })
+        .with_security_selector(DhSecuritySelector),
+        result: ConnectionResult {
+            version: ProtocolVersion::V_ARD,
+            security: SecurityType::DIFFIE_HELLMAN_AUTHENTICATION,
             server_init: server_init(),
         },
     }
@@ -230,6 +286,7 @@ fn v38_vnc_authentication_security_case() -> TestCase {
 #[case::v33_no_security(v33_no_security_case())]
 #[case::v38_vnc_authentication(v38_vnc_authentication_security_case())]
 #[case::v33_vnc_authentication(v33_vnc_authentication_security_case())]
+#[case::v38_ard_authentication(v3_889_dh_security_case())]
 // TODO: other cases
 #[tokio::test]
 async fn connect(#[case] test_case: TestCase) {

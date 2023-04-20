@@ -1,0 +1,252 @@
+use alloc::boxed::Box;
+use alloc::vec;
+use alloc::vec::Vec;
+use core::any::Any;
+use core::fmt::Debug;
+
+use aes::cipher::block_padding::NoPadding;
+use aes::cipher::{BlockEncryptMut, KeyInit};
+use aes::Aes128;
+use ecb::Encryptor;
+use ironvnc_pdu::cursor::WriteCursor;
+use ironvnc_pdu::handshake::SecurityType;
+use ironvnc_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
+use ironvnc_pdu::{PduDecode, PduEncode};
+use num_bigint_dig::BigUint;
+
+use crate::client::{GenericAuthIdentity, SecurityHandshake};
+use crate::rand::{write_random_bytes, VncRand};
+use crate::{Error, NextFrameInfo, Sequence, State};
+
+// https://cafbit.com/post/apple_remote_desktop_quirks/
+// Credentials are packed into { username[64], password[64] } structure during authorization
+// Null-terminate each.
+// So, the username or password can have a maximum of 63 bytes in length
+pub const MAX_USERNAME_LEN: usize = 63;
+pub const MAX_PASSWORD_LEN: usize = 63;
+
+pub struct DhAuthIdentity {
+    pub username: Vec<u8>,
+    pub password: Vec<u8>,
+    pub rand: Box<dyn VncRand>,
+}
+
+impl DhAuthIdentity {
+    pub fn new(
+        username: impl Into<Vec<u8>>,
+        password: impl Into<Vec<u8>>,
+        rand: Box<dyn VncRand>,
+    ) -> Result<Self, Error> {
+        let username = username.into();
+        if username.len() > MAX_USERNAME_LEN {
+            return Err(Error::new("Username length can not be greater than 63 bytes"));
+        }
+
+        let password = password.into();
+        if password.len() > MAX_PASSWORD_LEN {
+            return Err(Error::new("Password length can not be greater than 63 bytes"));
+        }
+
+        Ok(Self {
+            username,
+            password,
+            rand,
+        })
+    }
+
+    pub fn write(&mut self, dst: &mut WriteCursor<'_>) {
+        //= https://cafbit.com/post/apple_remote_desktop_quirks/
+        dst.write_slice(&self.username);
+        //# username should be null-terminated
+        dst.write_u8(0);
+        //# Fill the unused bytes with random characters so that the encryption output is less predictable.
+        write_random_bytes(MAX_USERNAME_LEN - self.username.len(), self.rand.as_mut(), dst);
+
+        dst.write_slice(&self.password);
+        //# password should be null-terminated
+        dst.write_u8(0);
+        //# Fill the unused bytes with random characters so that the encryption output is less predictable.
+        write_random_bytes(MAX_PASSWORD_LEN - self.password.len(), self.rand.as_mut(), dst);
+    }
+}
+
+impl Debug for DhAuthIdentity {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("DhAuthIdentity")
+            .field("username", &self.username)
+            .field("password", &self.password)
+            .field("rand", &"Rand")
+            .finish()
+    }
+}
+
+impl Clone for DhAuthIdentity {
+    fn clone(&self) -> Self {
+        Self {
+            username: self.username.clone(),
+            password: self.password.clone(),
+            rand: self.rand.boxed_clone(),
+        }
+    }
+}
+
+impl TryFrom<GenericAuthIdentity> for DhAuthIdentity {
+    type Error = Error;
+
+    fn try_from(auth_identity: GenericAuthIdentity) -> Result<Self, Self::Error> {
+        let GenericAuthIdentity {
+            password,
+            username,
+            rand,
+        } = auth_identity;
+
+        match (password, username) {
+            (Some(password), Some(username)) => Ok(Self::new(
+                username.into_bytes(),
+                password.as_ref().as_bytes(),
+                rand.ok_or_else(|| Error::new("random number generator is not provided"))?,
+            )?),
+            (Some(_), None) => Err(Error::new("Username is not provided")),
+            (None, Some(_)) => Err(Error::new("Password is not provided")),
+            (None, None) => Err(Error::new("Username and password are not provided")),
+        }
+    }
+}
+
+#[derive(Copy, Clone, Debug, Default)]
+pub enum DhAuthenticationState {
+    #[default]
+    WaitForChallenge,
+    Final,
+}
+
+impl State for DhAuthenticationState {
+    fn name(&self) -> &'static str {
+        match self {
+            DhAuthenticationState::WaitForChallenge => "WaitForChallenge",
+            DhAuthenticationState::Final => "Final",
+        }
+    }
+
+    fn is_terminal(&self) -> bool {
+        matches!(self, DhAuthenticationState::Final)
+    }
+
+    fn boxed_clone(&self) -> Box<dyn State> {
+        Box::new(*self)
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct DhSecurityHandshake {
+    auth_identity: DhAuthIdentity,
+    state: DhAuthenticationState,
+}
+
+impl DhSecurityHandshake {
+    pub fn new(auth_identity: DhAuthIdentity) -> Self {
+        Self {
+            auth_identity,
+            state: DhAuthenticationState::WaitForChallenge,
+        }
+    }
+}
+
+impl DhSecurityHandshake {
+    fn dh_authenticate(
+        &mut self,
+        generator: &[u8],
+        key_len: usize,
+        modulus: &[u8],
+        server_public_key: &[u8],
+    ) -> (Vec<u8>, Vec<u8>) {
+        let mut client_private_key = vec![0; key_len];
+        write_random_bytes(
+            key_len,
+            self.auth_identity.rand.as_mut(),
+            &mut WriteCursor::new(&mut client_private_key),
+        );
+
+        let client_private_key = BigUint::from_bytes_be(&client_private_key);
+        let modulus = BigUint::from_bytes_be(modulus);
+
+        //= https://www.rfc-editor.org/rfc/rfc2631#section-2.2
+        //# y is then computed by calculating g^x mod p.
+        let client_public_key = BigUint::from_bytes_be(generator).modpow(&client_private_key, &modulus);
+
+        //= https://www.rfc-editor.org/rfc/rfc2631#section-2.1.1
+        //# X9.42 defines that the shared secret ZZ is generated as follows:
+        //# ZZ = (public_key ^ private_key) mod p
+        let shared_secret = BigUint::from_bytes_be(server_public_key).modpow(&client_private_key, &modulus);
+
+        (client_public_key.to_bytes_be(), shared_secret.to_bytes_be())
+    }
+}
+
+impl Sequence for DhSecurityHandshake {
+    //= http://cafbit.com/entry/apple_remote_desktop_quirks
+    //# ARD Authentication
+    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+        let challenge = DhChallenge::decode(input)?;
+        let DhChallenge {
+            generator,
+            prime_modulus,
+            public_value: server_public_key,
+        } = challenge;
+
+        let (client_public_key, dh_shared_secret) = self.dh_authenticate(
+            &generator.to_be_bytes(),
+            prime_modulus.len(),
+            prime_modulus.as_ref(),
+            server_public_key.as_ref(),
+        );
+
+        let mut credentials = [0; DH_CREDENTIALS_LEN];
+        let len = credentials.len();
+        self.auth_identity.write(&mut WriteCursor::new(&mut credentials));
+
+        let aes_key = md5::compute(dh_shared_secret).to_vec();
+
+        type Aes128EcbEnc = Encryptor<Aes128>;
+        let _ = Aes128EcbEnc::new(aes_key.as_slice().into())
+            .encrypt_padded_mut::<NoPadding>(&mut credentials, len)
+            .map_err(|_| Error::new("AES128 padding error").with_state(&self.state))?;
+
+        let response = DhResponse {
+            encrypted_credentials: credentials.as_slice().into(),
+            client_public_key: client_public_key.as_slice().into(),
+        };
+
+        output.resize(response.frame_length(), 0);
+        response.encode(output)?;
+
+        self.state = DhAuthenticationState::Final;
+
+        Ok(response.frame_length())
+    }
+
+    fn next_frame_info(&self, bytes: &[u8]) -> crate::NextFrameInfo {
+        match self.state {
+            DhAuthenticationState::WaitForChallenge => expect_next_frame!(DhChallenge, bytes),
+            DhAuthenticationState::Final => NextFrameInfo::Unexpected,
+        }
+    }
+
+    fn state(&self) -> &dyn State {
+        &self.state
+    }
+}
+
+impl SecurityHandshake for DhSecurityHandshake {
+    fn security_type(&self) -> SecurityType {
+        SecurityType::DIFFIE_HELLMAN_AUTHENTICATION
+    }
+
+    fn boxed_clone(&self) -> Box<dyn SecurityHandshake> {
+        Box::new(self.clone())
+    }
+}

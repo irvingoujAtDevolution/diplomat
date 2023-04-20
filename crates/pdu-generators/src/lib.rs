@@ -7,12 +7,12 @@ use ironvnc_pdu::handshake::{
 };
 use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
-use ironvnc_pdu::security::{VncAuthenticationChallenge, VncAuthenticationResponse};
+use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{Pdu as _, PduEncode, PduHint};
 use proptest::collection::vec;
 use proptest::prelude::*;
-pub use security::{vnc_authentication_challenge, vnc_authentication_response};
+pub use security::{dh_challenge, dh_response, vnc_authentication_challenge, vnc_authentication_response};
 
 // NOTE: shrinking is disabled for big ranges strategies because
 // the shrinking step can become quite slow otherwise.
@@ -46,6 +46,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
         payload(mandatory_client_message()).prop_map(|(_, payload)| (MandatoryClientMessage::HINT, payload)),
         payload(vnc_authentication_challenge()).prop_map(|(_, payload)| (VncAuthenticationChallenge::HINT, payload)),
         payload(vnc_authentication_response()).prop_map(|(_, payload)| (VncAuthenticationResponse::HINT, payload)),
+        payload(dh_challenge()).prop_map(|(_, payload)| (DhChallenge::HINT, payload)),
     ]
     .no_shrink()
 }

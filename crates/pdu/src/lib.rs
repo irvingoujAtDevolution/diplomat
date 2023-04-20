@@ -15,6 +15,7 @@ pub mod pixel_format;
 pub mod security;
 pub mod server;
 pub mod string;
+pub mod vec;
 
 use alloc::vec::Vec;
 use core::any::Any;
@@ -98,7 +99,7 @@ pub trait IntoOwnedPdu: Sized {
     fn into_owned_pdu(self) -> Self::Owned;
 }
 
-/// Similar to `PduDecode` but unconditionnaly returns an owned type.
+/// Similar to `PduDecode` but unconditionally returns an owned type.
 pub trait PduDecodeOwned: Sized {
     fn decode_owned(src: &[u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
@@ -123,6 +124,9 @@ pub enum Error {
     UnexpectedMessageType {
         name: &'static str,
         got: u8,
+    },
+    Other {
+        reason: &'static str,
     },
 }
 
@@ -154,6 +158,7 @@ impl fmt::Display for Error {
             Error::UnexpectedMessageType { name, got } => {
                 write!(f, "Invalid message type ({got}) for {name}")
             }
+            Error::Other { reason } => write!(f, "Other: {reason}"),
         }
     }
 }

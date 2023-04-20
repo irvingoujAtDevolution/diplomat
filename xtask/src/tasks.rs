@@ -31,7 +31,7 @@ pub fn run_tests(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn check_lints(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("LINTS");
-    cmd!(sh, "{CARGO} clippy --workspace --locked -- -D warnings").run()?;
+    cmd!(sh, "{CARGO} clippy --workspace --locked --all-targets -- -D warnings").run()?;
     println!("All good!");
     Ok(())
 }
