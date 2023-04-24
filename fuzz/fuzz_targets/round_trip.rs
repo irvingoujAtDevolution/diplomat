@@ -1,5 +1,6 @@
 #![no_main]
 
+use ironvnc_pdu::client::SetPixelFormat;
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::*;
 use ironvnc_pdu::initialisation::*;
@@ -96,4 +97,5 @@ wrapper! {
         VncAuthenticationChallenge,
         VncAuthenticationResponse,
         DhChallenge<'a>,
+        SetPixelFormat,
 }

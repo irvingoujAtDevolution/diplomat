@@ -1,5 +1,6 @@
 #![no_main]
 
+use ironvnc_pdu::client::SetPixelFormat;
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
@@ -50,4 +51,5 @@ fuzz_target!(|data: &[u8]| {
     decode::<VncAuthenticationChallenge>(data);
     decode::<VncAuthenticationResponse>(data);
     decode::<DhChallenge>(data);
+    decode::<SetPixelFormat>(data);
 });
