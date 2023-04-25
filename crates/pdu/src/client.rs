@@ -159,10 +159,10 @@ impl PduHint for MandatoryClientMessageHint {
 pub enum MandatoryClientMessage {
     SetPixelFormat(SetPixelFormat),
     SetEncodings(SetEncodings),
-    FramebufferUpdateRequest(()), // TODO: FramebufferUpdateRequest
-    KeyEvent(()),                 // TODO: KeyEvent
-    PointerEvent(()),             // TODO: PointerEvent
-    ClientCutText(()),            // TODO: ClientCutText
+    FramebufferUpdateRequest(FramebufferUpdateRequest),
+    KeyEvent(()),      // TODO: KeyEvent
+    PointerEvent(()),  // TODO: PointerEvent
+    ClientCutText(()), // TODO: ClientCutText
 }
 
 impl_pdu_pod!(MandatoryClientMessage);
@@ -178,7 +178,7 @@ impl Pdu for MandatoryClientMessage {
         match bytes[0] {
             0 => SetPixelFormat::find_frame_length(bytes),
             2 => SetEncodings::find_frame_length(bytes),
-            3 => todo!(),
+            3 => FramebufferUpdateRequest::find_frame_length(bytes),
             4 => todo!(),
             5 => todo!(),
             6 => todo!(),
@@ -195,7 +195,7 @@ impl PduEncode for MandatoryClientMessage {
         match self {
             Self::SetPixelFormat(message) => message.encode_cursor(dst),
             Self::SetEncodings(message) => message.encode_cursor(dst),
-            Self::FramebufferUpdateRequest(_) => todo!(),
+            Self::FramebufferUpdateRequest(message) => message.encode_cursor(dst),
             Self::KeyEvent(_) => todo!(),
             Self::PointerEvent(_) => todo!(),
             Self::ClientCutText(_) => todo!(),
@@ -206,7 +206,7 @@ impl PduEncode for MandatoryClientMessage {
         match self {
             Self::SetPixelFormat(_) => <SetPixelFormat as ClientPdu>::HINT,
             Self::SetEncodings(_) => <SetEncodings as ClientPdu>::HINT,
-            Self::FramebufferUpdateRequest(_) => todo!(),
+            Self::FramebufferUpdateRequest(_) => <FramebufferUpdateRequest as ClientPdu>::HINT,
             Self::KeyEvent(_) => todo!(),
             Self::PointerEvent(_) => todo!(),
             Self::ClientCutText(_) => todo!(),
@@ -217,7 +217,7 @@ impl PduEncode for MandatoryClientMessage {
         match self {
             Self::SetPixelFormat(message) => message.frame_length(),
             Self::SetEncodings(message) => message.frame_length(),
-            Self::FramebufferUpdateRequest(_) => todo!(),
+            Self::FramebufferUpdateRequest(message) => message.frame_length(),
             Self::KeyEvent(_) => todo!(),
             Self::PointerEvent(_) => todo!(),
             Self::ClientCutText(_) => todo!(),
@@ -235,7 +235,7 @@ impl<'de> PduDecode<'de> for MandatoryClientMessage {
         let message = match src.peek_u8() {
             0 => SetPixelFormat::decode_cursor(src).map(MandatoryClientMessage::SetPixelFormat)?,
             2 => SetEncodings::decode_cursor(src).map(MandatoryClientMessage::SetEncodings)?,
-            3 => todo!(),
+            3 => FramebufferUpdateRequest::decode_cursor(src).map(MandatoryClientMessage::FramebufferUpdateRequest)?,
             4 => todo!(),
             5 => todo!(),
             6 => todo!(),
@@ -392,5 +392,79 @@ impl<'de> ClientPduDecode<'de> for SetEncodings {
         }
 
         Ok(Self { encodings })
+    }
+}
+
+/// Notifies the server that the client is interested in the area of the framebuffer specified
+/// by x-position, y-position, width and height. The server usually responds to a FramebufferUpdateRequest
+/// by sending a FramebufferUpdate.
+///
+/// The server assumes that the client keeps a copy of all parts of the framebuffer in which it is interested.
+/// This means that normally the server only needs to send incremental updates to the client.
+///
+/// However, if for some reason the client has lost the contents of a particular area which it needs, then
+/// the client sends a FramebufferUpdateRequest with incremental set to zero (false). This requests that
+/// the server send the entire contents of the specified area as soon as possible. The area will not be updated
+/// using the CopyRect encoding.
+///
+/// If the client has not lost any contents of the area in which it is interested, then it sends
+/// a FramebufferUpdateRequest with incremental set to non-zero (true).
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#framebufferupdaterequest)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct FramebufferUpdateRequest {
+    pub incremental: bool,
+    pub x_position: u16,
+    pub y_position: u16,
+    pub width: u16,
+    pub height: u16,
+}
+
+impl_pdu_pod!(FramebufferUpdateRequest);
+
+impl ClientPdu for FramebufferUpdateRequest {
+    const HINT: &'static dyn PduHint = &ClientPduHint::FramebufferUpdateRequest;
+
+    const MESSAGE_TYPE: u8 = 3;
+
+    const BODY_FIXED_PART_SIZE: usize = 1 /* incremental */ + 2 /* x-position */ + 2 /* y-position */ + 2 /* width */ + 2 /* height */;
+
+    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::BODY_FIXED_PART_SIZE)
+    }
+}
+
+impl ClientPduEncode for FramebufferUpdateRequest {
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u8(self.incremental as u8);
+        dst.write_u16(self.x_position);
+        dst.write_u16(self.y_position);
+        dst.write_u16(self.width);
+        dst.write_u16(self.height);
+
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        <Self as ClientPdu>::HINT
+    }
+
+    fn body_length(&self) -> usize {
+        Self::BODY_FIXED_PART_SIZE
+    }
+}
+
+impl<'de> ClientPduDecode<'de> for FramebufferUpdateRequest {
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        ensure_body_fixed_part_size!(in: src);
+
+        Ok(Self {
+            incremental: src.read_u8() != 0,
+            x_position: src.read_u16(),
+            y_position: src.read_u16(),
+            width: src.read_u16(),
+            height: src.read_u16(),
+        })
     }
 }

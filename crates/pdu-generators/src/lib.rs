@@ -1,6 +1,6 @@
 mod security;
 
-use ironvnc_pdu::client::{MandatoryClientMessage, SetEncodings, SetPixelFormat};
+use ironvnc_pdu::client::{FramebufferUpdateRequest, MandatoryClientMessage, SetEncodings, SetPixelFormat};
 use ironvnc_pdu::encoding::EncodingType;
 use ironvnc_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
@@ -165,6 +165,7 @@ pub fn mandatory_client_message() -> impl Strategy<Value = MandatoryClientMessag
     prop_oneof![
         set_pixel_format().prop_map(MandatoryClientMessage::SetPixelFormat),
         set_encodings().prop_map(MandatoryClientMessage::SetEncodings),
+        frame_buffer_update_request().prop_map(MandatoryClientMessage::FramebufferUpdateRequest),
     ]
 }
 
@@ -186,4 +187,23 @@ prop_compose! {
             encodings,
         }
     }
+}
+
+pub fn frame_buffer_update_request() -> impl Strategy<Value = FramebufferUpdateRequest> {
+    (
+        prop::bool::ANY,
+        (1..u16::MAX).no_shrink(),
+        (1..u16::MAX).no_shrink(),
+        (1..u16::MAX).no_shrink(),
+        (1..u16::MAX).no_shrink(),
+    )
+        .prop_map(
+            |(incremental, x_position, y_position, width, height)| FramebufferUpdateRequest {
+                incremental,
+                x_position,
+                y_position,
+                width,
+                height,
+            },
+        )
 }
