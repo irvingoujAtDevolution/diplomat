@@ -19,9 +19,7 @@ impl BitsPerPixel {
     pub fn as_u8(&self) -> u8 {
         *self as u8
     }
-}
 
-impl BitsPerPixel {
     pub fn write(&self, dst: &mut WriteCursor<'_>) {
         dst.write_u8(self.as_u8());
     }

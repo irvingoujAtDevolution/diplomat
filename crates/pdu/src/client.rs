@@ -11,9 +11,11 @@
 //!
 //! Extensions may be provided in other crates by implementing the `ClientMessage` trait.
 
+use alloc::vec::Vec;
 use core::fmt;
 
 use crate::cursor::{ReadCursor, WriteCursor};
+use crate::encoding::EncodingType;
 use crate::padding::Padding;
 use crate::pixel_format::PixelFormat;
 use crate::{Error, Pdu, PduDecode, PduEncode, PduHint};
@@ -156,7 +158,7 @@ impl PduHint for MandatoryClientMessageHint {
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum MandatoryClientMessage {
     SetPixelFormat(SetPixelFormat),
-    SetEncodings(()),             // TODO: SetEncodings
+    SetEncodings(SetEncodings),
     FramebufferUpdateRequest(()), // TODO: FramebufferUpdateRequest
     KeyEvent(()),                 // TODO: KeyEvent
     PointerEvent(()),             // TODO: PointerEvent
@@ -175,7 +177,7 @@ impl Pdu for MandatoryClientMessage {
 
         match bytes[0] {
             0 => SetPixelFormat::find_frame_length(bytes),
-            2 => todo!(),
+            2 => SetEncodings::find_frame_length(bytes),
             3 => todo!(),
             4 => todo!(),
             5 => todo!(),
@@ -192,7 +194,7 @@ impl PduEncode for MandatoryClientMessage {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             Self::SetPixelFormat(message) => message.encode_cursor(dst),
-            Self::SetEncodings(_) => todo!(),
+            Self::SetEncodings(message) => message.encode_cursor(dst),
             Self::FramebufferUpdateRequest(_) => todo!(),
             Self::KeyEvent(_) => todo!(),
             Self::PointerEvent(_) => todo!(),
@@ -203,7 +205,7 @@ impl PduEncode for MandatoryClientMessage {
     fn hint(&self) -> &'static dyn PduHint {
         match self {
             Self::SetPixelFormat(_) => <SetPixelFormat as ClientPdu>::HINT,
-            Self::SetEncodings(_) => todo!(),
+            Self::SetEncodings(_) => <SetEncodings as ClientPdu>::HINT,
             Self::FramebufferUpdateRequest(_) => todo!(),
             Self::KeyEvent(_) => todo!(),
             Self::PointerEvent(_) => todo!(),
@@ -214,7 +216,7 @@ impl PduEncode for MandatoryClientMessage {
     fn frame_length(&self) -> usize {
         match self {
             Self::SetPixelFormat(message) => message.frame_length(),
-            Self::SetEncodings(_) => todo!(),
+            Self::SetEncodings(message) => message.frame_length(),
             Self::FramebufferUpdateRequest(_) => todo!(),
             Self::KeyEvent(_) => todo!(),
             Self::PointerEvent(_) => todo!(),
@@ -232,7 +234,7 @@ impl<'de> PduDecode<'de> for MandatoryClientMessage {
 
         let message = match src.peek_u8() {
             0 => SetPixelFormat::decode_cursor(src).map(MandatoryClientMessage::SetPixelFormat)?,
-            2 => todo!(),
+            2 => SetEncodings::decode_cursor(src).map(MandatoryClientMessage::SetEncodings)?,
             3 => todo!(),
             4 => todo!(),
             5 => todo!(),
@@ -312,5 +314,83 @@ impl<'de> ClientPduDecode<'de> for SetPixelFormat {
         Ok(Self {
             pixel_format: PixelFormat::read(src)?,
         })
+    }
+}
+
+/// Sets the encoding types in which pixel data can be sent by the server.
+/// The order of the encoding types given in this message is a hint by the client as to its preference
+/// (the first encoding specified being most preferred). The server may or may not choose to make use of this hint.
+/// Pixel data may always be sent in raw encoding even if not specified explicitly here.
+///
+/// In addition to genuine encodings, a client can request "pseudo-encodings" to declare to the server
+/// that it supports certain extensions to the protocol. A server which does not support the extension
+/// will simply ignore the pseudo-encoding. Note that this means the client must assume that the server
+/// does not support the extension until it gets some extension-specific confirmation from the server.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#setencodings)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct SetEncodings {
+    pub encodings: Vec<EncodingType>,
+}
+
+impl_pdu_pod!(SetEncodings);
+
+impl ClientPdu for SetEncodings {
+    const HINT: &'static dyn PduHint = &ClientPduHint::SetEncodings;
+
+    const MESSAGE_TYPE: u8 = 2;
+
+    const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* number of encodings */;
+
+    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_body_fixed_part_size!(in: bytes);
+
+        // 1..3 - skip 1 padding byte
+        let number_of_encodings = usize::from(u16::from_be_bytes(bytes[1..3].try_into().unwrap()));
+
+        Ok(Self::BODY_FIXED_PART_SIZE + number_of_encodings * EncodingType::SIZE)
+    }
+}
+
+impl ClientPduEncode for SetEncodings {
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.body_length());
+
+        Padding::<1>::write(dst);
+
+        dst.write_u16(cast_length!(self.encodings.len(), "number-of-encodings")?);
+
+        self.encodings.iter().for_each(|e| e.write(dst));
+
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        <Self as ClientPdu>::HINT
+    }
+
+    fn body_length(&self) -> usize {
+        Self::BODY_FIXED_PART_SIZE + self.encodings.len() * EncodingType::SIZE
+    }
+}
+
+impl<'de> ClientPduDecode<'de> for SetEncodings {
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        ensure_body_fixed_part_size!(in: src);
+
+        Padding::<1>::read(src);
+
+        let number_of_encodings = usize::from(src.read_u16());
+
+        ensure_size!(in: src, size: number_of_encodings * EncodingType::SIZE);
+
+        let mut encodings = Vec::with_capacity(number_of_encodings);
+
+        for _ in 0..number_of_encodings {
+            encodings.push(EncodingType::read(src)?);
+        }
+
+        Ok(Self { encodings })
     }
 }

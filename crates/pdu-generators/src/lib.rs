@@ -1,6 +1,7 @@
 mod security;
 
-use ironvnc_pdu::client::{MandatoryClientMessage, SetPixelFormat};
+use ironvnc_pdu::client::{MandatoryClientMessage, SetEncodings, SetPixelFormat};
+use ironvnc_pdu::encoding::EncodingType;
 use ironvnc_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
     SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38, SecurityType,
@@ -161,9 +162,28 @@ pub fn server_init() -> impl Strategy<Value = OwnedServerInit> {
 }
 
 pub fn mandatory_client_message() -> impl Strategy<Value = MandatoryClientMessage> {
-    prop_oneof![set_pixel_format().prop_map(MandatoryClientMessage::SetPixelFormat)]
+    prop_oneof![
+        set_pixel_format().prop_map(MandatoryClientMessage::SetPixelFormat),
+        set_encodings().prop_map(MandatoryClientMessage::SetEncodings),
+    ]
 }
 
 pub fn set_pixel_format() -> impl Strategy<Value = SetPixelFormat> {
     pixel_format().prop_map(|pixel_format| SetPixelFormat { pixel_format })
+}
+
+pub fn encoding_type() -> impl Strategy<Value = EncodingType> {
+    prop_oneof![Just(EncodingType::Raw), Just(EncodingType::Zlib),].no_shrink()
+}
+
+prop_compose! {
+    pub fn set_encodings()
+        (number_of_encodings in prop::num::u16::ANY.no_shrink())
+        (
+            encodings in vec(encoding_type(), usize::from(number_of_encodings)),
+        ) -> SetEncodings {
+        SetEncodings {
+            encodings,
+        }
+    }
 }
