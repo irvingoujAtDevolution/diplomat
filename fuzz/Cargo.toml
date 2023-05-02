@@ -36,3 +36,9 @@ name = "client_connector"
 path = "fuzz_targets/client_connector.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "server_pdus_round_trip"
+path = "fuzz_targets/server_pdus_round_trip.rs"
+test = false
+doc = false

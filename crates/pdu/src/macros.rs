@@ -30,7 +30,7 @@ macro_rules! ensure_fixed_part_size {
 #[macro_export]
 macro_rules! ensure_body_fixed_part_size {
     (in: $buf:ident) => {{
-        $crate::ensure_size!(name: <Self as $crate::Pdu>::HINT.as_str(), in: $buf, size: <Self as $crate::client::ClientPdu>::BODY_FIXED_PART_SIZE)
+        $crate::ensure_size!(name: <Self as $crate::Pdu>::HINT.as_str(), in: $buf, size: Self::BODY_FIXED_PART_SIZE)
     }};
 }
 

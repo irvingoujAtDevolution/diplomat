@@ -20,6 +20,10 @@ impl BitsPerPixel {
         *self as u8
     }
 
+    pub fn bytes_per_pixel(&self) -> u8 {
+        self.as_u8() / 8
+    }
+
     pub fn write(&self, dst: &mut WriteCursor<'_>) {
         dst.write_u8(self.as_u8());
     }
@@ -57,8 +61,8 @@ impl PixelFormat {
         self.bits_per_pixel.write(dst);
 
         dst.write_u8(self.depth);
-        dst.write_u8(self.big_endian as u8);
-        dst.write_u8(self.true_color as u8);
+        dst.write_u8(self.big_endian.into());
+        dst.write_u8(self.true_color.into());
 
         dst.write_u16(self.red_max);
         dst.write_u16(self.green_max);

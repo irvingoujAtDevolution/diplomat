@@ -9,7 +9,8 @@ use ironvnc_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
     VncAuthenticationResponse,
 };
-use ironvnc_pdu::{Pdu, PduDecode, PduDecodeOwned, PduEncode};
+use ironvnc_pdu::server::FramebufferUpdate;
+use ironvnc_pdu::{Pdu, PduDecode, PduDecodeOwned, PduDecodeWithContext, PduEncode, PduWithContext};
 use proptest::prelude::*;
 
 fn assert_encode_decode_round_trip_property<T>(message: T)
@@ -25,6 +26,21 @@ where
     let round_tripped_message = T::decode_owned(&buf).expect("message");
 
     assert_eq!(message, round_tripped_message, "round tripped message");
+}
+
+#[test]
+fn framebuffer_update() {
+    proptest!(|((pixel_format, message) in ironvnc_pdu_generators::framebuffer_update())| {
+        let mut buf = Vec::new();
+        message.encode_buf(&mut buf).expect("message payload");
+
+        let expected_length = <FramebufferUpdate as PduWithContext>::find_frame_length(&pixel_format, &buf).expect("frame length");
+        assert_eq!(buf.len(), expected_length, "expected length");
+
+        let round_tripped_message = FramebufferUpdate::decode_cursor_with_context(&pixel_format, &mut ReadCursor::new(&buf)).expect("message");
+
+        assert_eq!(message, round_tripped_message, "round tripped message");
+    })
 }
 
 #[test]

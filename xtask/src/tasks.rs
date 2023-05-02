@@ -6,7 +6,12 @@ use crate::section::Section;
 const CARGO: &str = env!("CARGO");
 const DUVET_VERSION: &str = "0.2.0";
 const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
-const FUZZ_TARGETS: &[&str] = &["message_decoding", "round_trip", "client_connector"];
+const FUZZ_TARGETS: &[&str] = &[
+    "message_decoding",
+    "round_trip",
+    "client_connector",
+    "server_pdus_round_trip",
+];
 
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");

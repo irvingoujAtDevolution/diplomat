@@ -193,7 +193,7 @@ impl<'a> PduEncode for DhChallenge<'a> {
         if self.prime_modulus.len() != self.public_value.len() {
             return Err(Error::InvalidMessage {
                 name: Self::HINT.as_str(),
-                field: "public value",
+                field: "public-value",
                 reason: "public value length should be equal to the prime modulus length",
             });
         }

@@ -1,6 +1,6 @@
 #![no_main]
 
-use ironvnc_pdu::client::{SetPixelFormat, FramebufferUpdateRequest, SetEncodings};
+use ironvnc_pdu::client::{FramebufferUpdateRequest, SetEncodings, SetPixelFormat};
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,

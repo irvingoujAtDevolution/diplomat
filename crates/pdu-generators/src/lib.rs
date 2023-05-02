@@ -1,7 +1,8 @@
+mod encoding;
 mod security;
 
+pub use encoding::{encoding, encoding_data, encoding_type, rectangle};
 use ironvnc_pdu::client::{FramebufferUpdateRequest, MandatoryClientMessage, SetEncodings, SetPixelFormat};
-use ironvnc_pdu::encoding::EncodingType;
 use ironvnc_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
     SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38, SecurityType,
@@ -9,6 +10,7 @@ use ironvnc_pdu::handshake::{
 use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
+use ironvnc_pdu::server::{FramebufferUpdate, MandatoryServerMessage};
 use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{Pdu as _, PduEncode, PduHint};
 use proptest::collection::vec;
@@ -173,10 +175,6 @@ pub fn set_pixel_format() -> impl Strategy<Value = SetPixelFormat> {
     pixel_format().prop_map(|pixel_format| SetPixelFormat { pixel_format })
 }
 
-pub fn encoding_type() -> impl Strategy<Value = EncodingType> {
-    prop_oneof![Just(EncodingType::Raw), Just(EncodingType::Zlib),].no_shrink()
-}
-
 prop_compose! {
     pub fn set_encodings()
         (number_of_encodings in prop::num::u16::ANY.no_shrink())
@@ -206,4 +204,31 @@ pub fn frame_buffer_update_request() -> impl Strategy<Value = FramebufferUpdateR
                 height,
             },
         )
+}
+
+pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static>> {
+    prop_oneof![framebuffer_update()
+        .prop_map(|(_pixel_format, message)| { MandatoryServerMessage::FramebufferUpdate(message) })]
+}
+
+prop_compose! {
+    pub fn framebuffer_update()
+    (
+        // big amount of rectangles will cause high memory usage and time consuming values generation
+        number_of_rectangles in 1..64_usize,
+        pixel_format in pixel_format(),
+    )
+    (
+        rectangles in vec(rectangle(pixel_format.clone()), number_of_rectangles),
+        pixel_format in Just(pixel_format),
+    ) -> (PixelFormat, FramebufferUpdate<'static>) {
+        // to decode the FramebufferUpdate message we need PixelFormat.
+        // pixel_format is using for decoding testing
+        (
+            pixel_format,
+            FramebufferUpdate {
+                rectangles,
+            }
+        )
+    }
 }

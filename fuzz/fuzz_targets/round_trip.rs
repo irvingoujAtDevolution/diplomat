@@ -1,6 +1,6 @@
 #![no_main]
 
-use ironvnc_pdu::client::{SetPixelFormat, FramebufferUpdateRequest, SetEncodings};
+use ironvnc_pdu::client::{FramebufferUpdateRequest, SetEncodings, SetPixelFormat};
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::*;
 use ironvnc_pdu::initialisation::*;

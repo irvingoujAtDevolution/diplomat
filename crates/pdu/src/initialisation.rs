@@ -56,7 +56,7 @@ impl Pdu for ClientInit {
 
 impl PduEncode for ClientInit {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        dst.write_u8(self.shared_flag as u8);
+        dst.write_u8(self.shared_flag.into());
 
         Ok(())
     }

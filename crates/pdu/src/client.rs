@@ -18,94 +18,9 @@ use crate::cursor::{ReadCursor, WriteCursor};
 use crate::encoding::EncodingType;
 use crate::padding::Padding;
 use crate::pixel_format::PixelFormat;
-use crate::{Error, Pdu, PduDecode, PduEncode, PduHint};
+use crate::{Error, Pdu, PduDecode, PduEncode, PduHint, TypedPdu, TypedPduDecode, TypedPduEncode};
 
-pub trait ClientPdu {
-    const HINT: &'static dyn PduHint;
-
-    const MESSAGE_TYPE: u8;
-
-    const BODY_FIXED_PART_SIZE: usize;
-
-    fn find_body_length(bytes: &[u8]) -> Result<usize, Error>;
-}
-
-impl<T> Pdu for T
-where
-    T: ClientPdu,
-{
-    const HINT: &'static dyn PduHint = <Self as ClientPdu>::HINT;
-
-    const FIXED_PART_SIZE: usize = 1 /* message-type */ + <Self as ClientPdu>::BODY_FIXED_PART_SIZE;
-
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
-        let body_length = Self::find_body_length(&bytes[1..])?;
-        Ok(1 + body_length)
-    }
-}
-
-pub trait ClientPduEncode {
-    fn encode_body(&self, dst: &mut [u8]) -> Result<(), Error> {
-        let mut cursor = WriteCursor::new(dst);
-        self.encode_body_cursor(&mut cursor)
-    }
-
-    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error>;
-
-    fn hint(&self) -> &'static dyn PduHint;
-
-    fn body_length(&self) -> usize;
-}
-
-assert_obj_safe!(ClientPduEncode);
-
-impl<T> PduEncode for T
-where
-    T: ClientPduEncode + ClientPdu,
-{
-    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        dst.write_u8(T::MESSAGE_TYPE);
-        self.encode_body_cursor(dst)
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        <Self as ClientPduEncode>::hint(self)
-    }
-
-    fn frame_length(&self) -> usize {
-        1 + self.body_length()
-    }
-}
-
-pub trait ClientPduDecode<'de>: Sized {
-    fn decode_body(src: &'de [u8]) -> Result<Self, Error> {
-        let mut cursor = ReadCursor::new(src);
-        Self::decode_body_cursor(&mut cursor)
-    }
-
-    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>;
-}
-
-impl<'de, T> PduDecode<'de> for T
-where
-    T: ClientPduDecode<'de> + ClientPdu,
-{
-    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
-        ensure_fixed_part_size!(in: src);
-
-        let message_type = src.read_u8();
-
-        if message_type != T::MESSAGE_TYPE {
-            return Err(Error::UnexpectedMessageType {
-                name: Self::HINT.as_str(),
-                got: message_type,
-            });
-        }
-
-        Self::decode_body_cursor(src)
-    }
-}
+pub trait ClientPdu {}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ClientPduHint {
@@ -165,6 +80,8 @@ pub enum MandatoryClientMessage {
     ClientCutText(()), // TODO: ClientCutText
 }
 
+impl ClientPdu for MandatoryClientMessage {}
+
 impl_pdu_pod!(MandatoryClientMessage);
 
 impl Pdu for MandatoryClientMessage {
@@ -204,9 +121,9 @@ impl PduEncode for MandatoryClientMessage {
 
     fn hint(&self) -> &'static dyn PduHint {
         match self {
-            Self::SetPixelFormat(_) => <SetPixelFormat as ClientPdu>::HINT,
-            Self::SetEncodings(_) => <SetEncodings as ClientPdu>::HINT,
-            Self::FramebufferUpdateRequest(_) => <FramebufferUpdateRequest as ClientPdu>::HINT,
+            Self::SetPixelFormat(_) => <SetPixelFormat as TypedPdu>::HINT,
+            Self::SetEncodings(_) => <SetEncodings as TypedPdu>::HINT,
+            Self::FramebufferUpdateRequest(_) => <FramebufferUpdateRequest as TypedPdu>::HINT,
             Self::KeyEvent(_) => todo!(),
             Self::PointerEvent(_) => todo!(),
             Self::ClientCutText(_) => todo!(),
@@ -272,9 +189,11 @@ pub struct SetPixelFormat {
     pub pixel_format: PixelFormat,
 }
 
+impl ClientPdu for SetPixelFormat {}
+
 impl_pdu_pod!(SetPixelFormat);
 
-impl ClientPdu for SetPixelFormat {
+impl TypedPdu for SetPixelFormat {
     const HINT: &'static dyn PduHint = &ClientPduHint::SetPixelFormat;
 
     const BODY_FIXED_PART_SIZE: usize = 3 /* padding */ + PixelFormat::SIZE /* pixel-format */;
@@ -286,7 +205,7 @@ impl ClientPdu for SetPixelFormat {
     }
 }
 
-impl ClientPduEncode for SetPixelFormat {
+impl TypedPduEncode for SetPixelFormat {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         Padding::<3>::write(dst);
 
@@ -296,7 +215,7 @@ impl ClientPduEncode for SetPixelFormat {
     }
 
     fn hint(&self) -> &'static dyn PduHint {
-        <Self as ClientPdu>::HINT
+        <Self as TypedPdu>::HINT
     }
 
     fn body_length(&self) -> usize {
@@ -304,7 +223,7 @@ impl ClientPduEncode for SetPixelFormat {
     }
 }
 
-impl<'de> ClientPduDecode<'de> for SetPixelFormat {
+impl<'de> TypedPduDecode<'de> for SetPixelFormat {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
@@ -334,9 +253,11 @@ pub struct SetEncodings {
     pub encodings: Vec<EncodingType>,
 }
 
+impl ClientPdu for SetEncodings {}
+
 impl_pdu_pod!(SetEncodings);
 
-impl ClientPdu for SetEncodings {
+impl TypedPdu for SetEncodings {
     const HINT: &'static dyn PduHint = &ClientPduHint::SetEncodings;
 
     const MESSAGE_TYPE: u8 = 2;
@@ -353,7 +274,7 @@ impl ClientPdu for SetEncodings {
     }
 }
 
-impl ClientPduEncode for SetEncodings {
+impl TypedPduEncode for SetEncodings {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
@@ -367,7 +288,7 @@ impl ClientPduEncode for SetEncodings {
     }
 
     fn hint(&self) -> &'static dyn PduHint {
-        <Self as ClientPdu>::HINT
+        <Self as TypedPdu>::HINT
     }
 
     fn body_length(&self) -> usize {
@@ -375,7 +296,7 @@ impl ClientPduEncode for SetEncodings {
     }
 }
 
-impl<'de> ClientPduDecode<'de> for SetEncodings {
+impl<'de> TypedPduDecode<'de> for SetEncodings {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -421,9 +342,11 @@ pub struct FramebufferUpdateRequest {
     pub height: u16,
 }
 
+impl ClientPdu for FramebufferUpdateRequest {}
+
 impl_pdu_pod!(FramebufferUpdateRequest);
 
-impl ClientPdu for FramebufferUpdateRequest {
+impl TypedPdu for FramebufferUpdateRequest {
     const HINT: &'static dyn PduHint = &ClientPduHint::FramebufferUpdateRequest;
 
     const MESSAGE_TYPE: u8 = 3;
@@ -435,7 +358,7 @@ impl ClientPdu for FramebufferUpdateRequest {
     }
 }
 
-impl ClientPduEncode for FramebufferUpdateRequest {
+impl TypedPduEncode for FramebufferUpdateRequest {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(self.incremental as u8);
         dst.write_u16(self.x_position);
@@ -447,7 +370,7 @@ impl ClientPduEncode for FramebufferUpdateRequest {
     }
 
     fn hint(&self) -> &'static dyn PduHint {
-        <Self as ClientPdu>::HINT
+        <Self as TypedPdu>::HINT
     }
 
     fn body_length(&self) -> usize {
@@ -455,7 +378,7 @@ impl ClientPduEncode for FramebufferUpdateRequest {
     }
 }
 
-impl<'de> ClientPduDecode<'de> for FramebufferUpdateRequest {
+impl<'de> TypedPduDecode<'de> for FramebufferUpdateRequest {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 

@@ -48,6 +48,99 @@ pub trait Pdu {
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error>;
 }
 
+pub trait PduWithContext: Pdu {
+    type Context<'a>;
+
+    fn find_frame_length(context: Self::Context<'_>, bytes: &[u8]) -> Result<usize, Error>;
+}
+
+pub trait TypedPdu {
+    const HINT: &'static dyn PduHint;
+
+    const MESSAGE_TYPE: u8;
+
+    const BODY_FIXED_PART_SIZE: usize;
+
+    fn find_body_length(bytes: &[u8]) -> Result<usize, Error>;
+}
+
+impl<T> Pdu for T
+where
+    T: TypedPdu,
+{
+    const HINT: &'static dyn PduHint = <Self as TypedPdu>::HINT;
+
+    const FIXED_PART_SIZE: usize = 1 /* message-type */ + <Self as TypedPdu>::BODY_FIXED_PART_SIZE;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_fixed_part_size!(in: bytes);
+        let body_length = Self::find_body_length(&bytes[1..])?;
+        Ok(1 + body_length)
+    }
+}
+
+pub trait TypedPduEncode {
+    fn encode_body(&self, dst: &mut [u8]) -> Result<(), Error> {
+        let mut cursor = WriteCursor::new(dst);
+        self.encode_body_cursor(&mut cursor)
+    }
+
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error>;
+
+    fn hint(&self) -> &'static dyn PduHint;
+
+    fn body_length(&self) -> usize;
+}
+
+impl<T> PduEncode for T
+where
+    T: TypedPduEncode + TypedPdu,
+{
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u8(T::MESSAGE_TYPE);
+        self.encode_body_cursor(dst)
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        <Self as TypedPduEncode>::hint(self)
+    }
+
+    fn frame_length(&self) -> usize {
+        1 + self.body_length()
+    }
+}
+
+assert_obj_safe!(TypedPduEncode);
+
+pub trait TypedPduDecode<'de>: Sized {
+    fn decode_body(src: &'de [u8]) -> Result<Self, Error> {
+        let mut cursor = ReadCursor::new(src);
+        Self::decode_body_cursor(&mut cursor)
+    }
+
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>;
+}
+
+impl<'de, T> PduDecode<'de> for T
+where
+    T: TypedPduDecode<'de> + TypedPdu,
+{
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        ensure_fixed_part_size!(in: src);
+
+        let message_type = src.read_u8();
+
+        if message_type != T::MESSAGE_TYPE {
+            return Err(Error::UnexpectedMessageType {
+                name: Self::HINT.as_str(),
+                got: message_type,
+            });
+        }
+
+        Self::decode_body_cursor(src)
+    }
+}
+
 /// PDU that can be encoded into its binary form.
 ///
 /// This trait is object-safe and may be used in a dynamic context.
@@ -90,6 +183,16 @@ pub trait PduDecode<'de>: Sized {
     }
 
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>;
+}
+
+/// PDU that can be decoded from a binary input and provided context.
+pub trait PduDecodeWithContext<'de>: Sized + PduWithContext {
+    fn decode_with_context<'c>(context: Self::Context<'c>, src: &'de [u8]) -> Result<Self, Error> {
+        let mut cursor = ReadCursor::new(src);
+        Self::decode_cursor_with_context(context, &mut cursor)
+    }
+
+    fn decode_cursor_with_context<'c>(context: Self::Context<'c>, src: &mut ReadCursor<'de>) -> Result<Self, Error>;
 }
 
 /// Trait used to produce an owned version of a given PDU.

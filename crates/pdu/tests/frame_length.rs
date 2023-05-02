@@ -120,6 +120,7 @@ frame_length_tests! {
     client_init;
     server_init;
     mandatory_client_message;
+    mandatory_server_message;
     vnc_authentication_challenge;
     vnc_authentication_response;
     dh_challenge;
