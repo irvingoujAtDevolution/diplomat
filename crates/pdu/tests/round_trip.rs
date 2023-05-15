@@ -9,7 +9,7 @@ use ironvnc_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
     VncAuthenticationResponse,
 };
-use ironvnc_pdu::server::FramebufferUpdate;
+use ironvnc_pdu::server::{FramebufferUpdate, ServerPduHint, SetColorMapEntries};
 use ironvnc_pdu::{Pdu, PduDecode, PduDecodeOwned, PduDecodeWithContext, PduEncode, PduWithContext};
 use proptest::prelude::*;
 
@@ -84,6 +84,7 @@ encode_decode_round_trip_tests! {
     vnc_authentication_challenge;
     vnc_authentication_response;
     dh_challenge;
+    set_color_map_entries;
 }
 
 fn assert_decode_encode_round_trip_property<'a, T>(original_payload: &'a [u8])
@@ -115,6 +116,11 @@ fn any_payload() {
             match hint {
                 InitPduHint::ClientInit => assert_decode_encode_round_trip_property::<ClientInit>(&payload),
                 InitPduHint::ServerInit => assert_decode_encode_round_trip_property::<ServerInit>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ServerPduHint>(hint).copied() {
+            match hint {
+                ServerPduHint::SetColorMapEntries => assert_decode_encode_round_trip_property::<SetColorMapEntries>(&payload),
+                _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
             assert_decode_encode_round_trip_property::<MandatoryClientMessage>(&payload);

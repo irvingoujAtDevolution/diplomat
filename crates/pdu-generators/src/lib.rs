@@ -10,7 +10,7 @@ use ironvnc_pdu::handshake::{
 use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
-use ironvnc_pdu::server::{FramebufferUpdate, MandatoryServerMessage};
+use ironvnc_pdu::server::{Color, FramebufferUpdate, MandatoryServerMessage, SetColorMapEntries};
 use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{Pdu as _, PduEncode, PduHint};
 use proptest::collection::vec;
@@ -50,6 +50,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
         payload(vnc_authentication_challenge()).prop_map(|(_, payload)| (VncAuthenticationChallenge::HINT, payload)),
         payload(vnc_authentication_response()).prop_map(|(_, payload)| (VncAuthenticationResponse::HINT, payload)),
         payload(dh_challenge()).prop_map(|(_, payload)| (DhChallenge::HINT, payload)),
+        payload(set_color_map_entries()).prop_map(|(_, payload)| (SetColorMapEntries::HINT, payload))
     ]
     .no_shrink()
 }
@@ -207,8 +208,10 @@ pub fn frame_buffer_update_request() -> impl Strategy<Value = FramebufferUpdateR
 }
 
 pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static>> {
-    prop_oneof![framebuffer_update()
-        .prop_map(|(_pixel_format, message)| { MandatoryServerMessage::FramebufferUpdate(message) })]
+    prop_oneof![
+        framebuffer_update().prop_map(|(_pixel_format, message)| MandatoryServerMessage::FramebufferUpdate(message)),
+        set_color_map_entries().prop_map(MandatoryServerMessage::SetColorMapEntries)
+    ]
 }
 
 prop_compose! {
@@ -230,5 +233,28 @@ prop_compose! {
                 rectangles,
             }
         )
+    }
+}
+
+pub fn color() -> impl Strategy<Value = Color> {
+    (
+        prop::num::u16::ANY.no_shrink(),
+        prop::num::u16::ANY.no_shrink(),
+        prop::num::u16::ANY.no_shrink(),
+    )
+        .prop_map(|(red, green, blue)| Color { red, green, blue })
+}
+
+prop_compose! {
+    pub fn set_color_map_entries()
+        (len in 1..u16::MAX)
+        (
+            first_color in prop::num::u16::ANY,
+            colors in vec(color(), usize::from(len)),
+        ) -> SetColorMapEntries {
+        SetColorMapEntries {
+            first_color,
+            colors,
+        }
     }
 }

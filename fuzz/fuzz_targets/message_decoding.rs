@@ -7,6 +7,7 @@ use ironvnc_pdu::handshake::{
 };
 use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
+use ironvnc_pdu::server::SetColorMapEntries;
 use ironvnc_pdu::{Pdu, PduDecode};
 use libfuzzer_sys::fuzz_target;
 
@@ -54,4 +55,5 @@ fuzz_target!(|data: &[u8]| {
     decode::<SetPixelFormat>(data);
     decode::<SetEncodings>(data);
     decode::<FramebufferUpdateRequest>(data);
+    decode::<SetColorMapEntries>(data);
 });

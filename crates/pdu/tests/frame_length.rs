@@ -9,6 +9,7 @@ use ironvnc_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
     VncAuthenticationResponse,
 };
+use ironvnc_pdu::server::{ServerPduHint, SetColorMapEntries};
 use ironvnc_pdu::{Pdu, PduDecode, PduEncode};
 use ironvnc_pdu_generators::any_payload;
 use proptest::prelude::*;
@@ -66,6 +67,11 @@ fn consume_as_much_as_advertised() {
             match hint {
                 InitPduHint::ClientInit => assert_consumed_equal_frame_length_property::<ClientInit>(&payload),
                 InitPduHint::ServerInit => assert_consumed_equal_frame_length_property::<ServerInit>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ServerPduHint>(hint).copied() {
+            match hint {
+                ServerPduHint::SetColorMapEntries => assert_consumed_equal_frame_length_property::<SetColorMapEntries>(&payload),
+                _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
             assert_consumed_equal_frame_length_property::<MandatoryClientMessage>(&payload);

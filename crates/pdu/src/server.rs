@@ -11,13 +11,15 @@
 
 use alloc::fmt;
 use alloc::vec::Vec;
+use core::mem::size_of;
 
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::encoding::Rectangle;
 use crate::padding::Padding;
 use crate::pixel_format::PixelFormat;
 use crate::{
-    Error, IntoOwnedPdu, Pdu, PduDecodeWithContext, PduEncode, PduHint, PduWithContext, TypedPdu, TypedPduEncode,
+    Error, IntoOwnedPdu, Pdu, PduDecode, PduDecodeWithContext, PduEncode, PduHint, PduWithContext, TypedPdu,
+    TypedPduDecode, TypedPduEncode,
 };
 
 pub trait ServerPdu {}
@@ -79,7 +81,7 @@ impl PduHint for MandatoryServerMessageHint {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MandatoryServerMessage<'a> {
     FramebufferUpdate(FramebufferUpdate<'a>),
-    SetColorMapEntries(()),
+    SetColorMapEntries(SetColorMapEntries),
     Bell(()),
     ServerCutText(()),
 }
@@ -88,10 +90,13 @@ pub enum MandatoryServerMessage<'a> {
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for MandatoryServerMessage<'a> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        match u.choose_index(1)? {
+        match u.choose_index(2)? {
             0 => Ok(MandatoryServerMessage::FramebufferUpdate(FramebufferUpdate::arbitrary(
                 u,
             )?)),
+            1 => Ok(MandatoryServerMessage::SetColorMapEntries(
+                SetColorMapEntries::arbitrary(u)?,
+            )),
             _ => unreachable!(),
         }
     }
@@ -103,9 +108,12 @@ impl<'a> MandatoryServerMessage<'a> {
         context: <MandatoryServerMessage as PduWithContext>::Context<'_>,
         u: &mut arbitrary::Unstructured<'a>,
     ) -> arbitrary::Result<Self> {
-        match u.choose_index(1)? {
+        match u.choose_index(2)? {
             0 => Ok(MandatoryServerMessage::FramebufferUpdate(
                 FramebufferUpdate::arbitrary_with_context(&context.pixel_format, u)?,
+            )),
+            1 => Ok(MandatoryServerMessage::SetColorMapEntries(
+                <SetColorMapEntries as arbitrary::Arbitrary>::arbitrary(u)?,
             )),
             _ => unreachable!(),
         }
@@ -124,7 +132,7 @@ impl IntoOwnedPdu for MandatoryServerMessage<'_> {
             MandatoryServerMessage::FramebufferUpdate(message) => {
                 MandatoryServerMessage::FramebufferUpdate(message.into_owned_pdu())
             }
-            MandatoryServerMessage::SetColorMapEntries(_) => todo!(),
+            MandatoryServerMessage::SetColorMapEntries(message) => MandatoryServerMessage::SetColorMapEntries(message),
             MandatoryServerMessage::Bell(_) => todo!(),
             MandatoryServerMessage::ServerCutText(_) => todo!(),
         }
@@ -157,7 +165,7 @@ impl<'a> PduWithContext for MandatoryServerMessage<'a> {
 
         match bytes[0] {
             0 => <FramebufferUpdate as PduWithContext>::find_frame_length(&context.pixel_format, bytes),
-            1 => todo!(),
+            1 => SetColorMapEntries::find_frame_length(bytes),
             2 => todo!(),
             3 => todo!(),
             unexpected => Err(Error::UnexpectedMessageType {
@@ -172,7 +180,7 @@ impl<'a> PduEncode for MandatoryServerMessage<'a> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             MandatoryServerMessage::FramebufferUpdate(message) => message.encode_cursor(dst),
-            MandatoryServerMessage::SetColorMapEntries(_) => todo!(),
+            MandatoryServerMessage::SetColorMapEntries(message) => message.encode_cursor(dst),
             MandatoryServerMessage::Bell(_) => todo!(),
             MandatoryServerMessage::ServerCutText(_) => todo!(),
         }
@@ -181,7 +189,7 @@ impl<'a> PduEncode for MandatoryServerMessage<'a> {
     fn hint(&self) -> &'static dyn PduHint {
         match self {
             MandatoryServerMessage::FramebufferUpdate(_) => <FramebufferUpdate as TypedPdu>::HINT,
-            MandatoryServerMessage::SetColorMapEntries(_) => todo!(),
+            MandatoryServerMessage::SetColorMapEntries(_) => <SetColorMapEntries as TypedPdu>::HINT,
             MandatoryServerMessage::Bell(_) => todo!(),
             MandatoryServerMessage::ServerCutText(_) => todo!(),
         }
@@ -190,7 +198,7 @@ impl<'a> PduEncode for MandatoryServerMessage<'a> {
     fn frame_length(&self) -> usize {
         match self {
             MandatoryServerMessage::FramebufferUpdate(message) => message.frame_length(),
-            MandatoryServerMessage::SetColorMapEntries(_) => todo!(),
+            MandatoryServerMessage::SetColorMapEntries(message) => message.frame_length(),
             MandatoryServerMessage::Bell(_) => todo!(),
             MandatoryServerMessage::ServerCutText(_) => todo!(),
         }
@@ -204,7 +212,7 @@ impl<'de> PduDecodeWithContext<'de> for MandatoryServerMessage<'de> {
         match src.peek_u8() {
             0 => FramebufferUpdate::decode_cursor_with_context(&context.pixel_format, src)
                 .map(MandatoryServerMessage::FramebufferUpdate),
-            1 => todo!(),
+            1 => SetColorMapEntries::decode_cursor(src).map(MandatoryServerMessage::SetColorMapEntries),
             2 => todo!(),
             3 => todo!(),
             unexpected => {
@@ -350,5 +358,110 @@ impl<'de> ServerPduDecodeWithContext<'de> for FramebufferUpdate<'de> {
         }
 
         Ok(Self { rectangles })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct Color {
+    pub red: u16,
+    pub green: u16,
+    pub blue: u16,
+}
+
+impl Color {
+    pub const SIZE: usize = size_of::<Self>();
+
+    pub fn write(&self, dst: &mut WriteCursor<'_>) {
+        dst.write_u16(self.red);
+        dst.write_u16(self.green);
+        dst.write_u16(self.blue);
+    }
+
+    pub fn read(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
+        ensure_size!(name: "Color", in: src, size: Self::SIZE);
+
+        Ok(Self {
+            red: src.read_u16(),
+            green: src.read_u16(),
+            blue: src.read_u16(),
+        })
+    }
+}
+
+/// When the pixel format uses a "colour map", this message tells the client that
+/// the specified pixel values should be mapped to the given RGB intensities.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#setcolourmapentries)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct SetColorMapEntries {
+    pub first_color: u16,
+    pub colors: Vec<Color>,
+}
+
+impl ServerPdu for SetColorMapEntries {}
+
+impl_pdu_pod!(SetColorMapEntries);
+
+impl TypedPdu for SetColorMapEntries {
+    const HINT: &'static dyn PduHint = &ServerPduHint::SetColorMapEntries;
+
+    const MESSAGE_TYPE: u8 = 1;
+
+    const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* first color */ + 2 /* number of colors */;
+
+    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
+        ensure_body_fixed_part_size!(in: bytes);
+
+        // 3..5 - skip padding and first color
+        let number_of_colors = usize::from(u16::from_be_bytes(bytes[3..5].try_into().unwrap()));
+
+        Ok(Self::BODY_FIXED_PART_SIZE + number_of_colors * Color::SIZE)
+    }
+}
+
+impl TypedPduEncode for SetColorMapEntries {
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.body_length());
+
+        Padding::<1>::write(dst);
+
+        dst.write_u16(self.first_color);
+        dst.write_u16(cast_length!(self.colors.len(), "number-of-colors")?);
+        self.colors.iter().for_each(|c| c.write(dst));
+
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        <Self as TypedPdu>::HINT
+    }
+
+    fn body_length(&self) -> usize {
+        Self::BODY_FIXED_PART_SIZE + self.colors.len() * Color::SIZE
+    }
+}
+
+impl<'de> TypedPduDecode<'de> for SetColorMapEntries {
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        ensure_body_fixed_part_size!(in: src);
+
+        Padding::<1>::read(src);
+
+        Ok(Self {
+            first_color: src.read_u16(),
+            colors: {
+                let number_of_color = usize::from(src.read_u16());
+
+                ensure_size!(in: src, size: number_of_color * Color::SIZE);
+
+                let mut colors = Vec::with_capacity(number_of_color);
+                for _ in 0..number_of_color {
+                    colors.push(Color::read(src)?);
+                }
+                colors
+            },
+        })
     }
 }
