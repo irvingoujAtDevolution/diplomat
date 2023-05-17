@@ -1,10 +1,12 @@
 mod raw;
+mod zlib;
 
 use alloc::boxed::Box;
 
 use ironvnc_pdu::encoding::EncodingType;
 use ironvnc_pdu::pixel_format::PixelFormat;
 pub use raw::RawDecoder;
+pub use zlib::ZlibDecoder;
 
 use crate::framebuffer::{Framebuffer, Rectangle};
 use crate::Error;

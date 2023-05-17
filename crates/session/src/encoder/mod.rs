@@ -1,8 +1,10 @@
 mod raw;
+mod zlib;
 
 use alloc::vec::Vec;
 
 pub use raw::RawEncoder;
+pub use zlib::ZlibEncoder;
 
 use crate::Error;
 
