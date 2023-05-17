@@ -753,6 +753,7 @@ dependencies = [
 name = "ironvnc-session-generators"
 version = "0.0.0"
 dependencies = [
+ "ironvnc-pdu",
  "ironvnc-pdu-generators",
  "ironvnc-session",
  "proptest",

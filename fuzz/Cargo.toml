@@ -42,3 +42,15 @@ name = "server_pdus_round_trip"
 path = "fuzz_targets/server_pdus_round_trip.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "encodings"
+path = "fuzz_targets/encodings.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "framebuffer"
+path = "fuzz_targets/framebuffer.rs"
+test = false
+doc = false

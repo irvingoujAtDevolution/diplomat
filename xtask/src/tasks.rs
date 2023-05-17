@@ -11,6 +11,8 @@ const FUZZ_TARGETS: &[&str] = &[
     "round_trip",
     "client_connector",
     "server_pdus_round_trip",
+    "encodings",
+    "framebuffer",
 ];
 
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {

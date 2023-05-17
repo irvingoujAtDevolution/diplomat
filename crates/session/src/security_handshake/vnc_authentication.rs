@@ -6,12 +6,15 @@ use core::mem::take;
 use des::cipher::block_padding::NoPadding;
 use des::cipher::{BlockEncryptMut, KeyInit};
 use des::Des;
-use ecb::Encryptor;
+use ecb::Encryptor as EcbEncryptor;
 use ironvnc_pdu::handshake::SecurityType;
 use ironvnc_pdu::security::{VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_pdu::{PduDecode, PduEncode};
 
-use crate::client::{GenericAuthIdentity, SecurityHandshake};
+use super::SecurityHandshake;
+use crate::client::GenericAuthIdentity;
+use crate::decryptor::{Decryptor, NoneDecryptor};
+use crate::encryptor::{Encryptor, NoneEncryptor};
 use crate::{Error, NextFrameInfo, Secret, Sequence, State};
 
 #[derive(Clone, Debug, Default)]
@@ -93,7 +96,7 @@ impl Sequence for VncAuthenticationHandshake {
                 let challenge = VncAuthenticationChallenge::decode(input)?;
                 let frame_len = challenge.frame_length();
 
-                type DesEcbEnc = Encryptor<Des>;
+                type DesEcbEnc = EcbEncryptor<Des>;
 
                 let mut key = take(&mut self.auth_identity.password);
                 //= https://www.rfc-editor.org/rfc/rfc6143#section-7.2.2
@@ -145,6 +148,14 @@ impl SecurityHandshake for VncAuthenticationHandshake {
 
     fn security_type(&self) -> SecurityType {
         SecurityType::VNC_AUTHENTICATION
+    }
+
+    fn encryptor(&self) -> Result<Box<dyn Encryptor>, Error> {
+        Ok(Box::<NoneEncryptor>::default())
+    }
+
+    fn decryptor(&self) -> Result<Box<dyn Decryptor>, Error> {
+        Ok(Box::<NoneDecryptor>::default())
     }
 }
 

@@ -75,8 +75,10 @@ impl AsyncWrite for MockStream {
 
 mod security_selectors {
     use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
-    use ironvnc_session::client::{GenericAuthIdentity, SecurityHandshake, SecuritySelector};
-    use ironvnc_session::security_handshake::{DhSecurityHandshake, NoSecurityHandshake, VncAuthenticationHandshake};
+    use ironvnc_session::client::{GenericAuthIdentity, SecuritySelector};
+    use ironvnc_session::security_handshake::{
+        DhSecurityHandshake, NoSecurityHandshake, SecurityHandshake, VncAuthenticationHandshake,
+    };
 
     macro_rules! create_security_selector {
         ($name:ident, $security:ty, $security_type:expr) => {

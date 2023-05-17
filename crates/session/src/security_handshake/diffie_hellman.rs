@@ -7,16 +7,19 @@ use core::fmt::Debug;
 use aes::cipher::block_padding::NoPadding;
 use aes::cipher::{BlockEncryptMut, KeyInit};
 use aes::Aes128;
-use ecb::Encryptor;
+use ecb::Encryptor as EcbEncryptor;
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::SecurityType;
 use ironvnc_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
 use ironvnc_pdu::{PduDecode, PduEncode};
 use num_bigint_dig::BigUint;
 
-use crate::client::{GenericAuthIdentity, SecurityHandshake};
+use super::SecurityHandshake;
+use crate::client::GenericAuthIdentity;
+use crate::decryptor::{Decryptor, NoneDecryptor};
+use crate::encryptor::{Encryptor, NoneEncryptor};
 use crate::rand::{write_random_bytes, VncRand};
-use crate::{Error, NextFrameInfo, Sequence, State};
+use crate::{Error, NextFrameInfo, Secret, Sequence, State};
 
 // https://cafbit.com/post/apple_remote_desktop_quirks/
 // Credentials are packed into { username[64], password[64] } structure during authorization
@@ -24,6 +27,8 @@ use crate::{Error, NextFrameInfo, Sequence, State};
 // So, the username or password can have a maximum of 63 bytes in length
 pub const MAX_USERNAME_LEN: usize = 63;
 pub const MAX_PASSWORD_LEN: usize = 63;
+
+pub const AES128_KEY_LEN: usize = 128 / 8;
 
 pub struct DhAuthIdentity {
     pub username: Vec<u8>,
@@ -143,6 +148,7 @@ impl State for DhAuthenticationState {
 
 #[derive(Clone, Debug)]
 pub struct DhSecurityHandshake {
+    session_key: Option<Secret<[u8; AES128_KEY_LEN]>>,
     auth_identity: DhAuthIdentity,
     state: DhAuthenticationState,
 }
@@ -150,6 +156,7 @@ pub struct DhSecurityHandshake {
 impl DhSecurityHandshake {
     pub fn new(auth_identity: DhAuthIdentity) -> Self {
         Self {
+            session_key: None,
             auth_identity,
             state: DhAuthenticationState::WaitForChallenge,
         }
@@ -211,10 +218,14 @@ impl Sequence for DhSecurityHandshake {
 
         let aes_key = md5::compute(dh_shared_secret).to_vec();
 
-        type Aes128EcbEnc = Encryptor<Aes128>;
+        type Aes128EcbEnc = EcbEncryptor<Aes128>;
         let _ = Aes128EcbEnc::new(aes_key.as_slice().into())
             .encrypt_padded_mut::<NoPadding>(&mut credentials, len)
             .map_err(|_| Error::new("AES128 padding error").with_state(&self.state))?;
+
+        self.session_key = Some(Secret::new(
+            aes_key.try_into().expect("MD5 checksum should be 16 bytes"),
+        ));
 
         let response = DhResponse {
             encrypted_credentials: credentials.as_slice().into(),
@@ -248,5 +259,13 @@ impl SecurityHandshake for DhSecurityHandshake {
 
     fn boxed_clone(&self) -> Box<dyn SecurityHandshake> {
         Box::new(self.clone())
+    }
+
+    fn encryptor(&self) -> Result<Box<dyn Encryptor>, Error> {
+        Ok(Box::<NoneEncryptor>::default())
+    }
+
+    fn decryptor(&self) -> Result<Box<dyn Decryptor>, Error> {
+        Ok(Box::<NoneDecryptor>::default())
     }
 }

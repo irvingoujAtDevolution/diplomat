@@ -15,7 +15,7 @@ use tap::prelude::*;
 use crate::rand::VncRand;
 use crate::security_handshake::{
     AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, NoSecurityHandshake,
-    VncAuthenticationHandshake,
+    SecurityHandshake, VncAuthenticationHandshake,
 };
 use crate::{Error, NextFrameInfo, Secret, Sequence, SessionResultExt as _, State};
 
@@ -507,28 +507,6 @@ impl Clone for Box<dyn SecuritySelector> {
 impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecuritySelector> {
     fn arbitrary(_: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         Ok(Box::new(DefaultSecuritySelector))
-    }
-}
-
-pub trait SecurityHandshake: Sequence + core::fmt::Debug {
-    fn security_type(&self) -> SecurityType;
-
-    fn boxed_clone(&self) -> Box<dyn SecurityHandshake>;
-}
-
-impl Clone for Box<dyn SecurityHandshake> {
-    fn clone(&self) -> Self {
-        self.boxed_clone()
-    }
-}
-
-#[cfg(feature = "arbitrary")]
-impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecurityHandshake> {
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        match u.choose_index(1)? {
-            0 => Ok(Box::new(NoSecurityHandshake)),
-            _ => unreachable!(),
-        }
     }
 }
 

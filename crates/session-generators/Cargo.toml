@@ -9,4 +9,5 @@ publish = false
 [dependencies]
 ironvnc-session.workspace = true
 ironvnc-pdu-generators.workspace = true
+ironvnc-pdu.workspace = true
 proptest.workspace = true

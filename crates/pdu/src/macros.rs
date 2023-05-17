@@ -8,11 +8,11 @@ macro_rules! ensure_size {
         let received = $buf.len();
         let expected = $expected;
         if !(received >= expected) {
-            return Err($crate::Error::NotEnoughBytes {
+            Err($crate::Error::NotEnoughBytes {
                 name: $name,
                 received,
                 expected,
-            });
+            })?;
         }
     }};
     (in: $buf:ident, size: $expected:expr) => {{

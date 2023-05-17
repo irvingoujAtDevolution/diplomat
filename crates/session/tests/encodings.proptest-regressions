@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc a6aa6f473edcd8965cdefebcb405cf2766ba73e7cfca6c5fc8d487a8cc34fe9a # shrinks to (pixel_format, rectangle) = (PixelFormat { bits_per_pixel: Bpp16, depth: 12, big_endian: true, true_color: true, red_max: 3, green_max: 15, blue_max: 63, red_shift: 10, green_shift: 6, blue_shift: 0 }, Rectangle { x_position: 0, y_position: 0, width: 2, height: 4, pixels: [Color { red: 0, green: 0, blue: 0 }, Color { red: 0, green: 0, blue: 0 }, Color { red: 0, green: 0, blue: 0 }, Color { red: 1, green: 4, blue: 44 }, Color { red: 1, green: 14, blue: 37 }, Color { red: 0, green: 13, blue: 36 }, Color { red: 0, green: 10, blue: 31 }, Color { red: 0, green: 13, blue: 48 }] })
+cc 9f334407c2073feb5239dea3e2de6e06b335a7a5f7de1c31ca3f7f6b70cae678 # shrinks to (pixel_format, rectangle) = (PixelFormat { bits_per_pixel: Bpp8, depth: 6, big_endian: false, true_color: true, red_max: 1, green_max: 1, blue_max: 15, red_shift: 5, green_shift: 4, blue_shift: 0 }, Rectangle { x_position: 0, y_position: 0, width: 1, height: 1, pixels: [Color { red: 0, green: 0, blue: 0 }] })

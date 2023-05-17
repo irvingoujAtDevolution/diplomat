@@ -1,0 +1,17 @@
+mod raw;
+
+use alloc::vec::Vec;
+
+pub use raw::RawEncoder;
+
+use crate::Error;
+
+/// Encoding encoder trait
+pub trait PixelsEncoder {
+    /// Different encodings encode different information in the result byte vector.
+    /// The `Data` associated type specifies what data it needs to encode.
+    type Data<'d>;
+
+    /// Takes the input data and encodes it in the result byte vector.
+    fn encode(&self, data: Self::Data<'_>) -> Result<Vec<u8>, Error>;
+}

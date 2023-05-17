@@ -8,6 +8,11 @@ extern crate tracing;
 mod macros;
 
 pub mod client;
+pub mod decoder;
+pub mod decryptor;
+pub mod encoder;
+pub mod encryptor;
+pub mod framebuffer;
 pub mod rand;
 mod secret;
 pub mod security_handshake;

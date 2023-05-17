@@ -1,9 +1,10 @@
+pub mod encoding;
 pub mod rand;
 
 use ironvnc_pdu_generators::{protocol_version, server_init, valid_security_type_v37};
-use ironvnc_session::client::{ClientConnector, ClientConnectorState, DefaultSecuritySelector, SecurityHandshake};
+use ironvnc_session::client::{ClientConnector, ClientConnectorState, DefaultSecuritySelector};
 use ironvnc_session::security_handshake::{
-    DhAuthIdentity, DhSecurityHandshake, NoSecurityHandshake, VncAuthenticationHandshake,
+    DhAuthIdentity, DhSecurityHandshake, NoSecurityHandshake, SecurityHandshake, VncAuthenticationHandshake,
 };
 use proptest::prelude::*;
 

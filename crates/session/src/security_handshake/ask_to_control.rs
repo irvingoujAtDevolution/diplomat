@@ -3,8 +3,9 @@ use alloc::vec::Vec;
 
 use ironvnc_pdu::handshake::SecurityType;
 
-use super::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake};
-use crate::client::SecurityHandshake;
+use super::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake, SecurityHandshake};
+use crate::decryptor::Decryptor;
+use crate::encryptor::Encryptor;
 use crate::{Error, NextFrameInfo, Sequence, State};
 
 pub type AskToControlState = DhAuthenticationState;
@@ -44,5 +45,13 @@ impl SecurityHandshake for AskToControlSecurityHandshake {
 
     fn boxed_clone(&self) -> Box<dyn SecurityHandshake> {
         Box::new(self.clone())
+    }
+
+    fn encryptor(&self) -> Result<Box<dyn Encryptor>, Error> {
+        self.dh.encryptor()
+    }
+
+    fn decryptor(&self) -> Result<Box<dyn Decryptor>, Error> {
+        self.dh.decryptor()
     }
 }

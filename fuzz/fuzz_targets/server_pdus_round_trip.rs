@@ -49,7 +49,8 @@ fuzz_target!(|message: MandatoryServerMessageWithContext<'_>| {
     if message.encode_cursor(&mut cursor).is_ok() {
         assert_eq!(cursor.pos(), expected_frame_length);
 
-        let expected_length = MandatoryServerMessageWithContext::find_frame_length(&context, &buf).expect("frame length");
+        let expected_length =
+            MandatoryServerMessageWithContext::find_frame_length(&context, &buf).expect("frame length");
         assert_eq!(buf.len(), expected_length);
         let round_tripped_message =
             MandatoryServerMessageWithContext::decode_with_context(&context, &buf).expect("message");
