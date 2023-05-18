@@ -41,7 +41,11 @@ fn main() -> anyhow::Result<()> {
         Action::DuvetInstall => tasks::duvet_install(&sh)?,
         Action::DuvetReport => tasks::duvet_report(&sh)?,
         Action::DeployGitHubPages => tasks::deploy_github_pages(&sh)?,
-        Action::Coverage => tasks::report_code_coverage(&sh)?,
+        Action::CovInstall => tasks::cov_install(&sh)?,
+        Action::CovUpdate => tasks::cov_update(&sh)?,
+        Action::CovReport { html_report } => tasks::cov_report(&sh, html_report)?,
+        Action::CovReportGitHub { repo, pr } => tasks::cov_report_github(&sh, &repo, pr)?,
+        Action::CovGrcov => tasks::cov_grcov(&sh)?,
         Action::Clean => tasks::clean_workspace(&sh)?,
     }
 

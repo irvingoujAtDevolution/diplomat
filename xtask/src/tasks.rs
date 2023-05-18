@@ -1,3 +1,5 @@
+use core::fmt;
+
 use anyhow::Context as _;
 use xshell::{cmd, Shell};
 
@@ -5,6 +7,7 @@ use crate::section::Section;
 
 const CARGO: &str = env!("CARGO");
 const DUVET_VERSION: &str = "0.2.0";
+const CARGO_LLVM_COV_VERSION: &str = "0.5.19";
 const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
 const FUZZ_TARGETS: &[&str] = &[
     "message_decoding",
@@ -14,6 +17,7 @@ const FUZZ_TARGETS: &[&str] = &[
     "encodings",
     "framebuffer",
 ];
+const COV_IGNORE_REGEX: &str = "(xtask|crates/cli|crates/web|crates/wgpu|crates/*-generators)";
 
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
@@ -164,7 +168,7 @@ pub fn deploy_github_pages(sh: &Shell) -> anyhow::Result<()> {
 
         duvet_install(sh)?;
         duvet_report(sh)?;
-        report_code_coverage(sh)?;
+        cov_grcov(sh)?;
         sh.remove_path("docs/.gitignore")?;
         sh.copy_file("README.md", "docs/README.md")?;
 
@@ -186,8 +190,221 @@ pub fn deploy_github_pages(sh: &Shell) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn report_code_coverage(sh: &Shell) -> anyhow::Result<()> {
-    let _s = Section::new("COVERAGE");
+pub fn cov_install(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("COV-GRCOV");
+
+    cmd!(
+        sh,
+        "{CARGO} install cargo-llvm-cov@{CARGO_LLVM_COV_VERSION} --locked --root ./target/"
+    )
+    .run()?;
+
+    Ok(())
+}
+
+struct CoverageReport {
+    total_lines: u64,
+    covered_lines: u64,
+    covered_lines_percent: f64,
+    original_json_data: String,
+}
+
+impl CoverageReport {
+    fn from_json_value(lines: &tinyjson::JsonValue) -> anyhow::Result<Self> {
+        let total_lines = *lines["count"].get::<f64>().context("invalid value for `count`")? as u64;
+        let covered_lines = *lines["covered"].get::<f64>().context("invalid value for `covered`")? as u64;
+        let covered_lines_percent = *lines["percent"].get::<f64>().context("invalid value for `covered`")?;
+
+        let original_json_data = lines.stringify().context("original json data")?;
+
+        Ok(Self {
+            total_lines,
+            covered_lines,
+            covered_lines_percent,
+            original_json_data,
+        })
+    }
+
+    fn generate(sh: &Shell) -> anyhow::Result<Self> {
+        let output = cmd!(
+            sh,
+            "./target/bin/cargo-llvm-cov llvm-cov
+            --ignore-filename-regex {COV_IGNORE_REGEX}
+            --json"
+        )
+        .read()?;
+
+        let report: tinyjson::JsonValue = output.parse().context("invalid JSON from cargo-llvm-cov")?;
+
+        let lines = &report["data"][0]["totals"]["lines"];
+
+        Self::from_json_value(lines)
+    }
+
+    fn past_report(sh: &Shell) -> anyhow::Result<Self> {
+        cmd!(sh, "git fetch origin cov-data").run()?;
+
+        let output = cmd!(sh, "git show origin/cov-data:report.json").read()?;
+
+        let lines: tinyjson::JsonValue = output
+            .parse()
+            .context("invalid JSON from origin/cov-data:report.json")?;
+
+        Self::from_json_value(&lines)
+    }
+}
+
+impl fmt::Display for CoverageReport {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "Total lines: {}", self.total_lines)?;
+        writeln!(
+            f,
+            "Covered lines: {} ({:.2}%)",
+            self.covered_lines, self.covered_lines_percent
+        )?;
+        Ok(())
+    }
+}
+
+pub fn cov_update(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("COV-UPDATE");
+
+    let report = CoverageReport::generate(sh)?;
+    println!("New:\n{report}");
+
+    let initial_branch = cmd!(sh, "git rev-parse --abbrev-ref HEAD").read()?;
+
+    println!("Switch branch");
+    let _ = cmd!(sh, "git branch -D cov-data").run();
+    cmd!(sh, "git checkout --orphan cov-data").run()?;
+
+    let result = || -> anyhow::Result<()> {
+        cmd!(sh, "git rm --cached -r .").run()?;
+
+        sh.write_file("./report.json", report.original_json_data)?;
+
+        cmd!(sh, "git add ./report.json").run()?;
+        cmd!(sh, "git commit -m 'cov: update report data'").run()?;
+        cmd!(sh, "git push --force --set-upstream origin cov-data").run()?;
+
+        Ok(())
+    }();
+
+    println!("Clean working tree");
+    cmd!(sh, "git clean -df").run()?;
+
+    println!("Switch back to initial branch");
+    cmd!(sh, "git checkout {initial_branch}").run()?;
+
+    result?;
+
+    Ok(())
+}
+
+pub fn cov_report(sh: &Shell, html_report: bool) -> anyhow::Result<()> {
+    let _s = Section::new("COV-REPORT");
+
+    if html_report {
+        cmd!(
+            sh,
+            "./target/bin/cargo-llvm-cov llvm-cov
+            --ignore-filename-regex {COV_IGNORE_REGEX}
+            --html"
+        )
+        .run()?;
+    } else {
+        let report = CoverageReport::generate(sh)?;
+        let past_report = CoverageReport::past_report(sh)?;
+
+        println!("Past:\n{past_report}");
+        println!("New:\n{report}");
+        println!(
+            "Diff: {:+.2}%",
+            report.covered_lines_percent - past_report.covered_lines_percent
+        );
+    }
+
+    Ok(())
+}
+
+pub fn cov_report_github(sh: &Shell, repo: &str, pr_id: u32) -> anyhow::Result<()> {
+    use std::fmt::Write as _;
+
+    const COMMENT_HEADER: &str = "## Coverage Report :robot: :gear:";
+
+    let _s = Section::new("COV-REPORT");
+
+    let report = CoverageReport::generate(sh)?;
+    let past_report = CoverageReport::past_report(sh)?;
+
+    let diff = report.covered_lines_percent - past_report.covered_lines_percent;
+
+    let comments = cmd!(sh, "gh api")
+        .arg("-H")
+        .arg("Accept: application/vnd.github.v3+json")
+        .arg(format!("/repos/{repo}/issues/{pr_id}/comments"))
+        .read()?;
+
+    let comments: tinyjson::JsonValue = comments.parse().context("GitHub comments")?;
+    let comments = comments.get::<Vec<_>>().context("comments list")?;
+
+    let mut prev_comment_id = None;
+
+    for comment in comments {
+        let body = comment["body"].get::<String>().context("comment body")?;
+
+        if body.starts_with(COMMENT_HEADER) {
+            let comment_id = *comment["id"].get::<f64>().context("id")? as u64;
+            prev_comment_id = Some(comment_id);
+            break;
+        }
+    }
+
+    let mut body = String::new();
+
+    writeln!(body, "{COMMENT_HEADER}")?;
+    writeln!(body, "**Past**:\n{past_report}")?;
+    writeln!(body, "**New**:\n{report}")?;
+    writeln!(
+        body,
+        "**Diff**: {:+.2}%",
+        report.covered_lines_percent - past_report.covered_lines_percent
+    )?;
+    writeln!(body, "\n[this comment will be updated automatically]")?;
+
+    let command = cmd!(sh, "gh api")
+        .arg("-H")
+        .arg("Accept: application/vnd.github.v3+json")
+        .arg("-f")
+        .arg(format!("body={body}"));
+
+    if let Some(comment_id) = prev_comment_id {
+        println!("Update existing comment");
+
+        command
+            .arg("--method")
+            .arg("PATCH")
+            .arg(format!("/repos/{repo}/issues/comments/{comment_id}"))
+            .ignore_stdout()
+            .run()?;
+    } else if diff.abs() < 0.0001 {
+        println!("Create new comment");
+
+        command
+            .arg("--method")
+            .arg("POST")
+            .arg(format!("/repos/{repo}/issues/{pr_id}/comments"))
+            .ignore_stdout()
+            .run()?;
+    } else {
+        println!("Coverage didn’t change, skip GitHub comment");
+    }
+
+    Ok(())
+}
+
+pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("COV-GRCOV");
 
     println!("Remove leftovers");
     sh.remove_path("./fuzz/coverage/")?;

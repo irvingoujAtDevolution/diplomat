@@ -8,21 +8,26 @@ FLAGS:
   -h, --help      Prints help information
 
 TASKS:
-  ci                Runs all checks required on CI
-  check [all]       Runs all checks
-  check fmt         Checks formatting
-  check tests       Runs tests
-  check lints       Checks lints
-  check wasm        Ensures wasm module is compatible for the web
-  fuzz run          Fuzz all targets for a few seconds
-  fuzz corpus-min   Minify fuzzing corpus
-  fuzz corpus-fetch Minify fuzzing corpus
-  fuzz corpus-push  Minify fuzzing corpus
-  duvet install     Install appropriate duvet binary in ./target/bin folder
-  duvet report      Generate specification compliance report
-  deploy gh-pages   Deploys GitHub pages
-  coverage          Generate code-coverage data using tests and fuzz targets
-  clean             Clean workspace
+  ci                  Runs all checks required on CI
+  check [all]         Runs all checks
+  check fmt           Checks formatting
+  check tests         Runs tests
+  check lints         Checks lints
+  check wasm          Ensures wasm module is compatible for the web
+  fuzz run            Fuzz all targets for a few seconds
+  fuzz corpus-min     Minify fuzzing corpus
+  fuzz corpus-fetch   Minify fuzzing corpus
+  fuzz corpus-push    Minify fuzzing corpus
+  duvet install       Install appropriate duvet binary in ./target/bin folder
+  duvet report        Generates specification compliance report
+  deploy gh-pages     Deploys GitHub pages
+  cov install         Install cargo-llvm-cov in ./target/bin folder
+  cov update          Updates coverage data in the cov-data branch
+  cov report [--html] Generates a coverage report (optionally, a HTML report)
+  cov report-gh --repo <REPO_NAME> --pr <PR_ID>
+                      Generates a coverage report, posting a comment in GitHub PR
+  cov grcov           Generates a nice HTML report using code-coverage data from tests and fuzz targets
+  clean               Clean workspace
 ";
 
 pub fn print_help() {
@@ -43,7 +48,11 @@ pub enum Action {
     DuvetInstall,
     DuvetReport,
     DeployGitHubPages,
-    Coverage,
+    CovInstall,
+    CovUpdate,
+    CovReport { html_report: bool },
+    CovReportGitHub { repo: String, pr: u32 },
+    CovGrcov,
     Clean,
 }
 
@@ -80,7 +89,19 @@ pub fn parse_args() -> anyhow::Result<Action> {
                 None | Some(_) => anyhow::bail!("Unknown deploy action"),
             },
             Some("clean") => Action::Clean,
-            Some("coverage") => Action::Coverage,
+            Some("cov") => match args.subcommand()?.as_deref() {
+                Some("install") => Action::CovInstall,
+                Some("update") => Action::CovUpdate,
+                Some("report") => Action::CovReport {
+                    html_report: args.contains("--html"),
+                },
+                Some("report-gh") => Action::CovReportGitHub {
+                    repo: args.value_from_str("--repo")?,
+                    pr: args.value_from_str("--pr")?,
+                },
+                Some("grcov") => Action::CovGrcov,
+                None | Some(_) => anyhow::bail!("Unknown cov action"),
+            },
             None | Some(_) => Action::ShowHelp,
         }
     };
