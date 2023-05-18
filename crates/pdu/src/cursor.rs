@@ -143,8 +143,8 @@ impl<'a> WriteCursor<'a> {
         self.pos
     }
 
-    pub fn write_array<const N: usize>(&mut self, array: [u8; N]) {
-        self.inner[self.pos..self.pos + N].copy_from_slice(&array);
+    pub fn write_array<const N: usize>(&mut self, array: &[u8; N]) {
+        self.inner[self.pos..self.pos + N].copy_from_slice(array);
         self.pos += N;
     }
 
@@ -155,15 +155,15 @@ impl<'a> WriteCursor<'a> {
     }
 
     pub fn write_u8(&mut self, value: u8) {
-        self.write_array(value.to_be_bytes())
+        self.write_array(&value.to_be_bytes())
     }
 
     pub fn write_u16(&mut self, value: u16) {
-        self.write_array(value.to_be_bytes())
+        self.write_array(&value.to_be_bytes())
     }
 
     pub fn write_u32(&mut self, value: u32) {
-        self.write_array(value.to_be_bytes())
+        self.write_array(&value.to_be_bytes())
     }
 
     pub fn advance(&mut self, len: usize) {

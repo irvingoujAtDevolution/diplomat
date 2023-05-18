@@ -1,0 +1,28 @@
+target = "https://www.rfc-editor.org/rfc/rfc2631#section-2.2.2"
+
+# 2.2.2.  Group Parameter Validation
+#
+# The ASN.1 for DH keys in [PKIX] includes elements j and validation-
+# Parms which MAY be used by recipients of a key to verify that the
+# group parameters were correctly generated. Two checks are possible:
+# 
+#   1. Verify that p=qj + 1. This demonstrates that the parameters meet
+#      the X9.42 parameter criteria.
+#   2. Verify that when the p,q generation procedure of [FIPS-186]
+#      Appendix 2 is followed with seed 'seed', that p is found when
+#      'counter' = pgenCounter.
+# 
+#   This demonstrates that the parameters were randomly chosen and
+#   do not have a special form.
+# 
+# Whether agents provide validation information in their certificates
+# is a local matter between the agents and their CA.
+
+[[spec]]
+level = "MAY"
+quote = '''
+The ASN.1 for DH keys in [PKIX] includes elements j and validation-
+Parms which MAY be used by recipients of a key to verify that the
+group parameters were correctly generated.
+'''
+

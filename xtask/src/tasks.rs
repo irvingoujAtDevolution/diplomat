@@ -25,7 +25,9 @@ pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let output = cmd!(sh, "{CARGO} fmt --all -- --check").ignore_status().output()?;
 
     if !output.status.success() {
-        anyhow::bail!("Bad formatting, please run 'cargo +nightly fmt --all'");
+        anyhow::bail!(
+            "Bad formatting, please run `cargo +stable fmt --all` (alternatively `cargo +nightly fmt --all`)"
+        );
     }
 
     println!("All good!");

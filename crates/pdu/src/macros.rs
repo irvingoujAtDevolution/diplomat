@@ -91,7 +91,7 @@ macro_rules! string_expected_length {
 
 /// Asserts that the traits support dynamic dispatch.
 ///
-/// From https://docs.rs/static_assertions/latest/src/static_assertions/assert_obj_safe.rs.html#72-76
+/// From <https://docs.rs/static_assertions/latest/src/static_assertions/assert_obj_safe.rs.html#72-76>
 #[macro_export]
 macro_rules! assert_obj_safe {
     ($($xs:path),+ $(,)?) => {

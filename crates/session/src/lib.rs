@@ -14,7 +14,7 @@ pub mod encoder;
 pub mod encryptor;
 pub mod framebuffer;
 pub mod rand;
-mod secret;
+pub mod secret;
 pub mod security_handshake;
 
 use alloc::boxed::Box;
@@ -24,7 +24,6 @@ use core::fmt;
 
 use ironvnc_pdu::string::{VncStr, VncString};
 use ironvnc_pdu::PduHint;
-pub use secret::Secret;
 
 pub trait State: Send + Sync + core::fmt::Debug {
     fn name(&self) -> &'static str;

@@ -78,7 +78,7 @@ impl<'de> PduDecode<'de> for ClientInit {
         ensure_fixed_part_size!(in: src);
 
         Ok(Self {
-            //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.3.1
+            //= https://www.rfc-editor.org/rfc/rfc6143#section-7.3.1
             //= type=implication
             //# Shared-flag is non-zero (true) if the server should try to share the
             //# desktop by leaving other clients connected, and zero (false) if it

@@ -1,4 +1,4 @@
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.7.2"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-7.7.2"
 
 # 7.7.2.  CopyRect Encoding
 #

@@ -2,7 +2,7 @@ use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc_pdu::padding::Padding;
 use proptest::prelude::*;
 
-//= https://www.rfc-editor.org/rfc/rfc6143.html#section-7
+//= https://www.rfc-editor.org/rfc/rfc6143#section-7
 //= type=test
 //# For maximum
 //# compatibility, messages should be generated with padding set to zero,

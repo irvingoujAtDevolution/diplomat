@@ -12,7 +12,7 @@ use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge};
 use ironvnc_pdu::string::VncStr;
 use ironvnc_pdu::PduEncode;
 use ironvnc_session::client::{ClientConnector, GenericAuthIdentity};
-use ironvnc_session::Secret;
+use ironvnc_session::secret::Secret;
 use ironvnc_session_async::connector::ConnectionResult;
 use ironvnc_session_async::rand::OsRand;
 use rstest::rstest;

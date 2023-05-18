@@ -2,7 +2,6 @@ use alloc::boxed::Box;
 use alloc::fmt::Debug;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::mem::take;
 
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
@@ -13,11 +12,12 @@ use ironvnc_pdu::{IntoOwnedPdu as _, PduDecode as _, PduEncode as _};
 use tap::prelude::*;
 
 use crate::rand::VncRand;
+use crate::secret::Secret;
 use crate::security_handshake::{
     AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, NoSecurityHandshake,
     SecurityHandshake, VncAuthenticationHandshake,
 };
-use crate::{Error, NextFrameInfo, Secret, Sequence, SessionResultExt as _, State};
+use crate::{Error, NextFrameInfo, Sequence, SessionResultExt as _, State};
 
 #[derive(Debug, Clone)]
 pub enum ClientConnectorState {
@@ -249,7 +249,7 @@ impl Sequence for ClientConnector {
     fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
         match self.state {
             ClientConnectorState::ExchangeVersion => {
-                //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+                //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
                 //# Handshaking begins by the server sending the client a ProtocolVersion
                 //# message.  This lets the client know which is the highest RFB protocol
                 //# version number supported by the server.
@@ -260,13 +260,13 @@ impl Sequence for ClientConnector {
                 debug!(%server_version, "Received");
 
                 let selected_version = match server_version {
-                    //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+                    //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
                     //# A client should never request a protocol version higher
                     //# than that offered by the server. It is intended that both clients
                     //# and servers may provide some level of backwards compatibility by this
                     //# mechanism.
 
-                    //= https://www.rfc-editor.org/rfc/rfc6143.html#section-6
+                    //= https://www.rfc-editor.org/rfc/rfc6143#section-6
                     //= type=implication
                     //# Under no circumstances should an
                     //# implementation use a protocol version number other than one defined
@@ -275,7 +275,7 @@ impl Sequence for ClientConnector {
                         server_version
                     }
 
-                    //= https://www.rfc-editor.org/rfc/rfc6143.html#section-6
+                    //= https://www.rfc-editor.org/rfc/rfc6143#section-6
                     //= type=implication
                     //# Over the years, different implementations of RFB
                     //# have attempted to use different version numbers to add undocumented
@@ -283,7 +283,7 @@ impl Sequence for ClientConnector {
                     //# 3.x version must be treated as 3.3, so it is not possible to add a
                     //# 3.9 or higher version in a backward-compatible fashion.
 
-                    //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+                    //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
                     //# Other version numbers are reported by some servers and clients,
                     //# but should be interpreted as 3.3 since they do not implement the
                     //# different handshake in 3.7 or 3.8.
@@ -292,7 +292,7 @@ impl Sequence for ClientConnector {
 
                 debug!(%selected_version, "Send");
 
-                //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+                //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
                 //# The client then replies with
                 //# a similar message giving the version number of the protocol that
                 //# should actually be used (which may be different to that quoted by the
@@ -309,7 +309,7 @@ impl Sequence for ClientConnector {
                 Ok(written)
             }
             ClientConnectorState::ExchangeSecurity { version } => {
-                //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
+                //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
                 //# Once the protocol version has been decided, the server and client
                 //# must agree on the type of security to be used on the connection.
 
@@ -341,7 +341,7 @@ impl Sequence for ClientConnector {
                     }
                 };
 
-                let auth_identity = take(&mut self.auth_identity);
+                let auth_identity = core::mem::take(&mut self.auth_identity);
                 let Some(handshake) = self.security_selector.select_security(&security_types, version, auth_identity) else {
                     return Err(Error::new("server did not send any supported security type").with_state(&self.state));
                 };
@@ -351,7 +351,7 @@ impl Sequence for ClientConnector {
                 info!(security_type = ?security_type, "selected security type");
 
                 let written = if version >= ProtocolVersion::V3_7 {
-                    //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
+                    //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
                     //# If the server listed at least one valid security type supported by
                     //# the client, the client sends back a single byte indicating which
                     //# security type is to be used on the connection

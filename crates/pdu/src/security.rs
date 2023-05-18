@@ -54,7 +54,7 @@ impl Pdu for VncAuthenticationChallenge {
 
 impl PduEncode for VncAuthenticationChallenge {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        dst.write_slice(&self.challenge);
+        dst.write_array(&self.challenge);
 
         Ok(())
     }
@@ -68,8 +68,8 @@ impl PduEncode for VncAuthenticationChallenge {
     }
 }
 
-impl<'de> PduDecode<'de> for VncAuthenticationChallenge {
-    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+impl PduDecode<'_> for VncAuthenticationChallenge {
+    fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
         Ok(Self {
@@ -101,7 +101,7 @@ impl Pdu for VncAuthenticationResponse {
 
 impl PduEncode for VncAuthenticationResponse {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        dst.write_slice(&self.response);
+        dst.write_array(&self.response);
 
         Ok(())
     }
@@ -115,8 +115,8 @@ impl PduEncode for VncAuthenticationResponse {
     }
 }
 
-impl<'de> PduDecode<'de> for VncAuthenticationResponse {
-    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+impl PduDecode<'_> for VncAuthenticationResponse {
+    fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
         Ok(Self {

@@ -73,7 +73,7 @@ impl fmt::Display for ProtocolVersion {
 // end-no-coverage //
 
 impl ProtocolVersion {
-    //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+    //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
     //= type=implication
     //# The ProtocolVersion message consists of 12 bytes interpreted as a
     //# string of ASCII characters in the format "RFB xxx.yyy\n" where xxx
@@ -90,7 +90,7 @@ impl ProtocolVersion {
     pub const V3_7: Self = Self::new(b"003.007");
     pub const V3_8: Self = Self::new(b"003.008");
 
-    //= Apple Remote Desktop is using a non-standard RFB (VNC) protocol version 003.889
+    /// Apple Remote Desktop non-standard RFB (VNC) protocol version 003.889
     pub const V_ARD: Self = Self::new(b"003.889");
 }
 
@@ -107,7 +107,7 @@ impl Pdu for ProtocolVersion {
 impl PduEncode for ProtocolVersion {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_slice(b"RFB ");
-        dst.write_array(self.0);
+        dst.write_array(&self.0);
         dst.write_u8(b'\n');
 
         Ok(())
@@ -242,7 +242,7 @@ impl<'de> PduDecode<'de> for SecurityListV37<'de> {
         let number_of_security_types = usize::from(src.read_u8());
 
         if number_of_security_types == 0 {
-            //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
+            //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
             //# If number-of-security-types is zero, then for some reason the
             //# connection failed (e.g., the server cannot support the desired
             //# protocol version).

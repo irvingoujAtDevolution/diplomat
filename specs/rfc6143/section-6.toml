@@ -1,4 +1,4 @@
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-6"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-6"
 
 # 6.  Protocol Versions and Extensions
 #

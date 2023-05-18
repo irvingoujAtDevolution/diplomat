@@ -2,7 +2,7 @@ use crate::cursor::{ReadCursor, WriteCursor};
 use crate::padding::Padding;
 use crate::Error;
 
-//= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.4
+//= https://www.rfc-editor.org/rfc/rfc6143#section-7.4
 //= type=implication
 //# Currently bits-per-pixel
 //# must be 8, 16, or 32.

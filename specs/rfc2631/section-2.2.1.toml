@@ -1,0 +1,16 @@
+target = "https://www.rfc-editor.org/rfc/rfc2631#section-2.2.1"
+
+# 2.2.1.  Group Parameter Generation
+#
+# Agents SHOULD generate domain parameters (g,p,q) using the following
+# algorithm, derived from [FIPS-186] and [X942]. When this algorithm is
+# used, the correctness of the generation procedure can be verified by
+# a third party by the algorithm of 2.2.2.
+
+[[spec]]
+level = "SHOULD"
+quote = '''
+Agents SHOULD generate domain parameters (g,p,q) using the following
+algorithm, derived from [FIPS-186] and [X942].
+'''
+

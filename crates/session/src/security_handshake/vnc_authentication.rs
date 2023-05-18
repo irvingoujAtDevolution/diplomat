@@ -15,7 +15,8 @@ use super::SecurityHandshake;
 use crate::client::GenericAuthIdentity;
 use crate::decryptor::{Decryptor, NoneDecryptor};
 use crate::encryptor::{Encryptor, NoneEncryptor};
-use crate::{Error, NextFrameInfo, Secret, Sequence, State};
+use crate::secret::Secret;
+use crate::{Error, NextFrameInfo, Sequence, State};
 
 #[derive(Clone, Debug, Default)]
 pub struct VncAuthenticationAuthIdentity {
@@ -23,9 +24,9 @@ pub struct VncAuthenticationAuthIdentity {
 }
 
 impl VncAuthenticationAuthIdentity {
-    pub fn new(password: impl Into<Vec<u8>>) -> Self {
+    pub fn new(password: impl Into<Secret<Vec<u8>>>) -> Self {
         Self {
-            password: password.into().into(),
+            password: password.into(),
         }
     }
 }
@@ -104,8 +105,15 @@ impl Sequence for VncAuthenticationHandshake {
                 //# or padded with null bytes on the right.
                 key.as_mut().resize(Self::DES_KEY_LENGTH, 0);
 
-                //= https://stackoverflow.com/a/72519134
-                //# When you make 8-bytes password from source password, you should reverse order of bits in bytes
+                // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vnc-authentication
+                // Note: The lowest bit of each byte is considered the first bit and the highest
+                // discarded as parity. This is the reverse order of most implementations of DES so
+                // the key may require adjustment to give the expected result.
+                //
+                // https://stackoverflow.com/a/72519134
+                // When you make 8-bytes password from source password, you should reverse order of
+                // bits in bytes. For example, "00100111" byte should be reversed into "11100100".
+                // You can't pass VNC authentication without this transposition.
                 for byte in key.as_mut().iter_mut() {
                     *byte = (*byte).reverse_bits();
                 }

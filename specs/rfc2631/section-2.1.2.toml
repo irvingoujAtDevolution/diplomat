@@ -1,0 +1,91 @@
+target = "https://www.rfc-editor.org/rfc/rfc2631#section-2.1.2"
+
+# 2.1.2.  Generation of Keying Material
+#
+# X9.42 provides an algorithm for generating an essentially arbitrary
+# amount of keying material from ZZ. Our algorithm is derived from that
+# algorithm by mandating some optional fields and omitting others.
+# 
+#   KM = H ( ZZ || OtherInfo)
+# 
+# H is the message digest function SHA-1 [FIPS-180] ZZ is the shared
+# secret value computed in Section 2.1.1. Leading zeros MUST be
+# preserved, so that ZZ occupies as many octets as p. For instance, if
+# p is 1024 bits, ZZ should be 128 bytes long.  OtherInfo is the DER
+# encoding of the following structure:
+# 
+#   OtherInfo ::= SEQUENCE {
+#     keyInfo KeySpecificInfo,
+#     partyAInfo [0] OCTET STRING OPTIONAL,
+#     suppPubInfo [2] OCTET STRING
+# 
+#   }
+# 
+#   KeySpecificInfo ::= SEQUENCE {
+#     algorithm OBJECT IDENTIFIER,
+#     counter OCTET STRING SIZE (4..4) }
+# 
+# Note that these ASN.1 definitions use EXPLICIT tagging. (In ASN.1,
+# EXPLICIT tagging is implicit unless IMPLICIT is explicitly
+# specified.)
+# 
+# algorithm is the ASN.1 algorithm OID of the CEK wrapping algorithm
+#   with which this KEK will be used. Note that this is NOT an
+#   AlgorithmIdentifier, but simply the OBJECT IDENTIFIER. No
+#   parameters are used.
+# 
+# counter is a 32 bit number, represented in network byte order. Its
+#   initial value is 1 for any ZZ, i.e. the byte sequence 00 00 00 01
+#   (hex), and it is incremented by one every time the above key
+#   generation function is run for a given KEK.
+# 
+# partyAInfo is a random string provided by the sender. In CMS, it is
+#   provided as a parameter in the UserKeyingMaterial field (encoded as
+#   an OCTET STRING). If provided, partyAInfo MUST contain 512 bits.
+# 
+# suppPubInfo is the length of the generated KEK, in bits, represented
+#   as a 32 bit number in network byte order. E.g. for 3DES it would be
+#   the byte sequence 00 00 00 C0.
+# 
+# To generate a KEK, one generates one or more KM blocks (incrementing
+# counter appropriately) until enough material has been generated.  The
+# KM blocks are concatenated left to right I.e. KM(counter=1) ||
+# KM(counter=2)...
+# 
+# Note that the only source of secret entropy in this computation is
+# ZZ.  Even if a string longer than ZZ is generated, the effective key
+# space of the KEK is limited by the size of ZZ, in addition to any
+# security level considerations imposed by the parameters p and q.
+# However, if partyAInfo is different for each message, a different KEK
+# will be generated for each message. Note that partyAInfo MUST be used
+# in Static-Static mode, but MAY appear in Ephemeral-Static mode.
+
+[[spec]]
+level = "MUST"
+quote = '''
+Leading zeros MUST be
+preserved, so that ZZ occupies as many octets as p.
+'''
+
+[[spec]]
+level = "MAY"
+quote = '''
+OtherInfo ::= SEQUENCE {
+keyInfo KeySpecificInfo,
+partyAInfo [0] OCTET STRING OPTIONAL,
+suppPubInfo [2] OCTET STRING
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+If provided, partyAInfo MUST contain 512 bits.
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+Note that partyAInfo MUST be used
+in Static-Static mode, but MAY appear in Ephemeral-Static mode.
+'''
+

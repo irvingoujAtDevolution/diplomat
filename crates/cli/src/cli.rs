@@ -1,5 +1,5 @@
 use clap::Parser;
-use ironvnc::session::Secret;
+use ironvnc::session::secret::Secret;
 use shadow_rs::shadow;
 
 shadow!(build);

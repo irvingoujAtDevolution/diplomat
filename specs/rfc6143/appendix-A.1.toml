@@ -1,4 +1,4 @@
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#appendix-A.1"
+target = "https://www.rfc-editor.org/rfc/rfc6143#appendix-A.1"
 
 # A.1.  Differences in the Version 3.3 Protocol
 #

@@ -21,7 +21,7 @@ tracing.workspace = true
 tracing-subscriber = { version = "0.3.16", features = ["fmt", "env-filter", "local-time"] }
 anyhow = "1.0.68"
 tap = "1.0.1"
-shadow-rs = "0.20.1"
+shadow-rs = "0.21.0"
 
 [build-dependencies]
-shadow-rs = "0.20.1"
+shadow-rs = "0.21.0"

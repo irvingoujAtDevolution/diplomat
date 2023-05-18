@@ -1,5 +1,5 @@
 [[exception]]
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-2"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-2"
 quote = '''
 Note that the only port number assigned by IANA for RFB is port 5900,
 so RFB clients and servers should avoid using other port numbers
@@ -11,7 +11,7 @@ We don’t implement server side RFB protocol
 '''
 
 [[exception]]
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-3"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-3"
 quote = '''
 The server must not send
 unsolicited updates.
@@ -21,7 +21,7 @@ We don’t implement server side RFB protocol
 '''
 
 [[exception]]
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-3"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-3"
 quote = '''
 An update must only be sent in response to a
 request from the client.
@@ -31,7 +31,7 @@ We don’t implement server side RFB protocol
 '''
 
 [[exception]]
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-3"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-3"
 quote = '''
 When several requests from the client are
 outstanding, a single update from the server may satisfy all of them.
@@ -41,7 +41,7 @@ We don’t implement server side RFB protocol
 '''
 
 [[exception]]
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-5"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-5"
 quote = '''
 The server must always be able to supply
 pixel data in the form the client wants.
@@ -51,7 +51,7 @@ We don’t implement server side RFB protocol
 '''
 
 [[exception]]
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-5"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-5"
 quote = '''
 However, if the client is
 able to cope equally with several different formats or encodings, it
@@ -62,7 +62,7 @@ We don’t implement server side RFB protocol
 '''
 
 [[exception]]
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-7"
 quote = '''
 The client can send whichever messages it wants, and
 may receive messages from the server as a result.
@@ -72,7 +72,7 @@ No specific place in the code to refer to
 '''
 
 [[exception]]
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.5.1"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-7.5.1"
 quote = '''
 A SetPixelFormat message sets the format in which pixel values should
 be sent in FramebufferUpdate messages.

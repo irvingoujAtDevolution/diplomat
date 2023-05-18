@@ -1,4 +1,4 @@
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.7.1"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-7.7.1"
 
 # 7.7.1.  Raw Encoding
 #

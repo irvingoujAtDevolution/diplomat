@@ -1,4 +1,4 @@
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-3"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-3"
 
 # 3.  Display Protocol
 #

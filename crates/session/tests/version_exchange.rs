@@ -8,7 +8,7 @@ use proptest::prelude::*;
 #[test]
 fn standard_version_handshake() {
     proptest!(|(mut connector in exchange_version_connector(), (server_version, payload) in payload(protocol_version()))| {
-        //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+        //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
         //= type=test
         //# Handshaking begins by the server sending the client a ProtocolVersion
         //# message.  This lets the client know which is the highest RFB protocol
@@ -20,7 +20,7 @@ fn standard_version_handshake() {
         connector.step(&payload, &mut response).expect("connector step");
         assert!(connector.state.is_exchange_security());
 
-        //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+        //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
         //= type=test
         //# The client then replies with
         //# a similar message giving the version number of the protocol that
@@ -29,7 +29,7 @@ fn standard_version_handshake() {
         let client_version = ProtocolVersion::decode(&response).expect("client version response");
         assert_eq!(client_version, connector.version().expect("VNC version"));
 
-        //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+        //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
         //= type=test
         //# A client should never request a protocol version higher
         //# than that offered by the server. It is intended that both clients
@@ -60,7 +60,7 @@ fn strange_version_handshake() {
         match server_version {
             ProtocolVersion::V3_3 | ProtocolVersion::V3_7 | ProtocolVersion::V3_8 | ProtocolVersion::V_ARD => assert_eq!(vnc_version, server_version),
 
-            //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1
+            //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
             //= type=test
             //# Other version numbers are reported by some servers and clients,
             //# but should be interpreted as 3.3 since they do not implement the

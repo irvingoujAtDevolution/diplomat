@@ -1,0 +1,39 @@
+target = "https://www.rfc-editor.org/rfc/rfc2631#section-2.1.1"
+
+# 2.1.1.  Generation of ZZ
+# 
+# X9.42 defines that the shared secret ZZ is generated as follows:
+# 
+#   ZZ = g ^ (xb * xa) mod p
+# 
+# Note that the individual parties actually perform the computations:
+# 
+#   ZZ = (yb ^ xa)  mod p  = (ya ^ xb)  mod p
+# 
+# where ^ denotes exponentiation
+# 
+#       ya is party a's public key; ya = g ^ xa mod p
+#       yb is party b's public key; yb = g ^ xb mod p
+#       xa is party a's private key
+#       xb is party b's private key
+#       p is a large prime
+#       q is a large prime
+#       g = h^{(p-1)/q} mod p, where
+#       h is any integer with 1 < h < p-1 such that h{(p-1)/q} mod p > 1
+#         (g has order q mod p; i.e. g^q mod p = 1 if g!=1)
+#       j a large integer such that p=qj + 1
+#       (See Section 2.2 for criteria for keys and parameters)
+# 
+# In [CMS], the recipient's key is identified by the CMS
+# RecipientIdentifier, which points to the recipient's certificate.
+# The sender's public key is identified using the
+# OriginatorIdentifierOrKey field, either by reference to the sender's
+# certificate or by inline inclusion of a public key.
+
+[[spec]]
+level = "MUST"
+quote = '''
+X9.42 defines that the shared secret ZZ is generated as follows:
+
+  ZZ = g ^ (xb * xa) mod p
+'''

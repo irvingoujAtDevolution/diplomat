@@ -2,6 +2,8 @@ use core::fmt;
 
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
+// TODO: move somewhere else? New crate? ironrdp-secret?
+
 #[derive(Zeroize, ZeroizeOnDrop, Eq, PartialEq, Default, Clone)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct Secret<T: Zeroize>(T);

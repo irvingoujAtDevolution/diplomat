@@ -1,0 +1,26 @@
+target = "https://www.rfc-editor.org/rfc/rfc2631#section-2.1.5"
+
+# 2.1.5.  Public Key Validation
+#
+# The following algorithm MAY be used to validate a received public key
+# y.
+# 
+#   1. Verify that y lies within the interval [2,p-1]. If it does not,
+#      the key is invalid.
+#   2. Compute y^q mod p. If the result == 1, the key is valid.
+#      Otherwise the key is invalid.
+# 
+# The primary purpose of public key validation is to prevent a small
+# subgroup attack [LAW98] on the sender's key pair. If Ephemeral-Static
+# mode is used, this check may not be necessary. See also [P1363] for
+# more information on Public Key validation.
+# 
+# Note that this procedure may be subject to pending patents.
+
+[[spec]]
+level = "MAY"
+quote = '''
+The following algorithm MAY be used to validate a received public key
+y.
+'''
+

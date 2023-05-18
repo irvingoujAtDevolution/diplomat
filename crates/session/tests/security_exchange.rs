@@ -56,7 +56,7 @@ fn security_exchange() {
         let version = connector.version().expect("vnc_version");
         assert!(connector.state.is_exchange_security());
 
-        //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
+        //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
         //= type=test
         //# Once the protocol version has been decided, the server and client
         //# must agree on the type of security to be used on the connection.
@@ -74,7 +74,7 @@ fn security_exchange() {
                 }
 
                 if version >= ProtocolVersion::V3_7 {
-                    //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
+                    //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
                     //= type=test
                     //# If the server listed at least one valid security type supported by
                     //# the client, the client sends back a single byte indicating which
@@ -88,7 +88,7 @@ fn security_exchange() {
                 }
             }
             Err(e) => {
-                //= https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.2
+                //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
                 //= type=test
                 //# If number-of-security-types is zero, then for some reason the
                 //# connection failed (e.g., the server cannot support the desired

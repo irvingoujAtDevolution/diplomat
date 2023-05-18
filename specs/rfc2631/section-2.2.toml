@@ -1,0 +1,39 @@
+target = "https://www.rfc-editor.org/rfc/rfc2631#section-2.2"
+
+# 2.2.  Key and Parameter Requirements
+#
+# X9.42 requires that the group parameters be of the form p=jq + 1
+# where q is a large prime of length m and j>=2. An algorithm for
+# generating primes of this form (derived from the algorithms in FIPS
+# PUB 186-1[FIPS-186] and [X942]can be found in appendix A.
+# 
+# X9.42 requires that the private key x be in the interval [2, (q -
+# 2)].  x should be randomly generated in this interval. y is then
+# computed by calculating g^x mod p.  To comply with this memo, m MUST
+# be >=160 bits in length, (consequently, q MUST be at least 160 bits
+# long). When symmetric ciphers stronger than DES are to be used, a
+# larger m may be advisable. p must be a minimum of 512 bits long.
+
+[[spec]]
+level = "MUST"
+quote = '''
+y is then
+computed by calculating g^x mod p.  
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+To comply with this memo, m MUST
+be >=160 bits in length, (consequently, q MUST be at least 160 bits
+long).
+'''
+
+[[spec]]
+level = "MUST"
+quote = '''
+To comply with this memo, m MUST
+be >=160 bits in length, (consequently, q MUST be at least 160 bits
+long).
+'''
+

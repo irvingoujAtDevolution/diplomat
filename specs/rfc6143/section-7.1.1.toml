@@ -1,4 +1,4 @@
-target = "https://www.rfc-editor.org/rfc/rfc6143.html#section-7.1.1"
+target = "https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1"
 
 # 7.1.1.  ProtocolVersion Handshake
 #

@@ -19,7 +19,8 @@ use crate::client::GenericAuthIdentity;
 use crate::decryptor::{Decryptor, NoneDecryptor};
 use crate::encryptor::{Encryptor, NoneEncryptor};
 use crate::rand::{write_random_bytes, VncRand};
-use crate::{Error, NextFrameInfo, Secret, Sequence, State};
+use crate::secret::Secret;
+use crate::{Error, NextFrameInfo, Sequence, State};
 
 // https://cafbit.com/post/apple_remote_desktop_quirks/
 // Credentials are packed into { username[64], password[64] } structure during authorization
@@ -60,17 +61,17 @@ impl DhAuthIdentity {
     }
 
     pub fn write(&mut self, dst: &mut WriteCursor<'_>) {
-        //= https://cafbit.com/post/apple_remote_desktop_quirks/
+        // https://cafbit.com/post/apple_remote_desktop_quirks/
         dst.write_slice(&self.username);
-        //# username should be null-terminated
+        // username should be null-terminated
         dst.write_u8(0);
-        //# Fill the unused bytes with random characters so that the encryption output is less predictable.
+        // Fill the unused bytes with random characters so that the encryption output is less predictable.
         write_random_bytes(MAX_USERNAME_LEN - self.username.len(), self.rand.as_mut(), dst);
 
         dst.write_slice(&self.password);
-        //# password should be null-terminated
+        // password should be null-terminated
         dst.write_u8(0);
-        //# Fill the unused bytes with random characters so that the encryption output is less predictable.
+        // Fill the unused bytes with random characters so that the encryption output is less predictable.
         write_random_bytes(MAX_PASSWORD_LEN - self.password.len(), self.rand.as_mut(), dst);
     }
 }
@@ -182,12 +183,16 @@ impl DhSecurityHandshake {
         let modulus = BigUint::from_bytes_be(modulus);
 
         //= https://www.rfc-editor.org/rfc/rfc2631#section-2.2
-        //# y is then computed by calculating g^x mod p.
+        //= type=implication
+        //# y is then
+        //# computed by calculating g^x mod p.
         let client_public_key = BigUint::from_bytes_be(generator).modpow(&client_private_key, &modulus);
 
         //= https://www.rfc-editor.org/rfc/rfc2631#section-2.1.1
+        //= type=implication
         //# X9.42 defines that the shared secret ZZ is generated as follows:
-        //# ZZ = (public_key ^ private_key) mod p
+        //#
+        //#   ZZ = g ^ (xb * xa) mod p
         let shared_secret = BigUint::from_bytes_be(server_public_key).modpow(&client_private_key, &modulus);
 
         (client_public_key.to_bytes_be(), shared_secret.to_bytes_be())
@@ -195,8 +200,8 @@ impl DhSecurityHandshake {
 }
 
 impl Sequence for DhSecurityHandshake {
-    //= http://cafbit.com/entry/apple_remote_desktop_quirks
-    //# ARD Authentication
+    // http://cafbit.com/entry/apple_remote_desktop_quirks
+    // ARD Authentication
     fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
         let challenge = DhChallenge::decode(input)?;
         let DhChallenge {
