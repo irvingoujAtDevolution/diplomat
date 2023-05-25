@@ -179,6 +179,10 @@ impl Framebuffer {
         Ok(Self { width, height, buffer })
     }
 
+    pub fn buffer(&self) -> &[Color] {
+        &self.buffer
+    }
+
     pub fn get_rectangle(&self, rectangle: &mut Rectangle) -> Result<(), Error> {
         if rectangle.width() + rectangle.x_position() > self.width {
             return Err(Error::new("Rectangle extends beyond the framebuffer").with_reason(

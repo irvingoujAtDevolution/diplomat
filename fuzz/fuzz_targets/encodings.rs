@@ -22,10 +22,10 @@ fn raw_encoding(context: EncodingContext<'_>) {
         data,
     } = context;
 
-    let decoder = RawDecoder::new(pixel_format.clone());
+    let mut decoder = RawDecoder::new(pixel_format.clone());
 
     if decoder.decode(data, &framebuffer, &mut rectangle).is_ok() {
-        let encoder = RawEncoder::new(pixel_format);
+        let mut encoder = RawEncoder::new(pixel_format);
 
         let encoded = encoder.encode(rectangle.pixels()).unwrap();
 
@@ -41,10 +41,10 @@ fn zlib_encoding(context: EncodingContext<'_>) {
         data,
     } = context;
 
-    let decoder = ZlibDecoder::new(RawDecoder::new(pixel_format.clone()));
+    let mut decoder = ZlibDecoder::new(RawDecoder::new(pixel_format.clone()));
 
     if decoder.decode(data, &framebuffer, &mut rectangle).is_ok() {
-        let encoder = ZlibEncoder::new(RawEncoder::new(pixel_format));
+        let mut encoder = ZlibEncoder::new(RawEncoder::new(pixel_format));
 
         let encoded = encoder.encode(rectangle.pixels()).unwrap();
 

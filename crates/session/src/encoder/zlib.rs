@@ -15,38 +15,42 @@ use crate::Error;
 /// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zlib-encoding)
 ///
 /// The zlib encoding uses zlib to compress rectangles encoded according to the Raw Encoding.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct ZlibEncoder {
     raw_encoder: RawEncoder,
+    compressor: Compress,
 }
 
 impl ZlibEncoder {
     pub fn new(raw_encoder: RawEncoder) -> Self {
-        Self { raw_encoder }
+        Self {
+            raw_encoder,
+            compressor: Compress::new(Compression::fast(), /* zlib header */ true),
+        }
     }
 }
 
 impl PixelsEncoder for ZlibEncoder {
     type Data<'d> = &'d [Color];
 
-    fn encode(&self, data: Self::Data<'_>) -> Result<Vec<u8>, Error> {
+    fn encode(&mut self, data: Self::Data<'_>) -> Result<Vec<u8>, Error> {
         if data.is_empty() {
             return Ok(Vec::new());
         }
 
         let raw_buf = self.raw_encoder.encode(data)?;
 
-        let mut compressor = Compress::new(Compression::fast(), true);
         let mut data_to_compress = raw_buf.as_slice();
         let mut total_written = 0;
 
         let mut compressed_pixels = vec![0; raw_buf.len()];
 
         loop {
-            let read_before: usize = cast_length!(compressor.total_in(), "Zlib compressor", "read bytes")?;
-            let written_before: usize = cast_length!(compressor.total_out(), "Zlib compressor", "written bytes")?;
+            let read_before: usize = cast_length!(self.compressor.total_in(), "Zlib compressor", "read bytes")?;
+            let written_before: usize = cast_length!(self.compressor.total_out(), "Zlib compressor", "written bytes")?;
 
-            let status = compressor
+            let status = self
+                .compressor
                 .compress(
                     data_to_compress,
                     &mut compressed_pixels[total_written..],
@@ -54,8 +58,8 @@ impl PixelsEncoder for ZlibEncoder {
                 )
                 .map_err(|err| Error::new("Zlib compression failed").with_reason(err.to_string().into()))?;
 
-            let read_after: usize = cast_length!(compressor.total_in(), "Zlib compressor", "read bytes")?;
-            let written_after: usize = cast_length!(compressor.total_out(), "Zlib compressor", "written bytes")?;
+            let read_after: usize = cast_length!(self.compressor.total_in(), "Zlib compressor", "read bytes")?;
+            let written_after: usize = cast_length!(self.compressor.total_out(), "Zlib compressor", "written bytes")?;
 
             let read_len = read_after - read_before;
             let written_len = written_after - written_before;

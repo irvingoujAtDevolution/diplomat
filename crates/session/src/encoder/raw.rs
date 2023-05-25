@@ -52,7 +52,13 @@ impl RawEncoder {
                 let blue = color.blue << usize::from(self.pixel_format.blue_shift);
                 pixel |= blue;
 
-                Ok(pixel.to_be_bytes().to_vec())
+                let encoded = if self.pixel_format.big_endian {
+                    pixel.to_be_bytes().to_vec()
+                } else {
+                    pixel.to_le_bytes().to_vec()
+                };
+
+                Ok(encoded)
             }
             BitsPerPixel::Bpp32 => {
                 let mut pixel = u32::from(color.red) << usize::from(self.pixel_format.red_shift);
@@ -63,7 +69,13 @@ impl RawEncoder {
                 let blue = u32::from(color.blue) << usize::from(self.pixel_format.blue_shift);
                 pixel |= blue;
 
-                Ok(pixel.to_be_bytes().to_vec())
+                let encoded = if self.pixel_format.big_endian {
+                    pixel.to_be_bytes().to_vec()
+                } else {
+                    pixel.to_le_bytes().to_vec()
+                };
+
+                Ok(encoded)
             }
         }
     }
@@ -72,7 +84,7 @@ impl RawEncoder {
 impl PixelsEncoder for RawEncoder {
     type Data<'d> = &'d [Color];
 
-    fn encode(&self, data: Self::Data<'_>) -> Result<Vec<u8>, Error> {
+    fn encode(&mut self, data: Self::Data<'_>) -> Result<Vec<u8>, Error> {
         let mut buf = vec![0; usize::from(self.pixel_format.bits_per_pixel.bytes_per_pixel()) * data.len()];
 
         let mut cursor = WriteCursor::new(&mut buf);

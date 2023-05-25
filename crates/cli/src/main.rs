@@ -46,6 +46,8 @@ fn run(args: cli::Args) -> anyhow::Result<()> {
         args.host,
         args.port,
         GenericAuthIdentity::new(args.username, args.password, Some(Box::<OsRand>::default())),
+        args.encodings.0,
+        args.frames_dir,
     ))
     .tap(|res| match res {
         Ok(()) => {

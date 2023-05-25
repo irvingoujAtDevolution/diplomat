@@ -2,8 +2,11 @@ use std::io;
 
 #[cfg(feature = "futures")]
 use futures_util::io::{AsyncRead, AsyncWrite};
+use ironvnc_pdu::client::ClientPdu;
 use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
 use ironvnc_pdu::initialisation::OwnedServerInit;
+use ironvnc_pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
+use ironvnc_pdu::{IntoOwnedPdu, Pdu, PduDecodeWithContext, PduEncode, PduWithContext};
 use ironvnc_session::client::{ClientConnector, ClientConnectorState};
 use ironvnc_session::{NextFrameInfo, Sequence as _};
 #[cfg(feature = "tokio")]
@@ -84,4 +87,68 @@ where
         security,
         server_init,
     })
+}
+
+pub async fn receive_server_message<S>(
+    stream: S,
+    context: &MandatoryServerMessageContext,
+) -> io::Result<MandatoryServerMessage<'static>>
+where
+    S: Unpin + AsyncRead + AsyncWrite,
+{
+    let mut framed = Framed::new(stream);
+
+    info!("Begin read server message");
+
+    loop {
+        let n_read = framed.read().await?;
+
+        match NextFrameInfo::expected(
+            <MandatoryServerMessage<'_> as PduWithContext>::find_frame_length(context, framed.peek()).ok(),
+            MandatoryServerMessage::HINT,
+        ) {
+            NextFrameInfo::KnownLength {
+                len: frame_length,
+                hint: frame_hint,
+            } => {
+                trace!(frame_length, frame_hint = frame_hint.as_str(), "Read frame");
+                let frame = framed.read_exact(frame_length).await?;
+                trace!("Server message frame received");
+
+                return Ok(MandatoryServerMessage::decode_with_context(context, &frame)?.into_owned_pdu());
+            }
+            NextFrameInfo::UnknownLength { hint: frame_hint } => {
+                trace!(frame_hint = frame_hint.as_str(), "Read {n_read} bytes. Not enough...");
+            }
+            NextFrameInfo::Unexpected => {
+                // this branch should never be executed because NextFrameInfo::expected method
+                // returns either NextFrameInfo::KnownLength or NextFrameInfo::UnknownLength
+                return Err(io::Error::new(io::ErrorKind::InvalidInput, "Unexpected next frame"));
+            }
+        }
+
+        if n_read == 0 {
+            debug!("EOF detected");
+
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "connection sequence ended prematurely",
+            ));
+        }
+    }
+}
+
+pub async fn send_client_message<T: PduEncode + ClientPdu, S>(message: T, stream: S) -> io::Result<()>
+where
+    S: Unpin + AsyncRead + AsyncWrite,
+{
+    let message_len = message.frame_length();
+    let mut buff = vec![0; message_len];
+
+    let written = message.encode(&mut buff)?;
+
+    let mut framed = Framed::new(stream);
+    framed.write_all(&buff[0..written]).await?;
+
+    Ok(())
 }

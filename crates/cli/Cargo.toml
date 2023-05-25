@@ -15,13 +15,14 @@ build = "build.rs"
 [dependencies]
 ironvnc.workspace = true
 ironvnc-session-async.workspace = true
-tokio = { version = "1.25.0", features = ["rt", "net"] }
+tokio = { version = "1.25.0", default-features = false, features = ["rt", "net", "time", "fs"] }
 clap = { version = "4.1.6", features = ["derive"] }
 tracing.workspace = true
 tracing-subscriber = { version = "0.3.16", features = ["fmt", "env-filter", "local-time"] }
 anyhow = "1.0.68"
 tap = "1.0.1"
-shadow-rs = "0.21.0"
+shadow-rs = "0.20.1"
+image = { version = "0.24.6", default-features = false, features = ["png"] }
 
 [build-dependencies]
 shadow-rs = "0.21.0"

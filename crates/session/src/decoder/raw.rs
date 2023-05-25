@@ -40,7 +40,11 @@ impl RawDecoder {
             BitsPerPixel::Bpp16 => {
                 ensure_size!(name: "pixel-data", in: pixel_data, size: 2);
 
-                let pixel = u16::from_be_bytes(pixel_data[0..2].try_into().unwrap());
+                let pixel = if self.pixel_format.big_endian {
+                    u16::from_be_bytes(pixel_data[0..2].try_into().unwrap())
+                } else {
+                    u16::from_le_bytes(pixel_data[0..2].try_into().unwrap())
+                };
 
                 color.red = pixel >> self.pixel_format.red_shift & self.pixel_format.red_max;
                 color.green = pixel >> self.pixel_format.green_shift & self.pixel_format.green_max;
@@ -49,7 +53,11 @@ impl RawDecoder {
             BitsPerPixel::Bpp32 => {
                 ensure_size!(name: "pixel-data", in: pixel_data, size: 4);
 
-                let pixel = u32::from_be_bytes(pixel_data[0..4].try_into().unwrap());
+                let pixel = if self.pixel_format.big_endian {
+                    u32::from_be_bytes(pixel_data[0..4].try_into().unwrap())
+                } else {
+                    u32::from_le_bytes(pixel_data[0..4].try_into().unwrap())
+                };
 
                 let red = pixel >> self.pixel_format.red_shift & u32::from(self.pixel_format.red_max);
                 let green = pixel >> self.pixel_format.green_shift & u32::from(self.pixel_format.green_max);
@@ -66,7 +74,7 @@ impl RawDecoder {
 }
 
 impl PixelsDecoder for RawDecoder {
-    fn decode(&self, raw_data: &[u8], _: &Framebuffer, rectangle: &mut Rectangle) -> Result<(), Error> {
+    fn decode(&mut self, raw_data: &[u8], _: &Framebuffer, rectangle: &mut Rectangle) -> Result<(), Error> {
         let number_of_pixels = usize::from(rectangle.width()) * usize::from(rectangle.height());
         let bytes_per_pixel = usize::from(self.pixel_format.bits_per_pixel.bytes_per_pixel());
 

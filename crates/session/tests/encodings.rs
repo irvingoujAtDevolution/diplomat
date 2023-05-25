@@ -7,11 +7,11 @@ use proptest::proptest;
 #[test]
 fn raw_encoding() {
     proptest!(move |((pixel_format, rectangle) in rectangle_with_pixel_format())| {
-        let encoder = RawEncoder::new(pixel_format.clone());
+        let mut encoder = RawEncoder::new(pixel_format.clone());
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
-        let decoder = RawDecoder::new(pixel_format);
+        let mut decoder = RawDecoder::new(pixel_format);
 
         let framebuffer = Framebuffer::init(1080, 720, Color::DARK);
         let mut decoded_rectangle = Rectangle::init(rectangle.x_position(), rectangle.y_position(), rectangle.width(), rectangle.height(), Color::DARK);
@@ -25,11 +25,11 @@ fn raw_encoding() {
 #[test]
 fn zlib_encoding() {
     proptest!(move |((pixel_format, rectangle) in rectangle_with_pixel_format())| {
-        let encoder = ZlibEncoder::new(RawEncoder::new(pixel_format.clone()));
+        let mut encoder = ZlibEncoder::new(RawEncoder::new(pixel_format.clone()));
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
-        let decoder = ZlibDecoder::new(RawDecoder::new(pixel_format));
+        let mut decoder = ZlibDecoder::new(RawDecoder::new(pixel_format));
 
         let framebuffer = Framebuffer::init(1080, 720, Color::DARK);
         let mut decoded_rectangle = Rectangle::init(rectangle.x_position(), rectangle.y_position(), rectangle.width(), rectangle.height(), Color::DARK);

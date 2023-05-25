@@ -1,11 +1,15 @@
 //! Pixel data in a specific encoding to send after a FramebufferUpdate message
 
+use core::fmt;
 use core::mem::size_of;
 
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::pixel_format::PixelFormat;
 use crate::vec::VncSlice;
 use crate::Error;
+
+const RAW_ENCODING: &str = "raw";
+const ZLIB_ENCODING: &str = "zlib";
 
 /// This structure contains additional information that can be used
 /// for reading encodings.
@@ -23,28 +27,12 @@ pub struct Context<'a> {
 /// Supported encoding types
 ///
 /// [Encodings](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#encodings)
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 #[repr(u32)]
 pub enum EncodingType {
     Raw = 0,
     Zlib = 6,
-}
-
-impl TryFrom<u32> for EncodingType {
-    type Error = Error;
-
-    fn try_from(value: u32) -> Result<Self, Self::Error> {
-        match value {
-            0 => Ok(Self::Raw),
-            6 => Ok(Self::Zlib),
-            _ => Err(Error::InvalidMessage {
-                name: "EncodingType",
-                field: "encoding-type",
-                reason: "unsupported value",
-            }),
-        }
-    }
 }
 
 impl EncodingType {
@@ -117,6 +105,56 @@ impl EncodingType {
 
                 Ok(4 + len)
             }
+        }
+    }
+}
+
+impl fmt::Display for EncodingType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            EncodingType::Raw => f.write_str(RAW_ENCODING),
+            EncodingType::Zlib => f.write_str(ZLIB_ENCODING),
+        }
+    }
+}
+
+impl TryFrom<u32> for EncodingType {
+    type Error = Error;
+
+    fn try_from(value: u32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::Raw),
+            6 => Ok(Self::Zlib),
+            _ => Err(Error::InvalidMessage {
+                name: "EncodingType",
+                field: "encoding-type",
+                reason: "unsupported value",
+            }),
+        }
+    }
+}
+
+impl TryFrom<&str> for EncodingType {
+    type Error = Error;
+
+    fn try_from(encoding_type: &str) -> Result<Self, Self::Error> {
+        match encoding_type {
+            RAW_ENCODING => Ok(EncodingType::Raw),
+            ZLIB_ENCODING => Ok(EncodingType::Zlib),
+            _ => Err(Error::InvalidMessage {
+                name: "EncodingType",
+                field: "encoding-type",
+                reason: "unsupported value",
+            }),
+        }
+    }
+}
+
+impl From<EncodingType> for &str {
+    fn from(encoding_type: EncodingType) -> Self {
+        match encoding_type {
+            EncodingType::Raw => RAW_ENCODING,
+            EncodingType::Zlib => ZLIB_ENCODING,
         }
     }
 }
