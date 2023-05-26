@@ -11,7 +11,7 @@ use ironvnc::pdu::client::{FramebufferUpdateRequest, SetEncodings};
 use ironvnc::pdu::encoding::{EncodingType, Rectangle as RawRectangle};
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 use ironvnc::session::client::GenericAuthIdentity;
-use ironvnc::session::decoder::{decoder, PixelsDecoder};
+use ironvnc::session::decoder::{decoder, PixelsDecoder, RawDecoder};
 use ironvnc::session::framebuffer::{Color, Framebuffer, Rectangle};
 use ironvnc_session_async::connector::{receive_server_message, send_client_message, ConnectionResult};
 use tokio::fs;
@@ -85,6 +85,16 @@ impl Runner {
                 decoder(*encoding_type, server_init.pixel_format.clone()),
             );
         });
+
+        //= https://www.rfc-editor.org/rfc/rfc6143#section-7.7.1
+        //= type=implication
+        //# All RFB clients must be able
+        //# to handle pixel data in this raw encoding, and RFB servers should
+        //# only produce raw encoding unless the client specifically asks for
+        //# some other encoding type.
+        let _ = decoders
+            .entry(EncodingType::Raw)
+            .or_insert(Box::new(RawDecoder::new(server_init.pixel_format.clone())));
 
         Self {
             context: MandatoryServerMessageContext {
