@@ -14,8 +14,10 @@ use ironvnc::session::client::GenericAuthIdentity;
 use ironvnc::session::decoder::{decoder, PixelsDecoder, RawDecoder};
 use ironvnc::session::framebuffer::{Color, Framebuffer, Rectangle};
 use ironvnc_session_async::connector::{receive_server_message, send_client_message, ConnectionResult};
+use ironvnc_session_async::framed::Framed;
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
+use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::TcpStream;
 use tokio::sync::Mutex;
 use tokio::time::sleep;
@@ -48,7 +50,7 @@ pub async fn start(
     info!("Start final (active) stage");
     info!("Allowed encodings: {:?}", encodings);
 
-    Runner::new(result, encodings, frames_dir).run(stream).await
+    Runner::new(result, encodings, frames_dir, stream).run().await
 }
 
 struct Runner {
@@ -60,10 +62,17 @@ struct Runner {
     frame_seq: usize,
 
     decoders: HashMap<EncodingType, Box<dyn PixelsDecoder>>,
+    reader: Framed<OwnedReadHalf>,
+    writer: Framed<OwnedWriteHalf>,
 }
 
 impl Runner {
-    fn new(connection_result: ConnectionResult, encodings: Vec<EncodingType>, frames_dir: PathBuf) -> Self {
+    fn new(
+        connection_result: ConnectionResult,
+        encodings: Vec<EncodingType>,
+        frames_dir: PathBuf,
+        stream: TcpStream,
+    ) -> Self {
         let ConnectionResult {
             version: _,
             security: _,
@@ -95,7 +104,7 @@ impl Runner {
         let _ = decoders
             .entry(EncodingType::Raw)
             .or_insert(Box::new(RawDecoder::new(server_init.pixel_format.clone())));
-
+        let (reader, writer) = stream.into_split();
         Self {
             context: MandatoryServerMessageContext {
                 pixel_format: server_init.pixel_format,
@@ -107,16 +116,18 @@ impl Runner {
             frame_seq: 0,
 
             decoders,
+            reader: Framed::new(reader),
+            writer: Framed::new(writer),
         }
     }
 
-    async fn run(&mut self, mut stream: TcpStream) -> anyhow::Result<()> {
+    async fn run(&mut self) -> anyhow::Result<()> {
         // set supported encodings in order to avoid unwanted ones in the framebuffer updates
         send_client_message(
+            &mut self.writer,
             SetEncodings {
                 encodings: self.decoders.keys().cloned().collect(),
             },
-            &mut stream,
         )
         .await?;
 
@@ -126,6 +137,7 @@ impl Runner {
             let framebuffer = self.framebuffer.lock().await;
 
             send_client_message(
+                &mut self.writer,
                 FramebufferUpdateRequest {
                     incremental: false,
                     x_position: 0,
@@ -133,7 +145,6 @@ impl Runner {
                     width: framebuffer.width(),
                     height: framebuffer.height(),
                 },
-                &mut stream,
             )
             .await?;
 
@@ -141,12 +152,13 @@ impl Runner {
         }
 
         loop {
-            let server_message = receive_server_message(&mut stream, &self.context).await?;
+            let server_message = receive_server_message(&mut self.reader, &self.context).await?;
             self.process_server_message(server_message).await?;
 
             let framebuffer = self.framebuffer.lock().await;
 
             send_client_message(
+                &mut self.writer,
                 FramebufferUpdateRequest {
                     incremental: true,
                     x_position: 0,
@@ -154,7 +166,6 @@ impl Runner {
                     width: framebuffer.width(),
                     height: framebuffer.height(),
                 },
-                &mut stream,
             )
             .await?;
 

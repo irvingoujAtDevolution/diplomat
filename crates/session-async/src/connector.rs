@@ -90,14 +90,12 @@ where
 }
 
 pub async fn receive_server_message<S>(
-    stream: S,
+    framed: &mut Framed<S>,
     context: &MandatoryServerMessageContext,
 ) -> io::Result<MandatoryServerMessage<'static>>
 where
-    S: Unpin + AsyncRead + AsyncWrite,
+    S: Unpin + AsyncRead,
 {
-    let mut framed = Framed::new(stream);
-
     info!("Begin read server message");
 
     loop {
@@ -138,16 +136,15 @@ where
     }
 }
 
-pub async fn send_client_message<T: PduEncode + ClientPdu, S>(message: T, stream: S) -> io::Result<()>
+pub async fn send_client_message<T: PduEncode + ClientPdu, S>(framed: &mut Framed<S>, message: T) -> io::Result<()>
 where
-    S: Unpin + AsyncRead + AsyncWrite,
+    S: Unpin + AsyncWrite,
 {
     let message_len = message.frame_length();
     let mut buff = vec![0; message_len];
 
     let written = message.encode(&mut buff)?;
 
-    let mut framed = Framed::new(stream);
     framed.write_all(&buff[0..written]).await?;
 
     Ok(())
