@@ -389,7 +389,7 @@ pub fn cov_report_github(sh: &Shell, repo: &str, pr_id: u32) -> anyhow::Result<(
             .arg(format!("/repos/{repo}/issues/comments/{comment_id}"))
             .ignore_stdout()
             .run()?;
-    } else if diff.abs() < 0.0001 {
+    } else if diff.abs() > 0.005 {
         println!("Create new comment");
 
         command
