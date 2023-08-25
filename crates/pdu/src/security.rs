@@ -4,7 +4,7 @@ use core::fmt;
 
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::vec::VncSlice;
-use crate::{Error, IntoOwnedPdu, Pdu, PduDecode, PduEncode, PduHint};
+use crate::{Error, ErrorContext, IntoOwnedPdu, Pdu, PduDecode, PduEncode, PduHint};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum VncAuthenticationPduHint {
@@ -284,7 +284,7 @@ impl<'a> Pdu for DhResponse<'a> {
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
         Err(Error::Other {
-            reason: "Can not determine DhResponse frame length.",
+            context: ErrorContext::new("Can not determine DhResponse frame length."),
         })
     }
 }

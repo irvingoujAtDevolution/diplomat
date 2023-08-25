@@ -1,9 +1,9 @@
 use alloc::vec::Vec;
 use alloc::{format, vec};
 
-use crate::Error;
+use ironvnc_pdu::{Error, ErrorContext};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Copy)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct Color {
     pub red: u16,
@@ -17,6 +17,21 @@ impl Color {
         green: 0,
         blue: 0,
     };
+
+    pub const WHITE: Color = Color {
+        red: 0xFF,
+        green: 0xFF,
+        blue: 0xFF,
+    };
+
+    pub fn from_xrgb(xrgb: u32) -> Self {
+        let bytes = xrgb.to_be_bytes();
+        Color {
+            red: u16::from(bytes[1]),
+            green: u16::from(bytes[2]),
+            blue: u16::from(bytes[3]),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,8 +82,13 @@ impl Rectangle {
         let height = height.into();
 
         if pixels.len() != width * height {
-            return Err(Error::new("Invalid pixels amount")
-                .with_reason(format!("Expected {} pixels but got {}.", width * height, pixels.len()).into()));
+            return Err(Error::Other {
+                context: ErrorContext::new("Invalid pixels amount").with_reason(format!(
+                    "Expected {} pixels but got {}.",
+                    width * height,
+                    pixels.len()
+                )),
+            });
         }
 
         Ok(())
@@ -166,14 +186,13 @@ impl Framebuffer {
 
     pub fn new(width: u16, height: u16, buffer: Vec<Color>) -> Result<Self, Error> {
         if usize::from(width) * usize::from(height) != buffer.len() {
-            return Err(Error::new("Invalid Framebuffer pixels len").with_reason(
-                format!(
+            return Err(Error::Other {
+                context: ErrorContext::new("Invalid Framebuffer pixels len").with_reason(format!(
                     "Expected width * height = {} pixels but got {}.",
                     usize::from(width) * usize::from(height),
                     buffer.len()
-                )
-                .into(),
-            ));
+                )),
+            });
         }
 
         Ok(Self { width, height, buffer })
@@ -185,27 +204,25 @@ impl Framebuffer {
 
     pub fn get_rectangle(&self, rectangle: &mut Rectangle) -> Result<(), Error> {
         if rectangle.width() + rectangle.x_position() > self.width {
-            return Err(Error::new("Rectangle extends beyond the framebuffer").with_reason(
-                format!(
+            return Err(Error::Other {
+                context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
                     "Rectangle x-position({}), width({}). Framebuffer width: ({}).",
                     rectangle.x_position(),
                     rectangle.width(),
                     self.width
-                )
-                .into(),
-            ));
+                )),
+            });
         }
 
         if rectangle.height() + rectangle.y_position() > self.height {
-            return Err(Error::new("Rectangle extends beyond the framebuffer").with_reason(
-                format!(
+            return Err(Error::Other {
+                context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
                     "Rectangle y-position({}), height({}). Framebuffer height: ({}).",
                     rectangle.y_position(),
                     rectangle.height(),
                     self.width
-                )
-                .into(),
-            ));
+                )),
+            });
         }
 
         let pixels_amount = rectangle.width() * rectangle.height();
@@ -237,27 +254,25 @@ impl Framebuffer {
         let rectangle_y_position = usize::from(rectangle.y_position());
 
         if rectangle_width + rectangle_x_position > width {
-            return Err(Error::new("Rectangle extends beyond the framebuffer").with_reason(
-                format!(
+            return Err(Error::Other {
+                context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
                     "Rectangle x-position({}), width({}). Framebuffer width: ({}).",
                     rectangle.x_position(),
                     rectangle.width(),
                     self.width
-                )
-                .into(),
-            ));
+                )),
+            });
         }
 
         if rectangle_height + rectangle_y_position > height {
-            return Err(Error::new("Rectangle extends beyond the framebuffer").with_reason(
-                format!(
+            return Err(Error::Other {
+                context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
                     "Rectangle y-position({}), height({}). Framebuffer height: ({}).",
                     rectangle.y_position(),
                     rectangle.height(),
                     self.width
-                )
-                .into(),
-            ));
+                )),
+            });
         }
 
         let pixels = rectangle.pixels();

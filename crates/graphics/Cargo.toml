@@ -17,7 +17,7 @@ std = []
 arbitrary = ["std", "dep:arbitrary"]
 
 [dependencies]
-tap = "1.0.1"
+ironvnc-pdu.workspace = true # for Error only
 arbitrary = { version = "1", features = ["derive"], optional = true }
 
 [dev-dependencies]

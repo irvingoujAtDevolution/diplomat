@@ -1,4 +1,4 @@
-use ironvnc_session::framebuffer::{Color, Rectangle};
+use ironvnc_graphics::{Color, Rectangle};
 use ironvnc_session_generators::encoding::framebuffer_with_rectangle;
 use proptest::proptest;
 

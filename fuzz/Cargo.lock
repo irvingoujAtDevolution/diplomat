@@ -36,6 +36,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d468802bab17cbc0cc575e9b053f41e72aa36bfa6b7f55e3529ffa43161b97fa"
 
 [[package]]
+name = "bitreader"
+version = "0.3.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f10043e4864d975e7f197f993ec4018636ad93946724b2571c4474d51845869b"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
 name = "block-padding"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -164,13 +173,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironard-mvs"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "bitreader",
+ "ironvnc-graphics",
+ "ironvnc-pdu",
+ "tracing",
+]
+
+[[package]]
+name = "ironard-pdu"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "ironvnc-pdu",
+]
+
+[[package]]
 name = "ironvnc-fuzz"
 version = "0.0.0"
 dependencies = [
  "arbitrary",
+ "ironard-mvs",
+ "ironard-pdu",
+ "ironvnc-graphics",
  "ironvnc-pdu",
  "ironvnc-session",
  "libfuzzer-sys",
+]
+
+[[package]]
+name = "ironvnc-graphics"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "ironvnc-pdu",
 ]
 
 [[package]]
@@ -189,6 +228,8 @@ dependencies = [
  "des",
  "ecb",
  "flate2",
+ "ironard-mvs",
+ "ironvnc-graphics",
  "ironvnc-pdu",
  "md5",
  "num-bigint-dig",

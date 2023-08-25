@@ -1,12 +1,12 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
+use ironvnc_graphics::Color;
 use ironvnc_pdu::cast_length;
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
 
 use super::PixelsEncoder;
-use crate::framebuffer::Color;
 use crate::Error;
 
 /// Raw encoding encoder

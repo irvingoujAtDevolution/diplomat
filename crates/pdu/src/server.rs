@@ -14,12 +14,14 @@ use alloc::vec::Vec;
 use core::mem::size_of;
 
 use crate::cursor::{ReadCursor, WriteCursor};
-use crate::encoding::Rectangle;
+#[cfg(feature = "arbitrary")]
+use crate::encoding::EncodingSetArbitrary;
+use crate::encoding::{EncodingSet, Rectangle};
 use crate::padding::Padding;
 use crate::pixel_format::PixelFormat;
 use crate::{
-    Error, IntoOwnedPdu, Pdu, PduDecode, PduDecodeWithContext, PduEncode, PduHint, PduWithContext, TypedPdu,
-    TypedPduDecode, TypedPduEncode,
+    Error, ErrorContext, IntoOwnedPdu, Pdu, PduDecode, PduDecodeWithContext, PduEncode, PduHint, PduWithContext,
+    TypedPdu, TypedPduDecode, TypedPduEncode,
 };
 
 pub trait ServerPdu {}
@@ -79,8 +81,11 @@ impl PduHint for MandatoryServerMessageHint {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MandatoryServerMessage<'a> {
-    FramebufferUpdate(FramebufferUpdate<'a>),
+pub enum MandatoryServerMessage<'a, E>
+where
+    E: EncodingSet,
+{
+    FramebufferUpdate(FramebufferUpdate<'a, E>),
     SetColorMapEntries(SetColorMapEntries),
     Bell(()),
     ServerCutText(()),
@@ -88,7 +93,10 @@ pub enum MandatoryServerMessage<'a> {
 
 // we can replace it with derive macro when all server messages will be implemented
 #[cfg(feature = "arbitrary")]
-impl<'a> arbitrary::Arbitrary<'a> for MandatoryServerMessage<'a> {
+impl<'a, E> arbitrary::Arbitrary<'a> for MandatoryServerMessage<'a, E>
+where
+    E: EncodingSet + arbitrary::Arbitrary<'a>,
+{
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         match u.choose_index(2)? {
             0 => Ok(MandatoryServerMessage::FramebufferUpdate(FramebufferUpdate::arbitrary(
@@ -103,9 +111,12 @@ impl<'a> arbitrary::Arbitrary<'a> for MandatoryServerMessage<'a> {
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'a> MandatoryServerMessage<'a> {
+impl<'a, E> MandatoryServerMessage<'a, E>
+where
+    E: EncodingSet + EncodingSetArbitrary<EncodingSet = E>,
+{
     pub fn arbitrary_with_context(
-        context: <MandatoryServerMessage as PduWithContext>::Context<'_>,
+        context: <MandatoryServerMessage<E> as PduWithContext>::Context<'_>,
         u: &mut arbitrary::Unstructured<'a>,
     ) -> arbitrary::Result<Self> {
         match u.choose_index(2)? {
@@ -120,12 +131,15 @@ impl<'a> MandatoryServerMessage<'a> {
     }
 }
 
-impl<'a> ServerPdu for MandatoryServerMessage<'a> {}
+impl<'a, E> ServerPdu for MandatoryServerMessage<'a, E> where E: EncodingSet {}
 
-pub type OwnedMandatoryServerMessage = MandatoryServerMessage<'static>;
+pub type OwnedMandatoryServerMessage<E> = MandatoryServerMessage<'static, E>;
 
-impl IntoOwnedPdu for MandatoryServerMessage<'_> {
-    type Owned = OwnedMandatoryServerMessage;
+impl<E> IntoOwnedPdu for MandatoryServerMessage<'_, E>
+where
+    E: EncodingSet + 'static,
+{
+    type Owned = OwnedMandatoryServerMessage<E>;
 
     fn into_owned_pdu(self) -> Self::Owned {
         match self {
@@ -139,14 +153,17 @@ impl IntoOwnedPdu for MandatoryServerMessage<'_> {
     }
 }
 
-impl<'a> Pdu for MandatoryServerMessage<'a> {
+impl<'a, E> Pdu for MandatoryServerMessage<'a, E>
+where
+    E: EncodingSet,
+{
     const HINT: &'static dyn PduHint = &MandatoryServerMessageHint;
 
     const FIXED_PART_SIZE: usize = 1 /* message-type */;
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
         Err(Error::Other {
-            reason: "Can not determine MandatoryServerMessage frame length.",
+            context: ErrorContext::new("Can not determine MandatoryServerMessage frame length."),
         })
     }
 }
@@ -157,14 +174,17 @@ pub struct MandatoryServerMessageContext {
     pub pixel_format: PixelFormat,
 }
 
-impl<'a> PduWithContext for MandatoryServerMessage<'a> {
+impl<'a, E> PduWithContext for MandatoryServerMessage<'a, E>
+where
+    E: EncodingSet,
+{
     type Context<'c> = &'c MandatoryServerMessageContext;
 
     fn find_frame_length(context: Self::Context<'_>, bytes: &[u8]) -> Result<usize, Error> {
         ensure_fixed_part_size!(in: bytes);
 
         match bytes[0] {
-            0 => <FramebufferUpdate as PduWithContext>::find_frame_length(&context.pixel_format, bytes),
+            0 => <FramebufferUpdate<E> as PduWithContext>::find_frame_length(&context.pixel_format, bytes),
             1 => SetColorMapEntries::find_frame_length(bytes),
             2 => todo!(),
             3 => todo!(),
@@ -176,7 +196,10 @@ impl<'a> PduWithContext for MandatoryServerMessage<'a> {
     }
 }
 
-impl<'a> PduEncode for MandatoryServerMessage<'a> {
+impl<'a, E> PduEncode for MandatoryServerMessage<'a, E>
+where
+    E: EncodingSet,
+{
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             MandatoryServerMessage::FramebufferUpdate(message) => message.encode_cursor(dst),
@@ -188,7 +211,7 @@ impl<'a> PduEncode for MandatoryServerMessage<'a> {
 
     fn hint(&self) -> &'static dyn PduHint {
         match self {
-            MandatoryServerMessage::FramebufferUpdate(_) => <FramebufferUpdate as TypedPdu>::HINT,
+            MandatoryServerMessage::FramebufferUpdate(_) => <FramebufferUpdate<E> as TypedPdu>::HINT,
             MandatoryServerMessage::SetColorMapEntries(_) => <SetColorMapEntries as TypedPdu>::HINT,
             MandatoryServerMessage::Bell(_) => todo!(),
             MandatoryServerMessage::ServerCutText(_) => todo!(),
@@ -205,7 +228,10 @@ impl<'a> PduEncode for MandatoryServerMessage<'a> {
     }
 }
 
-impl<'de> PduDecodeWithContext<'de> for MandatoryServerMessage<'de> {
+impl<'de, E> PduDecodeWithContext<'de> for MandatoryServerMessage<'de, E>
+where
+    E: EncodingSet,
+{
     fn decode_cursor_with_context<'c>(context: Self::Context<'c>, src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -232,12 +258,18 @@ impl<'de> PduDecodeWithContext<'de> for MandatoryServerMessage<'de> {
 /// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#framebufferupdate)
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct FramebufferUpdate<'a> {
-    pub rectangles: Vec<Rectangle<'a>>,
+pub struct FramebufferUpdate<'a, E>
+where
+    E: EncodingSet,
+{
+    pub rectangles: Vec<Rectangle<'a, E>>,
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'a> FramebufferUpdate<'a> {
+impl<'a, E> FramebufferUpdate<'a, E>
+where
+    E: EncodingSet + EncodingSetArbitrary<EncodingSet = E>,
+{
     pub fn arbitrary_with_context(
         pixel_format: &PixelFormat,
         u: &mut arbitrary::Unstructured<'a>,
@@ -254,12 +286,15 @@ impl<'a> FramebufferUpdate<'a> {
     }
 }
 
-impl<'a> ServerPdu for FramebufferUpdate<'a> {}
+impl<'a, E> ServerPdu for FramebufferUpdate<'a, E> where E: EncodingSet {}
 
-pub type OwnedFramebufferUpdate = FramebufferUpdate<'static>;
+pub type OwnedFramebufferUpdate<E> = FramebufferUpdate<'static, E>;
 
-impl IntoOwnedPdu for FramebufferUpdate<'_> {
-    type Owned = OwnedFramebufferUpdate;
+impl<E> IntoOwnedPdu for FramebufferUpdate<'_, E>
+where
+    E: EncodingSet + 'static,
+{
+    type Owned = OwnedFramebufferUpdate<E>;
 
     fn into_owned_pdu(self) -> Self::Owned {
         FramebufferUpdate {
@@ -268,7 +303,10 @@ impl IntoOwnedPdu for FramebufferUpdate<'_> {
     }
 }
 
-impl<'a> TypedPdu for FramebufferUpdate<'a> {
+impl<'a, E> TypedPdu for FramebufferUpdate<'a, E>
+where
+    E: EncodingSet,
+{
     const HINT: &'static dyn PduHint = &ServerPduHint::FramebufferUpdate;
 
     const MESSAGE_TYPE: u8 = 0;
@@ -277,12 +315,15 @@ impl<'a> TypedPdu for FramebufferUpdate<'a> {
 
     fn find_body_length(_bytes: &[u8]) -> Result<usize, Error> {
         Err(Error::Other {
-            reason: "Can not determine FramebufferUpdate frame length.",
+            context: ErrorContext::new("Can not determine FramebufferUpdate frame length."),
         })
     }
 }
 
-impl<'a> PduWithContext for FramebufferUpdate<'a> {
+impl<'a, E> PduWithContext for FramebufferUpdate<'a, E>
+where
+    E: EncodingSet,
+{
     type Context<'c> = &'c PixelFormat;
 
     fn find_frame_length(context: Self::Context<'_>, bytes: &[u8]) -> Result<usize, Error> {
@@ -300,14 +341,17 @@ impl<'a> PduWithContext for FramebufferUpdate<'a> {
         let mut len = Self::FIXED_PART_SIZE;
 
         for _ in 0..number_of_rectangles {
-            len += Rectangle::find_length(context, &mut src)?;
+            len += Rectangle::<E>::find_length(context, &mut src)?;
         }
 
         Ok(len)
     }
 }
 
-impl<'a> TypedPduEncode for FramebufferUpdate<'a> {
+impl<'a, E> TypedPduEncode for FramebufferUpdate<'a, E>
+where
+    E: EncodingSet,
+{
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
@@ -325,11 +369,18 @@ impl<'a> TypedPduEncode for FramebufferUpdate<'a> {
     }
 
     fn body_length(&self) -> usize {
-        <Self as TypedPdu>::BODY_FIXED_PART_SIZE + self.rectangles.iter().map(|r| r.length()).sum::<usize>()
+        let mut len = <Self as TypedPdu>::BODY_FIXED_PART_SIZE;
+        for rectangle in self.rectangles.iter() {
+            len += rectangle.length();
+        }
+        len
     }
 }
 
-impl<'de> PduDecodeWithContext<'de> for FramebufferUpdate<'de> {
+impl<'de, E> PduDecodeWithContext<'de> for FramebufferUpdate<'de, E>
+where
+    E: EncodingSet,
+{
     fn decode_cursor_with_context(context: Self::Context<'_>, src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         let message_type = src.read_u8();
 
@@ -344,7 +395,10 @@ impl<'de> PduDecodeWithContext<'de> for FramebufferUpdate<'de> {
     }
 }
 
-impl<'de> ServerPduDecodeWithContext<'de> for FramebufferUpdate<'de> {
+impl<'de, E> ServerPduDecodeWithContext<'de> for FramebufferUpdate<'de, E>
+where
+    E: EncodingSet,
+{
     fn decode_body_cursor_with_context(context: Self::Context<'_>, src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 

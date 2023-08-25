@@ -1,15 +1,61 @@
 //! Pixel data in a specific encoding to send after a FramebufferUpdate message
 
-use core::fmt;
+use core::fmt::Debug;
 use core::mem::size_of;
 
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::pixel_format::PixelFormat;
 use crate::vec::VncSlice;
-use crate::Error;
+use crate::{Error, ErrorContext};
 
-const RAW_ENCODING: &str = "raw";
-const ZLIB_ENCODING: &str = "zlib";
+#[cfg(feature = "arbitrary")]
+pub trait EncodingSetArbitrary {
+    type EncodingSet: EncodingSet;
+    fn arbitrary_with_context<'a>(
+        context: Context<'_>,
+        u: &mut arbitrary::Unstructured<'a>,
+    ) -> arbitrary::Result<Encoding<'a, Self::EncodingSet>>;
+}
+
+pub trait EncodingSet {
+    #[cfg(not(feature = "arbitrary"))]
+    type Type: TryFrom<EncodingType, Error = Error> + Into<EncodingType> + Debug + Copy + PartialEq + Eq;
+    #[cfg(feature = "arbitrary")]
+    type Type: TryFrom<EncodingType, Error = Error>
+        + Into<EncodingType>
+        + Debug
+        + Copy
+        + PartialEq
+        + Eq
+        + arbitrary::Arbitrary<'static>;
+    fn write_data(encoding_type: Self::Type, data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error>;
+    fn read_data<'r>(
+        encoding_type: Self::Type,
+        context: &Context<'_>,
+        src: &mut ReadCursor<'r>,
+    ) -> Result<&'r [u8], Error>;
+    fn find_data_length(
+        encoding_type: Self::Type,
+        context: &Context<'_>,
+        src: &mut ReadCursor<'_>,
+    ) -> Result<usize, Error>;
+
+    /// Returns the length of the tag associated to the encoding type.
+    ///
+    /// In this context, a tag is a fixed-size data structure containing
+    /// supplementary data along the compressed payload.
+    /// For instance, the [zlib encoding] has a `length` field, that we call the tag,
+    /// which is used to find the length of the `zlibData` array, the payload.
+    ///
+    /// [zlib encoding]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#766zlib-encoding
+
+    fn tag_length(encoding_type: Self::Type) -> usize;
+
+    fn raw_encoding_type(encoding_type: Self::Type) -> EncodingType;
+
+    #[cfg(feature = "arbitrary")]
+    fn arbitrary_encoding_type(u: &mut arbitrary::Unstructured) -> arbitrary::Result<Self::Type>;
+}
 
 /// This structure contains additional information that can be used
 /// for reading encodings.
@@ -24,46 +70,160 @@ pub struct Context<'a> {
     pub height: u16,
 }
 
-/// Supported encoding types
+/// Encoding or pseudo-encoding type in which pixel data can be sent by the server.
 ///
 /// [Encodings](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#encodings)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-#[repr(u32)]
-pub enum EncodingType {
-    Raw = 0,
-    Zlib = 6,
-}
+#[repr(transparent)]
+pub struct EncodingType(i32);
 
 impl EncodingType {
-    pub const SIZE: usize = size_of::<EncodingType>();
+    pub const SIZE: usize = size_of::<u32>();
 
-    pub fn as_u32(&self) -> u32 {
-        *self as u32
-    }
+    // Image encodings
+    pub const RAW: Self = Self(0);
+    pub const ZLIB: Self = Self(6);
+    pub const MVS: Self = Self(1011);
 
-    pub fn write(&self, dst: &mut WriteCursor<'_>) {
-        dst.write_u32(self.as_u32());
-    }
+    // Pseudo encodings
+    pub const DISPLAY_INFO_ID: Self = Self(1101);
+    pub const DISPLAY_INFO_ID2: Self = Self(1105);
 
-    pub fn write_data(&self, data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        match self {
-            EncodingType::Raw => dst.write_slice(data),
-            EncodingType::Zlib => {
-                dst.write_u32(cast_length!(data.len(), "Zlib-encoding", "length")?);
-                dst.write_slice(data);
-            }
-        };
+    pub fn write(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        let encoding_type = i32::from(*self);
+        dst.write_i32(encoding_type);
         Ok(())
     }
 
     pub fn read(src: &mut ReadCursor) -> Result<Self, Error> {
-        src.read_u32().try_into()
+        let encoding_type = src.read_i32();
+        Ok(Self(encoding_type))
+    }
+}
+
+impl From<i32> for EncodingType {
+    fn from(value: i32) -> Self {
+        Self(value)
+    }
+}
+
+impl From<EncodingType> for i32 {
+    fn from(value: EncodingType) -> Self {
+        value.0
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct Encoding<'a, E>
+where
+    E: EncodingSet,
+{
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = E::arbitrary_encoding_type))]
+    pub encoding_type: E::Type,
+    pub encoding_data: VncSlice<'a>,
+}
+
+pub type OwnedEncoding<E> = Encoding<'static, E>;
+
+impl<'a, E> Encoding<'a, E>
+where
+    E: EncodingSet,
+{
+    pub fn write(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        let encoding_type: EncodingType = <E as EncodingSet>::raw_encoding_type(self.encoding_type);
+        encoding_type.write(dst)?;
+        <E as EncodingSet>::write_data(self.encoding_type, &self.encoding_data, dst)?;
+
+        Ok(())
     }
 
-    pub fn read_data<'r>(&self, context: &Context<'_>, src: &mut ReadCursor<'r>) -> Result<&'r [u8], Error> {
-        match self {
-            EncodingType::Raw => {
+    pub fn data_length(&self) -> usize {
+        self.encoding_data.len() + <E as EncodingSet>::tag_length(self.encoding_type)
+    }
+
+    pub fn read<'c>(context: &Context<'c>, src: &mut ReadCursor<'a>) -> Result<Self, Error> {
+        let encoding_type: EncodingType = EncodingType::read(src)?;
+        let encoding_type = E::Type::try_from(encoding_type)?;
+
+        let encoding_data = <E as EncodingSet>::read_data(encoding_type, context, src)?;
+
+        Ok(Self {
+            encoding_type,
+            encoding_data: encoding_data.into(),
+        })
+    }
+
+    pub fn find_data_length(context: &Context<'_>, src: &mut ReadCursor<'_>) -> Result<usize, Error> {
+        let encoding_type = EncodingType::read(src)?;
+        let encoding_type = <E as EncodingSet>::Type::try_from(encoding_type)?;
+        <E as EncodingSet>::find_data_length(encoding_type, context, src)
+    }
+
+    pub fn into_owned(self) -> OwnedEncoding<E> {
+        Encoding {
+            encoding_type: self.encoding_type,
+            encoding_data: self.encoding_data.into_owned(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum EncodingTypeRfc6143 {
+    Raw,
+    Zlib,
+}
+
+impl TryFrom<EncodingType> for EncodingTypeRfc6143 {
+    type Error = Error;
+
+    fn try_from(value: EncodingType) -> Result<Self, Self::Error> {
+        match value {
+            EncodingType::RAW => Ok(EncodingTypeRfc6143::Raw),
+            EncodingType::ZLIB => Ok(EncodingTypeRfc6143::Zlib),
+            _ => Err(Error::Other {
+                context: ErrorContext::new("encoding type is not supported by RFC6143"),
+            }),
+        }
+    }
+}
+
+impl From<EncodingTypeRfc6143> for EncodingType {
+    fn from(value: EncodingTypeRfc6143) -> EncodingType {
+        match value {
+            EncodingTypeRfc6143::Raw => EncodingType::RAW,
+            EncodingTypeRfc6143::Zlib => EncodingType::ZLIB,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct EncodingSetRfc6143;
+
+impl EncodingSet for EncodingSetRfc6143 {
+    type Type = EncodingTypeRfc6143;
+
+    fn write_data(encoding_type: EncodingTypeRfc6143, data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        match encoding_type {
+            EncodingTypeRfc6143::Raw => dst.write_slice(data),
+            EncodingTypeRfc6143::Zlib => {
+                dst.write_u32(cast_length!(data.len(), "Zlib-encoding", "length")?);
+                dst.write_slice(data);
+            }
+        };
+
+        Ok(())
+    }
+
+    fn read_data<'r>(
+        encoding_type: EncodingTypeRfc6143,
+        context: &Context<'_>,
+        src: &mut ReadCursor<'r>,
+    ) -> Result<&'r [u8], Error> {
+        match encoding_type {
+            EncodingTypeRfc6143::Raw => {
                 let width = usize::from(context.width);
                 let height = usize::from(context.height);
                 let bytes_per_pixel = usize::from(context.pixel_format.bits_per_pixel.bytes_per_pixel());
@@ -73,9 +233,9 @@ impl EncodingType {
 
                 Ok(src.read_slice(size))
             }
-            EncodingType::Zlib => {
+            EncodingTypeRfc6143::Zlib => {
                 ensure_size!(name: "Zlib encoding data length", in: src, size: 4);
-                let len = cast_length!(u32::from_be_bytes(src.read_array::<4>()), "Zlib-encoding", "length")?;
+                let len = cast_length!(src.read_u32(), "Zlib-encoding", "length")?;
 
                 ensure_size!(name: "Zlib encoding data", in: src, size: len);
                 Ok(src.read_slice(len))
@@ -83,9 +243,13 @@ impl EncodingType {
         }
     }
 
-    pub fn find_data_length(&self, context: &Context<'_>, src: &mut ReadCursor<'_>) -> Result<usize, Error> {
-        match self {
-            EncodingType::Raw => {
+    fn find_data_length(
+        encoding_type: EncodingTypeRfc6143,
+        context: &Context<'_>,
+        src: &mut ReadCursor<'_>,
+    ) -> Result<usize, Error> {
+        match encoding_type {
+            EncodingTypeRfc6143::Raw => {
                 let width = usize::from(context.width);
                 let height = usize::from(context.height);
                 let bytes_per_pixel = usize::from(context.pixel_format.bits_per_pixel.bytes_per_pixel());
@@ -96,7 +260,7 @@ impl EncodingType {
 
                 Ok(len)
             }
-            EncodingType::Zlib => {
+            EncodingTypeRfc6143::Zlib => {
                 ensure_size!(name: "Zlib encoding data length", in: src, size: 4);
 
                 let len = cast_length!(src.read_u32(), "Zlib-encoding", "length")?;
@@ -107,77 +271,41 @@ impl EncodingType {
             }
         }
     }
-}
 
-impl fmt::Display for EncodingType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            EncodingType::Raw => f.write_str(RAW_ENCODING),
-            EncodingType::Zlib => f.write_str(ZLIB_ENCODING),
-        }
-    }
-}
-
-impl TryFrom<u32> for EncodingType {
-    type Error = Error;
-
-    fn try_from(value: u32) -> Result<Self, Self::Error> {
-        match value {
-            0 => Ok(Self::Raw),
-            6 => Ok(Self::Zlib),
-            _ => Err(Error::InvalidMessage {
-                name: "EncodingType",
-                field: "encoding-type",
-                reason: "unsupported value",
-            }),
-        }
-    }
-}
-
-impl TryFrom<&str> for EncodingType {
-    type Error = Error;
-
-    fn try_from(encoding_type: &str) -> Result<Self, Self::Error> {
+    fn tag_length(encoding_type: Self::Type) -> usize {
         match encoding_type {
-            RAW_ENCODING => Ok(EncodingType::Raw),
-            ZLIB_ENCODING => Ok(EncodingType::Zlib),
-            _ => Err(Error::InvalidMessage {
-                name: "EncodingType",
-                field: "encoding-type",
-                reason: "unsupported value",
-            }),
+            EncodingTypeRfc6143::Raw => 0,
+            EncodingTypeRfc6143::Zlib => 4,
         }
     }
-}
 
-impl From<EncodingType> for &str {
-    fn from(encoding_type: EncodingType) -> Self {
+    fn raw_encoding_type(encoding_type: Self::Type) -> EncodingType {
         match encoding_type {
-            EncodingType::Raw => RAW_ENCODING,
-            EncodingType::Zlib => ZLIB_ENCODING,
+            EncodingTypeRfc6143::Raw => EncodingType::RAW,
+            EncodingTypeRfc6143::Zlib => EncodingType::ZLIB,
         }
     }
-}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct Encoding<'a> {
-    pub encoding_type: EncodingType,
-    pub encoding_data: VncSlice<'a>,
+    #[cfg(feature = "arbitrary")]
+    fn arbitrary_encoding_type(u: &mut arbitrary::Unstructured) -> arbitrary::Result<Self::Type> {
+        u.arbitrary()
+    }
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'a> Encoding<'a> {
-    pub fn arbitrary_with_context(
+impl EncodingSetArbitrary for EncodingSetRfc6143 {
+    type EncodingSet = EncodingSetRfc6143;
+
+    fn arbitrary_with_context<'a>(
         context: Context<'_>,
         u: &mut arbitrary::Unstructured<'a>,
-    ) -> arbitrary::Result<Self> {
+    ) -> arbitrary::Result<Encoding<'a, Self::EncodingSet>> {
         use arbitrary::Arbitrary;
 
-        let encoding_type = EncodingType::arbitrary(u)?;
+        let encoding_type = EncodingTypeRfc6143::arbitrary(u)?;
 
         let encoding_data = match encoding_type {
-            EncodingType::Raw => {
+            EncodingTypeRfc6143::Raw => {
                 let width = usize::from(context.width);
                 let height = usize::from(context.height);
                 let bytes_per_pixel = usize::from(context.pixel_format.bits_per_pixel.bytes_per_pixel());
@@ -186,72 +314,37 @@ impl<'a> Encoding<'a> {
 
                 VncSlice::from_slice(u.bytes(size)?)
             }
-            EncodingType::Zlib => {
+            EncodingTypeRfc6143::Zlib => {
                 let size = u.choose_index(cast_length!(u32::MAX, "Zlib-encoding", "length").unwrap())?;
                 VncSlice::from_slice(u.bytes(size)?)
             }
         };
 
-        Ok(Self {
+        Ok(Encoding {
             encoding_type,
             encoding_data,
         })
     }
 }
 
-pub type OwnedEncoding = Encoding<'static>;
-
-impl<'a> Encoding<'a> {
-    pub fn write(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        self.encoding_type.write(dst);
-        self.encoding_type.write_data(&self.encoding_data, dst)?;
-
-        Ok(())
-    }
-
-    pub fn data_length(&self) -> usize {
-        match self.encoding_type {
-            EncodingType::Raw => self.encoding_data.len(),
-            EncodingType::Zlib => self.encoding_data.len() + 4,
-        }
-    }
-
-    pub fn read<'c>(context: &Context<'c>, src: &mut ReadCursor<'a>) -> Result<Self, Error> {
-        let encoding_type = EncodingType::read(src)?;
-        let encoding_data = encoding_type.read_data(context, src)?;
-
-        Ok(Self {
-            encoding_type,
-            encoding_data: encoding_data.into(),
-        })
-    }
-
-    pub fn find_data_length(context: &Context<'_>, src: &mut ReadCursor<'_>) -> Result<usize, Error> {
-        let encoding_type = EncodingType::read(src)?;
-
-        encoding_type.find_data_length(context, src)
-    }
-
-    pub fn into_owned(self) -> OwnedEncoding {
-        Encoding {
-            encoding_type: self.encoding_type,
-            encoding_data: self.encoding_data.into_owned(),
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct Rectangle<'a> {
+pub struct Rectangle<'a, E>
+where
+    E: EncodingSet,
+{
     pub x_position: u16,
     pub y_position: u16,
     pub width: u16,
     pub height: u16,
-    pub encoding: Encoding<'a>,
+    pub encoding: Encoding<'a, E>,
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'a> Rectangle<'a> {
+impl<'a, E> Rectangle<'a, E>
+where
+    E: EncodingSet + EncodingSetArbitrary<EncodingSet = E>,
+{
     pub fn arbitrary_with_context(
         pixel_format: &PixelFormat,
         u: &mut arbitrary::Unstructured<'a>,
@@ -261,9 +354,9 @@ impl<'a> Rectangle<'a> {
         let width = cast_length!(u.choose_index(usize::from(u16::MAX))?, "Rectangle", "width").unwrap();
         let height = cast_length!(u.choose_index(usize::from(u16::MAX))?, "Rectangle", "height").unwrap();
 
-        let encoding = Encoding::arbitrary_with_context(
+        let encoding = E::arbitrary_with_context(
             Context {
-                pixel_format: &pixel_format,
+                pixel_format,
                 width,
                 height,
             },
@@ -280,9 +373,12 @@ impl<'a> Rectangle<'a> {
     }
 }
 
-pub type OwnedRectangle = Rectangle<'static>;
+pub type OwnedRectangle<E> = Rectangle<'static, E>;
 
-impl<'a> Rectangle<'a> {
+impl<'a, E> Rectangle<'a, E>
+where
+    E: EncodingSet,
+{
     pub const FIXED_PART_SIZE: usize =
         2 /* x position */ + 2 /* y position */ + 2 /* width */ + 2 /* height */ + EncodingType::SIZE;
 
@@ -331,7 +427,7 @@ impl<'a> Rectangle<'a> {
         let height = src.read_u16();
 
         Ok(Self::FIXED_PART_SIZE
-            + Encoding::find_data_length(
+            + Encoding::<E>::find_data_length(
                 &Context {
                     pixel_format,
                     width,
@@ -341,23 +437,12 @@ impl<'a> Rectangle<'a> {
             )?)
     }
 
-    pub fn into_owned(self) -> OwnedRectangle {
+    pub fn into_owned(self) -> OwnedRectangle<E> {
         Rectangle {
             encoding: self.encoding.into_owned(),
             ..self
         }
     }
-}
-
-/// Raw pixel data, the simplest encoding type.
-///
-/// In this case the data consists of width * height pixel values (where width and height are the width and height of the rectangle).
-/// The values simply represent each pixel in left-to-right scanline order.
-/// All RFB clients must be able to cope with pixel data in this raw encoding,
-/// and RFB servers should only produce raw encoding unless the client specifically asks for some other encoding type.
-// NOTE: I’m not sure this struct is useful at all. It might be good enough to simply write the bytes directly into the stream.
-pub struct RawEncoding<'a> {
-    pub pixels: &'a [u8],
 }
 
 // NOTE: more exotic encodings (those not found in RFC6143) should go into a separate crate

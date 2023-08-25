@@ -12,7 +12,6 @@ pub mod decoder;
 pub mod decryptor;
 pub mod encoder;
 pub mod encryptor;
-pub mod framebuffer;
 pub mod rand;
 pub mod secret;
 pub mod security_handshake;
@@ -179,17 +178,23 @@ impl fmt::Display for Error {
             write!(f, " [source: {source}]")?;
         }
 
+        if let Some(reason) = &self.reason {
+            write!(f, " [reason: {reason}]")?;
+        }
+
         Ok(())
     }
 }
 // end-no-coverage //
+
+pub type SessionResult<T> = Result<T, Error>;
 
 pub trait SessionResultExt {
     fn with_context(self, context: &'static str) -> Self;
     fn with_state(self, state: &dyn State) -> Self;
 }
 
-impl<T> SessionResultExt for Result<T, Error> {
+impl<T> SessionResultExt for SessionResult<T> {
     fn with_context(self, context: &'static str) -> Self {
         self.map_err(|mut e| {
             e.context = context;

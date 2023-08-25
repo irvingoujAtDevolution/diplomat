@@ -1,7 +1,8 @@
 mod encoding;
 mod security;
 
-pub use encoding::{encoding, encoding_data, encoding_type, rectangle};
+pub use encoding::{encoding, encoding_data, encoding_type, rectangle, EncodingSetPduTests};
+use ironard_pdu::{ArdAutoFrameUpdate, ArdClientMessage, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc_pdu::client::{FramebufferUpdateRequest, MandatoryClientMessage, SetEncodings, SetPixelFormat};
 use ironvnc_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
@@ -47,6 +48,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
         payload(client_init()).prop_map(|(_, payload)| (ClientInit::HINT, payload)),
         payload(server_init()).prop_map(|(_, payload)| (ServerInit::HINT, payload)),
         payload(mandatory_client_message()).prop_map(|(_, payload)| (MandatoryClientMessage::HINT, payload)),
+        payload(ard_client_message()).prop_map(|(_, payload)| (ArdClientMessage::HINT, payload)),
         payload(vnc_authentication_challenge()).prop_map(|(_, payload)| (VncAuthenticationChallenge::HINT, payload)),
         payload(vnc_authentication_response()).prop_map(|(_, payload)| (VncAuthenticationResponse::HINT, payload)),
         payload(dh_challenge()).prop_map(|(_, payload)| (DhChallenge::HINT, payload)),
@@ -164,6 +166,10 @@ pub fn server_init() -> impl Strategy<Value = OwnedServerInit> {
         )
 }
 
+pub fn ard_client_message() -> impl Strategy<Value = ArdClientMessage> {
+    prop_oneof![ard_auto_frame_update().prop_map(ArdClientMessage::ArdAutoFrameUpdate),]
+}
+
 pub fn mandatory_client_message() -> impl Strategy<Value = MandatoryClientMessage> {
     prop_oneof![
         set_pixel_format().prop_map(MandatoryClientMessage::SetPixelFormat),
@@ -207,7 +213,7 @@ pub fn frame_buffer_update_request() -> impl Strategy<Value = FramebufferUpdateR
         )
 }
 
-pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static>> {
+pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static, EncodingSetPduTests>> {
     prop_oneof![
         framebuffer_update().prop_map(|(_pixel_format, message)| MandatoryServerMessage::FramebufferUpdate(message)),
         set_color_map_entries().prop_map(MandatoryServerMessage::SetColorMapEntries)
@@ -224,7 +230,7 @@ prop_compose! {
     (
         rectangles in vec(rectangle(pixel_format.clone()), number_of_rectangles),
         pixel_format in Just(pixel_format),
-    ) -> (PixelFormat, FramebufferUpdate<'static>) {
+    ) -> (PixelFormat, FramebufferUpdate<'static, EncodingSetPduTests>) {
         // to decode the FramebufferUpdate message we need PixelFormat.
         // pixel_format is using for decoding testing
         (
@@ -255,6 +261,123 @@ prop_compose! {
         SetColorMapEntries {
             first_color,
             colors,
+        }
+    }
+}
+
+pub fn ard_display() -> impl Strategy<Value = ArdDisplay> {
+    (prop::num::u32::ANY.no_shrink(), pixel_format()).prop_map(|(display_flags, pixel_format)| ArdDisplay {
+        display_flags,
+        pixel_format,
+    })
+}
+
+prop_compose! {
+    pub fn ard_display_info()
+        (displays_count in 1..u16::MAX)
+        (
+            width in prop::num::u16::ANY,
+            height in prop::num::u16::ANY,
+            version in  prop::num::u32::ANY,
+            displays in vec(ard_display(), usize::from(displays_count)),
+        ) -> ArdDisplayInfo {
+        ArdDisplayInfo {
+            width,
+            height,
+            version,
+            displays,
+        }
+    }
+}
+
+pub fn ard_display2() -> impl Strategy<Value = ArdDisplay2> {
+    (
+        (prop::num::u64::ANY.no_shrink(), prop::num::u64::ANY.no_shrink()),
+        prop::num::u32::ANY.no_shrink(),
+        (
+            prop::num::u16::ANY.no_shrink(),
+            prop::num::u16::ANY.no_shrink(),
+            prop::num::u16::ANY.no_shrink(),
+            prop::num::u16::ANY.no_shrink(),
+        ),
+        (
+            prop::num::u16::ANY.no_shrink(),
+            prop::num::u16::ANY.no_shrink(),
+            prop::num::u16::ANY.no_shrink(),
+            prop::num::u16::ANY.no_shrink(),
+        ),
+        prop::num::u32::ANY.no_shrink(),
+        pixel_format(),
+    )
+        .prop_map(
+            |(
+                (backing_scale_factor, display_scale_factor),
+                display_id,
+                (display_top, display_left, display_button, display_right),
+                (backing_top, backing_left, backing_bottom, backing_right),
+                display_flags,
+                pixel_format,
+            )| ArdDisplay2 {
+                backing_scale_factor: backing_scale_factor as f64,
+                display_scale_factor: display_scale_factor as f64,
+                display_id,
+                display_top,
+                display_left,
+                display_button,
+                display_right,
+                backing_top,
+                backing_left,
+                backing_bottom,
+                backing_right,
+                display_flags,
+                pixel_format,
+            },
+        )
+}
+
+prop_compose! {
+    pub fn ard_display_info2()
+        (displays_count in 1..u16::MAX)
+        (
+            version in prop::num::u16::ANY,
+            global_display_width in prop::num::u16::ANY,
+            global_display_height in prop::num::u16::ANY,
+            global_backing_width in prop::num::u16::ANY,
+            global_backing_height in prop::num::u16::ANY,
+            display_id in prop::num::u32::ANY,
+            display_flags in prop::num::u32::ANY,
+            displays in vec(ard_display2(), usize::from(displays_count)),
+        ) -> ArdDisplayInfo2 {
+        ArdDisplayInfo2 {
+            version,
+            global_display_width,
+            global_display_height,
+            global_backing_width,
+            global_backing_height,
+            display_id,
+            display_flags,
+            displays,
+        }
+    }
+}
+
+prop_compose! {
+    pub fn ard_auto_frame_update()
+        (
+            enabled in prop::bool::ANY,
+            interval in prop::num::u32::ANY,
+            x_pos in prop::num::u16::ANY,
+            y_pos in prop::num::u16::ANY,
+            width in prop::num::u16::ANY,
+            height in prop::num::u16::ANY,
+        ) -> ArdAutoFrameUpdate {
+        ArdAutoFrameUpdate {
+            enabled,
+            interval,
+            x_pos,
+            y_pos,
+            width,
+            height,
         }
     }
 }

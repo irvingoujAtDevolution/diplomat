@@ -3,6 +3,7 @@ use std::io;
 #[cfg(feature = "futures")]
 use futures_util::io::{AsyncRead, AsyncWrite};
 use ironvnc_pdu::client::ClientPdu;
+use ironvnc_pdu::encoding::EncodingSet;
 use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
 use ironvnc_pdu::initialisation::OwnedServerInit;
 use ironvnc_pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
@@ -78,8 +79,15 @@ where
     // Ensures there are no leftovers
     let _ = framed.into_inner_no_leftover();
 
-    let ClientConnectorState::Connected { version, security, server_init } = connector.state else {
-        return Err(ironvnc_session::Error::new("Unexpected state").with_state(&connector.state).into());
+    let ClientConnectorState::Connected {
+        version,
+        security,
+        server_init,
+    } = connector.state
+    else {
+        return Err(ironvnc_session::Error::new("Unexpected state")
+            .with_state(&connector.state)
+            .into());
     };
 
     Ok(ConnectionResult {
@@ -89,12 +97,13 @@ where
     })
 }
 
-pub async fn receive_server_message<S>(
+pub async fn receive_server_message<S, E>(
     framed: &mut Framed<S>,
     context: &MandatoryServerMessageContext,
-) -> io::Result<MandatoryServerMessage<'static>>
+) -> io::Result<MandatoryServerMessage<'static, E>>
 where
     S: Unpin + AsyncRead,
+    E: EncodingSet + 'static,
 {
     info!("Begin read server message");
 
@@ -102,8 +111,8 @@ where
         let n_read = framed.read().await?;
 
         match NextFrameInfo::expected(
-            <MandatoryServerMessage<'_> as PduWithContext>::find_frame_length(context, framed.peek()).ok(),
-            MandatoryServerMessage::HINT,
+            <MandatoryServerMessage<'_, E> as PduWithContext>::find_frame_length(context, framed.peek()).ok(),
+            MandatoryServerMessage::<E>::HINT,
         ) {
             NextFrameInfo::KnownLength {
                 len: frame_length,
@@ -113,7 +122,7 @@ where
                 let frame = framed.read_exact(frame_length).await?;
                 trace!("Server message frame received");
 
-                return Ok(MandatoryServerMessage::decode_with_context(context, &frame)?.into_owned_pdu());
+                return Ok(MandatoryServerMessage::<E>::decode_with_context(context, &frame)?.into_owned_pdu());
             }
             NextFrameInfo::UnknownLength { hint: frame_hint } => {
                 trace!(frame_hint = frame_hint.as_str(), "Read {n_read} bytes. Not enough...");

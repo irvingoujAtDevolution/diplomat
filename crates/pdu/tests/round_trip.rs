@@ -1,3 +1,4 @@
+use ironard_pdu::{ArdClientMessage, ArdClientMessageHint};
 use ironvnc_pdu::client::{MandatoryClientMessage, MandatoryClientMessageHint};
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::handshake::{
@@ -33,8 +34,7 @@ fn framebuffer_update() {
     proptest!(|((pixel_format, message) in ironvnc_pdu_generators::framebuffer_update())| {
         let mut buf = Vec::new();
         message.encode_buf(&mut buf).expect("message payload");
-
-        let expected_length = <FramebufferUpdate as PduWithContext>::find_frame_length(&pixel_format, &buf).expect("frame length");
+        let expected_length = <FramebufferUpdate<ironvnc_pdu_generators::EncodingSetPduTests> as PduWithContext>::find_frame_length(&pixel_format, &buf).expect("frame length");
         assert_eq!(buf.len(), expected_length, "expected length");
 
         let round_tripped_message = FramebufferUpdate::decode_cursor_with_context(&pixel_format, &mut ReadCursor::new(&buf)).expect("message");
@@ -81,10 +81,14 @@ encode_decode_round_trip_tests! {
     client_init;
     server_init;
     mandatory_client_message;
+    ard_client_message;
     vnc_authentication_challenge;
     vnc_authentication_response;
     dh_challenge;
     set_color_map_entries;
+    ard_display_info;
+    ard_display_info2;
+    ard_auto_frame_update;
 }
 
 fn assert_decode_encode_round_trip_property<'a, T>(original_payload: &'a [u8])
@@ -124,6 +128,8 @@ fn any_payload() {
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
             assert_decode_encode_round_trip_property::<MandatoryClientMessage>(&payload);
+        } else if ironvnc_pdu::hint_is::<ArdClientMessageHint>(hint) {
+            assert_decode_encode_round_trip_property::<ArdClientMessage>(&payload);
         } else if let Some(hint) = ironvnc_pdu::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
             match hint {
                 VncAuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<VncAuthenticationChallenge>(&payload),

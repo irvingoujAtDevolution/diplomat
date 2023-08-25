@@ -1,6 +1,6 @@
 #![no_main]
 
-use ironvnc_session::framebuffer::{Color, Framebuffer, Rectangle};
+use ironvnc_graphics::{Color, Framebuffer, Rectangle};
 use libfuzzer_sys::fuzz_target;
 
 #[derive(Debug, arbitrary::Arbitrary)]

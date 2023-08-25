@@ -342,7 +342,10 @@ impl Sequence for ClientConnector {
                 };
 
                 let auth_identity = core::mem::take(&mut self.auth_identity);
-                let Some(handshake) = self.security_selector.select_security(&security_types, version, auth_identity) else {
+                let Some(handshake) = self
+                    .security_selector
+                    .select_security(&security_types, version, auth_identity)
+                else {
                     return Err(Error::new("server did not send any supported security type").with_state(&self.state));
                 };
 

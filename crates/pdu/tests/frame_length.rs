@@ -1,3 +1,4 @@
+use ironard_pdu::{ArdClientMessage, ArdClientMessageHint};
 use ironvnc_pdu::client::{MandatoryClientMessage, MandatoryClientMessageHint};
 use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc_pdu::handshake::{
@@ -75,6 +76,8 @@ fn consume_as_much_as_advertised() {
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
             assert_consumed_equal_frame_length_property::<MandatoryClientMessage>(&payload);
+        } else if ironvnc_pdu::hint_is::<ArdClientMessageHint>(hint) {
+            assert_consumed_equal_frame_length_property::<ArdClientMessage>(&payload);
         } else if let Some(hint) = ironvnc_pdu::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
             match hint {
                 VncAuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<VncAuthenticationChallenge>(&payload),
@@ -126,9 +129,13 @@ frame_length_tests! {
     client_init;
     server_init;
     mandatory_client_message;
+    ard_client_message;
     mandatory_server_message;
     vnc_authentication_challenge;
     vnc_authentication_response;
     dh_challenge;
     dh_response;
+    ard_display_info;
+    ard_display_info2;
+    ard_auto_frame_update;
 }

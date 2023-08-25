@@ -26,3 +26,4 @@ arbitrary = { version = "1", features = ["derive"], optional = true }
 [dev-dependencies]
 proptest.workspace = true
 ironvnc-pdu-generators.workspace = true
+ironard-pdu.workspace = true

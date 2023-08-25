@@ -282,7 +282,9 @@ impl TypedPduEncode for SetEncodings {
 
         dst.write_u16(cast_length!(self.encodings.len(), "number-of-encodings")?);
 
-        self.encodings.iter().for_each(|e| e.write(dst));
+        for encoding in self.encodings.iter() {
+            encoding.write(dst)?;
+        }
 
         Ok(())
     }

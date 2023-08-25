@@ -2,12 +2,11 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use flate2::{Decompress, FlushDecompress, Status};
-use ironvnc_pdu::cast_length;
+use ironvnc_graphics::{Framebuffer, Rectangle};
+use ironvnc_pdu::{cast_length, Error, ErrorContext};
 
 use super::raw::RawDecoder;
 use super::PixelsDecoder;
-use crate::framebuffer::{Framebuffer, Rectangle};
-use crate::Error;
 
 /// Zlib encoding decoder
 ///
@@ -47,7 +46,9 @@ impl PixelsDecoder for ZlibDecoder {
             let status = self
                 .decompressor
                 .decompress(raw_data, &mut buf, FlushDecompress::Finish)
-                .map_err(|err| Error::new("Zlib decompression failed").with_reason(err.to_string().into()))?;
+                .map_err(|err| Error::Other {
+                    context: ErrorContext::new("Zlib decompression failed").with_reason(err.to_string()),
+                })?;
 
             let read_after: usize = cast_length!(self.decompressor.total_in(), "Zlib decompressor", "read bytes")?;
             let written_after: usize =
@@ -65,7 +66,9 @@ impl PixelsDecoder for ZlibDecoder {
                         break;
                     }
                     if written_len == 0 {
-                        return Err(Error::new("Decompression error").with_reason("Invalid input data".into()));
+                        return Err(Error::Other {
+                            context: ErrorContext::new("Decompression error").with_reason("Invalid input data"),
+                        });
                     }
                 }
                 Status::StreamEnd => break,

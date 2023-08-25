@@ -9,6 +9,7 @@ use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_pdu::server::SetColorMapEntries;
 use ironvnc_pdu::{Pdu, PduDecode};
+use ironard_pdu::{ArdDisplayInfo, ArdDisplayInfo2};
 use libfuzzer_sys::fuzz_target;
 
 fn decode<'de, M>(src: &'de [u8])
@@ -56,4 +57,6 @@ fuzz_target!(|data: &[u8]| {
     decode::<SetEncodings>(data);
     decode::<FramebufferUpdateRequest>(data);
     decode::<SetColorMapEntries>(data);
+    decode::<ArdDisplayInfo>(data);
+    decode::<ArdDisplayInfo2>(data);
 });

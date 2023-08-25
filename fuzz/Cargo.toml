@@ -15,7 +15,10 @@ debug = 1
 
 [dependencies]
 ironvnc-pdu = { path = "../crates/pdu", features = ["arbitrary"] }
+ironard-pdu = { path = "../crates/ard", features = ["arbitrary"] }
 ironvnc-session = { path = "../crates/session", features = ["arbitrary"] }
+ironvnc-graphics = { path = "../crates/graphics", features = ["arbitrary"] }
+ironard-mvs = { path = "../crates/mvs", features = ["arbitrary"] }
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 

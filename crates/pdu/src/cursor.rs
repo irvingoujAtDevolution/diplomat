@@ -45,6 +45,10 @@ impl<'a> ReadCursor<'a> {
         bytes
     }
 
+    pub fn read_remaining(&mut self) -> &'a [u8] {
+        self.read_slice(self.len())
+    }
+
     pub fn read_u8(&mut self) -> u8 {
         u8::from_be_bytes(self.read_array::<1>())
     }
@@ -55,6 +59,18 @@ impl<'a> ReadCursor<'a> {
 
     pub fn read_u32(&mut self) -> u32 {
         u32::from_be_bytes(self.read_array::<4>())
+    }
+
+    pub fn read_u64(&mut self) -> u64 {
+        u64::from_be_bytes(self.read_array::<8>())
+    }
+
+    pub fn read_i32(&mut self) -> i32 {
+        i32::from_be_bytes(self.read_array::<4>())
+    }
+
+    pub fn read_f64(&mut self) -> f64 {
+        f64::from_be_bytes(self.read_array::<8>())
     }
 
     pub fn peek<const N: usize>(&mut self) -> [u8; N] {
@@ -163,6 +179,18 @@ impl<'a> WriteCursor<'a> {
     }
 
     pub fn write_u32(&mut self, value: u32) {
+        self.write_array(&value.to_be_bytes())
+    }
+
+    pub fn write_u64(&mut self, value: u64) {
+        self.write_array(&value.to_be_bytes())
+    }
+
+    pub fn write_i32(&mut self, value: i32) {
+        self.write_array(&value.to_be_bytes())
+    }
+
+    pub fn write_f64(&mut self, value: f64) {
         self.write_array(&value.to_be_bytes())
     }
 

@@ -24,6 +24,7 @@ use core::fmt;
 use cursor::WriteCursor;
 
 use crate::cursor::ReadCursor;
+use crate::string::VncString;
 
 /// A hint attached to a specific PDU.
 ///
@@ -212,6 +213,7 @@ pub trait PduDecodeOwned: Sized {
     fn decode_owned_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error>;
 }
 
+// FIXME: Question: move Error to a separate crate?
 #[derive(Debug, Clone)]
 pub enum Error {
     NotEnoughBytes {
@@ -229,7 +231,7 @@ pub enum Error {
         got: u8,
     },
     Other {
-        reason: &'static str,
+        context: ErrorContext,
     },
 }
 
@@ -261,10 +263,36 @@ impl fmt::Display for Error {
             Error::UnexpectedMessageType { name, got } => {
                 write!(f, "Invalid message type ({got}) for {name}")
             }
-            Error::Other { reason } => write!(f, "Other: {reason}"),
+            Error::Other { context } => {
+                write!(f, "Other: {}", context.context)?;
+                if let Some(reason) = &context.reason {
+                    write!(f, ": {reason}")?;
+                }
+
+                Ok(())
+            }
         }
     }
 }
+
+#[derive(Debug, Clone)]
+pub struct ErrorContext {
+    context: &'static str,
+    reason: Option<VncString>,
+}
+
+impl ErrorContext {
+    pub fn new(context: &'static str) -> Self {
+        Self { context, reason: None }
+    }
+
+    pub fn with_reason<T: Into<VncString>>(mut self, reason: T) -> Self {
+        self.reason = Some(reason.into());
+
+        self
+    }
+}
+
 // end-no-coverage //
 
 pub fn hint_downcast<T: PduHint + Any>(hint: &dyn PduHint) -> Option<&T> {

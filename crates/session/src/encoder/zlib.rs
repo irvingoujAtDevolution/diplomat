@@ -3,11 +3,11 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use flate2::{Compress, Compression, FlushCompress, Status};
+use ironvnc_graphics::Color;
 use ironvnc_pdu::cast_length;
 
 use super::raw::RawEncoder;
 use super::PixelsEncoder;
-use crate::framebuffer::Color;
 use crate::Error;
 
 /// Zlib encoding encoder

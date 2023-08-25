@@ -1,6 +1,6 @@
-use ironvnc_session::decoder::{PixelsDecoder, RawDecoder, ZlibDecoder};
+use ironvnc_graphics::{Color, Framebuffer, PixelsDecoder, Rectangle};
+use ironvnc_session::decoder::{RawDecoder, ZlibDecoder};
 use ironvnc_session::encoder::{PixelsEncoder, RawEncoder, ZlibEncoder};
-use ironvnc_session::framebuffer::{Color, Framebuffer, Rectangle};
 use ironvnc_session_generators::encoding::rectangle_with_pixel_format;
 use proptest::proptest;
 

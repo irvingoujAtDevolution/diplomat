@@ -1,6 +1,6 @@
+use ironvnc_graphics::{Color, Framebuffer, Rectangle};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
 use ironvnc_pdu_generators::valid_bits_per_pixel;
-use ironvnc_session::framebuffer::{Color, Framebuffer, Rectangle};
 use proptest::collection::vec;
 use proptest::prelude::prop;
 use proptest::prop_compose;

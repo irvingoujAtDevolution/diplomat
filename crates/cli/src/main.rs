@@ -22,7 +22,7 @@ fn setup_logger() {
     use tracing_subscriber::{fmt, EnvFilter};
 
     let filter = EnvFilter::try_from_default_env().unwrap_or(EnvFilter::new(
-        "ironvnc_cli=debug,ironvnc_session_async=debug,ironvnc_session=debug,info",
+        "ironvnc_cli=debug,ironvnc_session_async=debug,ironvnc_session=debug,info,ironard_mvs=debug",
     ));
 
     fmt().with_env_filter(filter).compact().init();

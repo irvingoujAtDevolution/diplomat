@@ -1,0 +1,24 @@
+[package]
+name = "ironard-mvs"
+version = "0.1.0"
+readme = "README.md"
+description = "ARD MVS codec implementation"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+std = []
+arbitrary = ["std", "dep:arbitrary"]
+
+[dependencies]
+ironvnc-pdu.workspace = true # for Error only
+ironvnc-graphics.workspace = true
+tracing.workspace = true
+arbitrary = { version = "1", features = ["derive"], optional = true }
+bitreader = "0.3.7"

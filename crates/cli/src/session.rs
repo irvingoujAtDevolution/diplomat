@@ -7,12 +7,17 @@ use std::time::Duration;
 use anyhow::Context;
 use image::codecs::png::PngEncoder;
 use image::{ColorType, EncodableLayout, ImageBuffer, ImageEncoder, Rgb};
+use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2, EncodingSetArd, EncodingTypeArd};
 use ironvnc::pdu::client::{FramebufferUpdateRequest, SetEncodings};
-use ironvnc::pdu::encoding::{EncodingType, Rectangle as RawRectangle};
+use ironvnc::pdu::cursor::{ReadCursor, WriteCursor};
+use ironvnc::pdu::encoding::{
+    EncodingSet, EncodingSetRfc6143, EncodingType, EncodingTypeRfc6143, Rectangle as RawRectangle,
+};
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
+use ironvnc::pdu::{Error, ErrorContext, PduDecode};
 use ironvnc::session::client::GenericAuthIdentity;
-use ironvnc::session::decoder::{decoder, PixelsDecoder, RawDecoder};
-use ironvnc::session::framebuffer::{Color, Framebuffer, Rectangle};
+use ironvnc::session::decoder::{decoder, ImageEncoding, RawDecoder};
+use ironvnc_graphics::{Color, Framebuffer, PixelsDecoder, Rectangle};
 use ironvnc_session_async::connector::{receive_server_message, send_client_message, ConnectionResult};
 use ironvnc_session_async::framed::Framed;
 use tokio::fs;
@@ -29,7 +34,7 @@ pub async fn start(
     host: String,
     port: u16,
     auth_identity: GenericAuthIdentity,
-    encodings: Vec<EncodingType>,
+    encodings: Vec<ImageEncoding>,
     frames_dir: PathBuf,
 ) -> anyhow::Result<()> {
     info!("Connecting to server...");
@@ -50,7 +55,7 @@ pub async fn start(
     info!("Start final (active) stage");
     info!("Allowed encodings: {:?}", encodings);
 
-    Runner::new(result, encodings, frames_dir, stream).run().await
+    Runner::new(result, encodings, frames_dir, stream)?.run().await
 }
 
 struct Runner {
@@ -61,7 +66,7 @@ struct Runner {
     frames_dir: PathBuf,
     frame_seq: usize,
 
-    decoders: HashMap<EncodingType, Box<dyn PixelsDecoder>>,
+    decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
     reader: Framed<OwnedReadHalf>,
     writer: Framed<OwnedWriteHalf>,
 }
@@ -69,10 +74,10 @@ struct Runner {
 impl Runner {
     fn new(
         connection_result: ConnectionResult,
-        encodings: Vec<EncodingType>,
+        encodings: Vec<ImageEncoding>,
         frames_dir: PathBuf,
         stream: TcpStream,
-    ) -> Self {
+    ) -> anyhow::Result<Self> {
         let ConnectionResult {
             version: _,
             security: _,
@@ -87,13 +92,17 @@ impl Runner {
 
         let server_name = String::from_utf8_lossy(server_init.name.as_bytes()).to_string();
 
-        let mut decoders: HashMap<EncodingType, Box<dyn PixelsDecoder>> = HashMap::with_capacity(encodings.len());
-        encodings.iter().for_each(|encoding_type| {
-            decoders.insert(
+        let mut decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>> = HashMap::with_capacity(encodings.len());
+        for encoding_type in encodings.iter() {
+            let decoder = decoder(
                 *encoding_type,
-                decoder(*encoding_type, server_init.pixel_format.clone()),
-            );
-        });
+                server_init.pixel_format.clone(),
+                usize::from(server_init.framebuffer_width),
+                usize::from(server_init.framebuffer_height),
+            )
+            .context("Failed to create a decoder")?;
+            decoders.insert(*encoding_type, decoder);
+        }
 
         //= https://www.rfc-editor.org/rfc/rfc6143#section-7.7.1
         //= type=implication
@@ -102,10 +111,11 @@ impl Runner {
         //# only produce raw encoding unless the client specifically asks for
         //# some other encoding type.
         let _ = decoders
-            .entry(EncodingType::Raw)
+            .entry(ImageEncoding::Raw)
             .or_insert(Box::new(RawDecoder::new(server_init.pixel_format.clone())));
+
         let (reader, writer) = stream.into_split();
-        Self {
+        Ok(Self {
             context: MandatoryServerMessageContext {
                 pixel_format: server_init.pixel_format,
             },
@@ -118,18 +128,24 @@ impl Runner {
             decoders,
             reader: Framed::new(reader),
             writer: Framed::new(writer),
-        }
+        })
     }
 
     async fn run(&mut self) -> anyhow::Result<()> {
         // set supported encodings in order to avoid unwanted ones in the framebuffer updates
-        send_client_message(
-            &mut self.writer,
-            SetEncodings {
-                encodings: self.decoders.keys().cloned().collect(),
-            },
-        )
-        .await?;
+        let mut encodings = self
+            .decoders
+            .keys()
+            .cloned()
+            .map(EncodingType::from)
+            .collect::<Vec<EncodingType>>();
+        // if we have MVS encoding type, we have to send that we support DISPLAY_INFO_ID and DISPLAY_INFO_ID2 as well
+        // to get MVS Partial updates
+        if encodings.contains(&EncodingType::MVS) {
+            encodings.extend_from_slice(&[EncodingType::DISPLAY_INFO_ID, EncodingType::DISPLAY_INFO_ID2]);
+        }
+
+        send_client_message(&mut self.writer, SetEncodings { encodings }).await?;
 
         info!("Sent SetEncodings message.");
 
@@ -177,7 +193,10 @@ impl Runner {
         }
     }
 
-    async fn process_server_message(&mut self, server_message: MandatoryServerMessage<'static>) -> anyhow::Result<()> {
+    async fn process_server_message(
+        &mut self,
+        server_message: MandatoryServerMessage<'static, EncodingSetIron>,
+    ) -> anyhow::Result<()> {
         match server_message {
             MandatoryServerMessage::FramebufferUpdate(framebuffer_update) => {
                 info!("Got FramebufferUpdate server message");
@@ -190,21 +209,53 @@ impl Runner {
                         height,
                         encoding,
                     } = rectangle;
+                    let encoding_type = EncodingSetIron::raw_encoding_type(encoding.encoding_type);
+                    match encoding_type {
+                        EncodingType::RAW | EncodingType::ZLIB | EncodingType::MVS => {
+                            let image_encoding = ImageEncoding::try_from(encoding_type)
+                                .context("Failed to convert ImageEncoding from EncodingType")?;
 
-                    let mut rectangle = Rectangle::init(x_position, y_position, width, height, Color::DARK);
+                            let mut rectangle = Rectangle::init(x_position, y_position, width, height, Color::DARK);
 
-                    let decoder = self.decoders.get_mut(&encoding.encoding_type).ok_or_else(|| {
-                        anyhow::Error::new(io::Error::new(
-                            io::ErrorKind::InvalidInput,
-                            format!("Got unexpected encoding type: {:?}", encoding.encoding_type),
-                        ))
-                    })?;
+                            let decoder = self.decoders.get_mut(&image_encoding).ok_or_else(|| {
+                                anyhow::Error::new(io::Error::new(
+                                    io::ErrorKind::InvalidInput,
+                                    format!("Got unexpected encoding type: {:?}", encoding.encoding_type),
+                                ))
+                            })?;
 
-                    let mut framebuffer = self.framebuffer.lock().await;
+                            let mut framebuffer = self.framebuffer.lock().await;
+                            debug!("Processing {width}x{height} rectangle(x pos: {x_position}, y pos: {y_position})");
+                            decoder.decode(encoding.encoding_data.as_bytes(), &framebuffer, &mut rectangle)?;
 
-                    decoder.decode(encoding.encoding_data.as_bytes(), &framebuffer, &mut rectangle)?;
+                            framebuffer.apply(&rectangle)?;
+                        }
+                        EncodingType::DISPLAY_INFO_ID => {
+                            let mut data = ReadCursor::new(encoding.encoding_data.as_bytes());
+                            let display_info = ArdDisplayInfo::decode_cursor(&mut data)?;
+                            info!(?display_info);
+                        }
+                        EncodingType::DISPLAY_INFO_ID2 => {
+                            let mut data = ReadCursor::new(encoding.encoding_data.as_bytes());
+                            let display_info2 = ArdDisplayInfo2::decode_cursor(&mut data)?;
+                            info!(?display_info2);
 
-                    framebuffer.apply(&rectangle)?;
+                            // we have to send ArdAutoFrameUpdate after receiving DISPLAY_INFO_ID2 to get MVS Partial tile updates
+                            let auto_frame_buffer_update = ArdAutoFrameUpdate {
+                                enabled: true,
+                                interval: 0,
+                                x_pos: 0,
+                                y_pos: 0,
+                                width,
+                                height,
+                            };
+
+                            send_client_message(&mut self.writer, auto_frame_buffer_update)
+                                .await
+                                .context("Failed to send ArdAutoFrameUpdate")?;
+                        }
+                        other => warn!("Can't parse unknown encoding type: {other:?}"),
+                    }
                 }
 
                 tokio::spawn(save_framebuffer_as_image(
@@ -217,7 +268,7 @@ impl Runner {
             message => info!("Got {:?}.", message),
         };
 
-        anyhow::Result::Ok(())
+        Ok(())
     }
 }
 
@@ -256,6 +307,7 @@ async fn save_framebuffer_as_image(
         //
         // So the Rgb8 means 24 bits or 3 bytes per pixel and the framebuffer pixel will fit into it.
         PngEncoder::new(&mut file_buf).write_image(
+            // TODO: Add an option to specify encoding quality
             image.as_bytes(),
             image.width(),
             image.height(),
@@ -278,5 +330,87 @@ async fn save_framebuffer_as_image(
 
     if let Err(err) = file.write_all(&file_buf).await {
         error!(?err, "Can not write image data into a file");
+    }
+}
+
+// TODO: create a macro for easier `EncodingSet`s combining
+// TODO: Refactor `EncodingSetIron` when we come up with better design for composing encodings
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncodingTypeIron {
+    Rfc6143Encoding(EncodingTypeRfc6143),
+    ArdEncoding(EncodingTypeArd),
+}
+
+impl TryFrom<EncodingType> for EncodingTypeIron {
+    type Error = Error;
+
+    fn try_from(value: EncodingType) -> Result<Self, Self::Error> {
+        match (EncodingTypeRfc6143::try_from(value), EncodingTypeArd::try_from(value)) {
+            (Ok(vnc), Ok(_)) => Ok(EncodingTypeIron::Rfc6143Encoding(vnc)), // should never happen
+            (Ok(vnc), Err(_)) => Ok(EncodingTypeIron::Rfc6143Encoding(vnc)),
+            (Err(_), Ok(ard)) => Ok(EncodingTypeIron::ArdEncoding(ard)),
+            (Err(_), Err(_)) => Err(Error::Other {
+                context: ErrorContext::new("Encoding type is not supported"),
+            }),
+        }
+    }
+}
+
+impl From<EncodingTypeIron> for EncodingType {
+    fn from(value: EncodingTypeIron) -> Self {
+        match value {
+            EncodingTypeIron::Rfc6143Encoding(vnc) => vnc.into(),
+            EncodingTypeIron::ArdEncoding(ard) => ard.into(),
+        }
+    }
+}
+
+#[derive(Debug)]
+struct EncodingSetIron {}
+
+impl EncodingSet for EncodingSetIron {
+    type Type = EncodingTypeIron;
+
+    fn write_data(encoding_type: EncodingTypeIron, data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        match encoding_type {
+            EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::write_data(vnc, data, dst),
+            EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::write_data(ard, data, dst),
+        }
+    }
+
+    fn read_data<'r>(
+        encoding_type: EncodingTypeIron,
+        context: &ironvnc::pdu::encoding::Context<'_>,
+        src: &mut ReadCursor<'r>,
+    ) -> Result<&'r [u8], Error> {
+        match encoding_type {
+            EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::read_data(vnc, context, src),
+            EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::read_data(ard, context, src),
+        }
+    }
+
+    fn find_data_length(
+        encoding_type: EncodingTypeIron,
+        context: &ironvnc::pdu::encoding::Context<'_>,
+        src: &mut ReadCursor<'_>,
+    ) -> Result<usize, Error> {
+        match encoding_type {
+            EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::find_data_length(vnc, context, src),
+            EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::find_data_length(ard, context, src),
+        }
+    }
+
+    fn tag_length(encoding_type: Self::Type) -> usize {
+        match encoding_type {
+            EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::tag_length(vnc),
+            EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::tag_length(ard),
+        }
+    }
+
+    fn raw_encoding_type(encoding_type: Self::Type) -> EncodingType {
+        match encoding_type {
+            EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::raw_encoding_type(vnc),
+            EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::raw_encoding_type(ard),
+        }
     }
 }

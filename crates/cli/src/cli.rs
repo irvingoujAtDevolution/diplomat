@@ -3,14 +3,14 @@ use std::path::PathBuf;
 
 use clap::builder::ValueParser;
 use clap::Parser;
-use ironvnc::pdu::encoding::EncodingType;
+use ironvnc::session::decoder::ImageEncoding;
 use ironvnc::session::secret::Secret;
 use shadow_rs::shadow;
 
 shadow!(build);
 
 #[derive(Debug, Clone)]
-pub struct Encodings(pub Vec<EncodingType>);
+pub struct Encodings(pub Vec<ImageEncoding>);
 
 impl Display for Encodings {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -68,7 +68,7 @@ pub struct Args {
     /// Encoding types to use in graphical updates. At least one encoding should be specified.
     #[arg(
         long,
-        default_value_t = Encodings(vec![EncodingType::Raw, EncodingType::Zlib]),
+        default_value_t = Encodings(vec![ImageEncoding::Raw, ImageEncoding::Zlib]),
         value_parser = ValueParser::new(parse_encodings)
     )]
     pub encodings: Encodings,

@@ -48,6 +48,17 @@ macro_rules! cast_length {
     }};
 }
 
+#[macro_export]
+macro_rules! cast_int {
+    ($len:expr, $name:expr, $field:expr) => {{
+        $len.try_into().map_err(|_| $crate::Error::InvalidMessage {
+            name: $name,
+            field: $field,
+            reason: "out of range integral type conversion",
+        })
+    }};
+}
+
 /// Encodes a string length along its data. Useful helper when length and data are contiguous.
 #[macro_export]
 macro_rules! encode_string {

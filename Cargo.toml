@@ -47,7 +47,9 @@ categories = ["network-programming"]
 [workspace.dependencies]
 ironvnc = { version = "0.1", path = "." }
 ironvnc-pdu = { version = "0.1", path = "crates/pdu" }
+ironard-pdu = { version = "0.1", path = "crates/ard" }
 ironvnc-graphics = { version = "0.1", path = "crates/graphics" }
+ironard-mvs = { version = "0.1", path = "crates/mvs" }
 ironvnc-session = { version = "0.1", path = "crates/session" }
 ironvnc-input = { version = "0.1", path = "crates/input" }
 ironvnc-session-async = { version = "0.1", path = "crates/session-async" }

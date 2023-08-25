@@ -10,4 +10,5 @@ publish = false
 ironvnc-session.workspace = true
 ironvnc-pdu-generators.workspace = true
 ironvnc-pdu.workspace = true
+ironvnc-graphics.workspace = true
 proptest.workspace = true
