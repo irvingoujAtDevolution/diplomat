@@ -10,7 +10,6 @@ mod macros;
 pub mod client;
 pub mod decoder;
 pub mod decryptor;
-pub mod encoder;
 pub mod encryptor;
 pub mod rand;
 pub mod secret;

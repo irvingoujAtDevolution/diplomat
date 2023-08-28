@@ -1,6 +1,8 @@
+use generators::framebuffer_with_rectangle;
 use ironvnc_graphics::{Color, Rectangle};
-use ironvnc_session_generators::encoding::framebuffer_with_rectangle;
 use proptest::proptest;
+
+pub mod generators;
 
 #[test]
 fn framebuffer_apply() {

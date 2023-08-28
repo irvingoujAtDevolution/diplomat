@@ -209,6 +209,7 @@ name = "ironvnc-graphics"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
+ "flate2",
  "ironvnc-pdu",
 ]
 
@@ -227,7 +228,6 @@ dependencies = [
  "arbitrary",
  "des",
  "ecb",
- "flate2",
  "ironard-mvs",
  "ironvnc-graphics",
  "ironvnc-pdu",

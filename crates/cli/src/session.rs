@@ -16,7 +16,8 @@ use ironvnc::pdu::encoding::{
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 use ironvnc::pdu::{Error, ErrorContext, PduDecode};
 use ironvnc::session::client::GenericAuthIdentity;
-use ironvnc::session::decoder::{decoder, ImageEncoding, RawDecoder};
+use ironvnc::session::decoder::{decoder, ImageEncoding};
+use ironvnc_graphics::raw::RawDecoder;
 use ironvnc_graphics::{Color, Framebuffer, PixelsDecoder, Rectangle};
 use ironvnc_session_async::connector::{receive_server_message, send_client_message, ConnectionResult};
 use ironvnc_session_async::framed::Framed;

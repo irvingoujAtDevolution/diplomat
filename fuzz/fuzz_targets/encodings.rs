@@ -2,11 +2,10 @@
 
 use ironard_mvs::{MvsDecoder, YCbCr};
 use ironard_pdu::{ArdDisplayInfo, ArdDisplayInfo2};
-use ironvnc_graphics::{Framebuffer, PixelsDecoder, Rectangle};
+use ironvnc_graphics::{raw::RawDecoder, zlib::ZlibDecoder, Framebuffer, PixelsDecoder, Rectangle};
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::pixel_format::PixelFormat;
 use ironvnc_pdu::PduDecode;
-use ironvnc_session::decoder::{RawDecoder, ZlibDecoder};
 use libfuzzer_sys::fuzz_target;
 
 #[derive(Debug, Clone, arbitrary::Arbitrary)]

@@ -1,4 +1,3 @@
-pub mod encoding;
 pub mod rand;
 
 use ironvnc_pdu_generators::{protocol_version, server_init, valid_security_type_v37};

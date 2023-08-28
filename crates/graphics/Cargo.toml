@@ -19,6 +19,8 @@ arbitrary = ["std", "dep:arbitrary"]
 [dependencies]
 ironvnc-pdu.workspace = true # for Error only
 arbitrary = { version = "1", features = ["derive"], optional = true }
+flate2 = { version = "1.0.26", features = ["zlib"] }
 
 [dev-dependencies]
 proptest.workspace = true
+ironvnc-pdu-generators.workspace = true

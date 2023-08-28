@@ -1,18 +1,12 @@
-mod raw;
-mod zlib;
-
 use alloc::boxed::Box;
 use alloc::format;
 
 use ironard_mvs::MvsDecoder;
+use ironvnc_graphics::raw::RawDecoder;
+use ironvnc_graphics::zlib::ZlibDecoder;
 use ironvnc_graphics::PixelsDecoder;
 use ironvnc_pdu::encoding::EncodingType;
 use ironvnc_pdu::pixel_format::PixelFormat;
-
-// move RawDecoder and ZlibDecoder to ironvnc_graphics?
-#[rustfmt::skip]
-pub use raw::RawDecoder;
-pub use zlib::ZlibDecoder;
 
 use crate::{Error, SessionResult};
 
