@@ -20,18 +20,15 @@ use crate::decryptor::Decryptor;
 use crate::encryptor::Encryptor;
 use crate::{Error, Sequence};
 
+// Convenience trait: `CryptoRngCore + Send + Sync`
+pub trait VncRand: rand_core::CryptoRngCore + Send + Sync {}
+
+impl<T: rand_core::CryptoRngCore + Send + Sync> VncRand for T {}
+
 pub trait SecurityHandshake: Sequence + core::fmt::Debug {
     fn security_type(&self) -> SecurityType;
     fn encryptor(&self) -> Result<Box<dyn Encryptor>, Error>;
     fn decryptor(&self) -> Result<Box<dyn Decryptor>, Error>;
-
-    fn boxed_clone(&self) -> Box<dyn SecurityHandshake>;
-}
-
-impl Clone for Box<dyn SecurityHandshake> {
-    fn clone(&self) -> Self {
-        self.boxed_clone()
-    }
 }
 
 #[cfg(feature = "arbitrary")]

@@ -60,7 +60,7 @@ ironvnc-session-async = { version = "0.1", path = "crates/session-async" }
 ironvnc-pdu-generators = { path = "crates/pdu-generators" }
 ironvnc-session-generators = { path = "crates/session-generators" }
 tracing = "0.1.37"
-proptest = "1.1.0"
+proptest = "1.2.0"
 rstest = "0.17.0"
 
 
@@ -75,3 +75,9 @@ lto = true
 inherits = "release"
 opt-level = "s"
 lto = true
+
+[profile.test.package.proptest]
+opt-level = 3
+
+[profile.test.package.rand_chacha]
+opt-level = 3

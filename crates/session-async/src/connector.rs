@@ -85,9 +85,7 @@ where
         server_init,
     } = connector.state
     else {
-        return Err(ironvnc_session::Error::new("Unexpected state")
-            .with_state(&connector.state)
-            .into());
+        return Err(ironvnc_session::Error::new("unexpected state").into());
     };
 
     Ok(ConnectionResult {

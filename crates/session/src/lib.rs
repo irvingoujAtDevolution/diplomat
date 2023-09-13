@@ -1,8 +1,8 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
-extern crate alloc;
 #[macro_use]
 extern crate tracing;
+extern crate alloc;
 
 #[macro_use]
 mod macros;
@@ -15,7 +15,6 @@ pub mod rand;
 pub mod secret;
 pub mod security_handshake;
 
-use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::any::Any;
 use core::fmt;
@@ -26,7 +25,6 @@ use ironvnc_pdu::PduHint;
 pub trait State: Send + Sync + core::fmt::Debug {
     fn name(&self) -> &'static str;
     fn is_terminal(&self) -> bool;
-    fn boxed_clone(&self) -> Box<dyn State>;
     fn as_any(&self) -> &dyn Any;
 }
 
@@ -49,18 +47,8 @@ impl State for () {
         true
     }
 
-    fn boxed_clone(&self) -> Box<dyn State> {
-        Box::new(())
-    }
-
     fn as_any(&self) -> &dyn core::any::Any {
         self
-    }
-}
-
-impl Clone for Box<dyn State> {
-    fn clone(&self) -> Self {
-        self.boxed_clone()
     }
 }
 
@@ -109,10 +97,9 @@ pub trait Sequence: Send + Sync {
 
 ironvnc_pdu::assert_obj_safe!(Sequence);
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Error {
     pub context: &'static str,
-    pub state: Option<Box<dyn State>>,
     pub source: Option<ironvnc_pdu::Error>,
     pub reason: Option<VncString>,
 }
@@ -121,15 +108,9 @@ impl Error {
     pub fn new(context: &'static str) -> Self {
         Self {
             context,
-            state: None,
             source: None,
             reason: None,
         }
-    }
-
-    pub fn with_state(mut self, state: &dyn State) -> Self {
-        self.state = Some(state.boxed_clone());
-        self
     }
 
     pub fn with_source(mut self, source: ironvnc_pdu::Error) -> Self {
@@ -157,7 +138,6 @@ impl From<ironvnc_pdu::Error> for Error {
     fn from(value: ironvnc_pdu::Error) -> Self {
         Self {
             context: "invalid payload",
-            state: None,
             source: Some(value),
             reason: None,
         }
@@ -167,10 +147,6 @@ impl From<ironvnc_pdu::Error> for Error {
 // begin-no-coverage //
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(state) = &self.state {
-            write!(f, "({}) ", state.name())?;
-        }
-
         write!(f, "{}", self.context)?;
 
         if let Some(source) = &self.source {
@@ -190,7 +166,6 @@ pub type SessionResult<T> = Result<T, Error>;
 
 pub trait SessionResultExt {
     fn with_context(self, context: &'static str) -> Self;
-    fn with_state(self, state: &dyn State) -> Self;
 }
 
 impl<T> SessionResultExt for SessionResult<T> {
@@ -199,9 +174,5 @@ impl<T> SessionResultExt for SessionResult<T> {
             e.context = context;
             e
         })
-    }
-
-    fn with_state(self, state: &dyn State) -> Self {
-        self.map_err(|e| e.with_state(state))
     }
 }

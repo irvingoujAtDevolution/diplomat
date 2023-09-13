@@ -1,4 +1,4 @@
-use ironvnc_session::rand::{CryptoRng, RandError, RngCore, VncRand};
+use rand_core::{CryptoRng, RngCore};
 
 #[derive(Debug, Default, Clone)]
 pub struct DummyRand;
@@ -16,7 +16,7 @@ impl RngCore for DummyRand {
         dest.fill(0)
     }
 
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), RandError> {
+    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
         dest.fill(0);
 
         Ok(())
@@ -24,9 +24,3 @@ impl RngCore for DummyRand {
 }
 
 impl CryptoRng for DummyRand {}
-
-impl VncRand for DummyRand {
-    fn boxed_clone(&self) -> Box<dyn VncRand> {
-        Box::<DummyRand>::default()
-    }
-}

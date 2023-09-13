@@ -25,6 +25,7 @@ anyhow = "1.0.68"
 tap = "1.0.1"
 shadow-rs = "0.20.1"
 image = { version = "0.24.6", default-features = false, features = ["png"] }
+rand_core = { version = "0.6.4", features = ["getrandom"] }
 
 [build-dependencies]
 shadow-rs = "0.21.0"

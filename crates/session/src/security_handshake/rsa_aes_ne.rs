@@ -1,8 +1,7 @@
 use alloc::boxed::Box;
-use alloc::format;
 use alloc::string::String;
-use alloc::vec;
 use alloc::vec::Vec;
+use alloc::{format, vec};
 use core::any::Any;
 use core::fmt::{Debug, Formatter};
 
@@ -20,17 +19,15 @@ use ironvnc_pdu::{cast_length, PduDecode, PduEncode};
 use num_bigint_dig::BigUint;
 use rsa::traits::PublicKeyParts;
 use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
-use sha1::Digest;
-use sha1::Sha1;
+use sha1::{Digest, Sha1};
 
 use crate::alloc::string::ToString;
 use crate::client::GenericAuthIdentity;
 use crate::decryptor::{Decryptor, NoneDecryptor};
 use crate::encryptor::{Encryptor, NoneEncryptor};
-use crate::rand::VncRand;
 use crate::secret::Secret;
-use crate::security_handshake::SecurityHandshake;
-use crate::{Error, NextFrameInfo, Sequence, SessionResultExt, State};
+use crate::security_handshake::{SecurityHandshake, VncRand};
+use crate::{Error, NextFrameInfo, Sequence, State};
 
 const RSA_KEY_SIZE: usize = 2048;
 const RANDOM_SIZE: usize = 16;
@@ -51,16 +48,6 @@ impl Debug for RsaAesNeAuthIdentity {
     }
 }
 
-impl Clone for RsaAesNeAuthIdentity {
-    fn clone(&self) -> Self {
-        Self {
-            username: self.username.clone(),
-            password: self.password.clone(),
-            rand: self.rand.boxed_clone(),
-        }
-    }
-}
-
 impl TryFrom<GenericAuthIdentity> for RsaAesNeAuthIdentity {
     type Error = Error;
 
@@ -73,9 +60,9 @@ impl TryFrom<GenericAuthIdentity> for RsaAesNeAuthIdentity {
         } = value;
 
         Ok(Self {
-            username: username.ok_or(Error::new("Username is required for RSA-AES authentication"))?,
-            password: password.ok_or(Error::new("Password is required for RSA-AES authentication"))?,
-            rand: rand.ok_or(Error::new("Rand is required for RSA-AEX authentication"))?,
+            username: username.ok_or(Error::new("username is required for RSA-AES authentication"))?,
+            password: password.ok_or(Error::new("password is required for RSA-AES authentication"))?,
+            rand: rand.ok_or_else(|| Error::new("random generator is required for RSA-AEX authentication"))?,
         })
     }
 }
@@ -119,16 +106,12 @@ impl State for RsaAesNeAuthState {
         matches!(self, RsaAesNeAuthState::Final)
     }
 
-    fn boxed_clone(&self) -> Box<dyn State> {
-        Box::new(self.clone())
-    }
-
     fn as_any(&self) -> &dyn Any {
         self
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct RsaAesNeSecurityHandshake {
     identity: RsaAesNeAuthIdentity,
     context: Option<RA2Context>,
@@ -162,18 +145,14 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     BigUint::from_bytes_be(public_exponent.as_bytes()),
                 )
                 .map_err(|err| {
-                    Error::new("Failed to create server RSA public key from parts")
-                        .with_reason(err.to_string().into())
-                        .with_state(&self.state)
+                    Error::new("failed to create server RSA public key from parts").with_reason(err.to_string().into())
                 })?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The client should verify the server's public key to ensure that it is trustworthy.
                 // Then the client also sends its public key.
                 let client_key = RsaPrivateKey::new(&mut self.identity.rand.as_mut(), RSA_KEY_SIZE).map_err(|err| {
-                    Error::new("Failed to generate RSA private key")
-                        .with_reason(err.to_string().into())
-                        .with_state(&self.state)
+                    Error::new("failed to generate RSA private key").with_reason(err.to_string().into())
                 })?;
 
                 let modulus = client_key.n().to_bytes_be();
@@ -198,7 +177,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
             RsaAesNeAuthState::ChallengeExchange(challenge_exchange) => {
                 let ChallengeExchangeStateData { client_key, server_key } = challenge_exchange
                     .take()
-                    .expect("This state is not expected to be reentrant");
+                    .expect("this state is not expected to be reentrant");
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The server generates a random number of 16 bytes and encrypts it with the client's public key.
                 // The EME-PKCS1-v1_5 padding algorithm is used. Th
@@ -208,25 +187,21 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 let server_random = client_key
                     .decrypt(Pkcs1v15Encrypt, challenge.as_bytes())
                     .map_err(|err| {
-                        Error::new("Failed to decrypt server challenge")
-                            .with_reason(err.to_string().into())
-                            .with_state(&self.state)
+                        Error::new("failed to decrypt server challenge").with_reason(err.to_string().into())
                     })?;
 
                 if server_random.len() != RANDOM_SIZE {
-                    return Err(Error::new("Invalid server challenge")
-                        .with_reason(
-                            format!(
-                                "server challenge have to be 16 bytes, but got challenge with {} bytes",
-                                server_random.len()
-                            )
-                            .into(),
+                    return Err(Error::new("invalid server challenge").with_reason(
+                        format!(
+                            "server challenge have to be 16 bytes, but got challenge with {} bytes",
+                            server_random.len()
                         )
-                        .with_state(&self.state));
+                        .into(),
+                    ));
                 }
 
                 let server_random: [u8; RANDOM_SIZE] =
-                    server_random.try_into().expect("We check above if we can do this cast");
+                    server_random.try_into().expect("we check above if we can do this cast");
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The client also generates a random number of 16 bytes,
@@ -237,9 +212,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
 
                 let client_challenge = server_key
                     .encrypt(&mut self.identity.rand.as_mut(), Pkcs1v15Encrypt, &client_random)
-                    .map_err(|_| {
-                        Error::new("Failed to encrypt client random with server public key").with_state(&self.state)
-                    })?;
+                    .map_err(|_| Error::new("failed to encrypt client random with server public key"))?;
 
                 let client_challenge_msg = ChallengeExchange {
                     challenge: VncSlice::from_slice(&client_challenge),
@@ -265,7 +238,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     client_key,
                 } = hash_exchange
                     .take()
-                    .expect("This state is not expected to be reentrant");
+                    .expect("this state is not expected to be reentrant");
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // Now both random numbers are known by both sides.
                 // The client session key and server session key can be derived as follows:
@@ -294,28 +267,24 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // ```
                 // Note that ServerPublicKey is of ceil(server-key-length / 8) * 2 + 4 bytes and ClientPublicKey is of ceil(client-key-length / 8) * 2 + 4 bytes.
 
-                let message = RsaAesMessage::decode(input).map_err(|err| Error::from(err).with_state(&self.state))?;
+                let message = RsaAesMessage::decode(input)?;
                 let decoded_hash = context.decrypt(&message.encrypted_message)?;
 
-                let HashExchange { hash: server_hash } =
-                    HashExchange::decode(&decoded_hash).map_err(|err| Error::from(err).with_state(&self.state))?;
+                let HashExchange { hash: server_hash } = HashExchange::decode(&decoded_hash)?;
 
                 //  https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 //  After decrypting the client hash, the server should compare the received client hash with the one it computes itself.
                 //  Vice versa.
-                let server_hash_precompute: [u8; HASH_SIZE] =
-                    compute_hash(&server_key, &client_key).map_err(|err| Error::from(err).with_state(&self.state))?;
+                let server_hash_precompute: [u8; HASH_SIZE] = compute_hash(&server_key, &client_key)?;
 
                 if server_hash_precompute != server_hash {
-                    return Err(Error::new("Server hash verification failed")
-                        .with_reason(
-                            format!(
-                                "Precomputed server hash doesn't match server's one(precomputed: {:02X?}, actual: {:02X?})",
-                                server_hash_precompute, server_hash
-                            )
-                                .into(),
+                    return Err(Error::new("Server hash verification failed").with_reason(
+                        format!(
+                            "precomputed server hash doesn't match server's one(precomputed: {:02X?}, actual: {:02X?})",
+                            server_hash_precompute, server_hash
                         )
-                        .with_state(&self.state));
+                        .into(),
+                    ));
                 }
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
@@ -323,14 +292,11 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // ```
                 //  ClientHash = SHA1(ClientPublicKey || ServerPublicKey)
                 // ```
-                let client_hash =
-                    compute_hash(&client_key, &server_key).map_err(|err| Error::from(err).with_state(&self.state))?;
+                let client_hash = compute_hash(&client_key, &server_key)?;
 
-                let encrypted_client_hash = context.encrypt(&client_hash).map_err(|err| {
-                    Error::new("Failed to encrypt client hash")
-                        .with_reason(err.to_string().into())
-                        .with_state(&self.state)
-                })?;
+                let encrypted_client_hash = context
+                    .encrypt(&client_hash)
+                    .map_err(|err| Error::new("failed to encrypt client hash").with_reason(err.to_string().into()))?;
 
                 output.resize(encrypted_client_hash.len(), 0);
                 let mut dst = WriteCursor::new(output);
@@ -394,7 +360,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     .split_at(usize::from(password_size));
                 credentials.extend_from_slice(password);
 
-                let encrypted_credentials = context.encrypt(&credentials).with_state(&self.state)?;
+                let encrypted_credentials = context.encrypt(&credentials)?;
                 output.resize(encrypted_credentials.len(), 0);
 
                 let mut dst = WriteCursor::new(output);
@@ -445,7 +411,7 @@ fn make_session_key(first_random: &[u8; RANDOM_SIZE], second_random: &[u8; RANDO
         .copied()
         .collect::<Vec<u8>>()
         .try_into()
-        .expect("We collect 16 elements so we mustn't fail here")
+        .expect("we collect 16 elements so we mustn’t fail here")
 }
 
 fn compute_hash(
@@ -488,10 +454,6 @@ impl SecurityHandshake for RsaAesNeSecurityHandshake {
 
     fn decryptor(&self) -> Result<Box<dyn Decryptor>, Error> {
         Ok(Box::<NoneDecryptor>::default())
-    }
-
-    fn boxed_clone(&self) -> Box<dyn SecurityHandshake> {
-        Box::new(self.clone())
     }
 }
 

@@ -11,7 +11,7 @@ use crate::{Error, NextFrameInfo, Sequence, State};
 pub type AskToControlState = DhAuthenticationState;
 pub type AskToControlAuthIdentity = DhAuthIdentity;
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct AskToControlSecurityHandshake {
     dh: DhSecurityHandshake,
 }
@@ -41,10 +41,6 @@ impl Sequence for AskToControlSecurityHandshake {
 impl SecurityHandshake for AskToControlSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::ASK_TO_CONTROL
-    }
-
-    fn boxed_clone(&self) -> Box<dyn SecurityHandshake> {
-        Box::new(self.clone())
     }
 
     fn encryptor(&self) -> Result<Box<dyn Encryptor>, Error> {

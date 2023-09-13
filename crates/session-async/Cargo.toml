@@ -25,8 +25,8 @@ tracing.workspace = true
 tokio = { version = "1.25.0", features = ["io-util"], optional = true }
 tokio-util = { version = "0.7.7", features = ["codec"], optional = true }
 futures-util = { version = "0.3.26", features = ["io"], optional = true }
-rand_core = { version = "0.6.4", features = ["getrandom"] }
 
 [dev-dependencies]
 tokio = { version = "1.25.0", features = ["rt", "macros"] }
+rand_core = { version = "0.6.4", features = ["getrandom"] }
 rstest.workspace = true

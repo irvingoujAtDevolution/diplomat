@@ -64,10 +64,6 @@ impl State for VncAuthenticationState {
         matches!(self, VncAuthenticationState::Final)
     }
 
-    fn boxed_clone(&self) -> Box<dyn State> {
-        Box::new(*self)
-    }
-
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -100,6 +96,7 @@ impl Sequence for VncAuthenticationHandshake {
                 type DesEcbEnc = EcbEncryptor<Des>;
 
                 let mut key = take(&mut self.auth_identity.password);
+
                 //= https://www.rfc-editor.org/rfc/rfc6143#section-7.2.2
                 //# To form the key, the password is truncated to eight characters,
                 //# or padded with null bytes on the right.
@@ -122,7 +119,7 @@ impl Sequence for VncAuthenticationHandshake {
                 let response_len = response.len();
                 let _ = DesEcbEnc::new(key.as_ref().as_slice().into())
                     .encrypt_padded_mut::<NoPadding>(&mut response, response_len)
-                    .map_err(|_| Error::new("DES padding error").with_state(&self.state))?;
+                    .map_err(|_| Error::new("DES padding error"))?;
 
                 let response = VncAuthenticationResponse { response };
 
@@ -150,10 +147,6 @@ impl Sequence for VncAuthenticationHandshake {
 }
 
 impl SecurityHandshake for VncAuthenticationHandshake {
-    fn boxed_clone(&self) -> Box<dyn SecurityHandshake> {
-        Box::new(self.clone())
-    }
-
     fn security_type(&self) -> SecurityType {
         SecurityType::VNC_AUTHENTICATION
     }

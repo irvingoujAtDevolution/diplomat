@@ -6,14 +6,15 @@ use ironvnc_session::security_handshake::{
     DhAuthIdentity, DhSecurityHandshake, NoSecurityHandshake, SecurityHandshake, VncAuthenticationHandshake,
 };
 use proptest::prelude::*;
+use proptest::strategy::LazyJust;
 
 use crate::rand::DummyRand;
 
 pub fn security_handshake() -> impl Strategy<Value = Box<dyn SecurityHandshake>> {
     prop_oneof![
-        Just(Box::new(NoSecurityHandshake) as Box<_>),
-        Just(Box::new(VncAuthenticationHandshake::new(Default::default())) as Box<_>),
-        Just(Box::new(DhSecurityHandshake::new(DhAuthIdentity {
+        LazyJust::new(|| Box::new(NoSecurityHandshake) as Box<_>),
+        LazyJust::new(|| Box::new(VncAuthenticationHandshake::new(Default::default())) as Box<_>),
+        LazyJust::new(|| Box::new(DhSecurityHandshake::new(DhAuthIdentity {
             username: Default::default(),
             password: Default::default(),
             rand: Box::<DummyRand>::default(),
@@ -23,7 +24,7 @@ pub fn security_handshake() -> impl Strategy<Value = Box<dyn SecurityHandshake>>
 }
 
 pub fn exchange_version_state() -> impl Strategy<Value = ClientConnectorState> {
-    Just(ClientConnectorState::ExchangeVersion)
+    LazyJust::new(|| ClientConnectorState::ExchangeVersion)
 }
 
 pub fn exchange_security_state() -> impl Strategy<Value = ClientConnectorState> {

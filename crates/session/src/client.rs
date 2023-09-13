@@ -11,16 +11,18 @@ use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use ironvnc_pdu::{IntoOwnedPdu as _, PduDecode as _, PduEncode as _};
 use tap::prelude::*;
 
-use crate::rand::VncRand;
 use crate::secret::Secret;
 use crate::security_handshake::{
     AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, NoSecurityHandshake,
-    RsaAesNeSecurityHandshake, SecurityHandshake, VncAuthenticationHandshake,
+    RsaAesNeSecurityHandshake, SecurityHandshake, VncAuthenticationHandshake, VncRand,
 };
-use crate::{Error, NextFrameInfo, Sequence, SessionResultExt as _, State};
+use crate::{Error, NextFrameInfo, Sequence, State};
 
-#[derive(Debug, Clone)]
+#[derive(Default, Debug)]
 pub enum ClientConnectorState {
+    #[default]
+    Failed,
+
     ExchangeVersion,
     ExchangeSecurity {
         version: ProtocolVersion,
@@ -73,6 +75,7 @@ impl ClientConnectorState {
 impl State for ClientConnectorState {
     fn name(&self) -> &'static str {
         match self {
+            Self::Failed => "Failed",
             Self::ExchangeVersion => "ExchangeVersion",
             Self::ExchangeSecurity { .. } => "ExchangeSecurity",
             Self::SecurityHandshake { .. } => "SecurityHandshake",
@@ -86,10 +89,6 @@ impl State for ClientConnectorState {
         matches!(self, Self::Connected { .. })
     }
 
-    fn boxed_clone(&self) -> Box<dyn State> {
-        Box::new(self.clone())
-    }
-
     fn as_any(&self) -> &dyn core::any::Any {
         self
     }
@@ -98,24 +97,25 @@ impl State for ClientConnectorState {
 #[cfg(feature = "arbitrary")]
 impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for ClientConnectorState {
     fn arbitrary(u: &mut arbitrary::Unstructured<'arbitrary>) -> arbitrary::Result<Self> {
-        let state = match u.int_in_range(0..=5)? {
-            0 => ClientConnectorState::ExchangeVersion,
-            1 => ClientConnectorState::ExchangeSecurity {
+        let state = match u.int_in_range(0..=6)? {
+            0 => ClientConnectorState::Failed,
+            1 => ClientConnectorState::ExchangeVersion,
+            2 => ClientConnectorState::ExchangeSecurity {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
             },
-            2 => ClientConnectorState::SecurityHandshake {
+            3 => ClientConnectorState::SecurityHandshake {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 handshake: arbitrary::Arbitrary::arbitrary(u)?,
             },
-            3 => ClientConnectorState::WaitForSecurityResult {
+            4 => ClientConnectorState::WaitForSecurityResult {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 security: arbitrary::Arbitrary::arbitrary(u)?,
             },
-            4 => ClientConnectorState::WaitForServerInit {
+            5 => ClientConnectorState::WaitForServerInit {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 security: arbitrary::Arbitrary::arbitrary(u)?,
             },
-            5 => ClientConnectorState::Connected {
+            6 => ClientConnectorState::Connected {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 security: arbitrary::Arbitrary::arbitrary(u)?,
                 server_init: ServerInit::arbitrary(u)?.into_owned_pdu(), // <- this can’t be automatically derived
@@ -160,22 +160,11 @@ impl Debug for GenericAuthIdentity {
         f.debug_struct("GenericAuthIdentity")
             .field("password", &self.password)
             .field("username", &self.username)
-            .field("rand", &"Rand")
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
-impl Clone for GenericAuthIdentity {
-    fn clone(&self) -> Self {
-        Self {
-            password: self.password.clone(),
-            username: self.username.clone(),
-            rand: self.rand.as_ref().map(|r| r.boxed_clone()),
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ClientConnector {
     pub state: ClientConnectorState,
@@ -206,6 +195,7 @@ impl ClientConnector {
 
     pub fn version(&self) -> Option<ProtocolVersion> {
         match self.state {
+            ClientConnectorState::Failed => None,
             ClientConnectorState::ExchangeVersion => None,
             ClientConnectorState::ExchangeSecurity { version } => Some(version),
             ClientConnectorState::SecurityHandshake { version, .. } => Some(version),
@@ -217,6 +207,7 @@ impl ClientConnector {
 
     pub fn security_type(&self) -> Option<SecurityType> {
         match self.state {
+            ClientConnectorState::Failed => None,
             ClientConnectorState::ExchangeVersion => None,
             ClientConnectorState::ExchangeSecurity { .. } => None,
             ClientConnectorState::SecurityHandshake { ref handshake, .. } => Some(handshake.security_type()),
@@ -247,15 +238,15 @@ impl Default for ClientConnector {
 
 impl Sequence for ClientConnector {
     fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
-        match self.state {
+        let (written, next_state) = match core::mem::take(&mut self.state) {
+            ClientConnectorState::Failed => return Err(Error::new("connector in failed state")),
+
             ClientConnectorState::ExchangeVersion => {
                 //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
                 //# Handshaking begins by the server sending the client a ProtocolVersion
                 //# message.  This lets the client know which is the highest RFB protocol
                 //# version number supported by the server.
-                let server_version = ProtocolVersion::decode(input)
-                    .map_err(Error::from)
-                    .with_state(&self.state)?;
+                let server_version = ProtocolVersion::decode(input).map_err(Error::from)?;
 
                 debug!(%server_version, "Received");
 
@@ -300,16 +291,14 @@ impl Sequence for ClientConnector {
                 //# a similar message giving the version number of the protocol that
                 //# should actually be used (which may be different to that quoted by the
                 //# server).
-                let written = selected_version
-                    .encode_buf(output)
-                    .map_err(Error::from)
-                    .with_state(&self.state)?;
+                let written = selected_version.encode_buf(output).map_err(Error::from)?;
 
-                self.state = ClientConnectorState::ExchangeSecurity {
-                    version: selected_version,
-                };
-
-                Ok(written)
+                (
+                    written,
+                    ClientConnectorState::ExchangeSecurity {
+                        version: selected_version,
+                    },
+                )
             }
             ClientConnectorState::ExchangeSecurity { version } => {
                 //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
@@ -318,28 +307,22 @@ impl Sequence for ClientConnector {
 
                 let security_types = if version >= ProtocolVersion::V3_7 {
                     match SecurityListV37::decode(input)
-                        .map_err(Error::from)
-                        .with_state(&self.state)?
+                        .map_err(Error::from)?
                         .tap(|message| debug!(?message, "Received"))
                     {
                         SecurityListV37::Success { security_types } => security_types,
                         SecurityListV37::Failure { reason } => {
-                            return Err(Error::new("connection failed")
-                                .with_state(&self.state)
-                                .with_reason(reason));
+                            return Err(Error::new("connection failed").with_reason(reason));
                         }
                     }
                 } else {
                     match SecurityChoiceV33::decode(input)
-                        .map_err(Error::from)
-                        .with_state(&self.state)?
+                        .map_err(Error::from)?
                         .tap(|message| debug!(?message, "Received"))
                     {
                         SecurityChoiceV33::Success { security_type } => alloc::vec![security_type],
                         SecurityChoiceV33::Failure { reason } => {
-                            return Err(Error::new("connection failed")
-                                .with_state(&self.state)
-                                .with_reason(reason));
+                            return Err(Error::new("connection failed").with_reason(reason));
                         }
                     }
                 };
@@ -349,12 +332,12 @@ impl Sequence for ClientConnector {
                     .security_selector
                     .select_security(&security_types, version, auth_identity)
                 else {
-                    return Err(Error::new("server did not send any supported security type").with_state(&self.state));
+                    return Err(Error::new("server did not send any supported security type"));
                 };
 
                 let security_type = handshake.security_type();
 
-                info!(security_type = ?security_type, "selected security type");
+                info!(security_type = ?security_type, "Selected security type");
 
                 let written = if version >= ProtocolVersion::V3_7 {
                     //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
@@ -364,70 +347,62 @@ impl Sequence for ClientConnector {
                     SecurityChoiceV37 { security_type }
                         .tap(|message| debug!(?message, "Send"))
                         .encode_buf(output)
-                        .map_err(Error::from)
-                        .with_state(&self.state)?
+                        .map_err(Error::from)?
                 } else {
                     0
                 };
 
-                if security_type == SecurityType::NONE {
-                    self.state = ClientConnectorState::WaitForSecurityResult {
+                let next_state = if security_type == SecurityType::NONE {
+                    ClientConnectorState::WaitForSecurityResult {
                         version,
                         security: security_type,
                     }
                 } else {
-                    self.state = ClientConnectorState::SecurityHandshake { version, handshake }
-                }
+                    ClientConnectorState::SecurityHandshake { version, handshake }
+                };
 
-                Ok(written)
+                (written, next_state)
             }
-            ClientConnectorState::SecurityHandshake {
-                version,
-                ref mut handshake,
-            } => {
+            ClientConnectorState::SecurityHandshake { version, mut handshake } => {
                 let written = handshake.step(input, output)?;
 
-                if handshake.state().is_terminal() {
-                    self.state = ClientConnectorState::WaitForSecurityResult {
+                let next_state = if handshake.state().is_terminal() {
+                    ClientConnectorState::WaitForSecurityResult {
                         version,
                         security: handshake.security_type(),
                     }
-                }
+                } else {
+                    ClientConnectorState::SecurityHandshake { version, handshake }
+                };
 
-                Ok(written)
+                (written, next_state)
             }
             ClientConnectorState::WaitForSecurityResult { version, security } => {
                 if version >= ProtocolVersion::V3_8 {
                     match SecurityResultV38::decode(input)
-                        .map_err(Error::from)
-                        .with_state(&self.state)?
+                        .map_err(Error::from)?
                         .tap(|message| debug!(?message, "Received"))
                     {
                         SecurityResultV38::Ok => {}
                         SecurityResultV38::Failed { reason } => {
-                            return Err(Error::new("security handshake failed")
-                                .with_state(&self.state)
-                                .with_reason(reason))
+                            return Err(Error::new("security handshake failed").with_reason(reason))
                         }
                         SecurityResultV38::FailedTooManyAttempts { reason } => {
                             return Err(Error::new("security handshake failed because of too many attempts")
-                                .with_state(&self.state)
                                 .with_reason(reason))
                         }
                     }
                 } else {
                     match SecurityResultV33::decode(input)
-                        .map_err(Error::from)
-                        .with_state(&self.state)?
+                        .map_err(Error::from)?
                         .tap(|message| debug!(?message, "Received"))
                     {
                         SecurityResultV33::Ok => {}
                         SecurityResultV33::Failed => {
-                            return Err(Error::new("security handshake failed").with_state(&self.state));
+                            return Err(Error::new("security handshake failed"));
                         }
                         SecurityResultV33::FailedTooManyAttempts => {
-                            return Err(Error::new("security handshake failed because of too many attempts")
-                                .with_state(&self.state));
+                            return Err(Error::new("security handshake failed because of too many attempts"));
                         }
                     }
                 }
@@ -435,35 +410,35 @@ impl Sequence for ClientConnector {
                 let written = ClientInit { shared_flag: true }
                     .tap(|message| debug!(?message, "Send"))
                     .encode_buf(output)
-                    .map_err(Error::from)
-                    .with_state(&self.state)?;
+                    .map_err(Error::from)?;
 
-                self.state = ClientConnectorState::WaitForServerInit { version, security };
-
-                Ok(written)
+                (written, ClientConnectorState::WaitForServerInit { version, security })
             }
             ClientConnectorState::WaitForServerInit { version, security } => {
-                let server_init = ServerInit::decode(input)
-                    .map_err(Error::from)
-                    .with_state(&self.state)?
-                    .into_owned_pdu();
+                let server_init = ServerInit::decode(input).map_err(Error::from)?.into_owned_pdu();
 
                 debug!(message = ?server_init, "Received");
 
-                self.state = ClientConnectorState::Connected {
-                    version,
-                    security,
-                    server_init,
-                };
-
-                Ok(0)
+                (
+                    0,
+                    ClientConnectorState::Connected {
+                        version,
+                        security,
+                        server_init,
+                    },
+                )
             }
-            ClientConnectorState::Connected { .. } => Err(Error::new("Already connected").with_state(&self.state)),
-        }
+            ClientConnectorState::Connected { .. } => return Err(Error::new("Already connected")),
+        };
+
+        self.state = next_state;
+
+        Ok(written)
     }
 
     fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo {
         match self.state {
+            ClientConnectorState::Failed => NextFrameInfo::Unexpected,
             ClientConnectorState::ExchangeVersion => expect_next_frame!(ProtocolVersion, bytes),
             ClientConnectorState::ExchangeSecurity { version, .. } => {
                 if version >= ProtocolVersion::V3_7 {

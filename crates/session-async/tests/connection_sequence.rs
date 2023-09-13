@@ -14,7 +14,7 @@ use ironvnc_pdu::PduEncode;
 use ironvnc_session::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc_session::secret::Secret;
 use ironvnc_session_async::connector::ConnectionResult;
-use ironvnc_session_async::rand::OsRand;
+use rand_core::OsRng;
 use rstest::rstest;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
@@ -271,7 +271,7 @@ fn v3_889_dh_security_case() -> TestCase {
         connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
             username: Some("username".into()),
             password: Some(Secret::new("password".into())),
-            rand: Some(Box::<OsRand>::default()),
+            rand: Some(Box::<OsRng>::default()),
         })
         .with_security_selector(DhSecuritySelector),
         result: ConnectionResult {

@@ -3,7 +3,6 @@ extern crate tracing;
 
 pub mod connector;
 pub mod framed;
-pub mod rand;
 
 #[cfg(feature = "tokio")]
 pub mod codec;

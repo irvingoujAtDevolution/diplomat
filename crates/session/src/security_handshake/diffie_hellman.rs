@@ -14,12 +14,12 @@ use ironvnc_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
 use ironvnc_pdu::{PduDecode, PduEncode};
 use num_bigint_dig::BigUint;
 
-use super::SecurityHandshake;
 use crate::client::GenericAuthIdentity;
 use crate::decryptor::{Decryptor, NoneDecryptor};
 use crate::encryptor::{Encryptor, NoneEncryptor};
-use crate::rand::{write_random_bytes, VncRand};
+use crate::rand::write_random_bytes;
 use crate::secret::Secret;
+use crate::security_handshake::{SecurityHandshake, VncRand};
 use crate::{Error, NextFrameInfo, Sequence, State};
 
 // https://cafbit.com/post/apple_remote_desktop_quirks/
@@ -86,16 +86,6 @@ impl Debug for DhAuthIdentity {
     }
 }
 
-impl Clone for DhAuthIdentity {
-    fn clone(&self) -> Self {
-        Self {
-            username: self.username.clone(),
-            password: self.password.clone(),
-            rand: self.rand.boxed_clone(),
-        }
-    }
-}
-
 impl TryFrom<GenericAuthIdentity> for DhAuthIdentity {
     type Error = Error;
 
@@ -138,16 +128,12 @@ impl State for DhAuthenticationState {
         matches!(self, DhAuthenticationState::Final)
     }
 
-    fn boxed_clone(&self) -> Box<dyn State> {
-        Box::new(*self)
-    }
-
     fn as_any(&self) -> &dyn Any {
         self
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct DhSecurityHandshake {
     session_key: Option<Secret<[u8; AES128_KEY_LEN]>>,
     auth_identity: DhAuthIdentity,
@@ -226,7 +212,7 @@ impl Sequence for DhSecurityHandshake {
         type Aes128EcbEnc = EcbEncryptor<Aes128>;
         let _ = Aes128EcbEnc::new(aes_key.as_slice().into())
             .encrypt_padded_mut::<NoPadding>(&mut credentials, len)
-            .map_err(|_| Error::new("AES128 padding error").with_state(&self.state))?;
+            .map_err(|_| Error::new("AES128 padding error"))?;
 
         self.session_key = Some(Secret::new(
             aes_key.try_into().expect("MD5 checksum should be 16 bytes"),
@@ -260,10 +246,6 @@ impl Sequence for DhSecurityHandshake {
 impl SecurityHandshake for DhSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::DIFFIE_HELLMAN_AUTHENTICATION
-    }
-
-    fn boxed_clone(&self) -> Box<dyn SecurityHandshake> {
-        Box::new(self.clone())
     }
 
     fn encryptor(&self) -> Result<Box<dyn Encryptor>, Error> {

@@ -6,8 +6,8 @@ use ironvnc_pdu::{Pdu as _, PduDecode as _, PduHint};
 use ironvnc_pdu_generators::*;
 use ironvnc_session::client::ClientConnector;
 use ironvnc_session::Sequence as _;
-use ironvnc_session_generators::*;
 use proptest::prelude::*;
+use proptest::strategy::LazyJust;
 
 pub fn security_list_v37_supported_types() -> impl Strategy<Value = OwnedSecurityListV37> {
     prop_oneof![
@@ -28,11 +28,16 @@ pub fn security_choice_v33_supported_type() -> impl Strategy<Value = OwnedSecuri
 }
 
 pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &'static dyn PduHint, Vec<u8>)> {
-    exchange_security_connector().prop_flat_map(|connector| {
-        let version = connector.version().unwrap();
+    protocol_version().prop_flat_map(|version| {
+        let into_connector = move || ClientConnector {
+            state: ironvnc_session::client::ClientConnectorState::ExchangeSecurity { version },
+            security_selector: Box::new(ironvnc_session::client::DefaultSecuritySelector),
+            auth_identity: Default::default(),
+        };
+
         if version >= ProtocolVersion::V3_7 {
             (
-                Just(connector),
+                LazyJust::new(into_connector),
                 Just(SecurityListV37::HINT),
                 payload(security_list_v37_supported_types())
                     .prop_map(|(_, payload)| payload)
@@ -40,7 +45,7 @@ pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &
             )
         } else {
             (
-                Just(connector),
+                LazyJust::new(into_connector),
                 Just(SecurityChoiceV33::HINT),
                 payload(security_choice_v33_supported_type())
                     .prop_map(|(_, payload)| payload)
@@ -96,7 +101,6 @@ fn security_exchange() {
 
                 assert_eq!(e.context, "connection failed");
                 assert!(e.reason.is_some());
-                assert_eq!(e.state.unwrap().name(), "ExchangeSecurity");
             }
         }
     })

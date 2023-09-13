@@ -33,10 +33,6 @@ impl Sequence for NoSecurityHandshake {
 }
 
 impl SecurityHandshake for NoSecurityHandshake {
-    fn boxed_clone(&self) -> Box<dyn SecurityHandshake> {
-        Box::new(Self)
-    }
-
     fn security_type(&self) -> SecurityType {
         SecurityType::NONE
     }
