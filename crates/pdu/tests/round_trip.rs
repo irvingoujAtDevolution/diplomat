@@ -11,23 +11,9 @@ use ironvnc_pdu::security::{
     VncAuthenticationResponse,
 };
 use ironvnc_pdu::server::{FramebufferUpdate, ServerPduHint, SetColorMapEntries};
-use ironvnc_pdu::{Pdu, PduDecode, PduDecodeOwned, PduDecodeWithContext, PduEncode, PduWithContext};
+use ironvnc_pdu::test_asserts::{assert_decode_encode_round_trip_property, assert_encode_decode_round_trip_property};
+use ironvnc_pdu::{PduDecodeWithContext, PduEncode, PduWithContext};
 use proptest::prelude::*;
-
-fn assert_encode_decode_round_trip_property<T>(message: T)
-where
-    T: core::fmt::Debug + Pdu + PduEncode + PduDecodeOwned + PartialEq,
-{
-    let mut buf = Vec::new();
-    message.encode_buf(&mut buf).expect("message payload");
-
-    let expected_length = T::find_frame_length(&buf).expect("frame length");
-    assert_eq!(buf.len(), expected_length, "expected length");
-
-    let round_tripped_message = T::decode_owned(&buf).expect("message");
-
-    assert_eq!(message, round_tripped_message, "round tripped message");
-}
 
 #[test]
 fn framebuffer_update() {
@@ -89,19 +75,6 @@ encode_decode_round_trip_tests! {
     ard_display_info;
     ard_display_info2;
     ard_auto_frame_update;
-}
-
-fn assert_decode_encode_round_trip_property<'a, T>(original_payload: &'a [u8])
-where
-    T: core::fmt::Debug + PduDecode<'a> + PduEncode + PartialEq,
-{
-    let decoded = T::decode(original_payload).expect("message");
-
-    let mut dst = Vec::new();
-    decoded.encode_buf(&mut dst).expect("message payload");
-    let round_tripped_payload = dst;
-
-    assert_eq!(original_payload, round_tripped_payload);
 }
 
 #[test]

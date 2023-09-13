@@ -92,6 +92,9 @@ impl ProtocolVersion {
 
     /// Apple Remote Desktop non-standard RFB (VNC) protocol version 003.889
     pub const V_ARD: Self = Self::new(b"003.889");
+
+    /// RealVNC non-standard RFB (VNC) protocol version 005.000
+    pub const V_REALVNC: Self = Self::new(b"005.000");
 }
 
 impl Pdu for ProtocolVersion {

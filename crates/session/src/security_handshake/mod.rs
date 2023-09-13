@@ -2,15 +2,18 @@ mod ask_to_control;
 mod ask_to_observe;
 mod diffie_hellman;
 mod none;
+mod rsa_aes_ne;
 mod vnc_authentication;
 
 use alloc::boxed::Box;
 
+#[rustfmt::skip]
 pub use ask_to_control::{AskToControlAuthIdentity, AskToControlSecurityHandshake, AskToControlState};
 pub use ask_to_observe::{AskToObserveAuthIdentity, AskToObserveSecurityHandshake, AskToObserveState};
 pub use diffie_hellman::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake};
 use ironvnc_pdu::handshake::SecurityType;
 pub use none::NoSecurityHandshake;
+pub use rsa_aes_ne::{RsaAesNeAuthIdentity, RsaAesNeSecurityHandshake};
 pub use vnc_authentication::{VncAuthenticationAuthIdentity, VncAuthenticationHandshake, VncAuthenticationState};
 
 use crate::decryptor::Decryptor;

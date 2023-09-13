@@ -1,5 +1,7 @@
 #![no_main]
 
+use ironard_pdu::{ArdDisplayInfo, ArdDisplayInfo2};
+use ironreal_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironvnc_pdu::client::{FramebufferUpdateRequest, SetEncodings, SetPixelFormat};
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::handshake::{
@@ -9,7 +11,6 @@ use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_pdu::server::SetColorMapEntries;
 use ironvnc_pdu::{Pdu, PduDecode};
-use ironard_pdu::{ArdDisplayInfo, ArdDisplayInfo2};
 use libfuzzer_sys::fuzz_target;
 
 fn decode<'de, M>(src: &'de [u8])
@@ -59,4 +60,9 @@ fuzz_target!(|data: &[u8]| {
     decode::<SetColorMapEntries>(data);
     decode::<ArdDisplayInfo>(data);
     decode::<ArdDisplayInfo2>(data);
+    decode::<PublicKeyExchange>(data);
+    decode::<ChallengeExchange>(data);
+    decode::<HashExchange>(data);
+    decode::<CredentialsSubtype>(data);
+    decode::<RsaAesMessage>(data);
 });

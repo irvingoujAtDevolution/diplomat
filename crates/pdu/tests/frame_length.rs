@@ -1,6 +1,6 @@
 use ironard_pdu::{ArdClientMessage, ArdClientMessageHint};
 use ironvnc_pdu::client::{MandatoryClientMessage, MandatoryClientMessageHint};
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
+use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::handshake::{
     HandshakePduHint, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33,
     SecurityResultV38,
@@ -11,26 +11,12 @@ use ironvnc_pdu::security::{
     VncAuthenticationResponse,
 };
 use ironvnc_pdu::server::{ServerPduHint, SetColorMapEntries};
-use ironvnc_pdu::{Pdu, PduDecode, PduEncode};
+use ironvnc_pdu::test_asserts::{
+    assert_amount_wrote_equal_frame_length_property, assert_consumed_equal_frame_length_property,
+};
+use ironvnc_pdu::PduEncode;
 use ironvnc_pdu_generators::any_payload;
 use proptest::prelude::*;
-
-fn assert_consumed_equal_frame_length_property<'a, T>(src: &'a [u8])
-where
-    T: core::fmt::Debug + PduDecode<'a> + Pdu + PartialEq,
-{
-    let frame_length = T::find_frame_length(src).expect("required length");
-    assert!(src.len() >= frame_length);
-
-    let mut cursor = ReadCursor::new(src);
-    let cursor_len_before = cursor.len();
-    let _ = T::decode_cursor(&mut cursor).expect("message");
-    let cursor_len_after = cursor.len();
-
-    // Make sure we consumed as much bytes as expected
-    assert_eq!(cursor_len_before - cursor_len_after, frame_length, "frame length");
-    assert_eq!(cursor.pos(), frame_length, "cursor position");
-}
 
 #[test]
 fn assert_consumed_equal_frame_length_property_dh_response() {
@@ -94,25 +80,13 @@ fn consume_as_much_as_advertised() {
     })
 }
 
-fn assert_amount_wrote_equal_frame_length_property<T>(message: T)
-where
-    T: core::fmt::Debug + PduEncode + PartialEq,
-{
-    let expected_frame_length = message.frame_length();
-    let mut dst = vec![0; expected_frame_length];
-    let mut cursor = WriteCursor::new(&mut dst);
-    message.encode_cursor(&mut cursor).expect("message payload");
-    assert!(cursor.eof());
-    assert_eq!(cursor.pos(), expected_frame_length);
-}
-
 macro_rules! frame_length_tests {
     ($( $generator_name:ident; )+) => {
         $(
             #[test]
             fn $generator_name() {
                 proptest!(|(message in ironvnc_pdu_generators::$generator_name())| {
-                    assert_amount_wrote_equal_frame_length_property(message);
+                     assert_amount_wrote_equal_frame_length_property(message);
                 })
             }
         )+

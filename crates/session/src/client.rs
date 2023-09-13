@@ -15,7 +15,7 @@ use crate::rand::VncRand;
 use crate::secret::Secret;
 use crate::security_handshake::{
     AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, NoSecurityHandshake,
-    SecurityHandshake, VncAuthenticationHandshake,
+    RsaAesNeSecurityHandshake, SecurityHandshake, VncAuthenticationHandshake,
 };
 use crate::{Error, NextFrameInfo, Sequence, SessionResultExt as _, State};
 
@@ -275,6 +275,9 @@ impl Sequence for ClientConnector {
                         server_version
                     }
 
+                    // If server is RealVNC(protocol version 005.000), we have to respond with 003.008 as otherwise it disconnects
+                    ProtocolVersion::V_REALVNC => ProtocolVersion::V3_8,
+
                     //= https://www.rfc-editor.org/rfc/rfc6143#section-6
                     //= type=implication
                     //# Over the years, different implementations of RFB
@@ -523,7 +526,9 @@ impl SecuritySelector for DefaultSecuritySelector {
         _: ProtocolVersion,
         auth_identity: GenericAuthIdentity,
     ) -> Option<Box<dyn SecurityHandshake>> {
-        if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
+        if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
+            Some(Box::new(RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?)))
+        } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
             Some(Box::new(DhSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::ASK_TO_OBSERVE) && auth_identity.username.is_some() {
             Some(Box::new(AskToObserveSecurityHandshake::new(

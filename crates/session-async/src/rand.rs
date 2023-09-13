@@ -1,5 +1,5 @@
 use ironvnc_session::rand::VncRand;
-use rand_core::{OsRng, RngCore};
+use rand_core::{CryptoRng, OsRng, RngCore};
 
 #[derive(Default)]
 pub struct OsRand {
@@ -23,6 +23,8 @@ impl RngCore for OsRand {
         self.rand.try_fill_bytes(dest)
     }
 }
+
+impl CryptoRng for OsRand {}
 
 impl VncRand for OsRand {
     fn boxed_clone(&self) -> Box<dyn VncRand> {

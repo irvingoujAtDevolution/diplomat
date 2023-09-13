@@ -2,7 +2,7 @@
 name = "ironvnc"
 version = "0.1.0"
 readme = "README.md"
-description = "A Rust implementation of the Virtual Network Computing Protocol (RDP)"
+description = "A Rust implementation of the Virtual Network Computing Protocol (VNC)"
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true
@@ -28,6 +28,8 @@ members = [
 ]
 default-members = [
   "crates/pdu",
+  "crates/realvnc",
+  "crates/mvs",
   "crates/session",
   "crates/graphics",
   "crates/input",
@@ -48,6 +50,8 @@ categories = ["network-programming"]
 ironvnc = { version = "0.1", path = "." }
 ironvnc-pdu = { version = "0.1", path = "crates/pdu" }
 ironard-pdu = { version = "0.1", path = "crates/ard" }
+ironreal-pdu = { version = "0.1", path = "crates/realvnc" }
+ironreal-pdu-generators = { path = "crates/realvnc-generators" }
 ironvnc-graphics = { version = "0.1", path = "crates/graphics" }
 ironard-mvs = { version = "0.1", path = "crates/mvs" }
 ironvnc-session = { version = "0.1", path = "crates/session" }
@@ -58,6 +62,7 @@ ironvnc-session-generators = { path = "crates/session-generators" }
 tracing = "0.1.37"
 proptest = "1.1.0"
 rstest = "0.17.0"
+
 
 [profile.dev]
 opt-level = 1

@@ -1,12 +1,13 @@
 #![no_main]
 
+use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2};
+use ironreal_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironvnc_pdu::client::{FramebufferUpdateRequest, SetEncodings, SetPixelFormat};
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::*;
 use ironvnc_pdu::initialisation::*;
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_pdu::server::SetColorMapEntries;
-use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|message: AnyMessage<'_>| {
@@ -106,4 +107,9 @@ wrapper! {
         ArdAutoFrameUpdate,
         ArdDisplayInfo,
         ArdDisplayInfo2,
+        PublicKeyExchange<'a>,
+        ChallengeExchange<'a>,
+        HashExchange,
+        CredentialsSubtype,
+        RsaAesMessage<'a>,
 }
