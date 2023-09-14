@@ -58,8 +58,9 @@ fn strange_version_handshake() {
         let vnc_version = connector.version().expect("VNC version");
 
         match server_version {
-            ProtocolVersion::V3_3 | ProtocolVersion::V3_7 | ProtocolVersion::V3_8 | ProtocolVersion::V_ARD => assert_eq!(vnc_version, server_version),
-
+            ProtocolVersion::V3_3 | ProtocolVersion::V3_7 | ProtocolVersion::V3_8 | ProtocolVersion::V_ARD  => assert_eq!(vnc_version, server_version),
+            // If server is RealVNC(protocol version 005.000), we have to respond with 003.008
+            ProtocolVersion::V_REALVNC => assert_eq!(ProtocolVersion::V3_8, vnc_version),
             //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
             //= type=test
             //# Other version numbers are reported by some servers and clients,

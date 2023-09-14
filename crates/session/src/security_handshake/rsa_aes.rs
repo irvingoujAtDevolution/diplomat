@@ -1,0 +1,45 @@
+use alloc::vec::Vec;
+
+use ironvnc_pdu::handshake::SecurityType;
+
+use crate::security_handshake::{
+    RsaAesNeAuthIdentity, RsaAesNeSecurityHandshake, SecurityHandshake, TransportUpgradeType,
+};
+use crate::{Error, NextFrameInfo, Sequence, State};
+
+#[derive(Debug)]
+pub struct RsaAesSecurityHandshake {
+    handshake: RsaAesNeSecurityHandshake,
+}
+
+impl RsaAesSecurityHandshake {
+    pub fn new(auth: RsaAesNeAuthIdentity) -> Self {
+        Self {
+            handshake: RsaAesNeSecurityHandshake::new(auth),
+        }
+    }
+}
+
+impl Sequence for RsaAesSecurityHandshake {
+    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+        self.handshake.step(input, output)
+    }
+
+    fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo {
+        self.handshake.next_frame_info(bytes)
+    }
+
+    fn state(&self) -> &dyn State {
+        self.handshake.state()
+    }
+}
+
+impl SecurityHandshake for RsaAesSecurityHandshake {
+    fn security_type(&self) -> SecurityType {
+        SecurityType::RSA_AES
+    }
+
+    fn transport_upgrade_type(&mut self) -> Option<TransportUpgradeType> {
+        Some(TransportUpgradeType::RA2(self.handshake.take_ra2_context()))
+    }
+}

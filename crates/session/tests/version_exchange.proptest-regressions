@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 45cc3a3be600cd9ebbba4f139d584717ff56ee8c98769f80b7ba7af2e2604672 # shrinks to mut connector = ClientConnector { state: ExchangeVersion, security_selector: DefaultSecuritySelector, auth_identity: GenericAuthIdentity { password: None, username: None, rand: "Rand" } }, (server_version, payload) = (ProtocolVersion("005.000"), [82, 70, 66, 32, 48, 48, 53, 46, 48, 48, 48, 10])

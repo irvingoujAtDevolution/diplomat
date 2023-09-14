@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::Context;
+use anyhow::{anyhow, Context};
 use image::codecs::png::PngEncoder;
 use image::{ColorType, EncodableLayout, ImageBuffer, ImageEncoder, Rgb};
 use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2, EncodingSetArd, EncodingTypeArd};
@@ -17,13 +17,16 @@ use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext
 use ironvnc::pdu::{Error, ErrorContext, PduDecode};
 use ironvnc::session::client::GenericAuthIdentity;
 use ironvnc::session::decoder::{decoder, ImageEncoding};
+use ironvnc::session::security_handshake::TransportUpgradeType;
 use ironvnc_graphics::raw::RawDecoder;
 use ironvnc_graphics::{Color, Framebuffer, PixelsDecoder, Rectangle};
-use ironvnc_session_async::connector::{receive_server_message, send_client_message, ConnectionResult};
+use ironvnc_session_async::connector::{
+    receive_server_message, send_client_message, ConnectionResult, ConnectionState,
+};
 use ironvnc_session_async::framed::Framed;
+use ironvnc_session_async::transport::{ErasedReadWrite, Ra2Stream};
 use tokio::fs;
-use tokio::io::AsyncWriteExt;
-use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::io::{AsyncWriteExt, ReadHalf, WriteHalf};
 use tokio::net::TcpStream;
 use tokio::sync::Mutex;
 use tokio::time::sleep;
@@ -43,20 +46,55 @@ pub async fn start(
     let mut stream = TcpStream::connect((host, port))
         .await
         .context("Couldn't connect to host using TCP")?;
-    let connector = ironvnc::session::client::ClientConnector::from_auth_identity(auth_identity);
+    let mut connector = ironvnc::session::client::ClientConnector::from_auth_identity(auth_identity);
 
     info!("TCP connection established");
 
-    let result = ironvnc_session_async::connector::connect(&mut stream, connector)
+    let connection_state = ironvnc_session_async::connector::connect(&mut stream, &mut connector)
         .await
         .context("VNC connection sequence failed")?;
+
+    let (result, transport) = match connection_state {
+        ConnectionState::Connected(result) => (result, Box::new(stream) as ErasedReadWrite),
+        ConnectionState::TransportUpgrade => {
+            let upgrade_type = connector
+                .transport_upgrade_type()
+                .expect("If state is TransportUpgrade, we has to have transport upgrade type set");
+
+            let mut new_transport = match upgrade_type {
+                TransportUpgradeType::TLS => unimplemented!(), // TODO: Add TLS upgrade here when we add an authentication type that requires it
+                TransportUpgradeType::RA2(ref mut context) => {
+                    let context = context
+                        .take()
+                        .ok_or(anyhow!("RA2 context is missed. Can't do transport upgrade"))?;
+
+                    Box::new(Ra2Stream::new(stream, context)) as ErasedReadWrite
+                }
+            };
+
+            debug!(?upgrade_type, "Upgraded transport");
+            connector.mark_transport_as_upgraded();
+
+            // drive connection sequence again
+            let connection_state = ironvnc_session_async::connector::connect(&mut new_transport, &mut connector)
+                .await
+                .context("VNC connection sequence failed")?;
+
+            match connection_state {
+                ConnectionState::Connected(result) => (result, new_transport),
+                ConnectionState::TransportUpgrade => {
+                    return Err(anyhow!("Transport upgrade is still required after transport upgrade"))
+                }
+            }
+        }
+    };
 
     info!(%result.version, %result.security, "Connection sequence ended");
 
     info!("Start final (active) stage");
     info!("Allowed encodings: {:?}", encodings);
 
-    Runner::new(result, encodings, frames_dir, stream)?.run().await
+    Runner::new(result, encodings, frames_dir, transport)?.run().await
 }
 
 struct Runner {
@@ -68,8 +106,8 @@ struct Runner {
     frame_seq: usize,
 
     decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
-    reader: Framed<OwnedReadHalf>,
-    writer: Framed<OwnedWriteHalf>,
+    reader: Framed<ReadHalf<ErasedReadWrite>>,
+    writer: Framed<WriteHalf<ErasedReadWrite>>,
 }
 
 impl Runner {
@@ -77,7 +115,7 @@ impl Runner {
         connection_result: ConnectionResult,
         encodings: Vec<ImageEncoding>,
         frames_dir: PathBuf,
-        stream: TcpStream,
+        transport: ErasedReadWrite,
     ) -> anyhow::Result<Self> {
         let ConnectionResult {
             version: _,
@@ -115,7 +153,7 @@ impl Runner {
             .entry(ImageEncoding::Raw)
             .or_insert(Box::new(RawDecoder::new(server_init.pixel_format.clone())));
 
-        let (reader, writer) = stream.into_split();
+        let (reader, writer) = tokio::io::split(transport);
         Ok(Self {
             context: MandatoryServerMessageContext {
                 pixel_format: server_init.pixel_format,

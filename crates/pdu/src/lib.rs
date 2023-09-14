@@ -335,8 +335,9 @@ where
     let packet_bytes = src.split_to(expected_frame_length).freeze();
 
     // Parse the VNC message contained in this frame
-    let message = T::decode_owned(&packet_bytes)?;
-    debug_assert_eq!(packet_bytes.len(), 0);
+    let mut cursor = ReadCursor::new(&packet_bytes);
+    let message = T::decode_owned_cursor(&mut cursor)?;
+    debug_assert_eq!(cursor.len(), 0);
 
     // Hands the frame
     Ok(Some(message))

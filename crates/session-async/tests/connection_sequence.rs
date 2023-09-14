@@ -13,7 +13,7 @@ use ironvnc_pdu::string::VncStr;
 use ironvnc_pdu::PduEncode;
 use ironvnc_session::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc_session::secret::Secret;
-use ironvnc_session_async::connector::ConnectionResult;
+use ironvnc_session_async::connector::{ConnectionResult, ConnectionState};
 use rand_core::OsRng;
 use rstest::rstest;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
@@ -291,9 +291,13 @@ fn v3_889_dh_security_case() -> TestCase {
 #[case::v38_ard_authentication(v3_889_dh_security_case())]
 // TODO: other cases
 #[tokio::test]
-async fn connect(#[case] test_case: TestCase) {
-    let result = ironvnc_session_async::connector::connect(test_case.stream, test_case.connector)
+async fn connect(#[case] mut test_case: TestCase) {
+    let result = ironvnc_session_async::connector::connect(&mut test_case.stream, &mut test_case.connector)
         .await
         .expect("connection result");
-    assert_eq!(result, test_case.result);
+
+    match result {
+        ConnectionState::Connected(result) => assert_eq!(result, test_case.result),
+        ConnectionState::TransportUpgrade => unreachable!(),
+    }
 }

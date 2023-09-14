@@ -9,8 +9,6 @@ mod macros;
 
 pub mod client;
 pub mod decoder;
-pub mod decryptor;
-pub mod encryptor;
 pub mod rand;
 pub mod secret;
 pub mod security_handshake;

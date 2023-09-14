@@ -15,8 +15,6 @@ use ironvnc_pdu::{PduDecode, PduEncode};
 use num_bigint_dig::BigUint;
 
 use crate::client::GenericAuthIdentity;
-use crate::decryptor::{Decryptor, NoneDecryptor};
-use crate::encryptor::{Encryptor, NoneEncryptor};
 use crate::rand::write_random_bytes;
 use crate::secret::Secret;
 use crate::security_handshake::{SecurityHandshake, VncRand};
@@ -246,13 +244,5 @@ impl Sequence for DhSecurityHandshake {
 impl SecurityHandshake for DhSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::DIFFIE_HELLMAN_AUTHENTICATION
-    }
-
-    fn encryptor(&self) -> Result<Box<dyn Encryptor>, Error> {
-        Ok(Box::<NoneEncryptor>::default())
-    }
-
-    fn decryptor(&self) -> Result<Box<dyn Decryptor>, Error> {
-        Ok(Box::<NoneDecryptor>::default())
     }
 }

@@ -14,7 +14,8 @@ use tap::prelude::*;
 use crate::secret::Secret;
 use crate::security_handshake::{
     AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, NoSecurityHandshake,
-    RsaAesNeSecurityHandshake, SecurityHandshake, VncAuthenticationHandshake, VncRand,
+    RsaAesNeSecurityHandshake, RsaAesSecurityHandshake, SecurityHandshake, TransportUpgradeType,
+    VncAuthenticationHandshake, VncRand,
 };
 use crate::{Error, NextFrameInfo, Sequence, State};
 
@@ -30,6 +31,11 @@ pub enum ClientConnectorState {
     SecurityHandshake {
         version: ProtocolVersion,
         handshake: Box<dyn SecurityHandshake>,
+    },
+    TransportUpgrade {
+        version: ProtocolVersion,
+        security: SecurityType,
+        upgrade_type: TransportUpgradeType,
     },
     WaitForSecurityResult {
         version: ProtocolVersion,
@@ -79,6 +85,7 @@ impl State for ClientConnectorState {
             Self::ExchangeVersion => "ExchangeVersion",
             Self::ExchangeSecurity { .. } => "ExchangeSecurity",
             Self::SecurityHandshake { .. } => "SecurityHandshake",
+            Self::TransportUpgrade { .. } => "TransportUpgrade",
             Self::WaitForSecurityResult { .. } => "WaitForSecurityResult",
             Self::WaitForServerInit { .. } => "WaitForServerInit",
             Self::Connected { .. } => "Connected",
@@ -199,6 +206,7 @@ impl ClientConnector {
             ClientConnectorState::ExchangeVersion => None,
             ClientConnectorState::ExchangeSecurity { version } => Some(version),
             ClientConnectorState::SecurityHandshake { version, .. } => Some(version),
+            ClientConnectorState::TransportUpgrade { version, .. } => Some(version),
             ClientConnectorState::WaitForSecurityResult { version, .. } => Some(version),
             ClientConnectorState::WaitForServerInit { version, .. } => Some(version),
             ClientConnectorState::Connected { version, .. } => Some(version),
@@ -211,6 +219,7 @@ impl ClientConnector {
             ClientConnectorState::ExchangeVersion => None,
             ClientConnectorState::ExchangeSecurity { .. } => None,
             ClientConnectorState::SecurityHandshake { ref handshake, .. } => Some(handshake.security_type()),
+            ClientConnectorState::TransportUpgrade { security, .. } => Some(security),
             ClientConnectorState::WaitForSecurityResult { security, .. } => Some(security),
             ClientConnectorState::WaitForServerInit { security, .. } => Some(security),
             ClientConnectorState::Connected { security, .. } => Some(security),
@@ -222,6 +231,42 @@ impl ClientConnector {
             Some(server_init)
         } else {
             None
+        }
+    }
+
+    pub fn transport_upgrade_type(&mut self) -> Option<&mut TransportUpgradeType> {
+        if let ClientConnectorState::TransportUpgrade { upgrade_type, .. } = &mut self.state {
+            Some(upgrade_type)
+        } else {
+            None
+        }
+    }
+
+    pub fn is_transport_upgrade(&self) -> bool {
+        matches!(self.state, ClientConnectorState::TransportUpgrade { .. })
+    }
+
+    pub fn mark_transport_as_upgraded(&mut self) {
+        debug_assert!(
+            matches!(self.state, ClientConnectorState::TransportUpgrade { .. }),
+            "ClientConnect is not in TransportUpgrade state"
+        );
+
+        if let ClientConnectorState::TransportUpgrade {
+            upgrade_type,
+            version,
+            security,
+        } = &self.state
+        {
+            match upgrade_type {
+                TransportUpgradeType::TLS => unimplemented!(),
+                TransportUpgradeType::RA2(_) => {
+                    self.state = ClientConnectorState::WaitForSecurityResult {
+                        version: *version,
+                        security: *security,
+                    };
+                }
+            }
         }
     }
 }
@@ -367,15 +412,25 @@ impl Sequence for ClientConnector {
                 let written = handshake.step(input, output)?;
 
                 let next_state = if handshake.state().is_terminal() {
-                    ClientConnectorState::WaitForSecurityResult {
-                        version,
-                        security: handshake.security_type(),
+                    let security = handshake.security_type();
+
+                    if let Some(upgrade_type) = handshake.transport_upgrade_type() {
+                        ClientConnectorState::TransportUpgrade {
+                            version,
+                            security,
+                            upgrade_type,
+                        }
+                    } else {
+                        ClientConnectorState::WaitForSecurityResult { version, security }
                     }
                 } else {
                     ClientConnectorState::SecurityHandshake { version, handshake }
                 };
 
                 (written, next_state)
+            }
+            ClientConnectorState::TransportUpgrade { version, security, .. } => {
+                (0, ClientConnectorState::WaitForSecurityResult { version, security })
             }
             ClientConnectorState::WaitForSecurityResult { version, security } => {
                 if version >= ProtocolVersion::V3_8 {
@@ -448,6 +503,7 @@ impl Sequence for ClientConnector {
                 }
             }
             ClientConnectorState::SecurityHandshake { ref handshake, .. } => handshake.next_frame_info(bytes),
+            ClientConnectorState::TransportUpgrade { .. } => NextFrameInfo::Unexpected,
             ClientConnectorState::WaitForSecurityResult { version, .. } => {
                 if version >= ProtocolVersion::V3_8 {
                     expect_next_frame!(SecurityResultV38, bytes)
@@ -501,7 +557,9 @@ impl SecuritySelector for DefaultSecuritySelector {
         _: ProtocolVersion,
         auth_identity: GenericAuthIdentity,
     ) -> Option<Box<dyn SecurityHandshake>> {
-        if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
+        if types.contains(&SecurityType::RSA_AES) {
+            Some(Box::new(RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?)))
+        } else if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
             Some(Box::new(RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
             Some(Box::new(DhSecurityHandshake::new(auth_identity.try_into().ok()?)))

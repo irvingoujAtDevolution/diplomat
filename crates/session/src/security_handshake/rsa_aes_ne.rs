@@ -12,7 +12,6 @@ use ironreal_pdu::rsa_aes::{
     ChallengeExchange, CredentialsRequirement, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage,
     HASH_SIZE,
 };
-use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::SecurityType;
 use ironvnc_pdu::vec::VncSlice;
 use ironvnc_pdu::{cast_length, PduDecode, PduEncode};
@@ -23,12 +22,9 @@ use sha1::{Digest, Sha1};
 
 use crate::alloc::string::ToString;
 use crate::client::GenericAuthIdentity;
-use crate::decryptor::{Decryptor, NoneDecryptor};
-use crate::encryptor::{Encryptor, NoneEncryptor};
 use crate::secret::Secret;
 use crate::security_handshake::{SecurityHandshake, VncRand};
 use crate::{Error, NextFrameInfo, Sequence, State};
-
 const RSA_KEY_SIZE: usize = 2048;
 const RANDOM_SIZE: usize = 16;
 const SESSION_KEY_SIZE: usize = 16;
@@ -67,13 +63,13 @@ impl TryFrom<GenericAuthIdentity> for RsaAesNeAuthIdentity {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct ChallengeExchangeStateData {
     server_key: RsaPublicKey,
     client_key: RsaPrivateKey,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 struct HashExchangeStateData {
     client_random: [u8; RANDOM_SIZE],
     server_random: [u8; RANDOM_SIZE],
@@ -81,7 +77,7 @@ struct HashExchangeStateData {
     client_key: RsaPrivateKey,
 }
 
-#[derive(Default, Clone, Debug)]
+#[derive(Default, Debug)]
 enum RsaAesNeAuthState {
     #[default]
     PublicKeyExchange,
@@ -114,7 +110,7 @@ impl State for RsaAesNeAuthState {
 #[derive(Debug)]
 pub struct RsaAesNeSecurityHandshake {
     identity: RsaAesNeAuthIdentity,
-    context: Option<RA2Context>,
+    context: Option<Ra2Context>,
     state: RsaAesNeAuthState,
 }
 
@@ -125,6 +121,10 @@ impl RsaAesNeSecurityHandshake {
             context: None,
             state: Default::default(),
         }
+    }
+
+    pub fn take_ra2_context(&mut self) -> Option<Ra2Context> {
+        self.context.take()
     }
 }
 
@@ -155,13 +155,9 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     Error::new("failed to generate RSA private key").with_reason(err.to_string().into())
                 })?;
 
-                let modulus = client_key.n().to_bytes_be();
-                // add padding to public exponent if needed
-                let mut public_exponent = vec![0u8; modulus.len() - client_key.e().bits() / 8];
-                public_exponent.extend_from_slice(&client_key.e().to_bytes_be());
                 let key_exchange = PublicKeyExchange {
-                    modulus: modulus.into(),
-                    public_exponent: public_exponent.into(),
+                    modulus: client_key.n().to_bytes_be().into(),
+                    public_exponent: calculate_public_exponent(&client_key).into(),
                 };
 
                 output.resize(key_exchange.frame_length(), 0);
@@ -249,7 +245,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // where || means concatenation.
                 // The client session key is used to encrypted the messages from the client to the server.
                 // The server session key is used to encrypted the messages from the server to the client.
-                let mut context = RA2Context::new(
+                let mut context = Ra2Context::new(
                     make_session_key(&server_random, &client_random),
                     make_session_key(&client_random, &server_random),
                 );
@@ -268,7 +264,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // Note that ServerPublicKey is of ceil(server-key-length / 8) * 2 + 4 bytes and ClientPublicKey is of ceil(client-key-length / 8) * 2 + 4 bytes.
 
                 let message = RsaAesMessage::decode(input)?;
-                let decoded_hash = context.decrypt(&message.encrypted_message)?;
+                let decoded_hash = context.decrypt(message)?;
 
                 let HashExchange { hash: server_hash } = HashExchange::decode(&decoded_hash)?;
 
@@ -298,14 +294,16 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     .encrypt(&client_hash)
                     .map_err(|err| Error::new("failed to encrypt client hash").with_reason(err.to_string().into()))?;
 
-                output.resize(encrypted_client_hash.len(), 0);
-                let mut dst = WriteCursor::new(output);
-                dst.write_slice(&encrypted_client_hash);
+                let message = RsaAesMessage {
+                    encrypted_message: encrypted_client_hash.into(),
+                };
+                output.resize(message.frame_length(), 0);
+                message.encode_buf(output)?;
 
                 self.state = RsaAesNeAuthState::CredentialsExchange;
                 self.context = Some(context);
 
-                Ok(encrypted_client_hash.len())
+                Ok(message.frame_length())
             }
             RsaAesNeAuthState::CredentialsExchange => {
                 let context = self
@@ -315,7 +313,8 @@ impl Sequence for RsaAesNeSecurityHandshake {
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The server sends the subtype to let client know what credentials are needed.
-                let message = context.decrypt(input)?;
+                let message = RsaAesMessage::decode(input)?;
+                let message = context.decrypt(message)?;
                 let credentials_subtype = CredentialsSubtype::decode(&message)?;
 
                 let mut credentials = Vec::with_capacity(
@@ -361,16 +360,18 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 credentials.extend_from_slice(password);
 
                 let encrypted_credentials = context.encrypt(&credentials)?;
-                output.resize(encrypted_credentials.len(), 0);
+                let message = RsaAesMessage {
+                    encrypted_message: encrypted_credentials.into(),
+                };
 
-                let mut dst = WriteCursor::new(output);
-                dst.write_slice(&encrypted_credentials);
+                output.resize(message.frame_length(), 0);
+                message.encode(output)?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
-                //  After that the server continues with the encrypted SecurityResult message.
+                // After that the server continues with the encrypted SecurityResult message.
                 self.state = RsaAesNeAuthState::Final;
 
-                Ok(encrypted_credentials.len())
+                Ok(message.frame_length())
             }
             RsaAesNeAuthState::Final => Err(Error::new("RSA-AES authentication is finished")),
         }
@@ -385,10 +386,10 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 expect_next_frame!(ChallengeExchange, bytes)
             }
             RsaAesNeAuthState::HashExchange { .. } => {
-                expect_next_frame!(HashExchange, bytes)
+                expect_next_frame!(RsaAesMessage, bytes)
             }
             RsaAesNeAuthState::CredentialsExchange { .. } => {
-                expect_next_frame!(CredentialsSubtype, bytes)
+                expect_next_frame!(RsaAesMessage, bytes)
             }
             RsaAesNeAuthState::Final => NextFrameInfo::Unexpected,
         }
@@ -420,12 +421,12 @@ fn compute_hash(
 ) -> Result<[u8; HASH_SIZE], ironvnc_pdu::Error> {
     let first_key = PublicKeyExchange {
         modulus: first_key.n().to_bytes_be().into(),
-        public_exponent: first_key.e().to_bytes_be().into(),
+        public_exponent: calculate_public_exponent(first_key).into(),
     };
 
     let second_key = PublicKeyExchange {
         modulus: second_key.n().to_bytes_be().into(),
-        public_exponent: second_key.e().to_bytes_be().into(),
+        public_exponent: calculate_public_exponent(second_key).into(),
     };
 
     let mut first_key_raw = vec![0u8; first_key.frame_length()];
@@ -447,25 +448,17 @@ impl SecurityHandshake for RsaAesNeSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::RSA_AES_UNENCRYPTED
     }
-
-    fn encryptor(&self) -> Result<Box<dyn Encryptor>, Error> {
-        Ok(Box::<NoneEncryptor>::default())
-    }
-
-    fn decryptor(&self) -> Result<Box<dyn Decryptor>, Error> {
-        Ok(Box::<NoneDecryptor>::default())
-    }
 }
 
 #[derive(Clone)]
-struct RA2Context {
+pub struct Ra2Context {
     client_cipher: Eax<Aes128>,
     client_nonce: Secret<[u8; 16]>,
     server_cipher: Eax<Aes128>,
     server_nonce: Secret<[u8; 16]>,
 }
 
-impl RA2Context {
+impl Ra2Context {
     fn new(client_session_key: [u8; SESSION_KEY_SIZE], server_session_key: [u8; SESSION_KEY_SIZE]) -> Self {
         Self {
             client_cipher: Eax::<Aes128>::new(&client_session_key.into()),
@@ -474,21 +467,8 @@ impl RA2Context {
             server_nonce: Secret::new([0; 16]),
         }
     }
-}
 
-impl Debug for RA2Context {
-    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("RA2Context")
-            .field("client-nonce", &self.client_nonce)
-            .field("server-nonce", &self.client_nonce)
-            .finish()
-    }
-}
-
-impl Decryptor for RA2Context {
-    fn decrypt(&mut self, payload: &[u8]) -> Result<Vec<u8>, Error> {
-        let message = RsaAesMessage::decode(payload)?;
-
+    pub fn decrypt(&mut self, message: RsaAesMessage) -> Result<Vec<u8>, Error> {
         let msg_size: u16 = cast_length!(message.body_length(), "RsaAex decrypt", "message size")?;
         let payload = aead::Payload {
             msg: &message.encrypted_message,
@@ -501,20 +481,20 @@ impl Decryptor for RA2Context {
             .map_err(|err| Error::new("AES-EAX decryption failed").with_reason(err.to_string().into()))?;
 
         for item in self.server_nonce.as_mut().iter_mut() {
-            if *item + 1 == 255 {
+            let (new_val, was_overflowed) = item.overflowing_add(1);
+            *item = new_val;
+
+            if was_overflowed {
                 continue;
             } else {
-                *item += 1;
                 break;
             }
         }
 
         Ok(decrypted)
     }
-}
 
-impl Encryptor for RA2Context {
-    fn encrypt(&mut self, payload: &[u8]) -> Result<Vec<u8>, Error> {
+    pub fn encrypt(&mut self, payload: &[u8]) -> Result<Vec<u8>, Error> {
         let payload_length: u16 = cast_length!(payload.len(), "RA2Context encrypt", "payload length")?;
 
         let encrypted = self
@@ -528,23 +508,39 @@ impl Encryptor for RA2Context {
             )
             .map_err(|err| Error::new("AES-EAX decryption failed").with_reason(err.to_string().into()))?;
 
-        let message = RsaAesMessage {
-            encrypted_message: VncSlice::from_slice(&encrypted),
-        };
-
-        let mut raw_msg = vec![0u8; message.frame_length()];
-
-        message.encode(&mut raw_msg)?;
-
         for item in self.client_nonce.as_mut().iter_mut() {
-            if *item + 1 == 255 {
+            let (new_val, was_overflowed) = item.overflowing_add(1);
+            *item = new_val;
+
+            if was_overflowed {
                 continue;
             } else {
-                *item += 1;
                 break;
             }
         }
 
-        Ok(raw_msg)
+        Ok(encrypted)
     }
+}
+
+impl Debug for Ra2Context {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("RA2Context")
+            .field("client-nonce", &self.client_nonce)
+            .field("server-nonce", &self.client_nonce)
+            .finish()
+    }
+}
+
+fn calculate_public_exponent(key: &dyn PublicKeyParts) -> Vec<u8> {
+    let modulus = key.n().to_bytes_be();
+    let mut public_exponent = key.e().to_bytes_be();
+    if public_exponent.len() < modulus.len() {
+        // add padding to public exponent if needed
+        let mut padding = vec![0u8; modulus.len() - public_exponent.len()];
+        padding.extend_from_slice(&public_exponent);
+        public_exponent = padding;
+    }
+
+    public_exponent
 }

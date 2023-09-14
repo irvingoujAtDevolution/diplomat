@@ -1,3 +1,4 @@
+use std::fmt::Debug;
 use std::io;
 
 #[cfg(feature = "futures")]
@@ -9,30 +10,37 @@ use ironvnc_pdu::initialisation::OwnedServerInit;
 use ironvnc_pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 use ironvnc_pdu::{IntoOwnedPdu, Pdu, PduDecodeWithContext, PduEncode, PduWithContext};
 use ironvnc_session::client::{ClientConnector, ClientConnectorState};
-use ironvnc_session::{NextFrameInfo, Sequence as _};
+use ironvnc_session::{Error, NextFrameInfo, Sequence as _};
 #[cfg(feature = "tokio")]
 use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::framed::Framed;
+use crate::transport::AsyncReadWrite;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub struct ConnectionResult {
     pub version: ProtocolVersion,
     pub security: SecurityType,
     pub server_init: OwnedServerInit,
 }
 
+#[derive(Debug, PartialEq)]
+pub enum ConnectionState {
+    Connected(ConnectionResult),
+    TransportUpgrade,
+}
+
 #[instrument(skip_all, fields(version))]
-pub async fn connect<S>(stream: S, mut connector: ClientConnector) -> io::Result<ConnectionResult>
+pub async fn connect<S>(stream: &mut S, connector: &mut ClientConnector) -> io::Result<ConnectionState>
 where
-    S: Unpin + AsyncRead + AsyncWrite,
+    S: Unpin + AsyncReadWrite + 'static,
 {
     let mut framed = Framed::new(stream);
     let mut buf = Vec::new();
 
     info!("Begin connection procedure");
 
-    while !connector.state().is_terminal() {
+    while !connector.state().is_terminal() && !connector.is_transport_upgrade() {
         debug!(connector.state = connector.state().name(), "Wait for next frame");
 
         let n_read = framed.read().await?;
@@ -73,26 +81,28 @@ where
             ));
         }
     }
-
-    info!("Connected with success");
-
     // Ensures there are no leftovers
     let _ = framed.into_inner_no_leftover();
 
-    let ClientConnectorState::Connected {
-        version,
-        security,
-        server_init,
-    } = connector.state
-    else {
-        return Err(ironvnc_session::Error::new("unexpected state").into());
-    };
+    if connector.is_transport_upgrade() {
+        info!("Transport upgrade is required");
+        return Ok(ConnectionState::TransportUpgrade);
+    }
 
-    Ok(ConnectionResult {
-        version,
-        security,
-        server_init,
-    })
+    info!("Connected with success");
+
+    match &connector.state {
+        ClientConnectorState::Connected {
+            version,
+            security,
+            server_init,
+        } => Ok(ConnectionState::Connected(ConnectionResult {
+            version: *version,
+            security: *security,
+            server_init: server_init.clone(),
+        })),
+        _ => Err(Error::new("unexpected state").into()),
+    }
 }
 
 pub async fn receive_server_message<S, E>(

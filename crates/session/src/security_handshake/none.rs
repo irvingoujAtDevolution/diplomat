@@ -1,12 +1,9 @@
-use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use ironvnc_pdu::handshake::SecurityType;
 
 use super::SecurityHandshake;
 use crate::client::GenericAuthIdentity;
-use crate::decryptor::{Decryptor, NoneDecryptor};
-use crate::encryptor::{Encryptor, NoneEncryptor};
 use crate::{Error, NextFrameInfo, Sequence, State};
 
 #[derive(Copy, Clone, Debug)]
@@ -35,13 +32,5 @@ impl Sequence for NoSecurityHandshake {
 impl SecurityHandshake for NoSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::NONE
-    }
-
-    fn encryptor(&self) -> Result<Box<dyn Encryptor>, Error> {
-        Ok(Box::<NoneEncryptor>::default())
-    }
-
-    fn decryptor(&self) -> Result<Box<dyn Decryptor>, Error> {
-        Ok(Box::<NoneDecryptor>::default())
     }
 }

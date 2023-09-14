@@ -1,4 +1,3 @@
-use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::any::Any;
 use core::mem::take;
@@ -13,8 +12,6 @@ use ironvnc_pdu::{PduDecode, PduEncode};
 
 use super::SecurityHandshake;
 use crate::client::GenericAuthIdentity;
-use crate::decryptor::{Decryptor, NoneDecryptor};
-use crate::encryptor::{Encryptor, NoneEncryptor};
 use crate::secret::Secret;
 use crate::{Error, NextFrameInfo, Sequence, State};
 
@@ -149,14 +146,6 @@ impl Sequence for VncAuthenticationHandshake {
 impl SecurityHandshake for VncAuthenticationHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::VNC_AUTHENTICATION
-    }
-
-    fn encryptor(&self) -> Result<Box<dyn Encryptor>, Error> {
-        Ok(Box::<NoneEncryptor>::default())
-    }
-
-    fn decryptor(&self) -> Result<Box<dyn Decryptor>, Error> {
-        Ok(Box::<NoneDecryptor>::default())
     }
 }
 

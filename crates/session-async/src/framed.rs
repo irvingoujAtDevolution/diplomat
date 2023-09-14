@@ -16,6 +16,10 @@ impl<S> Framed<S> {
         }
     }
 
+    pub fn new_leftover(stream: S, leftover: BytesMut) -> Self {
+        Self { stream, buf: leftover }
+    }
+
     pub fn into_inner(self) -> (S, BytesMut) {
         (self.stream, self.buf)
     }
