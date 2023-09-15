@@ -4,17 +4,16 @@ A collection of Rust crates providing an implementation of the Virtual Network C
 
 ## Crates
 
-- `ironvnc` (root package): simply re-export `ironvnc-pdu,` `ironvnc-session,` `ironvnc-graphics` and `ironvnc-input` for convenience,
-- `ironvnc-pdu` (`crates/pdu`): PDU encoding and decoding (no I/O, trivial to fuzz),
-- `ironvnc-graphics` (`crates/graphics`): image processing primitives (no I/O, trivial to fuzz),
-- `ironvnc-session` (`crates/session`): state machines to drive a VNC session (no I/O, not _too_ hard to fuzz),
-- `ironvnc-input` (`crates/input`): utilities to manage and build input packets (no I/O),
-- `ironvnc-session-async` (`crates/session-async`): provides `Future`s wrapping the session state machines conveniently,
-- `ironvnc-cli` (`crates/cli`): basic CLI application for testing purposes,
-- `ironvnc-wgpu` (`crates/wgpu`): basic GUI application using [WebGPU graphics API](https://www.w3.org/TR/webgpu/),
-- `ironvnc-pdu-generators` (`crates/pdu-generators`): `proptest` generators for `ironvnc-pdu` types,
-- `ironvnc-session-generators` (`crates/session-generators`): `proptest` generators for `ironvnc-session` types,
-- `ironvnc-web` (`crates/web`): WebAssembly high-level bindings targeting web browsers,
+- `crates/ironvnc`: simply re-export `ironvnc-pdu,` `ironvnc-session,` `ironvnc-graphics` and `ironvnc-input` for convenience,
+- `crates/ironvnc-pdu`: PDU encoding and decoding (no I/O, trivial to fuzz),
+- `crates/ironvnc-graphics`: image processing primitives (no I/O, trivial to fuzz),
+- `crates/ironvnc-session`: state machines to drive a VNC session (no I/O, not _too_ hard to fuzz),
+- `crates/ironvnc-input`: utilities to manage and build input packets (no I/O),
+- `crates/ironvnc-session-async`: provides `Future`s wrapping the session state machines conveniently,
+- `crates/ironvnc-client`: basic CLI application for testing purposes,
+- `crates/ironvnc-pdu-generators`: `proptest` generators for `ironvnc-pdu` types,
+- `crates/ironvnc-session-generators`: `proptest` generators for `ironvnc-session` types,
+- `crates/ironvnc-web`: WebAssembly high-level bindings targeting web browsers,
 - and finally, `ironvnc-fuzz` (`fuzz`): fuzz targets for core crates.
 
 ## General design

@@ -1,0 +1,26 @@
+[package]
+name = "ironvnc"
+version = "0.1.0"
+readme = "README.md"
+description = "A Rust implementation of the Virtual Network Computing Protocol (VNC)"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+std = ["ironvnc-pdu?/std", "ironvnc-connector?/std", "ironvnc-graphics?/std", "ironvnc-input?/std"]
+
+connector = ["dep:ironvnc-connector"]
+graphics = ["dep:ironvnc-graphics"]
+input = ["dep:ironvnc-input"]
+pdu = ["dep:ironvnc-pdu"]
+
+[dependencies]
+ironvnc-connector = { workspace = true, optional = true }
+ironvnc-graphics = { workspace = true, optional = true }
+ironvnc-input = { workspace = true, optional = true }
+ironvnc-pdu = { workspace = true, optional = true }

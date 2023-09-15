@@ -1,0 +1,47 @@
+[package]
+name = "ironvnc-connector"
+version = "0.1.0"
+readme = "README.md"
+description = "State machines to drive a VNC connection sequence"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+std = ["ironvnc-pdu/std"]
+arbitrary = ["std", "dep:arbitrary", "ironvnc-pdu/arbitrary"]
+
+[dependencies]
+ironvnc-pdu.workspace = true
+ironrealvnc-pdu.workspace = true
+ironvnc-graphics.workspace = true
+ironard-mvs.workspace = true
+tap = "1.0.1"
+tracing.workspace = true
+arbitrary = { version = "1", features = ["derive"], optional = true }
+zeroize = { version = "1.6.0", features = ["zeroize_derive"] }
+
+# for the VNC authentication security type
+ecb = "0.1.1"
+des = "0.8.1"
+
+# for the Diffie-Hellman (Ard) authentication security type
+md5 = { version = "0.7.0", default-features = false }
+rand_core = "0.6.4"
+aes = { version = "0.8.2", features = ["zeroize"] }
+num-bigint-dig = { version = "0.8.2", default-features = false }
+
+# for the RSA-AES (RealVNC) authentication security type
+rsa = { version = "0.9.2", default-features = false }
+eax = { version = "0.5.0", default-features = false, features = ["alloc"] }
+sha1 = { version = "0.10.5", default-features = false }
+
+[dev-dependencies]
+proptest.workspace = true
+ironvnc-pdu-generators.workspace = true
+ironvnc-connector-generators.workspace = true

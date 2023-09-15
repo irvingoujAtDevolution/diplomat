@@ -1,0 +1,37 @@
+[package]
+name = "ironvnc-async"
+version = "0.1.0"
+readme = "README.md"
+description = "Provides `Future`s wrapping the connector state machines conveniently"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = ["tokio"]
+tokio = ["dep:tokio", "dep:tokio-util", "dep:futures-core", "dep:futures-sink"]
+futures = ["dep:futures-util", "dep:futures-sink", "dep:asynchronous-codec"]
+
+[dependencies]
+ironvnc-pdu = { workspace = true, features = ["std", "bytes"] }
+ironvnc-connector = { workspace = true, features = ["std"] }
+ironrealvnc-pdu.workspace = true
+bytes = "1.4.0"
+tap = "1.0.1"
+tracing.workspace = true
+tokio = { version = "1.25.0", features = ["io-util"], optional = true }
+tokio-util = { version = "0.7.7", features = ["codec"], optional = true }
+futures-util = { version = "0.3.26", features = ["io"], optional = true }
+futures-core = { version = "0.3.28", optional = true } # tokio uses futures-core for Framed
+futures-sink = { version = "0.3.28", optional = true } # tokio uses futures-sink for Framed
+# `futures-codec` has outdated dependecies(especially bytes "0.5"). `asynchronous-codec` is fork of `futures-codec` with up to date dependencies
+asynchronous-codec = { version = "0.6.2", optional = true }
+
+[dev-dependencies]
+tokio = { version = "1.25.0", features = ["rt", "macros"] }
+rand_core = { version = "0.6.4", features = ["getrandom"] }
+rstest.workspace = true

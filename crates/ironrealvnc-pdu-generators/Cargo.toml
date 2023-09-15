@@ -1,0 +1,12 @@
+[package]
+name = "ironrealvnc-pdu-generators"
+version = "0.0.0"
+readme = "README.md"
+description = "`proptest` generators for `ironreal-pdu` types"
+edition.workspace = true
+publish = false
+
+[dependencies]
+ironvnc-pdu.workspace = true
+ironrealvnc-pdu.workspace = true
+proptest.workspace = true

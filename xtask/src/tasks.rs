@@ -17,7 +17,8 @@ const FUZZ_TARGETS: &[&str] = &[
     "encodings",
     "framebuffer",
 ];
-const COV_IGNORE_REGEX: &str = "(xtask|crates/cli|crates/web|crates/wgpu|crates/*-generators)";
+const COV_IGNORE_REGEX: &str =
+    "(xtask|crates/ironvnc-client|crates/ironvnc-web|crates/ironvnc-async|crates/*-generators)";
 
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
@@ -454,9 +455,9 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
         --ignore src/*
         --ignore **/tests/*
         --ignore crates/*-generators/*
-        --ignore crates/web/*
-        --ignore crates/cli/*
-        --ignore crates/wgpu/*
+        --ignore crates/ironvnc-web/*
+        --ignore crates/ironvnc-client/*
+        --ignore crates/ironvnc-async/*
         --ignore fuzz/fuzz_targets/*
         --ignore target/*
         --ignore fuzz/target/*

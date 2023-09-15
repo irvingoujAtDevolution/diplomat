@@ -287,11 +287,34 @@ dependencies = [
 ]
 
 [[package]]
-name = "ironreal-pdu"
+name = "ironrealvnc-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
  "ironvnc-pdu",
+]
+
+[[package]]
+name = "ironvnc-connector"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "arbitrary",
+ "des",
+ "eax",
+ "ecb",
+ "ironard-mvs",
+ "ironrealvnc-pdu",
+ "ironvnc-graphics",
+ "ironvnc-pdu",
+ "md5",
+ "num-bigint-dig",
+ "rand_core",
+ "rsa",
+ "sha1",
+ "tap",
+ "tracing",
+ "zeroize",
 ]
 
 [[package]]
@@ -301,10 +324,10 @@ dependencies = [
  "arbitrary",
  "ironard-mvs",
  "ironard-pdu",
- "ironreal-pdu",
+ "ironrealvnc-pdu",
+ "ironvnc-connector",
  "ironvnc-graphics",
  "ironvnc-pdu",
- "ironvnc-session",
  "libfuzzer-sys",
 ]
 
@@ -322,29 +345,6 @@ name = "ironvnc-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
-]
-
-[[package]]
-name = "ironvnc-session"
-version = "0.1.0"
-dependencies = [
- "aes",
- "arbitrary",
- "des",
- "eax",
- "ecb",
- "ironard-mvs",
- "ironreal-pdu",
- "ironvnc-graphics",
- "ironvnc-pdu",
- "md5",
- "num-bigint-dig",
- "rand_core",
- "rsa",
- "sha1",
- "tap",
- "tracing",
- "zeroize",
 ]
 
 [[package]]

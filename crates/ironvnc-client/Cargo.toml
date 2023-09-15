@@ -1,0 +1,30 @@
+[package]
+name = "ironvnc-client"
+version = "0.1.0"
+readme = "README.md"
+description = "Basic CLI application for testing purposes"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+build = "build.rs"
+
+[dependencies]
+ironvnc = { workspace = true, features = ["pdu", "graphics", "connector"] }
+ironard-pdu.workspace = true
+ironvnc-async.workspace = true
+tokio = { version = "1.25.0", default-features = false, features = ["rt", "net", "time", "fs"] }
+clap = { version = "4.1.6", features = ["derive"] }
+tracing.workspace = true
+tracing-subscriber = { version = "0.3.16", features = ["fmt", "env-filter", "local-time"] }
+anyhow = "1.0.68"
+tap = "1.0.1"
+shadow-rs = "0.20.1"
+image = { version = "0.24.6", default-features = false, features = ["png"] }
+rand_core = { version = "0.6.4", features = ["getrandom"] }
+
+[build-dependencies]
+shadow-rs = "0.21.0"

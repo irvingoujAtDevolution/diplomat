@@ -796,20 +796,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "ironreal-pdu"
+name = "ironrealvnc-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "ironreal-pdu-generators",
+ "ironrealvnc-pdu-generators",
  "ironvnc-pdu",
  "proptest",
 ]
 
 [[package]]
-name = "ironreal-pdu-generators"
+name = "ironrealvnc-pdu-generators"
 version = "0.0.0"
 dependencies = [
- "ironreal-pdu",
+ "ironrealvnc-pdu",
  "ironvnc-pdu",
  "proptest",
 ]
@@ -818,14 +818,34 @@ dependencies = [
 name = "ironvnc"
 version = "0.1.0"
 dependencies = [
+ "ironvnc-connector",
  "ironvnc-graphics",
  "ironvnc-input",
  "ironvnc-pdu",
- "ironvnc-session",
 ]
 
 [[package]]
-name = "ironvnc-cli"
+name = "ironvnc-async"
+version = "0.1.0"
+dependencies = [
+ "asynchronous-codec",
+ "bytes",
+ "futures-core",
+ "futures-sink",
+ "futures-util",
+ "ironrealvnc-pdu",
+ "ironvnc-connector",
+ "ironvnc-pdu",
+ "rand_core",
+ "rstest",
+ "tap",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "ironvnc-client"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -833,8 +853,7 @@ dependencies = [
  "image",
  "ironard-pdu",
  "ironvnc",
- "ironvnc-graphics",
- "ironvnc-session-async",
+ "ironvnc-async",
  "rand_core",
  "shadow-rs 0.20.1",
  "shadow-rs 0.21.0",
@@ -842,6 +861,44 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "ironvnc-connector"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "arbitrary",
+ "des",
+ "eax",
+ "ecb",
+ "ironard-mvs",
+ "ironrealvnc-pdu",
+ "ironvnc-connector-generators",
+ "ironvnc-graphics",
+ "ironvnc-pdu",
+ "ironvnc-pdu-generators",
+ "md5",
+ "num-bigint-dig",
+ "proptest",
+ "rand_core",
+ "rsa",
+ "sha1",
+ "tap",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "ironvnc-connector-generators"
+version = "0.0.0"
+dependencies = [
+ "ironvnc-connector",
+ "ironvnc-graphics",
+ "ironvnc-pdu",
+ "ironvnc-pdu-generators",
+ "proptest",
+ "rand_core",
 ]
 
 [[package]]
@@ -884,64 +941,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ironvnc-session"
-version = "0.1.0"
-dependencies = [
- "aes",
- "arbitrary",
- "des",
- "eax",
- "ecb",
- "ironard-mvs",
- "ironreal-pdu",
- "ironvnc-graphics",
- "ironvnc-pdu",
- "ironvnc-pdu-generators",
- "ironvnc-session-generators",
- "md5",
- "num-bigint-dig",
- "proptest",
- "rand_core",
- "rsa",
- "sha1",
- "tap",
- "tracing",
- "zeroize",
-]
-
-[[package]]
-name = "ironvnc-session-async"
-version = "0.1.0"
-dependencies = [
- "asynchronous-codec",
- "bytes",
- "futures-core",
- "futures-sink",
- "futures-util",
- "ironreal-pdu",
- "ironvnc-pdu",
- "ironvnc-session",
- "rand_core",
- "rstest",
- "tap",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "ironvnc-session-generators"
-version = "0.0.0"
-dependencies = [
- "ironvnc-graphics",
- "ironvnc-pdu",
- "ironvnc-pdu-generators",
- "ironvnc-session",
- "proptest",
- "rand_core",
-]
-
-[[package]]
 name = "ironvnc-web"
 version = "0.1.0"
 dependencies = [
@@ -956,10 +955,6 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
 ]
-
-[[package]]
-name = "ironvnc-wgpu"
-version = "0.1.0"
 
 [[package]]
 name = "is-terminal"

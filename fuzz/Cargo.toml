@@ -14,12 +14,12 @@ members = ["."]
 debug = 1
 
 [dependencies]
-ironvnc-pdu = { path = "../crates/pdu", features = ["arbitrary"] }
-ironard-pdu = { path = "../crates/ard", features = ["arbitrary"] }
-ironreal-pdu = { path = "../crates/realvnc", features = ["arbitrary"]}
-ironvnc-session = { path = "../crates/session", features = ["arbitrary"] }
-ironvnc-graphics = { path = "../crates/graphics", features = ["arbitrary"] }
-ironard-mvs = { path = "../crates/mvs", features = ["arbitrary"] }
+ironvnc-pdu = { path = "../crates/ironvnc-pdu", features = ["arbitrary"] }
+ironard-pdu = { path = "../crates/ironard-pdu", features = ["arbitrary"] }
+ironrealvnc-pdu = { path = "../crates/ironrealvnc-pdu", features = ["arbitrary"]}
+ironvnc-connector = { path = "../crates/ironvnc-connector", features = ["arbitrary"] }
+ironvnc-graphics = { path = "../crates/ironvnc-graphics", features = ["arbitrary"] }
+ironard-mvs = { path = "../crates/ironard-mvs", features = ["arbitrary"] }
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 

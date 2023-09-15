@@ -1,40 +1,19 @@
-[package]
-name = "ironvnc"
-version = "0.1.0"
-readme = "README.md"
-description = "A Rust implementation of the Virtual Network Computing Protocol (VNC)"
-edition.workspace = true
-license.workspace = true
-homepage.workspace = true
-repository.workspace = true
-authors.workspace = true
-keywords.workspace = true
-categories.workspace = true
-
-[features]
-default = []
-std = ["ironvnc-pdu/std", "ironvnc-session/std", "ironvnc-graphics/std", "ironvnc-input/std"]
-
-[dependencies]
-ironvnc-pdu.workspace = true
-ironvnc-session.workspace = true
-ironvnc-graphics.workspace = true
-ironvnc-input.workspace = true
-
 [workspace]
 members = [
   "crates/*",
   "xtask",
 ]
 default-members = [
-  "crates/pdu",
-  "crates/realvnc",
-  "crates/mvs",
-  "crates/session",
-  "crates/graphics",
-  "crates/input",
-  "crates/session-async",
-  "crates/cli",
+  "crates/ironard-mvs",
+  "crates/ironard-pdu",
+  "crates/ironrealvnc-pdu",
+  "crates/ironvnc-async",
+  "crates/ironvnc-client",
+  "crates/ironvnc-connector",
+  "crates/ironvnc-graphics",
+  "crates/ironvnc-input",
+  "crates/ironvnc-pdu",
+  "crates/ironvnc-web",
 ]
 
 [workspace.package]
@@ -47,22 +26,22 @@ keywords = ["vnc", "rfb", "remote-desktop", "network", "protocol"]
 categories = ["network-programming"]
 
 [workspace.dependencies]
-ironvnc = { version = "0.1", path = "." }
-ironvnc-pdu = { version = "0.1", path = "crates/pdu" }
-ironard-pdu = { version = "0.1", path = "crates/ard" }
-ironreal-pdu = { version = "0.1", path = "crates/realvnc" }
-ironreal-pdu-generators = { path = "crates/realvnc-generators" }
-ironvnc-graphics = { version = "0.1", path = "crates/graphics" }
-ironard-mvs = { version = "0.1", path = "crates/mvs" }
-ironvnc-session = { version = "0.1", path = "crates/session" }
-ironvnc-input = { version = "0.1", path = "crates/input" }
-ironvnc-session-async = { version = "0.1", path = "crates/session-async" }
-ironvnc-pdu-generators = { path = "crates/pdu-generators" }
-ironvnc-session-generators = { path = "crates/session-generators" }
-tracing = "0.1.37"
-proptest = "1.2.0"
-rstest = "0.17.0"
+ironard-mvs = { version = "0.1", path = "crates/ironard-mvs" }
+ironard-pdu = { version = "0.1", path = "crates/ironard-pdu" }
+ironrealvnc-pdu-generators = { path = "crates/ironrealvnc-pdu-generators" }
+ironrealvnc-pdu = { version = "0.1", path = "crates/ironrealvnc-pdu" }
+ironvnc-async = { version = "0.1", path = "crates/ironvnc-async" }
+ironvnc-connector-generators = { path = "crates/ironvnc-connector-generators" }
+ironvnc-connector = { version = "0.1", path = "crates/ironvnc-connector" }
+ironvnc-graphics = { version = "0.1", path = "crates/ironvnc-graphics" }
+ironvnc-input = { version = "0.1", path = "crates/ironvnc-input" }
+ironvnc-pdu-generators = { path = "crates/ironvnc-pdu-generators" }
+ironvnc-pdu = { version = "0.1", path = "crates/ironvnc-pdu" }
+ironvnc = { version = "0.1", path = "crates/ironvnc" }
 
+tracing = "0.1"
+proptest = "1.2"
+rstest = "0.17"
 
 [profile.dev]
 opt-level = 1
