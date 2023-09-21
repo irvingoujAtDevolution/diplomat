@@ -3,7 +3,9 @@ mod security;
 
 pub use encoding::{encoding, encoding_data, encoding_type, rectangle, EncodingSetPduTests};
 use ironard_pdu::{ArdAutoFrameUpdate, ArdClientMessage, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2};
-use ironvnc_pdu::client::{FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, SetEncodings, SetPixelFormat};
+use ironvnc_pdu::client::{
+    FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, PointerEvent, SetEncodings, SetPixelFormat,
+};
 use ironvnc_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
     SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38, SecurityType,
@@ -176,6 +178,7 @@ pub fn mandatory_client_message() -> impl Strategy<Value = MandatoryClientMessag
         set_encodings().prop_map(MandatoryClientMessage::SetEncodings),
         frame_buffer_update_request().prop_map(MandatoryClientMessage::FramebufferUpdateRequest),
         key_event().prop_map(MandatoryClientMessage::KeyEvent),
+        pointer_event().prop_map(MandatoryClientMessage::PointerEvent),
     ]
 }
 
@@ -216,6 +219,16 @@ pub fn frame_buffer_update_request() -> impl Strategy<Value = FramebufferUpdateR
 
 pub fn key_event() -> impl Strategy<Value = KeyEvent> {
     (prop::bool::ANY, (1..u32::MAX).no_shrink()).prop_map(|(down_flag, key)| KeyEvent { down_flag, key })
+}
+
+pub fn pointer_event() -> impl Strategy<Value = PointerEvent> {
+    (prop::num::u8::ANY, (1..u16::MAX).no_shrink(), (1..u16::MAX).no_shrink()).prop_map(
+        |(button_mask, x_pos, y_pos)| PointerEvent {
+            button_mask,
+            x_pos,
+            y_pos,
+        },
+    )
 }
 
 pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static, EncodingSetPduTests>> {

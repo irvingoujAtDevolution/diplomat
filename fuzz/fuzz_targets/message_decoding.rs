@@ -2,7 +2,7 @@
 
 use ironard_pdu::{ArdDisplayInfo, ArdDisplayInfo2};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
-use ironvnc_pdu::client::{FramebufferUpdateRequest, KeyEvent, SetEncodings, SetPixelFormat};
+use ironvnc_pdu::client::{FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat};
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
@@ -58,6 +58,7 @@ fuzz_target!(|data: &[u8]| {
     decode::<SetEncodings>(data);
     decode::<FramebufferUpdateRequest>(data);
     decode::<KeyEvent>(data);
+    decode::<PointerEvent>(data);
     decode::<SetColorMapEntries>(data);
     decode::<ArdDisplayInfo>(data);
     decode::<ArdDisplayInfo2>(data);

@@ -76,7 +76,7 @@ pub enum MandatoryClientMessage {
     SetEncodings(SetEncodings),
     FramebufferUpdateRequest(FramebufferUpdateRequest),
     KeyEvent(KeyEvent),
-    PointerEvent(()),  // TODO: PointerEvent
+    PointerEvent(PointerEvent),
     ClientCutText(()), // TODO: ClientCutText
 }
 
@@ -97,7 +97,7 @@ impl Pdu for MandatoryClientMessage {
             2 => SetEncodings::find_frame_length(bytes),
             3 => FramebufferUpdateRequest::find_frame_length(bytes),
             4 => KeyEvent::find_frame_length(bytes),
-            5 => todo!(),
+            5 => PointerEvent::find_frame_length(bytes),
             6 => todo!(),
             unexpected @ (1 | 7..) => Err(Error::UnexpectedMessageType {
                 name: Self::HINT.as_str(),
@@ -114,7 +114,7 @@ impl PduEncode for MandatoryClientMessage {
             Self::SetEncodings(message) => message.encode_cursor(dst),
             Self::FramebufferUpdateRequest(message) => message.encode_cursor(dst),
             Self::KeyEvent(message) => message.encode_cursor(dst),
-            Self::PointerEvent(_) => todo!(),
+            Self::PointerEvent(message) => message.encode_cursor(dst),
             Self::ClientCutText(_) => todo!(),
         }
     }
@@ -125,7 +125,7 @@ impl PduEncode for MandatoryClientMessage {
             Self::SetEncodings(_) => <SetEncodings as TypedPdu>::HINT,
             Self::FramebufferUpdateRequest(_) => <FramebufferUpdateRequest as TypedPdu>::HINT,
             Self::KeyEvent(_) => <KeyEvent as TypedPdu>::HINT,
-            Self::PointerEvent(_) => todo!(),
+            Self::PointerEvent(_) => <PointerEvent as TypedPdu>::HINT,
             Self::ClientCutText(_) => todo!(),
         }
     }
@@ -136,7 +136,7 @@ impl PduEncode for MandatoryClientMessage {
             Self::SetEncodings(message) => message.frame_length(),
             Self::FramebufferUpdateRequest(message) => message.frame_length(),
             Self::KeyEvent(message) => message.frame_length(),
-            Self::PointerEvent(_) => todo!(),
+            Self::PointerEvent(message) => message.frame_length(),
             Self::ClientCutText(_) => todo!(),
         }
     }
@@ -154,7 +154,7 @@ impl<'de> PduDecode<'de> for MandatoryClientMessage {
             2 => SetEncodings::decode_cursor(src).map(MandatoryClientMessage::SetEncodings)?,
             3 => FramebufferUpdateRequest::decode_cursor(src).map(MandatoryClientMessage::FramebufferUpdateRequest)?,
             4 => KeyEvent::decode_cursor(src).map(MandatoryClientMessage::KeyEvent)?,
-            5 => todo!(),
+            5 => PointerEvent::decode_cursor(src).map(MandatoryClientMessage::PointerEvent)?,
             6 => todo!(),
             unexpected @ (1 | 7..) => {
                 return Err(Error::UnexpectedMessageType {
@@ -457,5 +457,68 @@ impl<'de> TypedPduDecode<'de> for KeyEvent {
         let key = src.read_u32();
 
         Ok(Self { down_flag, key })
+    }
+}
+
+/// Indicates either pointer movement or a pointer button press or release.
+/// The pointer is now at (x-position, y-position), and the current state of buttons 1 to 8 are represented by bits 0 to 7 of button-mask respectively,
+/// 0 meaning up, 1 meaning down (pressed).
+///
+/// On a conventional mouse, buttons 1, 2 and 3 correspond to the left, middle and right buttons on the mouse.
+/// On a wheel mouse, each step of the wheel is represented by a press and release of a certain button.
+/// Button 4 means up, button 5 means down, button 6 means left and button 7 means right.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#pointerevent)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct PointerEvent {
+    pub button_mask: u8,
+    pub x_pos: u16,
+    pub y_pos: u16,
+}
+
+impl ClientPdu for PointerEvent {}
+
+impl_pdu_pod!(PointerEvent);
+
+impl TypedPdu for PointerEvent {
+    const HINT: &'static dyn PduHint = &ClientPduHint::PointerEvent;
+    const MESSAGE_TYPE: u8 = 5;
+    const BODY_FIXED_PART_SIZE: usize = 1 /* button-mask */ + 2 /* x-position */ + 2 /* y-position */;
+
+    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::BODY_FIXED_PART_SIZE)
+    }
+}
+
+impl TypedPduEncode for PointerEvent {
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.body_length());
+
+        dst.write_u8(self.button_mask);
+        dst.write_u16(self.x_pos);
+        dst.write_u16(self.y_pos);
+
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        <Self as TypedPdu>::HINT
+    }
+
+    fn body_length(&self) -> usize {
+        Self::BODY_FIXED_PART_SIZE
+    }
+}
+
+impl<'de> TypedPduDecode<'de> for PointerEvent {
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        ensure_body_fixed_part_size!(in: src);
+
+        Ok(Self {
+            button_mask: src.read_u8(),
+            x_pos: src.read_u16(),
+            y_pos: src.read_u16(),
+        })
     }
 }
