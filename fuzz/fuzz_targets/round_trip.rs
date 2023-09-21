@@ -2,7 +2,7 @@
 
 use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
-use ironvnc_pdu::client::{FramebufferUpdateRequest, SetEncodings, SetPixelFormat};
+use ironvnc_pdu::client::{FramebufferUpdateRequest, SetEncodings, SetPixelFormat, KeyEvent};
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::*;
 use ironvnc_pdu::initialisation::*;
@@ -103,6 +103,7 @@ wrapper! {
         SetPixelFormat,
         SetEncodings,
         FramebufferUpdateRequest,
+        KeyEvent,
         SetColorMapEntries,
         ArdAutoFrameUpdate,
         ArdDisplayInfo,

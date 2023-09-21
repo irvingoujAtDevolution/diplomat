@@ -75,7 +75,7 @@ pub enum MandatoryClientMessage {
     SetPixelFormat(SetPixelFormat),
     SetEncodings(SetEncodings),
     FramebufferUpdateRequest(FramebufferUpdateRequest),
-    KeyEvent(()),      // TODO: KeyEvent
+    KeyEvent(KeyEvent),
     PointerEvent(()),  // TODO: PointerEvent
     ClientCutText(()), // TODO: ClientCutText
 }
@@ -96,7 +96,7 @@ impl Pdu for MandatoryClientMessage {
             0 => SetPixelFormat::find_frame_length(bytes),
             2 => SetEncodings::find_frame_length(bytes),
             3 => FramebufferUpdateRequest::find_frame_length(bytes),
-            4 => todo!(),
+            4 => KeyEvent::find_frame_length(bytes),
             5 => todo!(),
             6 => todo!(),
             unexpected @ (1 | 7..) => Err(Error::UnexpectedMessageType {
@@ -113,7 +113,7 @@ impl PduEncode for MandatoryClientMessage {
             Self::SetPixelFormat(message) => message.encode_cursor(dst),
             Self::SetEncodings(message) => message.encode_cursor(dst),
             Self::FramebufferUpdateRequest(message) => message.encode_cursor(dst),
-            Self::KeyEvent(_) => todo!(),
+            Self::KeyEvent(message) => message.encode_cursor(dst),
             Self::PointerEvent(_) => todo!(),
             Self::ClientCutText(_) => todo!(),
         }
@@ -124,7 +124,7 @@ impl PduEncode for MandatoryClientMessage {
             Self::SetPixelFormat(_) => <SetPixelFormat as TypedPdu>::HINT,
             Self::SetEncodings(_) => <SetEncodings as TypedPdu>::HINT,
             Self::FramebufferUpdateRequest(_) => <FramebufferUpdateRequest as TypedPdu>::HINT,
-            Self::KeyEvent(_) => todo!(),
+            Self::KeyEvent(_) => <KeyEvent as TypedPdu>::HINT,
             Self::PointerEvent(_) => todo!(),
             Self::ClientCutText(_) => todo!(),
         }
@@ -135,7 +135,7 @@ impl PduEncode for MandatoryClientMessage {
             Self::SetPixelFormat(message) => message.frame_length(),
             Self::SetEncodings(message) => message.frame_length(),
             Self::FramebufferUpdateRequest(message) => message.frame_length(),
-            Self::KeyEvent(_) => todo!(),
+            Self::KeyEvent(message) => message.frame_length(),
             Self::PointerEvent(_) => todo!(),
             Self::ClientCutText(_) => todo!(),
         }
@@ -153,7 +153,7 @@ impl<'de> PduDecode<'de> for MandatoryClientMessage {
             0 => SetPixelFormat::decode_cursor(src).map(MandatoryClientMessage::SetPixelFormat)?,
             2 => SetEncodings::decode_cursor(src).map(MandatoryClientMessage::SetEncodings)?,
             3 => FramebufferUpdateRequest::decode_cursor(src).map(MandatoryClientMessage::FramebufferUpdateRequest)?,
-            4 => todo!(),
+            4 => KeyEvent::decode_cursor(src).map(MandatoryClientMessage::KeyEvent)?,
             5 => todo!(),
             6 => todo!(),
             unexpected @ (1 | 7..) => {
@@ -391,5 +391,71 @@ impl<'de> TypedPduDecode<'de> for FramebufferUpdateRequest {
             width: src.read_u16(),
             height: src.read_u16(),
         })
+    }
+}
+
+/// A key press or release. Down-flag is non-zero (true) if the key is now pressed, zero (false) if it is now released.
+/// The key itself is specified using the "keysym" values defined by the X Window System.
+///
+/// Auto repeating of keys when a key is held down should be handled on the client.
+/// The rationale being that high latency on the network can make it seem like a key is being held for a very long time,
+/// yet the problem is that the KeyEvent message releasing the button has been delayed.
+///
+/// The client should send only repeated "down" KeyEvent messages, no "up" messages, when a key is automatically repeated.
+/// This allows the server to tell the difference between automatic repeat and actual repeated entry by the user.
+///
+/// For most ordinary keys, the "keysym" is the same as the corresponding ASCII value. For full details, see The Xlib Reference Manual,
+/// published by O'Reilly & Associates, or see the header file <X11/keysymdef.h> from any X Window System installation.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#keyevent)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct KeyEvent {
+    pub down_flag: bool,
+    pub key: u32,
+}
+
+impl ClientPdu for KeyEvent {}
+
+impl_pdu_pod!(KeyEvent);
+
+impl TypedPdu for KeyEvent {
+    const HINT: &'static dyn PduHint = &ClientPduHint::KeyEvent;
+    const MESSAGE_TYPE: u8 = 4;
+    const BODY_FIXED_PART_SIZE: usize = 1 /* down-flag */ + 2 /* padding */ + 4 /* key */;
+
+    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::BODY_FIXED_PART_SIZE)
+    }
+}
+
+impl TypedPduEncode for KeyEvent {
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u8(u8::from(self.down_flag));
+        Padding::<2>::write(dst);
+        dst.write_u32(self.key);
+
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        <Self as TypedPdu>::HINT
+    }
+
+    fn body_length(&self) -> usize {
+        Self::BODY_FIXED_PART_SIZE
+    }
+}
+
+impl<'de> TypedPduDecode<'de> for KeyEvent {
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        ensure_body_fixed_part_size!(in: src);
+
+        let down_flag = src.read_u8() != 0;
+        Padding::<2>::read(src);
+
+        let key = src.read_u32();
+
+        Ok(Self { down_flag, key })
     }
 }
