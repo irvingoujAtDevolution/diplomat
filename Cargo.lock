@@ -854,6 +854,7 @@ dependencies = [
  "ironard-pdu",
  "ironvnc",
  "ironvnc-async",
+ "ironvnc-input",
  "rand_core",
  "shadow-rs 0.20.1",
  "shadow-rs 0.21.0",
@@ -916,6 +917,7 @@ dependencies = [
 name = "ironvnc-input"
 version = "0.1.0"
 dependencies = [
+ "lazy_static",
  "proptest",
 ]
 
