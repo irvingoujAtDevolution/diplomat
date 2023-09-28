@@ -9,6 +9,7 @@ pub type AskToObserveState = DhAuthenticationState;
 pub type AskToObserveAuthIdentity = DhAuthIdentity;
 
 #[derive(Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct AskToObserveSecurityHandshake {
     dh: DhSecurityHandshake,
 }

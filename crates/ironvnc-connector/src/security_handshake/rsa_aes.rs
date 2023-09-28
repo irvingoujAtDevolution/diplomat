@@ -8,6 +8,7 @@ use crate::security_handshake::{
 use crate::{Error, NextFrameInfo, Sequence, State};
 
 #[derive(Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct RsaAesSecurityHandshake {
     handshake: RsaAesNeSecurityHandshake,
 }

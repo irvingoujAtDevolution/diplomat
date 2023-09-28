@@ -9,6 +9,7 @@ pub type AskToControlState = DhAuthenticationState;
 pub type AskToControlAuthIdentity = DhAuthIdentity;
 
 #[derive(Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct AskToControlSecurityHandshake {
     dh: DhSecurityHandshake,
 }

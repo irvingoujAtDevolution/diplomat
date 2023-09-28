@@ -16,6 +16,7 @@ use crate::secret::Secret;
 use crate::{Error, NextFrameInfo, Sequence, State};
 
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct VncAuthenticationAuthIdentity {
     password: Secret<Vec<u8>>,
 }
@@ -28,11 +29,11 @@ impl VncAuthenticationAuthIdentity {
     }
 }
 
-impl TryFrom<GenericAuthIdentity> for VncAuthenticationAuthIdentity {
+impl TryFrom<&mut GenericAuthIdentity> for VncAuthenticationAuthIdentity {
     type Error = Error;
 
-    fn try_from(auth_identity: GenericAuthIdentity) -> Result<Self, Self::Error> {
-        if let Some(password) = auth_identity.password {
+    fn try_from(auth_identity: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
+        if let Some(password) = auth_identity.password.take() {
             Ok(Self {
                 password: password.as_ref().clone().into_bytes().into(),
             })
@@ -43,6 +44,7 @@ impl TryFrom<GenericAuthIdentity> for VncAuthenticationAuthIdentity {
 }
 
 #[derive(Copy, Clone, Debug, Default)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum VncAuthenticationState {
     #[default]
     WaitForChallenge,
@@ -67,6 +69,7 @@ impl State for VncAuthenticationState {
 }
 
 #[derive(Clone, Debug, Default)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct VncAuthenticationHandshake {
     state: VncAuthenticationState,
     auth_identity: VncAuthenticationAuthIdentity,

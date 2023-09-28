@@ -1,0 +1,35 @@
+use ironvnc_pdu::handshake::SecurityType;
+
+use crate::client::GenericAuthIdentity;
+use crate::security_handshake::SecurityHandshake;
+use crate::{Error, NextFrameInfo, Sequence, State};
+
+#[derive(Copy, Clone, Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct UltraSecurityHandshake;
+
+impl UltraSecurityHandshake {
+    pub fn new(_: GenericAuthIdentity) -> Self {
+        Self
+    }
+}
+
+impl Sequence for UltraSecurityHandshake {
+    fn step(&mut self, _: &[u8], _: &mut Vec<u8>) -> Result<usize, Error> {
+        Err(Error::new("Ultra security handshake doesn't authenticate"))
+    }
+
+    fn next_frame_info(&self, _: &[u8]) -> NextFrameInfo {
+        NextFrameInfo::Unexpected
+    }
+
+    fn state(&self) -> &dyn State {
+        &()
+    }
+}
+
+impl SecurityHandshake for UltraSecurityHandshake {
+    fn security_type(&self) -> SecurityType {
+        SecurityType::ULTRA
+    }
+}

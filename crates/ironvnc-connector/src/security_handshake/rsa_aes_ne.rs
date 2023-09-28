@@ -36,6 +36,19 @@ pub struct RsaAesNeAuthIdentity {
     rand: Box<dyn VncRand>,
 }
 
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for RsaAesNeAuthIdentity {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        use rand_core::OsRng;
+
+        Ok(RsaAesNeAuthIdentity {
+            username: u.arbitrary()?,
+            password: u.arbitrary()?,
+            rand: Box::<OsRng>::default(),
+        })
+    }
+}
+
 impl Debug for RsaAesNeAuthIdentity {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("RsaAesAuthIdentity")
@@ -45,10 +58,10 @@ impl Debug for RsaAesNeAuthIdentity {
     }
 }
 
-impl TryFrom<GenericAuthIdentity> for RsaAesNeAuthIdentity {
+impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
     type Error = Error;
 
-    fn try_from(value: GenericAuthIdentity) -> Result<Self, Self::Error> {
+    fn try_from(value: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
         let GenericAuthIdentity {
             username,
             password,
@@ -57,28 +70,64 @@ impl TryFrom<GenericAuthIdentity> for RsaAesNeAuthIdentity {
         } = value;
 
         Ok(Self {
-            username: username.ok_or(Error::new("username is required for RSA-AES authentication"))?,
-            password: password.ok_or(Error::new("password is required for RSA-AES authentication"))?,
-            rand: rand.ok_or_else(|| Error::new("random generator is required for RSA-AEX authentication"))?,
+            username: username
+                .take()
+                .ok_or(Error::new("username is required for RSA-AES authentication"))?,
+            password: password
+                .take()
+                .ok_or(Error::new("password is required for RSA-AES authentication"))?,
+            rand: rand
+                .take()
+                .ok_or_else(|| Error::new("random generator is required for RSA-AEX authentication"))?,
         })
     }
 }
 
+#[cfg(feature = "arbitrary")]
+fn arbitrary_public_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPublicKey> {
+    use arbitrary::Arbitrary;
+    let n = BigUint::arbitrary(u)?;
+    let n_bytes = n.to_bytes_be();
+    if n_bytes.is_empty() || n_bytes.iter().all(|item| *item == 0) {
+        return Err(arbitrary::Error::IncorrectFormat);
+    }
+
+    let e = BigUint::arbitrary(u)?;
+    let e_bytes = e.to_bytes_be();
+    if e_bytes.is_empty() || e_bytes.iter().all(|item| *item == 0) {
+        return Err(arbitrary::Error::IncorrectFormat);
+    }
+
+    RsaPublicKey::new(n, e).map_err(|_| arbitrary::Error::IncorrectFormat)
+}
+
+#[cfg(feature = "arbitrary")]
+fn arbitrary_private_key(_: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPrivateKey> {
+    Ok(RsaPrivateKey::new(&mut rand_core::OsRng, RsaPublicKey::MAX_SIZE).unwrap())
+}
+
 #[derive(Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 struct ChallengeExchangeStateData {
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_public_key))]
     server_key: RsaPublicKey,
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_private_key))]
     client_key: RsaPrivateKey,
 }
 
 #[derive(Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 struct HashExchangeStateData {
     client_random: [u8; RANDOM_SIZE],
     server_random: [u8; RANDOM_SIZE],
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_public_key))]
     server_key: RsaPublicKey,
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_private_key))]
     client_key: RsaPrivateKey,
 }
 
 #[derive(Default, Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 enum RsaAesNeAuthState {
     #[default]
     PublicKeyExchange,
@@ -109,6 +158,7 @@ impl State for RsaAesNeAuthState {
 }
 
 #[derive(Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct RsaAesNeSecurityHandshake {
     identity: RsaAesNeAuthIdentity,
     context: Option<Ra2Context>,
@@ -172,9 +222,10 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 Ok(key_exchange.frame_length())
             }
             RsaAesNeAuthState::ChallengeExchange(challenge_exchange) => {
-                let ChallengeExchangeStateData { client_key, server_key } = challenge_exchange
-                    .take()
-                    .expect("this state is not expected to be reentrant");
+                let ChallengeExchangeStateData { client_key, server_key } =
+                    challenge_exchange.take().ok_or(Error::new(
+                        "RSA-AES authentication failed: state is ChallengeExchange, but state related data is missed",
+                    ))?;
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The server generates a random number of 16 bytes and encrypts it with the client's public key.
                 // The EME-PKCS1-v1_5 padding algorithm is used. Th
@@ -233,9 +284,9 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     server_random,
                     server_key,
                     client_key,
-                } = hash_exchange
-                    .take()
-                    .expect("this state is not expected to be reentrant");
+                } = hash_exchange.take().ok_or(Error::new(
+                    "RSA-AES authentication failed: state is HashExchange, but state related data is missed",
+                ))?;
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // Now both random numbers are known by both sides.
                 // The client session key and server session key can be derived as follows:
@@ -307,10 +358,9 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 Ok(message.frame_length())
             }
             RsaAesNeAuthState::CredentialsExchange => {
-                let context = self
-                    .context
-                    .as_mut()
-                    .expect("RA2Context must be present at CredentialsExchange state");
+                let context = self.context.as_mut().ok_or(Error::new(
+                    "RSA-AES authentication failed: state is CredentialsExchange, but state related data is missed",
+                ))?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The server sends the subtype to let client know what credentials are needed.
@@ -452,11 +502,21 @@ impl SecurityHandshake for RsaAesNeSecurityHandshake {
 }
 
 #[derive(Clone)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct Ra2Context {
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_cipher))]
     client_cipher: Eax<Aes128>,
     client_nonce: Secret<[u8; 16]>,
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_cipher))]
     server_cipher: Eax<Aes128>,
     server_nonce: Secret<[u8; 16]>,
+}
+
+#[cfg(feature = "arbitrary")]
+fn arbitrary_cipher(u: &mut arbitrary::Unstructured) -> arbitrary::Result<Eax<Aes128>> {
+    Ok(Eax::<Aes128>::new(
+        &TryInto::<[u8; 16]>::try_into(u.bytes(16)?).unwrap().into(),
+    ))
 }
 
 impl Ra2Context {

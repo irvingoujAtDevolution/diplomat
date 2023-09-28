@@ -76,7 +76,7 @@ impl AsyncWrite for MockStream {
 mod security_selectors {
     use ironvnc_connector::client::{GenericAuthIdentity, SecuritySelector};
     use ironvnc_connector::security_handshake::{
-        DhSecurityHandshake, NoSecurityHandshake, SecurityHandshake, VncAuthenticationHandshake,
+        DhSecurityHandshake, NoSecurityHandshake, SecurityHandshake, UltraSecurityHandshake, VncAuthenticationHandshake,
     };
     use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
 
@@ -90,7 +90,7 @@ mod security_selectors {
                     &self,
                     types: &[SecurityType],
                     _: ProtocolVersion,
-                    auth_identity: GenericAuthIdentity,
+                    auth_identity: &mut GenericAuthIdentity,
                 ) -> Option<Box<dyn SecurityHandshake>> {
                     if types.contains(&$security_type) {
                         Some(Box::new(<$security>::new(auth_identity.try_into().ok()?)))
@@ -117,6 +117,32 @@ mod security_selectors {
         DhSecurityHandshake,
         SecurityType::DIFFIE_HELLMAN_AUTHENTICATION
     );
+
+    #[derive(Debug)]
+    pub struct UltraSecuritySelector;
+
+    impl SecuritySelector for UltraSecuritySelector {
+        fn select_security(
+            &self,
+            types: &[SecurityType],
+            _: ProtocolVersion,
+            auth_identity: &mut GenericAuthIdentity,
+        ) -> Option<Box<dyn SecurityHandshake>> {
+            if types.contains(&SecurityType::ULTRA) {
+                Some(Box::new(UltraSecurityHandshake))
+            } else if types.contains(&SecurityType::VNC_AUTHENTICATION) {
+                Some(Box::new(VncAuthenticationHandshake::new(
+                    auth_identity.try_into().ok()?,
+                )))
+            } else {
+                None
+            }
+        }
+
+        fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+            Box::new(Self)
+        }
+    }
 }
 
 use security_selectors::*;
@@ -282,6 +308,38 @@ fn v3_889_dh_security_case() -> TestCase {
     }
 }
 
+fn v38_ultra_authentication() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![
+                    SecurityType::ULTRA,
+                    SecurityType::from(117),
+                    SecurityType::VNC_AUTHENTICATION,
+                ],
+            })
+            .with(SecurityResultV38::UltraAuthRepeat)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VNC_AUTHENTICATION],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
+            username: None,
+            password: Some(Secret::new("password".into())),
+            rand: Some(Box::<OsRng>::default()),
+        })
+        .with_security_selector(UltraSecuritySelector),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::VNC_AUTHENTICATION,
+            server_init: server_init(),
+        },
+    }
+}
+
 #[rstest]
 #[timeout(Duration::from_millis(100))]
 #[case::v38_no_security(v38_no_security_case())]
@@ -289,6 +347,7 @@ fn v3_889_dh_security_case() -> TestCase {
 #[case::v38_vnc_authentication(v38_vnc_authentication_security_case())]
 #[case::v33_vnc_authentication(v33_vnc_authentication_security_case())]
 #[case::v38_ard_authentication(v3_889_dh_security_case())]
+#[case::v38_ultra_authentication(v38_ultra_authentication())]
 // TODO: other cases
 #[tokio::test]
 async fn connect(#[case] mut test_case: TestCase) {

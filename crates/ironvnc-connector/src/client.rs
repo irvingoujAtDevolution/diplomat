@@ -15,7 +15,7 @@ use crate::secret::Secret;
 use crate::security_handshake::{
     AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, NoSecurityHandshake,
     RsaAesNeSecurityHandshake, RsaAesSecurityHandshake, SecurityHandshake, TransportUpgradeType,
-    VncAuthenticationHandshake, VncRand,
+    UltraSecurityHandshake, VncAuthenticationHandshake, VncRand,
 };
 use crate::{Error, NextFrameInfo, Sequence, State};
 
@@ -372,10 +372,9 @@ impl Sequence for ClientConnector {
                     }
                 };
 
-                let auth_identity = core::mem::take(&mut self.auth_identity);
-                let Some(handshake) = self
-                    .security_selector
-                    .select_security(&security_types, version, auth_identity)
+                let Some(handshake) =
+                    self.security_selector
+                        .select_security(&security_types, version, &mut self.auth_identity)
                 else {
                     return Err(Error::new("server did not send any supported security type"));
                 };
@@ -397,7 +396,7 @@ impl Sequence for ClientConnector {
                     0
                 };
 
-                let next_state = if security_type == SecurityType::NONE {
+                let next_state = if handshakeless_security_types().contains(&security_type) {
                     ClientConnectorState::WaitForSecurityResult {
                         version,
                         security: security_type,
@@ -433,12 +432,22 @@ impl Sequence for ClientConnector {
                 (0, ClientConnectorState::WaitForSecurityResult { version, security })
             }
             ClientConnectorState::WaitForSecurityResult { version, security } => {
+                let mut send_client_init = || -> Result<usize, Error> {
+                    ClientInit { shared_flag: true }
+                        .tap(|message| debug!(?message, "Send"))
+                        .encode_buf(output)
+                        .map_err(Error::from)
+                };
+
                 if version >= ProtocolVersion::V3_8 {
                     match SecurityResultV38::decode(input)
                         .map_err(Error::from)?
                         .tap(|message| debug!(?message, "Received"))
                     {
-                        SecurityResultV38::Ok => {}
+                        SecurityResultV38::Ok => (
+                            send_client_init()?,
+                            ClientConnectorState::WaitForServerInit { version, security },
+                        ),
                         SecurityResultV38::Failed { reason } => {
                             return Err(Error::new("security handshake failed").with_reason(reason))
                         }
@@ -446,13 +455,17 @@ impl Sequence for ClientConnector {
                             return Err(Error::new("security handshake failed because of too many attempts")
                                 .with_reason(reason))
                         }
+                        SecurityResultV38::UltraAuthRepeat => (0, ClientConnectorState::ExchangeSecurity { version }),
                     }
                 } else {
                     match SecurityResultV33::decode(input)
                         .map_err(Error::from)?
                         .tap(|message| debug!(?message, "Received"))
                     {
-                        SecurityResultV33::Ok => {}
+                        SecurityResultV33::Ok => (
+                            send_client_init()?,
+                            ClientConnectorState::WaitForServerInit { version, security },
+                        ),
                         SecurityResultV33::Failed => {
                             return Err(Error::new("security handshake failed"));
                         }
@@ -461,13 +474,6 @@ impl Sequence for ClientConnector {
                         }
                     }
                 }
-
-                let written = ClientInit { shared_flag: true }
-                    .tap(|message| debug!(?message, "Send"))
-                    .encode_buf(output)
-                    .map_err(Error::from)?;
-
-                (written, ClientConnectorState::WaitForServerInit { version, security })
             }
             ClientConnectorState::WaitForServerInit { version, security } => {
                 let server_init = ServerInit::decode(input).map_err(Error::from)?.into_owned_pdu();
@@ -528,7 +534,7 @@ pub trait SecuritySelector: Send + Sync + core::fmt::Debug {
         &self,
         types: &[SecurityType],
         version: ProtocolVersion,
-        auth_identity: GenericAuthIdentity,
+        auth_identity: &mut GenericAuthIdentity,
     ) -> Option<Box<dyn SecurityHandshake>>;
 
     fn boxed_clone(&self) -> Box<dyn SecuritySelector>;
@@ -555,7 +561,7 @@ impl SecuritySelector for DefaultSecuritySelector {
         &self,
         types: &[SecurityType],
         _: ProtocolVersion,
-        auth_identity: GenericAuthIdentity,
+        auth_identity: &mut GenericAuthIdentity,
     ) -> Option<Box<dyn SecurityHandshake>> {
         if types.contains(&SecurityType::RSA_AES) {
             Some(Box::new(RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?)))
@@ -571,6 +577,8 @@ impl SecuritySelector for DefaultSecuritySelector {
             Some(Box::new(AskToControlSecurityHandshake::new(
                 auth_identity.try_into().ok()?,
             )))
+        } else if types.contains(&SecurityType::ULTRA) {
+            Some(Box::new(UltraSecurityHandshake))
         } else if types.contains(&SecurityType::VNC_AUTHENTICATION) && auth_identity.password.is_some() {
             Some(Box::new(VncAuthenticationHandshake::new(
                 auth_identity.try_into().ok()?,
@@ -585,4 +593,8 @@ impl SecuritySelector for DefaultSecuritySelector {
     fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
         Box::new(Self)
     }
+}
+
+fn handshakeless_security_types() -> &'static [SecurityType] {
+    &[SecurityType::NONE, SecurityType::ULTRA]
 }

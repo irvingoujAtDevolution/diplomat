@@ -35,6 +35,19 @@ pub struct DhAuthIdentity {
     pub rand: Box<dyn VncRand>,
 }
 
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for DhAuthIdentity {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        use rand_core::OsRng;
+
+        Ok(DhAuthIdentity {
+            username: u.arbitrary()?,
+            password: u.arbitrary()?,
+            rand: Box::<OsRng>::default(),
+        })
+    }
+}
+
 impl DhAuthIdentity {
     pub fn new(
         username: impl Into<Vec<u8>>,
@@ -60,17 +73,25 @@ impl DhAuthIdentity {
 
     pub fn write(&mut self, dst: &mut WriteCursor<'_>) {
         // https://cafbit.com/post/apple_remote_desktop_quirks/
-        dst.write_slice(&self.username);
+        dst.write_slice(&self.username[..usize::min(MAX_USERNAME_LEN, self.username.len())]);
         // username should be null-terminated
         dst.write_u8(0);
         // Fill the unused bytes with random characters so that the encryption output is less predictable.
-        write_random_bytes(MAX_USERNAME_LEN - self.username.len(), self.rand.as_mut(), dst);
+        write_random_bytes(
+            MAX_USERNAME_LEN.saturating_sub(self.username.len()),
+            self.rand.as_mut(),
+            dst,
+        );
 
-        dst.write_slice(&self.password);
+        dst.write_slice(&self.password[..usize::min(MAX_PASSWORD_LEN, self.password.len())]);
         // password should be null-terminated
         dst.write_u8(0);
         // Fill the unused bytes with random characters so that the encryption output is less predictable.
-        write_random_bytes(MAX_PASSWORD_LEN - self.password.len(), self.rand.as_mut(), dst);
+        write_random_bytes(
+            MAX_PASSWORD_LEN.saturating_sub(self.password.len()),
+            self.rand.as_mut(),
+            dst,
+        );
     }
 }
 
@@ -84,21 +105,22 @@ impl Debug for DhAuthIdentity {
     }
 }
 
-impl TryFrom<GenericAuthIdentity> for DhAuthIdentity {
+impl TryFrom<&mut GenericAuthIdentity> for DhAuthIdentity {
     type Error = Error;
 
-    fn try_from(auth_identity: GenericAuthIdentity) -> Result<Self, Self::Error> {
+    fn try_from(auth_identity: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
         let GenericAuthIdentity {
             password,
             username,
             rand,
         } = auth_identity;
 
-        match (password, username) {
+        match (password.take(), username.take()) {
             (Some(password), Some(username)) => Ok(Self::new(
                 username.into_bytes(),
                 password.as_ref().as_bytes(),
-                rand.ok_or_else(|| Error::new("random number generator is not provided"))?,
+                rand.take()
+                    .ok_or_else(|| Error::new("random number generator is not provided"))?,
             )?),
             (Some(_), None) => Err(Error::new("Username is not provided")),
             (None, Some(_)) => Err(Error::new("Password is not provided")),
@@ -108,6 +130,7 @@ impl TryFrom<GenericAuthIdentity> for DhAuthIdentity {
 }
 
 #[derive(Copy, Clone, Debug, Default)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum DhAuthenticationState {
     #[default]
     WaitForChallenge,
@@ -132,6 +155,7 @@ impl State for DhAuthenticationState {
 }
 
 #[derive(Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct DhSecurityHandshake {
     session_key: Option<Secret<[u8; AES128_KEY_LEN]>>,
     auth_identity: DhAuthIdentity,
@@ -155,7 +179,11 @@ impl DhSecurityHandshake {
         key_len: usize,
         modulus: &[u8],
         server_public_key: &[u8],
-    ) -> (Vec<u8>, Vec<u8>) {
+    ) -> Result<(Vec<u8>, Vec<u8>), Error> {
+        if modulus.is_empty() || modulus.iter().all(|item| *item == 0) {
+            return Err(Error::new("modulus is empty"));
+        }
+
         let mut client_private_key = vec![0; key_len];
         write_random_bytes(
             key_len,
@@ -179,7 +207,7 @@ impl DhSecurityHandshake {
         //#   ZZ = g ^ (xb * xa) mod p
         let shared_secret = BigUint::from_bytes_be(server_public_key).modpow(&client_private_key, &modulus);
 
-        (client_public_key.to_bytes_be(), shared_secret.to_bytes_be())
+        Ok((client_public_key.to_bytes_be(), shared_secret.to_bytes_be()))
     }
 }
 
@@ -187,46 +215,51 @@ impl Sequence for DhSecurityHandshake {
     // http://cafbit.com/entry/apple_remote_desktop_quirks
     // ARD Authentication
     fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
-        let challenge = DhChallenge::decode(input)?;
-        let DhChallenge {
-            generator,
-            prime_modulus,
-            public_value: server_public_key,
-        } = challenge;
+        match self.state {
+            DhAuthenticationState::WaitForChallenge => {
+                let challenge = DhChallenge::decode(input)?;
+                let DhChallenge {
+                    generator,
+                    prime_modulus,
+                    public_value: server_public_key,
+                } = challenge;
 
-        let (client_public_key, dh_shared_secret) = self.dh_authenticate(
-            &generator.to_be_bytes(),
-            prime_modulus.len(),
-            prime_modulus.as_ref(),
-            server_public_key.as_ref(),
-        );
+                let (client_public_key, dh_shared_secret) = self.dh_authenticate(
+                    &generator.to_be_bytes(),
+                    prime_modulus.len(),
+                    prime_modulus.as_ref(),
+                    server_public_key.as_ref(),
+                )?;
 
-        let mut credentials = [0; DH_CREDENTIALS_LEN];
-        let len = credentials.len();
-        self.auth_identity.write(&mut WriteCursor::new(&mut credentials));
+                let mut credentials = [0; DH_CREDENTIALS_LEN];
+                let len = credentials.len();
+                self.auth_identity.write(&mut WriteCursor::new(&mut credentials));
 
-        let aes_key = md5::compute(dh_shared_secret).to_vec();
+                let aes_key = md5::compute(dh_shared_secret).to_vec();
 
-        type Aes128EcbEnc = EcbEncryptor<Aes128>;
-        let _ = Aes128EcbEnc::new(aes_key.as_slice().into())
-            .encrypt_padded_mut::<NoPadding>(&mut credentials, len)
-            .map_err(|_| Error::new("AES128 padding error"))?;
+                type Aes128EcbEnc = EcbEncryptor<Aes128>;
+                let _ = Aes128EcbEnc::new(aes_key.as_slice().into())
+                    .encrypt_padded_mut::<NoPadding>(&mut credentials, len)
+                    .map_err(|_| Error::new("AES128 padding error"))?;
 
-        self.session_key = Some(Secret::new(
-            aes_key.try_into().expect("MD5 checksum should be 16 bytes"),
-        ));
+                self.session_key = Some(Secret::new(
+                    aes_key.try_into().expect("MD5 checksum should be 16 bytes"),
+                ));
 
-        let response = DhResponse {
-            encrypted_credentials: credentials.as_slice().into(),
-            client_public_key: client_public_key.as_slice().into(),
-        };
+                let response = DhResponse {
+                    encrypted_credentials: credentials.as_slice().into(),
+                    client_public_key: client_public_key.as_slice().into(),
+                };
 
-        output.resize(response.frame_length(), 0);
-        response.encode(output)?;
+                output.resize(response.frame_length(), 0);
+                response.encode(output)?;
 
-        self.state = DhAuthenticationState::Final;
+                self.state = DhAuthenticationState::Final;
 
-        Ok(response.frame_length())
+                Ok(response.frame_length())
+            }
+            DhAuthenticationState::Final => Err(Error::new("DH authentication is finished")),
+        }
     }
 
     fn next_frame_info(&self, bytes: &[u8]) -> crate::NextFrameInfo {

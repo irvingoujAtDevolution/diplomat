@@ -10,7 +10,7 @@ use crate::{Error, NextFrameInfo, Sequence, State};
 pub struct NoSecurityHandshake;
 
 impl NoSecurityHandshake {
-    pub fn new(_auth_identity: GenericAuthIdentity) -> Self {
+    pub fn new(_auth_identity: &mut GenericAuthIdentity) -> Self {
         Self
     }
 }
