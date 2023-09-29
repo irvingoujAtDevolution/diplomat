@@ -13,8 +13,8 @@ use tap::prelude::*;
 
 use crate::secret::Secret;
 use crate::security_handshake::{
-    AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, NoSecurityHandshake,
-    RsaAesNeSecurityHandshake, RsaAesSecurityHandshake, SecurityHandshake, TransportUpgradeType,
+    AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, MsLogon2SecurityHandshake,
+    NoSecurityHandshake, RsaAesNeSecurityHandshake, RsaAesSecurityHandshake, SecurityHandshake, TransportUpgradeType,
     UltraSecurityHandshake, VncAuthenticationHandshake, VncRand,
 };
 use crate::{Error, NextFrameInfo, Sequence, State};
@@ -567,6 +567,8 @@ impl SecuritySelector for DefaultSecuritySelector {
             Some(Box::new(RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
             Some(Box::new(RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?)))
+        } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
+            Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
             Some(Box::new(DhSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::ASK_TO_OBSERVE) && auth_identity.username.is_some() {

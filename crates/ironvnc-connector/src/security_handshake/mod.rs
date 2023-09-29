@@ -1,6 +1,7 @@
 mod ask_to_control;
 mod ask_to_observe;
 mod diffie_hellman;
+mod mslogon;
 mod none;
 mod rsa_aes;
 mod rsa_aes_ne;
@@ -12,6 +13,7 @@ pub use ask_to_control::{AskToControlAuthIdentity, AskToControlSecurityHandshake
 pub use ask_to_observe::{AskToObserveAuthIdentity, AskToObserveSecurityHandshake, AskToObserveState};
 pub use diffie_hellman::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake};
 use ironvnc_pdu::handshake::SecurityType;
+pub use mslogon::{MsLogon2AuthIdentity, MsLogon2SecurityHandshake};
 pub use none::NoSecurityHandshake;
 pub use rsa_aes::RsaAesSecurityHandshake;
 pub use rsa_aes_ne::{Ra2Context, RsaAesNeAuthIdentity, RsaAesNeSecurityHandshake};
@@ -41,7 +43,7 @@ pub trait SecurityHandshake: Sequence + core::fmt::Debug {
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecurityHandshake> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        match u.choose_index(8)? {
+        match u.choose_index(9)? {
             0 => Ok(Box::new(NoSecurityHandshake)),
             1 => Ok(Box::new(UltraSecurityHandshake::arbitrary(u)?)),
             2 => Ok(Box::new(VncAuthenticationHandshake::arbitrary(u)?)),
@@ -50,6 +52,7 @@ impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecurityHandshake> {
             5 => Ok(Box::new(AskToObserveSecurityHandshake::arbitrary(u)?)),
             6 => Ok(Box::new(RsaAesNeSecurityHandshake::arbitrary(u)?)),
             7 => Ok(Box::new(RsaAesSecurityHandshake::arbitrary(u)?)),
+            8 => Ok(Box::new(MsLogon2SecurityHandshake::arbitrary(u)?)),
             _ => unreachable!(),
         }
     }

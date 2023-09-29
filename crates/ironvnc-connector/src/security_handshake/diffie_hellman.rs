@@ -18,7 +18,7 @@ use crate::client::GenericAuthIdentity;
 use crate::rand::write_random_bytes;
 use crate::secret::Secret;
 use crate::security_handshake::{SecurityHandshake, VncRand};
-use crate::{Error, NextFrameInfo, Sequence, State};
+use crate::{Error, NextFrameInfo, Sequence, SessionResult, State};
 
 // https://cafbit.com/post/apple_remote_desktop_quirks/
 // Credentials are packed into { username[64], password[64] } structure during authorization
@@ -172,43 +172,37 @@ impl DhSecurityHandshake {
     }
 }
 
-impl DhSecurityHandshake {
-    fn dh_authenticate(
-        &mut self,
-        generator: &[u8],
-        key_len: usize,
-        modulus: &[u8],
-        server_public_key: &[u8],
-    ) -> Result<(Vec<u8>, Vec<u8>), Error> {
-        if modulus.is_empty() || modulus.iter().all(|item| *item == 0) {
-            return Err(Error::new("modulus is empty"));
-        }
-
-        let mut client_private_key = vec![0; key_len];
-        write_random_bytes(
-            key_len,
-            self.auth_identity.rand.as_mut(),
-            &mut WriteCursor::new(&mut client_private_key),
-        );
-
-        let client_private_key = BigUint::from_bytes_be(&client_private_key);
-        let modulus = BigUint::from_bytes_be(modulus);
-
-        //= https://www.rfc-editor.org/rfc/rfc2631#section-2.2
-        //= type=implication
-        //# y is then
-        //# computed by calculating g^x mod p.
-        let client_public_key = BigUint::from_bytes_be(generator).modpow(&client_private_key, &modulus);
-
-        //= https://www.rfc-editor.org/rfc/rfc2631#section-2.1.1
-        //= type=implication
-        //# X9.42 defines that the shared secret ZZ is generated as follows:
-        //#
-        //#   ZZ = g ^ (xb * xa) mod p
-        let shared_secret = BigUint::from_bytes_be(server_public_key).modpow(&client_private_key, &modulus);
-
-        Ok((client_public_key.to_bytes_be(), shared_secret.to_bytes_be()))
+pub fn dh_authenticate(
+    rand: &mut Box<dyn VncRand>,
+    generator: &[u8],
+    key_len: usize,
+    modulus: &[u8],
+    server_public_key: &[u8],
+) -> SessionResult<(Vec<u8>, Vec<u8>)> {
+    if modulus.is_empty() || modulus.iter().all(|item| *item == 0) {
+        return Err(Error::new("modulus is empty"));
     }
+
+    let mut client_private_key = vec![0; key_len];
+    write_random_bytes(key_len, rand.as_mut(), &mut WriteCursor::new(&mut client_private_key));
+
+    let client_private_key = BigUint::from_bytes_be(&client_private_key);
+    let modulus = BigUint::from_bytes_be(modulus);
+
+    //= https://www.rfc-editor.org/rfc/rfc2631#section-2.2
+    //= type=implication
+    //# y is then
+    //# computed by calculating g^x mod p.
+    let client_public_key = BigUint::from_bytes_be(generator).modpow(&client_private_key, &modulus);
+
+    //= https://www.rfc-editor.org/rfc/rfc2631#section-2.1.1
+    //= type=implication
+    //# X9.42 defines that the shared secret ZZ is generated as follows:
+    //#
+    //#   ZZ = g ^ (xb * xa) mod p
+    let shared_secret = BigUint::from_bytes_be(server_public_key).modpow(&client_private_key, &modulus);
+
+    Ok((client_public_key.to_bytes_be(), shared_secret.to_bytes_be()))
 }
 
 impl Sequence for DhSecurityHandshake {
@@ -224,7 +218,8 @@ impl Sequence for DhSecurityHandshake {
                     public_value: server_public_key,
                 } = challenge;
 
-                let (client_public_key, dh_shared_secret) = self.dh_authenticate(
+                let (client_public_key, dh_shared_secret) = dh_authenticate(
+                    &mut self.auth_identity.rand,
                     &generator.to_be_bytes(),
                     prime_modulus.len(),
                     prime_modulus.as_ref(),

@@ -11,7 +11,7 @@ use ironvnc_pdu::handshake::{
 };
 use ironvnc_pdu::initialisation::{OwnedServerInit, ServerInit};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
-use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge};
+use ironvnc_pdu::security::{DhChallenge, MsLogon2DhChallenge, VncAuthenticationChallenge};
 use ironvnc_pdu::string::VncStr;
 use ironvnc_pdu::PduEncode;
 use rand_core::OsRng;
@@ -76,7 +76,8 @@ impl AsyncWrite for MockStream {
 mod security_selectors {
     use ironvnc_connector::client::{GenericAuthIdentity, SecuritySelector};
     use ironvnc_connector::security_handshake::{
-        DhSecurityHandshake, NoSecurityHandshake, SecurityHandshake, UltraSecurityHandshake, VncAuthenticationHandshake,
+        DhSecurityHandshake, MsLogon2SecurityHandshake, NoSecurityHandshake, SecurityHandshake, UltraSecurityHandshake,
+        VncAuthenticationHandshake,
     };
     use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
 
@@ -134,6 +135,30 @@ mod security_selectors {
                 Some(Box::new(VncAuthenticationHandshake::new(
                     auth_identity.try_into().ok()?,
                 )))
+            } else {
+                None
+            }
+        }
+
+        fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+            Box::new(Self)
+        }
+    }
+
+    #[derive(Debug)]
+    pub struct MsLogon2SecuritySelector;
+
+    impl SecuritySelector for MsLogon2SecuritySelector {
+        fn select_security(
+            &self,
+            types: &[SecurityType],
+            _: ProtocolVersion,
+            auth_identity: &mut GenericAuthIdentity,
+        ) -> Option<Box<dyn SecurityHandshake>> {
+            if types.contains(&SecurityType::ULTRA) {
+                Some(Box::new(UltraSecurityHandshake))
+            } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
+                Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
             } else {
                 None
             }
@@ -340,6 +365,42 @@ fn v38_ultra_authentication() -> TestCase {
     }
 }
 
+fn v38_mslogon2_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![
+                    SecurityType::ULTRA,
+                    SecurityType::from(117),
+                    SecurityType::VNC_AUTHENTICATION,
+                ],
+            })
+            .with(SecurityResultV38::UltraAuthRepeat)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::MSLOGONII_AUTHENTICATION],
+            })
+            .with(MsLogon2DhChallenge {
+                generator: [0, 0, 0, 0, 0, 1, 0, 1],
+                modulus: [0, 0, 0, 0, 0x25, 0x18, 0x26, 0x17],
+                public_value: [0, 0, 0, 0, 0x0e, 0x12, 0xd0, 0xf5],
+            })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
+            username: Some("username".into()),
+            password: Some(Secret::new("password".into())),
+            rand: Some(Box::<OsRng>::default()),
+        })
+        .with_security_selector(MsLogon2SecuritySelector),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::MSLOGONII_AUTHENTICATION,
+            server_init: server_init(),
+        },
+    }
+}
+
 #[rstest]
 #[timeout(Duration::from_millis(100))]
 #[case::v38_no_security(v38_no_security_case())]
@@ -348,6 +409,7 @@ fn v38_ultra_authentication() -> TestCase {
 #[case::v33_vnc_authentication(v33_vnc_authentication_security_case())]
 #[case::v38_ard_authentication(v3_889_dh_security_case())]
 #[case::v38_ultra_authentication(v38_ultra_authentication())]
+#[case::v38_mslogon_authentication(v38_mslogon2_security_case())]
 // TODO: other cases
 #[tokio::test]
 async fn connect(#[case] mut test_case: TestCase) {
