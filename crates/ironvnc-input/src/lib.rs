@@ -1,6 +1,7 @@
-#![cfg_attr(not(feature = "std"), no_std)]
+#![no_std]
 
-extern crate alloc;
+mod key_mapping;
+mod keysym;
 
-#[allow(dead_code)]
-pub mod keyboard;
+pub use key_mapping::*;
+pub use keysym::*;

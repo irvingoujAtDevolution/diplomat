@@ -1,5 +1,4 @@
-use std::fmt::Display;
-use std::path::PathBuf;
+use std::collections::HashSet;
 
 use clap::builder::ValueParser;
 use clap::Parser;
@@ -9,29 +8,44 @@ use shadow_rs::shadow;
 
 shadow!(build);
 
-#[derive(Debug, Clone)]
-pub struct Encodings(pub Vec<ImageEncoding>);
+#[derive(Clone)]
+pub struct Encodings(pub HashSet<ImageEncoding>);
 
-impl Display for Encodings {
+impl Default for Encodings {
+    fn default() -> Self {
+        let inner = [ImageEncoding::Raw, ImageEncoding::Zlib].into_iter().collect();
+        Self(inner)
+    }
+}
+
+impl std::fmt::Display for Encodings {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut encodings = self.0.iter().map(|encoding| <&str>::from(*encoding));
-        let formatted = encodings.next().unwrap_or_default().to_owned();
-        let formatted: String = encodings.fold(formatted, |mut formatted, encoding| {
-            formatted.push(',');
-            formatted.push_str(encoding);
-            formatted
-        });
-        f.write_str(&formatted)
+        let mut names = self.0.iter().map(|encoding| encoding.name());
+
+        if let Some(first) = names.next() {
+            write!(f, "{first}")?;
+            names.try_for_each(|name| write!(f, ",{name}"))?;
+        } else {
+            write!(f, "(empty)")?;
+        }
+
+        Ok(())
+    }
+}
+
+impl std::fmt::Debug for Encodings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{{{self}}}")
     }
 }
 
 fn parse_encodings(encodings: &str) -> Result<Encodings, clap::Error> {
-    let mut parsed_encodings = Vec::new();
+    let mut parsed_encodings = HashSet::new();
 
     for encoding in encodings.split(',').filter(|e| !e.is_empty()) {
-        parsed_encodings.push(
+        parsed_encodings.insert(
             encoding
-                .try_into()
+                .parse()
                 .map_err(|_| clap::Error::new(clap::error::ErrorKind::InvalidValue))?,
         );
     }
@@ -61,14 +75,10 @@ pub struct Args {
     #[arg(long)]
     pub password: Option<Secret<String>>,
 
-    /// Target directory for the session frames
-    #[arg(long, default_value = "frames")]
-    pub frames_dir: PathBuf,
-
     /// Encoding types to use in graphical updates. At least one encoding should be specified.
     #[arg(
         long,
-        default_value_t = Encodings(vec![ImageEncoding::Raw, ImageEncoding::Zlib]),
+        default_value_t = Encodings::default(),
         value_parser = ValueParser::new(parse_encodings)
     )]
     pub encodings: Encodings,

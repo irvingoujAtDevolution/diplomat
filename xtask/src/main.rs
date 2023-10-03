@@ -20,6 +20,7 @@ fn main() -> anyhow::Result<()> {
     let sh = Shell::new()?;
 
     sh.change_dir(project_root());
+    update_env_path(&sh)?;
 
     match action {
         Action::ShowHelp => cli::print_help(),
@@ -60,4 +61,29 @@ fn project_root() -> PathBuf {
         .nth(1)
         .unwrap()
         .to_path_buf()
+}
+
+fn update_env_path(sh: &Shell) -> anyhow::Result<()> {
+    use anyhow::Context as _;
+
+    let original_path = sh.var_os("PATH").context("PATH variable")?;
+
+    let paths_to_add = vec![sh.current_dir().join("target/bin")];
+
+    let mut new_path = std::ffi::OsString::new();
+
+    for path in paths_to_add {
+        new_path.push(path.as_os_str());
+
+        #[cfg(target_os = "windows")]
+        new_path.push(";");
+        #[cfg(not(target_os = "windows"))]
+        new_path.push(":");
+    }
+
+    new_path.push(original_path);
+
+    sh.set_var("PATH", new_path);
+
+    Ok(())
 }

@@ -28,7 +28,7 @@ tokio-util = { version = "0.7.7", features = ["codec"], optional = true }
 futures-util = { version = "0.3.26", features = ["io"], optional = true }
 futures-core = { version = "0.3.28", optional = true } # tokio uses futures-core for Framed
 futures-sink = { version = "0.3.28", optional = true } # tokio uses futures-sink for Framed
-# `futures-codec` has outdated dependecies(especially bytes "0.5"). `asynchronous-codec` is fork of `futures-codec` with up to date dependencies
+# `futures-codec` has outdated dependencies (especially bytes "0.5"). `asynchronous-codec` is fork of `futures-codec` with up to date dependencies
 asynchronous-codec = { version = "0.6.2", optional = true }
 
 [dev-dependencies]

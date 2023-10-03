@@ -8,7 +8,7 @@ pub struct VncCodec<T>(core::marker::PhantomData<T>);
 
 impl<T> VncCodec<T> {
     pub fn new() -> Self {
-        Self(core::marker::PhantomData::<T>::default())
+        Self(core::marker::PhantomData::<T>)
     }
 }
 
@@ -28,8 +28,18 @@ mod __tokio_impl {
         type Error = io::Error;
 
         fn decode(&mut self, src: &mut BytesMut) -> Result<Option<Self::Item>, Self::Error> {
-            let item = ironvnc_pdu::decode_frame(src)?;
-            Ok(item)
+            let frame = ironvnc_pdu::decode_frame(src, |src| T::find_frame_length(src))?;
+
+            let Some(frame) = frame else {
+                return Ok(None);
+            };
+
+            // Parse the VNC message contained in this frame
+            let mut cursor = ironvnc_pdu::cursor::ReadCursor::new(&frame);
+            let message = T::decode_owned_cursor(&mut cursor)?;
+            debug_assert_eq!(cursor.len(), 0);
+
+            Ok(Some(message))
         }
     }
 
@@ -58,8 +68,18 @@ mod __futures_impl {
         type Error = io::Error;
 
         fn decode(&mut self, src: &mut bytes::BytesMut) -> Result<Option<Self::Item>, Self::Error> {
-            let item = ironvnc_pdu::decode_frame(src)?;
-            Ok(item)
+            let frame = ironvnc_pdu::decode_frame(src, |src| T::find_frame_length(src))?;
+
+            let Some(frame) = frame else {
+                return Ok(None);
+            };
+
+            // Parse the VNC message contained in this frame
+            let mut cursor = ironvnc_pdu::cursor::ReadCursor::new(&frame);
+            let message = T::decode_owned_cursor(&mut cursor)?;
+            debug_assert_eq!(cursor.len(), 0);
+
+            Ok(Some(message))
         }
     }
 

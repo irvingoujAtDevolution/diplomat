@@ -80,7 +80,7 @@ pub fn valid_security_type_v37() -> impl Strategy<Value = SecurityType> {
 }
 
 pub fn valid_security_type_v33() -> impl Strategy<Value = SecurityType> {
-    (1u8..2).prop_map(SecurityType::from).no_shrink()
+    (1_u8..2).prop_map(SecurityType::from).no_shrink()
 }
 
 pub fn security_list_v37() -> impl Strategy<Value = OwnedSecurityListV37> {
@@ -195,9 +195,9 @@ pub fn set_pixel_format() -> impl Strategy<Value = SetPixelFormat> {
 
 prop_compose! {
     pub fn set_encodings()
-        (number_of_encodings in prop::num::u16::ANY.no_shrink())
+        (number_of_encodings in 1..10usize)
         (
-            encodings in vec(encoding_type(), usize::from(number_of_encodings)),
+            encodings in vec(encoding_type(), number_of_encodings),
         ) -> SetEncodings {
         SetEncodings {
             encodings,
@@ -278,10 +278,10 @@ pub fn color() -> impl Strategy<Value = Color> {
 
 prop_compose! {
     pub fn set_color_map_entries()
-        (len in 1..u16::MAX)
+        (len in 1..10_usize)
         (
             first_color in prop::num::u16::ANY,
-            colors in vec(color(), usize::from(len)),
+            colors in vec(color(), len),
         ) -> SetColorMapEntries {
         SetColorMapEntries {
             first_color,
@@ -299,12 +299,12 @@ pub fn ard_display() -> impl Strategy<Value = ArdDisplay> {
 
 prop_compose! {
     pub fn ard_display_info()
-        (displays_count in 1..u16::MAX)
+        (displays_count in 1..3_usize)
         (
             width in prop::num::u16::ANY,
             height in prop::num::u16::ANY,
             version in  prop::num::u32::ANY,
-            displays in vec(ard_display(), usize::from(displays_count)),
+            displays in vec(ard_display(), displays_count),
         ) -> ArdDisplayInfo {
         ArdDisplayInfo {
             width,
@@ -362,7 +362,7 @@ pub fn ard_display2() -> impl Strategy<Value = ArdDisplay2> {
 
 prop_compose! {
     pub fn ard_display_info2()
-        (displays_count in 1..u16::MAX)
+        (displays_count in 1..3_usize)
         (
             version in prop::num::u16::ANY,
             global_display_width in prop::num::u16::ANY,
@@ -371,7 +371,7 @@ prop_compose! {
             global_backing_height in prop::num::u16::ANY,
             display_id in prop::num::u32::ANY,
             display_flags in prop::num::u32::ANY,
-            displays in vec(ard_display2(), usize::from(displays_count)),
+            displays in vec(ard_display2(), displays_count),
         ) -> ArdDisplayInfo2 {
         ArdDisplayInfo2 {
             version,

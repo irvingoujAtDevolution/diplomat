@@ -213,7 +213,7 @@ pub trait PduDecodeOwned: Sized {
     fn decode_owned_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error>;
 }
 
-// FIXME: Question: move Error to a separate crate?
+// FIXME/QUESTION(@CBenoit): move Error to a separate crate?
 #[derive(Debug, Clone)]
 pub enum Error {
     NotEnoughBytes {
@@ -308,11 +308,11 @@ pub fn hint_is<T: PduHint + Any>(hint: &dyn PduHint) -> bool {
 /// If more bytes are required to form the next frame, `Ok(None)` is returned.
 /// If a full frame is available, the bytes are consumed and `Ok(Some(frame))` is returned.
 #[cfg(feature = "bytes")]
-pub fn decode_frame<T>(src: &mut bytes::BytesMut) -> Result<Option<T>, Error>
+pub fn decode_frame<F>(src: &mut bytes::BytesMut, find_frame_length_fn: F) -> Result<Option<bytes::Bytes>, Error>
 where
-    T: Pdu + PduDecodeOwned,
+    F: FnOnce(&[u8]) -> Result<usize, Error>,
 {
-    let expected_frame_length = match T::find_frame_length(src) {
+    let expected_frame_length = match find_frame_length_fn(src) {
         Ok(length) => length,
         Err(Error::NotEnoughBytes { received, expected, .. }) => {
             // Not enough bytes to find the frame length, reserve more space immediately
@@ -332,15 +332,10 @@ where
     }
 
     // `split_to` is modifying `src` such that it no longer contains this frame (`advance` could have been used as well)
-    let packet_bytes = src.split_to(expected_frame_length).freeze();
-
-    // Parse the VNC message contained in this frame
-    let mut cursor = ReadCursor::new(&packet_bytes);
-    let message = T::decode_owned_cursor(&mut cursor)?;
-    debug_assert_eq!(cursor.len(), 0);
+    let packet_frame = src.split_to(expected_frame_length).freeze();
 
     // Hands the frame
-    Ok(Some(message))
+    Ok(Some(packet_frame))
 }
 
 /// Encodes and appends the PDU to the provided buffer.
@@ -359,6 +354,7 @@ pub fn encode_frame<T: PduEncode>(item: &T, buf: &mut bytes::BytesMut) -> Result
 
     Ok(())
 }
+
 // TODO: move to the crate with integration tests when we have it
 pub mod test_asserts {
     pub fn assert_amount_wrote_equal_frame_length_property<T>(message: T)

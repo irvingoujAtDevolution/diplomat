@@ -1,3 +1,5 @@
+use core::str::FromStr;
+
 use alloc::boxed::Box;
 use alloc::format;
 
@@ -10,9 +12,9 @@ use ironvnc_pdu::pixel_format::PixelFormat;
 
 use crate::{Error, SessionResult};
 
-const RAW_ENCODING: &str = "raw";
-const ZLIB_ENCODING: &str = "zlib";
-const MVS_ENCODING: &str = "mvs";
+const RAW_ENCODING_NAME: &str = "raw";
+const ZLIB_ENCODING_NAME: &str = "zlib";
+const MVS_ENCODING_NAME: &str = "mvs";
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Hash)]
 pub enum ImageEncoding {
@@ -29,8 +31,9 @@ impl TryFrom<EncodingType> for ImageEncoding {
             EncodingType::RAW => Ok(Self::Raw),
             EncodingType::ZLIB => Ok(Self::Zlib),
             EncodingType::MVS => Ok(Self::Mvs),
-            other => Err(Error::new("Unknown image encoding type")
-                .with_reason(format!("{other:?} can not present an image encoding").into())),
+            other => {
+                Err(Error::new("Unknown image encoding type").with_reason(format!("{other:?} is not supported").into()))
+            }
         }
     }
 }
@@ -45,26 +48,25 @@ impl From<ImageEncoding> for EncodingType {
     }
 }
 
-impl TryFrom<&str> for ImageEncoding {
-    type Error = Error;
+impl FromStr for ImageEncoding {
+    type Err = Error;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        match value {
-            RAW_ENCODING => Ok(Self::Raw),
-            ZLIB_ENCODING => Ok(Self::Zlib),
-            MVS_ENCODING => Ok(Self::Mvs),
-            _ => Err(Error::new("Unknown image encoding type")
-                .with_reason(format!("{value} is not a known an image encoding").into())),
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            RAW_ENCODING_NAME => Ok(Self::Raw),
+            ZLIB_ENCODING_NAME => Ok(Self::Zlib),
+            MVS_ENCODING_NAME => Ok(Self::Mvs),
+            _ => Err(Error::new("Unknown image encoding type for name").with_reason(s.into())),
         }
     }
 }
 
-impl From<ImageEncoding> for &str {
-    fn from(value: ImageEncoding) -> Self {
-        match value {
-            ImageEncoding::Raw => RAW_ENCODING,
-            ImageEncoding::Zlib => ZLIB_ENCODING,
-            ImageEncoding::Mvs => MVS_ENCODING,
+impl ImageEncoding {
+    pub fn name(self) -> &'static str {
+        match self {
+            ImageEncoding::Raw => RAW_ENCODING_NAME,
+            ImageEncoding::Zlib => ZLIB_ENCODING_NAME,
+            ImageEncoding::Mvs => MVS_ENCODING_NAME,
         }
     }
 }

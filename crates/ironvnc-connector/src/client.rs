@@ -291,7 +291,7 @@ impl Sequence for ClientConnector {
                 //# Handshaking begins by the server sending the client a ProtocolVersion
                 //# message.  This lets the client know which is the highest RFB protocol
                 //# version number supported by the server.
-                let server_version = ProtocolVersion::decode(input).map_err(Error::from)?;
+                let server_version = ProtocolVersion::decode(input)?;
 
                 debug!(%server_version, "Received");
 
@@ -336,7 +336,7 @@ impl Sequence for ClientConnector {
                 //# a similar message giving the version number of the protocol that
                 //# should actually be used (which may be different to that quoted by the
                 //# server).
-                let written = selected_version.encode_buf(output).map_err(Error::from)?;
+                let written = selected_version.encode_buf(output)?;
 
                 (
                     written,
@@ -351,20 +351,14 @@ impl Sequence for ClientConnector {
                 //# must agree on the type of security to be used on the connection.
 
                 let security_types = if version >= ProtocolVersion::V3_7 {
-                    match SecurityListV37::decode(input)
-                        .map_err(Error::from)?
-                        .tap(|message| debug!(?message, "Received"))
-                    {
+                    match SecurityListV37::decode(input)?.tap(|message| debug!(?message, "Received")) {
                         SecurityListV37::Success { security_types } => security_types,
                         SecurityListV37::Failure { reason } => {
                             return Err(Error::new("connection failed").with_reason(reason));
                         }
                     }
                 } else {
-                    match SecurityChoiceV33::decode(input)
-                        .map_err(Error::from)?
-                        .tap(|message| debug!(?message, "Received"))
-                    {
+                    match SecurityChoiceV33::decode(input)?.tap(|message| debug!(?message, "Received")) {
                         SecurityChoiceV33::Success { security_type } => alloc::vec![security_type],
                         SecurityChoiceV33::Failure { reason } => {
                             return Err(Error::new("connection failed").with_reason(reason));
@@ -381,7 +375,7 @@ impl Sequence for ClientConnector {
 
                 let security_type = handshake.security_type();
 
-                info!(security_type = ?security_type, "Selected security type");
+                debug!(%security_type, "Selected security type");
 
                 let written = if version >= ProtocolVersion::V3_7 {
                     //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
@@ -390,8 +384,7 @@ impl Sequence for ClientConnector {
                     //# security type is to be used on the connection
                     SecurityChoiceV37 { security_type }
                         .tap(|message| debug!(?message, "Send"))
-                        .encode_buf(output)
-                        .map_err(Error::from)?
+                        .encode_buf(output)?
                 } else {
                     0
                 };
@@ -432,7 +425,7 @@ impl Sequence for ClientConnector {
                 (0, ClientConnectorState::WaitForSecurityResult { version, security })
             }
             ClientConnectorState::WaitForSecurityResult { version, security } => {
-                let mut send_client_init = || -> Result<usize, Error> {
+                let mut encode_client_init = || -> Result<usize, Error> {
                     ClientInit { shared_flag: true }
                         .tap(|message| debug!(?message, "Send"))
                         .encode_buf(output)
@@ -440,12 +433,9 @@ impl Sequence for ClientConnector {
                 };
 
                 if version >= ProtocolVersion::V3_8 {
-                    match SecurityResultV38::decode(input)
-                        .map_err(Error::from)?
-                        .tap(|message| debug!(?message, "Received"))
-                    {
+                    match SecurityResultV38::decode(input)?.tap(|message| debug!(?message, "Received")) {
                         SecurityResultV38::Ok => (
-                            send_client_init()?,
+                            encode_client_init()?,
                             ClientConnectorState::WaitForServerInit { version, security },
                         ),
                         SecurityResultV38::Failed { reason } => {
@@ -458,12 +448,9 @@ impl Sequence for ClientConnector {
                         SecurityResultV38::UltraAuthRepeat => (0, ClientConnectorState::ExchangeSecurity { version }),
                     }
                 } else {
-                    match SecurityResultV33::decode(input)
-                        .map_err(Error::from)?
-                        .tap(|message| debug!(?message, "Received"))
-                    {
+                    match SecurityResultV33::decode(input)?.tap(|message| debug!(?message, "Received")) {
                         SecurityResultV33::Ok => (
-                            send_client_init()?,
+                            encode_client_init()?,
                             ClientConnectorState::WaitForServerInit { version, security },
                         ),
                         SecurityResultV33::Failed => {
@@ -476,7 +463,7 @@ impl Sequence for ClientConnector {
                 }
             }
             ClientConnectorState::WaitForServerInit { version, security } => {
-                let server_init = ServerInit::decode(input).map_err(Error::from)?.into_owned_pdu();
+                let server_init = ServerInit::decode(input)?.into_owned_pdu();
 
                 debug!(message = ?server_init, "Received");
 

@@ -13,10 +13,6 @@ categories.workspace = true
 
 [features]
 default = []
-std = []
-
-[dependencies]
-lazy_static = { version = "1.4.0", features = ["spin_no_std"] }
 
 [dev-dependencies]
 proptest.workspace = true

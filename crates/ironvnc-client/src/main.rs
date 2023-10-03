@@ -1,19 +1,46 @@
 use anyhow::Context as _;
 use ironvnc::connector::client::GenericAuthIdentity;
-use ironvnc_client::{cli, session};
+use ironvnc_client::{cli, session::Backend};
+use ironvnc_softbuffer::Frontend;
 use rand_core::OsRng;
-use tap::prelude::*;
 
 #[macro_use]
 extern crate tracing;
 
-fn main() {
+fn main() -> anyhow::Result<()> {
     let args = cli::Args::parse();
     setup_logger();
 
     debug!("Args: {args:?}");
 
-    run(args).pipe(exit);
+    let frontend = Frontend::init().context("frontend initialization")?;
+    let frontend_handle = frontend.handle();
+
+    let backend = Backend::init(
+        args.host,
+        args.port,
+        GenericAuthIdentity::new(args.username, args.password, Some(Box::<OsRng>::default())),
+        args.encodings,
+    );
+    let backend_handle = backend.handle();
+
+    trace!("Create async runtime");
+
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .context("couldn't build async runtime")?;
+
+    trace!("Start VNC session");
+
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            rt.block_on(backend.start(frontend_handle));
+            trace!("VNC session terminated");
+        });
+
+        frontend.run(backend_handle)
+    })
 }
 
 fn setup_logger() {
@@ -21,8 +48,8 @@ fn setup_logger() {
 
     use tracing_subscriber::{fmt, EnvFilter};
 
-    let filter = EnvFilter::try_from_default_env().unwrap_or(EnvFilter::new(
-        "ironvnc_cli=debug,ironvnc_session_async=debug,ironvnc_session=debug,info,ironard_mvs=debug",
+    let filter = EnvFilter::try_from_env("IRONVNC_LOG").unwrap_or(EnvFilter::new(
+        "info,ironvnc_client=debug,ironvnc_session_async=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",
     ));
 
     fmt().with_env_filter(filter).compact().init();
@@ -30,41 +57,4 @@ fn setup_logger() {
     panic::set_hook(Box::new(move |panic_info| {
         error!(%panic_info);
     }));
-}
-
-fn run(args: cli::Args) -> anyhow::Result<()> {
-    trace!("Start async runtime");
-
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .context("Couldn't build async runtime")?;
-
-    trace!("Start VNC session");
-
-    rt.block_on(session::start(
-        args.host,
-        args.port,
-        GenericAuthIdentity::new(args.username, args.password, Some(Box::<OsRng>::default())),
-        args.encodings.0,
-        args.frames_dir,
-    ))
-    .tap(|res| match res {
-        Ok(()) => {
-            info!("VNC session terminated normally");
-        }
-        Err(e) => {
-            error!("{e:#}");
-        }
-    })
-}
-
-fn exit(res: anyhow::Result<()>) -> ! {
-    match res {
-        Ok(()) => std::process::exit(0),
-        Err(e) => {
-            eprintln!("{e:?}");
-            std::process::exit(1);
-        }
-    }
 }

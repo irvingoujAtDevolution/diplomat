@@ -241,12 +241,10 @@ where
             1 => SetColorMapEntries::decode_cursor(src).map(MandatoryServerMessage::SetColorMapEntries),
             2 => todo!(),
             3 => todo!(),
-            unexpected => {
-                return Err(Error::UnexpectedMessageType {
-                    name: Self::HINT.as_str(),
-                    got: unexpected,
-                });
-            }
+            unexpected => Err(Error::UnexpectedMessageType {
+                name: Self::HINT.as_str(),
+                got: unexpected,
+            }),
         }
     }
 }

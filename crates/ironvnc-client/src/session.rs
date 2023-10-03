@@ -1,373 +1,475 @@
 use std::collections::HashMap;
 use std::io;
-use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{anyhow, Context};
-use image::codecs::png::PngEncoder;
-use image::{ColorType, EncodableLayout, ImageBuffer, ImageEncoder, Rgb};
+use anyhow::Context as _;
+use imgref::ImgVec;
 use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2, EncodingSetArd, EncodingTypeArd};
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc::connector::decoder::{decoder, ImageEncoding};
 use ironvnc::connector::security_handshake::TransportUpgradeType;
 use ironvnc::graphics::raw::RawDecoder;
-use ironvnc::graphics::{Color, Framebuffer, PixelsDecoder, Rectangle};
-use ironvnc::pdu::client::{FramebufferUpdateRequest, SetEncodings};
+use ironvnc::graphics::{self, Color, Framebuffer, PixelsDecoder};
+use ironvnc::pdu::client::{ClientPdu, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings};
 use ironvnc::pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc::pdu::encoding::{
-    EncodingSet, EncodingSetRfc6143, EncodingType, EncodingTypeRfc6143, Rectangle as RawRectangle,
-};
+use ironvnc::pdu::encoding::{self, EncodingSet, EncodingSetRfc6143, EncodingType, EncodingTypeRfc6143};
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
-use ironvnc::pdu::{Error, ErrorContext, PduDecode};
-use ironvnc_async::connector::{receive_server_message, send_client_message, ConnectionResult, ConnectionState};
+use ironvnc::pdu::{Error, ErrorContext, PduDecode, PduDecodeWithContext, PduEncode, PduWithContext};
+use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
-use tokio::fs;
-use tokio::io::{AsyncWriteExt, ReadHalf, WriteHalf};
+use ironvnc_softbuffer::{FrontendHandle, ImageRegion, InputEvent};
+use smallvec::SmallVec;
+use tap::prelude::*;
 use tokio::net::TcpStream;
-use tokio::sync::Mutex;
-use tokio::time::sleep;
+use tokio::sync::mpsc;
 
-pub type ImgBuff = ImageBuffer<Rgb<u8>, Vec<u8>>;
+use crate::cli::Encodings;
 
-#[instrument]
-pub async fn start(
+pub struct BackendHandle {
+    tx: mpsc::UnboundedSender<ironvnc_softbuffer::InputEvent>,
+}
+
+impl ironvnc_softbuffer::InputHandler for BackendHandle {
+    fn on_event(&mut self, event: ironvnc_softbuffer::InputEvent) {
+        let _ = self.tx.send(event);
+    }
+
+    fn is_closed(&self) -> bool {
+        self.tx.is_closed()
+    }
+}
+
+impl From<BackendHandle> for ironvnc_softbuffer::InputCallback {
+    fn from(value: BackendHandle) -> Self {
+        Self::new(value)
+    }
+}
+
+pub struct Backend {
+    input_event_tx: mpsc::UnboundedSender<ironvnc_softbuffer::InputEvent>,
+    input_event_rx: mpsc::UnboundedReceiver<ironvnc_softbuffer::InputEvent>,
     host: String,
     port: u16,
     auth_identity: GenericAuthIdentity,
-    encodings: Vec<ImageEncoding>,
-    frames_dir: PathBuf,
-) -> anyhow::Result<()> {
-    info!("Connecting to server...");
-
-    let mut stream = TcpStream::connect((host, port))
-        .await
-        .context("Couldn't connect to host using TCP")?;
-    let mut connector = ironvnc::connector::client::ClientConnector::from_auth_identity(auth_identity);
-
-    info!("TCP connection established");
-
-    let connection_state = ironvnc_async::connector::connect(&mut stream, &mut connector)
-        .await
-        .context("VNC connection sequence failed")?;
-
-    let (result, transport) = match connection_state {
-        ConnectionState::Connected(result) => (result, Box::new(stream) as ErasedReadWrite),
-        ConnectionState::TransportUpgrade => {
-            let upgrade_type = connector
-                .transport_upgrade_type()
-                .expect("If state is TransportUpgrade, we has to have transport upgrade type set");
-
-            let mut new_transport = match upgrade_type {
-                TransportUpgradeType::TLS => unimplemented!(), // TODO: Add TLS upgrade here when we add an authentication type that requires it
-                TransportUpgradeType::RA2(ref mut context) => {
-                    let context = context
-                        .take()
-                        .ok_or(anyhow!("RA2 context is missed. Can't do transport upgrade"))?;
-
-                    Box::new(Ra2Stream::new(stream, context)) as ErasedReadWrite
-                }
-            };
-
-            debug!(?upgrade_type, "Upgraded transport");
-            connector.mark_transport_as_upgraded();
-
-            // drive connection sequence again
-            let connection_state = ironvnc_async::connector::connect(&mut new_transport, &mut connector)
-                .await
-                .context("VNC connection sequence failed")?;
-
-            match connection_state {
-                ConnectionState::Connected(result) => (result, new_transport),
-                ConnectionState::TransportUpgrade => {
-                    return Err(anyhow!("Transport upgrade is still required after transport upgrade"))
-                }
-            }
-        }
-    };
-
-    info!(%result.version, %result.security, "Connection sequence ended");
-
-    info!("Start final (active) stage");
-    info!("Allowed encodings: {:?}", encodings);
-
-    Runner::new(result, encodings, frames_dir, transport)?.run().await
+    encodings: Encodings,
 }
 
-struct Runner {
-    context: MandatoryServerMessageContext,
-    server_name: String,
-    framebuffer: Arc<Mutex<Framebuffer>>,
+impl Backend {
+    pub fn init(host: String, port: u16, auth_identity: GenericAuthIdentity, encodings: Encodings) -> Self {
+        let (input_event_tx, input_event_rx) = mpsc::unbounded_channel();
 
-    frames_dir: PathBuf,
-    frame_seq: usize,
-
-    decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
-    reader: Framed<ReadHalf<ErasedReadWrite>>,
-    writer: Framed<WriteHalf<ErasedReadWrite>>,
-}
-
-impl Runner {
-    fn new(
-        connection_result: ConnectionResult,
-        encodings: Vec<ImageEncoding>,
-        frames_dir: PathBuf,
-        transport: ErasedReadWrite,
-    ) -> anyhow::Result<Self> {
-        let ConnectionResult {
-            version: _,
-            security: _,
-            server_init,
-        } = connection_result;
-
-        let framebuffer = Arc::new(Mutex::new(Framebuffer::init(
-            server_init.framebuffer_width,
-            server_init.framebuffer_height,
-            Color::DARK,
-        )));
-
-        let server_name = String::from_utf8_lossy(server_init.name.as_bytes()).to_string();
-
-        let mut decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>> = HashMap::with_capacity(encodings.len());
-        for encoding_type in encodings.iter() {
-            let decoder = decoder(
-                *encoding_type,
-                server_init.pixel_format.clone(),
-                usize::from(server_init.framebuffer_width),
-                usize::from(server_init.framebuffer_height),
-            )
-            .context("Failed to create a decoder")?;
-            decoders.insert(*encoding_type, decoder);
-        }
-
-        //= https://www.rfc-editor.org/rfc/rfc6143#section-7.7.1
-        //= type=implication
-        //# All RFB clients must be able
-        //# to handle pixel data in this raw encoding, and RFB servers should
-        //# only produce raw encoding unless the client specifically asks for
-        //# some other encoding type.
-        let _ = decoders
-            .entry(ImageEncoding::Raw)
-            .or_insert(Box::new(RawDecoder::new(server_init.pixel_format.clone())));
-
-        let (reader, writer) = tokio::io::split(transport);
-        Ok(Self {
-            context: MandatoryServerMessageContext {
-                pixel_format: server_init.pixel_format,
-            },
-            server_name,
-            framebuffer,
-
-            frames_dir,
-            frame_seq: 0,
-
-            decoders,
-            reader: Framed::new(reader),
-            writer: Framed::new(writer),
-        })
-    }
-
-    async fn run(&mut self) -> anyhow::Result<()> {
-        // set supported encodings in order to avoid unwanted ones in the framebuffer updates
-        let mut encodings = self
-            .decoders
-            .keys()
-            .cloned()
-            .map(EncodingType::from)
-            .collect::<Vec<EncodingType>>();
-        // if we have MVS encoding type, we have to send that we support DISPLAY_INFO_ID and DISPLAY_INFO_ID2 as well
-        // to get MVS Partial updates
-        if encodings.contains(&EncodingType::MVS) {
-            encodings.extend_from_slice(&[EncodingType::DISPLAY_INFO_ID, EncodingType::DISPLAY_INFO_ID2]);
-        }
-
-        send_client_message(&mut self.writer, SetEncodings { encodings }).await?;
-
-        info!("Sent SetEncodings message.");
-
-        {
-            let framebuffer = self.framebuffer.lock().await;
-
-            send_client_message(
-                &mut self.writer,
-                FramebufferUpdateRequest {
-                    incremental: false,
-                    x_position: 0,
-                    y_position: 0,
-                    width: framebuffer.width(),
-                    height: framebuffer.height(),
-                },
-            )
-            .await?;
-
-            info!("Sent first FramebufferUpdateRequest message");
-        }
-
-        loop {
-            let server_message = receive_server_message(&mut self.reader, &self.context).await?;
-            self.process_server_message(server_message).await?;
-
-            let framebuffer = self.framebuffer.lock().await;
-
-            send_client_message(
-                &mut self.writer,
-                FramebufferUpdateRequest {
-                    incremental: true,
-                    x_position: 0,
-                    y_position: 0,
-                    width: framebuffer.width(),
-                    height: framebuffer.height(),
-                },
-            )
-            .await?;
-
-            info!("Sent FramebufferUpdateRequest message");
-
-            self.frame_seq += 1;
-
-            sleep(Duration::from_millis(100)).await;
+        Self {
+            input_event_tx,
+            input_event_rx,
+            host,
+            port,
+            auth_identity,
+            encodings,
         }
     }
 
-    async fn process_server_message(
-        &mut self,
-        server_message: MandatoryServerMessage<'static, EncodingSetIron>,
-    ) -> anyhow::Result<()> {
-        match server_message {
-            MandatoryServerMessage::FramebufferUpdate(framebuffer_update) => {
-                info!("Got FramebufferUpdate server message");
+    pub fn handle(&self) -> BackendHandle {
+        BackendHandle {
+            tx: self.input_event_tx.clone(),
+        }
+    }
 
-                for rectangle in framebuffer_update.rectangles {
-                    let RawRectangle {
-                        x_position,
-                        y_position,
-                        width,
-                        height,
-                        encoding,
-                    } = rectangle;
-                    let encoding_type = EncodingSetIron::raw_encoding_type(encoding.encoding_type);
-                    match encoding_type {
-                        EncodingType::RAW | EncodingType::ZLIB | EncodingType::MVS => {
-                            let image_encoding = ImageEncoding::try_from(encoding_type)
-                                .context("Failed to convert ImageEncoding from EncodingType")?;
+    pub async fn start(self, frontend_handle: FrontendHandle) {
+        let Self {
+            input_event_tx: _,
+            input_event_rx,
+            host,
+            port,
+            auth_identity,
+            encodings,
+        } = self;
 
-                            let mut rectangle = Rectangle::init(x_position, y_position, width, height, Color::DARK);
+        info!(%host, %port, allowed_encodings = %encodings, "Connecting to server...");
 
-                            let decoder = self.decoders.get_mut(&image_encoding).ok_or_else(|| {
-                                anyhow::Error::new(io::Error::new(
-                                    io::ErrorKind::InvalidInput,
-                                    format!("Got unexpected encoding type: {:?}", encoding.encoding_type),
-                                ))
-                            })?;
+        let connect_result = connect(host, port, auth_identity).await.context("connect");
 
-                            let mut framebuffer = self.framebuffer.lock().await;
-                            debug!("Processing {width}x{height} rectangle(x pos: {x_position}, y pos: {y_position})");
-                            decoder.decode(encoding.encoding_data.as_bytes(), &framebuffer, &mut rectangle)?;
-
-                            framebuffer.apply(&rectangle)?;
-                        }
-                        EncodingType::DISPLAY_INFO_ID => {
-                            let mut data = ReadCursor::new(encoding.encoding_data.as_bytes());
-                            let display_info = ArdDisplayInfo::decode_cursor(&mut data)?;
-                            info!(?display_info);
-                        }
-                        EncodingType::DISPLAY_INFO_ID2 => {
-                            let mut data = ReadCursor::new(encoding.encoding_data.as_bytes());
-                            let display_info2 = ArdDisplayInfo2::decode_cursor(&mut data)?;
-                            info!(?display_info2);
-
-                            // we have to send ArdAutoFrameUpdate after receiving DISPLAY_INFO_ID2 to get MVS Partial tile updates
-                            let auto_frame_buffer_update = ArdAutoFrameUpdate {
-                                enabled: true,
-                                interval: 0,
-                                x_pos: 0,
-                                y_pos: 0,
-                                width,
-                                height,
-                            };
-
-                            send_client_message(&mut self.writer, auto_frame_buffer_update)
-                                .await
-                                .context("Failed to send ArdAutoFrameUpdate")?;
-                        }
-                        other => warn!("Can't parse unknown encoding type: {other:?}"),
-                    }
-                }
-
-                tokio::spawn(save_framebuffer_as_image(
-                    self.framebuffer.clone(),
-                    self.frames_dir.clone(),
-                    self.server_name.to_string(),
-                    self.frame_seq,
-                ));
+        let (connection_result, transport) = match connect_result {
+            Ok(value) => value,
+            Err(error) => {
+                let _ = frontend_handle.emit_connection_failure(error);
+                return;
             }
-            message => info!("Got {:?}.", message),
         };
 
-        Ok(())
+        info!(
+            server_name = %String::from_utf8_lossy(connection_result.server_init.name.as_bytes()),
+            security_type=%connection_result.security,
+            "Connected"
+        );
+
+        if let Err(error) = frontend_handle.emit_connected(
+            connection_result.server_init.framebuffer_width,
+            connection_result.server_init.framebuffer_height,
+        ) {
+            debug!(%error, "Failed to send the `Connected` event");
+            return;
+        }
+
+        info!("Start active session");
+
+        let framed = Framed::new(transport);
+
+        let session_result = active_session(framed, &frontend_handle, input_event_rx, connection_result, encodings)
+            .await
+            .context("active stage");
+
+        let _ = frontend_handle.emit_terminated(session_result);
     }
 }
 
-async fn save_framebuffer_as_image(
-    framebuffer: Arc<Mutex<Framebuffer>>,
-    mut frames_dir: PathBuf,
-    server_name: String,
-    frame_seq: usize,
-) {
-    let framebuffer = framebuffer.lock().await;
+async fn connect(
+    host: String,
+    port: u16,
+    auth_identity: GenericAuthIdentity,
+) -> anyhow::Result<(ConnectionResult, ErasedReadWrite)> {
+    let mut transport = TcpStream::connect((host, port))
+        .await
+        .context("couldn't connect to host using TCP")?
+        .pipe(Box::new) as ErasedReadWrite;
 
-    let width = u32::from(framebuffer.width());
-    let height = u32::from(framebuffer.height());
+    let mut connector = ironvnc::connector::client::ClientConnector::from_auth_identity(auth_identity);
 
-    let pixels = framebuffer
-        .buffer()
-        .iter()
-        .flat_map(|color| {
-            [
-                color.red.try_into().unwrap(),
-                color.green.try_into().unwrap(),
-                color.blue.try_into().unwrap(),
-            ]
-        })
-        .collect();
+    trace!("TCP connection established");
 
-    let image = ImgBuff::from_vec(width, height, pixels).unwrap();
+    let result = loop {
+        let connection_state = ironvnc_async::connector::connect(&mut transport, &mut connector)
+            .await
+            .context("VNC connection sequence failed")?;
 
-    let mut file_buf = Vec::new();
-    if let Err(err) =
-        // ColorType::Rgb8 is equivalent to BitDepth::Eight:
-        // https://github.com/image-rs/image/blob/master/src/codecs/png.rs#L583
-        //
-        // BitDepth::Eight means 8 bits per sample:
-        // https://github.com/image-rs/image-png/blob/master/src/common.rs#LL90C1-L90C1
-        //
-        // So the Rgb8 means 24 bits or 3 bytes per pixel and the framebuffer pixel will fit into it.
-        PngEncoder::new(&mut file_buf).write_image(
-            // TODO: Add an option to specify encoding quality
-            image.as_bytes(),
-            image.width(),
-            image.height(),
-            ColorType::Rgb8,
+        match connection_state {
+            ConnectionState::Connected(result) => break result,
+            ConnectionState::TransportUpgrade => {
+                let upgrade_type = connector
+                    .transport_upgrade_type()
+                    .expect("If state is TransportUpgrade, we has to have transport upgrade type set");
+
+                let new_transport = match upgrade_type {
+                    TransportUpgradeType::TLS => unimplemented!(), // TODO: Add TLS upgrade here when we add an authentication type that requires it
+                    TransportUpgradeType::RA2(ref mut context) => {
+                        let context = context
+                            .take()
+                            .context("RA2 context is missed. Can't do transport upgrade")?;
+
+                        Box::new(Ra2Stream::new(transport, context)) as ErasedReadWrite
+                    }
+                };
+
+                debug!(?upgrade_type, "Upgraded transport");
+                connector.mark_transport_as_upgraded();
+
+                transport = new_transport;
+            }
+        };
+    };
+
+    Ok((result, transport))
+}
+
+#[instrument("session", skip_all)]
+async fn active_session(
+    mut framed: Framed<ErasedReadWrite>,
+    frontend_handle: &FrontendHandle,
+    mut input_event_rx: mpsc::UnboundedReceiver<ironvnc_softbuffer::InputEvent>,
+    result: ConnectionResult,
+    encodings: Encodings,
+) -> anyhow::Result<()> {
+    let ConnectionResult { server_init, .. } = result;
+
+    let mut framebuffer = Framebuffer::init(
+        server_init.framebuffer_width,
+        server_init.framebuffer_height,
+        Color::DARK,
+    );
+
+    let mut decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>> = HashMap::with_capacity(encodings.0.len());
+
+    for encoding_type in encodings.0 {
+        let decoder = decoder(
+            encoding_type,
+            server_init.pixel_format.clone(),
+            usize::from(server_init.framebuffer_width),
+            usize::from(server_init.framebuffer_height),
         )
-    {
-        error!(?err, "Can not encode framebuffer as PNG image");
-        return;
-    };
+        .context("failed to create a decoder")?;
 
-    frames_dir.push(format!("{}_{}.png", server_name, frame_seq));
-
-    let mut file = match fs::File::create(&frames_dir).await {
-        Ok(file) => file,
-        Err(err) => {
-            error!(?err, ?frames_dir, "Can not create image file");
-            return;
-        }
-    };
-
-    if let Err(err) = file.write_all(&file_buf).await {
-        error!(?err, "Can not write image data into a file");
+        decoders.insert(encoding_type, decoder);
     }
+
+    //= https://www.rfc-editor.org/rfc/rfc6143#section-7.7.1
+    //= type=implication
+    //# All RFB clients must be able
+    //# to handle pixel data in this raw encoding, and RFB servers should
+    //# only produce raw encoding unless the client specifically asks for
+    //# some other encoding type.
+    decoders
+        .entry(ImageEncoding::Raw)
+        .or_insert(Box::new(RawDecoder::new(server_init.pixel_format.clone())));
+
+    let message_context = MandatoryServerMessageContext {
+        pixel_format: server_init.pixel_format,
+    };
+
+    advertise_supported_encodings(&mut framed, decoders.keys().cloned())
+        .await
+        .context("supported encodings advertising")?;
+
+    // Send the initial framebuffer update request
+    send_framebuffer_update_request(&mut framed, &framebuffer).await?;
+
+    let mut update_request_interval = tokio::time::interval(Duration::from_millis(100));
+    update_request_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+    // TODO(@CBenoit): better pointer handling logic
+    // See: https://github.com/Devolutions/IronRDP/blob/6b660fa298a3d7bc92ea3dc80468a7d4cbc45bc2/crates/ironrdp-input/src/lib.rs
+    let mut pointer_button_mask = 0;
+    let mut pointer_pos_x = 0;
+    let mut pointer_pos_y = 0;
+
+    'main_loop: loop {
+        tokio::select! {
+            _ = update_request_interval.tick() => {
+                send_framebuffer_update_request(&mut framed, &framebuffer).await?;
+            }
+            frame = framed.read_frame(|src| <MandatoryServerMessage<'_, EncodingSetIron> as PduWithContext>::find_frame_length(&message_context, src)) => {
+                let frame = frame.context("read frame")?;
+                let frame = frame.context("end of stream")?;
+                trace!(length = frame.len(), "Frame received");
+
+                let message = MandatoryServerMessage::<EncodingSetIron>::decode_with_context(&message_context, &frame).context("decode frame")?;
+                trace!(?message, "Received");
+
+                let control_flow = handle_server_message(
+                    &mut framed,
+                    &mut framebuffer,
+                    &mut decoders,
+                    message,
+                    frontend_handle,
+                )
+                .await?;
+
+                match control_flow {
+                    ControlFlow::Continue => {}
+                    ControlFlow::Stop => break 'main_loop,
+                }
+            }
+            input_event = input_event_rx.recv() => {
+                let input_event = input_event.context("GUI is stopped")?;
+
+                match input_event {
+                    InputEvent::WindowResize { width, height } => {
+                        // TODO(@CBenoit): support for dynamic resizing
+                        trace!(width, height, "Resize event");
+                    }
+                    InputEvent::WindowClosed => {
+                        break 'main_loop;
+                    }
+                    InputEvent::KeyEvent { is_down, key } => {
+                        trace!(is_down, %key, "Key event");
+                        let message = KeyEvent { down_flag: is_down, key: key.as_u32() };
+                        send_message(&mut framed, &message).await?;
+                    }
+                    InputEvent::PointerMoved { x_pos, y_pos } => {
+                        trace!(x_pos, y_pos, "Pointer moved");
+                        pointer_pos_x = x_pos as u16;
+                        pointer_pos_y = y_pos as u16;
+                        let message = PointerEvent { button_mask: pointer_button_mask, x_pos: pointer_pos_x, y_pos: pointer_pos_y };
+                        send_message(&mut framed, &message).await?;
+                    }
+                    InputEvent::MouseButton { is_down } => {
+                        trace!(is_down, "Mouse button");
+                        pointer_button_mask = if is_down { 1 } else { 0 };
+                        let message = PointerEvent { button_mask: pointer_button_mask, x_pos: pointer_pos_x, y_pos: pointer_pos_y };
+                        send_message(&mut framed, &message).await?;
+                    }
+                    InputEvent::ClientCutText(()) => {
+                        // TODO(@CBenoit): support for ClientCutText
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+async fn advertise_supported_encodings<S>(
+    framed: &mut Framed<S>,
+    encodings: impl Iterator<Item = ImageEncoding>,
+) -> anyhow::Result<()>
+where
+    S: Unpin + tokio::io::AsyncWrite,
+{
+    // Set supported encodings in order to avoid unwanted ones in the framebuffer updates
+    let mut encodings = encodings.map(EncodingType::from).collect::<Vec<EncodingType>>();
+
+    // If we have MVS encoding type, we have to send that we support DISPLAY_INFO_ID and DISPLAY_INFO_ID2 as well
+    // to get MVS Partial updates
+    if encodings.contains(&EncodingType::MVS) {
+        encodings.extend_from_slice(&[EncodingType::DISPLAY_INFO_ID, EncodingType::DISPLAY_INFO_ID2]);
+    }
+
+    let message = SetEncodings { encodings };
+    send_message(framed, &message).await?;
+
+    Ok(())
+}
+
+async fn send_framebuffer_update_request<S>(framed: &mut Framed<S>, framebuffer: &Framebuffer) -> anyhow::Result<()>
+where
+    S: Unpin + tokio::io::AsyncWrite,
+{
+    let message = FramebufferUpdateRequest {
+        incremental: false,
+        x_position: 0,
+        y_position: 0,
+        width: framebuffer.width(),
+        height: framebuffer.height(),
+    };
+
+    send_message(framed, &message).await?;
+
+    Ok(())
+}
+
+#[must_use]
+enum ControlFlow {
+    Continue,
+    Stop,
+}
+
+async fn handle_server_message(
+    framed: &mut Framed<ErasedReadWrite>,
+    framebuffer: &mut Framebuffer,
+    decoders: &mut HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
+    message: MandatoryServerMessage<'_, EncodingSetIron>,
+    frontend_handle: &FrontendHandle,
+) -> anyhow::Result<ControlFlow> {
+    use rgb::alt::ARGB8;
+
+    match message {
+        MandatoryServerMessage::FramebufferUpdate(framebuffer_update) => {
+            let mut image_regions = SmallVec::with_capacity(framebuffer_update.rectangles.len());
+
+            for rectangle in framebuffer_update.rectangles {
+                let encoding::Rectangle {
+                    x_position,
+                    y_position,
+                    width,
+                    height,
+                    encoding,
+                } = rectangle;
+
+                let encoding_type = EncodingSetIron::raw_encoding_type(encoding.encoding_type);
+
+                match encoding_type {
+                    EncodingType::RAW | EncodingType::ZLIB | EncodingType::MVS => {
+                        let image_encoding = ImageEncoding::try_from(encoding_type)
+                            .context("Failed to convert ImageEncoding from EncodingType")?;
+
+                        let mut rectangle =
+                            graphics::Rectangle::init(x_position, y_position, width, height, Color::DARK);
+
+                        let decoder = decoders.get_mut(&image_encoding).ok_or_else(|| {
+                            anyhow::Error::new(io::Error::new(
+                                io::ErrorKind::InvalidInput,
+                                format!("Got unexpected encoding type: {:?}", encoding.encoding_type),
+                            ))
+                        })?;
+
+                        trace!("Processing {width}x{height} rectangle at ({x_position}, {y_position})");
+                        decoder.decode(&encoding.encoding_data, framebuffer, &mut rectangle)?;
+                        framebuffer.apply(&rectangle)?;
+
+                        // TODO(@CBenoit): change ironvnc-graphics API to use `imgref` and `rgb` crates directly
+
+                        let img: Vec<ARGB8> = framebuffer
+                            .buffer()
+                            .chunks_exact(usize::from(rectangle.width()))
+                            .skip(usize::from(rectangle.y_position()))
+                            .take(usize::from(rectangle.height()))
+                            .flat_map(|row| {
+                                row.iter().map(|color| ARGB8 {
+                                    a: 0,
+                                    r: color.red.try_into().unwrap(),
+                                    g: color.green.try_into().unwrap(),
+                                    b: color.blue.try_into().unwrap(),
+                                })
+                            })
+                            .collect();
+
+                        let img = ImgVec::new(img, usize::from(rectangle.width()), usize::from(rectangle.height()));
+
+                        image_regions.push(ImageRegion {
+                            img,
+                            top: rectangle.y_position(),
+                            left: rectangle.x_position(),
+                        });
+                    }
+                    EncodingType::DISPLAY_INFO_ID => {
+                        let mut data = ReadCursor::new(encoding.encoding_data.as_bytes());
+                        let display_info = ArdDisplayInfo::decode_cursor(&mut data)?;
+                        info!(?display_info);
+                    }
+                    EncodingType::DISPLAY_INFO_ID2 => {
+                        let mut data = ReadCursor::new(encoding.encoding_data.as_bytes());
+                        let display_info2 = ArdDisplayInfo2::decode_cursor(&mut data)?;
+                        info!(?display_info2);
+
+                        // we have to send ArdAutoFrameUpdate after receiving DISPLAY_INFO_ID2 to get MVS Partial tile updates
+                        let ard_auto_frame_update = ArdAutoFrameUpdate {
+                            enabled: true,
+                            interval: 0,
+                            x_pos: 0,
+                            y_pos: 0,
+                            width,
+                            height,
+                        };
+
+                        send_message(framed, &ard_auto_frame_update)
+                            .await
+                            .context("failed to send ArdAutoFrameUpdate")?;
+                    }
+                    other => warn!("Can't parse unknown encoding type: {other:?}"),
+                }
+            }
+
+            let result = frontend_handle.emit_framebuffer_update(image_regions);
+
+            if let Err(error) = result {
+                debug!(%error, "Couldn’t emit framebuffer update");
+                return Ok(ControlFlow::Stop);
+            }
+
+            // Ask for the next framebuffer update
+            send_framebuffer_update_request(framed, framebuffer).await?;
+        }
+        _ => warn!(?message, "Not yet supported"),
+    };
+
+    Ok(ControlFlow::Continue)
+}
+
+async fn send_message<T, S>(framed: &mut Framed<S>, message: &T) -> io::Result<()>
+where
+    S: Unpin + tokio::io::AsyncWrite,
+    T: PduEncode + ClientPdu + core::fmt::Debug,
+{
+    let message_len = message.frame_length();
+    let mut buf = vec![0; message_len];
+
+    let written = message.encode(&mut buf)?;
+
+    framed.write_all(&buf[0..written]).await?;
+
+    trace!(?message, "Sent");
+
+    Ok(())
 }
 
 // TODO: create a macro for easier `EncodingSet`s combining
@@ -403,7 +505,7 @@ impl From<EncodingTypeIron> for EncodingType {
 }
 
 #[derive(Debug)]
-struct EncodingSetIron {}
+struct EncodingSetIron;
 
 impl EncodingSet for EncodingSetIron {
     type Type = EncodingTypeIron;

@@ -12,15 +12,31 @@ keywords.workspace = true
 categories.workspace = true
 
 [features]
-std = ["ironvnc-pdu?/std", "ironvnc-connector?/std", "ironvnc-graphics?/std", "ironvnc-input?/std"]
+default = []
 
 connector = ["dep:ironvnc-connector"]
 graphics = ["dep:ironvnc-graphics"]
 input = ["dep:ironvnc-input"]
 pdu = ["dep:ironvnc-pdu"]
+session = ["dep:ironvnc-session"]
+
+std = [
+  "ironvnc-connector?/std",
+  "ironvnc-graphics?/std",
+  "ironvnc-pdu?/std",
+  "ironvnc-session?/std",
+]
+arbitrary = [
+  "std",
+  "ironvnc-connector?/arbitrary",
+  "ironvnc-graphics?/arbitrary",
+  "ironvnc-pdu?/arbitrary",
+  "ironvnc-session?/arbitrary",
+]
 
 [dependencies]
 ironvnc-connector = { workspace = true, optional = true }
 ironvnc-graphics = { workspace = true, optional = true }
 ironvnc-input = { workspace = true, optional = true }
 ironvnc-pdu = { workspace = true, optional = true }
+ironvnc-session = { workspace = true, optional = true }

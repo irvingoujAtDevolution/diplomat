@@ -2,7 +2,7 @@
 name = "ironvnc-client"
 version = "0.1.0"
 readme = "README.md"
-description = "Basic CLI application for testing purposes"
+description = "Portable VNC client without GPU acceleration"
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true
@@ -13,18 +13,23 @@ categories.workspace = true
 build = "build.rs"
 
 [dependencies]
-ironvnc = { workspace = true, features = ["pdu", "graphics", "connector"] }
 ironard-pdu.workspace = true
 ironvnc-async.workspace = true
-tokio = { version = "1.32", default-features = false, features = ["rt", "net", "time", "fs"] }
-clap = { version = "4.1.6", features = ["derive"] }
-tracing.workspace = true
-tracing-subscriber = { version = "0.3.16", features = ["fmt", "env-filter", "local-time"] }
+ironvnc-graphics.workspace = true
+ironvnc-softbuffer.workspace = true
+ironvnc = { workspace = true, features = ["pdu", "graphics", "connector"] }
+
 anyhow = "1.0.68"
-tap = "1.0.1"
-shadow-rs = "0.20.1"
-image = { version = "0.24.6", default-features = false, features = ["png"] }
+clap = { version = "4.1.6", features = ["derive"] }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
+shadow-rs = "0.23.0"
+tap = "1.0.1"
+tokio = { version = "1.32", default-features = false, features = ["rt", "net", "time", "fs", "macros"] }
+tracing-subscriber = { version = "0.3.16", features = ["fmt", "env-filter", "local-time"] }
+tracing.workspace = true
+smallvec = "1.11"
+imgref = "1.9"
+rgb = { version = "0.8", features = ["argb"] }
 
 [build-dependencies]
-shadow-rs = "0.21.0"
+shadow-rs = "0.23.0"

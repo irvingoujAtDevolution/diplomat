@@ -1,7 +1,7 @@
 use std::io;
 
-use bytes::BytesMut;
-use ironvnc_pdu::{Pdu, PduDecodeOwned, PduEncode};
+use bytes::{Bytes, BytesMut};
+use ironvnc_pdu::PduEncode;
 
 pub struct Framed<S> {
     stream: S,
@@ -44,11 +44,11 @@ impl<S> Framed<S> {
 }
 
 /// Function to call when there are no more bytes available to be read from the underlying I/O.
-fn decode_frame_eof<T>(buf: &mut BytesMut) -> io::Result<Option<T>>
+fn decode_frame_eof<F>(buf: &mut BytesMut, find_frame_length_fn: F) -> io::Result<Option<Bytes>>
 where
-    T: PduDecodeOwned + Pdu,
+    F: FnOnce(&[u8]) -> Result<usize, ironvnc_pdu::Error>,
 {
-    match ironvnc_pdu::decode_frame(buf)? {
+    match ironvnc_pdu::decode_frame(buf, find_frame_length_fn)? {
         Some(frame) => Ok(Some(frame)),
         None => {
             if buf.is_empty() {
@@ -71,31 +71,27 @@ mod __tokio_impl {
     where
         S: Unpin + AsyncRead,
     {
-        pub async fn read_frame<T>(&mut self) -> io::Result<Option<T>>
+        pub async fn read_frame<F>(&mut self, find_frame_length_fn: F) -> io::Result<Option<Bytes>>
         where
-            T: PduDecodeOwned + Pdu,
+            F: Fn(&[u8]) -> Result<usize, ironvnc_pdu::Error>,
         {
-            use tokio::io::AsyncReadExt as _;
-
             loop {
                 // Try decoding and see if a frame has been received already
-                if let Some(frame) = ironvnc_pdu::decode_frame(&mut self.buf)? {
+                if let Some(frame) = ironvnc_pdu::decode_frame(&mut self.buf, &find_frame_length_fn)? {
                     return Ok(Some(frame));
                 }
 
-                let len = self.stream.read_buf(&mut self.buf).await?;
+                let len = self.read().await?;
 
                 // Handle EOF
                 if len == 0 {
-                    let frame = decode_frame_eof(&mut self.buf)?;
+                    let frame = decode_frame_eof(&mut self.buf, find_frame_length_fn)?;
                     return Ok(frame);
                 }
             }
         }
 
         pub async fn read_exact(&mut self, length: usize) -> io::Result<Bytes> {
-            use tokio::io::AsyncReadExt as _;
-
             loop {
                 if self.buf.len() >= length {
                     return Ok(self.buf.split_to(length).freeze());
@@ -103,7 +99,7 @@ mod __tokio_impl {
                     self.buf.reserve(length - self.buf.len());
                 }
 
-                let len = self.stream.read_buf(&mut self.buf).await?;
+                let len = self.read().await?;
 
                 // Handle EOF
                 if len == 0 {
@@ -166,18 +162,13 @@ mod __futures_impl {
         where
             T: PduDecodeOwned + Pdu,
         {
-            use futures_util::io::AsyncReadExt as _;
-
             loop {
                 // Try decoding and see if a frame has been received already
                 if let Some(frame) = ironvnc_pdu::decode_frame(&mut self.buf)? {
                     return Ok(Some(frame));
                 }
 
-                // NOTE(perf): tokio implementation is more efficient
-                let mut read_bytes = [0u8; 1024];
-                let len = self.stream.read(&mut read_bytes[..]).await?;
-                self.buf.extend_from_slice(&read_bytes[..len]);
+                let len = self.read().await?;
 
                 // Handle EOF
                 if len == 0 {
@@ -188,8 +179,6 @@ mod __futures_impl {
         }
 
         pub async fn read_exact(&mut self, length: usize) -> io::Result<Bytes> {
-            use futures_util::io::AsyncReadExt as _;
-
             loop {
                 if self.buf.len() >= length {
                     return Ok(self.buf.split_to(length).freeze());
@@ -197,10 +186,7 @@ mod __futures_impl {
                     self.buf.reserve(length - self.buf.len());
                 }
 
-                // NOTE(perf): tokio implementation is more efficient
-                let mut read_bytes = [0u8; 1024];
-                let len = self.stream.read(&mut read_bytes[..]).await?;
-                self.buf.extend_from_slice(&read_bytes[..len]);
+                let len = self.read().await?;
 
                 // Handle EOF
                 if len == 0 {

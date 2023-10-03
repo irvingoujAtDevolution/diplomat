@@ -1,0 +1,22 @@
+[package]
+name = "ironvnc-softbuffer"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+ironvnc-input.workspace = true
+tracing.workspace = true
+softbuffer = "0.3"
+winit = "0.28"
+anyhow = "1"
+imgref = "1.9"
+rgb = { version = "0.8", features = ["argb"] }
+smallvec = "1.11"
+tap = "1"
+proc-exit = "2"

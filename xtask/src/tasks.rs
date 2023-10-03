@@ -7,7 +7,8 @@ use crate::section::Section;
 
 const CARGO: &str = env!("CARGO");
 const DUVET_VERSION: &str = "0.2.0";
-const CARGO_LLVM_COV_VERSION: &str = "0.5.19";
+const WABT_VERSION: &str = "1.0.33";
+const CARGO_LLVM_COV_VERSION: &str = "0.5.33";
 const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
 const FUZZ_TARGETS: &[&str] = &[
     "message_decoding",
@@ -74,6 +75,8 @@ pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
 
     cmd!(sh, "rustup target add wasm32-unknown-unknown").run()?;
 
+    install_wasm2wat(sh)?;
+
     for package in WASM_PACKAGES {
         println!("Check {package}");
 
@@ -86,8 +89,11 @@ pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
         // When building a library, `-` in the artifact name are replaced by `_`
         let artifact_name = format!("{}.wasm", package.replace('-', "_"));
 
-        let output = cmd!(sh, "wasm2wat ./target/wasm32-unknown-unknown/debug/{artifact_name}").output()?;
-        let stdout = std::str::from_utf8(&output.stdout).context("wasm2wat output is not valid UTF-8")?;
+        let stdout = cmd!(
+            sh,
+            "./target/bin/wasm2wat ./target/wasm32-unknown-unknown/debug/{artifact_name}"
+        )
+        .read()?;
 
         if stdout.contains("import \"env\"") {
             anyhow::bail!("Found undefined symbols in generated wasm file");
@@ -250,9 +256,9 @@ impl CoverageReport {
     fn generate(sh: &Shell) -> anyhow::Result<Self> {
         let output = cmd!(
             sh,
-            "./target/bin/cargo-llvm-cov llvm-cov
-            --ignore-filename-regex {COV_IGNORE_REGEX}
-            --json"
+            "rustup run nightly cargo llvm-cov
+                --ignore-filename-regex {COV_IGNORE_REGEX}
+                --json"
         )
         .read()?;
 
@@ -329,9 +335,9 @@ pub fn cov_report(sh: &Shell, html_report: bool) -> anyhow::Result<()> {
     if html_report {
         cmd!(
             sh,
-            "./target/bin/cargo-llvm-cov llvm-cov
-            --ignore-filename-regex {COV_IGNORE_REGEX}
-            --html"
+            "rustup run nightly cargo llvm-cov
+                --ignore-filename-regex {COV_IGNORE_REGEX}
+                --html"
         )
         .run()?;
     } else {
@@ -511,5 +517,44 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
 pub fn clean_workspace(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("CLEAN");
     cmd!(sh, "{CARGO} clean").run()?;
+    Ok(())
+}
+
+fn install_wasm2wat(sh: &Shell) -> anyhow::Result<()> {
+    println!("Installing wasm2wat in local root...");
+
+    let _guard = sh.push_dir("./target");
+
+    let platform_suffix = if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "macos-12"
+    } else {
+        "ubuntu"
+    };
+
+    let url = format!(
+        "https://github.com/WebAssembly/wabt/releases/download/{WABT_VERSION}/wabt-{WABT_VERSION}-{platform_suffix}.tar.gz"
+    );
+
+    cmd!(sh, "curl --location --remote-header-name {url} --output wabt.tar.gz").run()?;
+
+    sh.create_dir("wabt")?;
+    cmd!(sh, "tar xf wabt.tar.gz -C ./wabt --strip-components 1").run()?;
+
+    println!("Copy wasm2wat to local bin");
+    sh.create_dir("./bin")?;
+
+    if cfg!(target_os = "windows") {
+        sh.copy_file("./wabt/bin/wasm2wat.exe", "./bin/wasm2wat.exe")?;
+    } else {
+        sh.copy_file("./wabt/bin/wasm2wat", "./bin/wasm2wat")?;
+    }
+
+    println!("Clean artifacts");
+
+    sh.remove_path("./wabt.tar.gz")?;
+    sh.remove_path("./wabt")?;
+
     Ok(())
 }

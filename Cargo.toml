@@ -1,4 +1,5 @@
 [workspace]
+resolver = "2"
 members = [
   "crates/*",
   "xtask",
@@ -13,6 +14,8 @@ default-members = [
   "crates/ironvnc-graphics",
   "crates/ironvnc-input",
   "crates/ironvnc-pdu",
+  "crates/ironvnc-session",
+  "crates/ironvnc-softbuffer",
   "crates/ironvnc-web",
 ]
 
@@ -37,6 +40,8 @@ ironvnc-graphics = { version = "0.1", path = "crates/ironvnc-graphics" }
 ironvnc-input = { version = "0.1", path = "crates/ironvnc-input" }
 ironvnc-pdu-generators = { path = "crates/ironvnc-pdu-generators" }
 ironvnc-pdu = { version = "0.1", path = "crates/ironvnc-pdu" }
+ironvnc-session = { version = "0.1", path = "crates/ironvnc-session" }
+ironvnc-softbuffer = { version = "0.1", path = "crates/ironvnc-softbuffer" }
 ironvnc = { version = "0.1", path = "crates/ironvnc" }
 
 tracing = "0.1"

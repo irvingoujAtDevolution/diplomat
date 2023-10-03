@@ -1,0 +1,22 @@
+[package]
+name = "ironvnc-session"
+version = "0.1.0"
+readme = "README.md"
+description = "State machines to drive a VNC session"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+std = ["ironvnc-pdu/std"]
+arbitrary = ["std", "dep:arbitrary", "ironvnc-pdu/arbitrary"]
+
+[dependencies]
+ironvnc-pdu.workspace = true
+tracing.workspace = true
+arbitrary = { version = "1", features = ["derive"], optional = true }
