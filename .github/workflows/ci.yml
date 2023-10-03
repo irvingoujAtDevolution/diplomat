@@ -128,13 +128,7 @@ jobs:
 
       - name: Prepare runner
         shell: pwsh
-        run: |
-          if (-Not (Test-Path -Path ~/.cargo/bin/cargo-fuzz -PathType Leaf)) {
-            # Install in debug because it's faster to compile and we don't need execution speed anyway
-            cargo install --debug --locked cargo-fuzz
-          }
-
-          rustup install nightly --profile=minimal
+        run: cargo xtask fuzz install
 
       - name: Download fuzzing corpus
         run: cargo xtask fuzz corpus-fetch

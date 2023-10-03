@@ -75,7 +75,9 @@ pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
 
     cmd!(sh, "rustup target add wasm32-unknown-unknown").run()?;
 
-    install_wasm2wat(sh)?;
+    if !is_installed(sh, "wasm2wat") {
+        install_wasm2wat(sh)?;
+    }
 
     for package in WASM_PACKAGES {
         println!("Check {package}");
@@ -105,13 +107,31 @@ pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
     Ok(())
 }
 
+pub fn fuzz_install(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("FUZZ-INSTALL");
+
+    if !is_installed(sh, "cargo-fuzz") {
+        // Install in debug because it's faster to compile and we don't need execution speed anyway.
+        // cargo-fuzz version is pinned so we don’t get different versions without intervention.
+        cmd!(sh, "{CARGO} install --debug --locked cargo-fuzz").run()?;
+    }
+
+    cmd!(sh, "rustup toolchain install nightly-2023-09-09 --profile=minimal").run()?;
+
+    Ok(())
+}
+
 pub fn fuzz_run(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FUZZ-RUN");
 
     let _guard = sh.push_dir("./fuzz");
 
     for target in FUZZ_TARGETS {
-        cmd!(sh, "rustup run nightly cargo fuzz run {target} -- -max_total_time=5s").run()?;
+        cmd!(
+            sh,
+            "rustup run nightly-2023-09-09 cargo fuzz run {target} -- -max_total_time=5s"
+        )
+        .run()?;
     }
 
     println!("All good!");
@@ -125,7 +145,7 @@ pub fn fuzz_corpus_minify(sh: &Shell) -> anyhow::Result<()> {
     let _guard = sh.push_dir("./fuzz");
 
     for target in FUZZ_TARGETS {
-        cmd!(sh, "rustup run nightly cargo fuzz cmin {target}").run()?;
+        cmd!(sh, "rustup run nightly-2023-09-09 cargo fuzz cmin {target}").run()?;
     }
 
     Ok(())
@@ -219,13 +239,17 @@ pub fn deploy_github_pages(sh: &Shell) -> anyhow::Result<()> {
 }
 
 pub fn cov_install(sh: &Shell) -> anyhow::Result<()> {
-    let _s = Section::new("COV-GRCOV");
+    let _s = Section::new("COV-INSTALL");
 
-    cmd!(
-        sh,
-        "{CARGO} install cargo-llvm-cov@{CARGO_LLVM_COV_VERSION} --locked --root ./target/"
-    )
-    .run()?;
+    if !is_installed(sh, "cargo-llvm-cov") {
+        cmd!(
+            sh,
+            "{CARGO} install cargo-llvm-cov@{CARGO_LLVM_COV_VERSION} --locked --root ./target/"
+        )
+        .run()?;
+    }
+
+    cmd!(sh, "rustup toolchain install nightly-2023-09-09 --profile=minimal").run()?;
 
     Ok(())
 }
@@ -256,7 +280,7 @@ impl CoverageReport {
     fn generate(sh: &Shell) -> anyhow::Result<Self> {
         let output = cmd!(
             sh,
-            "rustup run nightly cargo llvm-cov
+            "rustup run nightly-2023-09-09 cargo llvm-cov
                 --ignore-filename-regex {COV_IGNORE_REGEX}
                 --json"
         )
@@ -335,7 +359,7 @@ pub fn cov_report(sh: &Shell, html_report: bool) -> anyhow::Result<()> {
     if html_report {
         cmd!(
             sh,
-            "rustup run nightly cargo llvm-cov
+            "rustup run nightly-2023-09-09 cargo llvm-cov
                 --ignore-filename-regex {COV_IGNORE_REGEX}
                 --html"
         )
@@ -448,7 +472,7 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
         cmd!(sh, "{CARGO} clean").run()?;
 
         for target in FUZZ_TARGETS {
-            cmd!(sh, "rustup run nightly cargo fuzz coverage {target}").run()?;
+            cmd!(sh, "rustup run nightly-2023-09-09 cargo fuzz coverage {target}").run()?;
         }
 
         cmd!(sh, "cp -r ./target ../coverage/binaries/").run()?;
@@ -459,7 +483,7 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
 
         cmd!(sh, "{CARGO} clean").run()?;
 
-        cmd!(sh, "rustup run nightly cargo test --workspace")
+        cmd!(sh, "rustup run nightly-2023-09-09 cargo test --workspace")
             .env("CARGO_INCREMENTAL", "0")
             .env("RUSTFLAGS", "-C instrument-coverage")
             .env("LLVM_PROFILE_FILE", "./coverage/default-%m-%p.profraw")
@@ -557,4 +581,19 @@ fn install_wasm2wat(sh: &Shell) -> anyhow::Result<()> {
     sh.remove_path("./wabt")?;
 
     Ok(())
+}
+
+fn is_installed(sh: &Shell, name: &str) -> bool {
+    let local_root_path = std::path::PathBuf::from("./target/bin/").join(name);
+
+    let exists_in_local_root =
+        sh.path_exists(&local_root_path) || sh.path_exists(local_root_path.with_extension("exe"));
+
+    #[allow(deprecated)] // taking the risk of using std::env::home_dir
+    if let Some(home_dir) = std::env::home_dir() {
+        let user_root_path = home_dir.join(".cargo/bin/").join(name);
+        exists_in_local_root || sh.path_exists(&user_root_path) || sh.path_exists(user_root_path.with_extension("exe"))
+    } else {
+        exists_in_local_root
+    }
 }

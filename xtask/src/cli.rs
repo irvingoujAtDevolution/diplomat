@@ -15,6 +15,7 @@ TASKS:
   check lints         Checks lints
   check wasm          Ensures wasm module is compatible for the web
   check locks         Checks for lock files that needs to be updated
+  fuzz install        Installs required dependencies for fuzzing
   fuzz run            Fuzz all targets for a few seconds
   fuzz corpus-min     Minify fuzzing corpus
   fuzz corpus-fetch   Minify fuzzing corpus
@@ -43,6 +44,7 @@ pub enum Action {
     CheckLints,
     CheckWasm,
     CheckLocks,
+    FuzzInstall,
     FuzzRun,
     FuzzCorpusMin,
     FuzzCorpusFetch,
@@ -76,6 +78,7 @@ pub fn parse_args() -> anyhow::Result<Action> {
                 Some(_) => anyhow::bail!("Unknown check action"),
             },
             Some("fuzz") => match args.subcommand()?.as_deref() {
+                Some("install") => Action::FuzzInstall,
                 Some("run") | None => Action::FuzzRun,
                 Some("corpus-min") => Action::FuzzCorpusMin,
                 Some("corpus-fetch") => Action::FuzzCorpusFetch,

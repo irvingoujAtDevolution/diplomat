@@ -29,14 +29,12 @@ jobs:
           key: ${{ runner.os }}-coverage-${{ hashFiles('Cargo.lock') }}
 
       - name: Prepare runner
-        run: |
-          rustup install nightly --profile=minimal
-          cargo xtask cov install
+        run: cargo xtask cov install
 
       - name: Generate PR report
         if: github.event.number != ''
         env:
-          GH_TOKEN: ${{ secrets.DEVOLUTIONSBOT_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: cargo xtask cov report-gh --repo "${{ github.repository }}" --pr "${{ github.event.number }}"
 
       - name: Configure Git Identity
@@ -48,5 +46,5 @@ jobs:
       - name: Update coverage data
         if: github.ref == 'refs/heads/master'
         env:
-          GH_TOKEN: ${{ secrets.DEVOLUTIONSBOT_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: cargo xtask cov update

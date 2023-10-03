@@ -37,6 +37,7 @@ fn main() -> anyhow::Result<()> {
         Action::CheckLints => tasks::check_lints(&sh)?,
         Action::CheckWasm => tasks::check_wasm(&sh)?,
         Action::CheckLocks => tasks::check_locks(&sh)?,
+        Action::FuzzInstall => tasks::fuzz_install(&sh)?,
         Action::FuzzRun => tasks::fuzz_run(&sh)?,
         Action::FuzzCorpusMin => tasks::fuzz_corpus_minify(&sh)?,
         Action::FuzzCorpusFetch => tasks::fuzz_corpus_fetch(&sh)?,
