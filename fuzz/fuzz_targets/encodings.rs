@@ -26,7 +26,7 @@ fn raw_encoding(context: EncodingContext<'_>) {
         ..
     } = context;
 
-    let mut decoder = RawDecoder::new(pixel_format.clone());
+    let mut decoder = RawDecoder::new(pixel_format);
     let _ = decoder.decode(data, &framebuffer, &mut rectangle);
 }
 
@@ -39,7 +39,7 @@ fn zlib_encoding(context: EncodingContext<'_>) {
         ..
     } = context;
 
-    let mut decoder = ZlibDecoder::new(RawDecoder::new(pixel_format.clone()));
+    let mut decoder = ZlibDecoder::new(RawDecoder::new(pixel_format));
     let _ = decoder.decode(data, &framebuffer, &mut rectangle);
 }
 

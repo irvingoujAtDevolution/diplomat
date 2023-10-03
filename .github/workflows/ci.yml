@@ -42,6 +42,9 @@ jobs:
       - name: Check clippy
         run: cargo xtask check lints
 
+      - name: Check lock files
+        run: cargo xtask check locks
+
   wasm:
     name: WASM target
     runs-on: ubuntu-20.04
@@ -62,7 +65,7 @@ jobs:
       - name: Prepare runner
         run: sudo apt install wabt
 
-      - name: Check
+      - name: Check WASM
         run: cargo xtask check wasm
 
   tests:
@@ -93,6 +96,9 @@ jobs:
 
       - name: Test [${{ matrix.os }}]
         run: cargo xtask check tests
+
+      - name: Check lock files
+        run: cargo xtask check locks
 
   fuzz:
     name: Fuzzing
@@ -141,3 +147,6 @@ jobs:
 
       - name: Upload fuzzing corpus
         run: cargo xtask fuzz corpus-push
+
+      - name: Check lock files
+        run: cargo xtask check locks

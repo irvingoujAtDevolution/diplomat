@@ -38,15 +38,34 @@ pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn run_tests(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("TESTS");
-    cmd!(sh, "{CARGO} test --workspace --locked").run()?;
+    cmd!(sh, "{CARGO} test --workspace").run()?;
     println!("All good!");
     Ok(())
 }
 
 pub fn check_lints(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("LINTS");
-    cmd!(sh, "{CARGO} clippy --workspace --locked --all-targets -- -D warnings").run()?;
+    cmd!(sh, "{CARGO} clippy --workspace --all-targets -- -D warnings").run()?;
     println!("All good!");
+    Ok(())
+}
+
+pub fn check_locks(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("CHECK-LOCK");
+
+    const LOCK_FILES: &[&str] = &["Cargo.lock", "fuzz/Cargo.lock"];
+
+    let output = cmd!(sh, "git status --porcelain --untracked-files=no")
+        .args(LOCK_FILES)
+        .read()?;
+
+    if !output.is_empty() {
+        cmd!(sh, "git status").run()?;
+        anyhow::bail!("one or more lock files are changed, you should commit those");
+    }
+
+    println!("All good!");
+
     Ok(())
 }
 
@@ -60,7 +79,7 @@ pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
 
         cmd!(
             sh,
-            "{CARGO} rustc --locked --target wasm32-unknown-unknown --package {package} --lib --crate-type cdylib"
+            "{CARGO} rustc --target wasm32-unknown-unknown --package {package} --lib --crate-type cdylib"
         )
         .run()?;
 
@@ -167,7 +186,7 @@ pub fn deploy_github_pages(sh: &Shell) -> anyhow::Result<()> {
     let result = || -> anyhow::Result<()> {
         println!("Deploy GitHub pages");
 
-        cmd!(sh, "git rm --cached -r .").run()?;
+        cmd!(sh, "git rm --force --cached -r .").run()?;
 
         duvet_install(sh)?;
         duvet_report(sh)?;

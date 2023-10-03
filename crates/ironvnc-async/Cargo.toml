@@ -23,7 +23,7 @@ ironrealvnc-pdu.workspace = true
 bytes = "1.4.0"
 tap = "1.0.1"
 tracing.workspace = true
-tokio = { version = "1.25.0", features = ["io-util"], optional = true }
+tokio = { version = "1.32", features = ["io-util"], optional = true }
 tokio-util = { version = "0.7.7", features = ["codec"], optional = true }
 futures-util = { version = "0.3.26", features = ["io"], optional = true }
 futures-core = { version = "0.3.28", optional = true } # tokio uses futures-core for Framed
@@ -32,6 +32,6 @@ futures-sink = { version = "0.3.28", optional = true } # tokio uses futures-sink
 asynchronous-codec = { version = "0.6.2", optional = true }
 
 [dev-dependencies]
-tokio = { version = "1.25.0", features = ["rt", "macros"] }
+tokio = { version = "1.32", features = ["rt", "macros"] }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
 rstest.workspace = true

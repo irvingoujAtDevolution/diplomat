@@ -16,7 +16,7 @@ build = "build.rs"
 ironvnc = { workspace = true, features = ["pdu", "graphics", "connector"] }
 ironard-pdu.workspace = true
 ironvnc-async.workspace = true
-tokio = { version = "1.25.0", default-features = false, features = ["rt", "net", "time", "fs"] }
+tokio = { version = "1.32", default-features = false, features = ["rt", "net", "time", "fs"] }
 clap = { version = "4.1.6", features = ["derive"] }
 tracing.workspace = true
 tracing-subscriber = { version = "0.3.16", features = ["fmt", "env-filter", "local-time"] }

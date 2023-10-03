@@ -14,6 +14,7 @@ TASKS:
   check tests         Runs tests
   check lints         Checks lints
   check wasm          Ensures wasm module is compatible for the web
+  check locks         Checks for lock files that needs to be updated
   fuzz run            Fuzz all targets for a few seconds
   fuzz corpus-min     Minify fuzzing corpus
   fuzz corpus-fetch   Minify fuzzing corpus
@@ -41,6 +42,7 @@ pub enum Action {
     CheckTests,
     CheckLints,
     CheckWasm,
+    CheckLocks,
     FuzzRun,
     FuzzCorpusMin,
     FuzzCorpusFetch,
@@ -69,6 +71,7 @@ pub fn parse_args() -> anyhow::Result<Action> {
                 Some("tests") => Action::CheckTests,
                 Some("lints") => Action::CheckLints,
                 Some("wasm") => Action::CheckWasm,
+                Some("locks") => Action::CheckLocks,
                 Some("all") | None => Action::CheckAll,
                 Some(_) => anyhow::bail!("Unknown check action"),
             },
