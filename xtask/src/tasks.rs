@@ -249,7 +249,17 @@ pub fn cov_install(sh: &Shell) -> anyhow::Result<()> {
         .run()?;
     }
 
+    if !is_installed(sh, "cargo-fuzz") {
+        cmd!(sh, "{CARGO} install --debug --locked cargo-fuzz").run()?;
+    }
+
     cmd!(sh, "rustup toolchain install nightly-2023-09-09 --profile=minimal").run()?;
+    cmd!(
+        sh,
+        "rustup component add --toolchain nightly-2023-09-09 llvm-tools-preview"
+    )
+    .run()?;
+    cmd!(sh, "rustup component add llvm-tools-preview").run()?;
 
     Ok(())
 }

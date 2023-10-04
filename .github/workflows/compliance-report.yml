@@ -42,18 +42,11 @@ jobs:
       - name: Prepare runner
         shell: pwsh
         run: |
-          rustup install nightly --profile=minimal
-          rustup component add --toolchain nightly llvm-tools-preview
-          rustup component add llvm-tools-preview
+          cargo xtask cov install
 
           # Install in debug because it's faster to compile and we don't need execution speed anyway
-
           if (-Not (Test-Path -Path ~/.cargo/bin/grcov -PathType Leaf)) {
             cargo install --debug --locked grcov
-          }
-
-          if (-Not (Test-Path -Path ~/.cargo/bin/cargo-fuzz -PathType Leaf)) {
-            cargo install --debug --locked cargo-fuzz
           }
 
       - name: Download fuzzing corpus
