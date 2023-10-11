@@ -51,6 +51,11 @@ impl Frontend {
     }
 }
 
+fn get_window_logical_size(window: &Window) -> LogicalSize<u32> {
+    let physical_size = window.inner_size();
+    physical_size.to_logical(window.scale_factor())
+}
+
 fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
     let Frontend {
         window,
@@ -60,21 +65,14 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
 
     let mut surface = unsafe { softbuffer::Surface::new(&context, &window) }.expect("surface");
 
-    let mut surface_width: usize = {
-        let window_size = window.inner_size();
-
-        surface
-            .resize(
-                NonZeroU32::new(window_size.width).unwrap(),
-                NonZeroU32::new(window_size.height).unwrap(),
-            )
-            .expect("surface resize");
-
-        window_size.width.try_into().unwrap()
-    };
-
     let mut pending_keystroke = None;
     let mut pressed_unicode_keys: PressedUnicodeKey = Default::default();
+
+    // NOTE: TightVNC is drawing the cursor into the framebuffer
+    // INVESTIGATE: I’m not sure all VNC servers are drawing the cursor into the framebuffer, we don’t really want
+    //     to hide the cursor if not.
+    // The cursor is already rendered into the framebuffer
+    window.set_cursor_visible(false);
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -86,18 +84,9 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                     debug!(?physical_size, ?logical_size, "Resized");
 
                     input_callback.on_event(InputEvent::WindowResize {
-                        width: physical_size.width,
-                        height: physical_size.height,
+                        width: logical_size.width,
+                        height: logical_size.height,
                     });
-
-                    surface
-                        .resize(
-                            NonZeroU32::new(physical_size.width).unwrap(),
-                            NonZeroU32::new(physical_size.height).unwrap(),
-                        )
-                        .expect("surface resize");
-
-                    surface_width = physical_size.width.try_into().unwrap();
                 }
                 WindowEvent::CloseRequested => {
                     control_flow.set_exit();
@@ -167,11 +156,23 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                 _ => {}
             },
             Event::RedrawRequested(window_id) if window_id == window.id() => {
-                // TODO/INVESTIGATE(@CBenoit): is there something we should handle here?
                 trace!("RedrawRequested");
+                input_callback.on_event(InputEvent::RedrawRequested);
             }
             Event::UserEvent(RemoteEvent::FramebufferUpdate(regions)) => {
+                let logical_size = get_window_logical_size(&window);
+
+                surface
+                    .resize(
+                        NonZeroU32::new(logical_size.width).unwrap(),
+                        NonZeroU32::new(logical_size.height).unwrap(),
+                    )
+                    .unwrap();
+
                 let mut dst = surface.buffer_mut().expect("surface buffer");
+
+                // NOTE: Since softbuffer is using u32, we really mean the width, not the stride
+                let surface_width = usize::try_from(logical_size.width).unwrap();
 
                 for region in &regions {
                     for (dst_row, src_row) in dst
@@ -180,10 +181,10 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                         .zip(region.img.rows())
                     {
                         // TODO(@CBenoit): if softbuffer allows us to work with &[u8] instead,
-                        // we can use `rgb::AsPixels` trait to get a nice performance boost
-                        // https://docs.rs/rgb/latest/rgb/trait.AsPixels.html
-                        // We need to stay tuned for softbuffer API updates.
-                        // Relevant issue: https://github.com/rust-windowing/softbuffer/issues/98
+                        //     we can use `rgb::AsPixels` trait to get a nice performance boost
+                        //     https://docs.rs/rgb/latest/rgb/trait.AsPixels.html
+                        //     We need to stay tuned for softbuffer API updates.
+                        //     Relevant issue: https://github.com/rust-windowing/softbuffer/issues/98
 
                         dst_row
                             .iter_mut()

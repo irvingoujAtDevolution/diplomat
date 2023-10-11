@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::io;
-use std::time::Duration;
 
 use anyhow::Context as _;
 use imgref::ImgVec;
@@ -220,22 +219,16 @@ async fn active_session(
         .context("supported encodings advertising")?;
 
     // Send the initial framebuffer update request
-    send_framebuffer_update_request(&mut framed, &framebuffer).await?;
-
-    let mut update_request_interval = tokio::time::interval(Duration::from_millis(100));
-    update_request_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    send_framebuffer_update_request(&mut framed, &framebuffer, false).await?;
 
     // TODO(@CBenoit): better pointer handling logic
-    // See: https://github.com/Devolutions/IronRDP/blob/6b660fa298a3d7bc92ea3dc80468a7d4cbc45bc2/crates/ironrdp-input/src/lib.rs
+    //     See: https://github.com/Devolutions/IronRDP/blob/6b660fa298a3d7bc92ea3dc80468a7d4cbc45bc2/crates/ironrdp-input/src/lib.rs
     let mut pointer_button_mask = 0;
     let mut pointer_pos_x = 0;
     let mut pointer_pos_y = 0;
 
     'main_loop: loop {
         tokio::select! {
-            _ = update_request_interval.tick() => {
-                send_framebuffer_update_request(&mut framed, &framebuffer).await?;
-            }
             frame = framed.read_frame(|src| <MandatoryServerMessage<'_, EncodingSetIron> as PduWithContext>::find_frame_length(&message_context, src)) => {
                 let frame = frame.context("read frame")?;
                 let frame = frame.context("end of stream")?;
@@ -268,6 +261,9 @@ async fn active_session(
                     }
                     InputEvent::WindowClosed => {
                         break 'main_loop;
+                    }
+                    InputEvent::RedrawRequested => {
+                        emit_whole_image_region(&framebuffer, frontend_handle);
                     }
                     InputEvent::KeyEvent { is_down, key } => {
                         trace!(is_down, %key, "Key event");
@@ -320,12 +316,16 @@ where
     Ok(())
 }
 
-async fn send_framebuffer_update_request<S>(framed: &mut Framed<S>, framebuffer: &Framebuffer) -> anyhow::Result<()>
+async fn send_framebuffer_update_request<S>(
+    framed: &mut Framed<S>,
+    framebuffer: &Framebuffer,
+    incremental: bool,
+) -> anyhow::Result<()>
 where
     S: Unpin + tokio::io::AsyncWrite,
 {
     let message = FramebufferUpdateRequest {
-        incremental: false,
+        incremental,
         x_position: 0,
         y_position: 0,
         width: framebuffer.width(),
@@ -390,16 +390,19 @@ async fn handle_server_message(
 
                         let img: Vec<ARGB8> = framebuffer
                             .buffer()
-                            .chunks_exact(usize::from(rectangle.width()))
+                            .chunks_exact(usize::from(framebuffer.width()))
                             .skip(usize::from(rectangle.y_position()))
                             .take(usize::from(rectangle.height()))
                             .flat_map(|row| {
-                                row.iter().map(|color| ARGB8 {
-                                    a: 0,
-                                    r: color.red.try_into().unwrap(),
-                                    g: color.green.try_into().unwrap(),
-                                    b: color.blue.try_into().unwrap(),
-                                })
+                                row.iter()
+                                    .skip(usize::from(rectangle.x_position()))
+                                    .take(usize::from(rectangle.width()))
+                                    .map(|color| ARGB8 {
+                                        a: 0,
+                                        r: color.red.try_into().unwrap(),
+                                        g: color.green.try_into().unwrap(),
+                                        b: color.blue.try_into().unwrap(),
+                                    })
                             })
                             .collect();
 
@@ -442,17 +445,44 @@ async fn handle_server_message(
             let result = frontend_handle.emit_framebuffer_update(image_regions);
 
             if let Err(error) = result {
-                debug!(%error, "Couldn’t emit framebuffer update");
+                debug!(%error, "Couldn’t emit image region update");
                 return Ok(ControlFlow::Stop);
             }
 
             // Ask for the next framebuffer update
-            send_framebuffer_update_request(framed, framebuffer).await?;
+            send_framebuffer_update_request(framed, framebuffer, true).await?;
         }
         _ => warn!(?message, "Not yet supported"),
     };
 
     Ok(ControlFlow::Continue)
+}
+
+fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &FrontendHandle) {
+    use rgb::alt::ARGB8;
+
+    let img: Vec<ARGB8> = framebuffer
+        .buffer()
+        .chunks_exact(usize::from(framebuffer.width()))
+        .flat_map(|row| {
+            row.iter().map(|color| ARGB8 {
+                a: 0,
+                r: color.red.try_into().unwrap(),
+                g: color.green.try_into().unwrap(),
+                b: color.blue.try_into().unwrap(),
+            })
+        })
+        .collect();
+
+    let img = ImgVec::new(img, usize::from(framebuffer.width()), usize::from(framebuffer.height()));
+
+    let image_region = ImageRegion { img, top: 0, left: 0 };
+
+    let result = frontend_handle.emit_single_image_region_update(image_region);
+
+    if let Err(error) = result {
+        debug!(%error, "Couldn’t emit image region update");
+    }
 }
 
 async fn send_message<T, S>(framed: &mut Framed<S>, message: &T) -> io::Result<()>

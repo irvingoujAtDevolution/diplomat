@@ -4,6 +4,7 @@ use ironvnc_input::KeySym;
 pub enum InputEvent {
     WindowResize { width: u32, height: u32 },
     WindowClosed,
+    RedrawRequested,
     KeyEvent { is_down: bool, key: KeySym },
     PointerMoved { x_pos: f64, y_pos: f64 },
     MouseButton { is_down: bool }, // TODO: Handle mouse button
