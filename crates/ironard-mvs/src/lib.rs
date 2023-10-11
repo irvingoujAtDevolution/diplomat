@@ -2,6 +2,9 @@
 
 extern crate alloc;
 
+#[macro_use]
+extern crate tracing;
+
 mod cache;
 mod constants;
 mod derived_table;
@@ -21,7 +24,6 @@ use ironvnc_graphics::{Color, Framebuffer, PixelsDecoder, Rectangle};
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{cast_int, ensure_size, Error, ErrorContext, PduDecode};
-use tracing::{debug, trace};
 
 use crate::cache::{MvsCache, MvsCacheEntry};
 use crate::constants::MVS_JPEG_TRANSPOSE_ORDER;
@@ -854,7 +856,7 @@ impl PixelsDecoder for MvsDecoder {
         ensure_size!(name: "raw data", in: cursor, size: 1);
 
         let update_type = MvsUpdateType::decode_cursor(&mut cursor)?;
-        debug!(?update_type, "MVS received update type");
+        trace!(?update_type, "MVS received update type");
         match update_type {
             MvsUpdateType::Primary(header) => self.decode_primary(header, &mut cursor, framebuffer, rectangle)?,
             MvsUpdateType::Partial(header) => self.decode_partial(header, &mut cursor, framebuffer, rectangle)?,

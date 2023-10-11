@@ -367,6 +367,15 @@ async fn handle_server_message(
 
                 let encoding_type = EncodingSetIron::raw_encoding_type(encoding.encoding_type);
 
+                trace!(
+                    ?encoding_type,
+                    width,
+                    height,
+                    x_position,
+                    y_position,
+                    "Processing rectangle"
+                );
+
                 match encoding_type {
                     EncodingType::RAW | EncodingType::ZLIB | EncodingType::MVS => {
                         let image_encoding = ImageEncoding::try_from(encoding_type)
@@ -382,37 +391,39 @@ async fn handle_server_message(
                             ))
                         })?;
 
-                        trace!("Processing {width}x{height} rectangle at ({x_position}, {y_position})");
                         decoder.decode(&encoding.encoding_data, framebuffer, &mut rectangle)?;
                         framebuffer.apply(&rectangle)?;
 
-                        // TODO(@CBenoit): change ironvnc-graphics API to use `imgref` and `rgb` crates directly
+                        // NOTE: ARD and its MVS encoding may produce "empty" rectangles (Quantization, etc)
+                        // TODO/INVESTIGATE: make sure this is normal behavior (we may be losing updates)
+                        if rectangle.width() != 0 && rectangle.height() != 0 {
+                            // TODO(@CBenoit): change ironvnc-graphics API to use `imgref` and `rgb` crates directly
+                            let img: Vec<ARGB8> = framebuffer
+                                .buffer()
+                                .chunks_exact(usize::from(framebuffer.width()))
+                                .skip(usize::from(rectangle.y_position()))
+                                .take(usize::from(rectangle.height()))
+                                .flat_map(|row| {
+                                    row.iter()
+                                        .skip(usize::from(rectangle.x_position()))
+                                        .take(usize::from(rectangle.width()))
+                                        .map(|color| ARGB8 {
+                                            a: 0,
+                                            r: color.red.try_into().unwrap(),
+                                            g: color.green.try_into().unwrap(),
+                                            b: color.blue.try_into().unwrap(),
+                                        })
+                                })
+                                .collect();
 
-                        let img: Vec<ARGB8> = framebuffer
-                            .buffer()
-                            .chunks_exact(usize::from(framebuffer.width()))
-                            .skip(usize::from(rectangle.y_position()))
-                            .take(usize::from(rectangle.height()))
-                            .flat_map(|row| {
-                                row.iter()
-                                    .skip(usize::from(rectangle.x_position()))
-                                    .take(usize::from(rectangle.width()))
-                                    .map(|color| ARGB8 {
-                                        a: 0,
-                                        r: color.red.try_into().unwrap(),
-                                        g: color.green.try_into().unwrap(),
-                                        b: color.blue.try_into().unwrap(),
-                                    })
-                            })
-                            .collect();
+                            let img = ImgVec::new(img, usize::from(rectangle.width()), usize::from(rectangle.height()));
 
-                        let img = ImgVec::new(img, usize::from(rectangle.width()), usize::from(rectangle.height()));
-
-                        image_regions.push(ImageRegion {
-                            img,
-                            top: rectangle.y_position(),
-                            left: rectangle.x_position(),
-                        });
+                            image_regions.push(ImageRegion {
+                                img,
+                                top: rectangle.y_position(),
+                                left: rectangle.x_position(),
+                            });
+                        }
                     }
                     EncodingType::DISPLAY_INFO_ID => {
                         let mut data = ReadCursor::new(encoding.encoding_data.as_bytes());

@@ -87,8 +87,8 @@ where
 {
     FramebufferUpdate(FramebufferUpdate<'a, E>),
     SetColorMapEntries(SetColorMapEntries),
-    Bell(()),
-    ServerCutText(()),
+    Bell(()),          // TODO: Bell message
+    ServerCutText(()), // TODO: ServerCutText
 }
 
 // we can replace it with derive macro when all server messages will be implemented
@@ -186,8 +186,12 @@ where
         match bytes[0] {
             0 => <FramebufferUpdate<E> as PduWithContext>::find_frame_length(&context.pixel_format, bytes),
             1 => SetColorMapEntries::find_frame_length(bytes),
-            2 => todo!(),
-            3 => todo!(),
+            2 => Err(Error::Other {
+                context: ErrorContext::new("Bell message not supported"),
+            }),
+            3 => Err(Error::Other {
+                context: ErrorContext::new("ServerCutText message not supported"),
+            }),
             unexpected => Err(Error::UnexpectedMessageType {
                 name: Self::HINT.as_str(),
                 got: unexpected,

@@ -708,10 +708,14 @@ impl fmt::Display for SecurityType {
             Self::SECURE_TUNNEL => write!(f, "SECURE TUNNEL"),
             Self::INTEGRATED_SSH => write!(f, "INTEGRATED SSH"),
             Self::DIFFIE_HELLMAN_AUTHENTICATION => write!(f, "DIFFIE HELLMAN AUTHENTICATION"),
+            Self::ASK_TO_OBSERVE => write!(f, "ASK_TO_OBSERVE"),
+            Self::ASK_TO_CONTROL => write!(f, "ASK_TO_CONTROL"),
             Self::MSLOGONII_AUTHENTICATION => write!(f, "MSLOGONII AUTHENTICATION"),
             Self::RSA_AES_256 => write!(f, "RSA AES 256"),
             Self::RSA_AES_256_UNENCRYPTED => write!(f, "RSA AES 256 UNENCRYPTED"),
             Self::RSA_AES_256_TWO_STEP => write!(f, "RSA AES 256 TWO STEP"),
+            Self(31..=35) => write!(f, "APPLE OTHER"),
+            Self(7..=12 | 14 | 15 | 128 | 131 | 132 | 134..=255) => write!(f, "REALVNC OTHER"),
             Self(_) => write!(f, "OTHER"),
         }
     }

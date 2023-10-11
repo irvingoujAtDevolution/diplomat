@@ -68,10 +68,13 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
     let mut pending_keystroke = None;
     let mut pressed_unicode_keys: PressedUnicodeKey = Default::default();
 
-    // NOTE: TightVNC is drawing the cursor into the framebuffer
-    // INVESTIGATE: I’m not sure all VNC servers are drawing the cursor into the framebuffer, we don’t really want
-    //     to hide the cursor if not.
-    // The cursor is already rendered into the framebuffer
+    // Hide the native cursor when it is already rendered into the framebuffer.
+    //
+    // NOTE: UltraVNC, TightVNC and ARD servers are drawing the cursor into the framebuffer when the
+    //     Cursor pseudo-encoding is not advertised. However, compositing the cursor into the
+    //     framebuffer requires non-negligible extra work on server side and creates unnecessary
+    //     network pressure. It’s also more obviously laggy than using the native cursor. As such,
+    //     we should use the Cursor pseudo-encoding whenever possible.
     window.set_cursor_visible(false);
 
     event_loop.run(move |event, _, control_flow| {
@@ -210,7 +213,7 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                     .expect("buffer present");
             }
             Event::UserEvent(RemoteEvent::ConnectionFailure(error)) => {
-                error!(error = format!("{error:#?}"));
+                error!(error = format!("{error:#}"));
                 // TODO(@CBenoit): check for IO_ERR and others
                 control_flow.set_exit_with_code(proc_exit::sysexits::PROTOCOL_ERR.as_raw());
             }
@@ -221,7 +224,7 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                         proc_exit::sysexits::OK
                     }
                     Err(error) => {
-                        error!(error = format!("{error:#?}"));
+                        error!(error = format!("{error:#}"));
                         proc_exit::sysexits::PROTOCOL_ERR
                     }
                 };
@@ -236,7 +239,7 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
             }
             Event::UserEvent(RemoteEvent::PointerPosition { x, y }) => {
                 if let Err(error) = window.set_cursor_position(LogicalPosition::new(x, y)) {
-                    warn!(?error, "Failed to set cursor position");
+                    warn!(%error, "Failed to set cursor position");
                 }
             }
             Event::UserEvent(RemoteEvent::Connected {

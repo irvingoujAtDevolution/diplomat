@@ -3,6 +3,8 @@
 use core::fmt::Debug;
 use core::mem::size_of;
 
+use alloc::fmt;
+
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::pixel_format::PixelFormat;
 use crate::vec::VncSlice;
@@ -73,7 +75,7 @@ pub struct Context<'a> {
 /// Encoding or pseudo-encoding type in which pixel data can be sent by the server.
 ///
 /// [Encodings](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#encodings)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 #[repr(transparent)]
 pub struct EncodingType(i32);
@@ -113,6 +115,27 @@ impl From<EncodingType> for i32 {
         value.0
     }
 }
+
+// begin-no-coverage //
+impl fmt::Debug for EncodingType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}{{{:04}}}", self, self.0)
+    }
+}
+
+impl fmt::Display for EncodingType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::RAW => write!(f, "RAW"),
+            Self::ZLIB => write!(f, "ZLIB"),
+            Self::MVS => write!(f, "MVS"),
+            Self::DISPLAY_INFO_ID => write!(f, "DISPLAY_INFO_ID"),
+            Self::DISPLAY_INFO_ID2 => write!(f, "DISPLAY_INFO_ID2"),
+            Self(_) => write!(f, "OTHER"),
+        }
+    }
+}
+// end-no-coverage //
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
