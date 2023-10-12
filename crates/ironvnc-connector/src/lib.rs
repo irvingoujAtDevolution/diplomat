@@ -16,11 +16,12 @@ pub mod security_handshake;
 use alloc::vec::Vec;
 use core::any::Any;
 use core::fmt;
+use core::fmt::Debug;
 
 use ironvnc_pdu::string::{VncStr, VncString};
 use ironvnc_pdu::PduHint;
 
-pub trait State: Send + Sync + core::fmt::Debug {
+pub trait State: Send + Sync + Debug {
     fn name(&self) -> &'static str;
     fn is_terminal(&self) -> bool;
     fn as_any(&self) -> &dyn Any;
@@ -50,35 +51,26 @@ impl State for () {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub enum NextFrameInfo {
-    KnownLength { len: usize, hint: &'static dyn PduHint },
-    UnknownLength { hint: &'static dyn PduHint },
-    Unexpected,
+#[derive(Clone, Copy)]
+pub struct NextFrameInfo {
+    find_length_fn: &'static dyn Fn(&[u8]) -> Result<usize, ironvnc_pdu::Error>,
+    hint: &'static dyn PduHint,
 }
 
 impl NextFrameInfo {
-    pub fn expected(len: Option<usize>, hint: &'static dyn PduHint) -> Self {
-        match len {
-            Some(len) => Self::KnownLength { len, hint },
-            None => Self::UnknownLength { hint },
-        }
+    pub fn new<F: Fn(&[u8]) -> Result<usize, ironvnc_pdu::Error>>(
+        find_length_fn: &'static F,
+        hint: &'static dyn PduHint,
+    ) -> Self {
+        Self { find_length_fn, hint }
     }
 
-    pub fn length(self) -> Option<usize> {
-        if let Self::KnownLength { len, .. } = self {
-            Some(len)
-        } else {
-            None
-        }
+    pub fn frame_length(&self, bytes: &[u8]) -> Result<usize, ironvnc_pdu::Error> {
+        (self.find_length_fn)(bytes)
     }
 
-    pub fn hint(self) -> Option<&'static dyn PduHint> {
-        match self {
-            NextFrameInfo::KnownLength { hint, .. } => Some(hint),
-            NextFrameInfo::UnknownLength { hint } => Some(hint),
-            NextFrameInfo::Unexpected => None,
-        }
+    pub fn hint(&self) -> &'static dyn PduHint {
+        self.hint
     }
 }
 
@@ -87,7 +79,7 @@ pub trait Sequence: Send + Sync {
     fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error>;
 
     /// Peeks at next frame bytes and returns information about it.
-    fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo;
+    fn next_frame_info(&self) -> Option<NextFrameInfo>;
 
     /// Returns the current state of the sequence.
     fn state(&self) -> &dyn State;

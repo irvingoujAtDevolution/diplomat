@@ -34,4 +34,5 @@ asynchronous-codec = { version = "0.6.2", optional = true }
 [dev-dependencies]
 tokio = { version = "1.32", features = ["rt", "macros"] }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
+ironvencrypt-pdu.workspace = true
 rstest.workspace = true

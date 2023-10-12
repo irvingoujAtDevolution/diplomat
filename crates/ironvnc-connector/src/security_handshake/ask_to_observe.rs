@@ -27,8 +27,8 @@ impl Sequence for AskToObserveSecurityHandshake {
         self.dh.step(input, output)
     }
 
-    fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo {
-        self.dh.next_frame_info(bytes)
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
+        self.dh.next_frame_info()
     }
 
     fn state(&self) -> &dyn State {

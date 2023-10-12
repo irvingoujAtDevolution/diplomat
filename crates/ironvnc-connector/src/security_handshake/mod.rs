@@ -6,6 +6,7 @@ mod none;
 mod rsa_aes;
 mod rsa_aes_ne;
 mod ultra;
+mod vencrypt;
 mod vnc_authentication;
 
 #[rustfmt::skip]
@@ -18,6 +19,7 @@ pub use none::NoSecurityHandshake;
 pub use rsa_aes::RsaAesSecurityHandshake;
 pub use rsa_aes_ne::{Ra2Context, RsaAesNeAuthIdentity, RsaAesNeSecurityHandshake};
 pub use ultra::UltraSecurityHandshake;
+pub use vencrypt::{VeNCryptAuthIdentity, VeNCryptSecurityHandshake};
 pub use vnc_authentication::{VncAuthenticationAuthIdentity, VncAuthenticationHandshake, VncAuthenticationState};
 
 use crate::Sequence;
@@ -43,7 +45,7 @@ pub trait SecurityHandshake: Sequence + core::fmt::Debug {
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecurityHandshake> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        match u.choose_index(9)? {
+        match u.choose_index(10)? {
             0 => Ok(Box::new(NoSecurityHandshake)),
             1 => Ok(Box::new(UltraSecurityHandshake::arbitrary(u)?)),
             2 => Ok(Box::new(VncAuthenticationHandshake::arbitrary(u)?)),
@@ -53,6 +55,7 @@ impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecurityHandshake> {
             6 => Ok(Box::new(RsaAesNeSecurityHandshake::arbitrary(u)?)),
             7 => Ok(Box::new(RsaAesSecurityHandshake::arbitrary(u)?)),
             8 => Ok(Box::new(MsLogon2SecurityHandshake::arbitrary(u)?)),
+            9 => Ok(Box::new(VeNCryptSecurityHandshake::arbitrary(u)?)),
             _ => unreachable!(),
         }
     }

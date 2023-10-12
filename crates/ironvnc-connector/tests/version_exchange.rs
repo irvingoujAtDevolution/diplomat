@@ -14,7 +14,7 @@ fn standard_version_handshake() {
         //# message.  This lets the client know which is the highest RFB protocol
         //# version number supported by the server.
         assert!(connector.state.is_exchange_version());
-        assert_eq!(connector.next_frame_info(&[]).hint().expect("hint").as_str(), "ProtocolVersion");
+        assert_eq!(connector.next_frame_info().expect("hint").hint().as_str(), "ProtocolVersion");
 
         let mut response = Vec::new();
         connector.step(&payload, &mut response).expect("connector step");
@@ -49,7 +49,7 @@ pub fn strange_version() -> impl Strategy<Value = ProtocolVersion> {
 fn strange_version_handshake() {
     proptest!(|(mut connector in exchange_version_connector(), (server_version, payload) in payload(strange_version()))| {
         assert!(connector.state.is_exchange_version());
-        assert_eq!(connector.next_frame_info(&[]).hint().expect("hint").as_str(), "ProtocolVersion");
+        assert_eq!(connector.next_frame_info().expect("hint").hint().as_str(), "ProtocolVersion");
 
         let mut response = Vec::new();
         connector.step(&payload, &mut response).expect("connector step");

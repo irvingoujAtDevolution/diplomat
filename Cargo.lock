@@ -1195,6 +1195,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironvencrypt-pdu"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "ironvencrypt-pdu-generators",
+ "ironvnc-pdu",
+ "proptest",
+]
+
+[[package]]
+name = "ironvencrypt-pdu-generators"
+version = "0.0.0"
+dependencies = [
+ "ironvencrypt-pdu",
+ "ironvnc-pdu",
+ "proptest",
+]
+
+[[package]]
 name = "ironvnc"
 version = "0.1.0"
 dependencies = [
@@ -1215,6 +1234,7 @@ dependencies = [
  "futures-sink",
  "futures-util",
  "ironrealvnc-pdu",
+ "ironvencrypt-pdu",
  "ironvnc-connector",
  "ironvnc-pdu",
  "rand_core",
@@ -1259,6 +1279,7 @@ dependencies = [
  "ecb",
  "ironard-mvs",
  "ironrealvnc-pdu",
+ "ironvencrypt-pdu",
  "ironvnc-connector-generators",
  "ironvnc-graphics",
  "ironvnc-pdu",

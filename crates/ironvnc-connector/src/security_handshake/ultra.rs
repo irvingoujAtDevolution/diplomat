@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use ironvnc_pdu::handshake::SecurityType;
 
 use crate::client::GenericAuthIdentity;
@@ -19,8 +21,8 @@ impl Sequence for UltraSecurityHandshake {
         Err(Error::new("Ultra security handshake doesn't authenticate"))
     }
 
-    fn next_frame_info(&self, _: &[u8]) -> NextFrameInfo {
-        NextFrameInfo::Unexpected
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
+        None
     }
 
     fn state(&self) -> &dyn State {

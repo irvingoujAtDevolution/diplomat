@@ -428,21 +428,13 @@ impl Sequence for RsaAesNeSecurityHandshake {
         }
     }
 
-    fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo {
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
         match self.state {
-            RsaAesNeAuthState::PublicKeyExchange => {
-                expect_next_frame!(PublicKeyExchange, bytes)
-            }
-            RsaAesNeAuthState::ChallengeExchange { .. } => {
-                expect_next_frame!(ChallengeExchange, bytes)
-            }
-            RsaAesNeAuthState::HashExchange { .. } => {
-                expect_next_frame!(RsaAesMessage, bytes)
-            }
-            RsaAesNeAuthState::CredentialsExchange { .. } => {
-                expect_next_frame!(RsaAesMessage, bytes)
-            }
-            RsaAesNeAuthState::Final => NextFrameInfo::Unexpected,
+            RsaAesNeAuthState::PublicKeyExchange => Some(expect_next_frame!(PublicKeyExchange)),
+            RsaAesNeAuthState::ChallengeExchange { .. } => Some(expect_next_frame!(ChallengeExchange)),
+            RsaAesNeAuthState::HashExchange { .. } => Some(expect_next_frame!(RsaAesMessage)),
+            RsaAesNeAuthState::CredentialsExchange { .. } => Some(expect_next_frame!(RsaAesMessage)),
+            RsaAesNeAuthState::Final => None,
         }
     }
 

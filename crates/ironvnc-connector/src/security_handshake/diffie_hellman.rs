@@ -257,10 +257,10 @@ impl Sequence for DhSecurityHandshake {
         }
     }
 
-    fn next_frame_info(&self, bytes: &[u8]) -> crate::NextFrameInfo {
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
         match self.state {
-            DhAuthenticationState::WaitForChallenge => expect_next_frame!(DhChallenge, bytes),
-            DhAuthenticationState::Final => NextFrameInfo::Unexpected,
+            DhAuthenticationState::WaitForChallenge => Some(expect_next_frame!(DhChallenge)),
+            DhAuthenticationState::Final => None,
         }
     }
 

@@ -20,8 +20,8 @@ impl Sequence for NoSecurityHandshake {
         Err(Error::new("no security handshake expected"))
     }
 
-    fn next_frame_info(&self, _: &[u8]) -> NextFrameInfo {
-        NextFrameInfo::Unexpected
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
+        None
     }
 
     fn state(&self) -> &dyn State {

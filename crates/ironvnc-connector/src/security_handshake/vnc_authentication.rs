@@ -134,10 +134,10 @@ impl Sequence for VncAuthenticationHandshake {
         }
     }
 
-    fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo {
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
         match self.state {
-            VncAuthenticationState::WaitForChallenge => expect_next_frame!(VncAuthenticationChallenge, bytes),
-            VncAuthenticationState::Final => NextFrameInfo::Unexpected,
+            VncAuthenticationState::WaitForChallenge => Some(expect_next_frame!(VncAuthenticationChallenge)),
+            VncAuthenticationState::Final => None,
         }
     }
 

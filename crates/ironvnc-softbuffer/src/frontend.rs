@@ -8,10 +8,8 @@ use winit::event::{self, ElementState, Event, WindowEvent};
 use winit::event_loop::{ControlFlow, EventLoop, EventLoopBuilder};
 use winit::window::{Window, WindowBuilder};
 
-use crate::handle::FrontendHandle;
-use crate::handle::RemoteEvent;
-use crate::input_event::InputHandler as _;
-use crate::input_event::{InputCallback, InputEvent};
+use crate::handle::{FrontendHandle, RemoteEvent};
+use crate::input_event::{InputCallback, InputEvent, InputHandler as _};
 
 type PressedUnicodeKey = std::collections::HashMap<event::ScanCode, KeySym>;
 

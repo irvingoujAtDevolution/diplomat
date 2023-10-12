@@ -1,6 +1,7 @@
 use anyhow::Context as _;
 use ironvnc::connector::client::GenericAuthIdentity;
-use ironvnc_client::{cli, session::Backend};
+use ironvnc_client::cli;
+use ironvnc_client::session::Backend;
 use ironvnc_softbuffer::Frontend;
 use rand_core::OsRng;
 

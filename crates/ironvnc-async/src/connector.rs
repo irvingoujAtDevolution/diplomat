@@ -1,10 +1,12 @@
 use std::fmt::Debug;
 use std::io;
 
+use bytes::Bytes;
 use ironvnc_connector::client::{ClientConnector, ClientConnectorState};
-use ironvnc_connector::{Error, NextFrameInfo, Sequence as _};
+use ironvnc_connector::{Error, NextFrameInfo, Sequence as _, State};
 use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
 use ironvnc_pdu::initialisation::OwnedServerInit;
+use tokio::io::AsyncRead;
 
 use crate::framed::Framed;
 use crate::transport::AsyncReadWrite;
@@ -35,43 +37,31 @@ where
     while !connector.state().is_terminal() && !connector.is_transport_upgrade() {
         debug!(connector.state = connector.state().name(), "Wait for next frame");
 
-        let n_read = framed.read().await?;
+        let response_len = if let Some(next_frame_info) = connector.next_frame_info() {
+            debug!(
+                connector.state = connector.state.name(),
+                hint = ?next_frame_info.hint(),
+                "Wait for PDU"
+            );
+            let pdu = read_next_frame(&mut framed, next_frame_info).await?;
 
-        match connector.next_frame_info(framed.peek()) {
-            NextFrameInfo::KnownLength {
-                len: frame_length,
-                hint: frame_hint,
-            } => {
-                trace!(frame_length, frame_hint = frame_hint.as_str(), "Read frame");
-                let frame = framed.read_exact(frame_length).await?;
-                trace!("Frame received");
+            trace!(length = pdu.len(), "PDU received");
 
-                let response_len = connector.step(&frame, &mut buf)?;
-                let response = &buf[..response_len];
+            connector.step(&pdu, &mut buf)?
+        } else {
+            connector.step_no_input(&mut buf)?
+        };
 
-                if let ClientConnectorState::ExchangeSecurity { version } = connector.state {
-                    tracing::Span::current().record("version", version.to_string());
-                }
+        let response = &buf[..response_len];
 
-                trace!("Frame processed");
-
-                trace!(response_len, "Send response");
-                framed.write_all(response).await?;
-            }
-            NextFrameInfo::UnknownLength { hint: frame_hint } => {
-                trace!(frame_hint = frame_hint.as_str(), "Read {n_read} bytes. Not enough...");
-            }
-            NextFrameInfo::Unexpected => break,
+        if let ClientConnectorState::ExchangeSecurity { version } = connector.state {
+            tracing::Span::current().record("version", version.to_string());
         }
 
-        if n_read == 0 {
-            debug!("EOF detected");
+        trace!("Frame processed");
 
-            return Err(io::Error::new(
-                io::ErrorKind::UnexpectedEof,
-                "connection sequence ended prematurely",
-            ));
-        }
+        trace!(response_len, "Send response");
+        framed.write_all(response).await?;
     }
 
     // Ensures there are no leftovers
@@ -96,5 +86,35 @@ where
             }))
         }
         _ => Err(Error::new("unexpected state").into()),
+    }
+}
+
+async fn read_next_frame<R: AsyncRead + Unpin>(
+    framed: &mut Framed<R>,
+    framed_info: NextFrameInfo,
+) -> io::Result<Bytes> {
+    loop {
+        match framed_info.frame_length(framed.peek()) {
+            Ok(length) => {
+                return framed.read_exact(length).await;
+            }
+            Err(ironvnc_pdu::Error::NotEnoughBytes {
+                name,
+                received,
+                expected,
+            }) => {
+                trace!("Need more data to parse {name}(received: {received}, expected: {expected})");
+                let len = framed.read().await?;
+
+                // Handle EOF
+                if len == 0 {
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        "connection sequence ended prematurely",
+                    ));
+                }
+            }
+            Err(err) => return Err(io::Error::from(err)),
+        };
     }
 }

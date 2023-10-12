@@ -26,8 +26,8 @@ impl Sequence for RsaAesSecurityHandshake {
         self.handshake.step(input, output)
     }
 
-    fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo {
-        self.handshake.next_frame_info(bytes)
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
+        self.handshake.next_frame_info()
     }
 
     fn state(&self) -> &dyn State {

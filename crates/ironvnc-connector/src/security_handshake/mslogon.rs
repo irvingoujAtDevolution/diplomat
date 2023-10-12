@@ -218,10 +218,10 @@ impl Sequence for MsLogon2SecurityHandshake {
         }
     }
 
-    fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo {
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
         match &self.state {
-            MsLogon2AuthState::WaitForChallenge => expect_next_frame!(MsLogon2DhChallenge, bytes),
-            MsLogon2AuthState::Final => NextFrameInfo::Unexpected,
+            MsLogon2AuthState::WaitForChallenge => Some(expect_next_frame!(MsLogon2DhChallenge)),
+            MsLogon2AuthState::Final => None,
         }
     }
 

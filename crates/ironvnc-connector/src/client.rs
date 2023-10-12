@@ -15,7 +15,7 @@ use crate::secret::Secret;
 use crate::security_handshake::{
     AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, MsLogon2SecurityHandshake,
     NoSecurityHandshake, RsaAesNeSecurityHandshake, RsaAesSecurityHandshake, SecurityHandshake, TransportUpgradeType,
-    UltraSecurityHandshake, VncAuthenticationHandshake, VncRand,
+    UltraSecurityHandshake, VeNCryptSecurityHandshake, VncAuthenticationHandshake, VncRand,
 };
 use crate::{Error, NextFrameInfo, Sequence, State};
 
@@ -269,6 +269,10 @@ impl ClientConnector {
             }
         }
     }
+
+    pub fn step_no_input(&mut self, output: &mut Vec<u8>) -> Result<usize, Error> {
+        self.step(&[], output)
+    }
 }
 
 impl Default for ClientConnector {
@@ -484,30 +488,28 @@ impl Sequence for ClientConnector {
         Ok(written)
     }
 
-    fn next_frame_info(&self, bytes: &[u8]) -> NextFrameInfo {
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
         match self.state {
-            ClientConnectorState::Failed => NextFrameInfo::Unexpected,
-            ClientConnectorState::ExchangeVersion => expect_next_frame!(ProtocolVersion, bytes),
+            ClientConnectorState::Failed => None,
+            ClientConnectorState::ExchangeVersion => Some(expect_next_frame!(ProtocolVersion)),
             ClientConnectorState::ExchangeSecurity { version, .. } => {
                 if version >= ProtocolVersion::V3_7 {
-                    expect_next_frame!(SecurityListV37, bytes)
+                    Some(expect_next_frame!(SecurityListV37))
                 } else {
-                    expect_next_frame!(SecurityChoiceV33, bytes)
+                    Some(expect_next_frame!(SecurityChoiceV33))
                 }
             }
-            ClientConnectorState::SecurityHandshake { ref handshake, .. } => handshake.next_frame_info(bytes),
-            ClientConnectorState::TransportUpgrade { .. } => NextFrameInfo::Unexpected,
+            ClientConnectorState::SecurityHandshake { ref handshake, .. } => handshake.next_frame_info(),
+            ClientConnectorState::TransportUpgrade { .. } => None,
             ClientConnectorState::WaitForSecurityResult { version, .. } => {
                 if version >= ProtocolVersion::V3_8 {
-                    expect_next_frame!(SecurityResultV38, bytes)
+                    Some(expect_next_frame!(SecurityResultV38))
                 } else {
-                    expect_next_frame!(SecurityResultV33, bytes)
+                    Some(expect_next_frame!(SecurityResultV33))
                 }
             }
-            ClientConnectorState::WaitForServerInit { .. } => {
-                expect_next_frame!(ServerInit, bytes)
-            }
-            ClientConnectorState::Connected { .. } => NextFrameInfo::Unexpected,
+            ClientConnectorState::WaitForServerInit { .. } => Some(expect_next_frame!(ServerInit)),
+            ClientConnectorState::Connected { .. } => None,
         }
     }
 
@@ -516,7 +518,7 @@ impl Sequence for ClientConnector {
     }
 }
 
-pub trait SecuritySelector: Send + Sync + core::fmt::Debug {
+pub trait SecuritySelector: Send + Sync + Debug {
     fn select_security(
         &self,
         types: &[SecurityType],
@@ -550,7 +552,9 @@ impl SecuritySelector for DefaultSecuritySelector {
         _: ProtocolVersion,
         auth_identity: &mut GenericAuthIdentity,
     ) -> Option<Box<dyn SecurityHandshake>> {
-        if types.contains(&SecurityType::RSA_AES) {
+        if types.contains(&SecurityType::VENCRYPT) {
+            Some(Box::new(VeNCryptSecurityHandshake::new(auth_identity.try_into().ok()?)))
+        } else if types.contains(&SecurityType::RSA_AES) {
             Some(Box::new(RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
             Some(Box::new(RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?)))

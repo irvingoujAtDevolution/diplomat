@@ -21,6 +21,7 @@ ironvnc-pdu.workspace = true
 ironrealvnc-pdu.workspace = true
 ironvnc-graphics.workspace = true
 ironard-mvs.workspace = true
+ironvencrypt-pdu.workspace = true
 tap = "1.0.1"
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }

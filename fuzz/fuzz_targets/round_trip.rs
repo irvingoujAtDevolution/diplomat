@@ -2,6 +2,10 @@
 
 use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
+use ironvencrypt_pdu::{
+    VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
+    VeNCryptSecuritySubtypeList,
+};
 use ironvnc_pdu::client::{FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat};
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::*;
@@ -114,4 +118,9 @@ wrapper! {
         HashExchange,
         CredentialsSubtype,
         RsaAesMessage<'a>,
+        VeNCryptProtocolVersion,
+        VeNCryptAcknowledgment,
+        VeNCryptSecuritySubtype,
+        VeNCryptSecuritySubtypeList,
+        VeNCryptPlainCredentials<'a>,
 }

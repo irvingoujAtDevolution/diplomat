@@ -1,7 +1,6 @@
-use core::str::FromStr;
-
 use alloc::boxed::Box;
 use alloc::format;
+use core::str::FromStr;
 
 use ironard_mvs::MvsDecoder;
 use ironvnc_graphics::raw::RawDecoder;

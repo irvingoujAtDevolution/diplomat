@@ -2,6 +2,10 @@
 
 use ironard_pdu::{ArdDisplayInfo, ArdDisplayInfo2};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
+use ironvencrypt_pdu::{
+    VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
+    VeNCryptSecuritySubtypeList,
+};
 use ironvnc_pdu::client::{FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat};
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::handshake::{
@@ -67,4 +71,9 @@ fuzz_target!(|data: &[u8]| {
     decode::<HashExchange>(data);
     decode::<CredentialsSubtype>(data);
     decode::<RsaAesMessage>(data);
+    decode::<VeNCryptProtocolVersion>(data);
+    decode::<VeNCryptAcknowledgment>(data);
+    decode::<VeNCryptSecuritySubtype>(data);
+    decode::<VeNCryptSecuritySubtypeList>(data);
+    decode::<VeNCryptPlainCredentials>(data);
 });
