@@ -11,7 +11,7 @@ use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::*;
 use ironvnc_pdu::initialisation::*;
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
-use ironvnc_pdu::server::SetColorMapEntries;
+use ironvnc_pdu::server::{Bell, SetColorMapEntries};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|message: AnyMessage<'_>| {
@@ -110,6 +110,7 @@ wrapper! {
         KeyEvent,
         PointerEvent,
         SetColorMapEntries,
+        Bell,
         ArdAutoFrameUpdate,
         ArdDisplayInfo,
         ArdDisplayInfo2,

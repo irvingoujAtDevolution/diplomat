@@ -87,7 +87,7 @@ where
 {
     FramebufferUpdate(FramebufferUpdate<'a, E>),
     SetColorMapEntries(SetColorMapEntries),
-    Bell(()),          // TODO: Bell message
+    Bell(Bell),
     ServerCutText(()), // TODO: ServerCutText
 }
 
@@ -98,13 +98,14 @@ where
     E: EncodingSet + arbitrary::Arbitrary<'a>,
 {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        match u.choose_index(2)? {
+        match u.choose_index(3)? {
             0 => Ok(MandatoryServerMessage::FramebufferUpdate(FramebufferUpdate::arbitrary(
                 u,
             )?)),
             1 => Ok(MandatoryServerMessage::SetColorMapEntries(
                 SetColorMapEntries::arbitrary(u)?,
             )),
+            2 => Ok(MandatoryServerMessage::Bell(Bell::arbitrary(u)?)),
             _ => unreachable!(),
         }
     }
@@ -119,13 +120,16 @@ where
         context: <MandatoryServerMessage<E> as PduWithContext>::Context<'_>,
         u: &mut arbitrary::Unstructured<'a>,
     ) -> arbitrary::Result<Self> {
-        match u.choose_index(2)? {
+        match u.choose_index(3)? {
             0 => Ok(MandatoryServerMessage::FramebufferUpdate(
                 FramebufferUpdate::arbitrary_with_context(&context.pixel_format, u)?,
             )),
             1 => Ok(MandatoryServerMessage::SetColorMapEntries(
                 <SetColorMapEntries as arbitrary::Arbitrary>::arbitrary(u)?,
             )),
+            2 => Ok(MandatoryServerMessage::Bell(<Bell as arbitrary::Arbitrary>::arbitrary(
+                u,
+            )?)),
             _ => unreachable!(),
         }
     }
@@ -147,7 +151,7 @@ where
                 MandatoryServerMessage::FramebufferUpdate(message.into_owned_pdu())
             }
             MandatoryServerMessage::SetColorMapEntries(message) => MandatoryServerMessage::SetColorMapEntries(message),
-            MandatoryServerMessage::Bell(_) => todo!(),
+            MandatoryServerMessage::Bell(message) => MandatoryServerMessage::Bell(message),
             MandatoryServerMessage::ServerCutText(_) => todo!(),
         }
     }
@@ -186,9 +190,7 @@ where
         match bytes[0] {
             0 => <FramebufferUpdate<E> as PduWithContext>::find_frame_length(&context.pixel_format, bytes),
             1 => SetColorMapEntries::find_frame_length(bytes),
-            2 => Err(Error::Other {
-                context: ErrorContext::new("Bell message not supported"),
-            }),
+            2 => Bell::find_frame_length(bytes),
             3 => Err(Error::Other {
                 context: ErrorContext::new("ServerCutText message not supported"),
             }),
@@ -208,7 +210,7 @@ where
         match self {
             MandatoryServerMessage::FramebufferUpdate(message) => message.encode_cursor(dst),
             MandatoryServerMessage::SetColorMapEntries(message) => message.encode_cursor(dst),
-            MandatoryServerMessage::Bell(_) => todo!(),
+            MandatoryServerMessage::Bell(message) => message.encode_cursor(dst),
             MandatoryServerMessage::ServerCutText(_) => todo!(),
         }
     }
@@ -217,7 +219,7 @@ where
         match self {
             MandatoryServerMessage::FramebufferUpdate(_) => <FramebufferUpdate<E> as TypedPdu>::HINT,
             MandatoryServerMessage::SetColorMapEntries(_) => <SetColorMapEntries as TypedPdu>::HINT,
-            MandatoryServerMessage::Bell(_) => todo!(),
+            MandatoryServerMessage::Bell(_) => <Bell as TypedPdu>::HINT,
             MandatoryServerMessage::ServerCutText(_) => todo!(),
         }
     }
@@ -226,7 +228,7 @@ where
         match self {
             MandatoryServerMessage::FramebufferUpdate(message) => message.frame_length(),
             MandatoryServerMessage::SetColorMapEntries(message) => message.frame_length(),
-            MandatoryServerMessage::Bell(_) => todo!(),
+            MandatoryServerMessage::Bell(message) => message.frame_length(),
             MandatoryServerMessage::ServerCutText(_) => todo!(),
         }
     }
@@ -243,7 +245,7 @@ where
             0 => FramebufferUpdate::decode_cursor_with_context(&context.pixel_format, src)
                 .map(MandatoryServerMessage::FramebufferUpdate),
             1 => SetColorMapEntries::decode_cursor(src).map(MandatoryServerMessage::SetColorMapEntries),
-            2 => todo!(),
+            2 => Bell::decode_cursor(src).map(MandatoryServerMessage::Bell),
             3 => todo!(),
             unexpected => Err(Error::UnexpectedMessageType {
                 name: Self::HINT.as_str(),
@@ -519,5 +521,47 @@ impl<'de> TypedPduDecode<'de> for SetColorMapEntries {
                 colors
             },
         })
+    }
+}
+
+//= https://www.rfc-editor.org/rfc/rfc6143#section-7.6.3
+//# A Bell message makes an audible signal on the client if it provides one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct Bell;
+
+impl ServerPdu for Bell {}
+
+impl_pdu_pod!(Bell);
+
+impl TypedPdu for Bell {
+    const HINT: &'static dyn PduHint = &ServerPduHint::Bell;
+
+    const MESSAGE_TYPE: u8 = 2;
+
+    const BODY_FIXED_PART_SIZE: usize = 0;
+
+    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(0)
+    }
+}
+
+impl TypedPduEncode for Bell {
+    fn encode_body_cursor(&self, _: &mut WriteCursor<'_>) -> Result<(), Error> {
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        <Self as TypedPdu>::HINT
+    }
+
+    fn body_length(&self) -> usize {
+        Self::BODY_FIXED_PART_SIZE
+    }
+}
+
+impl<'de> TypedPduDecode<'de> for Bell {
+    fn decode_body_cursor(_: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        Ok(Self)
     }
 }

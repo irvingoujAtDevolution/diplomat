@@ -74,6 +74,7 @@ encode_decode_round_trip_tests! {
     mslogon2_dh_challenge;
     mslogon2_response;
     set_color_map_entries;
+    bell;
     ard_display_info;
     ard_display_info2;
     ard_auto_frame_update;

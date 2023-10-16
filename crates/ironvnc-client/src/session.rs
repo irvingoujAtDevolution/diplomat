@@ -463,6 +463,7 @@ async fn handle_server_message(
             // Ask for the next framebuffer update
             send_framebuffer_update_request(framed, framebuffer, true).await?;
         }
+        MandatoryServerMessage::Bell(_) => debug!("Chime! Got a Bell message from the server"),
         _ => warn!(?message, "Not yet supported"),
     };
 

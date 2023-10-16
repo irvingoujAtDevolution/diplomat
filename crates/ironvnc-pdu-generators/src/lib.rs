@@ -15,7 +15,7 @@ use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
 use ironvnc_pdu::security::{
     DhChallenge, MsLogon2DhChallenge, MsLogon2Response, VncAuthenticationChallenge, VncAuthenticationResponse,
 };
-use ironvnc_pdu::server::{Color, FramebufferUpdate, MandatoryServerMessage, SetColorMapEntries};
+use ironvnc_pdu::server::{Bell, Color, FramebufferUpdate, MandatoryServerMessage, SetColorMapEntries};
 use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{Pdu as _, PduEncode, PduHint};
 use proptest::collection::vec;
@@ -241,7 +241,8 @@ pub fn pointer_event() -> impl Strategy<Value = PointerEvent> {
 pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static, EncodingSetPduTests>> {
     prop_oneof![
         framebuffer_update().prop_map(|(_pixel_format, message)| MandatoryServerMessage::FramebufferUpdate(message)),
-        set_color_map_entries().prop_map(MandatoryServerMessage::SetColorMapEntries)
+        set_color_map_entries().prop_map(MandatoryServerMessage::SetColorMapEntries),
+        bell().prop_map(MandatoryServerMessage::Bell),
     ]
 }
 
@@ -288,6 +289,10 @@ prop_compose! {
             colors,
         }
     }
+}
+
+pub fn bell() -> impl Strategy<Value = Bell> {
+    Just(Bell)
 }
 
 pub fn ard_display() -> impl Strategy<Value = ArdDisplay> {
