@@ -230,7 +230,7 @@ impl Sequence for MsLogon2SecurityHandshake {
     }
 }
 
-impl SecurityHandshake for MsLogon2SecurityHandshake {
+impl SecurityHandshake<SecurityType> for MsLogon2SecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::MSLOGONII_AUTHENTICATION
     }

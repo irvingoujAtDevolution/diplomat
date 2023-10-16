@@ -1,7 +1,7 @@
 #![no_main]
 
 use ironvnc_connector::client::ClientConnector;
-use ironvnc_connector::{NextFrameInfo, Sequence as _};
+use ironvnc_connector::{Sequence as _};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|input: Input<'_>| {

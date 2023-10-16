@@ -1,9 +1,8 @@
 //! Pixel data in a specific encoding to send after a FramebufferUpdate message
 
+use alloc::fmt;
 use core::fmt::Debug;
 use core::mem::size_of;
-
-use alloc::fmt;
 
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::pixel_format::PixelFormat;

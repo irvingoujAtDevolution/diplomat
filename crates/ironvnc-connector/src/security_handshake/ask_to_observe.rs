@@ -36,7 +36,7 @@ impl Sequence for AskToObserveSecurityHandshake {
     }
 }
 
-impl SecurityHandshake for AskToObserveSecurityHandshake {
+impl SecurityHandshake<SecurityType> for AskToObserveSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::ASK_TO_OBSERVE
     }

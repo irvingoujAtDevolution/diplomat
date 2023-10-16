@@ -4,13 +4,14 @@ use ironvnc_connector::client::{ClientConnector, ClientConnectorState, DefaultSe
 use ironvnc_connector::security_handshake::{
     DhAuthIdentity, DhSecurityHandshake, NoSecurityHandshake, SecurityHandshake, VncAuthenticationHandshake,
 };
+use ironvnc_pdu::handshake::SecurityType;
 use ironvnc_pdu_generators::{protocol_version, server_init, valid_security_type_v37};
 use proptest::prelude::*;
 use proptest::strategy::LazyJust;
 
 use crate::rand::DummyRand;
 
-pub fn security_handshake() -> impl Strategy<Value = Box<dyn SecurityHandshake>> {
+pub fn security_handshake() -> impl Strategy<Value = Box<dyn SecurityHandshake<SecurityType>>> {
     prop_oneof![
         LazyJust::new(|| Box::new(NoSecurityHandshake) as Box<_>),
         LazyJust::new(|| Box::new(VncAuthenticationHandshake::new(Default::default())) as Box<_>),

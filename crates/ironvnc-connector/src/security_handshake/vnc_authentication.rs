@@ -146,7 +146,7 @@ impl Sequence for VncAuthenticationHandshake {
     }
 }
 
-impl SecurityHandshake for VncAuthenticationHandshake {
+impl SecurityHandshake<SecurityType> for VncAuthenticationHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::VNC_AUTHENTICATION
     }

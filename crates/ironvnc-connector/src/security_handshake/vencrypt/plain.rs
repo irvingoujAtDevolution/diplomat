@@ -4,8 +4,7 @@ use core::any::Any;
 use ironvencrypt_pdu::{VeNCryptPlainCredentials, VeNCryptSecuritySubtype};
 use ironvnc_pdu::PduEncode;
 
-use crate::security_handshake::vencrypt::VeNCryptSubtypeSecurityHandshake;
-use crate::security_handshake::VeNCryptAuthIdentity;
+use crate::security_handshake::{SecurityHandshake, VeNCryptAuthIdentity};
 use crate::{Error, NextFrameInfo, Sequence, State};
 
 #[derive(Debug, Default)]
@@ -80,7 +79,7 @@ impl Sequence for VeNCryptPlainSecurityHandshake {
     }
 }
 
-impl VeNCryptSubtypeSecurityHandshake for VeNCryptPlainSecurityHandshake {
+impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptPlainSecurityHandshake {
     fn security_type(&self) -> VeNCryptSecuritySubtype {
         VeNCryptSecuritySubtype::Plain
     }

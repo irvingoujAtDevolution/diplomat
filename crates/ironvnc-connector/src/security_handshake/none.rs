@@ -29,7 +29,7 @@ impl Sequence for NoSecurityHandshake {
     }
 }
 
-impl SecurityHandshake for NoSecurityHandshake {
+impl SecurityHandshake<SecurityType> for NoSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::NONE
     }

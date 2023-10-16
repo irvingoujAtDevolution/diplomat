@@ -30,12 +30,13 @@ pub enum ClientConnectorState {
     },
     SecurityHandshake {
         version: ProtocolVersion,
-        handshake: Box<dyn SecurityHandshake>,
+        handshake: Box<dyn SecurityHandshake<SecurityType>>,
     },
     TransportUpgrade {
         version: ProtocolVersion,
         security: SecurityType,
         upgrade_type: TransportUpgradeType,
+        handshake: Box<dyn SecurityHandshake<SecurityType>>,
     },
     WaitForSecurityResult {
         version: ProtocolVersion,
@@ -252,22 +253,23 @@ impl ClientConnector {
             "ClientConnect is not in TransportUpgrade state"
         );
 
-        if let ClientConnectorState::TransportUpgrade {
-            upgrade_type,
-            version,
-            security,
-        } = &self.state
-        {
-            match upgrade_type {
-                TransportUpgradeType::TLS => unimplemented!(),
-                TransportUpgradeType::RA2(_) => {
-                    self.state = ClientConnectorState::WaitForSecurityResult {
-                        version: *version,
-                        security: *security,
-                    };
+        let next_state = match core::mem::take(&mut self.state) {
+            ClientConnectorState::TransportUpgrade {
+                upgrade_type,
+                version,
+                security,
+                mut handshake,
+            } => match upgrade_type {
+                TransportUpgradeType::TLS => {
+                    handshake.mark_transport_as_upgraded();
+                    ClientConnectorState::SecurityHandshake { version, handshake }
                 }
-            }
-        }
+                TransportUpgradeType::RA2(_) => ClientConnectorState::WaitForSecurityResult { version, security },
+            },
+            other => other,
+        };
+
+        self.state = next_state;
     }
 
     pub fn step_no_input(&mut self, output: &mut Vec<u8>) -> Result<usize, Error> {
@@ -407,26 +409,24 @@ impl Sequence for ClientConnector {
             ClientConnectorState::SecurityHandshake { version, mut handshake } => {
                 let written = handshake.step(input, output)?;
 
-                let next_state = if handshake.state().is_terminal() {
-                    let security = handshake.security_type();
-
-                    if let Some(upgrade_type) = handshake.transport_upgrade_type() {
-                        ClientConnectorState::TransportUpgrade {
-                            version,
-                            security,
-                            upgrade_type,
-                        }
-                    } else {
-                        ClientConnectorState::WaitForSecurityResult { version, security }
+                let security = handshake.security_type();
+                let next_state = if let Some(upgrade_type) = handshake.transport_upgrade_type() {
+                    ClientConnectorState::TransportUpgrade {
+                        version,
+                        security,
+                        upgrade_type,
+                        handshake,
                     }
+                } else if handshake.state().is_terminal() {
+                    ClientConnectorState::WaitForSecurityResult { version, security }
                 } else {
                     ClientConnectorState::SecurityHandshake { version, handshake }
                 };
 
                 (written, next_state)
             }
-            ClientConnectorState::TransportUpgrade { version, security, .. } => {
-                (0, ClientConnectorState::WaitForSecurityResult { version, security })
+            ClientConnectorState::TransportUpgrade { .. } => {
+                return Err(Error::new("Authentication failed: transport hasn't been upgraded"))
             }
             ClientConnectorState::WaitForSecurityResult { version, security } => {
                 let mut encode_client_init = || -> Result<usize, Error> {
@@ -524,7 +524,7 @@ pub trait SecuritySelector: Send + Sync + Debug {
         types: &[SecurityType],
         version: ProtocolVersion,
         auth_identity: &mut GenericAuthIdentity,
-    ) -> Option<Box<dyn SecurityHandshake>>;
+    ) -> Option<Box<dyn SecurityHandshake<SecurityType>>>;
 
     fn boxed_clone(&self) -> Box<dyn SecuritySelector>;
 }
@@ -551,7 +551,7 @@ impl SecuritySelector for DefaultSecuritySelector {
         types: &[SecurityType],
         _: ProtocolVersion,
         auth_identity: &mut GenericAuthIdentity,
-    ) -> Option<Box<dyn SecurityHandshake>> {
+    ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
         if types.contains(&SecurityType::VENCRYPT) {
             Some(Box::new(VeNCryptSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::RSA_AES) {

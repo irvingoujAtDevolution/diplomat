@@ -30,7 +30,7 @@ impl Sequence for UltraSecurityHandshake {
     }
 }
 
-impl SecurityHandshake for UltraSecurityHandshake {
+impl SecurityHandshake<SecurityType> for UltraSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::ULTRA
     }

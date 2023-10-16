@@ -30,6 +30,7 @@ tracing.workspace = true
 smallvec = "1.11"
 imgref = "1.9"
 rgb = { version = "0.8", features = ["argb"] }
+tokio-rustls = { version = "0.24", default-features = false, features = ["dangerous_configuration"] }
 
 [build-dependencies]
 shadow-rs = "0.23.0"

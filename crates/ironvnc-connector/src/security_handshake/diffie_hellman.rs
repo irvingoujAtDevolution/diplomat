@@ -269,7 +269,7 @@ impl Sequence for DhSecurityHandshake {
     }
 }
 
-impl SecurityHandshake for DhSecurityHandshake {
+impl SecurityHandshake<SecurityType> for DhSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::DIFFIE_HELLMAN_AUTHENTICATION
     }

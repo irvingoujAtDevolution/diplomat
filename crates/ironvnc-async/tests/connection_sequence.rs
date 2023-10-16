@@ -95,7 +95,7 @@ mod security_selectors {
                     types: &[SecurityType],
                     _: ProtocolVersion,
                     auth_identity: &mut GenericAuthIdentity,
-                ) -> Option<Box<dyn SecurityHandshake>> {
+                ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
                     if types.contains(&$security_type) {
                         Some(Box::new(<$security>::new(auth_identity.try_into().ok()?)))
                     } else {
@@ -131,7 +131,7 @@ mod security_selectors {
             types: &[SecurityType],
             _: ProtocolVersion,
             auth_identity: &mut GenericAuthIdentity,
-        ) -> Option<Box<dyn SecurityHandshake>> {
+        ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
             if types.contains(&SecurityType::ULTRA) {
                 Some(Box::new(UltraSecurityHandshake))
             } else if types.contains(&SecurityType::VNC_AUTHENTICATION) {
@@ -157,7 +157,7 @@ mod security_selectors {
             types: &[SecurityType],
             _: ProtocolVersion,
             auth_identity: &mut GenericAuthIdentity,
-        ) -> Option<Box<dyn SecurityHandshake>> {
+        ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
             if types.contains(&SecurityType::ULTRA) {
                 Some(Box::new(UltraSecurityHandshake))
             } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
@@ -504,6 +504,103 @@ fn v38_vencrypt_plain_security_case() -> TestCase {
     }
 }
 
+fn v38_vencrypt_x509_none_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VENCRYPT],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::X509None],
+            })
+            .with(VeNCryptAcknowledgment { ack: 1 })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
+            username: Some("username".into()),
+            password: Some(Secret::new("password".into())),
+            rand: Some(Box::<OsRng>::default()),
+        })
+        .with_security_selector(VeNCryptSecuritySelector),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::VENCRYPT,
+            server_init: server_init(),
+        },
+    }
+}
+
+fn v38_vencrypt_x509_vnc_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VENCRYPT],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::X509Vnc],
+            })
+            .with(VeNCryptAcknowledgment { ack: 1 })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
+            username: Some("username".into()),
+            password: Some(Secret::new("password".into())),
+            rand: Some(Box::<OsRng>::default()),
+        })
+        .with_security_selector(VeNCryptSecuritySelector),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::VENCRYPT,
+            server_init: server_init(),
+        },
+    }
+}
+
+fn v38_vencrypt_x509_plain_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VENCRYPT],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::X509Plain],
+            })
+            .with(VeNCryptAcknowledgment { ack: 1 })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
+            username: Some("username".into()),
+            password: Some(Secret::new("password".into())),
+            rand: Some(Box::<OsRng>::default()),
+        })
+        .with_security_selector(VeNCryptSecuritySelector),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::VENCRYPT,
+            server_init: server_init(),
+        },
+    }
+}
+
 #[rstest]
 #[timeout(Duration::from_millis(100))]
 #[case::v38_no_security(v38_no_security_case())]
@@ -516,14 +613,24 @@ fn v38_vencrypt_plain_security_case() -> TestCase {
 #[case::v38_vencrypt_none_security(v38_vencrypt_none_security_case())]
 #[case::v38_vencrypt_vnc_security(v38_vencrypt_vnc_security_case())]
 #[case::v38_vencrypt_plain_security(v38_vencrypt_plain_security_case())]
+#[case::v38_vencrypt_x509_none_security(v38_vencrypt_x509_none_security_case())]
+#[case::v38_vencrypt_x509_vnc_security(v38_vencrypt_x509_vnc_security_case())]
+#[case::v38_vencrypt_x509_plain_security(v38_vencrypt_x509_plain_security_case())]
 #[tokio::test]
 async fn connect(#[case] mut test_case: TestCase) {
-    let result = ironvnc_async::connector::connect(&mut test_case.stream, &mut test_case.connector)
-        .await
-        .expect("connection result");
+    loop {
+        let result = ironvnc_async::connector::connect(&mut test_case.stream, &mut test_case.connector)
+            .await
+            .expect("connection result");
 
-    match result {
-        ConnectionState::Connected(result) => assert_eq!(result, test_case.result),
-        ConnectionState::TransportUpgrade => unreachable!(),
+        match result {
+            ConnectionState::Connected(result) => {
+                assert_eq!(result, test_case.result);
+                break;
+            }
+            ConnectionState::TransportUpgrade => {
+                test_case.connector.mark_transport_as_upgraded();
+            }
+        }
     }
 }

@@ -35,7 +35,7 @@ impl Sequence for RsaAesSecurityHandshake {
     }
 }
 
-impl SecurityHandshake for RsaAesSecurityHandshake {
+impl SecurityHandshake<SecurityType> for RsaAesSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::RSA_AES
     }

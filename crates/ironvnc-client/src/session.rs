@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::io;
+use std::sync::Arc;
 
 use anyhow::Context as _;
 use imgref::ImgVec;
@@ -22,15 +23,16 @@ use smallvec::SmallVec;
 use tap::prelude::*;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
+use tokio_rustls::rustls::ServerName;
 
 use crate::cli::Encodings;
 
 pub struct BackendHandle {
-    tx: mpsc::UnboundedSender<ironvnc_softbuffer::InputEvent>,
+    tx: mpsc::UnboundedSender<InputEvent>,
 }
 
 impl ironvnc_softbuffer::InputHandler for BackendHandle {
-    fn on_event(&mut self, event: ironvnc_softbuffer::InputEvent) {
+    fn on_event(&mut self, event: InputEvent) {
         let _ = self.tx.send(event);
     }
 
@@ -46,8 +48,8 @@ impl From<BackendHandle> for ironvnc_softbuffer::InputCallback {
 }
 
 pub struct Backend {
-    input_event_tx: mpsc::UnboundedSender<ironvnc_softbuffer::InputEvent>,
-    input_event_rx: mpsc::UnboundedReceiver<ironvnc_softbuffer::InputEvent>,
+    input_event_tx: mpsc::UnboundedSender<InputEvent>,
+    input_event_rx: mpsc::UnboundedReceiver<InputEvent>,
     host: String,
     port: u16,
     auth_identity: GenericAuthIdentity,
@@ -127,11 +129,10 @@ async fn connect(
     port: u16,
     auth_identity: GenericAuthIdentity,
 ) -> anyhow::Result<(ConnectionResult, ErasedReadWrite)> {
-    let mut transport = TcpStream::connect((host, port))
+    let mut transport = TcpStream::connect((host.clone(), port))
         .await
         .context("couldn't connect to host using TCP")?
         .pipe(Box::new) as ErasedReadWrite;
-
     let mut connector = ironvnc::connector::client::ClientConnector::from_auth_identity(auth_identity);
 
     trace!("TCP connection established");
@@ -149,7 +150,23 @@ async fn connect(
                     .expect("If state is TransportUpgrade, we has to have transport upgrade type set");
 
                 let new_transport = match upgrade_type {
-                    TransportUpgradeType::TLS => unimplemented!(), // TODO: Add TLS upgrade here when we add an authentication type that requires it
+                    TransportUpgradeType::TLS => {
+                        let mut config = tokio_rustls::rustls::client::ClientConfig::builder()
+                            .with_safe_defaults()
+                            .with_custom_certificate_verifier(Arc::new(danger::NoCertificateVerification))
+                            .with_no_client_auth();
+
+                        // This adds support for the SSLKEYLOGFILE env variable((https://wiki.wireshark.org/TLS#using-the-pre-master-secret)
+                        config.key_log = Arc::new(tokio_rustls::rustls::KeyLogFile::new());
+
+                        let server_name = ServerName::try_from(host.as_str()).context("invalid subject name")?;
+
+                        tokio_rustls::TlsConnector::from(Arc::new(config))
+                            .connect(server_name, transport)
+                            .await
+                            .context("TLS handshake failed")?
+                            .pipe(Box::new) as ErasedReadWrite
+                    }
                     TransportUpgradeType::RA2(ref mut context) => {
                         let context = context
                             .take()
@@ -174,7 +191,7 @@ async fn connect(
 async fn active_session(
     mut framed: Framed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
-    mut input_event_rx: mpsc::UnboundedReceiver<ironvnc_softbuffer::InputEvent>,
+    mut input_event_rx: mpsc::UnboundedReceiver<InputEvent>,
     result: ConnectionResult,
     encodings: Encodings,
 ) -> anyhow::Result<()> {
@@ -561,7 +578,7 @@ impl EncodingSet for EncodingSetIron {
 
     fn read_data<'r>(
         encoding_type: EncodingTypeIron,
-        context: &ironvnc::pdu::encoding::Context<'_>,
+        context: &encoding::Context<'_>,
         src: &mut ReadCursor<'r>,
     ) -> Result<&'r [u8], Error> {
         match encoding_type {
@@ -572,7 +589,7 @@ impl EncodingSet for EncodingSetIron {
 
     fn find_data_length(
         encoding_type: EncodingTypeIron,
-        context: &ironvnc::pdu::encoding::Context<'_>,
+        context: &encoding::Context<'_>,
         src: &mut ReadCursor<'_>,
     ) -> Result<usize, Error> {
         match encoding_type {
@@ -592,6 +609,29 @@ impl EncodingSet for EncodingSetIron {
         match encoding_type {
             EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::raw_encoding_type(vnc),
             EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::raw_encoding_type(ard),
+        }
+    }
+}
+
+mod danger {
+    use std::time::SystemTime;
+
+    use tokio_rustls::rustls::client::ServerCertVerified;
+    use tokio_rustls::rustls::{Certificate, Error, ServerName};
+
+    pub(super) struct NoCertificateVerification;
+
+    impl tokio_rustls::rustls::client::ServerCertVerifier for NoCertificateVerification {
+        fn verify_server_cert(
+            &self,
+            _end_entity: &Certificate,
+            _intermediates: &[Certificate],
+            _server_name: &ServerName,
+            _scts: &mut dyn Iterator<Item = &[u8]>,
+            _ocsp_response: &[u8],
+            _now: SystemTime,
+        ) -> Result<ServerCertVerified, Error> {
+            Ok(ServerCertVerified::assertion())
         }
     }
 }

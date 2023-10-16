@@ -36,7 +36,7 @@ impl Sequence for AskToControlSecurityHandshake {
     }
 }
 
-impl SecurityHandshake for AskToControlSecurityHandshake {
+impl SecurityHandshake<SecurityType> for AskToControlSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::ASK_TO_CONTROL
     }

@@ -13,7 +13,6 @@ mod vnc_authentication;
 pub use ask_to_control::{AskToControlAuthIdentity, AskToControlSecurityHandshake, AskToControlState};
 pub use ask_to_observe::{AskToObserveAuthIdentity, AskToObserveSecurityHandshake, AskToObserveState};
 pub use diffie_hellman::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake};
-use ironvnc_pdu::handshake::SecurityType;
 pub use mslogon::{MsLogon2AuthIdentity, MsLogon2SecurityHandshake};
 pub use none::NoSecurityHandshake;
 pub use rsa_aes::RsaAesSecurityHandshake;
@@ -29,21 +28,23 @@ pub trait VncRand: rand_core::CryptoRngCore + Send + Sync {}
 
 impl<T: rand_core::CryptoRngCore + Send + Sync> VncRand for T {}
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum TransportUpgradeType {
     TLS,
     RA2(Option<Ra2Context>),
 }
 
-pub trait SecurityHandshake: Sequence + core::fmt::Debug {
-    fn security_type(&self) -> SecurityType;
+pub trait SecurityHandshake<T>: Sequence + core::fmt::Debug {
+    fn security_type(&self) -> T;
     fn transport_upgrade_type(&mut self) -> Option<TransportUpgradeType> {
         None
     }
+
+    fn mark_transport_as_upgraded(&mut self) {}
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecurityHandshake> {
+impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecurityHandshake<ironvnc_pdu::handshake::SecurityType>> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         match u.choose_index(10)? {
             0 => Ok(Box::new(NoSecurityHandshake)),

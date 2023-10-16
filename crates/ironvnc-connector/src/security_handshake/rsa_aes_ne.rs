@@ -487,7 +487,7 @@ fn compute_hash(
     Ok(hasher.finalize().try_into().unwrap())
 }
 
-impl SecurityHandshake for RsaAesNeSecurityHandshake {
+impl SecurityHandshake<SecurityType> for RsaAesNeSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::RSA_AES_UNENCRYPTED
     }
@@ -582,6 +582,12 @@ impl Debug for Ra2Context {
             .field("client-nonce", &self.client_nonce)
             .field("server-nonce", &self.client_nonce)
             .finish()
+    }
+}
+
+impl PartialEq for Ra2Context {
+    fn eq(&self, other: &Self) -> bool {
+        self.server_nonce.eq(&other.server_nonce) && self.client_nonce.eq(&other.client_nonce)
     }
 }
 
