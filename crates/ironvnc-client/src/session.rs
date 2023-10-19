@@ -10,7 +10,9 @@ use ironvnc::connector::decoder::{decoder, ImageEncoding};
 use ironvnc::connector::security_handshake::TransportUpgradeType;
 use ironvnc::graphics::raw::RawDecoder;
 use ironvnc::graphics::{self, Color, Framebuffer, PixelsDecoder};
-use ironvnc::pdu::client::{ClientPdu, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings};
+use ironvnc::pdu::client::{
+    ClientPdu, FramebufferUpdateRequest, KeyEvent, MouseButtonMask, PointerEvent, SetEncodings,
+};
 use ironvnc::pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc::pdu::encoding::{self, EncodingSet, EncodingSetRfc6143, EncodingType, EncodingTypeRfc6143};
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
@@ -18,7 +20,7 @@ use ironvnc::pdu::{Error, ErrorContext, PduDecode, PduDecodeWithContext, PduEnco
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
-use ironvnc_softbuffer::{FrontendHandle, ImageRegion, InputEvent};
+use ironvnc_softbuffer::{FrontendHandle, ImageRegion, InputEvent, MouseButton, UiEvent};
 use smallvec::SmallVec;
 use tap::prelude::*;
 use tokio::net::TcpStream;
@@ -27,12 +29,12 @@ use tokio_rustls::rustls::ServerName;
 
 use crate::cli::Encodings;
 
-pub struct BackendHandle {
-    tx: mpsc::UnboundedSender<InputEvent>,
+pub struct VncUiEventHandler {
+    tx: mpsc::UnboundedSender<UiEvent>,
 }
 
-impl ironvnc_softbuffer::InputHandler for BackendHandle {
-    fn on_event(&mut self, event: InputEvent) {
+impl ironvnc_softbuffer::UiEventHandler for VncUiEventHandler {
+    fn on_event(&mut self, event: UiEvent) {
         let _ = self.tx.send(event);
     }
 
@@ -41,22 +43,22 @@ impl ironvnc_softbuffer::InputHandler for BackendHandle {
     }
 }
 
-impl From<BackendHandle> for ironvnc_softbuffer::InputCallback {
-    fn from(value: BackendHandle) -> Self {
+impl From<VncUiEventHandler> for ironvnc_softbuffer::UiEventCallback {
+    fn from(value: VncUiEventHandler) -> Self {
         Self::new(value)
     }
 }
 
-pub struct Backend {
-    input_event_tx: mpsc::UnboundedSender<InputEvent>,
-    input_event_rx: mpsc::UnboundedReceiver<InputEvent>,
+pub struct VncSession {
+    input_event_tx: mpsc::UnboundedSender<UiEvent>,
+    input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
     host: String,
     port: u16,
     auth_identity: GenericAuthIdentity,
     encodings: Encodings,
 }
 
-impl Backend {
+impl VncSession {
     pub fn init(host: String, port: u16, auth_identity: GenericAuthIdentity, encodings: Encodings) -> Self {
         let (input_event_tx, input_event_rx) = mpsc::unbounded_channel();
 
@@ -70,8 +72,8 @@ impl Backend {
         }
     }
 
-    pub fn handle(&self) -> BackendHandle {
-        BackendHandle {
+    pub fn ui_event_handler(&self) -> VncUiEventHandler {
+        VncUiEventHandler {
             tx: self.input_event_tx.clone(),
         }
     }
@@ -191,7 +193,7 @@ async fn connect(
 async fn active_session(
     mut framed: Framed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
-    mut input_event_rx: mpsc::UnboundedReceiver<InputEvent>,
+    mut input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
     result: ConnectionResult,
     encodings: Encodings,
 ) -> anyhow::Result<()> {
@@ -238,11 +240,11 @@ async fn active_session(
     // Send the initial framebuffer update request
     send_framebuffer_update_request(&mut framed, &framebuffer, false).await?;
 
-    // TODO(@CBenoit): better pointer handling logic
-    //     See: https://github.com/Devolutions/IronRDP/blob/6b660fa298a3d7bc92ea3dc80468a7d4cbc45bc2/crates/ironrdp-input/src/lib.rs
-    let mut pointer_button_mask = 0;
-    let mut pointer_pos_x = 0;
-    let mut pointer_pos_y = 0;
+    let mut pointer_button_mask = MouseButtonMask::empty();
+    let mut pointer_x = 0;
+    let mut pointer_y = 0;
+    let mut wheel_delta_line_x_acc = 0.0;
+    let mut wheel_delta_line_y_acc = 0.0;
 
     'main_loop: loop {
         tokio::select! {
@@ -272,35 +274,79 @@ async fn active_session(
                 let input_event = input_event.context("GUI is stopped")?;
 
                 match input_event {
-                    InputEvent::WindowResize { width, height } => {
+                    UiEvent::WindowResize { width, height } => {
                         // TODO(@CBenoit): support for dynamic resizing
                         trace!(width, height, "Resize event");
                     }
-                    InputEvent::WindowClosed => {
+                    UiEvent::WindowClosed => {
                         break 'main_loop;
                     }
-                    InputEvent::RedrawRequested => {
+                    UiEvent::RedrawRequested => {
                         emit_whole_image_region(&framebuffer, frontend_handle);
                     }
-                    InputEvent::KeyEvent { is_down, key } => {
+                    UiEvent::Input(InputEvent::Key { is_down, key }) => {
                         trace!(is_down, %key, "Key event");
                         let message = KeyEvent { down_flag: is_down, key: key.as_u32() };
                         send_message(&mut framed, &message).await?;
                     }
-                    InputEvent::PointerMoved { x_pos, y_pos } => {
-                        trace!(x_pos, y_pos, "Pointer moved");
-                        pointer_pos_x = x_pos as u16;
-                        pointer_pos_y = y_pos as u16;
-                        let message = PointerEvent { button_mask: pointer_button_mask, x_pos: pointer_pos_x, y_pos: pointer_pos_y };
+                    UiEvent::Input(InputEvent::PointerMoved { x, y }) => {
+                        trace!(x, y, "Pointer moved");
+                        pointer_x = x;
+                        pointer_y = y;
+                        let message = PointerEvent { button_mask: pointer_button_mask, x_position: x, y_position: y };
                         send_message(&mut framed, &message).await?;
                     }
-                    InputEvent::MouseButton { is_down } => {
+                    UiEvent::Input(InputEvent::MouseButton { is_down, button }) => {
                         trace!(is_down, "Mouse button");
-                        pointer_button_mask = if is_down { 1 } else { 0 };
-                        let message = PointerEvent { button_mask: pointer_button_mask, x_pos: pointer_pos_x, y_pos: pointer_pos_y };
+
+                        let mask = match button {
+                            MouseButton::Left => MouseButtonMask::LEFT,
+                            MouseButton::Middle => MouseButtonMask::MIDDLE,
+                            MouseButton::Right => MouseButtonMask::RIGHT,
+                            // NOTE: VNC does not support these buttons without extensions, just skip them
+                            MouseButton::X1 | MouseButton::X2 => continue,
+                        };
+
+                        pointer_button_mask.set(mask, is_down);
+
+                        let message = PointerEvent { button_mask: pointer_button_mask, x_position: pointer_x, y_position: pointer_y };
                         send_message(&mut framed, &message).await?;
                     }
-                    InputEvent::ClientCutText(()) => {
+                    UiEvent::Input(InputEvent::MouseWheel { delta_line_x, delta_line_y }) => {
+                        trace!(delta_line_x, wheel_delta_line_x_acc, delta_line_y, wheel_delta_line_y_acc);
+
+                        // NOTE(@CBenoit): is there some sort of server scale factor to take into account? Only for ARD?
+
+                        wheel_delta_line_x_acc += delta_line_x;
+                        wheel_delta_line_y_acc += delta_line_y;
+
+                        while wheel_delta_line_x_acc.abs() > 0.99 || wheel_delta_line_y_acc.abs() > 0.99 {
+                            let mut mask_with_wheel = pointer_button_mask;
+
+                            if wheel_delta_line_x_acc > 0.99 {
+                                mask_with_wheel.insert(MouseButtonMask::WHEEL_RIGHT);
+                                wheel_delta_line_x_acc -= 1.0;
+                            } else if wheel_delta_line_x_acc < -0.99 {
+                                mask_with_wheel.insert(MouseButtonMask::WHEEL_LEFT);
+                                wheel_delta_line_x_acc += 1.0;
+                            }
+
+                            if wheel_delta_line_y_acc > 0.99 {
+                                mask_with_wheel.insert(MouseButtonMask::WHEEL_UP);
+                                wheel_delta_line_y_acc -= 1.0;
+                            } else if wheel_delta_line_y_acc < -0.99 {
+                                mask_with_wheel.insert(MouseButtonMask::WHEEL_DOWN);
+                                wheel_delta_line_y_acc += 1.0;
+                            }
+
+                            // Scroll one line by pressing the "wheel scroll buttons"
+                            send_message(&mut framed, &PointerEvent { button_mask: mask_with_wheel, x_position: pointer_x, y_position: pointer_y }).await?;
+
+                            // Unpress the "wheel scroll buttons"
+                            send_message(&mut framed, &PointerEvent { button_mask: pointer_button_mask, x_position: pointer_x, y_position: pointer_y }).await?;
+                        }
+                    }
+                    UiEvent::Input(InputEvent::ClientCutText(())) => {
                         // TODO(@CBenoit): support for ClientCutText
                     }
                 }

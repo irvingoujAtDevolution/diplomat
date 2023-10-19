@@ -4,7 +4,8 @@ mod security;
 pub use encoding::{encoding, encoding_data, encoding_type, rectangle, EncodingSetPduTests};
 use ironard_pdu::{ArdAutoFrameUpdate, ArdClientMessage, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc_pdu::client::{
-    FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, PointerEvent, SetEncodings, SetPixelFormat,
+    FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask, PointerEvent, SetEncodings,
+    SetPixelFormat,
 };
 use ironvnc_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
@@ -228,14 +229,21 @@ pub fn key_event() -> impl Strategy<Value = KeyEvent> {
     (prop::bool::ANY, (1..u32::MAX).no_shrink()).prop_map(|(down_flag, key)| KeyEvent { down_flag, key })
 }
 
+pub fn mouse_button_mask() -> impl Strategy<Value = MouseButtonMask> {
+    prop::num::u8::ANY.prop_map(MouseButtonMask::from_bits_retain)
+}
+
 pub fn pointer_event() -> impl Strategy<Value = PointerEvent> {
-    (prop::num::u8::ANY, (1..u16::MAX).no_shrink(), (1..u16::MAX).no_shrink()).prop_map(
-        |(button_mask, x_pos, y_pos)| PointerEvent {
-            button_mask,
-            x_pos,
-            y_pos,
-        },
+    (
+        mouse_button_mask(),
+        (1..u16::MAX).no_shrink(),
+        (1..u16::MAX).no_shrink(),
     )
+        .prop_map(|(button_mask, x_position, y_position)| PointerEvent {
+            button_mask,
+            x_position,
+            y_position,
+        })
 }
 
 pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static, EncodingSetPduTests>> {

@@ -4,12 +4,13 @@ use anyhow::Context as _;
 use ironvnc_input::{unicode_char_to_x11_keysym, KeySym};
 use tap::prelude::*;
 use winit::dpi::{LogicalPosition, LogicalSize};
-use winit::event::{self, ElementState, Event, WindowEvent};
+use winit::event::{self, Event, WindowEvent};
 use winit::event_loop::{ControlFlow, EventLoop, EventLoopBuilder};
 use winit::window::{Window, WindowBuilder};
 
 use crate::handle::{FrontendHandle, RemoteEvent};
-use crate::input_event::{InputCallback, InputEvent, InputHandler as _};
+use crate::input_event::{UiEvent, UiEventCallback};
+use crate::InputEvent;
 
 type PressedUnicodeKey = std::collections::HashMap<event::ScanCode, KeySym>;
 
@@ -44,7 +45,7 @@ impl Frontend {
         }
     }
 
-    pub fn run(self, input_callback: impl Into<InputCallback>) -> ! {
+    pub fn run(self, input_callback: impl Into<UiEventCallback>) -> ! {
         run_impl(self, input_callback.into())
     }
 }
@@ -54,7 +55,7 @@ fn get_window_logical_size(window: &Window) -> LogicalSize<u32> {
     physical_size.to_logical(window.scale_factor())
 }
 
-fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
+fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback) -> ! {
     let Frontend {
         window,
         event_loop,
@@ -84,7 +85,7 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                     let logical_size = LogicalSize::<u32>::from_physical(physical_size, window.scale_factor());
                     debug!(?physical_size, ?logical_size, "Resized");
 
-                    input_callback.on_event(InputEvent::WindowResize {
+                    input_callback.on_event(UiEvent::WindowResize {
                         width: logical_size.width,
                         height: logical_size.height,
                     });
@@ -96,11 +97,11 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                     // TODO(@CBenoit): File upload
                 }
                 WindowEvent::KeyboardInput { input, .. } => {
-                    let is_down = matches!(input.state, event::ElementState::Pressed);
+                    let is_down = input.state == event::ElementState::Pressed;
 
                     if let Some(key) = input.virtual_keycode.and_then(winit_vkcode_to_x11_keysym_special_keys) {
                         debug!(is_down, %key, "Received a special key event");
-                        input_callback.on_event(InputEvent::KeyEvent { is_down, key });
+                        input_callback.on_event(InputEvent::Key { is_down, key });
                     } else {
                         let scancode = input.scancode;
 
@@ -109,7 +110,7 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                             pending_keystroke = Some(scancode);
                         } else if let Some(key) = pressed_unicode_keys.remove(&scancode) {
                             debug!(scancode, %key, "Removed Unicode character which was previously pressed");
-                            input_callback.on_event(InputEvent::KeyEvent { is_down: false, key });
+                            input_callback.on_event(InputEvent::Key { is_down: false, key });
                         } else {
                             // In general, because the Unicode-to-keysym mapping failed
                             debug!(
@@ -123,7 +124,7 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                     if let Some(scancode) = pending_keystroke.take() {
                         if let Some(key) = unicode_char_to_x11_keysym(unicode_character) {
                             debug!(?unicode_character, %key, "Received a unicode key event");
-                            input_callback.on_event(InputEvent::KeyEvent { is_down: true, key });
+                            input_callback.on_event(InputEvent::Key { is_down: true, key });
                             pressed_unicode_keys
                                 .insert(scancode, key)
                                 .tap_some(|prev_key| warn!(%prev_key, %key, "Detected the same key as pressed twice"));
@@ -139,26 +140,61 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                 }
                 WindowEvent::CursorMoved { position, .. } => {
                     input_callback.on_event(InputEvent::PointerMoved {
-                        x_pos: position.x,
-                        y_pos: position.y,
+                        x: position.x as u16,
+                        y: position.y as u16,
                     });
                 }
                 WindowEvent::MouseWheel { delta, phase, .. } => {
-                    // TODO: Handle mouse wheel
-                    warn!(?delta, ?phase, "Unhandled user input")
+                    trace!(?delta, ?phase, "Received mouse wheel event");
+
+                    match delta {
+                        event::MouseScrollDelta::LineDelta(delta_line_x, delta_line_y) => {
+                            if delta_line_x.abs() > 0.001 || delta_line_y.abs() > 0.001 {
+                                input_callback.on_event(InputEvent::MouseWheel {
+                                    delta_line_x,
+                                    delta_line_y,
+                                });
+                            }
+                        }
+                        event::MouseScrollDelta::PixelDelta(delta) => {
+                            // NOTE(@CBenoit): I couldn’t test this code path, it’s pretty arbitrary and I’m not sure how well it works
+
+                            const PIXELS_TO_LINE_SCALE: f64 = 1. / 50.;
+
+                            if delta.x.abs() > 0.001 || delta.y.abs() > 0.001 {
+                                input_callback.on_event(InputEvent::MouseWheel {
+                                    delta_line_x: (delta.x * PIXELS_TO_LINE_SCALE) as f32,
+                                    delta_line_y: (delta.y * PIXELS_TO_LINE_SCALE) as f32,
+                                });
+                            }
+                        }
+                    };
                 }
-                WindowEvent::MouseInput { button, state, .. } => {
-                    // TODO: Handle other mouse buttons
-                    debug!(?button, ?state, "Received mouse input event");
-                    input_callback.on_event(InputEvent::MouseButton {
-                        is_down: matches!(state, ElementState::Pressed),
-                    });
+                WindowEvent::MouseInput { state, button, .. } => {
+                    trace!(?button, ?state, "Received mouse input event");
+
+                    let button = match button {
+                        event::MouseButton::Left => ironvnc_input::MouseButton::Left,
+                        event::MouseButton::Right => ironvnc_input::MouseButton::Right,
+                        event::MouseButton::Middle => ironvnc_input::MouseButton::Middle,
+                        event::MouseButton::Other(native_button) => {
+                            if let Some(button) = ironvnc_input::MouseButton::from_native_button(native_button) {
+                                button
+                            } else {
+                                return;
+                            }
+                        }
+                    };
+
+                    let is_down = state == event::ElementState::Pressed;
+
+                    input_callback.on_event(InputEvent::MouseButton { is_down, button });
                 }
                 _ => {}
             },
             Event::RedrawRequested(window_id) if window_id == window.id() => {
                 trace!("RedrawRequested");
-                input_callback.on_event(InputEvent::RedrawRequested);
+                input_callback.on_event(UiEvent::RedrawRequested);
             }
             Event::UserEvent(RemoteEvent::FramebufferUpdate(regions)) => {
                 let logical_size = get_window_logical_size(&window);
@@ -248,7 +284,7 @@ fn run_impl(frontend: Frontend, mut input_callback: InputCallback) -> ! {
                 window.set_inner_size(LogicalSize::new(framebuffer_width, framebuffer_height));
             }
             Event::LoopDestroyed => {
-                input_callback.on_event(InputEvent::WindowClosed);
+                input_callback.on_event(UiEvent::WindowClosed);
             }
             _ => {}
         }

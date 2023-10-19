@@ -12,6 +12,7 @@
 //! Extensions may be provided in other crates by implementing the `ClientMessage` trait.
 
 use alloc::vec::Vec;
+use bitflags::bitflags;
 use core::fmt;
 
 use crate::cursor::{ReadCursor, WriteCursor};
@@ -460,21 +461,46 @@ impl<'de> TypedPduDecode<'de> for KeyEvent {
     }
 }
 
+bitflags! {
+    /// State of the mouse buttons as a bit mask.
+    ///
+    /// On a conventional mouse, buttons 1, 2 and 3 correspond to the left, middle and right buttons on the mouse.
+    /// On a wheel mouse, each step of the wheel is represented by a press and release of a certain button.
+    /// Button 4 means up, button 5 means down, button 6 means left and button 7 means right.
+    ///
+    /// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#pointerevent)
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct MouseButtonMask: u8 {
+        const LEFT = 0b0000_0001;
+        const MIDDLE = 0b0000_0010;
+        const RIGHT = 0b0000_0100;
+        const WHEEL_UP = 0b0000_1000;
+        const WHEEL_DOWN = 0b0001_0000;
+        const WHEEL_LEFT = 0b0010_0000;
+        const WHEEL_RIGHT = 0b0100_0000;
+
+        const _ = !0;
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for MouseButtonMask {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'arbitrary>) -> arbitrary::Result<Self> {
+        u.arbitrary().map(MouseButtonMask::from_bits_retain)
+    }
+}
+
 /// Indicates either pointer movement or a pointer button press or release.
 /// The pointer is now at (x-position, y-position), and the current state of buttons 1 to 8 are represented by bits 0 to 7 of button-mask respectively,
 /// 0 meaning up, 1 meaning down (pressed).
-///
-/// On a conventional mouse, buttons 1, 2 and 3 correspond to the left, middle and right buttons on the mouse.
-/// On a wheel mouse, each step of the wheel is represented by a press and release of a certain button.
-/// Button 4 means up, button 5 means down, button 6 means left and button 7 means right.
 ///
 /// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#pointerevent)
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct PointerEvent {
-    pub button_mask: u8,
-    pub x_pos: u16,
-    pub y_pos: u16,
+    pub button_mask: MouseButtonMask,
+    pub x_position: u16,
+    pub y_position: u16,
 }
 
 impl ClientPdu for PointerEvent {}
@@ -495,9 +521,9 @@ impl TypedPduEncode for PointerEvent {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
-        dst.write_u8(self.button_mask);
-        dst.write_u16(self.x_pos);
-        dst.write_u16(self.y_pos);
+        dst.write_u8(self.button_mask.bits());
+        dst.write_u16(self.x_position);
+        dst.write_u16(self.y_position);
 
         Ok(())
     }
@@ -516,9 +542,9 @@ impl<'de> TypedPduDecode<'de> for PointerEvent {
         ensure_body_fixed_part_size!(in: src);
 
         Ok(Self {
-            button_mask: src.read_u8(),
-            x_pos: src.read_u16(),
-            y_pos: src.read_u16(),
+            button_mask: MouseButtonMask::from_bits_retain(src.read_u8()),
+            x_position: src.read_u16(),
+            y_position: src.read_u16(),
         })
     }
 }

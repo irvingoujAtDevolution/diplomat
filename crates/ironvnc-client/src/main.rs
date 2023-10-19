@@ -1,7 +1,7 @@
 use anyhow::Context as _;
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc_client::cli;
-use ironvnc_client::session::Backend;
+use ironvnc_client::session::VncSession;
 use ironvnc_softbuffer::Frontend;
 use rand_core::OsRng;
 
@@ -17,13 +17,13 @@ fn main() -> anyhow::Result<()> {
     let frontend = Frontend::init().context("frontend initialization")?;
     let frontend_handle = frontend.handle();
 
-    let backend = Backend::init(
+    let vnc_session = VncSession::init(
         args.host,
         args.port,
         GenericAuthIdentity::new(args.username, args.password, Some(Box::<OsRng>::default())),
         args.encodings,
     );
-    let backend_handle = backend.handle();
+    let ui_event_handler = vnc_session.ui_event_handler();
 
     trace!("Create async runtime");
 
@@ -36,11 +36,11 @@ fn main() -> anyhow::Result<()> {
 
     std::thread::scope(|s| {
         s.spawn(|| {
-            rt.block_on(backend.start(frontend_handle));
+            rt.block_on(vnc_session.start(frontend_handle));
             trace!("VNC session terminated");
         });
 
-        frontend.run(backend_handle)
+        frontend.run(ui_event_handler);
     })
 }
 

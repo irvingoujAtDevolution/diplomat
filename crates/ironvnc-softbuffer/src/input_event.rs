@@ -1,44 +1,55 @@
-use ironvnc_input::KeySym;
+pub use ironvnc_input::KeySym;
+pub use ironvnc_input::MouseButton;
 
 #[derive(Debug)]
 pub enum InputEvent {
+    Key { is_down: bool, key: KeySym },
+    PointerMoved { x: u16, y: u16 },
+    MouseWheel { delta_line_x: f32, delta_line_y: f32 },
+    MouseButton { is_down: bool, button: MouseButton },
+    ClientCutText(()), // TODO: support for client-provided text
+}
+
+#[derive(Debug)]
+pub enum UiEvent {
     WindowResize { width: u32, height: u32 },
     WindowClosed,
     RedrawRequested,
-    KeyEvent { is_down: bool, key: KeySym },
-    PointerMoved { x_pos: f64, y_pos: f64 },
-    MouseButton { is_down: bool }, // TODO: Handle mouse button
-    ClientCutText(()),             // TODO: ironvnc_pdu::client::ClientCutText
+    Input(InputEvent),
 }
 
-pub trait InputHandler {
-    fn on_event(&mut self, event: InputEvent);
+impl From<InputEvent> for UiEvent {
+    fn from(value: InputEvent) -> Self {
+        Self::Input(value)
+    }
+}
+
+pub trait UiEventHandler {
+    fn on_event(&mut self, event: UiEvent);
 
     fn is_closed(&self) -> bool;
 }
 
-pub struct InputCallback {
-    inner: Box<dyn InputHandler>,
+pub struct UiEventCallback {
+    inner: Box<dyn UiEventHandler>,
 }
 
-impl InputCallback {
-    pub fn new<T: InputHandler + 'static>(handler: T) -> Self {
-        Self::from(Box::new(handler) as Box<dyn InputHandler>)
-    }
-}
-
-impl From<Box<dyn InputHandler>> for InputCallback {
-    fn from(value: Box<dyn InputHandler>) -> Self {
-        Self { inner: value }
-    }
-}
-
-impl InputHandler for InputCallback {
-    fn on_event(&mut self, event: InputEvent) {
-        self.inner.on_event(event);
+impl UiEventCallback {
+    pub fn new<T: UiEventHandler + 'static>(handler: T) -> Self {
+        Self::from(Box::new(handler) as Box<dyn UiEventHandler>)
     }
 
-    fn is_closed(&self) -> bool {
+    pub fn on_event<E: Into<UiEvent>>(&mut self, event: E) {
+        self.inner.on_event(event.into());
+    }
+
+    pub fn is_closed(&self) -> bool {
         self.inner.is_closed()
+    }
+}
+
+impl From<Box<dyn UiEventHandler>> for UiEventCallback {
+    fn from(value: Box<dyn UiEventHandler>) -> Self {
+        Self { inner: value }
     }
 }
