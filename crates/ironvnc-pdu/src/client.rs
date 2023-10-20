@@ -479,6 +479,12 @@ bitflags! {
         const WHEEL_LEFT = 0b0010_0000;
         const WHEEL_RIGHT = 0b0100_0000;
 
+        // NOTE: for some reason, ARD is not using the same buttons IDs as standard RFB protocol
+        // FIXME(@CBenoit): may be better to put that elsewere (how we would separate properly is yet to be decided)
+        const ARD_LEFT = 0b0000_0001;
+        const ARD_MIDDLE = 0b0000_0100;
+        const ARD_RIGHT = 0b0000_0010;
+
         const _ = !0;
     }
 }

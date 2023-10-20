@@ -15,6 +15,7 @@ use ironvnc::pdu::client::{
 };
 use ironvnc::pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc::pdu::encoding::{self, EncodingSet, EncodingSetRfc6143, EncodingType, EncodingTypeRfc6143};
+use ironvnc::pdu::handshake::ProtocolVersion;
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 use ironvnc::pdu::{Error, ErrorContext, PduDecode, PduDecodeWithContext, PduEncode, PduWithContext};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
@@ -102,7 +103,8 @@ impl VncSession {
 
         info!(
             server_name = %String::from_utf8_lossy(connection_result.server_init.name.as_bytes()),
-            security_type=%connection_result.security,
+            security_type = %connection_result.security,
+            version = %connection_result.version,
             "Connected"
         );
 
@@ -197,7 +199,11 @@ async fn active_session(
     result: ConnectionResult,
     encodings: Encodings,
 ) -> anyhow::Result<()> {
-    let ConnectionResult { server_init, .. } = result;
+    let ConnectionResult {
+        server_init, version, ..
+    } = result;
+
+    let rfb_impl = make_rfb_impl(version);
 
     let mut framebuffer = Framebuffer::init(
         server_init.framebuffer_width,
@@ -299,12 +305,8 @@ async fn active_session(
                     UiEvent::Input(InputEvent::MouseButton { is_down, button }) => {
                         trace!(is_down, "Mouse button");
 
-                        let mask = match button {
-                            MouseButton::Left => MouseButtonMask::LEFT,
-                            MouseButton::Middle => MouseButtonMask::MIDDLE,
-                            MouseButton::Right => MouseButtonMask::RIGHT,
-                            // NOTE: VNC does not support these buttons without extensions, just skip them
-                            MouseButton::X1 | MouseButton::X2 => continue,
+                        let Some(mask) = rfb_impl.button_to_mask(button) else {
+                            continue
                         };
 
                         pointer_button_mask.set(mask, is_down);
@@ -655,6 +657,61 @@ impl EncodingSet for EncodingSetIron {
         match encoding_type {
             EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::raw_encoding_type(vnc),
             EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::raw_encoding_type(ard),
+        }
+    }
+}
+
+// TODO(@CBenoit): move to ironvnc-session
+
+// -- Special cases for various RFB implementations -- //
+
+fn make_rfb_impl(version: ProtocolVersion) -> Box<dyn RfbImpl> {
+    match version {
+        ProtocolVersion::V3_3 => Box::new(Rfb33Impl),
+        ProtocolVersion::V3_7 => Box::new(Rfb37Impl),
+        ProtocolVersion::V3_8 => Box::new(Rfb38Impl),
+        ProtocolVersion::V_ARD => Box::new(ArdImpl),
+        ProtocolVersion::V_REALVNC => Box::new(RealVncImpl),
+        _ => Box::new(Rfb38Impl),
+    }
+}
+
+trait RfbImpl {
+    fn button_to_mask(&self, button: MouseButton) -> Option<MouseButtonMask> {
+        match button {
+            MouseButton::Left => Some(MouseButtonMask::LEFT),
+            MouseButton::Middle => Some(MouseButtonMask::MIDDLE),
+            MouseButton::Right => Some(MouseButtonMask::RIGHT),
+            MouseButton::X1 | MouseButton::X2 => None,
+        }
+    }
+}
+
+struct Rfb33Impl;
+
+impl RfbImpl for Rfb33Impl {}
+
+struct Rfb37Impl;
+
+impl RfbImpl for Rfb37Impl {}
+
+struct Rfb38Impl;
+
+impl RfbImpl for Rfb38Impl {}
+
+struct RealVncImpl;
+
+impl RfbImpl for RealVncImpl {}
+
+struct ArdImpl;
+
+impl RfbImpl for ArdImpl {
+    fn button_to_mask(&self, button: MouseButton) -> Option<MouseButtonMask> {
+        match button {
+            MouseButton::Left => Some(MouseButtonMask::ARD_LEFT),
+            MouseButton::Middle => Some(MouseButtonMask::ARD_MIDDLE),
+            MouseButton::Right => Some(MouseButtonMask::ARD_RIGHT),
+            MouseButton::X1 | MouseButton::X2 => None,
         }
     }
 }
