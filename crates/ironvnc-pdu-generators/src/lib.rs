@@ -266,7 +266,7 @@ prop_compose! {
         pixel_format in Just(pixel_format),
     ) -> (PixelFormat, FramebufferUpdate<'static, EncodingSetPduTests>) {
         // to decode the FramebufferUpdate message we need PixelFormat.
-        // pixel_format is using for decoding testing
+        // pixel_format is used for decoding testing
         (
             pixel_format,
             FramebufferUpdate {

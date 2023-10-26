@@ -45,8 +45,8 @@ impl Frontend {
         }
     }
 
-    pub fn run(self, input_callback: impl Into<UiEventCallback>) -> ! {
-        run_impl(self, input_callback.into())
+    pub fn run(self, input_callback: impl Into<UiEventCallback>, cursor_visible: bool) -> ! {
+        run_impl(self, input_callback.into(), cursor_visible)
     }
 }
 
@@ -55,7 +55,7 @@ fn get_window_logical_size(window: &Window) -> LogicalSize<u32> {
     physical_size.to_logical(window.scale_factor())
 }
 
-fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback) -> ! {
+fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visible: bool) -> ! {
     let Frontend {
         window,
         event_loop,
@@ -67,14 +67,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback) -> ! {
     let mut pending_keystroke = None;
     let mut pressed_unicode_keys: PressedUnicodeKey = Default::default();
 
-    // Hide the native cursor when it is already rendered into the framebuffer.
-    //
-    // NOTE: UltraVNC, TightVNC and ARD servers are drawing the cursor into the framebuffer when the
-    //     Cursor pseudo-encoding is not advertised. However, compositing the cursor into the
-    //     framebuffer requires non-negligible extra work on server side and creates unnecessary
-    //     network pressure. It’s also more obviously laggy than using the native cursor. As such,
-    //     we should use the Cursor pseudo-encoding whenever possible.
-    window.set_cursor_visible(false);
+    window.set_cursor_visible(cursor_visible);
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;

@@ -22,6 +22,7 @@ fn main() -> anyhow::Result<()> {
         args.port,
         GenericAuthIdentity::new(args.username, args.password, Some(Box::<OsRng>::default())),
         args.encodings,
+        args.disable_cursor,
     );
     let ui_event_handler = vnc_session.ui_event_handler();
 
@@ -40,7 +41,7 @@ fn main() -> anyhow::Result<()> {
             trace!("VNC session terminated");
         });
 
-        frontend.run(ui_event_handler);
+        frontend.run(ui_event_handler, !args.disable_cursor)
     })
 }
 

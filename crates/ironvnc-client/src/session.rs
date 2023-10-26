@@ -16,6 +16,7 @@ use ironvnc::pdu::client::{
 use ironvnc::pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc::pdu::encoding::{self, EncodingSet, EncodingSetRfc6143, EncodingType, EncodingTypeRfc6143};
 use ironvnc::pdu::handshake::ProtocolVersion;
+use ironvnc::pdu::initialisation::ServerInit;
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 use ironvnc::pdu::{Error, ErrorContext, PduDecode, PduDecodeWithContext, PduEncode, PduWithContext};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
@@ -57,10 +58,17 @@ pub struct VncSession {
     port: u16,
     auth_identity: GenericAuthIdentity,
     encodings: Encodings,
+    disable_cursor: bool,
 }
 
 impl VncSession {
-    pub fn init(host: String, port: u16, auth_identity: GenericAuthIdentity, encodings: Encodings) -> Self {
+    pub fn init(
+        host: String,
+        port: u16,
+        auth_identity: GenericAuthIdentity,
+        encodings: Encodings,
+        disable_cursor: bool,
+    ) -> Self {
         let (input_event_tx, input_event_rx) = mpsc::unbounded_channel();
 
         Self {
@@ -70,6 +78,7 @@ impl VncSession {
             port,
             auth_identity,
             encodings,
+            disable_cursor,
         }
     }
 
@@ -87,6 +96,7 @@ impl VncSession {
             port,
             auth_identity,
             encodings,
+            disable_cursor,
         } = self;
 
         info!(%host, %port, allowed_encodings = %encodings, "Connecting to server...");
@@ -118,9 +128,36 @@ impl VncSession {
 
         info!("Start active session");
 
-        let framed = Framed::new(transport);
+        let mut framed = Framed::new(transport);
 
-        let session_result = active_session(framed, &frontend_handle, input_event_rx, connection_result, encodings)
+        let decoders = match create_decoders(&connection_result.server_init, encodings.0.into_iter()) {
+            Ok(decoders) => decoders,
+            Err(err) => {
+                error!(error = format!("{err:#}"), "Failed to create decoders");
+                return;
+            }
+        };
+
+        // Set supported encodings in order to avoid unwanted ones in the framebuffer updates
+        let mut encodings = decoders
+            .keys()
+            .copied()
+            .map(EncodingType::from)
+            .collect::<Vec<EncodingType>>();
+
+        if !disable_cursor {
+            // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
+            // A client which requests the Cursor pseudo-encoding is declaring that it is capable of drawing a mouse cursor locally.
+            // This can significantly improve perceived performance over slow links.
+            encodings.push(EncodingType::CURSOR);
+        }
+
+        if let Err(err) = advertise_supported_encodings(&mut framed, encodings).await {
+            error!("Failed to advertise supported encodings: {err}");
+            return;
+        }
+
+        let session_result = active_session(framed, &frontend_handle, input_event_rx, connection_result, decoders)
             .await
             .context("active stage");
 
@@ -197,7 +234,7 @@ async fn active_session(
     frontend_handle: &FrontendHandle,
     mut input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
     result: ConnectionResult,
-    encodings: Encodings,
+    mut decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
 ) -> anyhow::Result<()> {
     let ConnectionResult {
         server_init, version, ..
@@ -211,37 +248,9 @@ async fn active_session(
         Color::DARK,
     );
 
-    let mut decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>> = HashMap::with_capacity(encodings.0.len());
-
-    for encoding_type in encodings.0 {
-        let decoder = decoder(
-            encoding_type,
-            server_init.pixel_format.clone(),
-            usize::from(server_init.framebuffer_width),
-            usize::from(server_init.framebuffer_height),
-        )
-        .context("failed to create a decoder")?;
-
-        decoders.insert(encoding_type, decoder);
-    }
-
-    //= https://www.rfc-editor.org/rfc/rfc6143#section-7.7.1
-    //= type=implication
-    //# All RFB clients must be able
-    //# to handle pixel data in this raw encoding, and RFB servers should
-    //# only produce raw encoding unless the client specifically asks for
-    //# some other encoding type.
-    decoders
-        .entry(ImageEncoding::Raw)
-        .or_insert(Box::new(RawDecoder::new(server_init.pixel_format.clone())));
-
     let message_context = MandatoryServerMessageContext {
         pixel_format: server_init.pixel_format,
     };
-
-    advertise_supported_encodings(&mut framed, decoders.keys().cloned())
-        .await
-        .context("supported encodings advertising")?;
 
     // Send the initial framebuffer update request
     send_framebuffer_update_request(&mut framed, &framebuffer, false).await?;
@@ -361,14 +370,11 @@ async fn active_session(
 
 async fn advertise_supported_encodings<S>(
     framed: &mut Framed<S>,
-    encodings: impl Iterator<Item = ImageEncoding>,
+    mut encodings: Vec<EncodingType>,
 ) -> anyhow::Result<()>
 where
     S: Unpin + tokio::io::AsyncWrite,
 {
-    // Set supported encodings in order to avoid unwanted ones in the framebuffer updates
-    let mut encodings = encodings.map(EncodingType::from).collect::<Vec<EncodingType>>();
-
     // If we have MVS encoding type, we have to send that we support DISPLAY_INFO_ID and DISPLAY_INFO_ID2 as well
     // to get MVS Partial updates
     if encodings.contains(&EncodingType::MVS) {
@@ -379,6 +385,38 @@ where
     send_message(framed, &message).await?;
 
     Ok(())
+}
+
+fn create_decoders(
+    server_init: &ServerInit,
+    encodings: impl Iterator<Item = ImageEncoding>,
+) -> anyhow::Result<HashMap<ImageEncoding, Box<dyn PixelsDecoder>>> {
+    let (size, _) = encodings.size_hint();
+    let mut decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>> = HashMap::with_capacity(size);
+
+    for encoding_type in encodings {
+        let decoder = decoder(
+            encoding_type,
+            server_init.pixel_format.clone(),
+            usize::from(server_init.framebuffer_width),
+            usize::from(server_init.framebuffer_height),
+        )
+        .context("failed to create a decoder")?;
+
+        let _ = decoders.insert(encoding_type, decoder);
+    }
+
+    //= https://www.rfc-editor.org/rfc/rfc6143#section-7.7.1
+    //= type=implication
+    //# All RFB clients must be able
+    //# to handle pixel data in this raw encoding, and RFB servers should
+    //# only produce raw encoding unless the client specifically asks for
+    //# some other encoding type.
+    decoders
+        .entry(ImageEncoding::Raw)
+        .or_insert(Box::new(RawDecoder::new(server_init.pixel_format.clone())));
+
+    Ok(decoders)
 }
 
 async fn send_framebuffer_update_request<S>(
@@ -514,6 +552,12 @@ async fn handle_server_message(
                             .await
                             .context("failed to send ArdAutoFrameUpdate")?;
                     }
+                    EncodingType::CURSOR => {
+                        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
+                        // The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
+                        // as part of an update.
+                        trace!("Got {} bytes of Cursor Pseudo-encoding", encoding.encoding_data.len());
+                    }
                     other => warn!("Can't parse unknown encoding type: {other:?}"),
                 }
             }
@@ -596,7 +640,8 @@ impl TryFrom<EncodingType> for EncodingTypeIron {
             (Ok(vnc), Err(_)) => Ok(EncodingTypeIron::Rfc6143Encoding(vnc)),
             (Err(_), Ok(ard)) => Ok(EncodingTypeIron::ArdEncoding(ard)),
             (Err(_), Err(_)) => Err(Error::Other {
-                context: ErrorContext::new("Encoding type is not supported"),
+                context: ErrorContext::new("Encoding type is not supported")
+                    .with_reason(format!("{value} encoding type is not supported")),
             }),
         }
     }

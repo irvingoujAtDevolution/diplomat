@@ -15,6 +15,7 @@ pub fn encoding_type() -> impl Strategy<Value = EncodingType> {
     prop_oneof![
         Just(EncodingType::RAW),
         Just(EncodingType::ZLIB),
+        Just(EncodingType::CURSOR),
         Just(EncodingType::MVS),
         Just(EncodingType::DISPLAY_INFO_ID),
         Just(EncodingType::DISPLAY_INFO_ID2)
@@ -36,6 +37,17 @@ pub fn encoding_data(
                 .no_shrink()
                 .boxed(),
             EncodingType::ZLIB => vec(any::<u8>(), len).prop_map(VncVec::from).no_shrink().boxed(),
+            EncodingType::CURSOR => {
+                let width = usize::from(width);
+                let height = usize::from(height);
+
+                let pixels_size = width * height * bytes_per_pixel;
+                let bitmask_size = ((width + 7) / 8) * height;
+
+                let cursor_size = pixels_size + bitmask_size;
+
+                vec(any::<u8>(), cursor_size).prop_map(VncVec::from).boxed()
+            }
             EncodingType::MVS => vec(any::<u8>(), len).prop_map(VncVec::from).no_shrink().boxed(),
             EncodingType::DISPLAY_INFO_ID => {
                 let displays_count = u16::try_from(len).unwrap(); // the len max is 2048 so we don't panic here

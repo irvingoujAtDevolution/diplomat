@@ -82,6 +82,15 @@ pub struct Args {
         value_parser = ValueParser::new(parse_encodings)
     )]
     pub encodings: Encodings,
+
+    /// Disable Cursor pseudo-encoding support
+    ///
+    /// UltraVNC, TightVNC and ARD servers don't draw the cursor into the framebuffer when the
+    /// Cursor pseudo-encoding is advertised. This results in faster updates as the server doesn't
+    /// need to composite the cursor into the framebuffer.
+    /// When this option is enabled, IronVNC doesn't send Cursor pseudo-encoding as a supported encoding type.
+    #[arg(long, default_value_t = false)]
+    pub disable_cursor: bool,
 }
 
 impl Args {
