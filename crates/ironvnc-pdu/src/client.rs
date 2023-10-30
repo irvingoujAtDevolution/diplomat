@@ -12,11 +12,12 @@
 //! Extensions may be provided in other crates by implementing the `ClientMessage` trait.
 
 use alloc::vec::Vec;
-use bitflags::bitflags;
 use core::fmt;
 
+use bitflags::bitflags;
+
 use crate::cursor::{ReadCursor, WriteCursor};
-use crate::encoding::EncodingType;
+use crate::encoding::EncodingId;
 use crate::padding::Padding;
 use crate::pixel_format::PixelFormat;
 use crate::{Error, Pdu, PduDecode, PduEncode, PduHint, TypedPdu, TypedPduDecode, TypedPduEncode};
@@ -251,7 +252,7 @@ impl<'de> TypedPduDecode<'de> for SetPixelFormat {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct SetEncodings {
-    pub encodings: Vec<EncodingType>,
+    pub encodings: Vec<EncodingId>,
 }
 
 impl ClientPdu for SetEncodings {}
@@ -271,7 +272,7 @@ impl TypedPdu for SetEncodings {
         // 1..3 - skip 1 padding byte
         let number_of_encodings = usize::from(u16::from_be_bytes(bytes[1..3].try_into().unwrap()));
 
-        Ok(Self::BODY_FIXED_PART_SIZE + number_of_encodings * EncodingType::SIZE)
+        Ok(Self::BODY_FIXED_PART_SIZE + number_of_encodings * EncodingId::S32_LENGTH)
     }
 }
 
@@ -284,7 +285,7 @@ impl TypedPduEncode for SetEncodings {
         dst.write_u16(cast_length!(self.encodings.len(), "number-of-encodings")?);
 
         for encoding in self.encodings.iter() {
-            encoding.write(dst)?;
+            dst.write_i32(i32::from(encoding));
         }
 
         Ok(())
@@ -295,7 +296,7 @@ impl TypedPduEncode for SetEncodings {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE + self.encodings.len() * EncodingType::SIZE
+        Self::BODY_FIXED_PART_SIZE + self.encodings.len() * EncodingId::S32_LENGTH
     }
 }
 
@@ -307,13 +308,11 @@ impl<'de> TypedPduDecode<'de> for SetEncodings {
 
         let number_of_encodings = usize::from(src.read_u16());
 
-        ensure_size!(in: src, size: number_of_encodings * EncodingType::SIZE);
+        ensure_size!(in: src, size: number_of_encodings * EncodingId::S32_LENGTH);
 
-        let mut encodings = Vec::with_capacity(number_of_encodings);
-
-        for _ in 0..number_of_encodings {
-            encodings.push(EncodingType::read(src)?);
-        }
+        let encodings = (0..number_of_encodings)
+            .map(|_| EncodingId::from(src.read_i32()))
+            .collect();
 
         Ok(Self { encodings })
     }

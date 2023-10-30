@@ -14,9 +14,7 @@ use alloc::vec::Vec;
 use core::mem::size_of;
 
 use crate::cursor::{ReadCursor, WriteCursor};
-#[cfg(feature = "arbitrary")]
-use crate::encoding::EncodingSetArbitrary;
-use crate::encoding::{EncodingSet, Rectangle};
+use crate::encoding::{EncodingId, EncodingType, Rectangle};
 use crate::padding::Padding;
 use crate::pixel_format::PixelFormat;
 use crate::{
@@ -27,14 +25,14 @@ use crate::{
 pub trait ServerPdu {}
 
 pub trait ServerPduDecodeWithContext<'de>: Sized + PduWithContext {
-    fn decode_body_with_context<'c>(context: Self::Context<'c>, src: &'de [u8]) -> Result<Self, Error> {
+    fn decode_body_with_context<'ctx>(src: &'de [u8], context: Self::Context<'ctx>) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
-        Self::decode_body_cursor_with_context(context, &mut cursor)
+        Self::decode_body_cursor_with_context(&mut cursor, context)
     }
 
-    fn decode_body_cursor_with_context<'c>(
-        context: Self::Context<'c>,
+    fn decode_body_cursor_with_context<'ctx>(
         src: &mut ReadCursor<'de>,
+        context: Self::Context<'ctx>,
     ) -> Result<Self, Error>;
 }
 
@@ -81,21 +79,18 @@ impl PduHint for MandatoryServerMessageHint {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MandatoryServerMessage<'a, E>
-where
-    E: EncodingSet,
-{
+pub enum MandatoryServerMessage<'a, E> {
     FramebufferUpdate(FramebufferUpdate<'a, E>),
     SetColorMapEntries(SetColorMapEntries),
     Bell(Bell),
     ServerCutText(()), // TODO: ServerCutText
 }
 
-// we can replace it with derive macro when all server messages will be implemented
+// FIXME: we can replace it with derive macro when all server messages will be implemented
 #[cfg(feature = "arbitrary")]
 impl<'a, E> arbitrary::Arbitrary<'a> for MandatoryServerMessage<'a, E>
 where
-    E: EncodingSet + arbitrary::Arbitrary<'a>,
+    E: EncodingType + arbitrary::Arbitrary<'a>,
 {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         match u.choose_index(3)? {
@@ -112,36 +107,38 @@ where
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'a, E> MandatoryServerMessage<'a, E>
+impl<'a, E> crate::ArbitraryWithContext<'a> for MandatoryServerMessage<'a, E>
 where
-    E: EncodingSet + EncodingSetArbitrary<EncodingSet = E>,
+    E: EncodingType + arbitrary::Arbitrary<'a>,
 {
-    pub fn arbitrary_with_context(
-        context: <MandatoryServerMessage<E> as PduWithContext>::Context<'_>,
+    type Context<'ctx> = &'ctx MandatoryServerMessageContext;
+
+    fn arbitrary_with_context<'ctx>(
         u: &mut arbitrary::Unstructured<'a>,
+        context: Self::Context<'ctx>,
     ) -> arbitrary::Result<Self> {
+        use arbitrary::Arbitrary as _;
+
         match u.choose_index(3)? {
             0 => Ok(MandatoryServerMessage::FramebufferUpdate(
-                FramebufferUpdate::arbitrary_with_context(&context.pixel_format, u)?,
+                FramebufferUpdate::arbitrary_with_context(u, &context.pixel_format)?,
             )),
             1 => Ok(MandatoryServerMessage::SetColorMapEntries(
-                <SetColorMapEntries as arbitrary::Arbitrary>::arbitrary(u)?,
+                SetColorMapEntries::arbitrary(u)?,
             )),
-            2 => Ok(MandatoryServerMessage::Bell(<Bell as arbitrary::Arbitrary>::arbitrary(
-                u,
-            )?)),
+            2 => Ok(MandatoryServerMessage::Bell(Bell::arbitrary(u)?)),
             _ => unreachable!(),
         }
     }
 }
 
-impl<'a, E> ServerPdu for MandatoryServerMessage<'a, E> where E: EncodingSet {}
+impl<'a, E> ServerPdu for MandatoryServerMessage<'a, E> {}
 
 pub type OwnedMandatoryServerMessage<E> = MandatoryServerMessage<'static, E>;
 
 impl<E> IntoOwnedPdu for MandatoryServerMessage<'_, E>
 where
-    E: EncodingSet + 'static,
+    E: EncodingType + TryFrom<EncodingId, Error = Error> + 'static,
 {
     type Owned = OwnedMandatoryServerMessage<E>;
 
@@ -157,10 +154,7 @@ where
     }
 }
 
-impl<'a, E> Pdu for MandatoryServerMessage<'a, E>
-where
-    E: EncodingSet,
-{
+impl<'a, E> Pdu for MandatoryServerMessage<'a, E> {
     const HINT: &'static dyn PduHint = &MandatoryServerMessageHint;
 
     const FIXED_PART_SIZE: usize = 1 /* message-type */;
@@ -180,15 +174,15 @@ pub struct MandatoryServerMessageContext {
 
 impl<'a, E> PduWithContext for MandatoryServerMessage<'a, E>
 where
-    E: EncodingSet,
+    E: EncodingType + TryFrom<EncodingId, Error = Error>,
 {
-    type Context<'c> = &'c MandatoryServerMessageContext;
+    type Context<'ctx> = &'ctx MandatoryServerMessageContext;
 
-    fn find_frame_length(context: Self::Context<'_>, bytes: &[u8]) -> Result<usize, Error> {
+    fn find_frame_length(bytes: &[u8], context: Self::Context<'_>) -> Result<usize, Error> {
         ensure_fixed_part_size!(in: bytes);
 
         match bytes[0] {
-            0 => <FramebufferUpdate<E> as PduWithContext>::find_frame_length(&context.pixel_format, bytes),
+            0 => <FramebufferUpdate<E> as PduWithContext>::find_frame_length(bytes, &context.pixel_format), // FIXME(@CBenoit): see FIXME in PduWithContext trait
             1 => SetColorMapEntries::find_frame_length(bytes),
             2 => Bell::find_frame_length(bytes),
             3 => Err(Error::Other {
@@ -204,7 +198,7 @@ where
 
 impl<'a, E> PduEncode for MandatoryServerMessage<'a, E>
 where
-    E: EncodingSet,
+    E: EncodingType + TryFrom<EncodingId, Error = Error>,
 {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
@@ -236,13 +230,16 @@ where
 
 impl<'de, E> PduDecodeWithContext<'de> for MandatoryServerMessage<'de, E>
 where
-    E: EncodingSet,
+    E: EncodingType + TryFrom<EncodingId, Error = Error>,
 {
-    fn decode_cursor_with_context<'c>(context: Self::Context<'c>, src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+    fn decode_cursor_with_context<'ctx>(
+        src: &mut ReadCursor<'de>,
+        context: Self::Context<'ctx>,
+    ) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
         match src.peek_u8() {
-            0 => FramebufferUpdate::decode_cursor_with_context(&context.pixel_format, src)
+            0 => FramebufferUpdate::decode_cursor_with_context(src, &context.pixel_format)
                 .map(MandatoryServerMessage::FramebufferUpdate),
             1 => SetColorMapEntries::decode_cursor(src).map(MandatoryServerMessage::SetColorMapEntries),
             2 => Bell::decode_cursor(src).map(MandatoryServerMessage::Bell),
@@ -261,42 +258,17 @@ where
 ///
 /// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#framebufferupdate)
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct FramebufferUpdate<'a, E>
-where
-    E: EncodingSet,
-{
+pub struct FramebufferUpdate<'a, E> {
     pub rectangles: Vec<Rectangle<'a, E>>,
 }
 
-#[cfg(feature = "arbitrary")]
-impl<'a, E> FramebufferUpdate<'a, E>
-where
-    E: EncodingSet + EncodingSetArbitrary<EncodingSet = E>,
-{
-    pub fn arbitrary_with_context(
-        pixel_format: &PixelFormat,
-        u: &mut arbitrary::Unstructured<'a>,
-    ) -> arbitrary::Result<Self> {
-        let number_of_rectangles = u.choose_index(1024)?;
-
-        let mut rectangles = Vec::with_capacity(number_of_rectangles);
-
-        for _ in 0..number_of_rectangles {
-            rectangles.push(Rectangle::arbitrary_with_context(pixel_format, u)?);
-        }
-
-        Ok(Self { rectangles })
-    }
-}
-
-impl<'a, E> ServerPdu for FramebufferUpdate<'a, E> where E: EncodingSet {}
+impl<'a, E> ServerPdu for FramebufferUpdate<'a, E> {}
 
 pub type OwnedFramebufferUpdate<E> = FramebufferUpdate<'static, E>;
 
 impl<E> IntoOwnedPdu for FramebufferUpdate<'_, E>
 where
-    E: EncodingSet + 'static,
+    E: EncodingType + TryFrom<EncodingId, Error = Error> + 'static,
 {
     type Owned = OwnedFramebufferUpdate<E>;
 
@@ -307,10 +279,7 @@ where
     }
 }
 
-impl<'a, E> TypedPdu for FramebufferUpdate<'a, E>
-where
-    E: EncodingSet,
-{
+impl<'a, E> TypedPdu for FramebufferUpdate<'a, E> {
     const HINT: &'static dyn PduHint = &ServerPduHint::FramebufferUpdate;
 
     const MESSAGE_TYPE: u8 = 0;
@@ -326,35 +295,35 @@ where
 
 impl<'a, E> PduWithContext for FramebufferUpdate<'a, E>
 where
-    E: EncodingSet,
+    E: EncodingType + TryFrom<EncodingId, Error = Error>,
 {
-    type Context<'c> = &'c PixelFormat;
+    type Context<'ctx> = &'ctx PixelFormat;
 
-    fn find_frame_length(context: Self::Context<'_>, bytes: &[u8]) -> Result<usize, Error> {
+    fn find_frame_length(bytes: &[u8], context: Self::Context<'_>) -> Result<usize, Error> {
         ensure_fixed_part_size!(in: bytes);
 
         let mut src = ReadCursor::new(bytes);
 
-        // message-type
-        let _ = src.read_u8();
-        // padding
-        let _ = src.read_u8();
+        let _message_type = src.read_u8();
+        Padding::<1>::read(&mut src);
 
         let number_of_rectangles = usize::from(src.read_u16());
 
-        let mut len = Self::FIXED_PART_SIZE;
+        let mut size_for_all_rectangles = 0;
 
         for _ in 0..number_of_rectangles {
-            len += Rectangle::<E>::find_length(context, &mut src)?;
+            let rectangle_size = Rectangle::<E>::find_length(src.remaining(), context)?;
+            size_for_all_rectangles += rectangle_size;
+            src.advance(rectangle_size);
         }
 
-        Ok(len)
+        Ok(Self::FIXED_PART_SIZE + size_for_all_rectangles)
     }
 }
 
 impl<'a, E> TypedPduEncode for FramebufferUpdate<'a, E>
 where
-    E: EncodingSet,
+    E: EncodingType + TryFrom<EncodingId, Error = Error>,
 {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
@@ -383,9 +352,12 @@ where
 
 impl<'de, E> PduDecodeWithContext<'de> for FramebufferUpdate<'de, E>
 where
-    E: EncodingSet,
+    E: EncodingType + TryFrom<EncodingId, Error = Error>,
 {
-    fn decode_cursor_with_context(context: Self::Context<'_>, src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+    fn decode_cursor_with_context<'ctx>(
+        src: &mut ReadCursor<'de>,
+        context: Self::Context<'ctx>,
+    ) -> Result<Self, Error> {
         let message_type = src.read_u8();
 
         if message_type != Self::MESSAGE_TYPE {
@@ -395,15 +367,18 @@ where
             });
         }
 
-        Self::decode_body_cursor_with_context(context, src)
+        Self::decode_body_cursor_with_context(src, context)
     }
 }
 
 impl<'de, E> ServerPduDecodeWithContext<'de> for FramebufferUpdate<'de, E>
 where
-    E: EncodingSet,
+    E: EncodingType + TryFrom<EncodingId, Error = Error>,
 {
-    fn decode_body_cursor_with_context(context: Self::Context<'_>, src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+    fn decode_body_cursor_with_context<'ctx>(
+        src: &mut ReadCursor<'de>,
+        context: Self::Context<'ctx>,
+    ) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
         Padding::<1>::read(src);
@@ -412,8 +387,45 @@ where
         let mut rectangles = Vec::with_capacity(number_of_rectangles);
 
         for _ in 0..number_of_rectangles {
-            rectangles.push(Rectangle::read(context, src)?);
+            rectangles.push(Rectangle::read(src, context)?);
         }
+
+        Ok(Self { rectangles })
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'a, E> arbitrary::Arbitrary<'a> for FramebufferUpdate<'a, E>
+where
+    E: arbitrary::Arbitrary<'a>,
+{
+    fn arbitrary<'ctx>(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let number_of_rectangles = u.int_in_range(0..=8)?;
+
+        let rectangles = (0..number_of_rectangles)
+            .map(|_| u.arbitrary())
+            .collect::<Result<_, _>>()?;
+
+        Ok(Self { rectangles })
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'a, E> crate::ArbitraryWithContext<'a> for FramebufferUpdate<'a, E>
+where
+    E: EncodingType + arbitrary::Arbitrary<'a>,
+{
+    type Context<'ctx> = &'ctx PixelFormat;
+
+    fn arbitrary_with_context<'ctx>(
+        u: &mut arbitrary::Unstructured<'a>,
+        context: Self::Context<'ctx>,
+    ) -> arbitrary::Result<Self> {
+        let number_of_rectangles = u.int_in_range(0..=8)?;
+
+        let rectangles = (0..number_of_rectangles)
+            .map(|_| Rectangle::arbitrary_with_context(u, context))
+            .collect::<Result<_, _>>()?;
 
         Ok(Self { rectangles })
     }

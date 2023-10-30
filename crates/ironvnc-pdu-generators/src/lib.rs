@@ -1,7 +1,6 @@
 mod encoding;
 mod security;
 
-pub use encoding::{encoding, encoding_data, encoding_type, rectangle, EncodingSetPduTests};
 use ironard_pdu::{ArdAutoFrameUpdate, ArdClientMessage, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc_pdu::client::{
     FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask, PointerEvent, SetEncodings,
@@ -21,6 +20,9 @@ use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{Pdu as _, PduEncode, PduHint};
 use proptest::collection::vec;
 use proptest::prelude::*;
+
+#[rustfmt::skip]
+pub use encoding::{encoding_data, encoding_id, rectangle, AnyEncoding};
 pub use security::{
     dh_challenge, dh_response, mslogon2_dh_challenge, mslogon2_response, vnc_authentication_challenge,
     vnc_authentication_response,
@@ -198,7 +200,7 @@ prop_compose! {
     pub fn set_encodings()
         (number_of_encodings in 1..10usize)
         (
-            encodings in vec(encoding_type(), number_of_encodings),
+            encodings in vec(encoding_id(), number_of_encodings),
         ) -> SetEncodings {
         SetEncodings {
             encodings,
@@ -246,7 +248,7 @@ pub fn pointer_event() -> impl Strategy<Value = PointerEvent> {
         })
 }
 
-pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static, EncodingSetPduTests>> {
+pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static, AnyEncoding>> {
     prop_oneof![
         framebuffer_update().prop_map(|(_pixel_format, message)| MandatoryServerMessage::FramebufferUpdate(message)),
         set_color_map_entries().prop_map(MandatoryServerMessage::SetColorMapEntries),
@@ -264,7 +266,7 @@ prop_compose! {
     (
         rectangles in vec(rectangle(pixel_format.clone()), number_of_rectangles),
         pixel_format in Just(pixel_format),
-    ) -> (PixelFormat, FramebufferUpdate<'static, EncodingSetPduTests>) {
+    ) -> (PixelFormat, FramebufferUpdate<'static, AnyEncoding>) {
         // to decode the FramebufferUpdate message we need PixelFormat.
         // pixel_format is used for decoding testing
         (

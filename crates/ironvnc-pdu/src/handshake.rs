@@ -186,7 +186,7 @@ impl Pdu for SecurityListV37<'_> {
 
         let additional_length = match bytes[0] {
             0 => string_expected_length!(in: bytes, offset: 1, field: "reason") + 4,
-            1.. => usize::from(bytes[0]), // number-of-security-types
+            1.. => usize::from(bytes[0]) * SecurityType::U8_LENGTH, // number-of-security-types * U8
         };
 
         let total_length = Self::FIXED_PART_SIZE + additional_length;
@@ -230,7 +230,7 @@ impl PduEncode for SecurityListV37<'_> {
 
     fn frame_length(&self) -> usize {
         let additional_length = match self {
-            SecurityListV37::Success { security_types } => security_types.len(),
+            SecurityListV37::Success { security_types } => security_types.len() * SecurityType::U8_LENGTH,
             SecurityListV37::Failure { reason } => reason.len() + 4,
         };
 
@@ -254,7 +254,7 @@ impl<'de> PduDecode<'de> for SecurityListV37<'de> {
                 reason: decode_string!(src, "reason"),
             })
         } else {
-            ensure_size!(in: src, size: number_of_security_types);
+            ensure_size!(in: src, size: number_of_security_types * SecurityType::U8_LENGTH);
 
             let security_types = (0..number_of_security_types)
                 .map(|_| SecurityType::from(src.read_u8()))
@@ -279,7 +279,7 @@ impl_pdu_pod!(SecurityChoiceV37);
 impl Pdu for SecurityChoiceV37 {
     const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityChoiceV37;
 
-    const FIXED_PART_SIZE: usize = 1 /* security-type */;
+    const FIXED_PART_SIZE: usize = SecurityType::U8_LENGTH /* security-type */;
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
         Ok(Self::FIXED_PART_SIZE)
@@ -340,7 +340,7 @@ impl IntoOwnedPdu for SecurityChoiceV33<'_> {
 impl Pdu for SecurityChoiceV33<'_> {
     const HINT: &'static dyn PduHint = &HandshakePduHint::SecurityChoiceV33;
 
-    const FIXED_PART_SIZE: usize = 4 /* security-type */;
+    const FIXED_PART_SIZE: usize = SecurityType::U32_LENGTH /* security-type */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
         ensure_fixed_part_size!(in: bytes);
@@ -620,6 +620,11 @@ impl<'de> PduDecode<'de> for SecurityResultV33 {
 pub struct SecurityType(u8);
 
 impl SecurityType {
+    /// Size of a security type when encoded using a 8-bit unsigned integer
+    pub const U8_LENGTH: usize = core::mem::size_of::<u8>();
+    /// Size of a security type when encoded using a 32-bit unsigned integer
+    pub const U32_LENGTH: usize = core::mem::size_of::<u32>();
+
     pub const INVALID: Self = Self(0);
     pub const NONE: Self = Self(1);
     pub const VNC_AUTHENTICATION: Self = Self(2);
@@ -640,16 +645,48 @@ impl SecurityType {
     // and used only when connecting to the MacOS VNC server.
     // It performs similar authentication as DIFFIE_HELLMAN_AUTHENTICATION.
     // 31 tells the server that we want to observe the machine.
-    pub const ASK_TO_OBSERVE: Self = Self(31);
+    pub const ARD_ASK_TO_OBSERVE: Self = Self(31);
     // This security type is not publicly described anywhere
     // and used only when connecting to the MacOS VNC server.
     // It performs similar authentication as DIFFIE_HELLMAN_AUTHENTICATION.
     // 32 tells the server that we want to control the machine.
-    pub const ASK_TO_CONTROL: Self = Self(32);
+    pub const ARD_ASK_TO_CONTROL: Self = Self(32);
     pub const MSLOGONII_AUTHENTICATION: Self = Self(113);
     pub const RSA_AES_256: Self = Self(129);
     pub const RSA_AES_256_UNENCRYPTED: Self = Self(130);
     pub const RSA_AES_256_TWO_STEP: Self = Self(133);
+}
+
+impl SecurityType {
+    pub fn name(self) -> Option<&'static str> {
+        match self {
+            Self::INVALID => Some("INVALID"),
+            Self::NONE => Some("NONE"),
+            Self::VNC_AUTHENTICATION => Some("VNC AUTHENTICATION"),
+            Self::RSA_AES => Some("RSA AES"),
+            Self::RSA_AES_UNENCRYPTED => Some("RSA AES UNENCRYPTED"),
+            Self::RSA_AES_TWO_STEP => Some("RSA AES TWO STEP"),
+            Self::TIGHT => Some("TIGHT"),
+            Self::ULTRA => Some("ULTRA"),
+            Self::TLS => Some("TLS"),
+            Self::VENCRYPT => Some("VENCRYPT"),
+            Self::SASL => Some("SASL"),
+            Self::MD5_HASH_AUTHENTICATION => Some("MD5 HASH AUTHENTICATION"),
+            Self::XVP_AUTHENTICATION => Some("XVP AUTHENTICATION"),
+            Self::SECURE_TUNNEL => Some("SECURE TUNNEL"),
+            Self::INTEGRATED_SSH => Some("INTEGRATED SSH"),
+            Self::DIFFIE_HELLMAN_AUTHENTICATION => Some("DIFFIE HELLMAN AUTHENTICATION"),
+            Self::ARD_ASK_TO_OBSERVE => Some("ARD_ASK_TO_OBSERVE"),
+            Self::ARD_ASK_TO_CONTROL => Some("ARD_ASK_TO_CONTROL"),
+            Self::MSLOGONII_AUTHENTICATION => Some("MSLOGONII AUTHENTICATION"),
+            Self::RSA_AES_256 => Some("RSA AES 256"),
+            Self::RSA_AES_256_UNENCRYPTED => Some("RSA AES 256 UNENCRYPTED"),
+            Self::RSA_AES_256_TWO_STEP => Some("RSA AES 256 TWO STEP"),
+            Self(31..=35) => Some("APPLE OTHER"),
+            Self(7..=12 | 14 | 15 | 128 | 131 | 132 | 134..=255) => Some("REALVNC OTHER"),
+            _ => None,
+        }
+    }
 }
 
 impl From<u8> for SecurityType {
@@ -685,39 +722,13 @@ impl From<&SecurityType> for u32 {
 // begin-no-coverage //
 impl fmt::Debug for SecurityType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}{{{:03}}}", self, self.0)
+        <Self as fmt::Display>::fmt(self, f)
     }
 }
 
 impl fmt::Display for SecurityType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match *self {
-            Self::INVALID => write!(f, "INVALID"),
-            Self::NONE => write!(f, "NONE"),
-            Self::VNC_AUTHENTICATION => write!(f, "VNC AUTHENTICATION"),
-            Self::RSA_AES => write!(f, "RSA AES"),
-            Self::RSA_AES_UNENCRYPTED => write!(f, "RSA AES UNENCRYPTED"),
-            Self::RSA_AES_TWO_STEP => write!(f, "RSA AES TWO STEP"),
-            Self::TIGHT => write!(f, "TIGHT"),
-            Self::ULTRA => write!(f, "ULTRA"),
-            Self::TLS => write!(f, "TLS"),
-            Self::VENCRYPT => write!(f, "VENCRYPT"),
-            Self::SASL => write!(f, "SASL"),
-            Self::MD5_HASH_AUTHENTICATION => write!(f, "MD5 HASH AUTHENTICATION"),
-            Self::XVP_AUTHENTICATION => write!(f, "XVP AUTHENTICATION"),
-            Self::SECURE_TUNNEL => write!(f, "SECURE TUNNEL"),
-            Self::INTEGRATED_SSH => write!(f, "INTEGRATED SSH"),
-            Self::DIFFIE_HELLMAN_AUTHENTICATION => write!(f, "DIFFIE HELLMAN AUTHENTICATION"),
-            Self::ASK_TO_OBSERVE => write!(f, "ASK_TO_OBSERVE"),
-            Self::ASK_TO_CONTROL => write!(f, "ASK_TO_CONTROL"),
-            Self::MSLOGONII_AUTHENTICATION => write!(f, "MSLOGONII AUTHENTICATION"),
-            Self::RSA_AES_256 => write!(f, "RSA AES 256"),
-            Self::RSA_AES_256_UNENCRYPTED => write!(f, "RSA AES 256 UNENCRYPTED"),
-            Self::RSA_AES_256_TWO_STEP => write!(f, "RSA AES 256 TWO STEP"),
-            Self(31..=35) => write!(f, "APPLE OTHER"),
-            Self(7..=12 | 14 | 15 | 128 | 131 | 132 | 134..=255) => write!(f, "REALVNC OTHER"),
-            Self(_) => write!(f, "OTHER"),
-        }
+        write!(f, "{}{{{:03}}}", self.name().unwrap_or("OTHER"), self.0)
     }
 }
 // end-no-coverage //

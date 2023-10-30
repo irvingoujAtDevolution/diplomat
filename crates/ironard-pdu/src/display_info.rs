@@ -90,11 +90,11 @@ impl Pdu for ArdDisplayInfo {
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
         ensure_fixed_part_size!(in: bytes);
-        let mut reader = ReadCursor::new(bytes);
-        let _width = reader.read_u16();
-        let _height = reader.read_u16();
-        let _version = reader.read_u32();
-        let display_count = usize::from(reader.read_u16());
+        let mut src = ReadCursor::new(bytes);
+        let _width = src.read_u16();
+        let _height = src.read_u16();
+        let _version = src.read_u32();
+        let display_count = usize::from(src.read_u16());
         Ok(Self::FIXED_PART_SIZE + ArdDisplay::FIXED_PART_SIZE * display_count)
     }
 }

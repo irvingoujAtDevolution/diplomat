@@ -50,9 +50,13 @@ pub trait Pdu {
 }
 
 pub trait PduWithContext: Pdu {
-    type Context<'a>;
+    type Context<'ctx>;
 
-    fn find_frame_length(context: Self::Context<'_>, bytes: &[u8]) -> Result<usize, Error>;
+    // FIXME(@CBenoit): It feels a bit clunky to have two different find_frame_length implemented for the same type,
+    // with one of the two that is actually always failing (in this case: Pdu::find_frame_length will never work).
+    // Maybe find_frame_length should not be part of the `Pdu` trait, and be moved to the `PduDecode` family instead?
+    // I can’t remember why I didn’t originally make this choice.
+    fn find_frame_length(bytes: &[u8], context: Self::Context<'_>) -> Result<usize, Error>;
 }
 
 pub trait TypedPdu {
@@ -188,12 +192,13 @@ pub trait PduDecode<'de>: Sized {
 
 /// PDU that can be decoded from a binary input and provided context.
 pub trait PduDecodeWithContext<'de>: Sized + PduWithContext {
-    fn decode_with_context<'c>(context: Self::Context<'c>, src: &'de [u8]) -> Result<Self, Error> {
+    fn decode_with_context<'ctx>(src: &'de [u8], context: Self::Context<'ctx>) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
-        Self::decode_cursor_with_context(context, &mut cursor)
+        Self::decode_cursor_with_context(&mut cursor, context)
     }
 
-    fn decode_cursor_with_context<'c>(context: Self::Context<'c>, src: &mut ReadCursor<'de>) -> Result<Self, Error>;
+    fn decode_cursor_with_context<'ctx>(src: &mut ReadCursor<'de>, context: Self::Context<'ctx>)
+        -> Result<Self, Error>;
 }
 
 /// Trait used to produce an owned version of a given PDU.
@@ -353,6 +358,16 @@ pub fn encode_frame<T: PduEncode>(item: &T, buf: &mut bytes::BytesMut) -> Result
     debug_assert_eq!(written, frame_length);
 
     Ok(())
+}
+
+#[cfg(feature = "arbitrary")]
+pub trait ArbitraryWithContext<'a>: Sized {
+    type Context<'ctx>;
+
+    fn arbitrary_with_context<'ctx>(
+        u: &mut arbitrary::Unstructured<'a>,
+        context: Self::Context<'ctx>,
+    ) -> arbitrary::Result<Self>;
 }
 
 // TODO: move to the crate with integration tests when we have it

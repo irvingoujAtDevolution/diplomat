@@ -144,3 +144,108 @@ macro_rules! impl_pdu_borrowing {
         }
     };
 }
+
+/// Defines a strongly typed data structure composing multiple encodings together.
+///
+/// This must be distinguished from [`EncodingId`](crate::encoding::EncodingId), which is very lenient,
+/// accepting any value. The enum defined using this macro is useful when specifying the set of
+/// actually supported encoding types, that we are ready to accept inside frame update messages.
+#[macro_export]
+macro_rules! define_encoding_set {
+    (
+        $(#[$outer:meta])*
+        $vis:vis enum $set_name:ident {
+            $( $encoding_name:ident, )*
+        }
+    ) => {
+        $(#[$outer])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        $vis enum $set_name {
+            $( $encoding_name, )*
+        }
+
+        impl TryFrom<$crate::encoding::EncodingId> for $set_name {
+            type Error = $crate::Error;
+
+            fn try_from(value: $crate::encoding::EncodingId) -> Result<Self, Self::Error> {
+                $(
+                    if <$encoding_name as $crate::encoding::Encoding>::ID == value {
+                        return Ok(Self::$encoding_name);
+                    }
+                )*
+
+                Err($crate::Error::Other {
+                    context: $crate::ErrorContext::new("unsupported encoding type"),
+                })
+            }
+        }
+
+        impl From<$set_name> for $crate::encoding::EncodingId {
+            fn from(value: $set_name) -> Self {
+                $crate::encoding::EncodingType::encoding_id(&value)
+            }
+        }
+
+        impl $crate::encoding::EncodingType for $set_name {
+            fn is_pseudo(&self) -> bool {
+                use $crate::encoding::Encoding as _;
+
+                match self {
+                    $( Self::$encoding_name => $encoding_name::IS_PSEUDO, )*
+                }
+            }
+
+            fn write_data(&self, data: &[u8], dst: &mut $crate::cursor::WriteCursor<'_>) -> Result<(), $crate::Error> {
+                use $crate::encoding::Encoding as _;
+
+                match self {
+                    $( Self::$encoding_name => $encoding_name::write_data(data, dst), )*
+                }
+            }
+
+            fn read_data<'de>(
+                &self,
+                src: &mut $crate::cursor::ReadCursor<'de>,
+                pixel_format: &$crate::pixel_format::PixelFormat,
+                rect_width: u16,
+                rect_height: u16
+            ) -> Result<&'de [u8], $crate::Error> {
+                use $crate::encoding::Encoding as _;
+
+                match self {
+                    $( Self::$encoding_name => $encoding_name::read_data(src, pixel_format, rect_width, rect_height), )*
+                }
+            }
+
+            fn find_data_length(
+                &self,
+                src: &[u8],
+                pixel_format: &$crate::pixel_format::PixelFormat,
+                rect_width: u16,
+                rect_height: u16
+            ) -> Result<usize, $crate::Error> {
+                use $crate::encoding::Encoding as _;
+
+                match self {
+                    $( Self::$encoding_name => $encoding_name::find_data_length(src, pixel_format, rect_width, rect_height), )*
+                }
+            }
+
+            fn tag_length(&self) -> usize {
+                use $crate::encoding::Encoding as _;
+
+                match self {
+                    $( Self::$encoding_name => $encoding_name::TAG_LENGTH, )*
+                }
+            }
+
+            fn encoding_id(&self) -> $crate::encoding::EncodingId {
+                use $crate::encoding::Encoding as _;
+
+                match self {
+                    $( Self::$encoding_name => $encoding_name::ID, )*
+                }
+            }
+        }
+    }
+}

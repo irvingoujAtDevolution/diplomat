@@ -20,10 +20,10 @@ fn framebuffer_update() {
     proptest!(|((pixel_format, message) in ironvnc_pdu_generators::framebuffer_update())| {
         let mut buf = Vec::new();
         message.encode_buf(&mut buf).expect("message payload");
-        let expected_length = <FramebufferUpdate<ironvnc_pdu_generators::EncodingSetPduTests> as PduWithContext>::find_frame_length(&pixel_format, &buf).expect("frame length");
+        let expected_length = <FramebufferUpdate<ironvnc_pdu_generators::AnyEncoding> as PduWithContext>::find_frame_length(&buf, &pixel_format).expect("frame length");
         assert_eq!(buf.len(), expected_length, "expected length");
 
-        let round_tripped_message = FramebufferUpdate::decode_cursor_with_context(&pixel_format, &mut ReadCursor::new(&buf)).expect("message");
+        let round_tripped_message = FramebufferUpdate::decode_cursor_with_context(&mut ReadCursor::new(&buf), &pixel_format).expect("message");
 
         assert_eq!(message, round_tripped_message, "round tripped message");
     })

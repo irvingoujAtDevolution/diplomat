@@ -38,6 +38,6 @@ impl Sequence for AskToControlSecurityHandshake {
 
 impl SecurityHandshake<SecurityType> for AskToControlSecurityHandshake {
     fn security_type(&self) -> SecurityType {
-        SecurityType::ASK_TO_CONTROL
+        SecurityType::ARD_ASK_TO_CONTROL
     }
 }

@@ -6,7 +6,7 @@ use ironard_mvs::MvsDecoder;
 use ironvnc_graphics::raw::RawDecoder;
 use ironvnc_graphics::zlib::ZlibDecoder;
 use ironvnc_graphics::PixelsDecoder;
-use ironvnc_pdu::encoding::EncodingType;
+use ironvnc_pdu::encoding::EncodingId;
 use ironvnc_pdu::pixel_format::PixelFormat;
 
 use crate::{Error, SessionResult};
@@ -22,14 +22,14 @@ pub enum ImageEncoding {
     Mvs,
 }
 
-impl TryFrom<EncodingType> for ImageEncoding {
+impl TryFrom<EncodingId> for ImageEncoding {
     type Error = Error;
 
-    fn try_from(value: EncodingType) -> Result<Self, Self::Error> {
+    fn try_from(value: EncodingId) -> Result<Self, Self::Error> {
         match value {
-            EncodingType::RAW => Ok(Self::Raw),
-            EncodingType::ZLIB => Ok(Self::Zlib),
-            EncodingType::MVS => Ok(Self::Mvs),
+            EncodingId::RAW => Ok(Self::Raw),
+            EncodingId::ZLIB => Ok(Self::Zlib),
+            EncodingId::ARD_MVS => Ok(Self::Mvs),
             other => {
                 Err(Error::new("Unknown image encoding type").with_reason(format!("{other:?} is not supported").into()))
             }
@@ -37,12 +37,12 @@ impl TryFrom<EncodingType> for ImageEncoding {
     }
 }
 
-impl From<ImageEncoding> for EncodingType {
+impl From<ImageEncoding> for EncodingId {
     fn from(value: ImageEncoding) -> Self {
         match value {
-            ImageEncoding::Raw => EncodingType::RAW,
-            ImageEncoding::Zlib => EncodingType::ZLIB,
-            ImageEncoding::Mvs => EncodingType::MVS,
+            ImageEncoding::Raw => EncodingId::RAW,
+            ImageEncoding::Zlib => EncodingId::ZLIB,
+            ImageEncoding::Mvs => EncodingId::ARD_MVS,
         }
     }
 }

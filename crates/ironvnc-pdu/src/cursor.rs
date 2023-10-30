@@ -22,7 +22,8 @@ impl<'a> ReadCursor<'a> {
     }
 
     pub fn remaining(&self) -> &[u8] {
-        &self.inner[self.pos..]
+        let idx = core::cmp::min(self.pos, self.inner.len());
+        &self.inner[idx..]
     }
 
     pub fn inner(&self) -> &[u8] {

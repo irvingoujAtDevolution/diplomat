@@ -562,11 +562,11 @@ impl SecuritySelector for DefaultSecuritySelector {
             Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
             Some(Box::new(DhSecurityHandshake::new(auth_identity.try_into().ok()?)))
-        } else if types.contains(&SecurityType::ASK_TO_OBSERVE) && auth_identity.username.is_some() {
+        } else if types.contains(&SecurityType::ARD_ASK_TO_OBSERVE) && auth_identity.username.is_some() {
             Some(Box::new(AskToObserveSecurityHandshake::new(
                 auth_identity.try_into().ok()?,
             )))
-        } else if types.contains(&SecurityType::ASK_TO_CONTROL) && auth_identity.username.is_some() {
+        } else if types.contains(&SecurityType::ARD_ASK_TO_CONTROL) && auth_identity.username.is_some() {
             Some(Box::new(AskToControlSecurityHandshake::new(
                 auth_identity.try_into().ok()?,
             )))

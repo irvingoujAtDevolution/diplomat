@@ -1,5 +1,4 @@
-pub use ironvnc_input::KeySym;
-pub use ironvnc_input::MouseButton;
+pub use ironvnc_input::{KeySym, MouseButton};
 
 #[derive(Debug)]
 pub enum InputEvent {

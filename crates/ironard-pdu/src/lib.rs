@@ -6,18 +6,19 @@ mod auto_frame_update;
 mod display_info;
 
 use core::any::Any;
+
+use ironvnc_pdu::client::ClientPdu;
+use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
+use ironvnc_pdu::encoding::{Encoding, EncodingId};
+use ironvnc_pdu::pixel_format::PixelFormat;
+use ironvnc_pdu::{
+    cast_length, define_encoding_set, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Error, Pdu, PduDecode,
+    PduEncode, PduHint, TypedPdu,
+};
+
 #[rustfmt::skip]
 pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2};
 pub use auto_frame_update::ArdAutoFrameUpdate;
-use ironvnc_pdu::client::ClientPdu;
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::encoding::{Context, EncodingSet, EncodingType};
-#[cfg(feature = "arbitrary")]
-use ironvnc_pdu::encoding::{Encoding, EncodingSetArbitrary};
-use ironvnc_pdu::{
-    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Error, ErrorContext, Pdu, PduDecode, PduEncode,
-    PduHint, TypedPdu,
-};
 
 #[derive(Debug)]
 pub enum ArdClientPduHint {
@@ -119,213 +120,108 @@ impl<'de> PduDecode<'de> for ArdClientMessage {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum EncodingTypeArd {
-    Image(ImageEncodingArd),
-    Pseudo(PseudoEncodingArd),
-}
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ArdMvs;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum ImageEncodingArd {
-    Mvs,
-}
+impl Encoding for ArdMvs {
+    const ID: EncodingId = EncodingId::ARD_MVS;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum PseudoEncodingArd {
-    DisplayInfoId,
-    DisplayInfoId2,
-}
+    const IS_PSEUDO: bool = false;
 
-impl TryFrom<EncodingType> for EncodingTypeArd {
-    type Error = Error;
-    fn try_from(value: EncodingType) -> Result<Self, Self::Error> {
-        match value {
-            EncodingType::MVS => Ok(EncodingTypeArd::Image(ImageEncodingArd::Mvs)),
-            EncodingType::DISPLAY_INFO_ID => Ok(EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId)),
-            EncodingType::DISPLAY_INFO_ID2 => Ok(EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId2)),
-            _ => Err(Error::Other {
-                context: ErrorContext::new("Encoding type is not supported by ARD"),
-            }),
-        }
-    }
-}
+    const TAG_LENGTH: usize = 4;
 
-impl From<EncodingTypeArd> for EncodingType {
-    fn from(value: EncodingTypeArd) -> EncodingType {
-        match value {
-            EncodingTypeArd::Image(ImageEncodingArd::Mvs) => EncodingType::MVS,
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId) => EncodingType::DISPLAY_INFO_ID,
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId2) => EncodingType::DISPLAY_INFO_ID2,
-        }
-    }
-}
-
-#[derive(Debug, PartialEq)]
-pub struct EncodingSetArd;
-
-impl EncodingSet for EncodingSetArd {
-    type Type = EncodingTypeArd;
-
-    fn write_data(encoding_type: EncodingTypeArd, data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        match encoding_type {
-            EncodingTypeArd::Image(ImageEncodingArd::Mvs) => {
-                dst.write_u32(cast_length!(data.len(), "MVS-encoding", "length")?);
-                dst.write_slice(data);
-            }
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId) => dst.write_slice(data),
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId2) => {
-                dst.write_u16(cast_length!(data.len(), "DisplayInfo2", "length")?);
-                dst.write_slice(data);
-            }
-        }
+    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u32(cast_length!(data.len(), "ArdMvs", "length")?);
+        dst.write_slice(data);
         Ok(())
     }
 
-    fn read_data<'r>(
-        encoding_type: EncodingTypeArd,
-        _context: &Context<'_>,
-        src: &mut ReadCursor<'r>,
-    ) -> Result<&'r [u8], Error> {
-        match encoding_type {
-            EncodingTypeArd::Image(ImageEncodingArd::Mvs) => {
-                ensure_size!(name: "MVS encoding data length", in: src, size: 4);
-                let len = cast_length!(src.read_u32(), "MVS-encoding", "length")?;
-
-                ensure_size!(name: "MVS encoding data", in: src, size: len);
-                Ok(src.read_slice(len))
-            }
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId) => {
-                ensure_size!(name: "DisplayInfo encoding data header", in: src, size: ArdDisplayInfo::FIXED_PART_SIZE);
-
-                let len = ArdDisplayInfo::find_frame_length(src.peek_slice(ArdDisplayInfo::FIXED_PART_SIZE))?;
-                ensure_size!(name: "DisplayInfo encoding data", in: src, size: len);
-                Ok(src.read_slice(len))
-            }
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId2) => {
-                ensure_size!(name: "DisplayInfo2 encoding data length", in: src, size: 2);
-                let len = usize::from(src.read_u16());
-
-                ensure_size!(name: "DisplayInfo2 encoding data", in: src, size: len);
-                Ok(src.read_slice(len))
-            }
-        }
+    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
+        ensure_size!(name: "ArdMvs", in: src, size: Self::TAG_LENGTH);
+        let len = cast_length!(src.read_u32(), "ArdMvs", "length")?;
+        ensure_size!(name: "ArdMvs", in: src, size: len);
+        Ok(src.read_slice(len))
     }
 
-    fn find_data_length(
-        encoding_type: EncodingTypeArd,
-        _context: &Context<'_>,
-        src: &mut ReadCursor<'_>,
-    ) -> Result<usize, Error> {
-        match encoding_type {
-            EncodingTypeArd::Image(ImageEncodingArd::Mvs) => {
-                ensure_size!(name: "MVS encoding data length", in: src, size: 4);
-                let len = cast_length!(src.read_u32(), "MVS-encoding", "length")?;
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+        ensure_size!(name: "ArdMvs", in: bytes, size: Self::TAG_LENGTH);
 
-                ensure_size!(name: "MVS encoding data", in: src, size: len);
-                let _ = src.read_slice(len);
-                Ok(4 + len)
-            }
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId) => {
-                ensure_size!(name: "DisplayInfo encoding data header", in: src, size: ArdDisplayInfo::FIXED_PART_SIZE);
-                let len = ArdDisplayInfo::find_frame_length(src.peek_slice(ArdDisplayInfo::FIXED_PART_SIZE))?;
+        // TODO(@CBenoit): use `split_array_ref` when stabilized (https://github.com/rust-lang/rust/issues/90091)
+        let tag: [u8; Self::TAG_LENGTH] = bytes[..Self::TAG_LENGTH].try_into().unwrap();
 
-                ensure_size!(name: "DISPLAY_INFO_ID encoding data", in: src, size: len);
-                let _ = src.read_slice(len);
+        // The tag only contains the length of the payload
+        let len: usize = cast_length!(u32::from_be_bytes(tag), "ArdMvs", "length")?;
 
-                Ok(len)
-            }
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId2) => {
-                ensure_size!(name: "DisplayInfo2 encoding data length", in: src, size: 2);
-                let len = usize::from(src.read_u16());
-                ensure_size!(name: "DisplayInfo2 encoding data", in: src, size: len);
-                let _ = src.read_slice(len);
-
-                Ok(2 + len)
-            }
-        }
-    }
-
-    fn tag_length(encoding_type: Self::Type) -> usize {
-        match encoding_type {
-            EncodingTypeArd::Image(ImageEncodingArd::Mvs) => 4,
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId) => 0,
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId2) => 2,
-        }
-    }
-
-    fn raw_encoding_type(encoding_type: Self::Type) -> EncodingType {
-        match encoding_type {
-            EncodingTypeArd::Image(ImageEncodingArd::Mvs) => EncodingType::MVS,
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId) => EncodingType::DISPLAY_INFO_ID,
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId2) => EncodingType::DISPLAY_INFO_ID2,
-        }
-    }
-
-    #[cfg(feature = "arbitrary")]
-    fn arbitrary_encoding_type(u: &mut arbitrary::Unstructured) -> arbitrary::Result<Self::Type> {
-        u.arbitrary()
+        Ok(Self::TAG_LENGTH + len)
     }
 }
 
-#[cfg(feature = "arbitrary")]
-impl EncodingSetArbitrary for EncodingSetArd {
-    type EncodingSet = EncodingSetArd;
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ArdDisplayInfoId;
 
-    fn arbitrary_with_context<'a>(
-        context: Context<'_>,
-        u: &mut arbitrary::Unstructured<'a>,
-    ) -> arbitrary::Result<Encoding<'a, Self::EncodingSet>> {
-        use arbitrary::Arbitrary;
-        use ironvnc_pdu::vec::VncSlice;
+impl Encoding for ArdDisplayInfoId {
+    const ID: EncodingId = EncodingId::ARD_DISPLAY_INFO_ID;
 
-        let encoding_set_type = EncodingTypeArd::arbitrary(u)?;
+    const IS_PSEUDO: bool = true;
 
-        let encoding_data = match encoding_set_type {
-            EncodingTypeArd::Image(ImageEncodingArd::Mvs) => {
-                let size = u.choose_index(cast_length!(u32::MAX, "MVS-encoding", "length").unwrap())?;
-                VncSlice::from_slice(u.bytes(size)?)
-            }
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId) => {
-                let mut header = Vec::new();
-                header.extend_from_slice(&context.width.to_be_bytes());
-                header.extend_from_slice(&context.height.to_be_bytes());
-                let version: u32 = cast_length!(
-                    u.choose_index(cast_length!(u32::MAX, "DISPLAY_INFO_ID", "version").unwrap())?,
-                    "DISPLAY_INFO_ID",
-                    "version"
-                )
-                .unwrap();
-                header.extend_from_slice(&version.to_be_bytes());
+    const TAG_LENGTH: usize = 0;
 
-                let displays_count: u16 = cast_length!(
-                    u.choose_index(usize::from(u16::MAX))?,
-                    "DISPLAY_INFO_ID",
-                    "displays count"
-                )
-                .unwrap();
-                header.extend_from_slice(&displays_count.to_be_bytes());
+    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
 
-                VncSlice::from_bytes(
-                    [
-                        header,
-                        u.bytes(ArdDisplay::FIXED_PART_SIZE * usize::from(displays_count))?
-                            .to_vec(),
-                    ]
-                    .concat(),
-                )
-            }
-            EncodingTypeArd::Pseudo(PseudoEncodingArd::DisplayInfoId2) => {
-                let size = u.choose_index(cast_length!(u16::MAX, "MVS-encoding", "length").unwrap())?;
-                VncSlice::from_slice(u.bytes(size)?)
-            }
-        };
+    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
+        let len = ArdDisplayInfo::find_frame_length(src.remaining())?;
+        ensure_size!(name: "ArdDisplayInfo", in: src, size: len);
+        Ok(src.read_slice(len))
+    }
 
-        Ok(Encoding {
-            encoding_type: encoding_set_type.into(),
-            encoding_data,
-        })
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+        ArdDisplayInfo::find_frame_length(bytes)
+    }
+}
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ArdDisplayInfoId2;
+
+impl Encoding for ArdDisplayInfoId2 {
+    const ID: EncodingId = EncodingId::ARD_DISPLAY_INFO_ID_2;
+
+    const IS_PSEUDO: bool = true;
+
+    const TAG_LENGTH: usize = 2;
+
+    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u16(cast_length!(data.len(), "ArdDisplayInfoId2", "length")?);
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
+        ensure_size!(name: "ArdDisplayInfoId2", in: src, size: Self::TAG_LENGTH);
+        let len = usize::from(src.read_u16());
+        ensure_size!(name: "ArdDisplayInfoId2", in: src, size: len);
+        Ok(src.read_slice(len))
+    }
+
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+        ensure_size!(name: "ArdDisplayInfoId2", in: bytes, size: Self::TAG_LENGTH);
+
+        // TODO(@CBenoit): use `split_array_ref` when stabilized (https://github.com/rust-lang/rust/issues/90091)
+        let tag: [u8; Self::TAG_LENGTH] = bytes[..Self::TAG_LENGTH].try_into().unwrap();
+
+        let len = usize::from(u16::from_be_bytes(tag));
+
+        Ok(Self::TAG_LENGTH + len)
+    }
+}
+
+define_encoding_set! {
+    #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+    pub enum ArdEncoding {
+        ArdMvs,
+        ArdDisplayInfoId,
+        ArdDisplayInfoId2,
     }
 }

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use imgref::ImgVec;
-use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2, EncodingSetArd, EncodingTypeArd};
+use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc::connector::decoder::{decoder, ImageEncoding};
 use ironvnc::connector::security_handshake::TransportUpgradeType;
@@ -13,12 +13,13 @@ use ironvnc::graphics::{self, Color, Framebuffer, PixelsDecoder};
 use ironvnc::pdu::client::{
     ClientPdu, FramebufferUpdateRequest, KeyEvent, MouseButtonMask, PointerEvent, SetEncodings,
 };
-use ironvnc::pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc::pdu::encoding::{self, EncodingSet, EncodingSetRfc6143, EncodingType, EncodingTypeRfc6143};
+use ironvnc::pdu::cursor::ReadCursor;
+use ironvnc::pdu::encoding::{self, CursorImage, EncodingId, EncodingType as _};
 use ironvnc::pdu::handshake::ProtocolVersion;
 use ironvnc::pdu::initialisation::ServerInit;
+use ironvnc::pdu::pixel_format::PixelFormat;
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
-use ironvnc::pdu::{Error, ErrorContext, PduDecode, PduDecodeWithContext, PduEncode, PduWithContext};
+use ironvnc::pdu::{PduDecode, PduDecodeWithContext, PduEncode, PduWithContext};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
@@ -139,17 +140,13 @@ impl VncSession {
         };
 
         // Set supported encodings in order to avoid unwanted ones in the framebuffer updates
-        let mut encodings = decoders
-            .keys()
-            .copied()
-            .map(EncodingType::from)
-            .collect::<Vec<EncodingType>>();
+        let mut encodings = decoders.keys().copied().map(EncodingId::from).collect::<Vec<_>>();
 
         if !disable_cursor {
             // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
             // A client which requests the Cursor pseudo-encoding is declaring that it is capable of drawing a mouse cursor locally.
             // This can significantly improve perceived performance over slow links.
-            encodings.push(EncodingType::CURSOR);
+            encodings.push(EncodingId::CURSOR);
         }
 
         if let Err(err) = advertise_supported_encodings(&mut framed, encodings).await {
@@ -265,18 +262,19 @@ async fn active_session(
     let mut auto_frame_update = false;
     'main_loop: loop {
         tokio::select! {
-            frame = framed.read_frame(|src| <MandatoryServerMessage<'_, EncodingSetIron> as PduWithContext>::find_frame_length(&message_context, src)) => {
+            frame = framed.read_frame(|src| <MandatoryServerMessage<'_, IronEncoding> as PduWithContext>::find_frame_length(src, &message_context)) => {
                 let frame = frame.context("read frame")?;
                 let frame = frame.context("end of stream")?;
                 trace!(length = frame.len(), "Frame received");
 
-                let message = MandatoryServerMessage::<EncodingSetIron>::decode_with_context(&message_context, &frame).context("decode frame")?;
+                let message = MandatoryServerMessage::<IronEncoding>::decode_with_context(&frame, &message_context).context("decode frame")?;
                 trace!(?message, "Received");
 
                 let control_flow = handle_server_message(
                     &mut framed,
                     &mut framebuffer,
                     &mut decoders,
+                    &message_context.pixel_format,
                     message,
                     frontend_handle,
                     &mut auto_frame_update,
@@ -371,17 +369,14 @@ async fn active_session(
     Ok(())
 }
 
-async fn advertise_supported_encodings<S>(
-    framed: &mut Framed<S>,
-    mut encodings: Vec<EncodingType>,
-) -> anyhow::Result<()>
+async fn advertise_supported_encodings<S>(framed: &mut Framed<S>, mut encodings: Vec<EncodingId>) -> anyhow::Result<()>
 where
     S: Unpin + tokio::io::AsyncWrite,
 {
     // If we have MVS encoding type, we have to send that we support DISPLAY_INFO_ID and DISPLAY_INFO_ID2 as well
     // to get MVS Partial updates
-    if encodings.contains(&EncodingType::MVS) {
-        encodings.extend_from_slice(&[EncodingType::DISPLAY_INFO_ID, EncodingType::DISPLAY_INFO_ID2]);
+    if encodings.contains(&EncodingId::ARD_MVS) {
+        encodings.extend_from_slice(&[EncodingId::ARD_DISPLAY_INFO_ID, EncodingId::ARD_DISPLAY_INFO_ID_2]);
     }
 
     let message = SetEncodings { encodings };
@@ -453,7 +448,8 @@ async fn handle_server_message(
     framed: &mut Framed<ErasedReadWrite>,
     framebuffer: &mut Framebuffer,
     decoders: &mut HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
-    message: MandatoryServerMessage<'_, EncodingSetIron>,
+    pixel_format: &PixelFormat,
+    message: MandatoryServerMessage<'_, IronEncoding>,
     frontend_handle: &FrontendHandle,
     auto_frame_update: &mut bool,
 ) -> anyhow::Result<ControlFlow> {
@@ -469,13 +465,15 @@ async fn handle_server_message(
                     y_position,
                     width,
                     height,
-                    encoding,
+                    encoding_type,
+                    encoding_data,
                 } = rectangle;
 
-                let encoding_type = EncodingSetIron::raw_encoding_type(encoding.encoding_type);
+                let encoding_id = encoding_type.encoding_id();
 
                 trace!(
-                    ?encoding_type,
+                    %encoding_id,
+                    is_pseudo = encoding_type.is_pseudo(),
                     width,
                     height,
                     x_position,
@@ -484,9 +482,9 @@ async fn handle_server_message(
                 );
 
                 match encoding_type {
-                    EncodingType::RAW | EncodingType::ZLIB | EncodingType::MVS => {
-                        let image_encoding = ImageEncoding::try_from(encoding_type)
-                            .context("Failed to convert ImageEncoding from EncodingType")?;
+                    IronEncoding::Raw | IronEncoding::Zlib | IronEncoding::ArdMvs => {
+                        let image_encoding = ImageEncoding::try_from(encoding_id)
+                            .with_context(|| format!("unsupported encoding {encoding_id}"))?;
 
                         let mut rectangle =
                             graphics::Rectangle::init(x_position, y_position, width, height, Color::DARK);
@@ -494,11 +492,11 @@ async fn handle_server_message(
                         let decoder = decoders.get_mut(&image_encoding).ok_or_else(|| {
                             anyhow::Error::new(io::Error::new(
                                 io::ErrorKind::InvalidInput,
-                                format!("Got unexpected encoding type: {:?}", encoding.encoding_type),
+                                format!("Got unexpected encoding type: {encoding_id}"),
                             ))
                         })?;
 
-                        decoder.decode(&encoding.encoding_data, framebuffer, &mut rectangle)?;
+                        decoder.decode(&encoding_data, framebuffer, &mut rectangle)?;
                         framebuffer.apply(&rectangle)?;
 
                         // NOTE: ARD and its MVS encoding may produce "empty" rectangles (Quantization, etc)
@@ -532,13 +530,33 @@ async fn handle_server_message(
                             });
                         }
                     }
-                    EncodingType::DISPLAY_INFO_ID => {
-                        let mut data = ReadCursor::new(encoding.encoding_data.as_bytes());
+                    IronEncoding::Cursor => {
+                        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
+                        // The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
+                        // as part of an update.
+                        let mut data = ReadCursor::new(&encoding_data);
+                        match CursorImage::decode(&mut data, pixel_format, width, height) {
+                            Ok(cursor_image) => {
+                                // TODO(@CBenoit): actually render the cursor
+                                // See: https://github.com/Devolutions/IronVNC/issues/118
+                                trace!(
+                                    cursor_bitmask_len = cursor_image.bitmask().len(),
+                                    cursor_pixels_len = cursor_image.pixels().len(),
+                                    "Got a cursor image",
+                                );
+                            }
+                            Err(error) => {
+                                warn!(%error, "Got invalid cursor image");
+                            }
+                        }
+                    }
+                    IronEncoding::ArdDisplayInfoId => {
+                        let mut data = ReadCursor::new(&encoding_data);
                         let display_info = ArdDisplayInfo::decode_cursor(&mut data)?;
                         info!(?display_info);
                     }
-                    EncodingType::DISPLAY_INFO_ID2 => {
-                        let mut data = ReadCursor::new(encoding.encoding_data.as_bytes());
+                    IronEncoding::ArdDisplayInfoId2 => {
+                        let mut data = ReadCursor::new(&encoding_data);
                         let display_info2 = ArdDisplayInfo2::decode_cursor(&mut data)?;
                         info!(?display_info2);
 
@@ -558,13 +576,6 @@ async fn handle_server_message(
                             .await
                             .context("failed to send ArdAutoFrameUpdate")?;
                     }
-                    EncodingType::CURSOR => {
-                        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
-                        // The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
-                        // as part of an update.
-                        trace!("Got {} bytes of Cursor Pseudo-encoding", encoding.encoding_data.len());
-                    }
-                    other => warn!("Can't parse unknown encoding type: {other:?}"),
                 }
             }
 
@@ -628,89 +639,6 @@ where
     trace!(?message, "Sent");
 
     Ok(())
-}
-
-// TODO: create a macro for easier `EncodingSet`s combining
-// TODO: Refactor `EncodingSetIron` when we come up with better design for composing encodings
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EncodingTypeIron {
-    Rfc6143Encoding(EncodingTypeRfc6143),
-    ArdEncoding(EncodingTypeArd),
-}
-
-impl TryFrom<EncodingType> for EncodingTypeIron {
-    type Error = Error;
-
-    fn try_from(value: EncodingType) -> Result<Self, Self::Error> {
-        match (EncodingTypeRfc6143::try_from(value), EncodingTypeArd::try_from(value)) {
-            (Ok(vnc), Ok(_)) => Ok(EncodingTypeIron::Rfc6143Encoding(vnc)), // should never happen
-            (Ok(vnc), Err(_)) => Ok(EncodingTypeIron::Rfc6143Encoding(vnc)),
-            (Err(_), Ok(ard)) => Ok(EncodingTypeIron::ArdEncoding(ard)),
-            (Err(_), Err(_)) => Err(Error::Other {
-                context: ErrorContext::new("Encoding type is not supported")
-                    .with_reason(format!("{value} encoding type is not supported")),
-            }),
-        }
-    }
-}
-
-impl From<EncodingTypeIron> for EncodingType {
-    fn from(value: EncodingTypeIron) -> Self {
-        match value {
-            EncodingTypeIron::Rfc6143Encoding(vnc) => vnc.into(),
-            EncodingTypeIron::ArdEncoding(ard) => ard.into(),
-        }
-    }
-}
-
-#[derive(Debug)]
-struct EncodingSetIron;
-
-impl EncodingSet for EncodingSetIron {
-    type Type = EncodingTypeIron;
-
-    fn write_data(encoding_type: EncodingTypeIron, data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        match encoding_type {
-            EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::write_data(vnc, data, dst),
-            EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::write_data(ard, data, dst),
-        }
-    }
-
-    fn read_data<'r>(
-        encoding_type: EncodingTypeIron,
-        context: &encoding::Context<'_>,
-        src: &mut ReadCursor<'r>,
-    ) -> Result<&'r [u8], Error> {
-        match encoding_type {
-            EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::read_data(vnc, context, src),
-            EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::read_data(ard, context, src),
-        }
-    }
-
-    fn find_data_length(
-        encoding_type: EncodingTypeIron,
-        context: &encoding::Context<'_>,
-        src: &mut ReadCursor<'_>,
-    ) -> Result<usize, Error> {
-        match encoding_type {
-            EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::find_data_length(vnc, context, src),
-            EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::find_data_length(ard, context, src),
-        }
-    }
-
-    fn tag_length(encoding_type: Self::Type) -> usize {
-        match encoding_type {
-            EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::tag_length(vnc),
-            EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::tag_length(ard),
-        }
-    }
-
-    fn raw_encoding_type(encoding_type: Self::Type) -> EncodingType {
-        match encoding_type {
-            EncodingTypeIron::Rfc6143Encoding(vnc) => EncodingSetRfc6143::raw_encoding_type(vnc),
-            EncodingTypeIron::ArdEncoding(ard) => EncodingSetArd::raw_encoding_type(ard),
-        }
-    }
 }
 
 // TODO(@CBenoit): move to ironvnc-session
@@ -787,6 +715,25 @@ mod danger {
             _now: SystemTime,
         ) -> Result<ServerCertVerified, Error> {
             Ok(ServerCertVerified::assertion())
+        }
+    }
+}
+
+use encodings::IronEncoding;
+
+mod encodings {
+    use ironard_pdu::{ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
+    use ironvnc::pdu::define_encoding_set;
+    use ironvnc::pdu::encoding::{Cursor, Raw, Zlib};
+
+    define_encoding_set! {
+        pub enum IronEncoding {
+            Raw,
+            Zlib,
+            Cursor,
+            ArdMvs,
+            ArdDisplayInfoId,
+            ArdDisplayInfoId2,
         }
     }
 }
