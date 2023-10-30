@@ -202,7 +202,7 @@ impl Framebuffer {
         &self.buffer
     }
 
-    pub fn get_rectangle(&self, rectangle: &mut Rectangle) -> Result<(), Error> {
+    pub fn copy_region_into(&self, rectangle: &mut Rectangle) -> Result<(), Error> {
         if rectangle.width() + rectangle.x_position() > self.width {
             return Err(Error::Other {
                 context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
@@ -220,20 +220,21 @@ impl Framebuffer {
                     "Rectangle y-position({}), height({}). Framebuffer height: ({}).",
                     rectangle.y_position(),
                     rectangle.height(),
-                    self.width
+                    self.height
                 )),
             });
         }
-
-        let pixels_amount = rectangle.width() * rectangle.height();
-        let mut pixels = Vec::with_capacity(usize::from(pixels_amount));
 
         let rectangle_x_position = usize::from(rectangle.x_position());
         let rectangle_y_position = usize::from(rectangle.y_position());
         let width = usize::from(self.width);
         let rectangle_width = usize::from(rectangle.width());
+        let rectangle_height = usize::from(rectangle.height());
 
-        for i in 0..usize::from(rectangle.height()) {
+        let pixels_amount = rectangle_width * rectangle_height;
+        let mut pixels = Vec::with_capacity(pixels_amount);
+
+        for i in 0..rectangle_height {
             let start = width * (rectangle_y_position + i) + rectangle_x_position;
 
             pixels.extend_from_slice(&self.buffer[start..(start + rectangle_width)]);

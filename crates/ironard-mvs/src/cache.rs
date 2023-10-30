@@ -72,16 +72,27 @@ impl MvsCache {
         })?;
 
         let mut coeffs = YCbCr::default();
-        for (i, y) in cache.y.iter().enumerate() {
-            coeffs.y[MVS_JPEG_TRANSPOSE_ORDER[i]] = i16::from(*y);
+        for (jpeg_index, y) in MVS_JPEG_TRANSPOSE_ORDER
+            .into_iter()
+            .zip(cache.y.into_iter().map(i16::from))
+        {
+            coeffs.y[jpeg_index] = y;
         }
 
-        for (i, cb) in cache.cb.iter().enumerate() {
-            coeffs.cb[MVS_JPEG_TRANSPOSE_ORDER[i]] = i16::from(*cb);
+        // We iterate over first 20 `cb` values of `cache_entry` as it's in FreeVNC(see https://github.com/Devolutions/freevnc/blob/250d80173f3b7d01fa6c2ceb3f819983e8ef6741/libfreevnc/mvs.c#L1319)
+        for (jpeg_index, cb) in MVS_JPEG_TRANSPOSE_ORDER
+            .into_iter()
+            .zip(cache.cb.into_iter().map(i16::from).take(20))
+        {
+            coeffs.cb[jpeg_index] = cb;
         }
 
-        for (i, cr) in cache.cr.iter().enumerate() {
-            coeffs.cr[MVS_JPEG_TRANSPOSE_ORDER[i]] = i16::from(*cr);
+        // We iterate over first 15 `cr` values of `cache_entry` as it's in FreeVNC(see https://github.com/Devolutions/freevnc/blob/250d80173f3b7d01fa6c2ceb3f819983e8ef6741/libfreevnc/mvs.c#L1324)
+        for (jpeg_index, cr) in MVS_JPEG_TRANSPOSE_ORDER
+            .into_iter()
+            .zip(cache.cr.into_iter().map(i16::from).take(15))
+        {
+            coeffs.cr[jpeg_index] = cr;
         }
 
         self.last_accessed_index = index;
@@ -91,7 +102,7 @@ impl MvsCache {
 
     pub fn last_accessed(&mut self) -> Result<YCbCr, Error> {
         // We want to get the next cached tile after the last accessed one
-        // (see https://github.com/Devolutions/freevnc/blob/master/libfreevnc/mvs.c#L2092)
+        // (see https://github.com/Devolutions/freevnc/blob/250d80173f3b7d01fa6c2ceb3f819983e8ef6741/libfreevnc/mvs.c#L2092)
         self.get(self.last_accessed_index + 1)
     }
 }

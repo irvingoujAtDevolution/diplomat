@@ -261,6 +261,8 @@ async fn active_session(
     let mut wheel_delta_line_x_acc = 0.0;
     let mut wheel_delta_line_y_acc = 0.0;
 
+    // TODO: Add proper auto frame update. Input events shouldn't be delayed by frame updates
+    let mut auto_frame_update = false;
     'main_loop: loop {
         tokio::select! {
             frame = framed.read_frame(|src| <MandatoryServerMessage<'_, EncodingSetIron> as PduWithContext>::find_frame_length(&message_context, src)) => {
@@ -277,6 +279,7 @@ async fn active_session(
                     &mut decoders,
                     message,
                     frontend_handle,
+                    &mut auto_frame_update,
                 )
                 .await?;
 
@@ -452,6 +455,7 @@ async fn handle_server_message(
     decoders: &mut HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
     message: MandatoryServerMessage<'_, EncodingSetIron>,
     frontend_handle: &FrontendHandle,
+    auto_frame_update: &mut bool,
 ) -> anyhow::Result<ControlFlow> {
     use rgb::alt::ARGB8;
 
@@ -544,9 +548,11 @@ async fn handle_server_message(
                             interval: 0,
                             x_pos: 0,
                             y_pos: 0,
-                            width,
-                            height,
+                            width: framebuffer.width(),
+                            height: framebuffer.height(),
                         };
+
+                        *auto_frame_update = true;
 
                         send_message(framed, &ard_auto_frame_update)
                             .await
@@ -568,9 +574,10 @@ async fn handle_server_message(
                 debug!(%error, "Couldn’t emit image region update");
                 return Ok(ControlFlow::Stop);
             }
-
-            // Ask for the next framebuffer update
-            send_framebuffer_update_request(framed, framebuffer, true).await?;
+            if !*auto_frame_update {
+                // Ask for the next framebuffer update
+                send_framebuffer_update_request(framed, framebuffer, true).await?;
+            }
         }
         MandatoryServerMessage::Bell(_) => debug!("Chime! Got a Bell message from the server"),
         _ => warn!(?message, "Not yet supported"),

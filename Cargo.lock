@@ -1164,6 +1164,7 @@ dependencies = [
  "bitreader",
  "ironvnc-graphics",
  "ironvnc-pdu",
+ "rstest",
  "tracing",
 ]
 

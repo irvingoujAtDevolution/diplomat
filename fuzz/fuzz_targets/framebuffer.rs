@@ -23,7 +23,7 @@ fuzz_target!(|context: FramebufferContext| {
             rectangle.height(),
             Color::DARK,
         );
-        framebuffer.get_rectangle(&mut rectangle_from_framebuffer).unwrap();
+        framebuffer.copy_region_into(&mut rectangle_from_framebuffer).unwrap();
 
         assert_eq!(rectangle_from_framebuffer.pixels(), rectangle.pixels());
     }
