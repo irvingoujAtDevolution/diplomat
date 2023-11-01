@@ -19,7 +19,7 @@ tracing.workspace = true
 softbuffer = "0.3"
 winit = "0.28"
 anyhow = "1"
-imgref = "1.9"
+imgref = "1.10"
 rgb = { version = "0.8", features = ["argb"] }
 smallvec = "1.11"
 tap = "1"

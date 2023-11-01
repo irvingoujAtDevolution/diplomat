@@ -23,16 +23,16 @@ ironvnc-graphics.workspace = true
 ironvnc-softbuffer.workspace = true
 ironvnc = { workspace = true, features = ["pdu", "graphics", "connector"] }
 
-anyhow = "1.0.68"
-clap = { version = "4.1.6", features = ["derive"] }
+anyhow = "1.0.75"
+clap = { version = "4.4.7", features = ["derive"] }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
 shadow-rs = "0.23.0"
 tap = "1.0.1"
-tokio = { version = "1.32", default-features = false, features = ["rt", "net", "time", "fs", "macros"] }
-tracing-subscriber = { version = "0.3.16", features = ["fmt", "env-filter", "local-time"] }
+tokio = { version = "1.33", default-features = false, features = ["rt", "net", "time", "fs", "macros"] }
+tracing-subscriber = { version = "0.3.17", features = ["fmt", "env-filter", "local-time"] }
 tracing.workspace = true
 smallvec = "1.11"
-imgref = "1.9"
+imgref = "1.10"
 rgb = { version = "0.8", features = ["argb"] }
 tokio-rustls = { version = "0.24", default-features = false, features = ["dangerous_configuration"] }
 

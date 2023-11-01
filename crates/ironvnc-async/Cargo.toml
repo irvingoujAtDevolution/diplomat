@@ -24,13 +24,13 @@ futures = ["dep:futures-util", "dep:futures-sink", "dep:asynchronous-codec"]
 ironvnc-pdu = { workspace = true, features = ["std", "bytes"] }
 ironvnc-connector = { workspace = true, features = ["std"] }
 ironrealvnc-pdu.workspace = true
-bytes = "1.4.0"
+bytes = "1.5.0"
 tap = "1.0.1"
 tracing.workspace = true
-tokio = { version = "1.32", features = ["io-util"], optional = true }
-tokio-util = { version = "0.7.7", features = ["codec"], optional = true }
-futures-util = { version = "0.3.26", features = ["io"], optional = true }
-futures-core = { version = "0.3.28", optional = true } # tokio uses futures-core for Framed
-futures-sink = { version = "0.3.28", optional = true } # tokio uses futures-sink for Framed
+tokio = { version = "1.33", features = ["io-util"], optional = true }
+tokio-util = { version = "0.7.10", features = ["codec"], optional = true }
+futures-util = { version = "0.3.29", features = ["io"], optional = true }
+futures-core = { version = "0.3.29", optional = true } # tokio uses futures-core for Framed
+futures-sink = { version = "0.3.29", optional = true } # tokio uses futures-sink for Framed
 # `futures-codec` has outdated dependencies (especially bytes "0.5"). `asynchronous-codec` is fork of `futures-codec` with up to date dependencies
 asynchronous-codec = { version = "0.6.2", optional = true }
