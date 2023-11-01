@@ -1,6 +1,6 @@
 #![no_main]
 
-use ironard_pdu::{ArdDisplayInfo, ArdDisplayInfo2};
+use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
@@ -67,6 +67,8 @@ fuzz_target!(|data: &[u8]| {
     decode::<Bell>(data);
     decode::<ArdDisplayInfo>(data);
     decode::<ArdDisplayInfo2>(data);
+    decode::<ArdCursorImageAlpha>(data);
+    decode::<ArdCursorPosition>(data);
     decode::<PublicKeyExchange>(data);
     decode::<ChallengeExchange>(data);
     decode::<HashExchange>(data);

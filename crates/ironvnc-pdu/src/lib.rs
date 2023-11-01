@@ -35,8 +35,6 @@ pub trait PduHint: core::fmt::Debug {
     fn as_any(&self) -> &dyn Any;
 }
 
-assert_obj_safe!(PduHint);
-
 /// A VNC/RFB protocol PDU.
 pub trait Pdu {
     /// Hint associated to this PDU.
@@ -115,8 +113,6 @@ where
     }
 }
 
-assert_obj_safe!(TypedPduEncode);
-
 pub trait TypedPduDecode<'de>: Sized {
     fn decode_body(src: &'de [u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
@@ -177,8 +173,6 @@ pub trait PduEncode {
     /// Computes the size in bytes for this PDU.
     fn frame_length(&self) -> usize;
 }
-
-assert_obj_safe!(PduEncode);
 
 /// PDU that can be decoded from a binary input.
 pub trait PduDecode<'de>: Sized {

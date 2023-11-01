@@ -1,6 +1,6 @@
 #![no_main]
 
-use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2};
+use ironard_pdu::{ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
@@ -114,6 +114,8 @@ wrapper! {
         ArdAutoFrameUpdate,
         ArdDisplayInfo,
         ArdDisplayInfo2,
+        ArdCursorImageAlpha<'a>,
+        ArdCursorPosition,
         PublicKeyExchange<'a>,
         ChallengeExchange<'a>,
         HashExchange,

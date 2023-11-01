@@ -98,8 +98,12 @@ impl EncodingId {
     pub const VMWARE_VIRTUAL_MACHINE_STATE: Self = Self(0x574d_566au32 as i32);
     /// Extended Clipboard Pseudo-encoding
     pub const EXTENDED_CLIPBOARD: Self = Self(0xc0a1_e5ceu32 as i32);
+    /// Apple Inc. ARD Cursor Position Pseudo-encoding (reversed by us)
+    pub const ARD_CURSOR_POSITION: Self = Self(1100);
     /// Apple Inc. ARD Display Info Pseudo-encoding (reversed by us)
     pub const ARD_DISPLAY_INFO_ID: Self = Self(1101);
+    /// Apple Inc. ARD Cursor Image Alpha Pseudo-encoding (reversed by us)
+    pub const ARD_CURSOR_IMAGE_ALPHA: Self = Self(1104);
     /// Apple Inc. ARD Display Info 2 Pseudo-encoding (reversed by us)
     pub const ARD_DISPLAY_INFO_ID_2: Self = Self(1105);
 
@@ -204,7 +208,9 @@ impl EncodingId {
             Self::VMWARE_DISPLAY_MODE_CHANGE => Some("VMWARE_DISPLAY_MODE_CHANGE"),
             Self::VMWARE_VIRTUAL_MACHINE_STATE => Some("VMWARE_VIRTUAL_MACHINE_STATE"),
             Self::EXTENDED_CLIPBOARD => Some("EXTENDED_CLIPBOARD"),
+            Self::ARD_CURSOR_POSITION => Some("ARD_CURSOR_POSITION"),
             Self::ARD_DISPLAY_INFO_ID => Some("ARD_DISPLAY_INFO_ID"),
+            Self::ARD_CURSOR_IMAGE_ALPHA => Some("ARD_CURSOR_IMAGE_ALPHA"),
             Self::ARD_DISPLAY_INFO_ID_2 => Some("ARD_DISPLAY_INFO_ID_2"),
             Self::ULTRA => Some("ULTRA"),
             Self::ULTRA_2 => Some("ULTRA_2"),
@@ -347,9 +353,6 @@ pub trait EncodingType: fmt::Debug {
 
     fn encoding_id(&self) -> EncodingId;
 }
-
-// TODO(@CBenoit): move that to test suite
-assert_obj_safe!(EncodingType);
 
 /// The simplest encoding type: raw pixel data.
 ///

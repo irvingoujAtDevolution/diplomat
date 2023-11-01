@@ -1,6 +1,4 @@
-use ironard_pdu::{ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
-use ironvnc_pdu::define_encoding_set;
-use ironvnc_pdu::encoding::{Cursor, EncodingId, OwnedRectangle, Raw, Zlib};
+use ironvnc_pdu::encoding::{EncodingId, OwnedRectangle};
 use ironvnc_pdu::pixel_format::PixelFormat;
 use ironvnc_pdu::vec::VncVec;
 use proptest::collection::vec;
@@ -8,17 +6,7 @@ use proptest::prelude::{any, prop};
 use proptest::strategy::{BoxedStrategy, Just, Strategy};
 use proptest::{prop_compose, prop_oneof};
 
-define_encoding_set! {
-    /// The set of all encodings supported by IronVNC
-    pub enum AnyEncoding {
-        Raw,
-        Zlib,
-        Cursor,
-        ArdMvs,
-        ArdDisplayInfoId,
-        ArdDisplayInfoId2,
-    }
-}
+use crate::AnyEncoding;
 
 pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
     prop_oneof![
@@ -27,7 +15,9 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::CURSOR),
         Just(EncodingId::ARD_MVS),
         Just(EncodingId::ARD_DISPLAY_INFO_ID),
-        Just(EncodingId::ARD_DISPLAY_INFO_ID_2)
+        Just(EncodingId::ARD_DISPLAY_INFO_ID_2),
+        Just(EncodingId::ARD_CURSOR_IMAGE_ALPHA),
+        Just(EncodingId::ARD_CURSOR_POSITION),
     ]
     .no_shrink()
 }
@@ -81,6 +71,22 @@ pub fn encoding_data(
                     .boxed()
             }
             EncodingId::ARD_DISPLAY_INFO_ID_2 => vec(any::<u8>(), len).prop_map(VncVec::from).no_shrink().boxed(),
+            EncodingId::ARD_CURSOR_IMAGE_ALPHA => {
+                let cursor_length = u32::try_from(len).unwrap();
+                any::<u32>()
+                    .prop_flat_map(move |cursor_id| {
+                        let mut header: Vec<u8> = Vec::new();
+                        header.extend_from_slice(&cursor_id.to_be_bytes());
+                        header.extend_from_slice(&cursor_length.to_be_bytes());
+                        Just(header)
+                    })
+                    .prop_flat_map(move |header| (Just(header), vec(any::<u8>(), len)))
+                    .prop_flat_map(move |(header, cursor)| Just([header, cursor].concat()))
+                    .prop_map(VncVec::from)
+                    .no_shrink()
+                    .boxed()
+            }
+            EncodingId::ARD_CURSOR_POSITION => Just(VncVec::from(Vec::new())).no_shrink().boxed(),
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()

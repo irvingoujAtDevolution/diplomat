@@ -3,6 +3,7 @@
 extern crate alloc;
 
 mod auto_frame_update;
+mod cursor;
 mod display_info;
 
 use core::any::Any;
@@ -19,6 +20,7 @@ use ironvnc_pdu::{
 #[rustfmt::skip]
 pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, DisplayInfoPduHint};
 pub use auto_frame_update::ArdAutoFrameUpdate;
+pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
 
 #[derive(Debug)]
 pub enum ArdClientPduHint {
@@ -223,5 +225,7 @@ define_encoding_set! {
         ArdMvs,
         ArdDisplayInfoId,
         ArdDisplayInfoId2,
+        ArdCursorImageAlpha,
+        ArdCursorPosition,
     }
 }

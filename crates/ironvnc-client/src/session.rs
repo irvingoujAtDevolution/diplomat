@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use imgref::ImgVec;
-use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo, ArdDisplayInfo2};
+use ironard_pdu::{ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc::connector::decoder::{decoder, ImageEncoding};
 use ironvnc::connector::security_handshake::TransportUpgradeType;
@@ -373,10 +373,12 @@ async fn advertise_supported_encodings<S>(framed: &mut Framed<S>, mut encodings:
 where
     S: Unpin + tokio::io::AsyncWrite,
 {
-    // If we have MVS encoding type, we have to send that we support DISPLAY_INFO_ID and DISPLAY_INFO_ID2 as well
-    // to get MVS Partial updates
     if encodings.contains(&EncodingId::ARD_MVS) {
+        // If we have MVS encoding type, we have to send that we support DISPLAY_INFO_ID and DISPLAY_INFO_ID2 as well
+        // to get MVS Partial updates
         encodings.extend_from_slice(&[EncodingId::ARD_DISPLAY_INFO_ID, EncodingId::ARD_DISPLAY_INFO_ID_2]);
+
+        encodings.extend_from_slice(&[EncodingId::ARD_CURSOR_IMAGE_ALPHA, EncodingId::ARD_CURSOR_POSITION])
     }
 
     let message = SetEncodings { encodings };
@@ -550,6 +552,13 @@ async fn handle_server_message(
                             }
                         }
                     }
+                    IronEncoding::ArdCursorImageAlpha => {
+                        let cursor_image_alpha_id = ArdCursorImageAlpha::decode(encoding_data.as_bytes())?;
+                        debug!(cursor_id = ?cursor_image_alpha_id.cursor_id, "Received ArdCursorImageAlpha");
+                    }
+                    IronEncoding::ArdCursorPosition => {
+                        debug!(?x_position, ?y_position, "Received ArdCursorPosition");
+                    }
                     IronEncoding::ArdDisplayInfoId => {
                         let mut data = ReadCursor::new(&encoding_data);
                         let display_info = ArdDisplayInfo::decode_cursor(&mut data)?;
@@ -722,7 +731,7 @@ mod danger {
 use encodings::IronEncoding;
 
 mod encodings {
-    use ironard_pdu::{ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
+    use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
     use ironvnc::pdu::define_encoding_set;
     use ironvnc::pdu::encoding::{Cursor, Raw, Zlib};
 
@@ -734,6 +743,8 @@ mod encodings {
             ArdMvs,
             ArdDisplayInfoId,
             ArdDisplayInfoId2,
+            ArdCursorImageAlpha,
+            ArdCursorPosition,
         }
     }
 }

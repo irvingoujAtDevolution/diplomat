@@ -1,10 +1,9 @@
 use ironard_pdu::{
-    ArdClientMessage, ArdClientMessageHint, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2,
-    DisplayInfoPduHint,
+    ArdClientMessage, ArdClientMessageHint, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
+    ArdDisplayInfo, ArdDisplayInfo2, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_decode_encode_round_trip_property, encode_decode_round_trip_tests};
 use proptest::proptest;
-
 #[test]
 fn any_payload() {
     proptest!(|((hint, payload) in ard::any_payload())| {
@@ -17,7 +16,12 @@ fn any_payload() {
                 DisplayInfoPduHint::ArdDisplay2 => assert_decode_encode_round_trip_property::<ArdDisplay2>(&payload),
                 DisplayInfoPduHint::ArdDisplayInfo2 => assert_decode_encode_round_trip_property::<ArdDisplayInfo2>(&payload),
             }
-        } else {
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<CursorPduHint>(hint).copied() {
+            match hint {
+                CursorPduHint::ArdCursorImageAlpha => assert_decode_encode_round_trip_property::<ArdCursorImageAlpha>(&payload),
+                CursorPduHint::ArdCursorPosition => assert_decode_encode_round_trip_property::<ArdCursorPosition>(&payload),
+            }
+        }else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
     })
@@ -30,4 +34,6 @@ encode_decode_round_trip_tests! {
     ard_display_info;
     ard_display2;
     ard_display_info2;
+    ard_cursor_image_alpha;
+    ard_cursor_position;
 }

@@ -17,8 +17,10 @@ use ironvnc_pdu::{Pdu as _, PduEncode, PduHint};
 use proptest::collection::vec;
 use proptest::prelude::*;
 
+use crate::AnyEncoding;
+
 #[rustfmt::skip]
-pub use encoding::{encoding_data, encoding_id, rectangle, AnyEncoding};
+pub use encoding::{encoding_data, encoding_id, rectangle};
 pub use security::{
     dh_challenge, dh_response, mslogon2_dh_challenge, mslogon2_response, vnc_authentication_challenge,
     vnc_authentication_response,

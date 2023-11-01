@@ -27,8 +27,6 @@ pub trait State: Send + Sync + Debug {
     fn as_any(&self) -> &dyn Any;
 }
 
-ironvnc_pdu::assert_obj_safe!(State);
-
 pub fn state_downcast<T: State + Any>(state: &dyn State) -> Option<&T> {
     state.as_any().downcast_ref()
 }
@@ -84,8 +82,6 @@ pub trait Sequence: Send + Sync {
     /// Returns the current state of the sequence.
     fn state(&self) -> &dyn State;
 }
-
-ironvnc_pdu::assert_obj_safe!(Sequence);
 
 #[derive(Debug)]
 pub struct Error {

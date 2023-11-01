@@ -1,4 +1,3 @@
-//use ironard_pdu::{ArdClientMessage, ArdClientMessageHint};
 use ironvnc_pdu::client::{MandatoryClientMessage, MandatoryClientMessageHint};
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::handshake::{

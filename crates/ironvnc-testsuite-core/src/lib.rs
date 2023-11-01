@@ -1,8 +1,9 @@
 use std::vec::Vec;
 
+use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
 use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::{Pdu, PduDecode, PduDecodeOwned, PduEncode};
-
+use ironvnc_pdu::encoding::{Cursor, Raw, Zlib};
+use ironvnc_pdu::{define_encoding_set, Pdu, PduDecode, PduDecodeOwned, PduEncode};
 pub mod ard;
 pub mod connector;
 pub mod graphics;
@@ -11,6 +12,20 @@ pub mod rand;
 pub mod realvnc;
 pub mod rfb;
 pub mod vencrypt;
+
+define_encoding_set! {
+    /// The set of all encodings supported by IronVNC
+    pub enum AnyEncoding {
+        Raw,
+        Zlib,
+        Cursor,
+        ArdMvs,
+        ArdDisplayInfoId,
+        ArdDisplayInfoId2,
+        ArdCursorImageAlpha,
+        ArdCursorPosition,
+    }
+}
 
 pub fn assert_amount_wrote_equal_frame_length_property<T>(message: T)
 where
