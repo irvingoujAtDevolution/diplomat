@@ -20,7 +20,7 @@ ironrealvnc-pdu = { path = "../crates/ironrealvnc-pdu", features = ["arbitrary"]
 ironvencrypt-pdu = { path = "../crates/ironvencrypt-pdu", features = ["arbitrary"] }
 ironvnc-connector = { path = "../crates/ironvnc-connector", features = ["arbitrary"] }
 ironvnc-graphics = { path = "../crates/ironvnc-graphics", features = ["arbitrary"] }
-ironard-mvs = { path = "../crates/ironard-mvs", features = ["arbitrary"] }
+ironard-mvs = { path = "../crates/ironard-mvs", features = ["arbitrary", "internal"] }
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 

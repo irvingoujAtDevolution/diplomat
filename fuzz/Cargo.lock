@@ -299,6 +299,7 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "bitreader",
+ "cfg-if",
  "ironvnc-graphics",
  "ironvnc-pdu",
  "tracing",

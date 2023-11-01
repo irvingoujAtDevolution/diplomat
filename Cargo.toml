@@ -4,20 +4,6 @@ members = [
   "crates/*",
   "xtask",
 ]
-default-members = [
-  "crates/ironard-mvs",
-  "crates/ironard-pdu",
-  "crates/ironrealvnc-pdu",
-  "crates/ironvnc-async",
-  "crates/ironvnc-client",
-  "crates/ironvnc-connector",
-  "crates/ironvnc-graphics",
-  "crates/ironvnc-input",
-  "crates/ironvnc-pdu",
-  "crates/ironvnc-session",
-  "crates/ironvnc-softbuffer",
-  "crates/ironvnc-web",
-]
 
 [workspace.package]
 edition = "2021"
@@ -31,27 +17,44 @@ categories = ["network-programming"]
 [workspace.dependencies]
 ironard-mvs = { version = "0.1", path = "crates/ironard-mvs" }
 ironard-pdu = { version = "0.1", path = "crates/ironard-pdu" }
-ironrealvnc-pdu-generators = { path = "crates/ironrealvnc-pdu-generators" }
 ironrealvnc-pdu = { version = "0.1", path = "crates/ironrealvnc-pdu" }
 ironvencrypt-pdu = { version = "0.1", path = "crates/ironvencrypt-pdu" }
-ironvencrypt-pdu-generators = { path = "crates/ironvencrypt-pdu-generators" }
 ironvnc-async = { version = "0.1", path = "crates/ironvnc-async" }
-ironvnc-connector-generators = { path = "crates/ironvnc-connector-generators" }
 ironvnc-connector = { version = "0.1", path = "crates/ironvnc-connector" }
 ironvnc-graphics = { version = "0.1", path = "crates/ironvnc-graphics" }
 ironvnc-input = { version = "0.1", path = "crates/ironvnc-input" }
-ironvnc-pdu-generators = { path = "crates/ironvnc-pdu-generators" }
 ironvnc-pdu = { version = "0.1", path = "crates/ironvnc-pdu" }
 ironvnc-session = { version = "0.1", path = "crates/ironvnc-session" }
 ironvnc-softbuffer = { version = "0.1", path = "crates/ironvnc-softbuffer" }
 ironvnc = { version = "0.1", path = "crates/ironvnc" }
+ironvnc-testsuite-core = { path = "crates/ironvnc-testsuite-core" }
+ironvnc-testsuite-extra = { path = "crates/ironvnc-testsuite-extra" }
 
 tracing = "0.1"
-proptest = "1.2"
-rstest = "0.17"
 
+# Enable a few optimizations because image processing is CPU intensive
 [profile.dev]
 opt-level = 1
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.ironard-mvs]
+opt-level = 2
+[profile.dev.package.ironvnc-graphics]
+opt-level = 2
+
+[profile.test]
+opt-level = 0
+lto = "off"
+[profile.test.package.proptest]
+opt-level = 3
+[profile.test.package.rand_chacha]
+opt-level = 3
+[profile.test.package.flate2]
+opt-level = 3
+[profile.test.package.ironard-mvs]
+opt-level = 2
+[profile.test.package.ironvnc-graphics]
+opt-level = 2
 
 [profile.production]
 inherits = "release"
@@ -61,9 +64,3 @@ lto = true
 inherits = "release"
 opt-level = "s"
 lto = true
-
-[profile.test.package.proptest]
-opt-level = 3
-
-[profile.test.package.rand_chacha]
-opt-level = 3

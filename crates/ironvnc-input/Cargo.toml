@@ -11,8 +11,9 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[lib]
+doctest = false
+test = false
+
 [features]
 default = []
-
-[dev-dependencies]
-proptest.workspace = true

@@ -1,0 +1,31 @@
+[package]
+name = "ironvnc-testsuite-core"
+version = "0.0.0"
+edition = "2021"
+description = "IronVNC test suite"
+publish = false
+autotests = false
+
+[lib]
+doctest = false
+test = false
+
+[[test]]
+name = "testsuite_core"
+path = "tests/main.rs"
+harness = true
+
+[dependencies]
+ironvnc-pdu.workspace = true
+ironard-pdu.workspace = true
+ironvencrypt-pdu.workspace = true
+ironrealvnc-pdu.workspace = true
+ironvnc-graphics.workspace = true
+ironvnc-connector.workspace = true
+proptest = "1.2"
+rand_core = "0.6.4"
+
+[dev-dependencies]
+ironard-mvs = { workspace = true, features = ["internal"] } # NOTE: avoid feature unification for "internal" gate
+rstest = "0.18"
+bitreader = "0.3.7"

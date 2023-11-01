@@ -1,0 +1,45 @@
+use ironard_pdu::{ArdAutoFrameUpdate, ArdClientMessage, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2};
+use ironvnc_pdu::{Pdu, PduHint};
+use proptest::prelude::*;
+use proptest::{prop_compose, prop_oneof};
+
+mod display_info;
+pub use display_info::{ard_display, ard_display2, ard_display_info, ard_display_info2};
+
+use crate::rfb::payload;
+
+pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
+    prop_oneof![
+        payload(ard_client_message()).prop_map(|(_, payload)| (ArdClientMessage::HINT, payload)),
+        payload(ard_display()).prop_map(|(_, payload)| (ArdDisplay::HINT, payload)),
+        payload(ard_display_info()).prop_map(|(_, payload)| (ArdDisplayInfo::HINT, payload)),
+        payload(ard_display2()).prop_map(|(_, payload)| (ArdDisplay2::HINT, payload)),
+        payload(ard_display_info2()).prop_map(|(_, payload)| (ArdDisplayInfo2::HINT, payload))
+    ]
+    .no_shrink()
+}
+
+pub fn ard_client_message() -> impl Strategy<Value = ArdClientMessage> {
+    prop_oneof![ard_auto_frame_update().prop_map(ArdClientMessage::ArdAutoFrameUpdate),]
+}
+
+prop_compose! {
+    pub fn ard_auto_frame_update()
+        (
+            enabled in prop::bool::ANY,
+            interval in prop::num::u32::ANY,
+            x_pos in prop::num::u16::ANY,
+            y_pos in prop::num::u16::ANY,
+            width in prop::num::u16::ANY,
+            height in prop::num::u16::ANY,
+        ) -> ArdAutoFrameUpdate {
+        ArdAutoFrameUpdate {
+            enabled,
+            interval,
+            x_pos,
+            y_pos,
+            width,
+            height,
+        }
+    }
+}

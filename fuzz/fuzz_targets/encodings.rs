@@ -1,6 +1,7 @@
 #![no_main]
 
-use ironard_mvs::{MvsDecoder, YCbCr};
+use ironard_mvs::ycbcr::YCbCr;
+use ironard_mvs::MvsDecoder;
 use ironard_pdu::{ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc_graphics::{raw::RawDecoder, zlib::ZlibDecoder, Framebuffer, PixelsDecoder, Rectangle};
 use ironvnc_pdu::cursor::ReadCursor;

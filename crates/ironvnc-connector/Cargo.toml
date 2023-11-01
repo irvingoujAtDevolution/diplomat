@@ -11,6 +11,10 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[lib]
+doctest = false
+test = false
+
 [features]
 default = []
 std = ["ironvnc-pdu/std"]
@@ -44,8 +48,3 @@ sha1 = { version = "0.10.5", default-features = false }
 
 # for the MSLogon2 authentication security type
 cbc = { version = "0.1.2", default-features = false }
-
-[dev-dependencies]
-proptest.workspace = true
-ironvnc-pdu-generators.workspace = true
-ironvnc-connector-generators.workspace = true

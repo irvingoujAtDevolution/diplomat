@@ -12,6 +12,10 @@ keywords.workspace = true
 categories.workspace = true
 build = "build.rs"
 
+[lib]
+doctest = false
+test = false
+
 [dependencies]
 ironard-pdu.workspace = true
 ironvnc-async.workspace = true

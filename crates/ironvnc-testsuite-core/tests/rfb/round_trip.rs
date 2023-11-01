@@ -1,0 +1,110 @@
+use ironvnc_pdu::client::{MandatoryClientMessage, MandatoryClientMessageHint};
+use ironvnc_pdu::cursor::ReadCursor;
+use ironvnc_pdu::handshake::{
+    HandshakePduHint, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33,
+    SecurityResultV38,
+};
+use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
+use ironvnc_pdu::security::{
+    DhAuthenticationPduHint, DhChallenge, DhResponse, MsLogon2AuthenticationPduHint, MsLogon2DhChallenge,
+    MsLogon2Response, VncAuthenticationChallenge, VncAuthenticationPduHint, VncAuthenticationResponse,
+};
+use ironvnc_pdu::server::{FramebufferUpdate, ServerPduHint, SetColorMapEntries};
+use ironvnc_pdu::{PduDecodeWithContext, PduEncode, PduWithContext};
+use ironvnc_testsuite_core::rfb::{self, AnyEncoding};
+use ironvnc_testsuite_core::{assert_decode_encode_round_trip_property, encode_decode_round_trip_tests};
+use proptest::prelude::*;
+
+#[test]
+fn framebuffer_update() {
+    proptest!(|((pixel_format, message) in rfb::framebuffer_update())| {
+        let mut buf = Vec::new();
+        message.encode_buf(&mut buf).expect("message payload");
+        let expected_length = <FramebufferUpdate<AnyEncoding> as PduWithContext>::find_frame_length(&buf, &pixel_format).expect("frame length");
+        assert_eq!(buf.len(), expected_length, "expected length");
+
+        let round_tripped_message = FramebufferUpdate::decode_cursor_with_context(&mut ReadCursor::new(&buf), &pixel_format).expect("message");
+
+        assert_eq!(message, round_tripped_message, "round tripped message");
+    })
+}
+
+#[test]
+fn dh_response() {
+    proptest!(|(message in rfb::dh_response())| {
+        let key_size = message.client_public_key.len();
+
+        let mut buf = Vec::new();
+        message.encode_buf(&mut buf).expect("message payload");
+
+        let mut cursor = ReadCursor::new(buf.as_slice());
+        let round_tripped_message = DhResponse::read(key_size, &mut cursor).expect("message");
+
+        assert_eq!(message, round_tripped_message, "round tripped message");
+    })
+}
+
+encode_decode_round_trip_tests! {
+    generator_module: rfb,
+    protocol_version;
+    security_list_v37;
+    security_choice_v37;
+    security_choice_v33;
+    security_result_v38;
+    security_result_v33;
+    client_init;
+    server_init;
+    mandatory_client_message;
+    vnc_authentication_challenge;
+    vnc_authentication_response;
+    dh_challenge;
+    mslogon2_dh_challenge;
+    mslogon2_response;
+    set_color_map_entries;
+    bell;
+}
+
+#[test]
+fn any_payload() {
+    proptest!(|((hint, payload) in rfb::any_payload())| {
+        if let Some(hint) = ironvnc_pdu::hint_downcast::<HandshakePduHint>(hint).copied() {
+            match hint {
+                HandshakePduHint::ProtocolVersion => assert_decode_encode_round_trip_property::<ProtocolVersion>(&payload),
+                HandshakePduHint::SecurityListV37 => assert_decode_encode_round_trip_property::<SecurityListV37>(&payload),
+                HandshakePduHint::SecurityChoiceV37 => assert_decode_encode_round_trip_property::<SecurityChoiceV37>(&payload),
+                HandshakePduHint::SecurityChoiceV33 => assert_decode_encode_round_trip_property::<SecurityChoiceV33>(&payload),
+                HandshakePduHint::SecurityResultV38 => assert_decode_encode_round_trip_property::<SecurityResultV38>(&payload),
+                HandshakePduHint::SecurityResultV33 => assert_decode_encode_round_trip_property::<SecurityResultV33>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<InitPduHint>(hint).copied() {
+            match hint {
+                InitPduHint::ClientInit => assert_decode_encode_round_trip_property::<ClientInit>(&payload),
+                InitPduHint::ServerInit => assert_decode_encode_round_trip_property::<ServerInit>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ServerPduHint>(hint).copied() {
+            match hint {
+                ServerPduHint::SetColorMapEntries => assert_decode_encode_round_trip_property::<SetColorMapEntries>(&payload),
+                _ => panic!("Unexpected PDU hint type: {hint:?}"),
+            }
+        } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
+            assert_decode_encode_round_trip_property::<MandatoryClientMessage>(&payload);
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
+            match hint {
+                VncAuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<VncAuthenticationChallenge>(&payload),
+                VncAuthenticationPduHint::Response => assert_decode_encode_round_trip_property::<VncAuthenticationResponse>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<DhAuthenticationPduHint>(hint).copied() {
+            match hint {
+                DhAuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<DhChallenge>(&payload),
+                _ => panic!("Unexpected PDU hint type: {hint:?}"),
+            }
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<MsLogon2AuthenticationPduHint>(hint).copied() {
+            match hint {
+                MsLogon2AuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<MsLogon2DhChallenge>(&payload),
+                MsLogon2AuthenticationPduHint::Response => assert_decode_encode_round_trip_property::<MsLogon2Response>(&payload),
+            }
+        } else {
+            panic!("Unexpected PDU hint type: {hint:?}");
+        }
+    })
+}

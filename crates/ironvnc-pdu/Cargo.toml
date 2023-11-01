@@ -11,6 +11,10 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[lib]
+doctest = false
+test = false
+
 [features]
 default = []
 std = []
@@ -23,8 +27,3 @@ bitflags = "2.4.0"
 bytes = { version = "1.4.0", optional = true }
 bstr = { version = "1.2.0", optional = true }
 arbitrary = { version = "1", features = ["derive"], optional = true }
-
-[dev-dependencies]
-proptest.workspace = true
-ironvnc-pdu-generators.workspace = true
-ironard-pdu.workspace = true

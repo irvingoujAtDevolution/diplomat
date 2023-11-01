@@ -1024,6 +1024,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "glob"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2fabcfbdc87f4758337ca535fb41a6d701b65693ce38287d856d1674551ec9b"
+
+[[package]]
 name = "gloo-net"
 version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1162,9 +1168,9 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "bitreader",
+ "cfg-if",
  "ironvnc-graphics",
  "ironvnc-pdu",
- "rstest",
  "tracing",
 ]
 
@@ -1181,18 +1187,7 @@ name = "ironrealvnc-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "ironrealvnc-pdu-generators",
  "ironvnc-pdu",
- "proptest",
-]
-
-[[package]]
-name = "ironrealvnc-pdu-generators"
-version = "0.0.0"
-dependencies = [
- "ironrealvnc-pdu",
- "ironvnc-pdu",
- "proptest",
 ]
 
 [[package]]
@@ -1200,18 +1195,7 @@ name = "ironvencrypt-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "ironvencrypt-pdu-generators",
  "ironvnc-pdu",
- "proptest",
-]
-
-[[package]]
-name = "ironvencrypt-pdu-generators"
-version = "0.0.0"
-dependencies = [
- "ironvencrypt-pdu",
- "ironvnc-pdu",
- "proptest",
 ]
 
 [[package]]
@@ -1235,11 +1219,8 @@ dependencies = [
  "futures-sink",
  "futures-util",
  "ironrealvnc-pdu",
- "ironvencrypt-pdu",
  "ironvnc-connector",
  "ironvnc-pdu",
- "rand_core",
- "rstest",
  "tap",
  "tokio",
  "tokio-util",
@@ -1282,13 +1263,10 @@ dependencies = [
  "ironard-mvs",
  "ironrealvnc-pdu",
  "ironvencrypt-pdu",
- "ironvnc-connector-generators",
  "ironvnc-graphics",
  "ironvnc-pdu",
- "ironvnc-pdu-generators",
  "md5",
  "num-bigint-dig",
- "proptest",
  "rand_core",
  "rsa",
  "sha1",
@@ -1298,34 +1276,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "ironvnc-connector-generators"
-version = "0.0.0"
-dependencies = [
- "ironvnc-connector",
- "ironvnc-graphics",
- "ironvnc-pdu",
- "ironvnc-pdu-generators",
- "proptest",
- "rand_core",
-]
-
-[[package]]
 name = "ironvnc-graphics"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
  "flate2",
  "ironvnc-pdu",
- "ironvnc-pdu-generators",
- "proptest",
 ]
 
 [[package]]
 name = "ironvnc-input"
 version = "0.1.0"
-dependencies = [
- "proptest",
-]
 
 [[package]]
 name = "ironvnc-pdu"
@@ -1335,18 +1296,6 @@ dependencies = [
  "bitflags 2.4.0",
  "bstr",
  "bytes",
- "ironard-pdu",
- "ironvnc-pdu-generators",
- "proptest",
-]
-
-[[package]]
-name = "ironvnc-pdu-generators"
-version = "0.0.0"
-dependencies = [
- "ironard-pdu",
- "ironvnc-pdu",
- "proptest",
 ]
 
 [[package]]
@@ -1372,6 +1321,39 @@ dependencies = [
  "tap",
  "tracing",
  "winit",
+]
+
+[[package]]
+name = "ironvnc-testsuite-core"
+version = "0.0.0"
+dependencies = [
+ "bitreader",
+ "ironard-mvs",
+ "ironard-pdu",
+ "ironrealvnc-pdu",
+ "ironvencrypt-pdu",
+ "ironvnc-connector",
+ "ironvnc-graphics",
+ "ironvnc-pdu",
+ "proptest",
+ "rand_core",
+ "rstest",
+]
+
+[[package]]
+name = "ironvnc-testsuite-extra"
+version = "0.0.0"
+dependencies = [
+ "bytes",
+ "ironard-pdu",
+ "ironrealvnc-pdu",
+ "ironvencrypt-pdu",
+ "ironvnc-async",
+ "ironvnc-connector",
+ "ironvnc-pdu",
+ "rand_core",
+ "rstest",
+ "tokio",
 ]
 
 [[package]]
@@ -2116,6 +2098,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dbb5fb1acd8a1a18b3dd5be62d25485eb770e05afb408a9627d14d451bae12da"
 
 [[package]]
+name = "relative-path"
+version = "1.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c707298afce11da2efef2f600116fa93ffa7a032b5d7b628aa17711ec81383ca"
+
+[[package]]
 name = "rgb"
 version = "0.8.36"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2163,9 +2151,9 @@ dependencies = [
 
 [[package]]
 name = "rstest"
-version = "0.17.0"
+version = "0.18.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de1bb486a691878cd320c2f0d319ba91eeaa2e894066d8b5f8f117c000e9d962"
+checksum = "97eeab2f3c0a199bc4be135c36c924b6590b88c377d416494288c14f2db30199"
 dependencies = [
  "futures",
  "futures-timer",
@@ -2175,15 +2163,18 @@ dependencies = [
 
 [[package]]
 name = "rstest_macros"
-version = "0.17.0"
+version = "0.18.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "290ca1a1c8ca7edb7c3283bd44dc35dd54fdec6253a3912e201ba1072018fca8"
+checksum = "d428f8247852f894ee1be110b375111b586d4fa431f6c46e64ba5a0dcccbe605"
 dependencies = [
  "cfg-if",
+ "glob",
  "proc-macro2",
  "quote",
+ "regex",
+ "relative-path",
  "rustc_version",
- "syn 1.0.109",
+ "syn 2.0.37",
  "unicode-ident",
 ]
 

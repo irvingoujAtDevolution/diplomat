@@ -11,6 +11,10 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[lib]
+doctest = false
+test = false
+
 [features]
 default = []
 std = []
@@ -20,7 +24,3 @@ arbitrary = ["std", "dep:arbitrary"]
 ironvnc-pdu.workspace = true # for Error only
 arbitrary = { version = "1", features = ["derive"], optional = true }
 flate2 = { version = "1.0.26", features = ["zlib"] }
-
-[dev-dependencies]
-proptest.workspace = true
-ironvnc-pdu-generators.workspace = true

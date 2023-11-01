@@ -12,6 +12,10 @@ keywords.workspace = true
 categories.workspace = true
 publish = false
 
+[lib]
+doctest = false
+test = false
+
 [features]
 default = ["panic_hook"]
 panic_hook = ["dep:console_error_panic_hook"]

@@ -84,14 +84,14 @@ impl<'de> PduDecode<'de> for MvsUpdateType<'de> {
     }
 }
 
-pub(crate) struct MvsPrimaryHeader<'a> {
-    pub(crate) quality_high: u8,
-    pub(crate) quality_low: u8,
-    pub(crate) reader: BitReader<'a>,
+pub struct MvsPrimaryHeader<'a> {
+    pub quality_high: u8,
+    pub quality_low: u8,
+    pub reader: BitReader<'a>,
 }
 
 impl MvsPrimaryHeader<'_> {
-    pub(crate) fn read_primary_tile_type(&mut self) -> Result<(PrimaryTileType, u32), Error> {
+    pub fn read_primary_tile_type(&mut self) -> Result<(PrimaryTileType, u32), Error> {
         let mut count = 0u32;
 
         let tp = PrimaryTileType::try_from(check_bitreader!(self.reader.read_u8(3)))?;
@@ -326,47 +326,5 @@ impl TryFrom<u8> for UpdateType {
 impl From<UpdateType> for u8 {
     fn from(value: UpdateType) -> Self {
         value as u8
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use alloc::vec;
-
-    use super::*;
-
-    #[test]
-    fn decode_partial_tile_type_white() {
-        let data = vec![0x0F, 0xDD, 0x9D, 0x36, 0x80, 0x6D];
-        let mut bits_reader = BitReader::new(&data);
-        bits_reader.skip(1).unwrap();
-        let mut header = MvsPrimaryHeader {
-            quality_high: 0,
-            quality_low: 0,
-            reader: bits_reader,
-        };
-
-        let (tp, count) = header.read_primary_tile_type().unwrap();
-
-        assert_eq!(PrimaryTileType::White, tp);
-        assert_eq!(7499, count);
-    }
-
-    #[test]
-    fn decode_partial_tile_type_two_color() {
-        let data = vec![0x41, 0xFD, 0xD1, 0xD3, 0x68, 0x00, 0x60, 0x81, 0xB4];
-        let mut bits_reader = BitReader::new(&data);
-        bits_reader.skip(1).unwrap();
-
-        let mut header = MvsPrimaryHeader {
-            quality_high: 0,
-            quality_low: 0,
-            reader: bits_reader,
-        };
-
-        let (tp, count) = header.read_primary_tile_type().unwrap();
-
-        assert_eq!(PrimaryTileType::TwoColor, tp);
-        assert_eq!(0, count);
     }
 }

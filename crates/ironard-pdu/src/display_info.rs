@@ -6,8 +6,8 @@ use ironvnc_pdu::{
     cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Error, Pdu, PduDecode, PduEncode, PduHint,
 };
 
-#[derive(Debug)]
-enum DisplayInfoPduHint {
+#[derive(Debug, Clone, Copy)]
+pub enum DisplayInfoPduHint {
     ArdDisplay,
     ArdDisplay2,
     ArdDisplayInfo,
@@ -56,8 +56,6 @@ impl<'de> PduDecode<'de> for ArdDisplay {
     }
 }
 
-impl_pdu_pod!(ArdDisplayInfo);
-
 impl PduEncode for ArdDisplay {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(name: "ArdDisplay encode", in: dst, size: self.frame_length());
@@ -74,6 +72,8 @@ impl PduEncode for ArdDisplay {
         Self::FIXED_PART_SIZE
     }
 }
+
+impl_pdu_pod!(ArdDisplay);
 
 #[derive(Debug, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -150,6 +150,8 @@ impl PduEncode for ArdDisplayInfo {
         Self::FIXED_PART_SIZE + self.displays.len() * ArdDisplay::FIXED_PART_SIZE
     }
 }
+
+impl_pdu_pod!(ArdDisplayInfo);
 
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -258,6 +260,8 @@ impl PartialEq for ArdDisplay2 {
     }
 }
 
+impl_pdu_pod!(ArdDisplay2);
+
 #[derive(Debug, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ArdDisplayInfo2 {
@@ -328,8 +332,6 @@ impl<'de> PduDecode<'de> for ArdDisplayInfo2 {
     }
 }
 
-impl_pdu_pod!(ArdDisplayInfo2);
-
 impl PduEncode for ArdDisplayInfo2 {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(name: "ArdDisplayInfo2 encode", in: dst, size: self.frame_length());
@@ -363,3 +365,5 @@ impl PduEncode for ArdDisplayInfo2 {
         Self::FIXED_PART_SIZE + self.displays.len() * ArdDisplay2::FIXED_PART_SIZE
     }
 }
+
+impl_pdu_pod!(ArdDisplayInfo2);

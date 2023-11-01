@@ -11,6 +11,10 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[lib]
+doctest = false
+test = false
+
 [features]
 default = ["tokio"]
 tokio = ["dep:tokio", "dep:tokio-util", "dep:futures-core", "dep:futures-sink"]
@@ -30,9 +34,3 @@ futures-core = { version = "0.3.28", optional = true } # tokio uses futures-core
 futures-sink = { version = "0.3.28", optional = true } # tokio uses futures-sink for Framed
 # `futures-codec` has outdated dependencies (especially bytes "0.5"). `asynchronous-codec` is fork of `futures-codec` with up to date dependencies
 asynchronous-codec = { version = "0.6.2", optional = true }
-
-[dev-dependencies]
-tokio = { version = "1.32", features = ["rt", "macros"] }
-rand_core = { version = "0.6.4", features = ["getrandom"] }
-ironvencrypt-pdu.workspace = true
-rstest.workspace = true

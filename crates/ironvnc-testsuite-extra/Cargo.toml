@@ -1,0 +1,28 @@
+[package]
+name = "ironvnc-testsuite-extra"
+version = "0.0.0"
+edition = "2021"
+description = "IronVNC test suite extra"
+publish = false
+autotests = false
+
+[lib]
+doctest = false
+test = false
+
+[[test]]
+name = "testsuite_extra"
+path = "tests/main.rs"
+harness = true
+
+[dev-dependencies]
+ironvnc-pdu.workspace = true
+ironard-pdu.workspace = true
+ironrealvnc-pdu.workspace = true
+ironvencrypt-pdu.workspace = true
+ironvnc-connector.workspace = true
+ironvnc-async.workspace = true
+bytes = "1.4.0"
+rand_core = { version = "0.6.4", features = ["getrandom"] }
+rstest = "0.18"
+tokio = { version = "1.32", features = ["rt", "macros"] }

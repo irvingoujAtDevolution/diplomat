@@ -17,7 +17,7 @@ use ironvnc_pdu::{
 };
 
 #[rustfmt::skip]
-pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2};
+pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, DisplayInfoPduHint};
 pub use auto_frame_update::ArdAutoFrameUpdate;
 
 #[derive(Debug)]

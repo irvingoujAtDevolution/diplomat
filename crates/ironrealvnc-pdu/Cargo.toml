@@ -11,6 +11,10 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[lib]
+doctest = false
+test = false
+
 [features]
 default = []
 std = []
@@ -19,7 +23,3 @@ arbitrary = ["std", "dep:arbitrary"]
 [dependencies]
 ironvnc-pdu.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
-
-[dev-dependencies]
-ironrealvnc-pdu-generators.workspace = true
-proptest.workspace = true

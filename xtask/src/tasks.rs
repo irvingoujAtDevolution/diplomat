@@ -19,7 +19,7 @@ const FUZZ_TARGETS: &[&str] = &[
     "framebuffer",
 ];
 const COV_IGNORE_REGEX: &str =
-    "(xtask|crates/ironvnc-client|crates/ironvnc-web|crates/ironvnc-async|crates/*-generators)";
+    "(xtask|crates/ironvnc-client|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra)";
 
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
@@ -39,7 +39,7 @@ pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn run_tests(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("TESTS");
-    cmd!(sh, "{CARGO} test --workspace").run()?;
+    cmd!(sh, "{CARGO} test -p ironvnc-testsuite-core -p ironvnc-testsuite-extra").run()?;
     println!("All good!");
     Ok(())
 }
