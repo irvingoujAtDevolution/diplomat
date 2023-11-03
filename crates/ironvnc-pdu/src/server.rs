@@ -13,10 +13,12 @@ use alloc::fmt;
 use alloc::vec::Vec;
 use core::mem::size_of;
 
+use crate::clipboard::VncClipboardBody;
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::encoding::{EncodingId, EncodingType, Rectangle};
 use crate::padding::Padding;
 use crate::pixel_format::PixelFormat;
+use crate::string::VncStr;
 use crate::{
     Error, ErrorContext, IntoOwnedPdu, Pdu, PduDecode, PduDecodeWithContext, PduEncode, PduHint, PduWithContext,
     TypedPdu, TypedPduDecode, TypedPduEncode,
@@ -56,7 +58,7 @@ impl PduHint for ServerPduHint {
             Self::FramebufferUpdate => "FramebufferUpdate",
             Self::SetColorMapEntries => "SetColorMapEntries",
             Self::Bell => "Bell",
-            ServerPduHint::ServerCutText => "ServerCutText",
+            Self::ServerCutText => "ServerCutText",
         }
     }
 
@@ -83,27 +85,7 @@ pub enum MandatoryServerMessage<'a, E> {
     FramebufferUpdate(FramebufferUpdate<'a, E>),
     SetColorMapEntries(SetColorMapEntries),
     Bell(Bell),
-    ServerCutText(()), // TODO: ServerCutText
-}
-
-// FIXME: we can replace it with derive macro when all server messages will be implemented
-#[cfg(feature = "arbitrary")]
-impl<'a, E> arbitrary::Arbitrary<'a> for MandatoryServerMessage<'a, E>
-where
-    E: EncodingType + arbitrary::Arbitrary<'a>,
-{
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        match u.choose_index(3)? {
-            0 => Ok(MandatoryServerMessage::FramebufferUpdate(FramebufferUpdate::arbitrary(
-                u,
-            )?)),
-            1 => Ok(MandatoryServerMessage::SetColorMapEntries(
-                SetColorMapEntries::arbitrary(u)?,
-            )),
-            2 => Ok(MandatoryServerMessage::Bell(Bell::arbitrary(u)?)),
-            _ => unreachable!(),
-        }
-    }
+    ServerCutText(ServerCutText<'a>),
 }
 
 #[cfg(feature = "arbitrary")]
@@ -119,7 +101,7 @@ where
     ) -> arbitrary::Result<Self> {
         use arbitrary::Arbitrary as _;
 
-        match u.choose_index(3)? {
+        match u.choose_index(4)? {
             0 => Ok(MandatoryServerMessage::FramebufferUpdate(
                 FramebufferUpdate::arbitrary_with_context(u, &context.pixel_format)?,
             )),
@@ -127,6 +109,7 @@ where
                 SetColorMapEntries::arbitrary(u)?,
             )),
             2 => Ok(MandatoryServerMessage::Bell(Bell::arbitrary(u)?)),
+            3 => Ok(MandatoryServerMessage::ServerCutText(ServerCutText::arbitrary(u)?)),
             _ => unreachable!(),
         }
     }
@@ -149,7 +132,9 @@ where
             }
             MandatoryServerMessage::SetColorMapEntries(message) => MandatoryServerMessage::SetColorMapEntries(message),
             MandatoryServerMessage::Bell(message) => MandatoryServerMessage::Bell(message),
-            MandatoryServerMessage::ServerCutText(_) => todo!(),
+            MandatoryServerMessage::ServerCutText(message) => {
+                MandatoryServerMessage::ServerCutText(message.into_owned_pdu())
+            }
         }
     }
 }
@@ -185,9 +170,7 @@ where
             0 => <FramebufferUpdate<E> as PduWithContext>::find_frame_length(bytes, &context.pixel_format), // FIXME(@CBenoit): see FIXME in PduWithContext trait
             1 => SetColorMapEntries::find_frame_length(bytes),
             2 => Bell::find_frame_length(bytes),
-            3 => Err(Error::Other {
-                context: ErrorContext::new("ServerCutText message not supported"),
-            }),
+            3 => ServerCutText::find_frame_length(bytes),
             unexpected => Err(Error::UnexpectedMessageType {
                 name: Self::HINT.as_str(),
                 got: unexpected,
@@ -205,7 +188,7 @@ where
             MandatoryServerMessage::FramebufferUpdate(message) => message.encode_cursor(dst),
             MandatoryServerMessage::SetColorMapEntries(message) => message.encode_cursor(dst),
             MandatoryServerMessage::Bell(message) => message.encode_cursor(dst),
-            MandatoryServerMessage::ServerCutText(_) => todo!(),
+            MandatoryServerMessage::ServerCutText(message) => message.encode_cursor(dst),
         }
     }
 
@@ -214,7 +197,7 @@ where
             MandatoryServerMessage::FramebufferUpdate(_) => <FramebufferUpdate<E> as TypedPdu>::HINT,
             MandatoryServerMessage::SetColorMapEntries(_) => <SetColorMapEntries as TypedPdu>::HINT,
             MandatoryServerMessage::Bell(_) => <Bell as TypedPdu>::HINT,
-            MandatoryServerMessage::ServerCutText(_) => todo!(),
+            MandatoryServerMessage::ServerCutText(_) => <ServerCutText as TypedPdu>::HINT,
         }
     }
 
@@ -223,7 +206,7 @@ where
             MandatoryServerMessage::FramebufferUpdate(message) => message.frame_length(),
             MandatoryServerMessage::SetColorMapEntries(message) => message.frame_length(),
             MandatoryServerMessage::Bell(message) => message.frame_length(),
-            MandatoryServerMessage::ServerCutText(_) => todo!(),
+            MandatoryServerMessage::ServerCutText(message) => message.frame_length(),
         }
     }
 }
@@ -243,7 +226,7 @@ where
                 .map(MandatoryServerMessage::FramebufferUpdate),
             1 => SetColorMapEntries::decode_cursor(src).map(MandatoryServerMessage::SetColorMapEntries),
             2 => Bell::decode_cursor(src).map(MandatoryServerMessage::Bell),
-            3 => todo!(),
+            3 => ServerCutText::decode_cursor(src).map(MandatoryServerMessage::ServerCutText),
             unexpected => Err(Error::UnexpectedMessageType {
                 name: Self::HINT.as_str(),
                 got: unexpected,
@@ -575,5 +558,76 @@ impl TypedPduEncode for Bell {
 impl<'de> TypedPduDecode<'de> for Bell {
     fn decode_body_cursor(_: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self)
+    }
+}
+
+/// The server has new ISO 8859-1 (Latin-1) text in its cut buffer.
+/// Ends of lines are represented by the linefeed / newline character (value 10) alone.
+/// No carriage-return (value 13) is needed.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#servercuttext)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct ServerCutText<'a> {
+    data: VncClipboardBody<'a>,
+}
+
+impl<'a> ServerCutText<'a> {
+    pub fn new(text: VncStr<'a>) -> Self {
+        Self {
+            data: VncClipboardBody { text },
+        }
+    }
+
+    pub fn text(&self) -> &VncStr {
+        &self.data.text
+    }
+}
+
+impl ServerPdu for ServerCutText<'_> {}
+
+impl TypedPdu for ServerCutText<'_> {
+    const HINT: &'static dyn PduHint = &ServerPduHint::ServerCutText;
+    const MESSAGE_TYPE: u8 = 3;
+    const BODY_FIXED_PART_SIZE: usize = VncClipboardBody::FIXED_PART_SIZE;
+
+    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
+        VncClipboardBody::find_frame_length(bytes)
+    }
+}
+
+impl TypedPduEncode for ServerCutText<'_> {
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        self.data.encode(dst)?;
+
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        <Self as TypedPdu>::HINT
+    }
+
+    fn body_length(&self) -> usize {
+        self.data.frame_length()
+    }
+}
+
+impl<'a, 'de: 'a> TypedPduDecode<'de> for ServerCutText<'a> {
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        Ok(Self {
+            data: VncClipboardBody::decode(src)?,
+        })
+    }
+}
+
+impl_pdu_borrowing!(ServerCutText, OwnedServerCutText);
+
+impl IntoOwnedPdu for ServerCutText<'_> {
+    type Owned = OwnedServerCutText;
+
+    fn into_owned_pdu(self) -> Self::Owned {
+        let VncClipboardBody { text } = self.data;
+
+        ServerCutText::new(text.into_owned())
     }
 }

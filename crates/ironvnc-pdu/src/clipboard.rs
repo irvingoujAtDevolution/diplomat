@@ -18,7 +18,8 @@ impl<'a> VncClipboardBody<'a> {
 
         Padding::<3>::read(&mut src);
 
-        let text_length: usize = cast_length!(src.read_u32(), "ClientCutText", "text length")?;
+        let text_length: usize = cast_length!(src.read_u32(), "VncClipboardBody", "text length")?;
+
         Ok(Self::FIXED_PART_SIZE + text_length)
     }
 

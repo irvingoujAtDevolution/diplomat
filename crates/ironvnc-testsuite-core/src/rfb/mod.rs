@@ -11,7 +11,9 @@ use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
 use ironvnc_pdu::security::{
     DhChallenge, MsLogon2DhChallenge, MsLogon2Response, VncAuthenticationChallenge, VncAuthenticationResponse,
 };
-use ironvnc_pdu::server::{Bell, Color, FramebufferUpdate, MandatoryServerMessage, SetColorMapEntries};
+use ironvnc_pdu::server::{
+    Bell, Color, FramebufferUpdate, MandatoryServerMessage, OwnedServerCutText, ServerCutText, SetColorMapEntries,
+};
 use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{Pdu as _, PduEncode, PduHint};
 use proptest::collection::vec;
@@ -64,7 +66,9 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
         payload(dh_challenge()).prop_map(|(_, payload)| (DhChallenge::HINT, payload)),
         payload(mslogon2_dh_challenge()).prop_map(|(_, payload)| (MsLogon2DhChallenge::HINT, payload)),
         payload(mslogon2_response()).prop_map(|(_, payload)| (MsLogon2Response::HINT, payload)),
-        payload(set_color_map_entries()).prop_map(|(_, payload)| (SetColorMapEntries::HINT, payload))
+        payload(set_color_map_entries()).prop_map(|(_, payload)| (SetColorMapEntries::HINT, payload)),
+        payload(bell()).prop_map(|(_, payload)| (Bell::HINT, payload)),
+        payload(server_cut_text()).prop_map(|(_, payload)| (ServerCutText::HINT, payload))
     ]
     .no_shrink()
 }
@@ -254,6 +258,7 @@ pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessag
         framebuffer_update().prop_map(|(_pixel_format, message)| MandatoryServerMessage::FramebufferUpdate(message)),
         set_color_map_entries().prop_map(MandatoryServerMessage::SetColorMapEntries),
         bell().prop_map(MandatoryServerMessage::Bell),
+        server_cut_text().prop_map(MandatoryServerMessage::ServerCutText),
     ]
 }
 
@@ -304,4 +309,8 @@ prop_compose! {
 
 pub fn bell() -> impl Strategy<Value = Bell> {
     Just(Bell)
+}
+
+pub fn server_cut_text() -> impl Strategy<Value = OwnedServerCutText> {
+    vnc_string().prop_map(ServerCutText::new)
 }

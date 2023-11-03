@@ -9,7 +9,7 @@ use ironvnc_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, MsLogon2AuthenticationPduHint, MsLogon2DhChallenge,
     MsLogon2Response, VncAuthenticationChallenge, VncAuthenticationPduHint, VncAuthenticationResponse,
 };
-use ironvnc_pdu::server::{ServerPduHint, SetColorMapEntries};
+use ironvnc_pdu::server::{Bell, ServerCutText, ServerPduHint, SetColorMapEntries};
 use ironvnc_pdu::PduEncode;
 use ironvnc_testsuite_core::rfb::{self, any_payload};
 use ironvnc_testsuite_core::{assert_consumed_equal_frame_length_property, frame_length_tests};
@@ -55,6 +55,8 @@ fn consume_as_much_as_advertised() {
         } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ServerPduHint>(hint).copied() {
             match hint {
                 ServerPduHint::SetColorMapEntries => assert_consumed_equal_frame_length_property::<SetColorMapEntries>(&payload),
+                ServerPduHint::Bell => assert_consumed_equal_frame_length_property::<Bell>(&payload),
+                ServerPduHint::ServerCutText => assert_consumed_equal_frame_length_property::<ServerCutText>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {

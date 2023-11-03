@@ -600,6 +600,10 @@ async fn handle_server_message(
             }
         }
         MandatoryServerMessage::Bell(_) => debug!("Chime! Got a Bell message from the server"),
+        MandatoryServerMessage::ServerCutText(server_cut_text) => {
+            let text = String::from_utf8_lossy(server_cut_text.text().as_bytes());
+            info!(?text, "Got clipboard data");
+        }
         _ => warn!(?message, "Not yet supported"),
     };
 

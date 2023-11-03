@@ -583,7 +583,7 @@ impl<'de> TypedPduDecode<'de> for PointerEvent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ClientCutText<'a> {
-    pub data: VncClipboardBody<'a>,
+    data: VncClipboardBody<'a>,
 }
 
 impl<'a> ClientCutText<'a> {

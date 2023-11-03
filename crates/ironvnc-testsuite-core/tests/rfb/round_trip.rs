@@ -9,7 +9,7 @@ use ironvnc_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, MsLogon2AuthenticationPduHint, MsLogon2DhChallenge,
     MsLogon2Response, VncAuthenticationChallenge, VncAuthenticationPduHint, VncAuthenticationResponse,
 };
-use ironvnc_pdu::server::{FramebufferUpdate, ServerPduHint, SetColorMapEntries};
+use ironvnc_pdu::server::{Bell, FramebufferUpdate, ServerCutText, ServerPduHint, SetColorMapEntries};
 use ironvnc_pdu::{PduDecodeWithContext, PduEncode, PduWithContext};
 use ironvnc_testsuite_core::{
     assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, rfb, AnyEncoding,
@@ -63,6 +63,7 @@ encode_decode_round_trip_tests! {
     mslogon2_response;
     set_color_map_entries;
     bell;
+    server_cut_text;
 }
 
 #[test]
@@ -85,6 +86,8 @@ fn any_payload() {
         } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ServerPduHint>(hint).copied() {
             match hint {
                 ServerPduHint::SetColorMapEntries => assert_decode_encode_round_trip_property::<SetColorMapEntries>(&payload),
+                ServerPduHint::Bell => assert_decode_encode_round_trip_property::<Bell>(&payload),
+                ServerPduHint::ServerCutText => assert_decode_encode_round_trip_property::<ServerCutText>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
         } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
