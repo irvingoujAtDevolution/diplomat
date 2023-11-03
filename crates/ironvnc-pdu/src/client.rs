@@ -16,11 +16,13 @@ use core::fmt;
 
 use bitflags::bitflags;
 
+use crate::clipboard::VncClipboardBody;
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::encoding::EncodingId;
 use crate::padding::Padding;
 use crate::pixel_format::PixelFormat;
-use crate::{Error, Pdu, PduDecode, PduEncode, PduHint, TypedPdu, TypedPduDecode, TypedPduEncode};
+use crate::string::VncStr;
+use crate::{Error, IntoOwnedPdu, Pdu, PduDecode, PduEncode, PduHint, TypedPdu, TypedPduDecode, TypedPduEncode};
 
 pub trait ClientPdu {}
 
@@ -73,20 +75,18 @@ impl PduHint for MandatoryClientMessageHint {
 /// Convenience enum wrapping the client to server messages that all servers must support.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum MandatoryClientMessage {
+pub enum MandatoryClientMessage<'a> {
     SetPixelFormat(SetPixelFormat),
     SetEncodings(SetEncodings),
     FramebufferUpdateRequest(FramebufferUpdateRequest),
     KeyEvent(KeyEvent),
     PointerEvent(PointerEvent),
-    ClientCutText(()), // TODO: ClientCutText
+    ClientCutText(ClientCutText<'a>),
 }
 
-impl ClientPdu for MandatoryClientMessage {}
+impl ClientPdu for MandatoryClientMessage<'_> {}
 
-impl_pdu_pod!(MandatoryClientMessage);
-
-impl Pdu for MandatoryClientMessage {
+impl Pdu for MandatoryClientMessage<'_> {
     const HINT: &'static dyn PduHint = &MandatoryClientMessageHint;
 
     const FIXED_PART_SIZE: usize = 1 /* message-type */;
@@ -100,7 +100,7 @@ impl Pdu for MandatoryClientMessage {
             3 => FramebufferUpdateRequest::find_frame_length(bytes),
             4 => KeyEvent::find_frame_length(bytes),
             5 => PointerEvent::find_frame_length(bytes),
-            6 => todo!(),
+            6 => ClientCutText::find_frame_length(bytes),
             unexpected @ (1 | 7..) => Err(Error::UnexpectedMessageType {
                 name: Self::HINT.as_str(),
                 got: unexpected,
@@ -109,7 +109,7 @@ impl Pdu for MandatoryClientMessage {
     }
 }
 
-impl PduEncode for MandatoryClientMessage {
+impl PduEncode for MandatoryClientMessage<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             Self::SetPixelFormat(message) => message.encode_cursor(dst),
@@ -117,7 +117,7 @@ impl PduEncode for MandatoryClientMessage {
             Self::FramebufferUpdateRequest(message) => message.encode_cursor(dst),
             Self::KeyEvent(message) => message.encode_cursor(dst),
             Self::PointerEvent(message) => message.encode_cursor(dst),
-            Self::ClientCutText(_) => todo!(),
+            Self::ClientCutText(message) => message.encode_cursor(dst),
         }
     }
 
@@ -128,7 +128,7 @@ impl PduEncode for MandatoryClientMessage {
             Self::FramebufferUpdateRequest(_) => <FramebufferUpdateRequest as TypedPdu>::HINT,
             Self::KeyEvent(_) => <KeyEvent as TypedPdu>::HINT,
             Self::PointerEvent(_) => <PointerEvent as TypedPdu>::HINT,
-            Self::ClientCutText(_) => todo!(),
+            Self::ClientCutText(_) => <ClientCutText as TypedPdu>::HINT,
         }
     }
 
@@ -139,12 +139,12 @@ impl PduEncode for MandatoryClientMessage {
             Self::FramebufferUpdateRequest(message) => message.frame_length(),
             Self::KeyEvent(message) => message.frame_length(),
             Self::PointerEvent(message) => message.frame_length(),
-            Self::ClientCutText(_) => todo!(),
+            Self::ClientCutText(message) => message.frame_length(),
         }
     }
 }
 
-impl<'de> PduDecode<'de> for MandatoryClientMessage {
+impl<'a, 'de: 'a> PduDecode<'de> for MandatoryClientMessage<'a> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
@@ -157,7 +157,7 @@ impl<'de> PduDecode<'de> for MandatoryClientMessage {
             3 => FramebufferUpdateRequest::decode_cursor(src).map(MandatoryClientMessage::FramebufferUpdateRequest)?,
             4 => KeyEvent::decode_cursor(src).map(MandatoryClientMessage::KeyEvent)?,
             5 => PointerEvent::decode_cursor(src).map(MandatoryClientMessage::PointerEvent)?,
-            6 => todo!(),
+            6 => ClientCutText::decode_cursor(src).map(MandatoryClientMessage::ClientCutText)?,
             unexpected @ (1 | 7..) => {
                 return Err(Error::UnexpectedMessageType {
                     name: Self::HINT.as_str(),
@@ -167,6 +167,27 @@ impl<'de> PduDecode<'de> for MandatoryClientMessage {
         };
 
         Ok(message)
+    }
+}
+
+impl_pdu_borrowing!(MandatoryClientMessage, OwnedMandatoryClientMessage);
+
+impl IntoOwnedPdu for MandatoryClientMessage<'_> {
+    type Owned = OwnedMandatoryClientMessage;
+
+    fn into_owned_pdu(self) -> Self::Owned {
+        match self {
+            MandatoryClientMessage::SetPixelFormat(message) => OwnedMandatoryClientMessage::SetPixelFormat(message),
+            MandatoryClientMessage::SetEncodings(message) => OwnedMandatoryClientMessage::SetEncodings(message),
+            MandatoryClientMessage::FramebufferUpdateRequest(message) => {
+                OwnedMandatoryClientMessage::FramebufferUpdateRequest(message)
+            }
+            MandatoryClientMessage::KeyEvent(message) => OwnedMandatoryClientMessage::KeyEvent(message),
+            MandatoryClientMessage::PointerEvent(message) => OwnedMandatoryClientMessage::PointerEvent(message),
+            MandatoryClientMessage::ClientCutText(message) => {
+                OwnedMandatoryClientMessage::ClientCutText(message.into_owned_pdu())
+            }
+        }
     }
 }
 
@@ -198,9 +219,9 @@ impl_pdu_pod!(SetPixelFormat);
 impl TypedPdu for SetPixelFormat {
     const HINT: &'static dyn PduHint = &ClientPduHint::SetPixelFormat;
 
-    const BODY_FIXED_PART_SIZE: usize = 3 /* padding */ + PixelFormat::SIZE /* pixel-format */;
-
     const MESSAGE_TYPE: u8 = 0;
+
+    const BODY_FIXED_PART_SIZE: usize = 3 /* padding */ + PixelFormat::SIZE /* pixel-format */;
 
     fn find_body_length(_: &[u8]) -> Result<usize, Error> {
         Ok(Self::BODY_FIXED_PART_SIZE)
@@ -551,5 +572,76 @@ impl<'de> TypedPduDecode<'de> for PointerEvent {
             x_position: src.read_u16(),
             y_position: src.read_u16(),
         })
+    }
+}
+
+/// The client has new ISO 8859-1 (Latin-1) text in its cut buffer.
+/// Ends of lines are represented by the linefeed / newline character (value 10) alone.
+/// No carriage-return (value 13) is needed.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#clientcuttext)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct ClientCutText<'a> {
+    pub data: VncClipboardBody<'a>,
+}
+
+impl<'a> ClientCutText<'a> {
+    pub fn new(text: VncStr<'a>) -> Self {
+        Self {
+            data: VncClipboardBody { text },
+        }
+    }
+
+    pub fn text(&self) -> &VncStr {
+        &self.data.text
+    }
+}
+
+impl ClientPdu for ClientCutText<'_> {}
+
+impl TypedPdu for ClientCutText<'_> {
+    const HINT: &'static dyn PduHint = &ClientPduHint::ClientCutText;
+    const MESSAGE_TYPE: u8 = 6;
+    const BODY_FIXED_PART_SIZE: usize = VncClipboardBody::FIXED_PART_SIZE;
+
+    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
+        VncClipboardBody::find_frame_length(bytes)
+    }
+}
+
+impl TypedPduEncode for ClientCutText<'_> {
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        self.data.encode(dst)?;
+
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        <Self as TypedPdu>::HINT
+    }
+
+    fn body_length(&self) -> usize {
+        self.data.frame_length()
+    }
+}
+
+impl<'a, 'de: 'a> TypedPduDecode<'de> for ClientCutText<'a> {
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        Ok(Self {
+            data: VncClipboardBody::decode(src)?,
+        })
+    }
+}
+
+impl_pdu_borrowing!(ClientCutText, OwnedClientCutText);
+
+impl IntoOwnedPdu for ClientCutText<'_> {
+    type Owned = OwnedClientCutText;
+
+    fn into_owned_pdu(self) -> Self::Owned {
+        let VncClipboardBody { text } = self.data;
+
+        ClientCutText::new(text.into_owned())
     }
 }

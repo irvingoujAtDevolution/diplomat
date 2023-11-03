@@ -6,7 +6,7 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
 };
-use ironvnc_pdu::client::{FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat};
+use ironvnc_pdu::client::MandatoryClientMessage;
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::*;
 use ironvnc_pdu::initialisation::*;
@@ -104,11 +104,7 @@ wrapper! {
         VncAuthenticationChallenge,
         VncAuthenticationResponse,
         DhChallenge<'a>,
-        SetPixelFormat,
-        SetEncodings,
-        FramebufferUpdateRequest,
-        KeyEvent,
-        PointerEvent,
+        MandatoryClientMessage<'a>,
         SetColorMapEntries,
         Bell,
         ArdAutoFrameUpdate,

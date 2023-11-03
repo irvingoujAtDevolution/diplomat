@@ -6,7 +6,7 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
 };
-use ironvnc_pdu::client::{FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat};
+use ironvnc_pdu::client::MandatoryClientMessage;
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
@@ -58,11 +58,7 @@ fuzz_target!(|data: &[u8]| {
     decode::<VncAuthenticationChallenge>(data);
     decode::<VncAuthenticationResponse>(data);
     decode::<DhChallenge>(data);
-    decode::<SetPixelFormat>(data);
-    decode::<SetEncodings>(data);
-    decode::<FramebufferUpdateRequest>(data);
-    decode::<KeyEvent>(data);
-    decode::<PointerEvent>(data);
+    decode::<MandatoryClientMessage>(data);
     decode::<SetColorMapEntries>(data);
     decode::<Bell>(data);
     decode::<ArdDisplayInfo>(data);

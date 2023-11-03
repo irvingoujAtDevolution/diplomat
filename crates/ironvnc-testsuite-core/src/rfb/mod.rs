@@ -1,6 +1,6 @@
 use ironvnc_pdu::client::{
-    FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask, PointerEvent, SetEncodings,
-    SetPixelFormat,
+    ClientCutText, FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask, OwnedClientCutText,
+    OwnedMandatoryClientMessage, PointerEvent, SetEncodings, SetPixelFormat,
 };
 use ironvnc_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
@@ -178,13 +178,14 @@ pub fn server_init() -> impl Strategy<Value = OwnedServerInit> {
         )
 }
 
-pub fn mandatory_client_message() -> impl Strategy<Value = MandatoryClientMessage> {
+pub fn mandatory_client_message() -> impl Strategy<Value = OwnedMandatoryClientMessage> {
     prop_oneof![
         set_pixel_format().prop_map(MandatoryClientMessage::SetPixelFormat),
         set_encodings().prop_map(MandatoryClientMessage::SetEncodings),
         frame_buffer_update_request().prop_map(MandatoryClientMessage::FramebufferUpdateRequest),
         key_event().prop_map(MandatoryClientMessage::KeyEvent),
         pointer_event().prop_map(MandatoryClientMessage::PointerEvent),
+        client_cut_text().prop_map(MandatoryClientMessage::ClientCutText),
     ]
 }
 
@@ -242,6 +243,10 @@ pub fn pointer_event() -> impl Strategy<Value = PointerEvent> {
             x_position,
             y_position,
         })
+}
+
+pub fn client_cut_text() -> impl Strategy<Value = OwnedClientCutText> {
+    vnc_string().prop_map(ClientCutText::new)
 }
 
 pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static, AnyEncoding>> {
