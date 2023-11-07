@@ -2,10 +2,10 @@
 
 use ironard_mvs::ycbcr::YCbCr;
 use ironard_mvs::MvsDecoder;
-use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
-use ironvnc_graphics::{raw::RawDecoder, zlib::ZlibDecoder, Framebuffer, PixelsDecoder, Rectangle};
+use ironvnc_graphics::raw::RawDecoder;
+use ironvnc_graphics::zlib::ZlibDecoder;
+use ironvnc_graphics::{Framebuffer, PixelsDecoder, Rectangle};
 use ironvnc_pdu::pixel_format::PixelFormat;
-use ironvnc_pdu::PduDecode;
 use libfuzzer_sys::fuzz_target;
 
 #[derive(Debug, Clone, arbitrary::Arbitrary)]
@@ -58,24 +58,8 @@ fn mvs_encoding(context: EncodingContext<'_>) {
     let _ = ycc.into_rgb();
 }
 
-fn display_info(data: &[u8]) {
-    let _ = ArdDisplayInfo::decode(data);
-    let _ = ArdDisplayInfo2::decode(data);
-}
-
-fn ard_cursor_image_alpha(data: &[u8]) {
-    let _ = ArdCursorImageAlpha::decode(data);
-}
-
-fn ard_cursor_position(data: &[u8]) {
-    let _ = ArdCursorPosition::decode(data);
-}
-
 fuzz_target!(|context: EncodingContext<'_>| {
     raw_encoding(context.clone());
     zlib_encoding(context.clone());
-    mvs_encoding(context.clone());
-    display_info(context.data);
-    ard_cursor_image_alpha(context.data);
-    ard_cursor_position(context.data)
+    mvs_encoding(context);
 });

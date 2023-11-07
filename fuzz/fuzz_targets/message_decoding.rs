@@ -12,6 +12,7 @@ use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
 use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
+use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen};
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_pdu::server::{Bell, SetColorMapEntries, ServerCutText};
 use ironvnc_pdu::{Pdu, PduDecode};
@@ -76,4 +77,6 @@ fuzz_target!(|data: &[u8]| {
     decode::<VeNCryptSecuritySubtype>(data);
     decode::<VeNCryptSecuritySubtypeList>(data);
     decode::<VeNCryptPlainCredentials>(data);
+    decode::<Screen>(data);
+    decode::<ExtendedDesktopSize>(data);
 });

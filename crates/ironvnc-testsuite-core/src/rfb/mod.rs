@@ -8,6 +8,7 @@ use ironvnc_pdu::handshake::{
 };
 use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
+use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen};
 use ironvnc_pdu::security::{
     DhChallenge, MsLogon2DhChallenge, MsLogon2Response, VncAuthenticationChallenge, VncAuthenticationResponse,
 };
@@ -68,7 +69,8 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
         payload(mslogon2_response()).prop_map(|(_, payload)| (MsLogon2Response::HINT, payload)),
         payload(set_color_map_entries()).prop_map(|(_, payload)| (SetColorMapEntries::HINT, payload)),
         payload(bell()).prop_map(|(_, payload)| (Bell::HINT, payload)),
-        payload(server_cut_text()).prop_map(|(_, payload)| (ServerCutText::HINT, payload))
+        payload(server_cut_text()).prop_map(|(_, payload)| (ServerCutText::HINT, payload)),
+        payload(extended_desktop_size()).prop_map(|(_, payload)| (ExtendedDesktopSize::HINT, payload))
     ]
     .no_shrink()
 }
@@ -313,4 +315,33 @@ pub fn bell() -> impl Strategy<Value = Bell> {
 
 pub fn server_cut_text() -> impl Strategy<Value = OwnedServerCutText> {
     vnc_string().prop_map(ServerCutText::new)
+}
+pub fn screen() -> impl Strategy<Value = Screen> {
+    (
+        prop::num::u32::ANY.no_shrink(),
+        prop::num::u16::ANY.no_shrink(),
+        prop::num::u16::ANY.no_shrink(),
+        prop::num::u16::ANY.no_shrink(),
+        prop::num::u16::ANY.no_shrink(),
+        prop::num::u32::ANY.no_shrink(),
+    )
+        .prop_map(|(id, x_pos, y_pos, width, height, flags)| Screen {
+            id,
+            x_pos,
+            y_pos,
+            width,
+            height,
+            flags,
+        })
+}
+
+prop_compose! {
+    pub fn extended_desktop_size()
+        (screeen_count in 0..10usize)
+        (screens in vec(screen(), screeen_count))
+    -> ExtendedDesktopSize {
+        ExtendedDesktopSize {
+            screens,
+        }
+    }
 }

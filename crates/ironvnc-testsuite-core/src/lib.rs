@@ -3,6 +3,7 @@ use std::vec::Vec;
 use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
 use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc_pdu::encoding::{Cursor, Raw, Zlib};
+use ironvnc_pdu::screen::ExtendedDesktopSize;
 use ironvnc_pdu::{define_encoding_set, Pdu, PduDecode, PduDecodeOwned, PduEncode};
 pub mod ard;
 pub mod connector;
@@ -19,6 +20,7 @@ define_encoding_set! {
         Raw,
         Zlib,
         Cursor,
+        ExtendedDesktopSize,
         ArdMvs,
         ArdDisplayInfoId,
         ArdDisplayInfoId2,

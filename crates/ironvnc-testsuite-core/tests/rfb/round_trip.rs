@@ -5,6 +5,7 @@ use ironvnc_pdu::handshake::{
     SecurityResultV38,
 };
 use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
+use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, ScreenHint};
 use ironvnc_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, MsLogon2AuthenticationPduHint, MsLogon2DhChallenge,
     MsLogon2Response, VncAuthenticationChallenge, VncAuthenticationPduHint, VncAuthenticationResponse,
@@ -64,6 +65,8 @@ encode_decode_round_trip_tests! {
     set_color_map_entries;
     bell;
     server_cut_text;
+    screen;
+    extended_desktop_size;
 }
 
 #[test]
@@ -106,6 +109,11 @@ fn any_payload() {
             match hint {
                 MsLogon2AuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<MsLogon2DhChallenge>(&payload),
                 MsLogon2AuthenticationPduHint::Response => assert_decode_encode_round_trip_property::<MsLogon2Response>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ScreenHint>(hint).copied() {
+            match hint {
+                ScreenHint::Screen => assert_decode_encode_round_trip_property::<Screen>(&payload),
+                ScreenHint::ExtendedDesktopSize => assert_decode_encode_round_trip_property::<ExtendedDesktopSize>(&payload),
             }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");

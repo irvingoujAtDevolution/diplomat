@@ -13,6 +13,7 @@ pub mod handshake;
 pub mod initialisation;
 pub mod padding;
 pub mod pixel_format;
+pub mod screen;
 pub mod security;
 pub mod server;
 pub mod string;

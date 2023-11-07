@@ -18,6 +18,7 @@ use ironvnc::pdu::encoding::{self, CursorImage, EncodingId, EncodingType as _};
 use ironvnc::pdu::handshake::ProtocolVersion;
 use ironvnc::pdu::initialisation::ServerInit;
 use ironvnc::pdu::pixel_format::PixelFormat;
+use ironvnc::pdu::screen::{ExtendedDesktopSize, ExtendedDesktopStatus};
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 use ironvnc::pdu::{PduDecode, PduDecodeWithContext, PduEncode, PduWithContext};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
@@ -381,6 +382,15 @@ where
         encodings.extend_from_slice(&[EncodingId::ARD_CURSOR_IMAGE_ALPHA, EncodingId::ARD_CURSOR_POSITION])
     }
 
+    // A client which requests the ExtendedDesktopSize pseudo-encoding is declaring that
+    // it is capable of coping with a change in the framebuffer width, height, and/or screen configuration.
+    //
+    // [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding)
+    //
+    // With EXTENDED_DESKTOP_SIZE we can get notifications from the server about remote screen layout
+    // changes and adjusts client's windows size respectively.
+    encodings.push(EncodingId::EXTENDED_DESKTOP_SIZE);
+
     let message = SetEncodings { encodings };
     send_message(framed, &message).await?;
 
@@ -585,6 +595,26 @@ async fn handle_server_message(
                             .await
                             .context("failed to send ArdAutoFrameUpdate")?;
                     }
+                    IronEncoding::ExtendedDesktopSize => {
+                        let extended_desktop_size = ExtendedDesktopSize::decode(encoding_data.as_bytes())?;
+                        debug!(?extended_desktop_size, "Received ExtendedDesktopSize");
+
+                        match x_position {
+                            0 => debug!("The screen layout was changed via non-RFB means on the server"),
+                            1 => debug!("The client requested a change of the screen layout"),
+                            2 => debug!("Another client requested a change of the screen layout"),
+                            _ => debug!("Unknown ExtendedDesktopSize reason: {x_position}"),
+                        }
+
+                        let status = ExtendedDesktopStatus::try_from(y_position)?;
+                        debug!("ExtendedDesktopSize status: {status}");
+
+                        if status != ExtendedDesktopStatus::NoError {
+                            continue;
+                        }
+
+                        // TODO(RRRadicalEdward): resizing logic here
+                    }
                 }
             }
 
@@ -738,12 +768,14 @@ mod encodings {
     use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
     use ironvnc::pdu::define_encoding_set;
     use ironvnc::pdu::encoding::{Cursor, Raw, Zlib};
+    use ironvnc::pdu::screen::ExtendedDesktopSize;
 
     define_encoding_set! {
         pub enum IronEncoding {
             Raw,
             Zlib,
             Cursor,
+            ExtendedDesktopSize,
             ArdMvs,
             ArdDisplayInfoId,
             ArdDisplayInfoId2,

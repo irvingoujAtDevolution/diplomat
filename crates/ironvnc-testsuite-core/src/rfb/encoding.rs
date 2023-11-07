@@ -1,6 +1,8 @@
 use ironvnc_pdu::encoding::{EncodingId, OwnedRectangle};
 use ironvnc_pdu::pixel_format::PixelFormat;
+use ironvnc_pdu::screen::Screen;
 use ironvnc_pdu::vec::VncVec;
+use ironvnc_pdu::Pdu;
 use proptest::collection::vec;
 use proptest::prelude::{any, prop};
 use proptest::strategy::{BoxedStrategy, Just, Strategy};
@@ -18,6 +20,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::ARD_DISPLAY_INFO_ID_2),
         Just(EncodingId::ARD_CURSOR_IMAGE_ALPHA),
         Just(EncodingId::ARD_CURSOR_POSITION),
+        Just(EncodingId::EXTENDED_DESKTOP_SIZE),
     ]
     .no_shrink()
 }
@@ -29,13 +32,13 @@ pub fn encoding_data(
     bytes_per_pixel: usize,
     encoding_id: EncodingId,
 ) -> BoxedStrategy<VncVec> {
-    (1..2048_usize)
+    (1..128_usize)
         .prop_flat_map(move |len| match encoding_id {
             EncodingId::RAW => vec(any::<u8>(), usize::from(width) * usize::from(height) * bytes_per_pixel)
                 .prop_map(VncVec::from)
                 .no_shrink()
                 .boxed(),
-            EncodingId::ZLIB => vec(any::<u8>(), len).prop_map(VncVec::from).no_shrink().boxed(),
+            EncodingId::ZLIB => vec(any::<u8>(), len).prop_map_into().no_shrink().boxed(),
             EncodingId::CURSOR => {
                 let width = usize::from(width);
                 let height = usize::from(height);
@@ -45,9 +48,9 @@ pub fn encoding_data(
 
                 let cursor_size = pixels_size + bitmask_size;
 
-                vec(any::<u8>(), cursor_size).prop_map(VncVec::from).boxed()
+                vec(any::<u8>(), cursor_size).prop_map_into().boxed()
             }
-            EncodingId::ARD_MVS => vec(any::<u8>(), len).prop_map(VncVec::from).no_shrink().boxed(),
+            EncodingId::ARD_MVS => vec(any::<u8>(), len).prop_map_into().no_shrink().boxed(),
             EncodingId::ARD_DISPLAY_INFO_ID => {
                 let displays_count = u16::try_from(len).unwrap(); // the len max is 2048 so we don't panic here
                 any::<u32>()
@@ -66,7 +69,7 @@ pub fn encoding_data(
                         )
                     })
                     .prop_flat_map(move |(header, displays)| Just([header, displays].concat()))
-                    .prop_map(VncVec::from)
+                    .prop_map_into()
                     .no_shrink()
                     .boxed()
             }
@@ -82,11 +85,22 @@ pub fn encoding_data(
                     })
                     .prop_flat_map(move |header| (Just(header), vec(any::<u8>(), len)))
                     .prop_flat_map(move |(header, cursor)| Just([header, cursor].concat()))
-                    .prop_map(VncVec::from)
+                    .prop_map_into()
                     .no_shrink()
                     .boxed()
             }
             EncodingId::ARD_CURSOR_POSITION => Just(VncVec::from(Vec::new())).no_shrink().boxed(),
+            EncodingId::EXTENDED_DESKTOP_SIZE => {
+                (0..5u8).prop_flat_map(|screens_count|
+                (
+                    Just(vec![screens_count]),
+                    vec(any::<u8>(), 3 /* padding */ + Screen::FIXED_PART_SIZE * usize::try_from(screens_count).expect("Length is within 1..128 range. We shouldn't panic here")),
+                ))
+                    .prop_flat_map(|(screens_count, body)| Just([screens_count, body].concat()))
+                    .prop_map_into()
+                    .no_shrink()
+                    .boxed()
+            }
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()

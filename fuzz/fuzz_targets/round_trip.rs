@@ -10,6 +10,7 @@ use ironvnc_pdu::client::MandatoryClientMessage;
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::*;
 use ironvnc_pdu::initialisation::*;
+use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen};
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use libfuzzer_sys::fuzz_target;
 
@@ -119,4 +120,6 @@ wrapper! {
         VeNCryptSecuritySubtype,
         VeNCryptSecuritySubtypeList,
         VeNCryptPlainCredentials<'a>,
+        Screen,
+        ExtendedDesktopSize,
 }

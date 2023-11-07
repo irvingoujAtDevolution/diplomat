@@ -1,0 +1,260 @@
+//! Screen related pseudo-encodings types
+
+use alloc::vec::Vec;
+use core::any::Any;
+use core::fmt::{Display, Formatter};
+
+use crate::cursor::{ReadCursor, WriteCursor};
+use crate::encoding::{Encoding, EncodingId};
+use crate::padding::Padding;
+use crate::pixel_format::PixelFormat;
+use crate::{Error, ErrorContext, Pdu, PduDecode, PduEncode, PduHint};
+
+#[derive(Debug, Copy, Clone)]
+pub enum ScreenHint {
+    Screen,
+    ExtendedDesktopSize,
+}
+
+impl PduHint for ScreenHint {
+    fn as_str(&self) -> &'static str {
+        match self {
+            ScreenHint::ExtendedDesktopSize => "ExtendedDesktopSize",
+            ScreenHint::Screen => "Screen",
+        }
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+/// ExtendedDesktopSize notifies client the remote screen(s) layout has been change.
+/// The server sends an ExtendedDesktopSize rectangle for every SetDesktopSize message received or
+/// FramebufferUpdateRequest with incremental set to zero.
+///
+/// The pseudo-rectangle's x-position indicates the reason for the change:
+/// * 0 -    The screen layout was changed via non-RFB means on the server.
+///          For example the server may have provided means for server-side
+///          applications to manipulate the screen layout.
+///          This code is also used when the client sends a non-incremental FrameBufferUpdateRequest
+/// * 1 -    The client receiving this message requested a change of the screen layout.
+///          The change may or may not have happened depending on server policy or available resources.
+///          The status code in the y-position field must be used to determine which.
+/// * 2 -    Another client requested a change of the screen layout and the server approved it.
+///          A rectangle with this code is never sent if the server denied the request to learn the server's current state.
+/// More reasons may be added in the future.
+/// Clients should treat an unknown value as a server-side change (i.e. as if x-position was set to zero)
+///
+/// The pseudo-rectangle's y-position indicates the status code for a change requested by a client:
+/// * 0 -    No error
+/// * 1 -    Resize is administratively prohibited
+/// * 2 -    Out of resources
+/// * 3 -    Invalid screen layout
+/// * 4 -    Request forwarded (might complete asyncronously)
+/// This field shall be set to zero by the server and ignored by clients when not defined.
+/// Other error codes may be added in the future and clients must treat them as an unknown failure
+///
+/// The The pseudo-rectangle's width and height indicates the new width and height of the framebuffer.
+///
+/// The encoding data contains a list of Screens which define the position and dimensions of heads within the framebuffer extents.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct ExtendedDesktopSize {
+    pub screens: Vec<Screen>,
+}
+
+impl Pdu for ExtendedDesktopSize {
+    const HINT: &'static dyn PduHint = &ScreenHint::ExtendedDesktopSize;
+    const FIXED_PART_SIZE: usize = 1 /* number-of-screens */ + 3 /* padding */;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+        let mut src = ReadCursor::new(bytes);
+        ensure_size!(in: src, size: 1);
+        let screens_count = usize::from(src.read_u8());
+
+        Ok(Self::FIXED_PART_SIZE + screens_count * Screen::FIXED_PART_SIZE)
+    }
+}
+
+impl<'de> PduDecode<'de> for ExtendedDesktopSize {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        ensure_fixed_part_size!(in: src);
+
+        let screens_count = usize::from(src.read_u8());
+
+        Padding::<3>::read(src);
+
+        let mut screens = Vec::with_capacity(screens_count);
+
+        ensure_size!(in: src, size: Screen::FIXED_PART_SIZE * screens_count);
+
+        for _ in 0..screens_count {
+            screens.push(Screen::decode_cursor(src)?);
+        }
+
+        Ok(Self { screens })
+    }
+}
+
+impl PduEncode for ExtendedDesktopSize {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.frame_length());
+
+        dst.write_u8(cast_length!(
+            self.screens.len(),
+            "ExtendedDesktopSize",
+            "screens count"
+        )?);
+        Padding::<3>::write(dst);
+
+        for screen in self.screens.iter() {
+            screen.encode_cursor(dst)?;
+        }
+
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        Self::HINT
+    }
+
+    fn frame_length(&self) -> usize {
+        Self::FIXED_PART_SIZE + self.screens.len() * Screen::FIXED_PART_SIZE
+    }
+}
+
+impl Encoding for ExtendedDesktopSize {
+    const ID: EncodingId = EncodingId::EXTENDED_DESKTOP_SIZE;
+    const IS_PSEUDO: bool = true;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
+        let length = ExtendedDesktopSize::find_frame_length(src.remaining())?;
+        ensure_size!(in: src, size: length);
+
+        Ok(src.read_slice(length))
+    }
+
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+        ExtendedDesktopSize::find_frame_length(bytes)
+    }
+}
+
+impl_pdu_pod!(ExtendedDesktopSize);
+
+#[derive(Debug, PartialEq)]
+pub enum ExtendedDesktopStatus {
+    NoError = 0,
+    ResizeProhibited = 1,
+    OutOfResources = 2,
+    InvalidScreenLayout = 3,
+    RequestForwarded = 4,
+}
+
+impl TryFrom<u16> for ExtendedDesktopStatus {
+    type Error = Error;
+
+    fn try_from(value: u16) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(ExtendedDesktopStatus::NoError),
+            1 => Ok(ExtendedDesktopStatus::ResizeProhibited),
+            2 => Ok(ExtendedDesktopStatus::OutOfResources),
+            3 => Ok(ExtendedDesktopStatus::InvalidScreenLayout),
+            4 => Ok(ExtendedDesktopStatus::RequestForwarded),
+            _ => Err(Error::Other {
+                context: ErrorContext::new("unknown ExtendedDesktop status code")
+                    .with_reason(format!("{} is unknown ExtendedDesktop status code", value)),
+            }),
+        }
+    }
+}
+
+impl Display for ExtendedDesktopStatus {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        match self {
+            ExtendedDesktopStatus::NoError => write!(f, "No error"),
+            ExtendedDesktopStatus::ResizeProhibited => write!(f, "Resize is administratively prohibited"),
+            ExtendedDesktopStatus::OutOfResources => write!(f, "Out of resources"),
+            ExtendedDesktopStatus::InvalidScreenLayout => write!(f, "Invalid screen layout"),
+            ExtendedDesktopStatus::RequestForwarded => write!(f, "Request forwarded (might complete asyncronously)"),
+        }
+    }
+}
+
+/// Screen defines the position and dimensions of the framebuffer.
+///
+/// The id field must be preserved upon modification as it determines the difference between
+/// a moved screen and a newly created one. The client should make every effort to preserve the fields
+/// it does not wish to modify, including any unknown flags bits.
+///
+/// The flags field is currently unused. Clients and servers must ignore, but preserve, any bits
+/// it does not understand. For new screens, those bits must be set to zero.
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct Screen {
+    pub id: u32,
+    pub x_pos: u16,
+    pub y_pos: u16,
+    pub width: u16,
+    pub height: u16,
+    pub flags: u32,
+}
+
+impl Pdu for Screen {
+    const HINT: &'static dyn PduHint = &ScreenHint::Screen;
+    const FIXED_PART_SIZE: usize = 4 /* id */ + 2 /* x-position */ + 2 /* y-position */  + 2 /* width */  + 2 /* height */ + 4 /* flags */;
+
+    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
+        Ok(Self::FIXED_PART_SIZE)
+    }
+}
+
+impl<'de> PduDecode<'de> for Screen {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        ensure_fixed_part_size!(in: src);
+
+        Ok(Self {
+            id: src.read_u32(),
+            x_pos: src.read_u16(),
+            y_pos: src.read_u16(),
+            width: src.read_u16(),
+            height: src.read_u16(),
+            flags: src.read_u32(),
+        })
+    }
+}
+
+impl PduEncode for Screen {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_fixed_part_size!(in: dst);
+
+        dst.write_u32(self.id);
+        dst.write_u16(self.x_pos);
+        dst.write_u16(self.y_pos);
+        dst.write_u16(self.width);
+        dst.write_u16(self.height);
+        dst.write_u32(self.flags);
+
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        Self::HINT
+    }
+
+    fn frame_length(&self) -> usize {
+        Self::FIXED_PART_SIZE
+    }
+}
+
+impl_pdu_pod!(Screen);
