@@ -5,7 +5,7 @@ use ironvnc_pdu::handshake::{
     SecurityResultV38,
 };
 use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
-use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, ScreenHint};
+use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
 use ironvnc_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, MsLogon2AuthenticationPduHint, MsLogon2DhChallenge,
     MsLogon2Response, VncAuthenticationChallenge, VncAuthenticationPduHint, VncAuthenticationResponse,
@@ -81,6 +81,7 @@ fn consume_as_much_as_advertised() {
             match hint {
                 ScreenHint::Screen => assert_consumed_equal_frame_length_property::<Screen>(&payload),
                 ScreenHint::ExtendedDesktopSize => assert_consumed_equal_frame_length_property::<ExtendedDesktopSize>(&payload),
+                ScreenHint::SetDesktopSize => assert_consumed_equal_frame_length_property::<SetDesktopSize>(&payload),
             }
         } else{
             panic!("Unexpected PDU hint type: {hint:?}");
@@ -108,4 +109,5 @@ frame_length_tests! {
     mslogon2_response;
     screen;
     extended_desktop_size;
+    set_desktop_size;
 }

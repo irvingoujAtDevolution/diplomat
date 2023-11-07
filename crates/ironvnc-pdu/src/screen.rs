@@ -8,12 +8,13 @@ use crate::cursor::{ReadCursor, WriteCursor};
 use crate::encoding::{Encoding, EncodingId};
 use crate::padding::Padding;
 use crate::pixel_format::PixelFormat;
-use crate::{Error, ErrorContext, Pdu, PduDecode, PduEncode, PduHint};
+use crate::{Error, ErrorContext, Pdu, PduDecode, PduEncode, PduHint, TypedPdu, TypedPduDecode, TypedPduEncode};
 
 #[derive(Debug, Copy, Clone)]
 pub enum ScreenHint {
     Screen,
     ExtendedDesktopSize,
+    SetDesktopSize,
 }
 
 impl PduHint for ScreenHint {
@@ -21,6 +22,7 @@ impl PduHint for ScreenHint {
         match self {
             ScreenHint::ExtendedDesktopSize => "ExtendedDesktopSize",
             ScreenHint::Screen => "Screen",
+            ScreenHint::SetDesktopSize => "SetDesktopSize",
         }
     }
 
@@ -189,6 +191,93 @@ impl Display for ExtendedDesktopStatus {
     }
 }
 
+/// Requests a change of desktop size.
+/// This message also enables clients to handle configuration of a multi head screen layout within the framebuffer extents
+/// The width and height indicates the framebuffer size requested.
+/// This structure is followed by number-of-screens number of SCREEN structures,
+/// which is defined in [ExtendedDesktopSize Pseudo-encoding](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding).
+///
+/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#setdesktopsize)
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct SetDesktopSize {
+    pub width: u16,
+    pub height: u16,
+    pub screens: Vec<Screen>,
+}
+
+impl TypedPdu for SetDesktopSize {
+    const HINT: &'static dyn PduHint = &ScreenHint::SetDesktopSize;
+    const MESSAGE_TYPE: u8 = 251;
+    const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* width */ + 2 /* height */ + 1 /* number-of-screens */ + 1 /* padding */;
+
+    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
+        let mut src = ReadCursor::new(bytes);
+        ensure_size!(in: src, size: Self::BODY_FIXED_PART_SIZE - 1 /* we don't need the last padding */);
+
+        Padding::<1>::read(&mut src);
+        let _width = src.read_u16();
+        let _height = src.read_u16();
+        let screens_count = usize::from(src.read_u8());
+
+        Ok(Self::BODY_FIXED_PART_SIZE + screens_count * Screen::FIXED_PART_SIZE)
+    }
+}
+
+impl<'de> TypedPduDecode<'de> for SetDesktopSize {
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        ensure_body_fixed_part_size!(in: src);
+
+        Padding::<1>::read(src);
+
+        let width = src.read_u16();
+        let height = src.read_u16();
+        let screens_count = usize::from(src.read_u8());
+
+        Padding::<1>::read(src);
+
+        ensure_size!(in: src, size: screens_count * Screen::FIXED_PART_SIZE);
+        let mut screens = Vec::with_capacity(screens_count);
+        for _ in 0..screens_count {
+            screens.push(Screen::decode_cursor(src)?);
+        }
+
+        Ok(Self { width, height, screens })
+    }
+}
+
+impl TypedPduEncode for SetDesktopSize {
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.body_length());
+
+        Padding::<1>::write(dst);
+
+        dst.write_u16(self.width);
+        dst.write_u16(self.height);
+
+        let screens_count: u8 = cast_length!(self.screens.len(), "SetDesktopSize", "screens count")?;
+        dst.write_u8(screens_count);
+
+        Padding::<1>::write(dst);
+
+        for screen in self.screens.iter() {
+            screen.encode_cursor(dst)?;
+        }
+
+        Ok(())
+    }
+
+    fn hint(&self) -> &'static dyn PduHint {
+        <Self as TypedPdu>::HINT
+    }
+
+    fn body_length(&self) -> usize {
+        Self::BODY_FIXED_PART_SIZE + self.screens.len() * Screen::FIXED_PART_SIZE
+    }
+}
+
+impl_pdu_pod!(SetDesktopSize);
+
 /// Screen defines the position and dimensions of the framebuffer.
 ///
 /// The id field must be preserved upon modification as it determines the difference between
@@ -199,7 +288,7 @@ impl Display for ExtendedDesktopStatus {
 /// it does not understand. For new screens, those bits must be set to zero.
 ///
 /// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding)
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct Screen {
     pub id: u32,
