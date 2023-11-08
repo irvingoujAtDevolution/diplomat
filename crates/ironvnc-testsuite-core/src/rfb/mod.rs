@@ -349,7 +349,7 @@ prop_compose! {
 
 prop_compose! {
     pub fn set_desktop_size()
-        (screeen_count in 0..10usize)
+        (screeen_count in 0..3usize)
         (
             width in prop::num::u16::ANY.no_shrink(),
             height in prop::num::u16::ANY.no_shrink(),

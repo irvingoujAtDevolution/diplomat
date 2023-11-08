@@ -32,6 +32,7 @@ impl PduHint for ScreenHint {
 }
 
 /// ExtendedDesktopSize notifies client the remote screen(s) layout has been change.
+///
 /// The server sends an ExtendedDesktopSize rectangle for every SetDesktopSize message received or
 /// FramebufferUpdateRequest with incremental set to zero.
 ///
@@ -192,6 +193,7 @@ impl Display for ExtendedDesktopStatus {
 }
 
 /// Requests a change of desktop size.
+///
 /// This message also enables clients to handle configuration of a multi head screen layout within the framebuffer extents
 /// The width and height indicates the framebuffer size requested.
 /// This structure is followed by number-of-screens number of SCREEN structures,
@@ -237,10 +239,9 @@ impl<'de> TypedPduDecode<'de> for SetDesktopSize {
         Padding::<1>::read(src);
 
         ensure_size!(in: src, size: screens_count * Screen::FIXED_PART_SIZE);
-        let mut screens = Vec::with_capacity(screens_count);
-        for _ in 0..screens_count {
-            screens.push(Screen::decode_cursor(src)?);
-        }
+        let screens = (0..screens_count)
+            .map(|_| Screen::decode_cursor(src))
+            .collect::<Result<Vec<Screen>, Error>>()?;
 
         Ok(Self { width, height, screens })
     }
