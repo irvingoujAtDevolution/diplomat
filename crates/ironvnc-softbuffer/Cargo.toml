@@ -17,10 +17,8 @@ test = false
 ironvnc-input.workspace = true
 tracing.workspace = true
 softbuffer = "0.3"
-winit = "0.28"
+winit = { version = "0.29", features = ["rwh_05"] }
 anyhow = "1"
 imgref = "1.10"
 rgb = { version = "0.8", features = ["argb"] }
 smallvec = "1.11"
-tap = "1"
-proc-exit = "2"

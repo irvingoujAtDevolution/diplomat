@@ -292,6 +292,15 @@ impl KeySym {
     /// Right hyper
     pub const XK_Hyper_R: KeySym = KeySym(0xffee);
 
+    // == 3270 terminal keys == //
+    pub const XK_3270_EraseEOF: KeySym = KeySym(0xfd06);
+    pub const XK_3270_Attn: KeySym = KeySym(0xfd0e);
+    pub const XK_3270_Play: KeySym = KeySym(0xfd16);
+    pub const XK_3270_ExSelect: KeySym = KeySym(0xfd1b);
+    pub const XK_3270_CursorSelect: KeySym = KeySym(0xfd1c);
+    pub const XK_3270_PrintScreen: KeySym = KeySym(0xfd1d);
+    pub const XK_3270_Enter: KeySym = KeySym(0xfd1e);
+
     // == Latin 1 (ISO/IEC 8859-1 = Unicode U+0020..U+00FF) == //
 
     /// U+0020 SPACE
@@ -3100,4 +3109,18 @@ impl KeySym {
     pub const XF86XK_LogWindowTree: KeySym = KeySym(0x1008FE24);
     /// print all active grabs to log
     pub const XF86XK_LogGrabInfo: KeySym = KeySym(0x1008FE25);
+}
+
+/// Sun keyboard special
+#[allow(non_upper_case_globals)]
+impl KeySym {
+    pub const SunXK_Copy: KeySym = KeySym(0x1005ff72);
+    pub const SunXK_Open: KeySym = KeySym(0x1005ff73);
+    pub const SunXK_Paste: KeySym = KeySym(0x1005ff74);
+    pub const SunXK_Cut: KeySym = KeySym(0x1005ff75);
+    pub const SunXK_AudioLowerVolume: KeySym = KeySym(0x1005ff77);
+    pub const SunXK_AudioMute: KeySym = KeySym(0x1005ff78);
+    pub const SunXK_AudioRaiseVolume: KeySym = KeySym(0x1005ff79);
+    pub const SunXK_VideoLowerBrightness: KeySym = KeySym(0x1005ff7b);
+    pub const SunXK_VideoRaiseBrightness: KeySym = KeySym(0x1005ff7c);
 }
