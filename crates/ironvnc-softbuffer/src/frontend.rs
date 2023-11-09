@@ -66,6 +66,9 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
 
     window.set_cursor_visible(cursor_visible);
 
+    let mut exit_result = Ok(());
+    let exit_result_ref = &mut exit_result;
+
     event_loop.run(move |event, elwt| {
         elwt.set_control_flow(ControlFlow::Wait);
 
@@ -116,13 +119,13 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                             // NOTE: it means that a character is in the process of being typed using several keystrokes (`^` + `e` ⇒ `ê`),
                             // but, we only have handle "fully typed" characters, converting them into a X11 `SymKey`
                         }
-                        Key::Unidentified(undefined) => match undefined {
+                        Key::Unidentified(native_key) => match native_key {
                             NativeKey::Xkb(key) => {
                                 let key = KeySym::from_u32(key);
                                 debug!(is_down, %key, "Received a native XKB event");
                                 input_callback.on_event(InputEvent::Key { is_down, key });
                             }
-                            _ => warn!(key = ?undefined, "Undefined native key"),
+                            _ => warn!(key = ?native_key, "Unidentified native key"),
                         },
                     }
                 }
@@ -182,6 +185,12 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     });
                 }
                 WindowEvent::RedrawRequested => {
+                    // NOTE: As per winit documentation
+                    // > Applications should always aim to redraw whenever they receive a RedrawRequested event.
+                    // https://docs.rs/winit/0.29.3/winit/window/struct.Window.html#method.request_redraw
+                    // However, as of today, the framebuffer is held by the "backend" (session runner) and we can’t
+                    // redraw immediately. Instead, we forward the redraw request and wait for a FramebufferUpdate
+                    // event.
                     trace!("RedrawRequested");
                     input_callback.on_event(UiEvent::RedrawRequested);
                 }
@@ -234,24 +243,19 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     })
                     .collect();
 
+                // Notify winit that we’re about to submit buffer to the windowing system
+                window.pre_present_notify();
+
+                // Present the buffer, actually drawing into the window
                 dst.present_with_damage(damage_regions.as_slice())
                     .expect("buffer present");
             }
             Event::UserEvent(RemoteEvent::ConnectionFailure(error)) => {
-                error!(error = format!("{error:#}"));
-                // TODO(@CBenoit): check for IO_ERR and others
+                *exit_result_ref = Err(error);
                 elwt.exit();
             }
             Event::UserEvent(RemoteEvent::Terminated(result)) => {
-                match result {
-                    Ok(()) => {
-                        info!("Terminated gracefully");
-                    }
-                    Err(error) => {
-                        error!(error = format!("{error:#}"));
-                    }
-                };
-
+                *exit_result_ref = result;
                 elwt.exit();
             }
             Event::UserEvent(RemoteEvent::PointerHidden) => {
@@ -283,7 +287,25 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
         }
     })?;
 
-    Ok(())
+    // NOTE: the 11 lines below could be written as 3 lines:
+    // ```
+    // result
+    //     .inspect(|()| info!("Terminated gracefully"))
+    //     .inspect_err(|error| error!(error = format!("{error:#}")))
+    // ```
+    // Just waiting for https://github.com/rust-lang/rust/issues/91345
+
+    // Log the result
+    match &exit_result {
+        Ok(()) => {
+            info!("Terminated gracefully");
+        }
+        Err(error) => {
+            error!(error = format!("{error:#}"));
+        }
+    };
+
+    exit_result
 }
 
 /// Converts named keys to X11 keysym.
