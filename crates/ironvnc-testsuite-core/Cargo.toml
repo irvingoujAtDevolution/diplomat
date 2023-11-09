@@ -23,9 +23,9 @@ ironrealvnc-pdu.workspace = true
 ironvnc-graphics.workspace = true
 ironvnc-connector.workspace = true
 proptest = "1.3"
-rand_core = "0.6.4"
+rand_core = "0.6"
 
 [dev-dependencies]
 ironard-mvs = { workspace = true, features = ["internal"] } # NOTE: avoid feature unification for "internal" gate
 rstest = "0.18"
-bitreader = "0.3.8"
+bitreader = "0.3"
