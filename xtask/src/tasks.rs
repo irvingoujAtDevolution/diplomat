@@ -20,6 +20,8 @@ const FUZZ_TARGETS: &[&str] = &[
 ];
 const COV_IGNORE_REGEX: &str =
     "(xtask|crates/ironvnc-client|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra)";
+const TESTSUITE_PACKAGES_ARGS: &[&str] = &["-p", "ironvnc-testsuite-core", "-p", "ironvnc-testsuite-extra"];
+const NIGHTLY_TOOLCHAIN: &str = "nightly-2023-11-08";
 
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
@@ -39,7 +41,7 @@ pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn run_tests(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("TESTS");
-    cmd!(sh, "{CARGO} test -p ironvnc-testsuite-core -p ironvnc-testsuite-extra").run()?;
+    cmd!(sh, "{CARGO} test").args(TESTSUITE_PACKAGES_ARGS).run()?;
     println!("All good!");
     Ok(())
 }
@@ -116,7 +118,7 @@ pub fn fuzz_install(sh: &Shell) -> anyhow::Result<()> {
         cmd!(sh, "{CARGO} install --debug --locked cargo-fuzz").run()?;
     }
 
-    cmd!(sh, "rustup toolchain install nightly-2023-09-09 --profile=minimal").run()?;
+    cmd!(sh, "rustup toolchain install {NIGHTLY_TOOLCHAIN} --profile=minimal").run()?;
 
     Ok(())
 }
@@ -129,7 +131,7 @@ pub fn fuzz_run(sh: &Shell) -> anyhow::Result<()> {
     for target in FUZZ_TARGETS {
         cmd!(
             sh,
-            "rustup run nightly-2023-09-09 cargo fuzz run {target} -- -max_total_time=5s"
+            "rustup run {NIGHTLY_TOOLCHAIN} cargo fuzz run {target} -- -max_total_time=5s"
         )
         .run()?;
     }
@@ -145,7 +147,7 @@ pub fn fuzz_corpus_minify(sh: &Shell) -> anyhow::Result<()> {
     let _guard = sh.push_dir("./fuzz");
 
     for target in FUZZ_TARGETS {
-        cmd!(sh, "rustup run nightly-2023-09-09 cargo fuzz cmin {target}").run()?;
+        cmd!(sh, "rustup run {NIGHTLY_TOOLCHAIN} cargo fuzz cmin {target}").run()?;
     }
 
     Ok(())
@@ -253,10 +255,10 @@ pub fn cov_install(sh: &Shell) -> anyhow::Result<()> {
         cmd!(sh, "{CARGO} install --debug --locked cargo-fuzz").run()?;
     }
 
-    cmd!(sh, "rustup toolchain install nightly-2023-09-09 --profile=minimal").run()?;
+    cmd!(sh, "rustup toolchain install {NIGHTLY_TOOLCHAIN} --profile=minimal").run()?;
     cmd!(
         sh,
-        "rustup component add --toolchain nightly-2023-09-09 llvm-tools-preview"
+        "rustup component add --toolchain {NIGHTLY_TOOLCHAIN} llvm-tools-preview"
     )
     .run()?;
     cmd!(sh, "rustup component add llvm-tools-preview").run()?;
@@ -290,10 +292,11 @@ impl CoverageReport {
     fn generate(sh: &Shell) -> anyhow::Result<Self> {
         let output = cmd!(
             sh,
-            "rustup run nightly-2023-09-09 cargo llvm-cov
+            "rustup run {NIGHTLY_TOOLCHAIN} cargo llvm-cov
                 --ignore-filename-regex {COV_IGNORE_REGEX}
                 --json"
         )
+        .args(TESTSUITE_PACKAGES_ARGS)
         .read()?;
 
         let report: tinyjson::JsonValue = output.parse().context("invalid JSON from cargo-llvm-cov")?;
@@ -369,10 +372,11 @@ pub fn cov_report(sh: &Shell, html_report: bool) -> anyhow::Result<()> {
     if html_report {
         cmd!(
             sh,
-            "rustup run nightly-2023-09-09 cargo llvm-cov
+            "rustup run {NIGHTLY_TOOLCHAIN} cargo llvm-cov
                 --ignore-filename-regex {COV_IGNORE_REGEX}
                 --html"
         )
+        .args(TESTSUITE_PACKAGES_ARGS)
         .run()?;
     } else {
         let report = CoverageReport::generate(sh)?;
@@ -482,7 +486,7 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
         cmd!(sh, "{CARGO} clean").run()?;
 
         for target in FUZZ_TARGETS {
-            cmd!(sh, "rustup run nightly-2023-09-09 cargo fuzz coverage {target}").run()?;
+            cmd!(sh, "rustup run {NIGHTLY_TOOLCHAIN} cargo fuzz coverage {target}").run()?;
         }
 
         cmd!(sh, "cp -r ./target ../coverage/binaries/").run()?;
@@ -493,7 +497,8 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
 
         cmd!(sh, "{CARGO} clean").run()?;
 
-        cmd!(sh, "rustup run nightly-2023-09-09 cargo test --workspace")
+        cmd!(sh, "rustup run {NIGHTLY_TOOLCHAIN} cargo test")
+            .args(TESTSUITE_PACKAGES_ARGS)
             .env("CARGO_INCREMENTAL", "0")
             .env("RUSTFLAGS", "-C instrument-coverage")
             .env("LLVM_PROFILE_FILE", "./coverage/default-%m-%p.profraw")
