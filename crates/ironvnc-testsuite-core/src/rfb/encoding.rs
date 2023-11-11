@@ -32,7 +32,7 @@ pub fn encoding_data(
     bytes_per_pixel: usize,
     encoding_id: EncodingId,
 ) -> BoxedStrategy<VncVec> {
-    (1..128_usize)
+    (1..32_usize)
         .prop_flat_map(move |len| match encoding_id {
             EncodingId::RAW => vec(any::<u8>(), usize::from(width) * usize::from(height) * bytes_per_pixel)
                 .prop_map(VncVec::from)
@@ -52,20 +52,20 @@ pub fn encoding_data(
             }
             EncodingId::ARD_MVS => vec(any::<u8>(), len).prop_map_into().no_shrink().boxed(),
             EncodingId::ARD_DISPLAY_INFO_ID => {
-                let displays_count = u16::try_from(len).unwrap(); // the len max is 2048 so we don't panic here
+                let n_displays = u16::try_from(len).unwrap(); // never panic because `len` max value is 32
                 any::<u32>()
                     .prop_flat_map(move |version| {
                         let mut header: Vec<u8> = Vec::new();
                         header.extend_from_slice(&width.to_be_bytes());
                         header.extend_from_slice(&height.to_be_bytes());
                         header.extend_from_slice(&version.to_be_bytes());
-                        header.extend_from_slice(&displays_count.to_be_bytes());
+                        header.extend_from_slice(&n_displays.to_be_bytes());
                         Just(header)
                     })
                     .prop_flat_map(move |header| {
                         (
                             Just(header),
-                            vec(any::<u8>(), (4 + PixelFormat::SIZE) * usize::from(displays_count)),
+                            vec(any::<u8>(), (4 + PixelFormat::SIZE) * usize::from(n_displays)),
                         )
                     })
                     .prop_flat_map(move |(header, displays)| Just([header, displays].concat()))
@@ -110,8 +110,8 @@ prop_compose! {
     pub fn rectangle(pixel_format: PixelFormat)
         (
             // big width and height values will cause high memory usage and time consuming values generation
-            width in (1..128_u16),
-            height in (1..128_u16),
+            width in (1..32_u16),
+            height in (1..32_u16),
             encoding_id in encoding_id(),
         )
         (

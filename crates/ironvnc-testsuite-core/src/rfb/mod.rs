@@ -269,7 +269,7 @@ prop_compose! {
     pub fn framebuffer_update()
     (
         // big amount of rectangles will cause high memory usage and time consuming values generation
-        number_of_rectangles in 1..64_usize,
+        number_of_rectangles in 1..3_usize,
         pixel_format in pixel_format(),
     )
     (

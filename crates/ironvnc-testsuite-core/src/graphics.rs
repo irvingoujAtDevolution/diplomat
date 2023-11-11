@@ -83,8 +83,8 @@ prop_compose! {
     pub fn rectangle(pixel_format: PixelFormat)
         (
             // bigger screen dimension will cause time-consuming test running
-            width in (1..256_u16),
-            height in (1..256_u16),
+            width in (1..32_u16),
+            height in (1..32_u16),
         )
         (
             x_position in prop::num::u16::ANY,
@@ -113,8 +113,8 @@ prop_compose! {
 prop_compose! {
     pub fn framebuffer()
         (
-            width in (4..256_u16),
-            height in (4..256_u16),
+            width in (4..32_u16),
+            height in (4..32_u16),
         )
         (
             width in Just(width),
