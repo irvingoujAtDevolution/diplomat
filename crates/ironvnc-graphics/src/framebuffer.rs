@@ -287,4 +287,14 @@ impl Framebuffer {
 
         Ok(())
     }
+
+    /// Clears the buffer, resizes it to new size with a new background color
+    pub fn reset_with_color(&mut self, width: u16, height: u16, background_color: Color) {
+        self.buffer.clear();
+        self.buffer
+            .resize(usize::from(width) * usize::from(height), background_color);
+
+        self.width = width;
+        self.height = height;
+    }
 }

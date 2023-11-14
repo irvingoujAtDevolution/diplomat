@@ -43,6 +43,11 @@ pub(crate) enum RemoteEvent {
         x: f64,
         y: f64,
     },
+    ResolutionChange {
+        width: u32,
+        height: u32,
+    },
+    WindowResizable(bool),
     Terminated(anyhow::Result<()>),
 }
 
@@ -88,6 +93,16 @@ impl FrontendHandle {
 
     pub fn emit_pointer_position(&self, x: f64, y: f64) -> FrontendHandleResult {
         self.proxy.send_event(RemoteEvent::PointerPosition { x, y })?;
+        Ok(())
+    }
+
+    pub fn emit_window_resizable(&self, resizable: bool) -> FrontendHandleResult {
+        self.proxy.send_event(RemoteEvent::WindowResizable(resizable))?;
+        Ok(())
+    }
+
+    pub fn emit_resolution_change(&self, width: u32, height: u32) -> FrontendHandleResult {
+        self.proxy.send_event(RemoteEvent::ResolutionChange { width, height })?;
         Ok(())
     }
 

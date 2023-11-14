@@ -4,6 +4,7 @@ use alloc::vec::Vec;
 use core::any::Any;
 use core::fmt::{Display, Formatter};
 
+use crate::client::ClientPdu;
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::encoding::{Encoding, EncodingId};
 use crate::padding::Padding;
@@ -278,6 +279,8 @@ impl TypedPduEncode for SetDesktopSize {
 }
 
 impl_pdu_pod!(SetDesktopSize);
+
+impl ClientPdu for SetDesktopSize {}
 
 /// Screen defines the position and dimensions of the framebuffer.
 ///

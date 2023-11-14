@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::io;
 use std::sync::Arc;
 
-use anyhow::Context as _;
+use anyhow::{anyhow, Context as _};
 use imgref::ImgVec;
 use ironard_pdu::{ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc::connector::client::GenericAuthIdentity;
@@ -18,7 +18,7 @@ use ironvnc::pdu::encoding::{self, CursorImage, EncodingId, EncodingType as _};
 use ironvnc::pdu::handshake::ProtocolVersion;
 use ironvnc::pdu::initialisation::ServerInit;
 use ironvnc::pdu::pixel_format::PixelFormat;
-use ironvnc::pdu::screen::{ExtendedDesktopSize, ExtendedDesktopStatus};
+use ironvnc::pdu::screen::{ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 use ironvnc::pdu::{PduDecode, PduDecodeWithContext, PduEncode, PduWithContext};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
@@ -128,6 +128,11 @@ impl VncSession {
             return;
         }
 
+        if let Err(error) = frontend_handle.emit_window_resizable(false) {
+            error!(%error, "Couldn't emit `Resizable` event");
+            return;
+        }
+
         info!("Start active session");
 
         let mut framed = Framed::new(transport);
@@ -151,7 +156,7 @@ impl VncSession {
         }
 
         if let Err(err) = advertise_supported_encodings(&mut framed, encodings).await {
-            error!("Failed to advertise supported encodings: {err}");
+            error!(error = format!("{err:#}"), "Failed to advertise supported encodings");
             return;
         }
 
@@ -226,6 +231,18 @@ async fn connect(
     Ok((result, transport))
 }
 
+struct ScreenData {
+    id: u32,
+    flags: u32,
+}
+
+struct SessionContext {
+    current_screen: Option<ScreenData>,
+    auto_frame_update: bool,
+    pixel_format: PixelFormat,
+    framebuffer: Framebuffer,
+}
+
 #[instrument("session", skip_all)]
 async fn active_session(
     mut framed: Framed<ErasedReadWrite>,
@@ -240,7 +257,7 @@ async fn active_session(
 
     let rfb_impl = make_rfb_impl(version);
 
-    let mut framebuffer = Framebuffer::init(
+    let framebuffer = Framebuffer::init(
         server_init.framebuffer_width,
         server_init.framebuffer_height,
         Color::DARK,
@@ -251,6 +268,13 @@ async fn active_session(
     };
 
     // Send the initial framebuffer update request
+    //
+    // The server must send an ExtendedDesktopSize rectangle in response to a FramebufferUpdateRequest
+    // with incremental set to zero, assuming the client has requested the ExtendedDesktopSize
+    // pseudo-encoding using the SetEncodings message. This requirement is needed so that the client
+    // has a reliable way of fetching the initial screen configuration,
+    // and to determine if the server supports the SetDesktopSize message.
+    // [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding)
     send_framebuffer_update_request(&mut framed, &framebuffer, false).await?;
 
     let mut pointer_button_mask = MouseButtonMask::empty();
@@ -259,8 +283,13 @@ async fn active_session(
     let mut wheel_delta_line_x_acc = 0.0;
     let mut wheel_delta_line_y_acc = 0.0;
 
-    // TODO: Add proper auto frame update. Input events shouldn't be delayed by frame updates
-    let mut auto_frame_update = false;
+    let mut session_context = SessionContext {
+        current_screen: None,
+        auto_frame_update: false, // TODO: Add proper auto frame update. Input events shouldn't be delayed by frame updates
+        pixel_format: server_init.pixel_format,
+        framebuffer,
+    };
+
     'main_loop: loop {
         tokio::select! {
             frame = framed.read_frame(|src| <MandatoryServerMessage<'_, IronEncoding> as PduWithContext>::find_frame_length(src, &message_context)) => {
@@ -272,13 +301,11 @@ async fn active_session(
                 trace!(?message, "Received");
 
                 let control_flow = handle_server_message(
+                    &mut session_context,
                     &mut framed,
-                    &mut framebuffer,
                     &mut decoders,
-                    &message_context.pixel_format,
                     message,
                     frontend_handle,
-                    &mut auto_frame_update,
                 )
                 .await?;
 
@@ -292,14 +319,45 @@ async fn active_session(
 
                 match input_event {
                     UiEvent::WindowResize { width, height } => {
-                        // TODO(@CBenoit): support for dynamic resizing
-                        trace!(width, height, "Resize event");
+                        // UI send spurious WindowResize events after `window.request_inner_size()`.
+                        // We detect and ignore those by checking if at least one of width or height changed.
+                        if session_context.framebuffer.width() == width && session_context.framebuffer.height() == height {
+                            continue
+                        }
+
+                        if let Some(current_screen) = session_context.current_screen.as_ref() {
+                            let set_desktop_size = SetDesktopSize {
+                                width,
+                                height,
+                                screens: vec![
+                                    Screen {
+                                        id: current_screen.id,
+                                        x_pos: 0,
+                                        y_pos: 0,
+                                        width,
+                                        height,
+                                        flags: current_screen.flags,
+                                    }
+                                ]
+                            };
+
+                            send_message(&mut framed, &set_desktop_size).await?;
+
+                            debug!(width, height, "Requested new desktop size");
+                        } else {
+                            warn!("Cannot request remote machine new desktop size as server haven't sent information about its desktop");
+
+                            // fallback to the old resolution
+                            if let Err(error) = frontend_handle.emit_resolution_change(u32::from(session_context.framebuffer.width()), u32::from(session_context.framebuffer.height())) {
+                                debug!(%error, "Failed to send the `Resizable` event");
+                            }
+                        }
                     }
                     UiEvent::WindowClosed => {
                         break 'main_loop;
                     }
                     UiEvent::RedrawRequested => {
-                        emit_whole_image_region(&framebuffer, frontend_handle);
+                        emit_whole_image_region(&session_context.framebuffer, frontend_handle);
                     }
                     UiEvent::Input(InputEvent::Key { is_down, key }) => {
                         trace!(is_down, %key, "Key event");
@@ -407,7 +465,7 @@ fn create_decoders(
     for encoding_type in encodings {
         let decoder = decoder(
             encoding_type,
-            server_init.pixel_format.clone(),
+            server_init.pixel_format,
             usize::from(server_init.framebuffer_width),
             usize::from(server_init.framebuffer_height),
         )
@@ -424,7 +482,7 @@ fn create_decoders(
     //# some other encoding type.
     decoders
         .entry(ImageEncoding::Raw)
-        .or_insert(Box::new(RawDecoder::new(server_init.pixel_format.clone())));
+        .or_insert(Box::new(RawDecoder::new(server_init.pixel_format)));
 
     Ok(decoders)
 }
@@ -457,13 +515,11 @@ enum ControlFlow {
 }
 
 async fn handle_server_message(
+    session_context: &mut SessionContext,
     framed: &mut Framed<ErasedReadWrite>,
-    framebuffer: &mut Framebuffer,
     decoders: &mut HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
-    pixel_format: &PixelFormat,
     message: MandatoryServerMessage<'_, IronEncoding>,
     frontend_handle: &FrontendHandle,
-    auto_frame_update: &mut bool,
 ) -> anyhow::Result<ControlFlow> {
     use rgb::alt::ARGB8;
 
@@ -508,16 +564,17 @@ async fn handle_server_message(
                             ))
                         })?;
 
-                        decoder.decode(&encoding_data, framebuffer, &mut rectangle)?;
-                        framebuffer.apply(&rectangle)?;
+                        decoder.decode(&encoding_data, &session_context.framebuffer, &mut rectangle)?;
+                        session_context.framebuffer.apply(&rectangle)?;
 
                         // NOTE: ARD and its MVS encoding may produce "empty" rectangles (Quantization, etc)
                         // TODO/INVESTIGATE: make sure this is normal behavior (we may be losing updates)
                         if rectangle.width() != 0 && rectangle.height() != 0 {
                             // TODO(@CBenoit): change ironvnc-graphics API to use `imgref` and `rgb` crates directly
-                            let img: Vec<ARGB8> = framebuffer
+                            let img: Vec<ARGB8> = session_context
+                                .framebuffer
                                 .buffer()
-                                .chunks_exact(usize::from(framebuffer.width()))
+                                .chunks_exact(usize::from(session_context.framebuffer.width()))
                                 .skip(usize::from(rectangle.y_position()))
                                 .take(usize::from(rectangle.height()))
                                 .flat_map(|row| {
@@ -547,7 +604,7 @@ async fn handle_server_message(
                         // The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
                         // as part of an update.
                         let mut data = ReadCursor::new(&encoding_data);
-                        match CursorImage::decode(&mut data, pixel_format, width, height) {
+                        match CursorImage::decode(&mut data, &session_context.pixel_format, width, height) {
                             Ok(cursor_image) => {
                                 // TODO(@CBenoit): actually render the cursor
                                 // See: https://github.com/Devolutions/IronVNC/issues/118
@@ -585,35 +642,63 @@ async fn handle_server_message(
                             interval: 0,
                             x_pos: 0,
                             y_pos: 0,
-                            width: framebuffer.width(),
-                            height: framebuffer.height(),
+                            width: session_context.framebuffer.width(),
+                            height: session_context.framebuffer.height(),
                         };
 
-                        *auto_frame_update = true;
+                        session_context.auto_frame_update = true;
 
                         send_message(framed, &ard_auto_frame_update)
                             .await
                             .context("failed to send ArdAutoFrameUpdate")?;
                     }
                     IronEncoding::ExtendedDesktopSize => {
+                        // A consequence of this is that a client must not respond to an ExtendedDesktopSize
+                        // rectangle by sending a FramebufferUpdateRequest with incremental set to zero.
+                        // Doing so would make the system go into an infinite loop.
+                        // [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding)
                         let extended_desktop_size = ExtendedDesktopSize::decode(encoding_data.as_bytes())?;
-                        debug!(?extended_desktop_size, "Received ExtendedDesktopSize");
+                        let status = ExtendedDesktopStatus::try_from(y_position)?;
+                        let reason = match x_position {
+                            0 => String::from("The screen layout was changed via non-RFB means on the server"),
+                            1 => String::from("The client requested a change of the screen layout"),
+                            2 => String::from("Another client requested a change of the screen layout"),
+                            _ => format!("Unknown ExtendedDesktopSize reason: {x_position}"),
+                        };
 
-                        match x_position {
-                            0 => debug!("The screen layout was changed via non-RFB means on the server"),
-                            1 => debug!("The client requested a change of the screen layout"),
-                            2 => debug!("Another client requested a change of the screen layout"),
-                            _ => debug!("Unknown ExtendedDesktopSize reason: {x_position}"),
+                        debug!(?extended_desktop_size, %status, reason, "Received ExtendedDesktopSize");
+
+                        if session_context.current_screen.is_none() {
+                            if let Err(error) = frontend_handle.emit_window_resizable(true) {
+                                error!(%error, "Couldn't emit `Resizable` event");
+                                continue;
+                            }
                         }
 
-                        let status = ExtendedDesktopStatus::try_from(y_position)?;
-                        debug!("ExtendedDesktopSize status: {status}");
+                        // assume that the first screen is the primary
+                        let screen = extended_desktop_size
+                            .screens
+                            .first()
+                            .ok_or(anyhow!("Got ExtendedDesktopSize without active screens"))?;
 
-                        if status != ExtendedDesktopStatus::NoError {
+                        session_context.current_screen = Some(ScreenData {
+                            id: screen.id,
+                            flags: screen.flags,
+                        });
+
+                        if let Err(error) = frontend_handle.emit_resolution_change(u32::from(width), u32::from(height))
+                        {
+                            error!(%error, "Couldn't emit `ResolutionChange` event");
                             continue;
                         }
 
-                        // TODO(RRRadicalEdward): resizing logic here
+                        // Reset framebuffer width and height when server sent a new width or height
+                        // because server may reject SetDesktopSize message and fallback to the old width and high.
+                        if session_context.framebuffer.width() != width
+                            || session_context.framebuffer.height() != height
+                        {
+                            session_context.framebuffer.reset_with_color(width, height, Color::DARK);
+                        }
                     }
                 }
             }
@@ -624,9 +709,9 @@ async fn handle_server_message(
                 debug!(%error, "Couldn’t emit image region update");
                 return Ok(ControlFlow::Stop);
             }
-            if !*auto_frame_update {
+            if !session_context.auto_frame_update {
                 // Ask for the next framebuffer update
-                send_framebuffer_update_request(framed, framebuffer, true).await?;
+                send_framebuffer_update_request(framed, &session_context.framebuffer, true).await?;
             }
         }
         MandatoryServerMessage::Bell(_) => debug!("Chime! Got a Bell message from the server"),

@@ -12,6 +12,9 @@ use crate::handle::{FrontendHandle, RemoteEvent};
 use crate::input_event::{UiEvent, UiEventCallback};
 use crate::InputEvent;
 
+const MIN_LOGICAL_WIDTH: u32 = 128;
+const MIN_LOGICAL_HEIGHT: u32 = 128;
+
 pub struct Frontend {
     pub window: Window,
     pub context: softbuffer::Context,
@@ -68,7 +71,6 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
 
     let mut exit_result = Ok(());
     let exit_result_ref = &mut exit_result;
-
     event_loop.run(move |event, elwt| {
         elwt.set_control_flow(ControlFlow::Wait);
 
@@ -78,10 +80,18 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     let logical_size = LogicalSize::<u32>::from_physical(physical_size, window.scale_factor());
                     debug!(?physical_size, ?logical_size, "Resized");
 
-                    input_callback.on_event(UiEvent::WindowResize {
-                        width: logical_size.width,
-                        height: logical_size.height,
-                    });
+                    let width: u16 = logical_size.width.try_into().unwrap();
+                    let height: u16 = logical_size.height.try_into().unwrap();
+
+                    // Set the max and min window sizes so a user can resize within the range.
+                    // Otherwise even if `window.set_resizable(true)` has been called, a user wouldn't be able to resize
+                    // as `winit` have max_inner_size equal to min_inner_size by default(at least on Wayland), so the resize range is 0.
+                    if let Some(monitor) = window.current_monitor() {
+                        window.set_max_inner_size(Some(monitor.size()));
+                        window.set_min_inner_size(Some(LogicalSize::new(MIN_LOGICAL_WIDTH, MIN_LOGICAL_HEIGHT)));
+                    }
+
+                    input_callback.on_event(UiEvent::WindowResize { width, height });
                 }
                 WindowEvent::CloseRequested => elwt.exit(),
                 WindowEvent::DroppedFile(_) => {
@@ -269,11 +279,27 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     warn!(%error, "Failed to set cursor position");
                 }
             }
+            Event::UserEvent(RemoteEvent::WindowResizable(resizable)) => {
+                window.set_resizable(resizable);
+            }
+            Event::UserEvent(RemoteEvent::ResolutionChange { width, height }) => {
+                let current_logical_size =
+                    LogicalSize::<u32>::from_physical(window.inner_size(), window.scale_factor());
+                let new_logical_size = LogicalSize::new(width, height);
+
+                // don't resize if we already have the needed size
+                if new_logical_size != current_logical_size {
+                    let _ = window.request_inner_size(new_logical_size);
+
+                    surface
+                        .resize(NonZeroU32::new(width).unwrap(), NonZeroU32::new(height).unwrap())
+                        .unwrap();
+                }
+            }
             Event::UserEvent(RemoteEvent::Connected {
                 framebuffer_width,
                 framebuffer_height,
             }) => {
-                window.set_resizable(false);
                 let _ = window.request_inner_size(LogicalSize::new(framebuffer_width, framebuffer_height));
             }
             Event::LoopExiting => {

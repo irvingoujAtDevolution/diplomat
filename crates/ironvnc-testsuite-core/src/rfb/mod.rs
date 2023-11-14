@@ -273,7 +273,7 @@ prop_compose! {
         pixel_format in pixel_format(),
     )
     (
-        rectangles in vec(rectangle(pixel_format.clone()), number_of_rectangles),
+        rectangles in vec(rectangle(pixel_format), number_of_rectangles),
         pixel_format in Just(pixel_format),
     ) -> (PixelFormat, FramebufferUpdate<'static, AnyEncoding>) {
         // to decode the FramebufferUpdate message we need PixelFormat.

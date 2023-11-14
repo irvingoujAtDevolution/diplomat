@@ -39,7 +39,7 @@ impl BitsPerPixel {
 }
 
 /// [Pixel Format Data Structure](https://www.rfc-editor.org/rfc/rfc6143#section-7.4)
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct PixelFormat {
     pub bits_per_pixel: BitsPerPixel,

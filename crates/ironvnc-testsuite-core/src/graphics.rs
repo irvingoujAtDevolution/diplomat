@@ -103,7 +103,7 @@ prop_compose! {
             pixel_format in valid_pixel_format(),
         )
         (
-            pixel_format in Just(pixel_format.clone()),
+            pixel_format in Just(pixel_format),
             rectangle in rectangle(pixel_format),
         ) -> (PixelFormat, Rectangle) {
             (pixel_format, rectangle)

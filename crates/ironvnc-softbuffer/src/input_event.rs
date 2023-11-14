@@ -11,7 +11,7 @@ pub enum InputEvent {
 
 #[derive(Debug)]
 pub enum UiEvent {
-    WindowResize { width: u32, height: u32 },
+    WindowResize { width: u16, height: u16 },
     WindowClosed,
     RedrawRequested,
     Input(InputEvent),
