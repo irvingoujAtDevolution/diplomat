@@ -145,13 +145,13 @@ impl VncSession {
             }
         };
 
-        // Set supported encodings in order to avoid unwanted ones in the framebuffer updates
+        // Set supported encodings in order to avoid unwanted ones in the framebuffer updates.
         let mut encodings = decoders.keys().copied().map(EncodingId::from).collect::<Vec<_>>();
 
         if !disable_cursor {
             // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
-            // A client which requests the Cursor pseudo-encoding is declaring that it is capable of drawing a mouse cursor locally.
-            // This can significantly improve perceived performance over slow links.
+            // > A client which requests the Cursor pseudo-encoding is declaring that it is capable of drawing a mouse cursor locally.
+            // > This can significantly improve perceived performance over slow links.
             encodings.push(EncodingId::CURSOR);
         }
 
@@ -200,7 +200,8 @@ async fn connect(
                             .with_custom_certificate_verifier(Arc::new(danger::NoCertificateVerification))
                             .with_no_client_auth();
 
-                        // This adds support for the SSLKEYLOGFILE env variable((https://wiki.wireshark.org/TLS#using-the-pre-master-secret)
+                        // https://wiki.wireshark.org/TLS#using-the-pre-master-secret
+                        // This adds support for the SSLKEYLOGFILE env variable.
                         config.key_log = Arc::new(tokio_rustls::rustls::KeyLogFile::new());
 
                         let server_name = ServerName::try_from(host.as_str()).context("invalid subject name")?;
@@ -231,6 +232,9 @@ async fn connect(
     Ok((result, transport))
 }
 
+/// The screen configuration extracted from the SCREEN structure of the [ExtendedDesktopSize Pseudo-encoding][source]
+///
+/// [source]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding
 struct ScreenData {
     id: u32,
     flags: u32,
@@ -267,15 +271,16 @@ async fn active_session(
         pixel_format: server_init.pixel_format,
     };
 
-    // Send the initial framebuffer update request
-    //
-    // The server must send an ExtendedDesktopSize rectangle in response to a FramebufferUpdateRequest
-    // with incremental set to zero, assuming the client has requested the ExtendedDesktopSize
-    // pseudo-encoding using the SetEncodings message. This requirement is needed so that the client
-    // has a reliable way of fetching the initial screen configuration,
-    // and to determine if the server supports the SetDesktopSize message.
-    // [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding)
+    // Send the initial framebuffer update request with incremental set to false.
     send_framebuffer_update_request(&mut framed, &framebuffer, false).await?;
+
+    // After this, if using ExtendedDesktopSize pseudo-encoding, we expect an ExtendedDesktopSize rectangle:
+    // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding
+    // > The server must send an ExtendedDesktopSize rectangle in response to a FramebufferUpdateRequest
+    // > with incremental set to zero, assuming the client has requested the ExtendedDesktopSize
+    // > pseudo-encoding using the SetEncodings message. This requirement is needed so that the client
+    // > has a reliable way of fetching the initial screen configuration,
+    // > and to determine if the server supports the SetDesktopSize message.
 
     let mut pointer_button_mask = MouseButtonMask::empty();
     let mut pointer_x = 0;
@@ -345,9 +350,11 @@ async fn active_session(
 
                             debug!(width, height, "Requested new desktop size");
                         } else {
-                            warn!("Cannot request remote machine new desktop size as server haven't sent information about its desktop");
+                            // No ExtendedDesktopSize rectangle was received, meaning we can’t send
+                            // SetDesktopSize messages to the server either. Revert to the old resolution
+                            // instead.
 
-                            // fallback to the old resolution
+                            warn!("Cannot request remote machine new desktop size as server haven't sent information about its desktop");
                             if let Err(error) = frontend_handle.emit_resolution_change(u32::from(session_context.framebuffer.width()), u32::from(session_context.framebuffer.height())) {
                                 debug!(%error, "Failed to send the `Resizable` event");
                             }
@@ -410,10 +417,10 @@ async fn active_session(
                                 wheel_delta_line_y_acc += 1.0;
                             }
 
-                            // Scroll one line by pressing the "wheel scroll buttons"
+                            // Scroll one line by pressing the "wheel scroll buttons".
                             send_message(&mut framed, &PointerEvent { button_mask: mask_with_wheel, x_position: pointer_x, y_position: pointer_y }).await?;
 
-                            // Unpress the "wheel scroll buttons"
+                            // Unpress the "wheel scroll buttons".
                             send_message(&mut framed, &PointerEvent { button_mask: pointer_button_mask, x_position: pointer_x, y_position: pointer_y }).await?;
                         }
                     }
@@ -434,16 +441,15 @@ where
 {
     if encodings.contains(&EncodingId::ARD_MVS) {
         // If we have MVS encoding type, we have to send that we support DISPLAY_INFO_ID and DISPLAY_INFO_ID2 as well
-        // to get MVS Partial updates
+        // to get MVS Partial updates.
         encodings.extend_from_slice(&[EncodingId::ARD_DISPLAY_INFO_ID, EncodingId::ARD_DISPLAY_INFO_ID_2]);
 
         encodings.extend_from_slice(&[EncodingId::ARD_CURSOR_IMAGE_ALPHA, EncodingId::ARD_CURSOR_POSITION])
     }
 
-    // A client which requests the ExtendedDesktopSize pseudo-encoding is declaring that
-    // it is capable of coping with a change in the framebuffer width, height, and/or screen configuration.
-    //
-    // [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding)
+    // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding
+    // > A client which requests the ExtendedDesktopSize pseudo-encoding is declaring that
+    // > it is capable of coping with a change in the framebuffer width, height, and/or screen configuration.
     //
     // With EXTENDED_DESKTOP_SIZE we can get notifications from the server about remote screen layout
     // changes and adjusts client's windows size respectively.
@@ -601,8 +607,8 @@ async fn handle_server_message(
                     }
                     IronEncoding::Cursor => {
                         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
-                        // The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
-                        // as part of an update.
+                        // > The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
+                        // > as part of an update.
                         let mut data = ReadCursor::new(&encoding_data);
                         match CursorImage::decode(&mut data, &session_context.pixel_format, width, height) {
                             Ok(cursor_image) => {
@@ -636,7 +642,7 @@ async fn handle_server_message(
                         let display_info2 = ArdDisplayInfo2::decode_cursor(&mut data)?;
                         info!(?display_info2);
 
-                        // we have to send ArdAutoFrameUpdate after receiving DISPLAY_INFO_ID2 to get MVS Partial tile updates
+                        // We have to send ArdAutoFrameUpdate after receiving DISPLAY_INFO_ID2 to get MVS Partial tile updates.
                         let ard_auto_frame_update = ArdAutoFrameUpdate {
                             enabled: true,
                             interval: 0,
@@ -653,10 +659,14 @@ async fn handle_server_message(
                             .context("failed to send ArdAutoFrameUpdate")?;
                     }
                     IronEncoding::ExtendedDesktopSize => {
-                        // A consequence of this is that a client must not respond to an ExtendedDesktopSize
-                        // rectangle by sending a FramebufferUpdateRequest with incremental set to zero.
-                        // Doing so would make the system go into an infinite loop.
-                        // [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding)
+                        // Note that we MUST NOT send a framebuffer update request message with incremental set to false
+                        // when receiving a ExtendedDesktopSize rectangle.
+                        //
+                        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding
+                        // > A consequence of this is that a client must not respond to an ExtendedDesktopSize
+                        // > rectangle by sending a FramebufferUpdateRequest with incremental set to zero.
+                        // > Doing so would make the system go into an infinite loop.
+
                         let extended_desktop_size = ExtendedDesktopSize::decode(encoding_data.as_bytes())?;
                         let status = ExtendedDesktopStatus::try_from(y_position)?;
                         let reason = match x_position {
@@ -675,7 +685,7 @@ async fn handle_server_message(
                             }
                         }
 
-                        // assume that the first screen is the primary
+                        // We assume that the first element is always the primary screen.
                         let screen = extended_desktop_size
                             .screens
                             .first()
@@ -709,8 +719,9 @@ async fn handle_server_message(
                 debug!(%error, "Couldn’t emit image region update");
                 return Ok(ControlFlow::Stop);
             }
+
             if !session_context.auto_frame_update {
-                // Ask for the next framebuffer update
+                // Ask for the next framebuffer update.
                 send_framebuffer_update_request(framed, &session_context.framebuffer, true).await?;
             }
         }

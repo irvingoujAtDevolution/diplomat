@@ -83,9 +83,9 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     let width: u16 = logical_size.width.try_into().unwrap();
                     let height: u16 = logical_size.height.try_into().unwrap();
 
-                    // Set the max and min window sizes so a user can resize within the range.
-                    // Otherwise even if `window.set_resizable(true)` has been called, a user wouldn't be able to resize
-                    // as `winit` have max_inner_size equal to min_inner_size by default(at least on Wayland), so the resize range is 0.
+                    // Set the max and min window sizes so the user can resize within the range.
+                    // Otherwise even if `window.set_resizable(true)` has been called, the user wouldn't be able to resize
+                    // as `winit` have max_inner_size equal to min_inner_size by default (confirmed on Wayland), so the resize range is 0.
                     if let Some(monitor) = window.current_monitor() {
                         window.set_max_inner_size(Some(monitor.size()));
                         window.set_min_inner_size(Some(LogicalSize::new(MIN_LOGICAL_WIDTH, MIN_LOGICAL_HEIGHT)));

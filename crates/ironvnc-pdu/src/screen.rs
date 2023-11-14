@@ -32,7 +32,7 @@ impl PduHint for ScreenHint {
     }
 }
 
-/// ExtendedDesktopSize notifies client the remote screen(s) layout has been change.
+/// [ExtendedDesktopSize] notifies client the remote screen(s) layout has been change.
 ///
 /// The server sends an ExtendedDesktopSize rectangle for every SetDesktopSize message received or
 /// FramebufferUpdateRequest with incremental set to zero.
@@ -63,7 +63,7 @@ impl PduHint for ScreenHint {
 ///
 /// The encoding data contains a list of Screens which define the position and dimensions of heads within the framebuffer extents.
 ///
-/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding)
+/// [ExtendedDesktopSize]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ExtendedDesktopSize {
