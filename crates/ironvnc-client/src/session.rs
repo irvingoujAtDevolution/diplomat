@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::io;
 use std::sync::Arc;
 
-use anyhow::{anyhow, Context as _};
+use anyhow::Context as _;
 use imgref::ImgVec;
 use ironard_pdu::{ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc::connector::client::GenericAuthIdentity;
@@ -679,7 +679,7 @@ async fn handle_server_message(
                         let screen = extended_desktop_size
                             .screens
                             .first()
-                            .ok_or(anyhow!("Got ExtendedDesktopSize without active screens"))?;
+                            .context("ExtendedDesktopSize message with no active screens")?;
 
                         session_context.current_screen = Some(ScreenData {
                             id: screen.id,
