@@ -1,6 +1,6 @@
 #![no_main]
 
-use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
+use ironard_pdu::{ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
@@ -14,7 +14,7 @@ use ironvnc_pdu::handshake::{
 use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
-use ironvnc_pdu::server::{Bell, SetColorMapEntries, ServerCutText};
+use ironvnc_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 use ironvnc_pdu::{Pdu, PduDecode};
 use libfuzzer_sys::fuzz_target;
 
@@ -63,6 +63,7 @@ fuzz_target!(|data: &[u8]| {
     decode::<SetColorMapEntries>(data);
     decode::<Bell>(data);
     decode::<ServerCutText>(data);
+    decode::<ArdClientMessage>(data);
     decode::<ArdDisplayInfo>(data);
     decode::<ArdDisplayInfo2>(data);
     decode::<ArdCursorImageAlpha>(data);

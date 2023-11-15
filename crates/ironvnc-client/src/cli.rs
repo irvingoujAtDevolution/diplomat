@@ -91,6 +91,10 @@ pub struct Args {
     /// When this option is enabled, IronVNC doesn't send Cursor pseudo-encoding as a supported encoding type.
     #[arg(long, default_value_t = false)]
     pub disable_cursor: bool,
+
+    /// Specify from which ARD display frame updates should come
+    #[arg(long)]
+    pub ard_display_id: Option<u32>,
 }
 
 impl Args {

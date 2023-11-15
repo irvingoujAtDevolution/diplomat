@@ -21,7 +21,7 @@ ironard-pdu.workspace = true
 ironvnc-async.workspace = true
 ironvnc-graphics.workspace = true
 ironvnc-softbuffer.workspace = true
-ironvnc = { workspace = true, features = ["pdu", "graphics", "connector"] }
+ironvnc = { workspace = true, features = ["pdu", "graphics", "connector", "session"] }
 
 anyhow = "1.0"
 clap = { version = "4.4", features = ["derive"] }

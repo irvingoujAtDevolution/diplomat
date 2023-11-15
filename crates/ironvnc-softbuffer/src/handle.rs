@@ -1,5 +1,4 @@
-use core::sync::atomic::AtomicBool;
-use core::sync::atomic::Ordering;
+use core::sync::atomic::{AtomicBool, Ordering};
 
 use imgref::ImgVec;
 use rgb::alt::ARGB8;

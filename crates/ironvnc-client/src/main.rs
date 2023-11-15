@@ -23,6 +23,7 @@ fn main() -> anyhow::Result<()> {
         GenericAuthIdentity::new(args.username, args.password, Some(Box::<OsRng>::default())),
         args.encodings,
         args.disable_cursor,
+        args.ard_display_id,
     );
     let ui_event_handler = vnc_session.ui_event_handler();
 

@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use core::fmt::{Display, Formatter};
 
 use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc_pdu::pixel_format::PixelFormat;
@@ -157,18 +158,18 @@ impl_pdu_pod!(ArdDisplayInfo);
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ArdDisplay2 {
     pub backing_scale_factor: f64,
-    pub display_scale_factor: f64,
-    pub display_id: u32,
-    pub display_top: u16,
-    pub display_left: u16,
-    pub display_button: u16,
-    pub display_right: u16,
+    pub scale_factor: f64,
+    pub id: u32,
+    pub top: u16,
+    pub left: u16,
+    pub button: u16,
+    pub right: u16,
     pub backing_top: u16,
     pub backing_left: u16,
     pub backing_bottom: u16,
     pub backing_right: u16,
 
-    pub display_flags: u32,
+    pub flags: u32,
     pub pixel_format: PixelFormat,
 }
 
@@ -190,18 +191,18 @@ impl<'de> PduDecode<'de> for ArdDisplay2 {
 
         Ok(ArdDisplay2 {
             backing_scale_factor: src.read_f64(),
-            display_scale_factor: src.read_f64(),
-            display_id: src.read_u32(),
-            display_top: src.read_u16(),
-            display_left: src.read_u16(),
-            display_button: src.read_u16(),
-            display_right: src.read_u16(),
+            scale_factor: src.read_f64(),
+            id: src.read_u32(),
+            top: src.read_u16(),
+            left: src.read_u16(),
+            button: src.read_u16(),
+            right: src.read_u16(),
             backing_top: src.read_u16(),
             backing_left: src.read_u16(),
             backing_bottom: src.read_u16(),
             backing_right: src.read_u16(),
 
-            display_flags: src.read_u32(),
+            flags: src.read_u32(),
             pixel_format: PixelFormat::read(src)?,
         })
     }
@@ -212,17 +213,17 @@ impl PduEncode for ArdDisplay2 {
         ensure_size!(name: "ArdDisplay2 encode", in: dst, size: self.frame_length());
 
         dst.write_f64(self.backing_scale_factor);
-        dst.write_f64(self.display_scale_factor);
-        dst.write_u32(self.display_id);
-        dst.write_u16(self.display_top);
-        dst.write_u16(self.display_left);
-        dst.write_u16(self.display_button);
-        dst.write_u16(self.display_right);
+        dst.write_f64(self.scale_factor);
+        dst.write_u32(self.id);
+        dst.write_u16(self.top);
+        dst.write_u16(self.left);
+        dst.write_u16(self.button);
+        dst.write_u16(self.right);
         dst.write_u16(self.backing_top);
         dst.write_u16(self.backing_left);
         dst.write_u16(self.backing_bottom);
         dst.write_u16(self.backing_right);
-        dst.write_u32(self.display_flags);
+        dst.write_u32(self.flags);
         self.pixel_format.write(dst);
 
         Ok(())
@@ -242,25 +243,49 @@ impl PduEncode for ArdDisplay2 {
 // but comparing two NaN is always false so the test case never completes successfully
 impl PartialEq for ArdDisplay2 {
     fn eq(&self, other: &Self) -> bool {
-        self.display_id == other.display_id
-            || self.display_top == other.display_top
-            || self.display_left == other.display_left
-            || self.display_button == other.display_button
-            || self.display_right == other.display_right
+        self.id == other.id
+            || self.top == other.top
+            || self.left == other.left
+            || self.button == other.button
+            || self.right == other.right
             || self.backing_top == other.backing_bottom
             || self.backing_left == other.backing_left
-            || self.backing_bottom == other.display_button
+            || self.backing_bottom == other.button
             || self.backing_right == other.backing_right
-            || self.display_flags == other.display_flags
+            || self.flags == other.flags
             || self.pixel_format == other.pixel_format
-            || ((self.backing_scale_factor.is_nan() && other.display_scale_factor.is_nan()) // assume that two NaN is always equal
-                || self.backing_scale_factor == other.display_scale_factor)
-            || ((self.display_scale_factor.is_nan() && other.display_scale_factor.is_nan())
-                || self.backing_scale_factor == other.display_scale_factor)
+            || ((self.backing_scale_factor.is_nan() && other.scale_factor.is_nan()) // assume that two NaN is always equal
+                || self.backing_scale_factor == other.scale_factor)
+            || ((self.scale_factor.is_nan() && other.scale_factor.is_nan())
+                || self.backing_scale_factor == other.scale_factor)
     }
 }
 
 impl_pdu_pod!(ArdDisplay2);
+
+impl Display for ArdDisplay2 {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "ArdDisplay2: backing scale: {:.2} display scale: {:.2} display id: {} \
+                            display coords: left: {} top: {} right: {} bottom: {} \
+                            backing coords: left: {} top: {} right: {} bottom: {} \
+                            displayFlags: {}",
+            self.backing_scale_factor,
+            self.scale_factor,
+            self.id,
+            self.left,
+            self.top,
+            self.right,
+            self.button,
+            self.backing_left,
+            self.backing_top,
+            self.backing_right,
+            self.backing_bottom,
+            self.flags
+        )
+    }
+}
 
 #[derive(Debug, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -270,8 +295,8 @@ pub struct ArdDisplayInfo2 {
     pub global_display_height: u16,
     pub global_backing_width: u16,
     pub global_backing_height: u16,
-    pub display_id: u32,
-    pub display_flags: u32,
+    pub id: u32,
+    pub flags: u32,
     pub displays: Vec<ArdDisplay2>,
 }
 
@@ -325,8 +350,8 @@ impl<'de> PduDecode<'de> for ArdDisplayInfo2 {
             global_display_height,
             global_backing_width,
             global_backing_height,
-            display_id,
-            display_flags,
+            id: display_id,
+            flags: display_flags,
             displays,
         })
     }
@@ -341,8 +366,8 @@ impl PduEncode for ArdDisplayInfo2 {
         dst.write_u16(self.global_display_height);
         dst.write_u16(self.global_backing_width);
         dst.write_u16(self.global_backing_height);
-        dst.write_u32(self.display_id);
-        dst.write_u32(self.display_flags);
+        dst.write_u32(self.id);
+        dst.write_u32(self.flags);
 
         dst.write_u16(cast_length!(
             self.displays.len(),
@@ -367,3 +392,26 @@ impl PduEncode for ArdDisplayInfo2 {
 }
 
 impl_pdu_pod!(ArdDisplayInfo2);
+
+impl Display for ArdDisplayInfo2 {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        writeln!(
+            f,
+            "ArdDisplayInfo2: version: {} {}x{} {}x{} id: {} flags: {} number of displays: {}",
+            self.version,
+            self.global_display_width,
+            self.global_display_height,
+            self.global_backing_width,
+            self.global_backing_height,
+            self.id,
+            self.flags,
+            self.displays.len()
+        )?;
+
+        for display in self.displays.iter() {
+            writeln!(f, "{display}")?;
+        }
+
+        Ok(())
+    }
+}

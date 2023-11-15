@@ -51,24 +51,24 @@ pub fn ard_display2() -> impl Strategy<Value = ArdDisplay2> {
         .prop_map(
             |(
                 (backing_scale_factor, display_scale_factor),
-                display_id,
-                (display_top, display_left, display_button, display_right),
+                id,
+                (top, left, button, right),
                 (backing_top, backing_left, backing_bottom, backing_right),
-                display_flags,
+                flags,
                 pixel_format,
             )| ArdDisplay2 {
                 backing_scale_factor: backing_scale_factor as f64,
-                display_scale_factor: display_scale_factor as f64,
-                display_id,
-                display_top,
-                display_left,
-                display_button,
-                display_right,
+                scale_factor: display_scale_factor as f64,
+                id,
+                top,
+                left,
+                button,
+                right,
                 backing_top,
                 backing_left,
                 backing_bottom,
                 backing_right,
-                display_flags,
+                flags,
                 pixel_format,
             },
         )
@@ -83,8 +83,8 @@ prop_compose! {
             global_display_height in prop::num::u16::ANY,
             global_backing_width in prop::num::u16::ANY,
             global_backing_height in prop::num::u16::ANY,
-            display_id in prop::num::u32::ANY,
-            display_flags in prop::num::u32::ANY,
+            id in prop::num::u32::ANY,
+            flags in prop::num::u32::ANY,
             displays in vec(ard_display2(), displays_count),
         ) -> ArdDisplayInfo2 {
         ArdDisplayInfo2 {
@@ -93,8 +93,8 @@ prop_compose! {
             global_display_height,
             global_backing_width,
             global_backing_height,
-            display_id,
-            display_flags,
+            id,
+            flags,
             displays,
         }
     }

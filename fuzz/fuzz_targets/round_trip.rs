@@ -1,6 +1,6 @@
 #![no_main]
 
-use ironard_pdu::{ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
+use ironard_pdu::{ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
@@ -105,7 +105,7 @@ wrapper! {
         VncAuthenticationResponse,
         DhChallenge<'a>,
         MandatoryClientMessage<'a>,
-        ArdAutoFrameUpdate,
+        ArdClientMessage,
         ArdDisplayInfo,
         ArdDisplayInfo2,
         ArdCursorImageAlpha<'a>,

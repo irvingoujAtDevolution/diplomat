@@ -5,6 +5,7 @@ extern crate alloc;
 mod auto_frame_update;
 mod cursor;
 mod display_info;
+mod set_display;
 
 use core::any::Any;
 
@@ -21,16 +22,19 @@ use ironvnc_pdu::{
 pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, DisplayInfoPduHint};
 pub use auto_frame_update::ArdAutoFrameUpdate;
 pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
+pub use set_display::ArdSetDisplay;
 
 #[derive(Debug)]
 pub enum ArdClientPduHint {
     ArdAutoFrameUpdate,
+    ArdSetDisplay,
 }
 
 impl PduHint for ArdClientPduHint {
     fn as_str(&self) -> &'static str {
         match &self {
             ArdClientPduHint::ArdAutoFrameUpdate => "ArdAutoFrameUpdate",
+            ArdClientPduHint::ArdSetDisplay => "ArdSetDisplay",
         }
     }
 
@@ -56,6 +60,7 @@ impl PduHint for ArdClientMessageHint {
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum ArdClientMessage {
     ArdAutoFrameUpdate(ArdAutoFrameUpdate),
+    ArdSetDisplay(ArdSetDisplay),
 }
 
 impl ClientPdu for ArdClientMessage {}
@@ -71,6 +76,7 @@ impl Pdu for ArdClientMessage {
 
         match bytes[0] {
             ArdAutoFrameUpdate::MESSAGE_TYPE => ArdAutoFrameUpdate::find_frame_length(bytes),
+            ArdSetDisplay::MESSAGE_TYPE => ArdSetDisplay::find_frame_length(bytes),
             unexpected => Err(Error::UnexpectedMessageType {
                 name: Self::HINT.as_str(),
                 got: unexpected,
@@ -83,18 +89,21 @@ impl PduEncode for ArdClientMessage {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             ArdClientMessage::ArdAutoFrameUpdate(ard_auto_frame_update) => ard_auto_frame_update.encode_cursor(dst),
+            ArdClientMessage::ArdSetDisplay(ard_set_display) => ard_set_display.encode_cursor(dst),
         }
     }
 
     fn hint(&self) -> &'static dyn PduHint {
         match self {
             ArdClientMessage::ArdAutoFrameUpdate(_) => &ArdClientPduHint::ArdAutoFrameUpdate,
+            ArdClientMessage::ArdSetDisplay(_) => &ArdClientPduHint::ArdSetDisplay,
         }
     }
 
     fn frame_length(&self) -> usize {
         match self {
             ArdClientMessage::ArdAutoFrameUpdate(ard_auto_frame_update) => ard_auto_frame_update.frame_length(),
+            ArdClientMessage::ArdSetDisplay(ard_set_display) => ard_set_display.frame_length(),
         }
     }
 }
@@ -110,6 +119,7 @@ impl<'de> PduDecode<'de> for ArdClientMessage {
             ArdAutoFrameUpdate::MESSAGE_TYPE => {
                 ArdClientMessage::ArdAutoFrameUpdate(ArdAutoFrameUpdate::decode_cursor(src)?)
             }
+            ArdSetDisplay::MESSAGE_TYPE => ArdClientMessage::ArdSetDisplay(ArdSetDisplay::decode_cursor(src)?),
             unexpected => {
                 return Err(Error::UnexpectedMessageType {
                     name: Self::HINT.as_str(),

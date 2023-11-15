@@ -10,3 +10,5 @@ pub use ironvnc_graphics as graphics;
 pub use ironvnc_input as input;
 #[cfg(feature = "pdu")]
 pub use ironvnc_pdu as pdu;
+#[cfg(feature = "session")]
+pub use ironvnc_session as session;

@@ -22,5 +22,6 @@ arbitrary = ["std", "dep:arbitrary", "ironvnc-pdu/arbitrary"]
 
 [dependencies]
 ironvnc-pdu.workspace = true
+ironvnc-input.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }

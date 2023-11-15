@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use imgref::ImgVec;
-use ironard_pdu::{ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdDisplayInfo, ArdDisplayInfo2};
+use ironard_pdu::{ArdCursorImageAlpha, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc::connector::decoder::{decoder, ImageEncoding};
 use ironvnc::connector::security_handshake::TransportUpgradeType;
@@ -15,22 +15,23 @@ use ironvnc::pdu::client::{
 };
 use ironvnc::pdu::cursor::ReadCursor;
 use ironvnc::pdu::encoding::{self, CursorImage, EncodingId, EncodingType as _};
-use ironvnc::pdu::handshake::ProtocolVersion;
-use ironvnc::pdu::initialisation::ServerInit;
+use ironvnc::pdu::initialisation::{OwnedServerInit, ServerInit};
 use ironvnc::pdu::pixel_format::PixelFormat;
 use ironvnc::pdu::screen::{ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 use ironvnc::pdu::{PduDecode, PduDecodeWithContext, PduEncode, PduWithContext};
+use ironvnc::session::{is_ard, make_rfb_impl, RfbImpl};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
-use ironvnc_softbuffer::{FrontendHandle, ImageRegion, InputEvent, MouseButton, UiEvent};
+use ironvnc_softbuffer::{FrontendHandle, ImageRegion, InputEvent, UiEvent};
 use smallvec::SmallVec;
 use tap::prelude::*;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::ServerName;
 
+use crate::ard::ard_session_setup;
 use crate::cli::Encodings;
 
 pub struct VncUiEventHandler {
@@ -61,6 +62,7 @@ pub struct VncSession {
     auth_identity: GenericAuthIdentity,
     encodings: Encodings,
     disable_cursor: bool,
+    ard_display_id: Option<u32>,
 }
 
 impl VncSession {
@@ -70,6 +72,7 @@ impl VncSession {
         auth_identity: GenericAuthIdentity,
         encodings: Encodings,
         disable_cursor: bool,
+        ard_display_id: Option<u32>,
     ) -> Self {
         let (input_event_tx, input_event_rx) = mpsc::unbounded_channel();
 
@@ -81,6 +84,7 @@ impl VncSession {
             auth_identity,
             encodings,
             disable_cursor,
+            ard_display_id,
         }
     }
 
@@ -99,13 +103,21 @@ impl VncSession {
             auth_identity,
             encodings,
             disable_cursor,
+            ard_display_id,
         } = self;
 
         info!(%host, %port, allowed_encodings = %encodings, "Connecting to server...");
 
         let connect_result = connect(host, port, auth_identity).await.context("connect");
 
-        let (connection_result, transport) = match connect_result {
+        let (
+            ConnectionResult {
+                server_init,
+                version,
+                security,
+            },
+            transport,
+        ) = match connect_result {
             Ok(value) => value,
             Err(error) => {
                 frontend_handle.emit_connection_failure(error);
@@ -114,24 +126,22 @@ impl VncSession {
         };
 
         info!(
-            server_name = %String::from_utf8_lossy(connection_result.server_init.name.as_bytes()),
-            security_type = %connection_result.security,
-            version = %connection_result.version,
+            server_name = %String::from_utf8_lossy(server_init.name.as_bytes()),
+            security_type = %security,
+            version = %version,
             "Connected"
         );
 
-        frontend_handle.emit_connected(
-            connection_result.server_init.framebuffer_width,
-            connection_result.server_init.framebuffer_height,
-        );
+        frontend_handle.emit_connected(server_init.framebuffer_width, server_init.framebuffer_height);
 
         frontend_handle.emit_window_resizable(false);
 
         info!("Start active session");
 
         let mut framed = Framed::new(transport);
+        let rfb_impl = make_rfb_impl(version);
 
-        let decoders = match create_decoders(&connection_result.server_init, encodings.0.into_iter()) {
+        let decoders = match create_decoders(&server_init, encodings.0.into_iter()) {
             Ok(decoders) => decoders,
             Err(err) => {
                 error!(error = format!("{err:#}"), "Failed to create decoders");
@@ -149,14 +159,22 @@ impl VncSession {
             encodings.push(EncodingId::CURSOR);
         }
 
-        if let Err(err) = advertise_supported_encodings(&mut framed, encodings).await {
+        if let Err(err) = advertise_supported_encodings(&mut framed, encodings, rfb_impl.as_ref()).await {
             error!(error = format!("{err:#}"), "Failed to advertise supported encodings");
             return;
         }
 
-        let session_result = active_session(framed, &frontend_handle, input_event_rx, connection_result, decoders)
-            .await
-            .context("active stage");
+        let session_result = active_session(
+            framed,
+            &frontend_handle,
+            input_event_rx,
+            server_init,
+            rfb_impl,
+            decoders,
+            ard_display_id,
+        )
+        .await
+        .context("active stage");
 
         frontend_handle.emit_terminated(session_result);
     }
@@ -229,16 +247,17 @@ async fn connect(
 /// The screen configuration extracted from the SCREEN structure of the [ExtendedDesktopSize Pseudo-encoding][source]
 ///
 /// [source]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding
-struct ScreenConfig {
+pub struct ScreenConfig {
     id: u32,
     flags: u32,
 }
 
-struct SessionContext {
-    current_screen: Option<ScreenConfig>,
-    auto_frame_update: bool,
-    pixel_format: PixelFormat,
-    framebuffer: Framebuffer,
+pub struct SessionContext {
+    pub current_screen: Option<ScreenConfig>,
+    pub auto_frame_update: bool,
+    pub pixel_format: PixelFormat,
+    pub framebuffer: Framebuffer,
+    pub server_scale_factor: f64,
 }
 
 #[instrument("session", skip_all)]
@@ -246,15 +265,11 @@ async fn active_session(
     mut framed: Framed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
     mut input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
-    result: ConnectionResult,
+    server_init: OwnedServerInit,
+    rfb_impl: Box<dyn RfbImpl>,
     mut decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
+    ard_display_id: Option<u32>,
 ) -> anyhow::Result<()> {
-    let ConnectionResult {
-        server_init, version, ..
-    } = result;
-
-    let rfb_impl = make_rfb_impl(version);
-
     let framebuffer = Framebuffer::init(
         server_init.framebuffer_width,
         server_init.framebuffer_height,
@@ -287,7 +302,31 @@ async fn active_session(
         auto_frame_update: false, // TODO: Add proper auto frame update. Input events shouldn't be delayed by frame updates
         pixel_format: server_init.pixel_format,
         framebuffer,
+        server_scale_factor: 1.0,
     };
+
+    if is_ard(rfb_impl.as_ref()) {
+        ard_session_setup(
+            &mut session_context,
+            &message_context,
+            &mut framed,
+            frontend_handle,
+            ard_display_id,
+        )
+        .await
+        .context("ARD session setup failed")?;
+    } else {
+        // Send the initial framebuffer update request with incremental set to false.
+        send_framebuffer_update_request(&mut framed, &session_context.framebuffer, false).await?;
+
+        // After this, if using ExtendedDesktopSize pseudo-encoding, we expect an ExtendedDesktopSize rectangle:
+        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding
+        // > The server must send an ExtendedDesktopSize rectangle in response to a FramebufferUpdateRequest
+        // > with incremental set to zero, assuming the client has requested the ExtendedDesktopSize
+        // > pseudo-encoding using the SetEncodings message. This requirement is needed so that the client
+        // > has a reliable way of fetching the initial screen configuration,
+        // > and to determine if the server supports the SetDesktopSize message.
+    }
 
     'main_loop: loop {
         tokio::select! {
@@ -361,7 +400,11 @@ async fn active_session(
                         trace!(x, y, "Pointer moved");
                         pointer_x = x;
                         pointer_y = y;
-                        let message = PointerEvent { button_mask: pointer_button_mask, x_position: x, y_position: y };
+
+                        let scaled_x_position = (pointer_x as f64 / session_context.server_scale_factor).round() as u16;
+                        let scaled_y_position = (pointer_y as f64 / session_context.server_scale_factor).round() as u16;
+
+                        let message = PointerEvent { button_mask: pointer_button_mask, x_position: scaled_x_position, y_position: scaled_y_position };
                         send_message(&mut framed, &message).await?;
                     }
                     UiEvent::Input(InputEvent::MouseButton { is_down, button }) => {
@@ -373,7 +416,10 @@ async fn active_session(
 
                         pointer_button_mask.set(mask, is_down);
 
-                        let message = PointerEvent { button_mask: pointer_button_mask, x_position: pointer_x, y_position: pointer_y };
+                        let scaled_x_position = (pointer_x as f64 / session_context.server_scale_factor).round() as u16;
+                        let scaled_y_position = (pointer_y as f64 / session_context.server_scale_factor).round() as u16;
+
+                        let message = PointerEvent { button_mask: pointer_button_mask, x_position: scaled_x_position, y_position: scaled_y_position};
                         send_message(&mut framed, &message).await?;
                     }
                     UiEvent::Input(InputEvent::MouseWheel { delta_line_x, delta_line_y }) => {
@@ -403,11 +449,14 @@ async fn active_session(
                                 wheel_delta_line_y_acc += 1.0;
                             }
 
+                            let scaled_x_position = (pointer_x as f64 / session_context.server_scale_factor).round() as u16;
+                            let scaled_y_position = (pointer_y as f64 / session_context.server_scale_factor).round() as u16;
+
                             // Scroll one line by pressing the "wheel scroll buttons".
-                            send_message(&mut framed, &PointerEvent { button_mask: mask_with_wheel, x_position: pointer_x, y_position: pointer_y }).await?;
+                            send_message(&mut framed, &PointerEvent { button_mask: mask_with_wheel, x_position: scaled_x_position, y_position: scaled_y_position }).await?;
 
                             // Unpress the "wheel scroll buttons".
-                            send_message(&mut framed, &PointerEvent { button_mask: pointer_button_mask, x_position: pointer_x, y_position: pointer_y }).await?;
+                            send_message(&mut framed, &PointerEvent { button_mask: pointer_button_mask, x_position: scaled_x_position, y_position: scaled_y_position }).await?;
                         }
                     }
                     UiEvent::Input(InputEvent::ClientCutText(())) => {
@@ -426,16 +475,21 @@ async fn active_session(
     Ok(())
 }
 
-async fn advertise_supported_encodings<S>(framed: &mut Framed<S>, mut encodings: Vec<EncodingId>) -> anyhow::Result<()>
+async fn advertise_supported_encodings<S>(
+    framed: &mut Framed<S>,
+    mut encodings: Vec<EncodingId>,
+    rfb_impl: &dyn RfbImpl,
+) -> anyhow::Result<()>
 where
     S: Unpin + tokio::io::AsyncWrite,
 {
-    if encodings.contains(&EncodingId::ARD_MVS) {
-        // If we have MVS encoding type, we have to send that we support DISPLAY_INFO_ID and DISPLAY_INFO_ID2 as well
-        // to get MVS Partial updates.
-        encodings.extend_from_slice(&[EncodingId::ARD_DISPLAY_INFO_ID, EncodingId::ARD_DISPLAY_INFO_ID_2]);
-
-        encodings.extend_from_slice(&[EncodingId::ARD_CURSOR_IMAGE_ALPHA, EncodingId::ARD_CURSOR_POSITION])
+    if is_ard(rfb_impl) {
+        encodings.extend_from_slice(&[
+            EncodingId::ARD_CURSOR_IMAGE_ALPHA,
+            EncodingId::ARD_CURSOR_POSITION,
+            EncodingId::ARD_DISPLAY_INFO_ID,
+            EncodingId::ARD_DISPLAY_INFO_ID_2,
+        ]);
     }
 
     // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding
@@ -623,25 +677,8 @@ async fn handle_server_message(
                         info!(?display_info);
                     }
                     IronEncoding::ArdDisplayInfoId2 => {
-                        let mut data = ReadCursor::new(&encoding_data);
-                        let display_info2 = ArdDisplayInfo2::decode_cursor(&mut data)?;
-                        info!(?display_info2);
-
-                        // We have to send ArdAutoFrameUpdate after receiving DISPLAY_INFO_ID2 to get MVS Partial tile updates.
-                        let ard_auto_frame_update = ArdAutoFrameUpdate {
-                            enabled: true,
-                            interval: 0,
-                            x_pos: 0,
-                            y_pos: 0,
-                            width: session_context.framebuffer.width(),
-                            height: session_context.framebuffer.height(),
-                        };
-
-                        session_context.auto_frame_update = true;
-
-                        send_message(framed, &ard_auto_frame_update)
-                            .await
-                            .context("failed to send ArdAutoFrameUpdate")?;
+                        let display_info2 = ArdDisplayInfo2::decode(&encoding_data)?;
+                        info!(%display_info2);
                     }
                     IronEncoding::ExtendedDesktopSize => {
                         // Note that we MUST NOT send a framebuffer update request message with incremental set to false
@@ -732,7 +769,7 @@ fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &Frontend
     frontend_handle.emit_single_image_region_update(image_region);
 }
 
-async fn send_message<T, S>(framed: &mut Framed<S>, message: &T) -> io::Result<()>
+pub async fn send_message<T, S>(framed: &mut Framed<S>, message: &T) -> io::Result<()>
 where
     S: Unpin + tokio::io::AsyncWrite,
     T: PduEncode + ClientPdu + core::fmt::Debug,
@@ -747,61 +784,6 @@ where
     trace!(?message, "Sent");
 
     Ok(())
-}
-
-// TODO(@CBenoit): move to ironvnc-session
-
-// -- Special cases for various RFB implementations -- //
-
-fn make_rfb_impl(version: ProtocolVersion) -> Box<dyn RfbImpl> {
-    match version {
-        ProtocolVersion::V3_3 => Box::new(Rfb33Impl),
-        ProtocolVersion::V3_7 => Box::new(Rfb37Impl),
-        ProtocolVersion::V3_8 => Box::new(Rfb38Impl),
-        ProtocolVersion::V_ARD => Box::new(ArdImpl),
-        ProtocolVersion::V_REALVNC => Box::new(RealVncImpl),
-        _ => Box::new(Rfb38Impl),
-    }
-}
-
-trait RfbImpl {
-    fn button_to_mask(&self, button: MouseButton) -> Option<MouseButtonMask> {
-        match button {
-            MouseButton::Left => Some(MouseButtonMask::LEFT),
-            MouseButton::Middle => Some(MouseButtonMask::MIDDLE),
-            MouseButton::Right => Some(MouseButtonMask::RIGHT),
-            MouseButton::X1 | MouseButton::X2 => None,
-        }
-    }
-}
-
-struct Rfb33Impl;
-
-impl RfbImpl for Rfb33Impl {}
-
-struct Rfb37Impl;
-
-impl RfbImpl for Rfb37Impl {}
-
-struct Rfb38Impl;
-
-impl RfbImpl for Rfb38Impl {}
-
-struct RealVncImpl;
-
-impl RfbImpl for RealVncImpl {}
-
-struct ArdImpl;
-
-impl RfbImpl for ArdImpl {
-    fn button_to_mask(&self, button: MouseButton) -> Option<MouseButtonMask> {
-        match button {
-            MouseButton::Left => Some(MouseButtonMask::ARD_LEFT),
-            MouseButton::Middle => Some(MouseButtonMask::ARD_MIDDLE),
-            MouseButton::Right => Some(MouseButtonMask::ARD_RIGHT),
-            MouseButton::X1 | MouseButton::X2 => None,
-        }
-    }
 }
 
 mod danger {

@@ -1,6 +1,6 @@
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, OwnedArdCursorImageAlpha,
+    ArdDisplayInfo, ArdDisplayInfo2, ArdSetDisplay, OwnedArdCursorImageAlpha,
 };
 use ironvnc_pdu::{Pdu, PduHint};
 use proptest::collection::vec;
@@ -26,7 +26,10 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
 }
 
 pub fn ard_client_message() -> impl Strategy<Value = ArdClientMessage> {
-    prop_oneof![ard_auto_frame_update().prop_map(ArdClientMessage::ArdAutoFrameUpdate),]
+    prop_oneof![
+        ard_auto_frame_update().prop_map(ArdClientMessage::ArdAutoFrameUpdate),
+        ard_set_display().prop_map(ArdClientMessage::ArdSetDisplay)
+    ]
 }
 
 prop_compose! {
@@ -68,4 +71,19 @@ prop_compose! {
 
 pub fn ard_cursor_position() -> impl Strategy<Value = ArdCursorPosition> {
     Just(ArdCursorPosition {})
+}
+
+prop_compose! {
+    pub fn ard_set_display()
+        (
+            global in prop::bool::ANY,
+            reserved in prop::num::u16::ANY,
+            screen_id in prop::num::u32::ANY,
+        ) -> ArdSetDisplay {
+            ArdSetDisplay {
+                global,
+                reserved,
+                screen_id,
+            }
+        }
 }

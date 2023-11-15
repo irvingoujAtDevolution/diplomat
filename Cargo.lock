@@ -1323,6 +1323,7 @@ name = "ironvnc-session"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
+ "ironvnc-input",
  "ironvnc-pdu",
  "tracing",
 ]
