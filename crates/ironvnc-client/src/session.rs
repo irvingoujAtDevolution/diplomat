@@ -376,12 +376,12 @@ async fn active_session(
 
                             send_message(&mut framed, &set_desktop_size).await?;
 
-                            debug!(width, height, "Requested new desktop size");
+                            debug!(width, height, "Requested a new desktop size");
                         } else {
                             // No ExtendedDesktopSize rectangle was received, meaning we can’t send
                             // SetDesktopSize messages to the server either. Revert to the old resolution
                             // instead.
-                            warn!("Cannot request remote machine new desktop size as server haven't sent information about its desktop");
+                            warn!("Cannot request remote machine new desktop size as the server hasn't sent information about its desktop");
                             frontend_handle.emit_resolution_change(u32::from(session_context.framebuffer.width()), u32::from(session_context.framebuffer.height()));
                         }
                     }
