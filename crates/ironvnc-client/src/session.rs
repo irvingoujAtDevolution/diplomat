@@ -108,7 +108,7 @@ impl VncSession {
         let (connection_result, transport) = match connect_result {
             Ok(value) => value,
             Err(error) => {
-                let _ = frontend_handle.emit_connection_failure(error);
+                frontend_handle.emit_connection_failure(error);
                 return;
             }
         };
@@ -120,18 +120,12 @@ impl VncSession {
             "Connected"
         );
 
-        if let Err(error) = frontend_handle.emit_connected(
+        frontend_handle.emit_connected(
             connection_result.server_init.framebuffer_width,
             connection_result.server_init.framebuffer_height,
-        ) {
-            debug!(%error, "Failed to send the `Connected` event");
-            return;
-        }
+        );
 
-        if let Err(error) = frontend_handle.emit_window_resizable(false) {
-            error!(%error, "Couldn't emit `Resizable` event");
-            return;
-        }
+        frontend_handle.emit_window_resizable(false);
 
         info!("Start active session");
 
@@ -164,7 +158,7 @@ impl VncSession {
             .await
             .context("active stage");
 
-        let _ = frontend_handle.emit_terminated(session_result);
+        frontend_handle.emit_terminated(session_result);
     }
 }
 
@@ -235,13 +229,13 @@ async fn connect(
 /// The screen configuration extracted from the SCREEN structure of the [ExtendedDesktopSize Pseudo-encoding][source]
 ///
 /// [source]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding
-struct ScreenData {
+struct ScreenConfig {
     id: u32,
     flags: u32,
 }
 
 struct SessionContext {
-    current_screen: Option<ScreenData>,
+    current_screen: Option<ScreenConfig>,
     auto_frame_update: bool,
     pixel_format: PixelFormat,
     framebuffer: Framebuffer,
@@ -305,7 +299,7 @@ async fn active_session(
                 let message = MandatoryServerMessage::<IronEncoding>::decode_with_context(&frame, &message_context).context("decode frame")?;
                 trace!(?message, "Received");
 
-                let control_flow = handle_server_message(
+                handle_server_message(
                     &mut session_context,
                     &mut framed,
                     &mut decoders,
@@ -313,11 +307,6 @@ async fn active_session(
                     frontend_handle,
                 )
                 .await?;
-
-                match control_flow {
-                    ControlFlow::Continue => {}
-                    ControlFlow::Stop => break 'main_loop,
-                }
             }
             input_event = input_event_rx.recv() => {
                 let input_event = input_event.context("GUI is stopped")?;
@@ -353,11 +342,8 @@ async fn active_session(
                             // No ExtendedDesktopSize rectangle was received, meaning we can’t send
                             // SetDesktopSize messages to the server either. Revert to the old resolution
                             // instead.
-
                             warn!("Cannot request remote machine new desktop size as server haven't sent information about its desktop");
-                            if let Err(error) = frontend_handle.emit_resolution_change(u32::from(session_context.framebuffer.width()), u32::from(session_context.framebuffer.height())) {
-                                debug!(%error, "Failed to send the `Resizable` event");
-                            }
+                            frontend_handle.emit_resolution_change(u32::from(session_context.framebuffer.width()), u32::from(session_context.framebuffer.height()));
                         }
                     }
                     UiEvent::WindowClosed => {
@@ -429,6 +415,11 @@ async fn active_session(
                     }
                 }
             }
+        }
+
+        if frontend_handle.is_closed() {
+            debug!("The frontend is closed, stopping VNC session immediately...");
+            break 'main_loop;
         }
     }
 
@@ -514,19 +505,13 @@ where
     Ok(())
 }
 
-#[must_use]
-enum ControlFlow {
-    Continue,
-    Stop,
-}
-
 async fn handle_server_message(
     session_context: &mut SessionContext,
     framed: &mut Framed<ErasedReadWrite>,
     decoders: &mut HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
     message: MandatoryServerMessage<'_, IronEncoding>,
     frontend_handle: &FrontendHandle,
-) -> anyhow::Result<ControlFlow> {
+) -> anyhow::Result<()> {
     use rgb::alt::ARGB8;
 
     match message {
@@ -679,10 +664,7 @@ async fn handle_server_message(
                         debug!(?extended_desktop_size, %status, reason, "Received ExtendedDesktopSize");
 
                         if session_context.current_screen.is_none() {
-                            if let Err(error) = frontend_handle.emit_window_resizable(true) {
-                                error!(%error, "Couldn't emit `Resizable` event");
-                                continue;
-                            }
+                            frontend_handle.emit_window_resizable(true);
                         }
 
                         // We assume that the first element is always the primary screen.
@@ -691,16 +673,12 @@ async fn handle_server_message(
                             .first()
                             .context("ExtendedDesktopSize message with no active screens")?;
 
-                        session_context.current_screen = Some(ScreenData {
+                        session_context.current_screen = Some(ScreenConfig {
                             id: screen.id,
                             flags: screen.flags,
                         });
 
-                        if let Err(error) = frontend_handle.emit_resolution_change(u32::from(width), u32::from(height))
-                        {
-                            error!(%error, "Couldn't emit `ResolutionChange` event");
-                            continue;
-                        }
+                        frontend_handle.emit_resolution_change(u32::from(width), u32::from(height));
 
                         // Reset framebuffer width and height when server sent a new width or height
                         // because server may reject SetDesktopSize message and fallback to the old width and high.
@@ -713,12 +691,7 @@ async fn handle_server_message(
                 }
             }
 
-            let result = frontend_handle.emit_framebuffer_update(image_regions);
-
-            if let Err(error) = result {
-                debug!(%error, "Couldn’t emit image region update");
-                return Ok(ControlFlow::Stop);
-            }
+            frontend_handle.emit_framebuffer_update(image_regions);
 
             if !session_context.auto_frame_update {
                 // Ask for the next framebuffer update.
@@ -733,7 +706,7 @@ async fn handle_server_message(
         _ => warn!(?message, "Not yet supported"),
     };
 
-    Ok(ControlFlow::Continue)
+    Ok(())
 }
 
 fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &FrontendHandle) {
@@ -756,11 +729,7 @@ fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &Frontend
 
     let image_region = ImageRegion { img, top: 0, left: 0 };
 
-    let result = frontend_handle.emit_single_image_region_update(image_region);
-
-    if let Err(error) = result {
-        debug!(%error, "Couldn’t emit image region update");
-    }
+    frontend_handle.emit_single_image_region_update(image_region);
 }
 
 async fn send_message<T, S>(framed: &mut Framed<S>, message: &T) -> io::Result<()>

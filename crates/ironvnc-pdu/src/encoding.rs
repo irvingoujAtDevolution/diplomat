@@ -507,7 +507,7 @@ define_encoding_set! {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Rectangle<'data, E> {
     pub x_position: u16,
     pub y_position: u16,
@@ -515,6 +515,18 @@ pub struct Rectangle<'data, E> {
     pub height: u16,
     pub encoding_type: E,
     pub encoding_data: VncSlice<'data>,
+}
+
+impl<E: fmt::Debug> fmt::Debug for Rectangle<'_, E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Rectangle")
+            .field("x_position", &self.x_position)
+            .field("y_position", &self.y_position)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("encoding_type", &self.encoding_type)
+            .finish_non_exhaustive()
+    }
 }
 
 pub type OwnedRectangle<E> = Rectangle<'static, E>;

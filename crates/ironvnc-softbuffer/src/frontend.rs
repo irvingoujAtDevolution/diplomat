@@ -43,9 +43,7 @@ impl Frontend {
     }
 
     pub fn handle(&self) -> FrontendHandle {
-        FrontendHandle {
-            proxy: self.event_loop.create_proxy(),
-        }
+        FrontendHandle::new(self.event_loop.create_proxy())
     }
 
     pub fn run(self, input_callback: impl Into<UiEventCallback>, cursor_visible: bool) -> anyhow::Result<()> {

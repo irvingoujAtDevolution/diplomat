@@ -1,24 +1,39 @@
+use core::sync::atomic::AtomicBool;
+use core::sync::atomic::Ordering;
+
 use imgref::ImgVec;
 use rgb::alt::ARGB8;
 use smallvec::SmallVec;
 use winit::event_loop::EventLoopProxy;
 
-pub type FrontendHandleResult = Result<(), FrontendClosedError>;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum FrontendStatus {
+    Running,
+    Closed,
+}
 
-#[derive(Debug, Clone, Copy)]
-pub struct FrontendClosedError;
+impl FrontendStatus {
+    pub fn is_running(&self) -> bool {
+        matches!(self, Self::Running)
+    }
 
-impl std::fmt::Display for FrontendClosedError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "the frontend is closed")
+    pub fn is_closed(&self) -> bool {
+        matches!(self, Self::Closed)
     }
 }
 
-impl std::error::Error for FrontendClosedError {}
+impl std::fmt::Display for FrontendStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Running => write!(f, "the frontend is running"),
+            Self::Closed => write!(f, "the frontend event loop is closed"),
+        }
+    }
+}
 
-impl<T> From<winit::event_loop::EventLoopClosed<T>> for FrontendClosedError {
+impl<T> From<winit::event_loop::EventLoopClosed<T>> for FrontendStatus {
     fn from(_: winit::event_loop::EventLoopClosed<T>) -> Self {
-        Self
+        Self::Closed
     }
 }
 
@@ -52,62 +67,75 @@ pub(crate) enum RemoteEvent {
 }
 
 pub struct FrontendHandle {
-    pub(crate) proxy: EventLoopProxy<RemoteEvent>,
+    proxy: EventLoopProxy<RemoteEvent>,
+    // Memory ordering doesn’t matter much for this value se we’ll use `Ordering::Relaxed`.
+    // Rationale is that we just want to _eventually_ know that the event loop is closed.
+    is_closed: AtomicBool,
 }
 
 impl FrontendHandle {
-    pub fn emit_connected(&self, framebuffer_width: u16, framebuffer_height: u16) -> FrontendHandleResult {
-        self.proxy.send_event(RemoteEvent::Connected {
+    pub(crate) fn new(proxy: EventLoopProxy<RemoteEvent>) -> Self {
+        Self {
+            proxy,
+            is_closed: AtomicBool::new(false),
+        }
+    }
+
+    #[inline]
+    pub fn is_closed(&self) -> bool {
+        self.is_closed.load(Ordering::Relaxed)
+    }
+
+    pub fn emit_connected(&self, framebuffer_width: u16, framebuffer_height: u16) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::Connected {
             framebuffer_width,
             framebuffer_height,
-        })?;
-
-        Ok(())
+        })
     }
 
-    pub fn emit_single_image_region_update(&self, image_region: ImageRegion) -> FrontendHandleResult {
-        self.proxy
-            .send_event(RemoteEvent::FramebufferUpdate(smallvec::smallvec![image_region]))?;
-        Ok(())
+    pub fn emit_single_image_region_update(&self, image_region: ImageRegion) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::FramebufferUpdate(smallvec::smallvec![image_region]))
     }
 
-    pub fn emit_framebuffer_update(&self, image_regions: SmallVec<[ImageRegion; 3]>) -> FrontendHandleResult {
-        self.proxy.send_event(RemoteEvent::FramebufferUpdate(image_regions))?;
-        Ok(())
+    pub fn emit_framebuffer_update(&self, image_regions: SmallVec<[ImageRegion; 3]>) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::FramebufferUpdate(image_regions))
     }
 
-    pub fn emit_connection_failure(&self, error: anyhow::Error) -> FrontendHandleResult {
-        self.proxy.send_event(RemoteEvent::ConnectionFailure(error))?;
-        Ok(())
+    pub fn emit_connection_failure(&self, error: anyhow::Error) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::ConnectionFailure(error))
     }
 
-    pub fn emit_pointer_default(&self) -> FrontendHandleResult {
-        self.proxy.send_event(RemoteEvent::PointerDefault)?;
-        Ok(())
+    pub fn emit_pointer_default(&self) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::PointerDefault)
     }
 
-    pub fn emit_pointer_hidden(&self) -> FrontendHandleResult {
-        self.proxy.send_event(RemoteEvent::PointerHidden)?;
-        Ok(())
+    pub fn emit_pointer_hidden(&self) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::PointerHidden)
     }
 
-    pub fn emit_pointer_position(&self, x: f64, y: f64) -> FrontendHandleResult {
-        self.proxy.send_event(RemoteEvent::PointerPosition { x, y })?;
-        Ok(())
+    pub fn emit_pointer_position(&self, x: f64, y: f64) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::PointerPosition { x, y })
     }
 
-    pub fn emit_window_resizable(&self, resizable: bool) -> FrontendHandleResult {
-        self.proxy.send_event(RemoteEvent::WindowResizable(resizable))?;
-        Ok(())
+    pub fn emit_window_resizable(&self, resizable: bool) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::WindowResizable(resizable))
     }
 
-    pub fn emit_resolution_change(&self, width: u32, height: u32) -> FrontendHandleResult {
-        self.proxy.send_event(RemoteEvent::ResolutionChange { width, height })?;
-        Ok(())
+    pub fn emit_resolution_change(&self, width: u32, height: u32) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::ResolutionChange { width, height })
     }
 
-    pub fn emit_terminated(&self, result: anyhow::Result<()>) -> FrontendHandleResult {
-        self.proxy.send_event(RemoteEvent::Terminated(result))?;
-        Ok(())
+    pub fn emit_terminated(&self, result: anyhow::Result<()>) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::Terminated(result))
+    }
+
+    fn send_event_impl(&self, event: RemoteEvent) -> FrontendStatus {
+        match self.proxy.send_event(event) {
+            Ok(()) => FrontendStatus::Running,
+            Err(_) => {
+                self.is_closed.store(true, Ordering::Relaxed);
+                FrontendStatus::Closed
+            }
+        }
     }
 }
