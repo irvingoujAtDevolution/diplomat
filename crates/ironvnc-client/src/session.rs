@@ -15,12 +15,13 @@ use ironvnc::pdu::client::{
 };
 use ironvnc::pdu::cursor::ReadCursor;
 use ironvnc::pdu::encoding::{self, CursorImage, EncodingId, EncodingType as _};
-use ironvnc::pdu::initialisation::{OwnedServerInit, ServerInit};
+use ironvnc::pdu::handshake::ProtocolVersion;
+use ironvnc::pdu::initialisation::ServerInit;
 use ironvnc::pdu::pixel_format::PixelFormat;
 use ironvnc::pdu::screen::{ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 use ironvnc::pdu::{PduDecode, PduDecodeWithContext, PduEncode, PduWithContext};
-use ironvnc::session::{is_ard, make_rfb_impl, RfbImpl};
+use ironvnc::session::make_rfb_impl;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
@@ -110,14 +111,7 @@ impl VncSession {
 
         let connect_result = connect(host, port, auth_identity).await.context("connect");
 
-        let (
-            ConnectionResult {
-                server_init,
-                version,
-                security,
-            },
-            transport,
-        ) = match connect_result {
+        let (connection_result, transport) = match connect_result {
             Ok(value) => value,
             Err(error) => {
                 frontend_handle.emit_connection_failure(error);
@@ -126,22 +120,24 @@ impl VncSession {
         };
 
         info!(
-            server_name = %String::from_utf8_lossy(server_init.name.as_bytes()),
-            security_type = %security,
-            version = %version,
+            server_name = %String::from_utf8_lossy(connection_result.server_init.name.as_bytes()),
+            security_type = %connection_result.security,
+            version = %connection_result.version,
             "Connected"
         );
 
-        frontend_handle.emit_connected(server_init.framebuffer_width, server_init.framebuffer_height);
+        frontend_handle.emit_connected(
+            connection_result.server_init.framebuffer_width,
+            connection_result.server_init.framebuffer_height,
+        );
 
         frontend_handle.emit_window_resizable(false);
 
         info!("Start active session");
 
         let mut framed = Framed::new(transport);
-        let rfb_impl = make_rfb_impl(version);
 
-        let decoders = match create_decoders(&server_init, encodings.0.into_iter()) {
+        let decoders = match create_decoders(&connection_result.server_init, encodings.0.into_iter()) {
             Ok(decoders) => decoders,
             Err(err) => {
                 error!(error = format!("{err:#}"), "Failed to create decoders");
@@ -159,7 +155,7 @@ impl VncSession {
             encodings.push(EncodingId::CURSOR);
         }
 
-        if let Err(err) = advertise_supported_encodings(&mut framed, encodings, rfb_impl.as_ref()).await {
+        if let Err(err) = advertise_supported_encodings(&mut framed, encodings, connection_result.version).await {
             error!(error = format!("{err:#}"), "Failed to advertise supported encodings");
             return;
         }
@@ -168,8 +164,7 @@ impl VncSession {
             framed,
             &frontend_handle,
             input_event_rx,
-            server_init,
-            rfb_impl,
+            connection_result,
             decoders,
             ard_display_id,
         )
@@ -265,11 +260,16 @@ async fn active_session(
     mut framed: Framed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
     mut input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
-    server_init: OwnedServerInit,
-    rfb_impl: Box<dyn RfbImpl>,
+    connection_result: ConnectionResult,
     mut decoders: HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
     ard_display_id: Option<u32>,
 ) -> anyhow::Result<()> {
+    let ConnectionResult {
+        server_init, version, ..
+    } = connection_result;
+
+    let rfb_impl = make_rfb_impl(version);
+
     let framebuffer = Framebuffer::init(
         server_init.framebuffer_width,
         server_init.framebuffer_height,
@@ -305,7 +305,7 @@ async fn active_session(
         server_scale_factor: 1.0,
     };
 
-    if is_ard(rfb_impl.as_ref()) {
+    if version == ProtocolVersion::V_ARD {
         ard_session_setup(
             &mut session_context,
             &message_context,
@@ -478,12 +478,12 @@ async fn active_session(
 async fn advertise_supported_encodings<S>(
     framed: &mut Framed<S>,
     mut encodings: Vec<EncodingId>,
-    rfb_impl: &dyn RfbImpl,
+    version: ProtocolVersion,
 ) -> anyhow::Result<()>
 where
     S: Unpin + tokio::io::AsyncWrite,
 {
-    if is_ard(rfb_impl) {
+    if version == ProtocolVersion::V_ARD {
         encodings.extend_from_slice(&[
             EncodingId::ARD_CURSOR_IMAGE_ALPHA,
             EncodingId::ARD_CURSOR_POSITION,

@@ -3,7 +3,6 @@
 extern crate alloc;
 
 use alloc::boxed::Box;
-use core::any::Any;
 
 use ironvnc_input::MouseButton;
 use ironvnc_pdu::client::MouseButtonMask;
@@ -31,45 +30,23 @@ pub trait RfbImpl {
             MouseButton::X1 | MouseButton::X2 => None,
         }
     }
-
-    fn as_any(&self) -> &dyn Any;
 }
 
 struct Rfb33Impl;
 
-impl RfbImpl for Rfb33Impl {
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-}
+impl RfbImpl for Rfb33Impl {}
 
 struct Rfb37Impl;
 
-impl RfbImpl for Rfb37Impl {
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-}
+impl RfbImpl for Rfb37Impl {}
 
 struct Rfb38Impl;
 
-impl RfbImpl for Rfb38Impl {
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-}
+impl RfbImpl for Rfb38Impl {}
 
 struct RealVncImpl;
 
-impl RfbImpl for RealVncImpl {
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-}
-
-pub fn is_ard(rfb_impl: &dyn RfbImpl) -> bool {
-    rfb_impl.as_any().is::<ArdImpl>()
-}
+impl RfbImpl for RealVncImpl {}
 
 struct ArdImpl;
 
@@ -81,9 +58,5 @@ impl RfbImpl for ArdImpl {
             MouseButton::Right => Some(MouseButtonMask::ARD_RIGHT),
             MouseButton::X1 | MouseButton::X2 => None,
         }
-    }
-
-    fn as_any(&self) -> &dyn Any {
-        self
     }
 }

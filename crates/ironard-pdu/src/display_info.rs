@@ -263,6 +263,7 @@ impl PartialEq for ArdDisplay2 {
 
 impl_pdu_pod!(ArdDisplay2);
 
+// begin-no-coverage //
 impl Display for ArdDisplay2 {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         write!(
@@ -286,6 +287,7 @@ impl Display for ArdDisplay2 {
         )
     }
 }
+// end-no-coverage //
 
 #[derive(Debug, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -393,6 +395,7 @@ impl PduEncode for ArdDisplayInfo2 {
 
 impl_pdu_pod!(ArdDisplayInfo2);
 
+// begin-no-coverage //
 impl Display for ArdDisplayInfo2 {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         writeln!(
@@ -415,3 +418,4 @@ impl Display for ArdDisplayInfo2 {
         Ok(())
     }
 }
+// end-no-coverage //
