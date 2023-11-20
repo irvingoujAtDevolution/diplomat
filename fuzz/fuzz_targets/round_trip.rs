@@ -2,6 +2,7 @@
 
 use ironard_pdu::{ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
+use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
@@ -104,6 +105,8 @@ wrapper! {
         VncAuthenticationChallenge,
         VncAuthenticationResponse,
         DhChallenge<'a>,
+        MsLogon2DhChallenge,
+        MsLogon2Response,
         MandatoryClientMessage<'a>,
         ArdClientMessage,
         ArdDisplayInfo,

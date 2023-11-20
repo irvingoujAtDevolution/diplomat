@@ -1,6 +1,5 @@
 use ironvnc_pdu::security::{
-    DhChallenge, DhResponse, MsLogon2DhChallenge, MsLogon2Response, VncAuthenticationChallenge,
-    VncAuthenticationResponse, DH_CREDENTIALS_LEN, MSLOGON_ENCRYPTED_PASSWORD_SIZE, MSLOGON_ENCRYPTED_USERNAME_SIZE,
+    DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationResponse, DH_CREDENTIALS_LEN,
 };
 use proptest::collection::vec;
 use proptest::prelude::{any, prop};
@@ -41,36 +40,6 @@ prop_compose! {
         DhResponse {
             encrypted_credentials: encrypted_credentials.into(),
             client_public_key: client_public_key.into(),
-        }
-    }
-}
-
-prop_compose! {
-    pub fn mslogon2_dh_challenge()
-        (
-            generator in proptest::array::uniform8(any::<u8>()),
-            modulus in proptest::array::uniform8(any::<u8>()),
-            public_value in proptest::array::uniform8(any::<u8>()),
-        ) -> MsLogon2DhChallenge {
-        MsLogon2DhChallenge {
-            generator,
-            modulus,
-            public_value,
-        }
-    }
-}
-
-prop_compose! {
-    pub fn mslogon2_response()
-        (
-            public_value in proptest::array::uniform8(any::<u8>()),
-            encrypted_username in vec(any::<u8>(), MSLOGON_ENCRYPTED_USERNAME_SIZE),
-            encrypted_password in  vec(any::<u8>(), MSLOGON_ENCRYPTED_PASSWORD_SIZE),
-        ) -> MsLogon2Response {
-        MsLogon2Response {
-            public_value,
-            encrypted_username: encrypted_username.try_into().unwrap(),
-            encrypted_password: encrypted_password.try_into().unwrap(),
         }
     }
 }

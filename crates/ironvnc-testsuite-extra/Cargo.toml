@@ -20,6 +20,7 @@ ironvnc-pdu.workspace = true
 ironard-pdu.workspace = true
 ironrealvnc-pdu.workspace = true
 ironvencrypt-pdu.workspace = true
+ironultravnc-pdu.workspace = true
 ironvnc-connector.workspace = true
 ironvnc-async.workspace = true
 bytes = "1.5"

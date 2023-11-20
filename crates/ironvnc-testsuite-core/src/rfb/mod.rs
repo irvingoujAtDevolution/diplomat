@@ -9,9 +9,7 @@ use ironvnc_pdu::handshake::{
 use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
 use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
-use ironvnc_pdu::security::{
-    DhChallenge, MsLogon2DhChallenge, MsLogon2Response, VncAuthenticationChallenge, VncAuthenticationResponse,
-};
+use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_pdu::server::{
     Bell, Color, FramebufferUpdate, MandatoryServerMessage, OwnedServerCutText, ServerCutText, SetColorMapEntries,
 };
@@ -24,10 +22,7 @@ use crate::AnyEncoding;
 
 #[rustfmt::skip]
 pub use encoding::{encoding_data, encoding_id, rectangle};
-pub use security::{
-    dh_challenge, dh_response, mslogon2_dh_challenge, mslogon2_response, vnc_authentication_challenge,
-    vnc_authentication_response,
-};
+pub use security::{dh_challenge, dh_response, vnc_authentication_challenge, vnc_authentication_response};
 
 mod encoding;
 mod security;
@@ -65,8 +60,6 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
         payload(vnc_authentication_challenge()).prop_map(|(_, payload)| (VncAuthenticationChallenge::HINT, payload)),
         payload(vnc_authentication_response()).prop_map(|(_, payload)| (VncAuthenticationResponse::HINT, payload)),
         payload(dh_challenge()).prop_map(|(_, payload)| (DhChallenge::HINT, payload)),
-        payload(mslogon2_dh_challenge()).prop_map(|(_, payload)| (MsLogon2DhChallenge::HINT, payload)),
-        payload(mslogon2_response()).prop_map(|(_, payload)| (MsLogon2Response::HINT, payload)),
         payload(set_color_map_entries()).prop_map(|(_, payload)| (SetColorMapEntries::HINT, payload)),
         payload(bell()).prop_map(|(_, payload)| (Bell::HINT, payload)),
         payload(server_cut_text()).prop_map(|(_, payload)| (ServerCutText::HINT, payload)),

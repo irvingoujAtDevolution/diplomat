@@ -19,6 +19,7 @@ ironard-mvs = { version = "0.1", path = "crates/ironard-mvs" }
 ironard-pdu = { version = "0.1", path = "crates/ironard-pdu" }
 ironrealvnc-pdu = { version = "0.1", path = "crates/ironrealvnc-pdu" }
 ironvencrypt-pdu = { version = "0.1", path = "crates/ironvencrypt-pdu" }
+ironultravnc-pdu = { version = "0.1", path = "crates/ironultravnc-pdu"}
 ironvnc-async = { version = "0.1", path = "crates/ironvnc-async" }
 ironvnc-connector = { version = "0.1", path = "crates/ironvnc-connector" }
 ironvnc-graphics = { version = "0.1", path = "crates/ironvnc-graphics" }

@@ -322,6 +322,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironultravnc-pdu"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "ironvnc-pdu",
+]
+
+[[package]]
 name = "ironvencrypt-pdu"
 version = "0.1.0"
 dependencies = [
@@ -341,6 +349,7 @@ dependencies = [
  "ecb",
  "ironard-mvs",
  "ironrealvnc-pdu",
+ "ironultravnc-pdu",
  "ironvencrypt-pdu",
  "ironvnc-graphics",
  "ironvnc-pdu",
@@ -362,6 +371,7 @@ dependencies = [
  "ironard-mvs",
  "ironard-pdu",
  "ironrealvnc-pdu",
+ "ironultravnc-pdu",
  "ironvencrypt-pdu",
  "ironvnc-connector",
  "ironvnc-graphics",

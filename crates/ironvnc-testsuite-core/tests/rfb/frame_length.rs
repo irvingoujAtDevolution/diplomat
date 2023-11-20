@@ -7,8 +7,8 @@ use ironvnc_pdu::handshake::{
 use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
 use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
 use ironvnc_pdu::security::{
-    DhAuthenticationPduHint, DhChallenge, DhResponse, MsLogon2AuthenticationPduHint, MsLogon2DhChallenge,
-    MsLogon2Response, VncAuthenticationChallenge, VncAuthenticationPduHint, VncAuthenticationResponse,
+    DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
+    VncAuthenticationResponse,
 };
 use ironvnc_pdu::server::{Bell, ServerCutText, ServerPduHint, SetColorMapEntries};
 use ironvnc_pdu::PduEncode;
@@ -72,11 +72,6 @@ fn consume_as_much_as_advertised() {
                 DhAuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<DhChallenge>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<MsLogon2AuthenticationPduHint>(hint).copied() {
-            match hint {
-                MsLogon2AuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<MsLogon2DhChallenge>(&payload),
-                MsLogon2AuthenticationPduHint::Response => assert_consumed_equal_frame_length_property::<MsLogon2Response>(&payload),
-            }
         } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ScreenHint>(hint).copied() {
             match hint {
                 ScreenHint::Screen => assert_consumed_equal_frame_length_property::<Screen>(&payload),
@@ -105,8 +100,6 @@ frame_length_tests! {
     vnc_authentication_response;
     dh_challenge;
     dh_response;
-    mslogon2_dh_challenge;
-    mslogon2_response;
     screen;
     extended_desktop_size;
     set_desktop_size;

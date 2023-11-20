@@ -12,6 +12,7 @@ pub mod macros;
 pub mod rand;
 pub mod realvnc;
 pub mod rfb;
+pub mod ultra;
 pub mod vencrypt;
 
 define_encoding_set! {

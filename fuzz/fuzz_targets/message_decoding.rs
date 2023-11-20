@@ -2,6 +2,7 @@
 
 use ironard_pdu::{ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
+use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
@@ -59,6 +60,8 @@ fuzz_target!(|data: &[u8]| {
     decode::<VncAuthenticationChallenge>(data);
     decode::<VncAuthenticationResponse>(data);
     decode::<DhChallenge>(data);
+    decode::<MsLogon2DhChallenge>(data);
+    decode::<MsLogon2Response>(data);
     decode::<MandatoryClientMessage>(data);
     decode::<SetColorMapEntries>(data);
     decode::<Bell>(data);

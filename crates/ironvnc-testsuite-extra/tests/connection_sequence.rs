@@ -3,6 +3,7 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use bytes::BytesMut;
+use ironultravnc_pdu::mslogon2::MsLogon2DhChallenge;
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
@@ -14,7 +15,7 @@ use ironvnc_pdu::handshake::{
 };
 use ironvnc_pdu::initialisation::{OwnedServerInit, ServerInit};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
-use ironvnc_pdu::security::{DhChallenge, MsLogon2DhChallenge, VncAuthenticationChallenge};
+use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge};
 use ironvnc_pdu::string::VncStr;
 use ironvnc_pdu::PduEncode;
 use rand_core::OsRng;

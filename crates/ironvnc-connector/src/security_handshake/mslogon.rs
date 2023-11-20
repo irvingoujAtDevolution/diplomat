@@ -10,12 +10,12 @@ use cbc::Encryptor as CbcEncryptor;
 use des::cipher::block_padding::NoPadding;
 use des::cipher::BlockEncryptMut;
 use des::Des;
-use ironvnc_pdu::cursor::WriteCursor;
-use ironvnc_pdu::handshake::SecurityType;
-use ironvnc_pdu::security::{
+use ironultravnc_pdu::mslogon2::{
     MsLogon2DhChallenge, MsLogon2Response, MSLOGON_DH_KEY_SIZE, MSLOGON_ENCRYPTED_PASSWORD_SIZE,
     MSLOGON_ENCRYPTED_USERNAME_SIZE,
 };
+use ironvnc_pdu::cursor::WriteCursor;
+use ironvnc_pdu::handshake::SecurityType;
 use ironvnc_pdu::{PduDecode, PduEncode};
 
 use crate::client::GenericAuthIdentity;

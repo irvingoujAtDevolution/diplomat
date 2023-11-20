@@ -15,4 +15,5 @@ mod graphics;
 mod mvs;
 mod realvnc;
 mod rfb;
+mod ultra;
 mod vencrypt;
