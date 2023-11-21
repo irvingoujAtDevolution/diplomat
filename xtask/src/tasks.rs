@@ -111,6 +111,7 @@ pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn fuzz_install(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FUZZ-INSTALL");
+    windows_skip!();
 
     if !is_installed(sh, "cargo-fuzz") {
         // Install in debug because it's faster to compile and we don't need execution speed anyway.
@@ -123,15 +124,25 @@ pub fn fuzz_install(sh: &Shell) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn fuzz_run(sh: &Shell) -> anyhow::Result<()> {
+pub fn fuzz_run(sh: &Shell, duration: Option<u32>, target: Option<String>) -> anyhow::Result<()> {
     let _s = Section::new("FUZZ-RUN");
+    windows_skip!();
 
     let _guard = sh.push_dir("./fuzz");
 
-    for target in FUZZ_TARGETS {
+    let duration = duration.unwrap_or(5).to_string();
+    let target_from_user = target.as_deref().map(|value| [value]);
+
+    let targets = if let Some(target) = &target_from_user {
+        target
+    } else {
+        FUZZ_TARGETS
+    };
+
+    for target in targets {
         cmd!(
             sh,
-            "rustup run {NIGHTLY_TOOLCHAIN} cargo fuzz run {target} -- -max_total_time=5s"
+            "rustup run {NIGHTLY_TOOLCHAIN} cargo fuzz run {target} -- -max_total_time={duration}"
         )
         .run()?;
     }
@@ -141,12 +152,21 @@ pub fn fuzz_run(sh: &Shell) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn fuzz_corpus_minify(sh: &Shell) -> anyhow::Result<()> {
+pub fn fuzz_corpus_minify(sh: &Shell, target: Option<String>) -> anyhow::Result<()> {
     let _s = Section::new("FUZZ-CORPUS-MINIFY");
+    windows_skip!();
 
     let _guard = sh.push_dir("./fuzz");
 
-    for target in FUZZ_TARGETS {
+    let target_from_user = target.as_deref().map(|value| [value]);
+
+    let targets = if let Some(target) = &target_from_user {
+        target
+    } else {
+        FUZZ_TARGETS
+    };
+
+    for target in targets {
         cmd!(sh, "rustup run {NIGHTLY_TOOLCHAIN} cargo fuzz cmin {target}").run()?;
     }
 
@@ -155,6 +175,7 @@ pub fn fuzz_corpus_minify(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn fuzz_corpus_fetch(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FUZZ-CORPUS-FETCH");
+    windows_skip!();
 
     cmd!(
         sh,
@@ -167,6 +188,7 @@ pub fn fuzz_corpus_fetch(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn fuzz_corpus_push(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FUZZ-CORPUS-PUSH");
+    windows_skip!();
 
     cmd!(
         sh,

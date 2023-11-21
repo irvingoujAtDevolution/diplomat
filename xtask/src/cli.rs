@@ -17,9 +17,10 @@ TASKS:
   check locks         Checks for lock files that needs to be updated
   fuzz install        Installs required dependencies for fuzzing
   fuzz run            Fuzz all targets for a few seconds
-  fuzz corpus-min     Minify fuzzing corpus
-  fuzz corpus-fetch   Minify fuzzing corpus
-  fuzz corpus-push    Minify fuzzing corpus
+  fuzz corpus-min [--target <NAME>]
+                      Minify fuzzing corpus for a specific target (or all if unspecified)
+  fuzz corpus-push    Push fuzzing corpus to Azure storage
+  fuzz corpus-fetch   Fetch fuzzing corpus from Azure storage
   duvet install       Install appropriate duvet binary in ./target/bin folder
   duvet report        Generates specification compliance report
   deploy gh-pages     Deploys GitHub pages
@@ -36,6 +37,11 @@ pub fn print_help() {
     println!("{HELP}");
 }
 
+pub struct Args {
+    pub verbose: bool,
+    pub action: Action,
+}
+
 pub enum Action {
     ShowHelp,
     CheckAll,
@@ -45,8 +51,13 @@ pub enum Action {
     CheckWasm,
     CheckLocks,
     FuzzInstall,
-    FuzzRun,
-    FuzzCorpusMin,
+    FuzzRun {
+        duration: Option<u32>,
+        target: Option<String>,
+    },
+    FuzzCorpusMin {
+        target: Option<String>,
+    },
     FuzzCorpusFetch,
     FuzzCorpusPush,
     DuvetInstall,
@@ -54,13 +65,18 @@ pub enum Action {
     DeployGitHubPages,
     CovInstall,
     CovUpdate,
-    CovReport { html_report: bool },
-    CovReportGitHub { repo: String, pr: u32 },
+    CovReport {
+        html_report: bool,
+    },
+    CovReportGitHub {
+        repo: String,
+        pr: u32,
+    },
     CovGrcov,
     Clean,
 }
 
-pub fn parse_args() -> anyhow::Result<Action> {
+pub fn parse_args() -> anyhow::Result<Args> {
     let mut args = pico_args::Arguments::from_env();
 
     let action = if args.contains(["-h", "--help"]) {
@@ -79,8 +95,13 @@ pub fn parse_args() -> anyhow::Result<Action> {
             },
             Some("fuzz") => match args.subcommand()?.as_deref() {
                 Some("install") => Action::FuzzInstall,
-                Some("run") | None => Action::FuzzRun,
-                Some("corpus-min") => Action::FuzzCorpusMin,
+                Some("run") | None => Action::FuzzRun {
+                    duration: args.opt_value_from_str("--duration")?,
+                    target: args.opt_value_from_str("--target")?,
+                },
+                Some("corpus-min") => Action::FuzzCorpusMin {
+                    target: args.opt_value_from_str("--target")?,
+                },
                 Some("corpus-fetch") => Action::FuzzCorpusFetch,
                 Some("corpus-push") => Action::FuzzCorpusPush,
                 Some(_) => anyhow::bail!("Unknown fuzz action"),
@@ -112,5 +133,7 @@ pub fn parse_args() -> anyhow::Result<Action> {
         }
     };
 
-    Ok(action)
+    let verbose = args.contains(["-v", "--verbose"]);
+
+    Ok(Args { verbose, action })
 }

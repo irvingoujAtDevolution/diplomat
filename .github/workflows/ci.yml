@@ -9,7 +9,20 @@ on:
   workflow_dispatch:
 
 env:
+  # Disable incremental compilation. CI builds are often closer to from-scratch builds, as changes
+  # are typically bigger than from a local edit-compile cycle.
+  # Incremental compilation also significantly increases the amount of IO and the size of ./target
+  # folder, which makes caching less effective.
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_RETRY: 10
+  RUSTUP_MAX_RETRIES: 10
+  RUST_BACKTRACE: short
   CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+  # Cache should never takes more than a few seconds to get downloaded.
+  # If it does, let’s just rebuild from scratch instead of hanging "forever".
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1
+  # Disabling debug info so compilation is faster and ./target folder is smaller.
+  CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
   formatting:
@@ -20,7 +33,7 @@ jobs:
       - uses: actions/checkout@v3
 
       - name: Check formatting
-        run: cargo xtask check fmt
+        run: cargo xtask check fmt -v
   
   lints:
     name: Lints
@@ -30,20 +43,14 @@ jobs:
     steps:
       - uses: actions/checkout@v3
 
-      - name: Cache
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.cargo/registry/
-            ~/.cargo/git/
-            ./target/
-          key: ${{ runner.os }}-lints-${{ hashFiles('Cargo.lock') }}
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2.3.0
 
       - name: Check clippy
-        run: cargo xtask check lints
+        run: cargo xtask check lints -v
 
       - name: Check lock files
-        run: cargo xtask check locks
+        run: cargo xtask check locks -v
 
   wasm:
     name: WASM target
@@ -53,20 +60,14 @@ jobs:
     steps:
       - uses: actions/checkout@v3
 
-      - name: Cache
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.cargo/registry/
-            ~/.cargo/git/
-            ./target/
-          key: ${{ runner.os }}-wasm-${{ hashFiles('Cargo.lock') }}
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2.3.0
 
       - name: Prepare runner
         run: sudo apt install wabt
 
       - name: Check WASM
-        run: cargo xtask check wasm
+        run: cargo xtask check wasm -v
 
   tests:
     name: Tests [${{ matrix.os }}]
@@ -85,40 +86,27 @@ jobs:
     steps:
       - uses: actions/checkout@v3
 
-      - name: Cache
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.cargo/registry/
-            ~/.cargo/git/
-            ./target/
-          key: ${{ runner.os }}-tests-${{ hashFiles('Cargo.lock') }}
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2.3.0
 
       - name: Test [${{ matrix.os }}]
-        run: cargo xtask check tests
+        run: cargo xtask check tests -v
 
       - name: Check lock files
-        run: cargo xtask check locks
+        run: cargo xtask check locks -v
 
   fuzz:
     name: Fuzzing
     runs-on: ubuntu-20.04
     needs: formatting
-    env:
-      AZURE_STORAGE_KEY: ${{ secrets.CORPUS_AZURE_STORAGE_KEY }}
 
     steps:
       - uses: actions/checkout@v3
 
-      - name: Cache
-        uses: actions/cache@v3
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2.3.0
         with:
-          path: |
-            ~/.cargo/registry/
-            ~/.cargo/git/
-            ./target/
-            ./fuzz/target/
-          key: ${{ runner.os }}-fuzz-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('fuzz/Cargo.lock') }}
+          workspaces: fuzz -> target
 
       - name: Fuzz subcommand installation cache
         uses: actions/cache@v3
@@ -128,19 +116,11 @@ jobs:
 
       - name: Prepare runner
         shell: pwsh
-        run: cargo xtask fuzz install
+        run: cargo xtask fuzz install -v
 
-      - name: Download fuzzing corpus
-        run: cargo xtask fuzz corpus-fetch
-
+      # Simply run all fuzz targets for a few seconds, just checking there is nothing obviously wrong at a quick glance
       - name: Fuzz
-        run: cargo xtask fuzz run
-
-      - name: Minify fuzzing corpus
-        run: cargo xtask fuzz corpus-min
-
-      - name: Upload fuzzing corpus
-        run: cargo xtask fuzz corpus-push
+        run: cargo xtask fuzz run -v
 
       - name: Check lock files
-        run: cargo xtask check locks
+        run: cargo xtask check locks -v
