@@ -52,10 +52,12 @@ struct ArdImpl;
 
 impl RfbImpl for ArdImpl {
     fn button_to_mask(&self, button: MouseButton) -> Option<MouseButtonMask> {
+        // For some reason, ARD is not using the same button IDs as standard RFB protocol.
+        // Right button is swapped with middle button.
         match button {
-            MouseButton::Left => Some(MouseButtonMask::ARD_LEFT),
-            MouseButton::Middle => Some(MouseButtonMask::ARD_MIDDLE),
-            MouseButton::Right => Some(MouseButtonMask::ARD_RIGHT),
+            MouseButton::Left => Some(MouseButtonMask::LEFT),
+            MouseButton::Middle => Some(MouseButtonMask::RIGHT),
+            MouseButton::Right => Some(MouseButtonMask::MIDDLE),
             MouseButton::X1 | MouseButton::X2 => None,
         }
     }
