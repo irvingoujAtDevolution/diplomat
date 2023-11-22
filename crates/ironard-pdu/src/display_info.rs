@@ -268,10 +268,10 @@ impl Display for ArdDisplay2 {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "ArdDisplay2: backing scale: {:.2} display scale: {:.2} display id: {} \
-                            display coords: left: {} top: {} right: {} bottom: {} \
-                            backing coords: left: {} top: {} right: {} bottom: {} \
-                            displayFlags: {}",
+            "ARD_DISPLAY_2(backing_scale={:.2} display_scale={:.2} display_id={} \
+                            display_coords={{left={} top={} right={} bottom={}}} \
+                            backing_coords={{left={} top={} right={} bottom={}}} \
+                            flags={:#X})",
             self.backing_scale_factor,
             self.scale_factor,
             self.id,
@@ -283,7 +283,7 @@ impl Display for ArdDisplay2 {
             self.backing_top,
             self.backing_right,
             self.backing_bottom,
-            self.flags
+            self.flags,
         )
     }
 }
@@ -398,9 +398,9 @@ impl_pdu_pod!(ArdDisplayInfo2);
 // begin-no-coverage //
 impl Display for ArdDisplayInfo2 {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
-        writeln!(
+        write!(
             f,
-            "ArdDisplayInfo2: version: {} {}x{} {}x{} id: {} flags: {} number of displays: {}",
+            "ARD_DISPLAY_INFO_2(version={} display={}x{} backing={}x{} id={} flags={:#X}",
             self.version,
             self.global_display_width,
             self.global_display_height,
@@ -408,12 +408,13 @@ impl Display for ArdDisplayInfo2 {
             self.global_backing_height,
             self.id,
             self.flags,
-            self.displays.len()
         )?;
 
-        for display in self.displays.iter() {
-            writeln!(f, "{display}")?;
+        for (idx, display) in self.displays.iter().enumerate() {
+            write!(f, " {idx}:{display}")?;
         }
+
+        write!(f, ")")?;
 
         Ok(())
     }
