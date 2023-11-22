@@ -1,7 +1,6 @@
-use anyhow::Context;
+use anyhow::Context as _;
 use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo2, ArdSetDisplay};
-use ironvnc::pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
-use ironvnc::pdu::{PduDecode, PduDecodeWithContext, PduWithContext};
+use ironvnc::pdu::server::{FramebufferUpdate, MandatoryServerMessageContext};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::ErasedReadWrite;
 use ironvnc_graphics::Color;
@@ -16,42 +15,43 @@ async fn receive_ard_display_info2(
     message_context: &MandatoryServerMessageContext,
 ) -> anyhow::Result<ArdDisplayInfo2> {
     use ironard_pdu::ArdDisplayInfoId2;
-    use ironvnc::pdu::define_encoding_set;
 
-    define_encoding_set! {
-        pub enum ArdDisplayInfoId2Encoding {
-            ArdDisplayInfoId2,
-        }
-    }
+    // Read exactly one frameupdate message containing a single rectangle using the ARD_DISPLAY_INFO_ID_2 Pseudo-encoding.
 
-    let frame = framed
-        .read_frame(|src| {
-            <MandatoryServerMessage<'_, ArdDisplayInfoId2Encoding> as PduWithContext>::find_frame_length(
-                src,
-                message_context,
-            )
-        })
-        .await;
+    let frame;
+    let update = {
+        use ironvnc::pdu::{PduDecodeWithContext as _, PduWithContext as _};
 
-    let frame = frame.context("read frame")?;
-    let frame = frame.context("end of stream")?;
-    trace!(length = frame.len(), "Frame received");
+        frame = framed
+            .read_frame(|src| {
+                FramebufferUpdate::<'_, ArdDisplayInfoId2>::find_frame_length(src, &message_context.pixel_format)
+            })
+            .await
+            .context("read initial framebuffer update")?
+            .context("end of stream")?;
+        trace!(length = frame.len(), "Frame received");
 
-    let message = MandatoryServerMessage::<ArdDisplayInfoId2Encoding>::decode_with_context(&frame, message_context)
-        .context("decode frame")?;
-    trace!(?message, "Received");
+        let message =
+            FramebufferUpdate::<ArdDisplayInfoId2>::decode_with_context(&frame, &message_context.pixel_format)
+                .context("decode initial framebuffer update")?;
+        trace!(?message, "Received");
 
-    let display_info2 = match message {
-        MandatoryServerMessage::FramebufferUpdate(update) => {
-            let rectangle = update.rectangles.first().expect("ArdDisplayInfoId2 must be present");
-            ArdDisplayInfo2::decode(&rectangle.encoding_data)?
-        }
-        MandatoryServerMessage::SetColorMapEntries(_)
-        | MandatoryServerMessage::Bell(_)
-        | MandatoryServerMessage::ServerCutText(_) => unreachable!(),
+        message
     };
 
-    Ok(display_info2)
+    // Decode the ARD_DISPLAY_INFO_ID_2 rectangle.
+
+    {
+        use ironvnc::pdu::PduDecode as _;
+
+        let rectangle = update
+            .rectangles
+            .first()
+            .context("no rectangle in first framebuffer update message")?;
+        let display_info2 = ArdDisplayInfo2::decode(&rectangle.encoding_data)?;
+
+        Ok(display_info2)
+    }
 }
 
 struct ArdDisplaySelected {
@@ -75,7 +75,7 @@ fn select_ard_display(display_info2: ArdDisplayInfo2, ard_display_id: Option<u32
             scale_factor: display.backing_scale_factor,
         }
     } else {
-        // use global screen
+        // Fallback to the global screen.
 
         // This scale factor determination is the same that is used in FreeVNC
         // https://github.com/Devolutions/freevnc/blob/996306be260ae6bbd59156d2ac2a17fc05613cea/libfreevnc/update.c#L2013
@@ -112,8 +112,11 @@ pub async fn ard_session_setup(
     } = select_ard_display(ard_display_info2, ard_display_id);
 
     info!(
-        "Using ARD screen under {screen_id} id with {width}:{height} resolution and {:.2} scale factor",
-        scale_factor
+        screen_id,
+        width,
+        height,
+        scale_factor = format!("{scale_factor:.2}"),
+        "Select ARD screen"
     );
 
     frontend_handle.emit_window_resizable(true);

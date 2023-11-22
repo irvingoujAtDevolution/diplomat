@@ -15,7 +15,7 @@ use core::mem::size_of;
 
 use crate::clipboard::VncClipboardBody;
 use crate::cursor::{ReadCursor, WriteCursor};
-use crate::encoding::{EncodingId, EncodingType, Rectangle};
+use crate::encoding::{EncodingType, Rectangle};
 use crate::padding::Padding;
 use crate::pixel_format::PixelFormat;
 use crate::string::VncStr;
@@ -121,7 +121,7 @@ pub type OwnedMandatoryServerMessage<E> = MandatoryServerMessage<'static, E>;
 
 impl<E> IntoOwnedPdu for MandatoryServerMessage<'_, E>
 where
-    E: EncodingType + TryFrom<EncodingId, Error = Error> + 'static,
+    E: EncodingType + 'static,
 {
     type Owned = OwnedMandatoryServerMessage<E>;
 
@@ -159,7 +159,7 @@ pub struct MandatoryServerMessageContext {
 
 impl<'a, E> PduWithContext for MandatoryServerMessage<'a, E>
 where
-    E: EncodingType + TryFrom<EncodingId, Error = Error>,
+    E: EncodingType,
 {
     type Context<'ctx> = &'ctx MandatoryServerMessageContext;
 
@@ -181,7 +181,7 @@ where
 
 impl<'a, E> PduEncode for MandatoryServerMessage<'a, E>
 where
-    E: EncodingType + TryFrom<EncodingId, Error = Error>,
+    E: EncodingType,
 {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
@@ -213,7 +213,7 @@ where
 
 impl<'de, E> PduDecodeWithContext<'de> for MandatoryServerMessage<'de, E>
 where
-    E: EncodingType + TryFrom<EncodingId, Error = Error>,
+    E: EncodingType,
 {
     fn decode_cursor_with_context<'ctx>(
         src: &mut ReadCursor<'de>,
@@ -251,7 +251,7 @@ pub type OwnedFramebufferUpdate<E> = FramebufferUpdate<'static, E>;
 
 impl<E> IntoOwnedPdu for FramebufferUpdate<'_, E>
 where
-    E: EncodingType + TryFrom<EncodingId, Error = Error> + 'static,
+    E: EncodingType + 'static,
 {
     type Owned = OwnedFramebufferUpdate<E>;
 
@@ -278,7 +278,7 @@ impl<'a, E> TypedPdu for FramebufferUpdate<'a, E> {
 
 impl<'a, E> PduWithContext for FramebufferUpdate<'a, E>
 where
-    E: EncodingType + TryFrom<EncodingId, Error = Error>,
+    E: EncodingType,
 {
     type Context<'ctx> = &'ctx PixelFormat;
 
@@ -306,7 +306,7 @@ where
 
 impl<'a, E> TypedPduEncode for FramebufferUpdate<'a, E>
 where
-    E: EncodingType + TryFrom<EncodingId, Error = Error>,
+    E: EncodingType,
 {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
@@ -335,7 +335,7 @@ where
 
 impl<'de, E> PduDecodeWithContext<'de> for FramebufferUpdate<'de, E>
 where
-    E: EncodingType + TryFrom<EncodingId, Error = Error>,
+    E: EncodingType,
 {
     fn decode_cursor_with_context<'ctx>(
         src: &mut ReadCursor<'de>,
@@ -356,7 +356,7 @@ where
 
 impl<'de, E> ServerPduDecodeWithContext<'de> for FramebufferUpdate<'de, E>
 where
-    E: EncodingType + TryFrom<EncodingId, Error = Error>,
+    E: EncodingType,
 {
     fn decode_body_cursor_with_context<'ctx>(
         src: &mut ReadCursor<'de>,

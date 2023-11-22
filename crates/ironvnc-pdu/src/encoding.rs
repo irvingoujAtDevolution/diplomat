@@ -328,7 +328,14 @@ pub trait Encoding {
     ) -> Result<usize, Error>;
 }
 
-pub trait EncodingType: fmt::Debug {
+pub trait EncodingType {
+    // HACK: workaround E0210 for `impl<T: Encoding + Default> TryFrom<EncodingId> for T`
+    // In the past, we used the `TryFrom<EncodingId, Error = crate::Error>` trait bound, but it’s
+    // just more convenient like this.
+    fn from_encoding_id(id: EncodingId) -> Result<Self, Error>
+    where
+        Self: Sized;
+
     fn is_pseudo(&self) -> bool;
 
     fn write_data(&self, data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error>;
@@ -352,6 +359,58 @@ pub trait EncodingType: fmt::Debug {
     fn tag_length(&self) -> usize;
 
     fn encoding_id(&self) -> EncodingId;
+}
+
+// `Encoding`s themselves can be used like an `EncodingType` as well (for convenience)
+impl<T: Encoding + Default> EncodingType for T {
+    fn from_encoding_id(id: EncodingId) -> Result<Self, Error>
+    where
+        Self: Sized,
+    {
+        if T::ID == id {
+            Ok(T::default())
+        } else {
+            Err(Error::Other {
+                context: crate::ErrorContext::new("unsupported encoding type"),
+            })
+        }
+    }
+
+    fn is_pseudo(&self) -> bool {
+        T::IS_PSEUDO
+    }
+
+    fn write_data(&self, data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        T::write_data(data, dst)
+    }
+
+    fn read_data<'de>(
+        &self,
+        src: &mut ReadCursor<'de>,
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<&'de [u8], Error> {
+        T::read_data(src, pixel_format, rect_width, rect_height)
+    }
+
+    fn find_data_length(
+        &self,
+        bytes: &[u8],
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<usize, Error> {
+        T::find_data_length(bytes, pixel_format, rect_width, rect_height)
+    }
+
+    fn tag_length(&self) -> usize {
+        T::TAG_LENGTH
+    }
+
+    fn encoding_id(&self) -> EncodingId {
+        T::ID
+    }
 }
 
 /// The simplest encoding type: raw pixel data.
@@ -549,7 +608,7 @@ where
 
 impl<'data, E> Rectangle<'data, E>
 where
-    E: EncodingType + TryFrom<EncodingId, Error = Error>,
+    E: EncodingType,
 {
     pub const FIXED_PART_SIZE: usize =
         2 /* x position */ + 2 /* y position */ + 2 /* width */ + 2 /* height */ + EncodingId::S32_LENGTH /* encoding-type */;
@@ -579,7 +638,7 @@ where
         let y_position = src.read_u16();
         let width = src.read_u16();
         let height = src.read_u16();
-        let encoding_type = E::try_from(EncodingId::from(src.read_i32()))?;
+        let encoding_type = E::from_encoding_id(EncodingId::from(src.read_i32()))?;
 
         let encoding_data = encoding_type.read_data(src, pixel_format, width, height)?;
 
@@ -602,7 +661,7 @@ where
         let _y_position = src.read_u16();
         let width = src.read_u16();
         let height = src.read_u16();
-        let encoding_type = E::try_from(EncodingId::from(src.read_i32()))?;
+        let encoding_type = E::from_encoding_id(EncodingId::from(src.read_i32()))?;
 
         let payload_length = encoding_type.find_data_length(src.remaining(), pixel_format, width, height)?;
 

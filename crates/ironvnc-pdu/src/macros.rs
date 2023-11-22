@@ -187,19 +187,19 @@ macro_rules! define_encoding_set {
         }
 
         impl $crate::encoding::EncodingType for $set_name {
-            fn is_pseudo(&self) -> bool {
-                use $crate::encoding::Encoding as _;
+            fn from_encoding_id(id: $crate::encoding::EncodingId) -> Result<Self, $crate::Error> {
+                <Self as TryFrom<$crate::encoding::EncodingId>>::try_from(id)
+            }
 
+            fn is_pseudo(&self) -> bool {
                 match self {
-                    $( Self::$encoding_name => $encoding_name::IS_PSEUDO, )*
+                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::IS_PSEUDO, )*
                 }
             }
 
             fn write_data(&self, data: &[u8], dst: &mut $crate::cursor::WriteCursor<'_>) -> Result<(), $crate::Error> {
-                use $crate::encoding::Encoding as _;
-
                 match self {
-                    $( Self::$encoding_name => $encoding_name::write_data(data, dst), )*
+                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::write_data(data, dst), )*
                 }
             }
 
@@ -210,10 +210,8 @@ macro_rules! define_encoding_set {
                 rect_width: u16,
                 rect_height: u16
             ) -> Result<&'de [u8], $crate::Error> {
-                use $crate::encoding::Encoding as _;
-
                 match self {
-                    $( Self::$encoding_name => $encoding_name::read_data(src, pixel_format, rect_width, rect_height), )*
+                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::read_data(src, pixel_format, rect_width, rect_height), )*
                 }
             }
 
@@ -224,26 +222,20 @@ macro_rules! define_encoding_set {
                 rect_width: u16,
                 rect_height: u16
             ) -> Result<usize, $crate::Error> {
-                use $crate::encoding::Encoding as _;
-
                 match self {
-                    $( Self::$encoding_name => $encoding_name::find_data_length(src, pixel_format, rect_width, rect_height), )*
+                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::find_data_length(src, pixel_format, rect_width, rect_height), )*
                 }
             }
 
             fn tag_length(&self) -> usize {
-                use $crate::encoding::Encoding as _;
-
                 match self {
-                    $( Self::$encoding_name => $encoding_name::TAG_LENGTH, )*
+                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::TAG_LENGTH, )*
                 }
             }
 
             fn encoding_id(&self) -> $crate::encoding::EncodingId {
-                use $crate::encoding::Encoding as _;
-
                 match self {
-                    $( Self::$encoding_name => $encoding_name::ID, )*
+                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::ID, )*
                 }
             }
         }
