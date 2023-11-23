@@ -280,17 +280,6 @@ async fn active_session(
         pixel_format: server_init.pixel_format,
     };
 
-    // Send the initial framebuffer update request with incremental set to false.
-    send_framebuffer_update_request(&mut framed, &framebuffer, false).await?;
-
-    // After this, if using ExtendedDesktopSize pseudo-encoding, we expect an ExtendedDesktopSize rectangle:
-    // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#extendeddesktopsize-pseudo-encoding
-    // > The server must send an ExtendedDesktopSize rectangle in response to a FramebufferUpdateRequest
-    // > with incremental set to zero, assuming the client has requested the ExtendedDesktopSize
-    // > pseudo-encoding using the SetEncodings message. This requirement is needed so that the client
-    // > has a reliable way of fetching the initial screen configuration,
-    // > and to determine if the server supports the SetDesktopSize message.
-
     let mut pointer_button_mask = MouseButtonMask::empty();
     let mut pointer_x = 0;
     let mut pointer_y = 0;
