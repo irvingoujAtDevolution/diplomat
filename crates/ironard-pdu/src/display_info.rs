@@ -2,6 +2,7 @@ use alloc::vec::Vec;
 use core::fmt::{Display, Formatter};
 
 use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
+use ironvnc_pdu::encoding::{Encoding, EncodingId};
 use ironvnc_pdu::pixel_format::PixelFormat;
 use ironvnc_pdu::{
     cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Error, Pdu, PduDecode, PduEncode, PduHint,
@@ -153,6 +154,32 @@ impl PduEncode for ArdDisplayInfo {
 }
 
 impl_pdu_pod!(ArdDisplayInfo);
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ArdDisplayInfoId;
+
+impl Encoding for ArdDisplayInfoId {
+    const ID: EncodingId = EncodingId::ARD_DISPLAY_INFO_ID;
+
+    const IS_PSEUDO: bool = true;
+
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
+        let len = ArdDisplayInfo::find_frame_length(src.remaining())?;
+        ensure_size!(name: "ArdDisplayInfo", in: src, size: len);
+        Ok(src.read_slice(len))
+    }
+
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+        ArdDisplayInfo::find_frame_length(bytes)
+    }
+}
 
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -420,3 +447,38 @@ impl Display for ArdDisplayInfo2 {
     }
 }
 // end-no-coverage //
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ArdDisplayInfoId2;
+
+impl Encoding for ArdDisplayInfoId2 {
+    const ID: EncodingId = EncodingId::ARD_DISPLAY_INFO_ID_2;
+
+    const IS_PSEUDO: bool = true;
+
+    const TAG_LENGTH: usize = 2;
+
+    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u16(cast_length!(data.len(), "ArdDisplayInfoId2", "length")?);
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
+        ensure_size!(name: "ArdDisplayInfoId2", in: src, size: Self::TAG_LENGTH);
+        let len = usize::from(src.read_u16());
+        ensure_size!(name: "ArdDisplayInfoId2", in: src, size: len);
+        Ok(src.read_slice(len))
+    }
+
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+        ensure_size!(name: "ArdDisplayInfoId2", in: bytes, size: Self::TAG_LENGTH);
+
+        // TODO(@CBenoit): use `split_array_ref` when stabilized (https://github.com/rust-lang/rust/issues/90091)
+        let tag: [u8; Self::TAG_LENGTH] = bytes[..Self::TAG_LENGTH].try_into().unwrap();
+
+        let len = usize::from(u16::from_be_bytes(tag));
+
+        Ok(Self::TAG_LENGTH + len)
+    }
+}
