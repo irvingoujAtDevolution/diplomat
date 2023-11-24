@@ -276,8 +276,9 @@ async fn active_session(
         Color::DARK,
     );
 
-    let message_context = MandatoryServerMessageContext {
+    let message_ctx = MandatoryServerMessageContext {
         pixel_format: server_init.pixel_format,
+        encoding_set: &IronEncodingSet,
     };
 
     let mut pointer_button_mask = MouseButtonMask::empty();
@@ -297,7 +298,7 @@ async fn active_session(
     if version == ProtocolVersion::V_ARD {
         ard_session_setup(
             &mut session_context,
-            &message_context,
+            &message_ctx,
             &mut framed,
             frontend_handle,
             ard_display_id,
@@ -319,12 +320,12 @@ async fn active_session(
 
     'main_loop: loop {
         tokio::select! {
-            frame = framed.read_frame(|src| <MandatoryServerMessage<'_, IronEncoding> as PduWithContext>::find_frame_length(src, &message_context)) => {
+            frame = framed.read_frame(|src| <MandatoryServerMessage as PduWithContext>::find_frame_length(src, &message_ctx)) => {
                 let frame = frame.context("read frame")?;
                 let frame = frame.context("end of stream")?;
                 trace!(length = frame.len(), "Frame received");
 
-                let message = MandatoryServerMessage::<IronEncoding>::decode_with_context(&frame, &message_context).context("decode frame")?;
+                let message = MandatoryServerMessage::decode_with_context(&frame, &message_ctx).context("decode frame")?;
                 trace!(?message, "Received");
 
                 handle_server_message(
@@ -549,10 +550,10 @@ where
 }
 
 async fn handle_server_message(
-    session_context: &mut SessionContext,
+    session_ctx: &mut SessionContext,
     framed: &mut Framed<ErasedReadWrite>,
     decoders: &mut HashMap<ImageEncoding, Box<dyn PixelsDecoder>>,
-    message: MandatoryServerMessage<'_, IronEncoding>,
+    message: MandatoryServerMessage<'_>,
     frontend_handle: &FrontendHandle,
 ) -> anyhow::Result<()> {
     use rgb::alt::ARGB8;
@@ -563,15 +564,18 @@ async fn handle_server_message(
 
             for rectangle in framebuffer_update.rectangles {
                 let encoding::Rectangle {
-                    x_position,
-                    y_position,
-                    width,
-                    height,
-                    encoding_type,
+                    header:
+                        encoding::RectangleHeader {
+                            x_position,
+                            y_position,
+                            width,
+                            height,
+                            encoding_type: encoding_id,
+                        },
                     encoding_data,
                 } = rectangle;
 
-                let encoding_id = encoding_type.encoding_id();
+                let encoding_type = IronEncoding::from_encoding_id(encoding_id)?;
 
                 trace!(
                     %encoding_id,
@@ -582,6 +586,13 @@ async fn handle_server_message(
                     y_position,
                     "Processing rectangle"
                 );
+
+                let encoding_payload = encoding_type.unpack_payload(
+                    &encoding_data,
+                    &session_ctx.pixel_format,
+                    rectangle.header.width,
+                    rectangle.header.height,
+                )?;
 
                 match encoding_type {
                     IronEncoding::Raw | IronEncoding::Zlib | IronEncoding::ArdMvs => {
@@ -598,17 +609,17 @@ async fn handle_server_message(
                             ))
                         })?;
 
-                        decoder.decode(&encoding_data, &session_context.framebuffer, &mut rectangle)?;
-                        session_context.framebuffer.apply(&rectangle)?;
+                        decoder.decode(encoding_payload, &session_ctx.framebuffer, &mut rectangle)?;
+                        session_ctx.framebuffer.apply(&rectangle)?;
 
                         // NOTE: ARD and its MVS encoding may produce "empty" rectangles (Quantization, etc)
                         // TODO/INVESTIGATE: make sure this is normal behavior (we may be losing updates)
                         if rectangle.width() != 0 && rectangle.height() != 0 {
                             // TODO(@CBenoit): change ironvnc-graphics API to use `imgref` and `rgb` crates directly
-                            let img: Vec<ARGB8> = session_context
+                            let img: Vec<ARGB8> = session_ctx
                                 .framebuffer
                                 .buffer()
-                                .chunks_exact(usize::from(session_context.framebuffer.width()))
+                                .chunks_exact(usize::from(session_ctx.framebuffer.width()))
                                 .skip(usize::from(rectangle.y_position()))
                                 .take(usize::from(rectangle.height()))
                                 .flat_map(|row| {
@@ -637,8 +648,8 @@ async fn handle_server_message(
                         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
                         // > The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
                         // > as part of an update.
-                        let mut data = ReadCursor::new(&encoding_data);
-                        match CursorImage::decode(&mut data, &session_context.pixel_format, width, height) {
+                        let mut payload = ReadCursor::new(encoding_payload);
+                        match CursorImage::decode(&mut payload, &session_ctx.pixel_format, width, height) {
                             Ok(cursor_image) => {
                                 // TODO(@CBenoit): actually render the cursor
                                 // See: https://github.com/Devolutions/IronVNC/issues/118
@@ -654,19 +665,19 @@ async fn handle_server_message(
                         }
                     }
                     IronEncoding::ArdCursorImageAlpha => {
-                        let cursor_image_alpha_id = ArdCursorImageAlpha::decode(encoding_data.as_bytes())?;
+                        let cursor_image_alpha_id = ArdCursorImageAlpha::decode(encoding_payload)?;
                         debug!(cursor_id = ?cursor_image_alpha_id.cursor_id, "Received ArdCursorImageAlpha");
                     }
                     IronEncoding::ArdCursorPosition => {
                         debug!(?x_position, ?y_position, "Received ArdCursorPosition");
                     }
                     IronEncoding::ArdDisplayInfoId => {
-                        let mut data = ReadCursor::new(&encoding_data);
+                        let mut data = ReadCursor::new(encoding_payload);
                         let display_info = ArdDisplayInfo::decode_cursor(&mut data)?;
                         info!(?display_info);
                     }
                     IronEncoding::ArdDisplayInfoId2 => {
-                        let display_info2 = ArdDisplayInfo2::decode(&encoding_data)?;
+                        let display_info2 = ArdDisplayInfo2::decode(encoding_payload)?;
                         info!(%display_info2);
                     }
                     IronEncoding::ExtendedDesktopSize => {
@@ -678,7 +689,7 @@ async fn handle_server_message(
                         // > rectangle by sending a FramebufferUpdateRequest with incremental set to zero.
                         // > Doing so would make the system go into an infinite loop.
 
-                        let extended_desktop_size = ExtendedDesktopSize::decode(encoding_data.as_bytes())?;
+                        let extended_desktop_size = ExtendedDesktopSize::decode(encoding_payload)?;
                         let status = ExtendedDesktopStatus::try_from(y_position)?;
                         let reason = match x_position {
                             0 => String::from("The screen layout was changed via non-RFB means on the server"),
@@ -689,7 +700,7 @@ async fn handle_server_message(
 
                         debug!(?extended_desktop_size, %status, reason, "Received ExtendedDesktopSize");
 
-                        if session_context.current_screen.is_none() {
+                        if session_ctx.current_screen.is_none() {
                             frontend_handle.emit_window_resizable(true);
                         }
 
@@ -699,7 +710,7 @@ async fn handle_server_message(
                             .first()
                             .context("ExtendedDesktopSize message with no active screens")?;
 
-                        session_context.current_screen = Some(ScreenConfig {
+                        session_ctx.current_screen = Some(ScreenConfig {
                             id: screen.id,
                             flags: screen.flags,
                         });
@@ -708,10 +719,8 @@ async fn handle_server_message(
 
                         // Reset framebuffer width and height when server sent a new width or height
                         // because server may reject SetDesktopSize message and fallback to the old width and high.
-                        if session_context.framebuffer.width() != width
-                            || session_context.framebuffer.height() != height
-                        {
-                            session_context.framebuffer.reset_with_color(width, height, Color::DARK);
+                        if session_ctx.framebuffer.width() != width || session_ctx.framebuffer.height() != height {
+                            session_ctx.framebuffer.reset_with_color(width, height, Color::DARK);
                         }
                     }
                 }
@@ -719,9 +728,9 @@ async fn handle_server_message(
 
             frontend_handle.emit_framebuffer_update(image_regions);
 
-            if !session_context.auto_frame_update {
+            if !session_ctx.auto_frame_update {
                 // Ask for the next framebuffer update.
-                send_framebuffer_update_request(framed, &session_context.framebuffer, true).await?;
+                send_framebuffer_update_request(framed, &session_ctx.framebuffer, true).await?;
             }
         }
         MandatoryServerMessage::Bell(_) => debug!("Chime! Got a Bell message from the server"),
@@ -798,7 +807,7 @@ mod danger {
     }
 }
 
-use encodings::IronEncoding;
+use encodings::{IronEncoding, IronEncodingSet};
 
 mod encodings {
     use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
@@ -807,7 +816,8 @@ mod encodings {
     use ironvnc::pdu::screen::ExtendedDesktopSize;
 
     define_encoding_set! {
-        pub enum IronEncoding {
+        /// Encoding set supported by IronVNC client
+        pub struct IronEncodingSet => enum IronEncoding {
             Raw,
             Zlib,
             Cursor,

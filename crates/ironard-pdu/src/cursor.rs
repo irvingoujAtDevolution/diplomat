@@ -105,16 +105,9 @@ impl<'a> Encoding for ArdCursorImageAlpha<'a> {
     const IS_PSEUDO: bool = true;
     const TAG_LENGTH: usize = 0;
 
-    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
         dst.write_slice(data);
         Ok(())
-    }
-
-    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
-        let length = ArdCursorImageAlpha::find_frame_length(src.remaining())?;
-
-        ensure_size!(name: "ArdCursorImageAlpha encoding cursor", in: src, size: length);
-        Ok(src.read_slice(length))
     }
 
     fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
@@ -162,13 +155,9 @@ impl Encoding for ArdCursorPosition {
     const IS_PSEUDO: bool = true;
     const TAG_LENGTH: usize = 0;
 
-    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
         dst.write_slice(data);
         Ok(())
-    }
-
-    fn read_data<'de>(_: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
-        Ok(&[])
     }
 
     fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {

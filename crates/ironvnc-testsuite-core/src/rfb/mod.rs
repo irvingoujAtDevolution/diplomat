@@ -11,14 +11,13 @@ use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
 use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_pdu::server::{
-    Bell, Color, FramebufferUpdate, MandatoryServerMessage, OwnedServerCutText, ServerCutText, SetColorMapEntries,
+    Bell, Color, FramebufferUpdate, MandatoryServerMessage, OwnedFramebufferUpdate, OwnedMandatoryServerMessage,
+    OwnedServerCutText, ServerCutText, SetColorMapEntries,
 };
 use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{Pdu as _, PduEncode, PduHint};
 use proptest::collection::vec;
 use proptest::prelude::*;
-
-use crate::AnyEncoding;
 
 #[rustfmt::skip]
 pub use encoding::{encoding_data, encoding_id, rectangle};
@@ -249,7 +248,7 @@ pub fn client_cut_text() -> impl Strategy<Value = OwnedClientCutText> {
     vnc_string().prop_map(ClientCutText::new)
 }
 
-pub fn mandatory_server_message() -> impl Strategy<Value = MandatoryServerMessage<'static, AnyEncoding>> {
+pub fn mandatory_server_message() -> impl Strategy<Value = OwnedMandatoryServerMessage> {
     prop_oneof![
         framebuffer_update().prop_map(|(_pixel_format, message)| MandatoryServerMessage::FramebufferUpdate(message)),
         set_color_map_entries().prop_map(MandatoryServerMessage::SetColorMapEntries),
@@ -268,7 +267,7 @@ prop_compose! {
     (
         rectangles in vec(rectangle(pixel_format), number_of_rectangles),
         pixel_format in Just(pixel_format),
-    ) -> (PixelFormat, FramebufferUpdate<'static, AnyEncoding>) {
+    ) -> (PixelFormat, OwnedFramebufferUpdate) {
         // to decode the FramebufferUpdate message we need PixelFormat.
         // pixel_format is used for decoding testing
         (

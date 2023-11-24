@@ -56,7 +56,7 @@ pub trait PduWithContext: Pdu {
     // with one of the two that is actually always failing (in this case: Pdu::find_frame_length will never work).
     // Maybe find_frame_length should not be part of the `Pdu` trait, and be moved to the `PduDecode` family instead?
     // I can’t remember why I didn’t originally make this choice.
-    fn find_frame_length(bytes: &[u8], context: Self::Context<'_>) -> Result<usize, Error>;
+    fn find_frame_length(bytes: &[u8], ctx: Self::Context<'_>) -> Result<usize, Error>;
 }
 
 pub trait TypedPdu {
@@ -188,13 +188,12 @@ pub trait PduDecode<'de>: Sized {
 
 /// PDU that can be decoded from a binary input and provided context.
 pub trait PduDecodeWithContext<'de>: Sized + PduWithContext {
-    fn decode_with_context<'ctx>(src: &'de [u8], context: Self::Context<'ctx>) -> Result<Self, Error> {
+    fn decode_with_context<'ctx>(src: &'de [u8], ctx: Self::Context<'ctx>) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
-        Self::decode_cursor_with_context(&mut cursor, context)
+        Self::decode_cursor_with_context(&mut cursor, ctx)
     }
 
-    fn decode_cursor_with_context<'ctx>(src: &mut ReadCursor<'de>, context: Self::Context<'ctx>)
-        -> Result<Self, Error>;
+    fn decode_cursor_with_context<'ctx>(src: &mut ReadCursor<'de>, ctx: Self::Context<'ctx>) -> Result<Self, Error>;
 }
 
 /// Trait used to produce an owned version of a given PDU.
@@ -256,16 +255,16 @@ impl fmt::Display for Error {
                 expected,
             } => write!(
                 f,
-                "Not enough bytes provided to decode {name}: received {received} bytes, expected {expected} bytes"
+                "not enough bytes provided to decode {name}: received {received} bytes, expected {expected} bytes"
             ),
             Error::InvalidMessage { name, field, reason } => {
-                write!(f, "Invalid `{field}` in {name}: {reason}")
+                write!(f, "invalid `{field}` in {name}: {reason}")
             }
             Error::UnexpectedMessageType { name, got } => {
-                write!(f, "Invalid message type ({got}) for {name}")
+                write!(f, "invalid message type ({got}) for {name}")
             }
             Error::Other { context } => {
-                write!(f, "Other: {}", context.context)?;
+                write!(f, "other: {}", context.context)?;
                 if let Some(reason) = &context.reason {
                     write!(f, ": {reason}")?;
                 }
@@ -362,6 +361,6 @@ pub trait ArbitraryWithContext<'a>: Sized {
 
     fn arbitrary_with_context<'ctx>(
         u: &mut arbitrary::Unstructured<'a>,
-        context: Self::Context<'ctx>,
+        ctx: Self::Context<'ctx>,
     ) -> arbitrary::Result<Self>;
 }

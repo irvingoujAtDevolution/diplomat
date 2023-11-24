@@ -1,5 +1,6 @@
 //! Screen related pseudo-encodings types
 
+use alloc::format;
 use alloc::vec::Vec;
 use core::any::Any;
 use core::fmt::{Display, Formatter};
@@ -135,16 +136,9 @@ impl Encoding for ExtendedDesktopSize {
     const IS_PSEUDO: bool = true;
     const TAG_LENGTH: usize = 0;
 
-    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
         dst.write_slice(data);
         Ok(())
-    }
-
-    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
-        let length = ExtendedDesktopSize::find_frame_length(src.remaining())?;
-        ensure_size!(in: src, size: length);
-
-        Ok(src.read_slice(length))
     }
 
     fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {

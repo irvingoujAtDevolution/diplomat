@@ -10,22 +10,26 @@ use ironvnc_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
     VncAuthenticationResponse,
 };
-use ironvnc_pdu::server::{Bell, FramebufferUpdate, ServerCutText, ServerPduHint, SetColorMapEntries};
+use ironvnc_pdu::server::{
+    Bell, FramebufferUpdate, MandatoryServerMessageContext, ServerCutText, ServerPduHint, SetColorMapEntries,
+};
 use ironvnc_pdu::{PduDecodeWithContext, PduEncode, PduWithContext};
 use ironvnc_testsuite_core::{
-    assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, rfb, AnyEncoding,
+    assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, rfb, TestEncodingSet,
 };
 use proptest::prelude::*;
 
 #[test]
 fn framebuffer_update() {
     proptest!(|((pixel_format, message) in rfb::framebuffer_update())| {
+        let ctx = MandatoryServerMessageContext { pixel_format, encoding_set: &TestEncodingSet };
+
         let mut buf = Vec::new();
         message.encode_buf(&mut buf).expect("message payload");
-        let expected_length = <FramebufferUpdate<AnyEncoding> as PduWithContext>::find_frame_length(&buf, &pixel_format).expect("frame length");
+        let expected_length = <FramebufferUpdate as PduWithContext>::find_frame_length(&buf, &ctx).expect("frame length");
         assert_eq!(buf.len(), expected_length, "expected length");
 
-        let round_tripped_message = FramebufferUpdate::decode_cursor_with_context(&mut ReadCursor::new(&buf), &pixel_format).expect("message");
+        let round_tripped_message = FramebufferUpdate::decode_cursor_with_context(&mut ReadCursor::new(&buf), &ctx).expect("message");
 
         assert_eq!(message, round_tripped_message, "round tripped message");
     })

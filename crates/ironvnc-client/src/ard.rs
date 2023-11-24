@@ -1,5 +1,6 @@
 use anyhow::Context as _;
 use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo2, ArdSetDisplay};
+use ironvnc::pdu::encoding::Encoding;
 use ironvnc::pdu::server::{FramebufferUpdate, MandatoryServerMessageContext};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::ErasedReadWrite;
@@ -12,10 +13,8 @@ const ARD_GLOBAL_SCREEN_ID: u32 = 0;
 
 async fn receive_ard_display_info2(
     framed: &mut Framed<ErasedReadWrite>,
-    message_context: &MandatoryServerMessageContext,
+    message_ctx: &MandatoryServerMessageContext<'_>,
 ) -> anyhow::Result<ArdDisplayInfo2> {
-    use ironard_pdu::ArdDisplayInfoId2;
-
     // Read exactly one frameupdate message containing a single rectangle using the ARD_DISPLAY_INFO_ID_2 Pseudo-encoding.
 
     let frame;
@@ -23,17 +22,14 @@ async fn receive_ard_display_info2(
         use ironvnc::pdu::{PduDecodeWithContext as _, PduWithContext as _};
 
         frame = framed
-            .read_frame(|src| {
-                FramebufferUpdate::<'_, ArdDisplayInfoId2>::find_frame_length(src, &message_context.pixel_format)
-            })
+            .read_frame(|src| FramebufferUpdate::<'_>::find_frame_length(src, message_ctx))
             .await
             .context("read initial framebuffer update")?
             .context("end of stream")?;
         trace!(length = frame.len(), "Frame received");
 
         let message =
-            FramebufferUpdate::<ArdDisplayInfoId2>::decode_with_context(&frame, &message_context.pixel_format)
-                .context("decode initial framebuffer update")?;
+            FramebufferUpdate::decode_with_context(&frame, message_ctx).context("decode initial framebuffer update")?;
         trace!(?message, "Received");
 
         message
@@ -42,13 +38,22 @@ async fn receive_ard_display_info2(
     // Decode the ARD_DISPLAY_INFO_ID_2 rectangle.
 
     {
+        use ironard_pdu::ArdDisplayInfoId2;
         use ironvnc::pdu::PduDecode as _;
 
         let rectangle = update
             .rectangles
             .first()
             .context("no rectangle in first framebuffer update message")?;
-        let display_info2 = ArdDisplayInfo2::decode(&rectangle.encoding_data)?;
+
+        let encoding_payload = ArdDisplayInfoId2::unpack_payload(
+            &rectangle.encoding_data,
+            &message_ctx.pixel_format,
+            rectangle.header.width,
+            rectangle.header.height,
+        )?;
+
+        let display_info2 = ArdDisplayInfo2::decode(encoding_payload)?;
 
         Ok(display_info2)
     }
@@ -95,13 +100,13 @@ fn select_ard_display(display_info2: ArdDisplayInfo2, ard_display_id: Option<u32
 }
 
 pub async fn ard_session_setup(
-    session_context: &mut SessionContext,
-    message_context: &MandatoryServerMessageContext,
+    session_ctx: &mut SessionContext,
+    message_ctx: &MandatoryServerMessageContext<'_>,
     framed: &mut Framed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
     ard_display_id: Option<u32>,
 ) -> anyhow::Result<()> {
-    let ard_display_info2 = receive_ard_display_info2(framed, message_context).await?;
+    let ard_display_info2 = receive_ard_display_info2(framed, message_ctx).await?;
     debug!(%ard_display_info2);
 
     let ArdDisplaySelected {
@@ -123,9 +128,9 @@ pub async fn ard_session_setup(
 
     frontend_handle.emit_resolution_change(u32::from(width), u32::from(height));
 
-    session_context.framebuffer.reset_with_color(width, height, Color::DARK);
+    session_ctx.framebuffer.reset_with_color(width, height, Color::DARK);
 
-    session_context.server_scale_factor = 1.0 / scale_factor;
+    session_ctx.server_scale_factor = 1.0 / scale_factor;
 
     let ard_set_display = ArdSetDisplay {
         global: screen_id == ARD_GLOBAL_SCREEN_ID,
@@ -142,15 +147,15 @@ pub async fn ard_session_setup(
         interval: 0,
         x_pos: 0,
         y_pos: 0,
-        width: session_context.framebuffer.width(),
-        height: session_context.framebuffer.height(),
+        width: session_ctx.framebuffer.width(),
+        height: session_ctx.framebuffer.height(),
     };
 
     send_message(framed, &ard_auto_frame_update)
         .await
         .context("Failed to send ArdAutoFrameUpdate")?;
 
-    session_context.auto_frame_update = true;
+    session_ctx.auto_frame_update = true;
 
     Ok(())
 }

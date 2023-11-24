@@ -5,8 +5,8 @@ use ironvnc_testsuite_core::graphics::rectangle_with_pixel_format;
 use proptest::proptest;
 
 #[test]
-fn raw_encoding() {
-    proptest!(move |((pixel_format, rectangle) in rectangle_with_pixel_format())| {
+fn raw_encoding_roundtrip() {
+    proptest!(|((pixel_format, rectangle) in rectangle_with_pixel_format())| {
         let mut encoder = RawEncoder::new(pixel_format);
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
@@ -23,8 +23,8 @@ fn raw_encoding() {
 }
 
 #[test]
-fn zlib_encoding() {
-    proptest!(move |((pixel_format, rectangle) in rectangle_with_pixel_format())| {
+fn zlib_encoding_roundtrip() {
+    proptest!(|((pixel_format, rectangle) in rectangle_with_pixel_format())| {
         let mut encoder = ZlibEncoder::new(RawEncoder::new(pixel_format));
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();

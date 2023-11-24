@@ -11,6 +11,7 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 build = "build.rs"
+default-run = "ironvnc-client"
 
 [lib]
 doctest = false

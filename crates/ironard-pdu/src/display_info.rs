@@ -165,15 +165,9 @@ impl Encoding for ArdDisplayInfoId {
 
     const TAG_LENGTH: usize = 0;
 
-    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
         dst.write_slice(data);
         Ok(())
-    }
-
-    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
-        let len = ArdDisplayInfo::find_frame_length(src.remaining())?;
-        ensure_size!(name: "ArdDisplayInfo", in: src, size: len);
-        Ok(src.read_slice(len))
     }
 
     fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
@@ -458,17 +452,10 @@ impl Encoding for ArdDisplayInfoId2 {
 
     const TAG_LENGTH: usize = 2;
 
-    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
         dst.write_u16(cast_length!(data.len(), "ArdDisplayInfoId2", "length")?);
         dst.write_slice(data);
         Ok(())
-    }
-
-    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
-        ensure_size!(name: "ArdDisplayInfoId2", in: src, size: Self::TAG_LENGTH);
-        let len = usize::from(src.read_u16());
-        ensure_size!(name: "ArdDisplayInfoId2", in: src, size: len);
-        Ok(src.read_slice(len))
     }
 
     fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {

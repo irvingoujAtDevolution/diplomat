@@ -142,26 +142,20 @@ impl Encoding for ArdMvs {
 
     const TAG_LENGTH: usize = 4;
 
-    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
         dst.write_u32(cast_length!(data.len(), "ArdMvs", "length")?);
         dst.write_slice(data);
         Ok(())
     }
 
-    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
-        ensure_size!(name: "ArdMvs", in: src, size: Self::TAG_LENGTH);
-        let len = cast_length!(src.read_u32(), "ArdMvs", "length")?;
-        ensure_size!(name: "ArdMvs", in: src, size: len);
-        Ok(src.read_slice(len))
-    }
-
     fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
         ensure_size!(name: "ArdMvs", in: bytes, size: Self::TAG_LENGTH);
 
-        // TODO(@CBenoit): use `split_array_ref` when stabilized (https://github.com/rust-lang/rust/issues/90091)
+        // TODO(@CBenoit): use `split_array_ref` when stabilized: https://github.com/rust-lang/rust/issues/90091
+        // Alternatively, `split_first_chunk`: https://github.com/rust-lang/rust/pull/117561
         let tag: [u8; Self::TAG_LENGTH] = bytes[..Self::TAG_LENGTH].try_into().unwrap();
 
-        // The tag only contains the length of the payload
+        // The tag only contains the length of the payload.
         let len: usize = cast_length!(u32::from_be_bytes(tag), "ArdMvs", "length")?;
 
         Ok(Self::TAG_LENGTH + len)
@@ -170,7 +164,7 @@ impl Encoding for ArdMvs {
 
 define_encoding_set! {
     #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-    pub enum ArdEncoding {
+    pub struct ArdEncodingSet => enum ArdEncoding {
         ArdMvs,
         ArdDisplayInfoId,
         ArdDisplayInfoId2,

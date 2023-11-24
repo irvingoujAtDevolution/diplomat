@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1ce90142cbac3f1ac148eca62c7ae0351096040f965971361cb2d343cc5f6b9a # shrinks to (pixel_format, rectangle) = (PixelFormat { bits_per_pixel: Bpp16, depth: 9, big_endian: true, true_color: true, red_max: 7, green_max: 1, blue_max: 31, red_shift: 6, green_shift: 5, blue_shift: 0 }, Rectangle { x_position: 37044, y_position: 30511, width: 2, height: 20, encoding_type: ARD_DISPLAY_INFO_ID_2{1105}, .. })
+cc 9c90cfd145129bf0d735d23118f6b2e998cf4b96f7d92f8b162a20127ef78c82 # shrinks to (pixel_format, rectangle) = (PixelFormat { bits_per_pixel: Bpp32, depth: 28, big_endian: true, true_color: true, red_max: 2047, green_max: 1, blue_max: 65535, red_shift: 17, green_shift: 16, blue_shift: 0 }, Rectangle { x_position: 5, y_position: 43761, width: 1, height: 1, encoding_type: ARD_DISPLAY_INFO_ID{1101}, .. })
+cc ef06df58557f882f7676aaa7a401f57980ab710390865ea9c6b1cc2ca128410a # shrinks to (pixel_format, rectangle) = (PixelFormat { bits_per_pixel: Bpp16, depth: 7, big_endian: true, true_color: true, red_max: 3, green_max: 1, blue_max: 15, red_shift: 5, green_shift: 4, blue_shift: 0 }, Rectangle { x_position: 39399, y_position: 26772, width: 1, height: 1, encoding_type: ZLIB{0006}, .. })

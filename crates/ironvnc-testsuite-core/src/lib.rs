@@ -17,7 +17,7 @@ pub mod vencrypt;
 
 define_encoding_set! {
     /// The set of all encodings supported by IronVNC
-    pub enum AnyEncoding {
+    pub struct TestEncodingSet => enum TestEncoding {
         Raw,
         Zlib,
         Cursor,

@@ -1,14 +1,12 @@
-use ironvnc_pdu::encoding::{EncodingId, OwnedRectangle};
+use ironvnc_pdu::encoding::{EncodingId, OwnedRectangle, RectangleHeader};
 use ironvnc_pdu::pixel_format::PixelFormat;
 use ironvnc_pdu::screen::Screen;
 use ironvnc_pdu::vec::VncVec;
 use ironvnc_pdu::Pdu;
 use proptest::collection::vec;
 use proptest::prelude::{any, prop};
+use proptest::prop_oneof;
 use proptest::strategy::{BoxedStrategy, Just, Strategy};
-use proptest::{prop_compose, prop_oneof};
-
-use crate::AnyEncoding;
 
 pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
     prop_oneof![
@@ -38,7 +36,7 @@ pub fn encoding_data(
                 .prop_map(VncVec::from)
                 .no_shrink()
                 .boxed(),
-            EncodingId::ZLIB => vec(any::<u8>(), len).prop_map_into().no_shrink().boxed(),
+            EncodingId::ZLIB => vec(any::<u8>(), len).prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat()).prop_map_into().no_shrink().boxed(),
             EncodingId::CURSOR => {
                 let width = usize::from(width);
                 let height = usize::from(height);
@@ -48,9 +46,9 @@ pub fn encoding_data(
 
                 let cursor_size = pixels_size + bitmask_size;
 
-                vec(any::<u8>(), cursor_size).prop_map_into().boxed()
+                vec(any::<u8>(), cursor_size).prop_map_into().no_shrink().boxed()
             }
-            EncodingId::ARD_MVS => vec(any::<u8>(), len).prop_map_into().no_shrink().boxed(),
+            EncodingId::ARD_MVS => vec(any::<u8>(), len).prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat()).prop_map_into().no_shrink().boxed(),
             EncodingId::ARD_DISPLAY_INFO_ID => {
                 let n_displays = u16::try_from(len).unwrap(); // never panic because `len` max value is 32
                 any::<u32>()
@@ -68,12 +66,14 @@ pub fn encoding_data(
                             vec(any::<u8>(), (4 + PixelFormat::SIZE) * usize::from(n_displays)),
                         )
                     })
-                    .prop_flat_map(move |(header, displays)| Just([header, displays].concat()))
+                    .prop_map(move |(header, displays)| [header, displays].concat())
                     .prop_map_into()
                     .no_shrink()
                     .boxed()
             }
-            EncodingId::ARD_DISPLAY_INFO_ID_2 => vec(any::<u8>(), len).prop_map(VncVec::from).no_shrink().boxed(),
+            EncodingId::ARD_DISPLAY_INFO_ID_2 => {
+                vec(any::<u8>(), len).prop_map(move |payload| [(len as u16).to_be_bytes().as_slice(), payload.as_slice()].concat()).prop_map_into().no_shrink().boxed()
+            },
             EncodingId::ARD_CURSOR_IMAGE_ALPHA => {
                 let cursor_length = u32::try_from(len).unwrap();
                 any::<u32>()
@@ -84,19 +84,19 @@ pub fn encoding_data(
                         Just(header)
                     })
                     .prop_flat_map(move |header| (Just(header), vec(any::<u8>(), len)))
-                    .prop_flat_map(move |(header, cursor)| Just([header, cursor].concat()))
+                    .prop_map(move |(header, cursor)| [header, cursor].concat())
                     .prop_map_into()
                     .no_shrink()
                     .boxed()
             }
-            EncodingId::ARD_CURSOR_POSITION => Just(VncVec::from(Vec::new())).no_shrink().boxed(),
+            EncodingId::ARD_CURSOR_POSITION => Just(VncVec::from(Vec::new())).boxed(),
             EncodingId::EXTENDED_DESKTOP_SIZE => {
                 (0..5u8).prop_flat_map(|screens_count|
                 (
                     Just(vec![screens_count]),
                     vec(any::<u8>(), 3 /* padding */ + Screen::FIXED_PART_SIZE * usize::try_from(screens_count).expect("Length is within 1..128 range. We shouldn't panic here")),
                 ))
-                    .prop_flat_map(|(screens_count, body)| Just([screens_count, body].concat()))
+                    .prop_map(|(screens_count, body)| [screens_count, body].concat())
                     .prop_map_into()
                     .no_shrink()
                     .boxed()
@@ -106,29 +106,38 @@ pub fn encoding_data(
         .boxed()
 }
 
-prop_compose! {
-    pub fn rectangle(pixel_format: PixelFormat)
-        (
-            // big width and height values will cause high memory usage and time consuming values generation
-            width in (1..32_u16),
-            height in (1..32_u16),
-            encoding_id in encoding_id(),
-        )
-        (
-            encoding_id in Just(encoding_id),
-            encoding_data in encoding_data(width, height, usize::from(pixel_format.bits_per_pixel.bytes_per_pixel()), encoding_id),
-            x_position in prop::num::u16::ANY,
-            y_position in prop::num::u16::ANY,
-            width in Just(width),
-            height in Just(height),
-        ) -> OwnedRectangle<AnyEncoding> {
-            OwnedRectangle {
+pub fn rectangle_header() -> impl Strategy<Value = RectangleHeader> {
+    (
+        // Big width and height values will cause high memory usage and time consuming generation of `Rectangle`s
+        (1..32_u16),
+        (1..32_u16),
+        encoding_id(),
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+    )
+        .prop_map(
+            |(width, height, encoding_type, x_position, y_position)| RectangleHeader {
                 x_position,
                 y_position,
                 width,
                 height,
-                encoding_type: AnyEncoding::try_from(encoding_id).unwrap(),
-                encoding_data,
-            }
-        }
+                encoding_type,
+            },
+        )
+}
+
+pub fn rectangle(pixel_format: PixelFormat) -> impl Strategy<Value = OwnedRectangle> {
+    rectangle_header()
+        .prop_flat_map(move |header| {
+            (
+                encoding_data(
+                    header.width,
+                    header.height,
+                    usize::from(pixel_format.bits_per_pixel.bytes_per_pixel()),
+                    header.encoding_type,
+                ),
+                Just(header),
+            )
+        })
+        .prop_map(|(encoding_data, header)| OwnedRectangle { header, encoding_data })
 }

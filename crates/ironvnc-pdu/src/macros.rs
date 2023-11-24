@@ -154,23 +154,62 @@ macro_rules! impl_pdu_borrowing {
 macro_rules! define_encoding_set {
     (
         $(#[$outer:meta])*
-        $vis:vis enum $set_name:ident {
-            $( $encoding_name:ident, )*
+        $vis:vis struct $set_name:ident => enum $enum_name:ident {
+            $( $encoding:ident, )*
         }
     ) => {
         $(#[$outer])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        $vis enum $set_name {
-            $( $encoding_name, )*
+        $vis struct $set_name;
+
+        impl $crate::encoding::EncodingSet for $set_name {
+            fn values(&self) -> &[$crate::encoding::EncodingId] {
+                &[
+                    $( <$encoding as $crate::encoding::Encoding>::ID, )*
+                ]
+            }
+
+            fn find_data_length(
+                &self,
+                id: $crate::encoding::EncodingId,
+                src: &[u8],
+                pixel_format: &$crate::pixel_format::PixelFormat,
+                rect_width: u16,
+                rect_height: u16
+            ) -> Result<usize, $crate::Error> {
+                match id {
+                    $( <$encoding as $crate::encoding::Encoding>::ID => <$encoding as $crate::encoding::Encoding>::find_data_length(src, pixel_format, rect_width, rect_height), )*
+                    _ => Err($crate::Error::Other {
+                        context: $crate::ErrorContext::new("unknown encoding type"),
+                    }),
+                }
+            }
+
+            fn tag_length(&self, id: $crate::encoding::EncodingId) -> Result<usize, $crate::Error> {
+                match id {
+                    $( <$encoding as $crate::encoding::Encoding>::ID => Ok(<$encoding as $crate::encoding::Encoding>::TAG_LENGTH), )*
+                    _ => Err($crate::Error::Other {
+                        context: $crate::ErrorContext::new("unknown encoding type"),
+                    }),
+                }
+            }
         }
 
-        impl TryFrom<$crate::encoding::EncodingId> for $set_name {
+        #[doc = "Strongly typed enumeration for encodings belonging to the set defined by [`"]
+        #[doc = stringify!($set_name)]
+        #[doc = "`]"]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        $vis enum $enum_name {
+            $( $encoding, )*
+        }
+
+        impl TryFrom<$crate::encoding::EncodingId> for $enum_name {
             type Error = $crate::Error;
 
             fn try_from(value: $crate::encoding::EncodingId) -> Result<Self, Self::Error> {
                 $(
-                    if <$encoding_name as $crate::encoding::Encoding>::ID == value {
-                        return Ok(Self::$encoding_name);
+                    if <$encoding as $crate::encoding::Encoding>::ID == value {
+                        return Ok(Self::$encoding);
                     }
                 )*
 
@@ -180,38 +219,26 @@ macro_rules! define_encoding_set {
             }
         }
 
-        impl From<$set_name> for $crate::encoding::EncodingId {
-            fn from(value: $set_name) -> Self {
+        impl From<$enum_name> for $crate::encoding::EncodingId {
+            fn from(value: $enum_name) -> Self {
                 $crate::encoding::EncodingType::encoding_id(&value)
             }
         }
 
-        impl $crate::encoding::EncodingType for $set_name {
+        impl $crate::encoding::EncodingType for $enum_name {
             fn from_encoding_id(id: $crate::encoding::EncodingId) -> Result<Self, $crate::Error> {
                 <Self as TryFrom<$crate::encoding::EncodingId>>::try_from(id)
             }
 
             fn is_pseudo(&self) -> bool {
                 match self {
-                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::IS_PSEUDO, )*
+                    $( Self::$encoding => <$encoding as $crate::encoding::Encoding>::IS_PSEUDO, )*
                 }
             }
 
-            fn write_data(&self, data: &[u8], dst: &mut $crate::cursor::WriteCursor<'_>) -> Result<(), $crate::Error> {
+            fn write_data(&self, dst: &mut $crate::cursor::WriteCursor<'_>, data: &[u8]) -> Result<(), $crate::Error> {
                 match self {
-                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::write_data(data, dst), )*
-                }
-            }
-
-            fn read_data<'de>(
-                &self,
-                src: &mut $crate::cursor::ReadCursor<'de>,
-                pixel_format: &$crate::pixel_format::PixelFormat,
-                rect_width: u16,
-                rect_height: u16
-            ) -> Result<&'de [u8], $crate::Error> {
-                match self {
-                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::read_data(src, pixel_format, rect_width, rect_height), )*
+                    $( Self::$encoding => <$encoding as $crate::encoding::Encoding>::write_data(dst, data), )*
                 }
             }
 
@@ -223,21 +250,34 @@ macro_rules! define_encoding_set {
                 rect_height: u16
             ) -> Result<usize, $crate::Error> {
                 match self {
-                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::find_data_length(src, pixel_format, rect_width, rect_height), )*
+                    $( Self::$encoding => <$encoding as $crate::encoding::Encoding>::find_data_length(src, pixel_format, rect_width, rect_height), )*
                 }
             }
 
             fn tag_length(&self) -> usize {
                 match self {
-                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::TAG_LENGTH, )*
+                    $( Self::$encoding => <$encoding as $crate::encoding::Encoding>::TAG_LENGTH, )*
                 }
             }
 
             fn encoding_id(&self) -> $crate::encoding::EncodingId {
                 match self {
-                    $( Self::$encoding_name => <$encoding_name as $crate::encoding::Encoding>::ID, )*
+                    $( Self::$encoding => <$encoding as $crate::encoding::Encoding>::ID, )*
                 }
             }
+
+            fn unpack_payload<'de>(
+                &self,
+                src: &'de [u8],
+                pixel_format: &$crate::pixel_format::PixelFormat,
+                rect_width: u16,
+                rect_height: u16
+            ) -> Result<&'de [u8], $crate::Error> {
+                match self {
+                    $( Self::$encoding => <$encoding as $crate::encoding::Encoding>::unpack_payload(src, pixel_format, rect_width, rect_height), )*
+                }
+            }
+
         }
     }
 }

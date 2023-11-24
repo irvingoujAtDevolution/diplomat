@@ -304,21 +304,11 @@ pub trait Encoding {
     /// [zlib encoding]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#766zlib-encoding
     const TAG_LENGTH: usize;
 
-    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error>;
-
-    /// Reads data for this encoding, using the additional information part of the [`Rectangle`].
-    ///
-    /// - `pixel_format`: Negotiated [`PixelFormat`] structure
-    /// - `width`: Width of the associated rectangle
-    /// - `height`: Height of the associated rectangle
-    ///
-    /// For example, Raw encoding needs all bytes_per_pixel, width, and height.
-    fn read_data<'de>(
-        src: &mut ReadCursor<'de>,
-        pixel_format: &PixelFormat,
-        rect_width: u16,
-        rect_height: u16,
-    ) -> Result<&'de [u8], Error>;
+    /// Writes the data for this encoding, including the tag.
+    // NOTE(@CBenoit): this doesn’t really cover all needs for every encodings. We’ll refactor as necessity arises.
+    // NOTE(@CBenoit): Also, should we refactor this to `write_tag`? Writing the effective payload is typically not
+    // very relevant for this function (`dst.write_slice(…)`).
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error>;
 
     fn find_data_length(
         bytes: &[u8],
@@ -326,8 +316,35 @@ pub trait Encoding {
         rect_width: u16,
         rect_height: u16,
     ) -> Result<usize, Error>;
+
+    /// Unpacks the "effective" payload, using the additional information part of the [`Rectangle`].
+    ///
+    /// The additional information includes:
+    ///
+    /// - `pixel_format`: Negotiated [`PixelFormat`] structure
+    /// - `width`: Width of the associated rectangle
+    /// - `height`: Height of the associated rectangle
+    ///
+    /// For example, Raw encoding needs all bytes_per_pixel, width, and height.
+    ///
+    /// Note that we call the effective payload the part of the pixel data which is not the tag / header.
+    /// E.g.: for the Zlib encoding, it would be the actual zlib-compressed payload.
+    fn unpack_payload<'de>(
+        src: &'de [u8],
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<&'de [u8], Error> {
+        let data_len = Self::find_data_length(src, pixel_format, rect_width, rect_height)?;
+        ensure_size!(name: Self::ID.name().unwrap_or("Encoding::unpack_payload"), in: src, size: data_len);
+        Ok(&src[Self::TAG_LENGTH..data_len])
+    }
 }
 
+/// Strongly typed encoding type
+///
+/// Unlike [`EncodingSet`], the type implementing this trait, in itself, should represent a specific
+/// subset of [`EncodigId`].
 pub trait EncodingType {
     // HACK: workaround E0210 for `impl<T: Encoding + Default> TryFrom<EncodingId> for T`
     // In the past, we used the `TryFrom<EncodingId, Error = crate::Error>` trait bound, but it’s
@@ -338,15 +355,7 @@ pub trait EncodingType {
 
     fn is_pseudo(&self) -> bool;
 
-    fn write_data(&self, data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error>;
-
-    fn read_data<'de>(
-        &self,
-        src: &mut ReadCursor<'de>,
-        pixel_format: &PixelFormat,
-        rect_width: u16,
-        rect_height: u16,
-    ) -> Result<&'de [u8], Error>;
+    fn write_data(&self, dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error>;
 
     fn find_data_length(
         &self,
@@ -359,10 +368,23 @@ pub trait EncodingType {
     fn tag_length(&self) -> usize;
 
     fn encoding_id(&self) -> EncodingId;
+
+    fn unpack_payload<'de>(
+        &self,
+        src: &'de [u8],
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<&'de [u8], Error> {
+        let data_len = self.find_data_length(src, pixel_format, rect_width, rect_height)?;
+        let tag_length = self.tag_length();
+        ensure_size!(name: self.encoding_id().name().unwrap_or("EncodingType::unpack_payload"), in: src, size: data_len);
+        Ok(&src[tag_length..data_len])
+    }
 }
 
 // `Encoding`s themselves can be used like an `EncodingType` as well (for convenience)
-impl<T: Encoding + Default> EncodingType for T {
+impl<T: ?Sized + Encoding + Default> EncodingType for T {
     fn from_encoding_id(id: EncodingId) -> Result<Self, Error>
     where
         Self: Sized,
@@ -380,18 +402,8 @@ impl<T: Encoding + Default> EncodingType for T {
         T::IS_PSEUDO
     }
 
-    fn write_data(&self, data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        T::write_data(data, dst)
-    }
-
-    fn read_data<'de>(
-        &self,
-        src: &mut ReadCursor<'de>,
-        pixel_format: &PixelFormat,
-        rect_width: u16,
-        rect_height: u16,
-    ) -> Result<&'de [u8], Error> {
-        T::read_data(src, pixel_format, rect_width, rect_height)
+    fn write_data(&self, dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        T::write_data(dst, data)
     }
 
     fn find_data_length(
@@ -411,6 +423,69 @@ impl<T: Encoding + Default> EncodingType for T {
     fn encoding_id(&self) -> EncodingId {
         T::ID
     }
+
+    fn unpack_payload<'de>(
+        &self,
+        src: &'de [u8],
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<&'de [u8], Error> {
+        T::unpack_payload(src, pixel_format, rect_width, rect_height)
+    }
+}
+
+pub trait EncodingSet {
+    fn values(&self) -> &[EncodingId];
+
+    fn find_data_length(
+        &self,
+        id: EncodingId,
+        bytes: &[u8],
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<usize, Error>;
+
+    fn tag_length(&self, id: EncodingId) -> Result<usize, Error>;
+
+    fn contains(&self, id: EncodingId) -> bool {
+        self.values().contains(&id)
+    }
+}
+
+// An `Encoding` is also an `EncodingSet` containing itself (for convenience)
+impl<T: ?Sized + Encoding + Default> EncodingSet for T {
+    fn values(&self) -> &[EncodingId] {
+        &[T::ID]
+    }
+
+    fn find_data_length(
+        &self,
+        id: EncodingId,
+        bytes: &[u8],
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<usize, Error> {
+        if id == T::ID {
+            T::find_data_length(bytes, pixel_format, rect_width, rect_height)
+        } else {
+            Err(Error::Other {
+                context: crate::ErrorContext::new("unknown encoding type"),
+            })
+        }
+    }
+
+    fn tag_length(&self, id: EncodingId) -> Result<usize, Error> {
+        if id == T::ID {
+            Ok(T::TAG_LENGTH)
+        } else {
+            Err(Error::Other {
+                context: crate::ErrorContext::new("unknown encoding type"),
+            })
+        }
+    }
 }
 
 /// The simplest encoding type: raw pixel data.
@@ -428,25 +503,9 @@ impl Encoding for Raw {
     const IS_PSEUDO: bool = false;
     const TAG_LENGTH: usize = 0;
 
-    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
         dst.write_slice(data);
         Ok(())
-    }
-
-    fn read_data<'de>(
-        src: &mut ReadCursor<'de>,
-        pixel_format: &PixelFormat,
-        rect_width: u16,
-        rect_height: u16,
-    ) -> Result<&'de [u8], Error> {
-        let width = usize::from(rect_width);
-        let height = usize::from(rect_height);
-        let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
-
-        let size = width * height * bytes_per_pixel;
-        ensure_size!(name: "Raw encoding", in: src, size: size);
-
-        Ok(src.read_slice(size))
     }
 
     fn find_data_length(
@@ -468,7 +527,7 @@ impl Encoding for Raw {
 /// A single zlib "stream" object is used for a given RFB connection, so that zlib rectangles must
 /// be encoded and decoded strictly in order.
 ///
-/// [zlib]: http://www.gzip.org/zlib/
+/// [zlib]: http://zlib.net
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Zlib;
 
@@ -477,26 +536,20 @@ impl Encoding for Zlib {
     const IS_PSEUDO: bool = false;
     const TAG_LENGTH: usize = 4 /* length */;
 
-    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
         dst.write_u32(cast_length!(data.len(), "Zlib encoding", "length")?);
         dst.write_slice(data);
         Ok(())
     }
 
-    fn read_data<'de>(src: &mut ReadCursor<'de>, _: &PixelFormat, _: u16, _: u16) -> Result<&'de [u8], Error> {
-        ensure_size!(name: "Zlib encoding", in: src, size: Self::TAG_LENGTH);
-        let len = cast_length!(src.read_u32(), "Zlib encoding", "length")?;
-
-        ensure_size!(name: "Zlib encoding", in: src, size: len);
-        Ok(src.read_slice(len))
-    }
-
     fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
         ensure_size!(name: "Zlib encoding", in: bytes, size: Self::TAG_LENGTH);
 
-        // TODO(@CBenoit): use `split_array_ref` when stabilized (https://github.com/rust-lang/rust/issues/90091)
+        // TODO(@CBenoit): use `split_array_ref` when stabilized: https://github.com/rust-lang/rust/issues/90091
+        // Alternatively, `split_first_chunk`: https://github.com/rust-lang/rust/pull/117561
         let tag: [u8; Self::TAG_LENGTH] = bytes[..Self::TAG_LENGTH].try_into().unwrap();
 
+        // The tag only contains the length of the payload.
         let len: usize = cast_length!(u32::from_be_bytes(tag), "Zlib encoding", "length")?;
 
         Ok(Self::TAG_LENGTH + len)
@@ -518,19 +571,9 @@ impl Encoding for Cursor {
     const IS_PSEUDO: bool = true;
     const TAG_LENGTH: usize = 0;
 
-    fn write_data(data: &[u8], dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
         dst.write_slice(data);
         Ok(())
-    }
-
-    fn read_data<'de>(
-        src: &mut ReadCursor<'de>,
-        pixel_format: &PixelFormat,
-        rect_width: u16,
-        rect_height: u16,
-    ) -> Result<&'de [u8], Error> {
-        let cursor_image = CursorImage::decode(src, pixel_format, rect_width, rect_height)?;
-        Ok(cursor_image.data)
     }
 
     fn find_data_length(
@@ -553,94 +596,50 @@ impl Encoding for Cursor {
 }
 
 define_encoding_set! {
-    /// Encoding belonging to the set defined in RFC 6143
+    /// Encoding set defined in RFC 6143
     ///
     /// This is provided for convenience, but in most cases you probably want to define your
-    /// own set of supported encodings using the [`define_encoding_set`] macro (or implementing
-    /// [`EncodingType`] or your own type manually).
+    /// own set of supported encodings using the [`define_encoding_set`] macro (or manually implementing
+    /// [`EncodingSet`]/[`EncodingType`] on your own types).
     #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-    pub enum Rfc6143Encoding {
+    pub struct Rfc6143EncodingSet => enum Rfc6143Encoding {
         Raw,
         Zlib,
         Cursor,
     }
 }
 
-#[derive(Clone, PartialEq, Eq)]
-pub struct Rectangle<'data, E> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RectangleHeader {
     pub x_position: u16,
     pub y_position: u16,
     pub width: u16,
     pub height: u16,
-    pub encoding_type: E,
-    pub encoding_data: VncSlice<'data>,
+    pub encoding_type: EncodingId,
 }
 
-impl<E: fmt::Debug> fmt::Debug for Rectangle<'_, E> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Rectangle")
-            .field("x_position", &self.x_position)
-            .field("y_position", &self.y_position)
-            .field("width", &self.width)
-            .field("height", &self.height)
-            .field("encoding_type", &self.encoding_type)
-            .finish_non_exhaustive()
-    }
-}
-
-pub type OwnedRectangle<E> = Rectangle<'static, E>;
-
-impl<E> Rectangle<'_, E>
-where
-    E: EncodingType,
-{
-    /// Computes the exact required length for the encoding data of this rectangle
-    pub fn required_data_length(&self, pixel_format: &PixelFormat) -> Result<usize, Error> {
-        self.encoding_type
-            .find_data_length(&self.encoding_data, pixel_format, self.width, self.height)
-    }
-
-    /// Returns whether the rectangle payload has a correct length (required == actual)
-    pub fn data_length_is_valid(&self, pixel_format: &PixelFormat) -> bool {
-        matches!(self.required_data_length(pixel_format), Ok(length) if length == self.encoding_data.len())
-    }
-}
-
-impl<'data, E> Rectangle<'data, E>
-where
-    E: EncodingType,
-{
-    pub const FIXED_PART_SIZE: usize =
+impl RectangleHeader {
+    pub const LENGTH: usize =
         2 /* x position */ + 2 /* y position */ + 2 /* width */ + 2 /* height */ + EncodingId::S32_LENGTH /* encoding-type */;
 
     pub fn write(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        // Fixed part
         dst.write_u16(self.x_position);
         dst.write_u16(self.y_position);
         dst.write_u16(self.width);
         dst.write_u16(self.height);
-        dst.write_i32(i32::from(self.encoding_type.encoding_id()));
-
-        // Payload (pixel data, …)
-        self.encoding_type.write_data(&self.encoding_data, dst)?;
+        dst.write_i32(i32::from(self.encoding_type));
 
         Ok(())
     }
 
-    pub fn length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.encoding_data.len() + self.encoding_type.tag_length()
-    }
-
-    pub fn read(src: &mut ReadCursor<'data>, pixel_format: &PixelFormat) -> Result<Self, Error> {
-        ensure_size!(name: "Rectangle", in: src, size: Self::FIXED_PART_SIZE);
+    pub fn read(src: &mut ReadCursor) -> Result<Self, Error> {
+        ensure_size!(name: "RectangleHeader", in: src, size: Self::LENGTH);
 
         let x_position = src.read_u16();
         let y_position = src.read_u16();
         let width = src.read_u16();
         let height = src.read_u16();
-        let encoding_type = E::from_encoding_id(EncodingId::from(src.read_i32()))?;
-
-        let encoding_data = encoding_type.read_data(src, pixel_format, width, height)?;
+        let encoding_type = EncodingId::from(src.read_i32());
 
         Ok(Self {
             x_position,
@@ -648,46 +647,18 @@ where
             width,
             height,
             encoding_type,
-            encoding_data: VncSlice::from_slice(encoding_data),
         })
-    }
-
-    pub fn find_length(bytes: &[u8], pixel_format: &PixelFormat) -> Result<usize, Error> {
-        ensure_size!(name: "Rectangle", in: bytes, size: Self::FIXED_PART_SIZE);
-
-        let mut src = ReadCursor::new(bytes);
-
-        let _x_position = src.read_u16();
-        let _y_position = src.read_u16();
-        let width = src.read_u16();
-        let height = src.read_u16();
-        let encoding_type = E::from_encoding_id(EncodingId::from(src.read_i32()))?;
-
-        let payload_length = encoding_type.find_data_length(src.remaining(), pixel_format, width, height)?;
-
-        Ok(Self::FIXED_PART_SIZE + payload_length)
-    }
-
-    pub fn into_owned(self) -> OwnedRectangle<E> {
-        Rectangle {
-            encoding_data: self.encoding_data.into_owned(),
-            ..self
-        }
     }
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'data, E> arbitrary::Arbitrary<'data> for Rectangle<'data, E>
-where
-    E: arbitrary::Arbitrary<'data>,
-{
-    fn arbitrary(u: &mut arbitrary::Unstructured<'data>) -> arbitrary::Result<Self> {
+impl arbitrary::Arbitrary<'_> for RectangleHeader {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'_>) -> arbitrary::Result<Self> {
         let x_position = u.int_in_range(0..=2048)?;
         let y_position = u.int_in_range(0..=2048)?;
         let width = u.int_in_range(0..=64)?;
         let height = u.int_in_range(0..=64)?;
         let encoding_type = u.arbitrary()?;
-        let encoding_data = u.arbitrary()?;
 
         Ok(Self {
             x_position,
@@ -695,32 +666,144 @@ where
             width,
             height,
             encoding_type,
-            encoding_data,
         })
     }
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'data, E> crate::ArbitraryWithContext<'data> for Rectangle<'data, E>
-where
-    E: EncodingType + arbitrary::Arbitrary<'data>,
-{
-    type Context<'ctx> = &'ctx PixelFormat;
+impl crate::ArbitraryWithContext<'_> for RectangleHeader {
+    type Context<'ctx> = &'ctx dyn EncodingSet;
 
     fn arbitrary_with_context<'ctx>(
-        u: &mut arbitrary::Unstructured<'data>,
-        pixel_format: Self::Context<'ctx>,
+        u: &mut arbitrary::Unstructured<'_>,
+        encoding_set: Self::Context<'ctx>,
     ) -> arbitrary::Result<Self> {
         let x_position = u.int_in_range(0..=2048)?;
         let y_position = u.int_in_range(0..=2048)?;
         let width = u.int_in_range(0..=64)?;
         let height = u.int_in_range(0..=64)?;
-        let encoding_type: E = u.arbitrary()?;
+        let encoding_type = *u.choose(encoding_set.values())?;
+
+        Ok(Self {
+            x_position,
+            y_position,
+            width,
+            height,
+            encoding_type,
+        })
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct Rectangle<'data> {
+    pub header: RectangleHeader,
+    pub encoding_data: VncSlice<'data>,
+}
+
+// The main motivation for this manual `Debug` implementation is to not print the `encoding_data` field.
+// Rationale: it’s expected to be quite big and not super readable.
+// We also flatten the header, since that’s the only relevant information.
+impl fmt::Debug for Rectangle<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Rectangle")
+            .field("x_position", &self.header.x_position)
+            .field("y_position", &self.header.y_position)
+            .field("width", &self.header.width)
+            .field("height", &self.header.height)
+            .field("encoding_type", &self.header.encoding_type)
+            .finish_non_exhaustive()
+    }
+}
+
+pub type OwnedRectangle = Rectangle<'static>;
+
+impl<'data> Rectangle<'data> {
+    /// # Note on performance
+    ///
+    /// Writing a rectangle using this method is generally not optimal.
+    /// You should use `RectangleHeader` and write the pixel data in-place.
+    /// The main motivation for this method is symmetry and testing convenience.
+    pub fn write(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        self.header.write(dst)?;
+        dst.write_slice(&self.encoding_data);
+        Ok(())
+    }
+
+    pub fn length(&self) -> usize {
+        RectangleHeader::LENGTH + self.encoding_data.len()
+    }
+
+    pub fn read(
+        src: &mut ReadCursor<'data>,
+        encoding_set: &dyn EncodingSet,
+        pixel_format: &PixelFormat,
+    ) -> Result<Self, Error> {
+        let header = RectangleHeader::read(src)?;
+
+        let encoding_data_length = encoding_set.find_data_length(
+            header.encoding_type,
+            src.remaining(),
+            pixel_format,
+            header.width,
+            header.height,
+        )?;
+        let encoding_data = src.read_slice(encoding_data_length);
+
+        Ok(Self {
+            header,
+            encoding_data: VncSlice::from_slice(encoding_data),
+        })
+    }
+
+    pub fn find_length(
+        bytes: &[u8],
+        encoding_set: &dyn EncodingSet,
+        pixel_format: &PixelFormat,
+    ) -> Result<usize, Error> {
+        let mut src = ReadCursor::new(bytes);
+
+        let header = RectangleHeader::read(&mut src)?;
+
+        let encoding_data_length = encoding_set.find_data_length(
+            header.encoding_type,
+            src.remaining(),
+            pixel_format,
+            header.width,
+            header.height,
+        )?;
+
+        Ok(RectangleHeader::LENGTH + encoding_data_length)
+    }
+
+    pub fn into_owned(self) -> OwnedRectangle {
+        Rectangle {
+            header: self.header,
+            encoding_data: self.encoding_data.into_owned(),
+        }
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'data> crate::ArbitraryWithContext<'data> for Rectangle<'data> {
+    type Context<'ctx> = (&'ctx dyn EncodingSet, PixelFormat);
+
+    fn arbitrary_with_context<'ctx>(
+        u: &mut arbitrary::Unstructured<'data>,
+        ctx: Self::Context<'ctx>,
+    ) -> arbitrary::Result<Self> {
+        let header = RectangleHeader::arbitrary_with_context(u, ctx.0)?;
 
         // Generate enough bytes for a tag
-        let tag_length = encoding_type.tag_length();
+        let tag_length = ctx.0.tag_length(header.encoding_type).expect("a known encoding type");
         let mut encoding_data = u.bytes(tag_length)?.to_vec();
-        match encoding_type.find_data_length(&encoding_data, pixel_format, width, height) {
+        match ctx.0.find_data_length(
+            header.encoding_type,
+            &encoding_data,
+            &ctx.1,
+            header.width,
+            header.height,
+        ) {
             // Generate remaining payload
             Ok(length) => encoding_data.extend_from_slice(u.bytes(length - tag_length)?),
             // Tell the fuzzer the format was incorrect
@@ -728,14 +811,34 @@ where
         }
 
         Ok(Self {
-            x_position,
-            y_position,
-            width,
-            height,
-            encoding_type,
+            header,
             encoding_data: VncSlice::from_bytes(encoding_data),
         })
     }
+}
+
+/// Computes the exact required length for the encoding data of this rectangle
+pub fn required_data_length_for_rectangle(
+    encoding_set: &dyn EncodingSet,
+    rectangle: &Rectangle<'_>,
+    pixel_format: &PixelFormat,
+) -> Result<usize, Error> {
+    encoding_set.find_data_length(
+        rectangle.header.encoding_type,
+        &rectangle.encoding_data,
+        pixel_format,
+        rectangle.header.width,
+        rectangle.header.height,
+    )
+}
+
+/// Returns whether the rectangle payload has a correct length (required == actual)
+pub fn data_length_is_valid_for_rectangle(
+    encoding_set: &dyn EncodingSet,
+    rectangle: &Rectangle<'_>,
+    pixel_format: &PixelFormat,
+) -> bool {
+    matches!(required_data_length_for_rectangle(encoding_set, rectangle, pixel_format), Ok(length) if length == rectangle.encoding_data.len())
 }
 
 /// Helper for the [Cursor pseudo-encoding].
