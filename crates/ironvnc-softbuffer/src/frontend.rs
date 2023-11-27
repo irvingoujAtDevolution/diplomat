@@ -1,4 +1,5 @@
 use std::num::NonZeroU32;
+use std::rc::Rc;
 
 use anyhow::Context as _;
 use ironvnc_input::{unicode_char_to_x11_keysym, KeySym};
@@ -16,8 +17,8 @@ const MIN_LOGICAL_WIDTH: u32 = 128;
 const MIN_LOGICAL_HEIGHT: u32 = 128;
 
 pub struct Frontend {
-    pub window: Window,
-    pub context: softbuffer::Context,
+    pub window: Rc<Window>,
+    pub context: softbuffer::Context<Rc<Window>>,
     event_loop: EventLoop<RemoteEvent>,
 }
 
@@ -27,12 +28,14 @@ impl Frontend {
             .build()
             .context("failed to build winit EventLoop")?;
 
-        let window = WindowBuilder::new()
-            .with_title("IronVNC")
-            .build(&event_loop)
-            .context("unable to create winit Window")?;
+        let window = Rc::new(
+            WindowBuilder::new()
+                .with_title("IronVNC")
+                .build(&event_loop)
+                .context("unable to create winit Window")?,
+        );
 
-        let context = unsafe { softbuffer::Context::new(&window) }
+        let context = softbuffer::Context::new(window.clone())
             .map_err(|e| anyhow::Error::msg(format!("unable to initialize softbuffer context: {e}")))?;
 
         Ok(Self {
@@ -63,7 +66,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
         context,
     } = frontend;
 
-    let mut surface = unsafe { softbuffer::Surface::new(&context, &window) }.expect("surface");
+    let mut surface = softbuffer::Surface::new(&context, window.clone()).expect("surface");
 
     window.set_cursor_visible(cursor_visible);
 
