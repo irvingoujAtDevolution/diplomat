@@ -30,7 +30,7 @@ ironvencrypt-pdu.workspace = true
 tap = "1.0"
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
-zeroize = { version = "1.6", features = ["zeroize_derive"] }
+zeroize = { version = "1.7", features = ["zeroize_derive"] }
 
 # for the VNC authentication security type
 ecb = "0.1"
