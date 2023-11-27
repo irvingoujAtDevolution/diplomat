@@ -1,0 +1,125 @@
+use std::collections::BTreeMap;
+
+use ironvnc_pdu::client::{ClientCutText, OwnedClientCutText};
+use ironvnc_pdu::clipboard::{ActionsFlags, ExtendedClipboard, FormatsFlags, VncClipboard};
+use ironvnc_pdu::server::{OwnedServerCutText, ServerCutText};
+use proptest::bits;
+use proptest::collection::{btree_map, vec};
+use proptest::prelude::*;
+
+use crate::rfb::vnc_string;
+
+pub fn client_cut_text() -> impl Strategy<Value = OwnedClientCutText> {
+    prop_oneof![
+        vnc_string().prop_map(|text| ClientCutText {
+            clipboard: VncClipboard::Text(text),
+        }),
+        extended_clipboard().prop_map(|extended| ClientCutText {
+            clipboard: VncClipboard::Extended(extended),
+        })
+    ]
+}
+
+pub fn server_cut_text() -> impl Strategy<Value = OwnedServerCutText> {
+    prop_oneof![
+        vnc_string().prop_map(|text| ServerCutText {
+            clipboard: VncClipboard::Text(text),
+        }),
+        extended_clipboard().prop_map(|extended| ServerCutText {
+            clipboard: VncClipboard::Extended(extended),
+        })
+    ]
+}
+
+fn extended_clipboard() -> impl Strategy<Value = ExtendedClipboard<'static>> {
+    prop_oneof![
+        extended_clipboard_capabilities(),
+        extended_clipboard_request(),
+        Just(ExtendedClipboard::Peek),
+        extended_clipboard_notify(),
+        extended_clipboard_provide(),
+    ]
+}
+
+prop_compose! {
+    fn extended_clipboard_capabilities()
+        (
+            formats_count in 1..3usize,
+            actions_count in 1..3usize,
+        )
+        (
+            formats in extended_clipboard_capabilities_formats(formats_count),
+            mut actions in  extended_clipboard_actions(actions_count),
+        ) -> ExtendedClipboard<'static> {
+            if !actions.contains(ActionsFlags::CAPS) {
+                actions.insert(ActionsFlags::CAPS);
+            }
+            ExtendedClipboard::Capabilities {
+                formats,
+                actions,
+            }
+        }
+}
+
+prop_compose! {
+    fn extended_clipboard_request()
+        (
+            formats_count in 1..3usize,
+        )
+        (
+            formats in extended_clipboard_formats(formats_count),
+        ) -> ExtendedClipboard<'static> {
+            ExtendedClipboard::Request {
+                formats,
+            }
+        }
+}
+
+prop_compose! {
+    fn extended_clipboard_notify()
+        (
+            formats_count in 1..3usize,
+        )
+        (
+            formats in extended_clipboard_formats(formats_count),
+        ) -> ExtendedClipboard<'static> {
+            ExtendedClipboard::Notify {
+                formats,
+            }
+        }
+}
+
+prop_compose! {
+    fn extended_clipboard_provide()
+        (
+            data_length in 0..32usize,
+            formats_count in 1..3usize,
+        )
+        (
+            formats in extended_clipboard_formats(formats_count),
+            data in vec(prop::num::u8::ANY, data_length),
+        ) -> ExtendedClipboard<'static> {
+            ExtendedClipboard::Provide {
+                data: data.into(),
+                formats,
+            }
+        }
+}
+
+fn extended_clipboard_formats(count: usize) -> impl Strategy<Value = FormatsFlags> {
+    bits::u16::sampled(count, 0..16)
+        .prop_map(FormatsFlags::from_bits_retain)
+        .no_shrink()
+}
+
+fn extended_clipboard_capabilities_formats(count: usize) -> impl Strategy<Value = BTreeMap<FormatsFlags, u32>> {
+    btree_map(extended_clipboard_formats(1), prop::num::u32::ANY, count)
+        .no_shrink()
+        .boxed()
+}
+
+fn extended_clipboard_actions(count: usize) -> impl Strategy<Value = ActionsFlags> {
+    bits::u16::sampled(count, 8..13) // from ActionsFlags::CAPS to ActionsFlags::PROVIDE
+        .prop_map(ActionsFlags::from_bits_retain)
+        .no_shrink()
+}

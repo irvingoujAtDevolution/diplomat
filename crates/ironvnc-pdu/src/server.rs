@@ -13,7 +13,7 @@ use alloc::fmt;
 use alloc::vec::Vec;
 use core::mem::size_of;
 
-use crate::clipboard::VncClipboardBody;
+use crate::clipboard::VncClipboard;
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::encoding::{EncodingSet, Rectangle};
 use crate::padding::Padding;
@@ -259,7 +259,6 @@ impl<'a> PduWithContext for FramebufferUpdate<'a> {
 
     fn find_frame_length(bytes: &[u8], ctx: Self::Context<'_>) -> Result<usize, Error> {
         ensure_fixed_part_size!(in: bytes);
-
         let mut src = ReadCursor::new(bytes);
 
         let _message_type = src.read_u8();
@@ -529,18 +528,14 @@ impl<'de> TypedPduDecode<'de> for Bell {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ServerCutText<'a> {
-    data: VncClipboardBody<'a>,
+    pub clipboard: VncClipboard<'a>,
 }
 
 impl<'a> ServerCutText<'a> {
     pub fn new(text: VncStr<'a>) -> Self {
         Self {
-            data: VncClipboardBody { text },
+            clipboard: VncClipboard::Text(text),
         }
-    }
-
-    pub fn text(&self) -> &VncStr {
-        &self.data.text
     }
 }
 
@@ -549,16 +544,16 @@ impl ServerPdu for ServerCutText<'_> {}
 impl TypedPdu for ServerCutText<'_> {
     const HINT: &'static dyn PduHint = &ServerPduHint::ServerCutText;
     const MESSAGE_TYPE: u8 = 3;
-    const BODY_FIXED_PART_SIZE: usize = VncClipboardBody::FIXED_PART_SIZE;
+    const BODY_FIXED_PART_SIZE: usize = VncClipboard::FIXED_PART_SIZE;
 
     fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
-        VncClipboardBody::find_frame_length(bytes)
+        VncClipboard::find_frame_length(bytes)
     }
 }
 
 impl TypedPduEncode for ServerCutText<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        self.data.encode(dst)?;
+        self.clipboard.encode(dst)?;
 
         Ok(())
     }
@@ -568,14 +563,14 @@ impl TypedPduEncode for ServerCutText<'_> {
     }
 
     fn body_length(&self) -> usize {
-        self.data.frame_length()
+        self.clipboard.frame_length()
     }
 }
 
 impl<'a, 'de: 'a> TypedPduDecode<'de> for ServerCutText<'a> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self {
-            data: VncClipboardBody::decode(src)?,
+            clipboard: VncClipboard::decode(src)?,
         })
     }
 }
@@ -586,8 +581,8 @@ impl IntoOwnedPdu for ServerCutText<'_> {
     type Owned = OwnedServerCutText;
 
     fn into_owned_pdu(self) -> Self::Owned {
-        let VncClipboardBody { text } = self.data;
-
-        ServerCutText::new(text.into_owned())
+        ServerCutText {
+            clipboard: self.clipboard.into_owned(),
+        }
     }
 }

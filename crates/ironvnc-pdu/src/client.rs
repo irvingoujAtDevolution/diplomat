@@ -16,7 +16,7 @@ use core::fmt;
 
 use bitflags::bitflags;
 
-use crate::clipboard::VncClipboardBody;
+use crate::clipboard::VncClipboard;
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::encoding::EncodingId;
 use crate::padding::Padding;
@@ -577,18 +577,14 @@ impl<'de> TypedPduDecode<'de> for PointerEvent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ClientCutText<'a> {
-    data: VncClipboardBody<'a>,
+    pub clipboard: VncClipboard<'a>,
 }
 
 impl<'a> ClientCutText<'a> {
     pub fn new(text: VncStr<'a>) -> Self {
         Self {
-            data: VncClipboardBody { text },
+            clipboard: VncClipboard::Text(text),
         }
-    }
-
-    pub fn text(&self) -> &VncStr {
-        &self.data.text
     }
 }
 
@@ -597,16 +593,16 @@ impl ClientPdu for ClientCutText<'_> {}
 impl TypedPdu for ClientCutText<'_> {
     const HINT: &'static dyn PduHint = &ClientPduHint::ClientCutText;
     const MESSAGE_TYPE: u8 = 6;
-    const BODY_FIXED_PART_SIZE: usize = VncClipboardBody::FIXED_PART_SIZE;
+    const BODY_FIXED_PART_SIZE: usize = VncClipboard::FIXED_PART_SIZE;
 
     fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
-        VncClipboardBody::find_frame_length(bytes)
+        VncClipboard::find_frame_length(bytes)
     }
 }
 
 impl TypedPduEncode for ClientCutText<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        self.data.encode(dst)?;
+        self.clipboard.encode(dst)?;
 
         Ok(())
     }
@@ -616,14 +612,14 @@ impl TypedPduEncode for ClientCutText<'_> {
     }
 
     fn body_length(&self) -> usize {
-        self.data.frame_length()
+        self.clipboard.frame_length()
     }
 }
 
 impl<'a, 'de: 'a> TypedPduDecode<'de> for ClientCutText<'a> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self {
-            data: VncClipboardBody::decode(src)?,
+            clipboard: VncClipboard::decode(src)?,
         })
     }
 }
@@ -634,8 +630,8 @@ impl IntoOwnedPdu for ClientCutText<'_> {
     type Owned = OwnedClientCutText;
 
     fn into_owned_pdu(self) -> Self::Owned {
-        let VncClipboardBody { text } = self.data;
-
-        ClientCutText::new(text.into_owned())
+        ClientCutText {
+            clipboard: self.clipboard.into_owned(),
+        }
     }
 }

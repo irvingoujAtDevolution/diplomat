@@ -87,14 +87,15 @@ impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
 fn arbitrary_public_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPublicKey> {
     use arbitrary::Arbitrary;
     let n = BigUint::arbitrary(u)?;
+
     let n_bytes = n.to_bytes_be();
-    if n_bytes.is_empty() || n_bytes.iter().all(|item| *item == 0) {
+    if n_bytes.is_empty() || n_bytes.iter().all(|item| *item == 0) || n_bytes.last() == Some(&0) {
         return Err(arbitrary::Error::IncorrectFormat);
     }
 
     let e = BigUint::arbitrary(u)?;
     let e_bytes = e.to_bytes_be();
-    if e_bytes.is_empty() || e_bytes.iter().all(|item| *item == 0) {
+    if e_bytes.is_empty() || e_bytes.iter().all(|item| *item == 0) || n_bytes.last() == Some(&0) {
         return Err(arbitrary::Error::IncorrectFormat);
     }
 

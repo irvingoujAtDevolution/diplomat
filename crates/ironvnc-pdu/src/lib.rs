@@ -6,7 +6,7 @@ extern crate alloc;
 mod macros;
 
 pub mod client;
-mod clipboard;
+pub mod clipboard;
 pub mod cursor;
 pub mod encoding;
 pub mod handshake;

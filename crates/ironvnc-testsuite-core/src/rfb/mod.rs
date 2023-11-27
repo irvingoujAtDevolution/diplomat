@@ -1,6 +1,6 @@
 use ironvnc_pdu::client::{
-    ClientCutText, FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask, OwnedClientCutText,
-    OwnedMandatoryClientMessage, PointerEvent, SetEncodings, SetPixelFormat,
+    FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask, OwnedMandatoryClientMessage,
+    PointerEvent, SetEncodings, SetPixelFormat,
 };
 use ironvnc_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
@@ -12,7 +12,7 @@ use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_pdu::server::{
     Bell, Color, FramebufferUpdate, MandatoryServerMessage, OwnedFramebufferUpdate, OwnedMandatoryServerMessage,
-    OwnedServerCutText, ServerCutText, SetColorMapEntries,
+    ServerCutText, SetColorMapEntries,
 };
 use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{Pdu as _, PduEncode, PduHint};
@@ -21,8 +21,10 @@ use proptest::prelude::*;
 
 #[rustfmt::skip]
 pub use encoding::{encoding_data, encoding_id, rectangle};
+pub use clipboard::{client_cut_text, server_cut_text};
 pub use security::{dh_challenge, dh_response, vnc_authentication_challenge, vnc_authentication_response};
 
+mod clipboard;
 mod encoding;
 mod security;
 
@@ -244,10 +246,6 @@ pub fn pointer_event() -> impl Strategy<Value = PointerEvent> {
         })
 }
 
-pub fn client_cut_text() -> impl Strategy<Value = OwnedClientCutText> {
-    vnc_string().prop_map(ClientCutText::new)
-}
-
 pub fn mandatory_server_message() -> impl Strategy<Value = OwnedMandatoryServerMessage> {
     prop_oneof![
         framebuffer_update().prop_map(|(_pixel_format, message)| MandatoryServerMessage::FramebufferUpdate(message)),
@@ -306,9 +304,6 @@ pub fn bell() -> impl Strategy<Value = Bell> {
     Just(Bell)
 }
 
-pub fn server_cut_text() -> impl Strategy<Value = OwnedServerCutText> {
-    vnc_string().prop_map(ServerCutText::new)
-}
 pub fn screen() -> impl Strategy<Value = Screen> {
     (
         prop::num::u32::ANY.no_shrink(),

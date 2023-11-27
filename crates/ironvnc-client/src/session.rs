@@ -1,8 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io;
+use std::io::Read;
 use std::sync::Arc;
 
 use anyhow::Context as _;
+use flate2::read::ZlibDecoder;
 use imgref::ImgVec;
 use ironard_pdu::{ArdCursorImageAlpha, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc::connector::client::GenericAuthIdentity;
@@ -11,8 +13,9 @@ use ironvnc::connector::security_handshake::TransportUpgradeType;
 use ironvnc::graphics::raw::RawDecoder;
 use ironvnc::graphics::{self, Color, Framebuffer, PixelsDecoder};
 use ironvnc::pdu::client::{
-    ClientPdu, FramebufferUpdateRequest, KeyEvent, MouseButtonMask, PointerEvent, SetEncodings,
+    ClientCutText, ClientPdu, FramebufferUpdateRequest, KeyEvent, MouseButtonMask, PointerEvent, SetEncodings,
 };
+use ironvnc::pdu::clipboard::{ActionsFlags, ExtendedClipboard, FormatsFlags, VncClipboard};
 use ironvnc::pdu::cursor::ReadCursor;
 use ironvnc::pdu::encoding::{self, CursorImage, EncodingId, EncodingType as _};
 use ironvnc::pdu::handshake::ProtocolVersion;
@@ -490,6 +493,11 @@ where
     // changes and adjusts client's windows size respectively.
     encodings.push(EncodingId::EXTENDED_DESKTOP_SIZE);
 
+    // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id123
+    // A client which requests the Extended Clipboard pseudo-encoding is declaring that
+    // it supports the extended versions of the ClientCutText and ServerCutText messages.
+    encodings.push(EncodingId::EXTENDED_CLIPBOARD);
+
     let message = SetEncodings { encodings };
     send_message(framed, &message).await?;
 
@@ -734,10 +742,13 @@ async fn handle_server_message(
             }
         }
         MandatoryServerMessage::Bell(_) => debug!("Chime! Got a Bell message from the server"),
-        MandatoryServerMessage::ServerCutText(server_cut_text) => {
-            let text = String::from_utf8_lossy(server_cut_text.text().as_bytes());
-            info!(?text, "Got clipboard data");
-        }
+        MandatoryServerMessage::ServerCutText(server_cut_text) => match server_cut_text.clipboard {
+            VncClipboard::Text(text) => {
+                let text = String::from_utf8_lossy(text.as_bytes());
+                info!(?text, "Got clipboard data");
+            }
+            VncClipboard::Extended(extended) => handle_extended_clipboard(extended, framed).await?,
+        },
         _ => warn!(?message, "Not yet supported"),
     };
 
@@ -780,6 +791,79 @@ where
     framed.write_all(&buf[0..written]).await?;
 
     trace!(?message, "Sent");
+
+    Ok(())
+}
+
+async fn handle_extended_clipboard(
+    extended_clipboard: ExtendedClipboard<'_>,
+    framed: &mut Framed<ErasedReadWrite>,
+) -> anyhow::Result<()> {
+    match extended_clipboard {
+        ExtendedClipboard::Capabilities { formats, actions } => {
+            info!(supported_formats = ?formats, supported_actions = ?actions, "Got ExtendedClipboard Capabilities message");
+
+            let response = ClientCutText {
+                clipboard: VncClipboard::Extended(ExtendedClipboard::Capabilities {
+                    // Since IronVNC doesn't support sending of clipboard data,
+                    // respond with an empty list of supported formats.
+                    formats: BTreeMap::new(),
+                    actions: ActionsFlags::CAPS | ActionsFlags::NOTIFY | ActionsFlags::PEEK,
+                }),
+            };
+
+            send_message(framed, &response).await?;
+        }
+        ExtendedClipboard::Request { formats } => {
+            info!(requested_formats = ?formats, "Got ExtendedClipboard Request message");
+        }
+        ExtendedClipboard::Peek => {
+            info!("Got ExtendedClipboard Peek message");
+            // IronVNC doesn't support sending of clipboard data so response with no available formats.
+            let response = ClientCutText {
+                clipboard: VncClipboard::Extended(ExtendedClipboard::Notify {
+                    formats: FormatsFlags::empty(),
+                }),
+            };
+
+            send_message(framed, &response).await?
+        }
+        ExtendedClipboard::Notify { formats } => {
+            info!(avaliable_formats = ?formats, "Got ExtendedClipboard Notify message");
+            if formats.contains(FormatsFlags::TEXT) {
+                let response = ClientCutText {
+                    clipboard: VncClipboard::Extended(ExtendedClipboard::Request {
+                        formats: FormatsFlags::TEXT,
+                    }),
+                };
+
+                send_message(framed, &response).await?
+            }
+        }
+        ExtendedClipboard::Provide { data, formats } => {
+            let mut decompressor = ZlibDecoder::new(data.as_bytes());
+            for format in formats {
+                let mut size = [0u8; 4];
+                decompressor
+                    .read_exact(&mut size)
+                    .context("failed to decompress size of compressed data")?;
+
+                let size = usize::try_from(u32::from_be_bytes(size))?;
+                let mut data = vec![0u8; size];
+
+                decompressor
+                    .read_exact(&mut data)
+                    .context("failed to decompressed clipboard data")?;
+
+                if format == FormatsFlags::TEXT {
+                    let text = String::from_utf8_lossy(&data);
+                    info!(?text, "Got ExtendedClipboard Provide message");
+                } else {
+                    info!(?format, ?data, "Got ExtendedClipboard Provide data");
+                }
+            }
+        }
+    }
 
     Ok(())
 }
