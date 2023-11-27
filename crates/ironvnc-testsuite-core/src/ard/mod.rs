@@ -1,6 +1,7 @@
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, ArdSetDisplay, OwnedArdCursorImageAlpha,
+    ArdDisplayInfo, ArdDisplayInfo2, ArdServerDragEvent, ArdSetDisplay, OwnedArdCursorImageAlpha,
+    OwnedArdServerDragEvent,
 };
 use ironvnc_pdu::{Pdu, PduHint};
 use proptest::collection::vec;
@@ -21,6 +22,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
         payload(ard_display_info2()).prop_map(|(_, payload)| (ArdDisplayInfo2::HINT, payload)),
         payload(ard_cursor_image_alpha()).prop_map(|(_, payload)| (ArdCursorImageAlpha::HINT, payload)),
         payload(ard_cursor_position()).prop_map(|(_, payload)| (ArdCursorPosition::HINT, payload)),
+        payload(ard_server_drag_event()).prop_map(|(_, payload)| (ArdServerDragEvent::HINT, payload)),
     ]
     .no_shrink()
 }
@@ -84,6 +86,24 @@ prop_compose! {
                 global,
                 reserved,
                 screen_id,
+            }
+        }
+}
+
+prop_compose! {
+    pub fn ard_server_drag_event()
+        (data_length in 0..32usize)
+        (
+            reserved in prop::num::u16::ANY,
+            session_id in prop::num::u32::ANY,
+            reserved2 in prop::num::u32::ANY,
+            data in vec(prop::num::u8::ANY, data_length)
+        ) -> OwnedArdServerDragEvent {
+            ArdServerDragEvent {
+                reserved,
+                session_id,
+                reserved2,
+                data: data.into(),
             }
         }
 }

@@ -1,6 +1,6 @@
 use ironard_pdu::{
     ArdClientMessage, ArdClientMessageHint, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, CursorPduHint, DisplayInfoPduHint,
+    ArdDisplayInfo, ArdDisplayInfo2, ArdServerDragEvent, ArdServerDragEventPduHint, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_decode_encode_round_trip_property, encode_decode_round_trip_tests};
 use proptest::proptest;
@@ -21,7 +21,9 @@ fn any_payload() {
                 CursorPduHint::ArdCursorImageAlpha => assert_decode_encode_round_trip_property::<ArdCursorImageAlpha>(&payload),
                 CursorPduHint::ArdCursorPosition => assert_decode_encode_round_trip_property::<ArdCursorPosition>(&payload),
             }
-        }else {
+        } else if ironvnc_pdu::hint_is::<ArdServerDragEventPduHint>(hint) {
+            assert_decode_encode_round_trip_property::<ArdServerDragEvent>(&payload)
+        } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
     })
@@ -36,4 +38,5 @@ encode_decode_round_trip_tests! {
     ard_display_info2;
     ard_cursor_image_alpha;
     ard_cursor_position;
+    ard_server_drag_event;
 }

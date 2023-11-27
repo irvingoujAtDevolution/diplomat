@@ -5,6 +5,7 @@ extern crate alloc;
 mod auto_frame_update;
 mod cursor;
 mod display_info;
+mod drag_event;
 mod set_display;
 
 use core::any::Any;
@@ -22,6 +23,7 @@ use ironvnc_pdu::{
 pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, DisplayInfoPduHint, ArdDisplayInfoId, ArdDisplayInfoId2};
 pub use auto_frame_update::ArdAutoFrameUpdate;
 pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
+pub use drag_event::{ArdServerDragEvent, ArdServerDragEventPduHint, OwnedArdServerDragEvent};
 pub use set_display::ArdSetDisplay;
 
 #[derive(Debug)]

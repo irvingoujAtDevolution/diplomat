@@ -1,6 +1,8 @@
 #![no_main]
 
-use ironard_pdu::{ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
+use ironard_pdu::{
+    ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdServerDragEvent,
+};
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
 use ironvencrypt_pdu::{
@@ -71,6 +73,7 @@ fuzz_target!(|data: &[u8]| {
     decode::<ArdDisplayInfo2>(data);
     decode::<ArdCursorImageAlpha>(data);
     decode::<ArdCursorPosition>(data);
+    decode::<ArdServerDragEvent>(data);
     decode::<PublicKeyExchange>(data);
     decode::<ChallengeExchange>(data);
     decode::<HashExchange>(data);
