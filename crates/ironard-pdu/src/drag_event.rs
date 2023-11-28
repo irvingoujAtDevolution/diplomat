@@ -21,8 +21,11 @@ impl PduHint for ArdServerDragEventPduHint {
     }
 }
 
-/// This message is not documented anywhere and has been reversed in FreeVNC.
-/// https://github.com/Devolutions/freevnc/blob/996306be260ae6bbd59156d2ac2a17fc05613cea/include/freevnc/ard.h#L537-L548
+/// ARD-specific message for mouse drag events
+///
+/// This message is not documented anywhere and has been [reversed in FreeVNC][source].
+///
+/// [Source]: https://github.com/Devolutions/freevnc/blob/996306be260ae6bbd59156d2ac2a17fc05613cea/include/freevnc/ard.h#L537-L548
 #[derive(Debug, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ArdServerDragEvent<'a> {
@@ -31,6 +34,7 @@ pub struct ArdServerDragEvent<'a> {
     pub reserved2: u32,
     pub data: VncSlice<'a>,
 }
+
 impl TypedPdu for ArdServerDragEvent<'_> {
     const HINT: &'static dyn PduHint = &ArdServerDragEventPduHint;
 
