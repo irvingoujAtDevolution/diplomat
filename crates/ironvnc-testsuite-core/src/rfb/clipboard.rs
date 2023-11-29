@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use ironvnc_pdu::client::{ClientCutText, OwnedClientCutText};
-use ironvnc_pdu::clipboard::{ActionsFlags, ExtendedClipboard, FormatsFlags, VncClipboard};
+use ironvnc_pdu::clipboard::{ActionsFlags, ClipboardFormat, ExtendedClipboard, FormatsFlags, VncClipboard};
 use ironvnc_pdu::server::{OwnedServerCutText, ServerCutText};
 use proptest::bits;
 use proptest::collection::{btree_map, vec};
@@ -51,9 +51,8 @@ prop_compose! {
             formats in extended_clipboard_capabilities_formats(formats_count),
             mut actions in  extended_clipboard_actions(actions_count),
         ) -> ExtendedClipboard<'static> {
-            if !actions.contains(ActionsFlags::CAPS) {
-                actions.insert(ActionsFlags::CAPS);
-            }
+            actions.insert(ActionsFlags::CAPS);
+
             ExtendedClipboard::Capabilities {
                 formats,
                 actions,
@@ -112,10 +111,17 @@ fn extended_clipboard_formats(count: usize) -> impl Strategy<Value = FormatsFlag
         .no_shrink()
 }
 
-fn extended_clipboard_capabilities_formats(count: usize) -> impl Strategy<Value = BTreeMap<FormatsFlags, u32>> {
-    btree_map(extended_clipboard_formats(1), prop::num::u32::ANY, count)
-        .no_shrink()
-        .boxed()
+fn extended_clipboard_capabilities_formats(count: usize) -> impl Strategy<Value = BTreeMap<ClipboardFormat, u32>> {
+    btree_map(
+        extended_clipboard_formats(1).prop_map(|format| {
+            ClipboardFormat::new(format.bits())
+                .expect("extended_clipboard_formats returns a perfect format value. We mustn't panic.")
+        }),
+        prop::num::u32::ANY,
+        count,
+    )
+    .no_shrink()
+    .boxed()
 }
 
 fn extended_clipboard_actions(count: usize) -> impl Strategy<Value = ActionsFlags> {

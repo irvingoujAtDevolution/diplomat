@@ -1,5 +1,6 @@
 use alloc::collections::BTreeMap;
 use alloc::format;
+use core::fmt::{Debug, Formatter};
 
 use bitflags::bitflags;
 
@@ -101,26 +102,31 @@ impl<'a> VncClipboard<'a> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExtendedClipboard<'a> {
-    /// Indicate which formats and actions that the sender is willing to receive.
+    /// [Indicate which formats and actions that the sender is willing to receive][source].
+    ///
     /// [Source]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#7727extended-clipboard-pseudo-encoding
     Capabilities {
         /// List of supported formats on sender side and the max unsolicited size for each format
-        formats: BTreeMap<FormatsFlags, u32>,
+        formats: BTreeMap<ClipboardFormat, u32>,
         /// List of supported actions on sender side
         actions: ActionsFlags,
     },
-    /// The recipient should respond with a provide message with the clipboard data for the formats..
+    /// [The recipient should respond with a provide message with the clipboard data for the formats][source].
+    ///
     /// [Source]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#7727extended-clipboard-pseudo-encoding
     Request { formats: FormatsFlags },
-    /// The recipient should send a new notify message indicating which formats are available.
+    /// [The recipient should send a new notify message indicating which formats are available][source].
+    ///
     /// [Source]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#7727extended-clipboard-pseudo-encoding
     Peek,
-    /// This message indicates which formats are available on the remote side and should be sent
-    /// whenever the clipboard change, or as a response to a peek message.
+    /// [This message indicates which formats are available on the remote side and should be sent
+    /// whenever the clipboard change, or as a response to a peek message][source].
+    ///
     /// [Source]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#7727extended-clipboard-pseudo-encoding
     Notify { formats: FormatsFlags },
-    /// Includes the actual clipboard data and should be sent whenever the clipboard changes and
-    /// the data for each format is less than the respective specified maximum size, or as a response to a request message.
+    /// [Includes the actual clipboard data and should be sent whenever the clipboard changes and
+    /// the data for each format is less than the respective specified maximum size, or as a response to a request message][source].
+    ///
     /// [Source]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#7727extended-clipboard-pseudo-encoding
     Provide {
         /// Zlib stream which contains a pair of size and data for each format
@@ -146,6 +152,7 @@ impl<'a> ExtendedClipboard<'a> {
                 let formats_flags = formats
                     .keys()
                     .copied()
+                    .map(|format| format.0)
                     .fold(FormatsFlags::empty(), |acc, value| acc | value)
                     .bits();
                 dst.write_u16(formats_flags);
@@ -187,6 +194,7 @@ impl<'a> ExtendedClipboard<'a> {
                 if formats
                     .keys()
                     .copied()
+                    .map(|format| format.0)
                     .fold(FormatsFlags::empty(), |acc, value| acc | value)
                     == FormatsFlags::empty()
                 {
@@ -267,6 +275,8 @@ impl<'a> ExtendedClipboard<'a> {
                 } else {
                     for format in formats.iter() {
                         let max_size = src.read_u32();
+                        let format = ClipboardFormat::new(format.bits())
+                            .expect("FormatFlags::iter yields distinct flag values. We mustn't panic here.");
                         capabilities_formats.insert(format, max_size);
                         clipboard_length -= Self::MAX_UNSOLICITED_SIZE_TAG_SIZE;
                     }
@@ -359,10 +369,7 @@ impl<'a> arbitrary::Arbitrary<'a> for ExtendedClipboard<'a> {
             0 => {
                 let formats = u.arbitrary()?;
                 let mut actions: ActionsFlags = u.arbitrary()?;
-
-                if !actions.contains(ActionsFlags::CAPS) {
-                    actions.insert(ActionsFlags::CAPS);
-                }
+                actions.insert(ActionsFlags::CAPS);
 
                 Ok(Self::Capabilities { formats, actions })
             }
@@ -382,6 +389,56 @@ impl<'a> arbitrary::Arbitrary<'a> for ExtendedClipboard<'a> {
     }
 }
 
+/// Represents a single distinct format value. The available formats are the same as for `FormatsFlags`.
+#[derive(Clone, Copy, PartialEq, Eq, Ord, PartialOrd)]
+pub struct ClipboardFormat(FormatsFlags);
+
+impl ClipboardFormat {
+    const TEXT: Self = ClipboardFormat(FormatsFlags::TEXT);
+    const RTF: Self = ClipboardFormat(FormatsFlags::RTF);
+    const HTML: Self = ClipboardFormat(FormatsFlags::HTML);
+    const DIB: Self = ClipboardFormat(FormatsFlags::DIB);
+    const FILES: Self = ClipboardFormat(FormatsFlags::FILES);
+
+    /// Returns None if `value` contains more than one format value
+    pub fn new(value: u16) -> Option<ClipboardFormat> {
+        let flags = FormatsFlags::from_bits_retain(value);
+        if flags.iter().count() == 1 {
+            Some(Self(flags))
+        } else {
+            None
+        }
+    }
+}
+
+impl From<ClipboardFormat> for u16 {
+    fn from(value: ClipboardFormat) -> Self {
+        value.0.bits()
+    }
+}
+
+impl Debug for ClipboardFormat {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        match *self {
+            ClipboardFormat::TEXT => write!(f, "TEXT"),
+            ClipboardFormat::RTF => write!(f, "RTF"),
+            ClipboardFormat::HTML => write!(f, "HTML"),
+            ClipboardFormat::DIB => write!(f, "DIB"),
+            ClipboardFormat::FILES => write!(f, "DIB"),
+            unknown => write!(f, "UNKNOWN({})", unknown.0.bits()),
+        }
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for ClipboardFormat {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'arbitrary>) -> arbitrary::Result<Self> {
+        u.choose_index(16).map(|index| {
+            ClipboardFormat::new(1 << index).expect("1 << index shift gives perfect format value. We mustn't panic.")
+        })
+    }
+}
+
 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#7727extended-clipboard-pseudo-encoding
 // The different formats are:
 //
@@ -394,6 +451,7 @@ impl<'a> arbitrary::Arbitrary<'a> for ExtendedClipboard<'a> {
 
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord, PartialOrd)]
+    #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
     pub struct FormatsFlags: u16 {
         const TEXT = 1 << 0;
         const RTF = 1 << 1;
@@ -414,14 +472,6 @@ bitflags! {
         const RESERVED15 = 1 << 15;
 
         const _ = !0;
-    }
-}
-
-#[cfg(feature = "arbitrary")]
-impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for FormatsFlags {
-    fn arbitrary(u: &mut arbitrary::Unstructured<'arbitrary>) -> arbitrary::Result<Self> {
-        u.choose_index(16)
-            .map(|index| FormatsFlags::from_bits_retain(1 << index))
     }
 }
 
