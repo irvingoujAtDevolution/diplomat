@@ -100,6 +100,7 @@ impl<'a> VncClipboard<'a> {
     }
 }
 
+// TODO(@CBenoit): move to ironvnc-rfbext-pdu crate
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExtendedClipboard<'a> {
     /// [Indicate which formats and actions that the sender is willing to receive][source].

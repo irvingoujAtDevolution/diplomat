@@ -96,7 +96,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                 }
                 WindowEvent::CloseRequested => elwt.exit(),
                 WindowEvent::DroppedFile(_) => {
-                    // TODO(@CBenoit): File upload
+                    // TODO(#108): File upload
                 }
                 WindowEvent::KeyboardInput { event, .. } => {
                     let KeyEvent {
@@ -285,7 +285,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
             }
             Event::UserEvent(RemoteEvent::ResolutionChange { width, height }) => {
                 let current_logical_size =
-                    LogicalSize::<u32>::from_physical(window.inner_size(), window.scale_factor());
+                    LogicalSize::<u16>::from_physical(window.inner_size(), window.scale_factor());
                 let new_logical_size = LogicalSize::new(width, height);
 
                 // don't resize if we already have the needed size
@@ -293,7 +293,10 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     let _ = window.request_inner_size(new_logical_size);
 
                     surface
-                        .resize(NonZeroU32::new(width).unwrap(), NonZeroU32::new(height).unwrap())
+                        .resize(
+                            NonZeroU32::new(u32::from(width)).unwrap(),
+                            NonZeroU32::new(u32::from(height)).unwrap(),
+                        )
                         .unwrap();
                 }
             }

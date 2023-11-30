@@ -1,6 +1,5 @@
-use alloc::vec::Vec;
-
 use ironvnc_pdu::handshake::SecurityType;
+use ironvnc_pdu::write_buf::WriteBuf;
 
 use super::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake, SecurityHandshake};
 use crate::{Error, NextFrameInfo, Sequence, State};
@@ -23,7 +22,7 @@ impl AskToControlSecurityHandshake {
 }
 
 impl Sequence for AskToControlSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         self.dh.step(input, output)
     }
 

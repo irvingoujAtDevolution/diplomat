@@ -1,6 +1,7 @@
 use core::any::Any;
 
 use ironvencrypt_pdu::VeNCryptSecuritySubtype;
+use ironvnc_pdu::write_buf::WriteBuf;
 
 use crate::security_handshake::vencrypt::plain::VeNCryptPlainSecurityHandshake;
 use crate::security_handshake::{
@@ -72,7 +73,7 @@ impl VeNCryptX509Handshake {
 }
 
 impl Sequence for VeNCryptX509Handshake {
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         let (written, next_state) = match &self.state {
             VeNCryptX509State::TransportUpgrade => (0, VeNCryptX509State::TransportUpgrade),
             VeNCryptX509State::Handshake => {

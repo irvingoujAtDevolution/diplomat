@@ -36,7 +36,7 @@ impl<T> From<winit::event_loop::EventLoopClosed<T>> for FrontendStatus {
     }
 }
 
-// TODO: move this to ironvnc-graphics?
+// TODO(#107): move this to ironvnc-graphics?
 #[derive(Clone)]
 pub struct ImageRegion {
     pub img: ImgVec<ARGB8>,
@@ -58,8 +58,8 @@ pub(crate) enum RemoteEvent {
         y: f64,
     },
     ResolutionChange {
-        width: u32,
-        height: u32,
+        width: u16,
+        height: u16,
     },
     WindowResizable(bool),
     Terminated(anyhow::Result<()>),
@@ -120,7 +120,7 @@ impl FrontendHandle {
         self.send_event_impl(RemoteEvent::WindowResizable(resizable))
     }
 
-    pub fn emit_resolution_change(&self, width: u32, height: u32) -> FrontendStatus {
+    pub fn emit_resolution_change(&self, width: u16, height: u16) -> FrontendStatus {
         self.send_event_impl(RemoteEvent::ResolutionChange { width, height })
     }
 

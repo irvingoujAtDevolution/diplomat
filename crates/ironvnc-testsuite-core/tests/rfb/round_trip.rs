@@ -24,8 +24,7 @@ fn framebuffer_update() {
     proptest!(|((pixel_format, message) in rfb::framebuffer_update())| {
         let ctx = MandatoryServerMessageContext { pixel_format, encoding_set: &TestEncodingSet };
 
-        let mut buf = Vec::new();
-        message.encode_buf(&mut buf).expect("message payload");
+        let buf = message.encode_vec().expect("message payload");
         let expected_length = <FramebufferUpdate as PduWithContext>::find_frame_length(&buf, &ctx).expect("frame length");
         assert_eq!(buf.len(), expected_length, "expected length");
 
@@ -40,8 +39,7 @@ fn dh_response() {
     proptest!(|(message in rfb::dh_response())| {
         let key_size = message.client_public_key.len();
 
-        let mut buf = Vec::new();
-        message.encode_buf(&mut buf).expect("message payload");
+        let buf = message.encode_vec().expect("message payload");
 
         let mut cursor = ReadCursor::new(buf.as_slice());
         let round_tripped_message = DhResponse::read(key_size, &mut cursor).expect("message");

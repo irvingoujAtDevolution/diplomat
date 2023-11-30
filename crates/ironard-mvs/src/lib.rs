@@ -86,7 +86,7 @@ impl MvsDecoder {
     pub fn new(width: usize, height: usize) -> Result<Self, Error> {
         if width == 0 || height == 0 {
             return Err(Error::Other {
-                context: ErrorContext::new("Invalid width or height")
+                context: ErrorContext::new("invalid width or height")
                     .with_reason(format!("width: {width}, height: {height}")),
             });
         }

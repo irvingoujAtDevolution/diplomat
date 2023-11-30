@@ -629,7 +629,7 @@ async fn connect(#[case] mut test_case: TestCase) {
                 assert_eq!(result, test_case.result);
                 break;
             }
-            ConnectionState::TransportUpgrade => {
+            ConnectionState::TransportUpgrade(_) => {
                 test_case.connector.mark_transport_as_upgraded();
             }
         }

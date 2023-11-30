@@ -115,9 +115,9 @@ impl<'a> Encoding for ArdCursorImageAlpha<'a> {
     }
 }
 
-#[derive(Debug, PartialEq, Clone, Copy)]
+#[derive(Default, Debug, PartialEq, Clone, Copy)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct ArdCursorPosition {}
+pub struct ArdCursorPosition;
 
 impl Pdu for ArdCursorPosition {
     const HINT: &'static dyn PduHint = &CursorPduHint::ArdCursorPosition;
@@ -130,7 +130,7 @@ impl Pdu for ArdCursorPosition {
 
 impl<'de> PduDecode<'de> for ArdCursorPosition {
     fn decode_cursor(_: &mut ReadCursor<'de>) -> Result<Self, Error> {
-        Ok(Self {})
+        Ok(Self)
     }
 }
 

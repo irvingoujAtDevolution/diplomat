@@ -1,7 +1,7 @@
-use alloc::vec::Vec;
 use core::any::Any;
 
 use ironvencrypt_pdu::{VeNCryptPlainCredentials, VeNCryptSecuritySubtype};
+use ironvnc_pdu::write_buf::WriteBuf;
 use ironvnc_pdu::PduEncode;
 
 use crate::security_handshake::{SecurityHandshake, VeNCryptAuthIdentity};
@@ -49,19 +49,18 @@ impl VeNCryptPlainSecurityHandshake {
 }
 
 impl Sequence for VeNCryptPlainSecurityHandshake {
-    fn step(&mut self, _: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, _input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         match &self.state {
             VeNCryptPlainState::Credentials => {
-                let credentials = VeNCryptPlainCredentials {
+                let written = VeNCryptPlainCredentials {
                     username: self.identity.username.as_str().into(),
                     password: self.identity.password.as_ref().as_str().into(),
-                };
-
-                output.resize(credentials.frame_length(), 0);
-                credentials.encode(output)?;
+                }
+                .encode_buf(output)?;
 
                 self.state = VeNCryptPlainState::Final;
-                Ok(credentials.frame_length())
+
+                Ok(written)
             }
             VeNCryptPlainState::Final => Err(Error::new("VeNCrypt Plain authentication has finished")),
         }

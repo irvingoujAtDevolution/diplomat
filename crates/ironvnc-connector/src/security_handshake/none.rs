@@ -1,6 +1,5 @@
-use alloc::vec::Vec;
-
 use ironvnc_pdu::handshake::SecurityType;
+use ironvnc_pdu::write_buf::WriteBuf;
 
 use super::SecurityHandshake;
 use crate::client::GenericAuthIdentity;
@@ -16,7 +15,7 @@ impl NoSecurityHandshake {
 }
 
 impl Sequence for NoSecurityHandshake {
-    fn step(&mut self, _: &[u8], _: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, _: &[u8], _: &mut WriteBuf) -> Result<usize, Error> {
         Err(Error::new("no security handshake expected"))
     }
 

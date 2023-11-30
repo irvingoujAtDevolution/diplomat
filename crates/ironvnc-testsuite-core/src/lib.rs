@@ -1,10 +1,8 @@
-use std::vec::Vec;
-
 use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
 use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::encoding::{Cursor, Raw, Zlib};
-use ironvnc_pdu::screen::ExtendedDesktopSize;
+use ironvnc_pdu::encoding::{Cursor, ExtendedDesktopSize, Raw, Zlib};
 use ironvnc_pdu::{define_encoding_set, Pdu, PduDecode, PduDecodeOwned, PduEncode};
+
 pub mod ard;
 pub mod connector;
 pub mod graphics;
@@ -64,11 +62,7 @@ where
     T: core::fmt::Debug + PduDecode<'a> + PduEncode + PartialEq,
 {
     let decoded = <T as PduDecode>::decode(original_payload).expect("message");
-
-    let mut dst = Vec::new();
-    decoded.encode_buf(&mut dst).expect("message payload");
-    let round_tripped_payload = dst;
-
+    let round_tripped_payload = decoded.encode_vec().expect("message payload");
     assert_eq!(original_payload, round_tripped_payload);
 }
 
@@ -76,8 +70,7 @@ pub fn assert_encode_decode_round_trip_property<T>(message: T)
 where
     T: core::fmt::Debug + Pdu + PduEncode + PduDecodeOwned + PartialEq,
 {
-    let mut buf = Vec::new();
-    message.encode_buf(&mut buf).expect("message payload");
+    let buf = message.encode_vec().expect("message payload");
 
     let expected_length = T::find_frame_length(&buf).expect("frame length");
     assert_eq!(buf.len(), expected_length, "expected length");

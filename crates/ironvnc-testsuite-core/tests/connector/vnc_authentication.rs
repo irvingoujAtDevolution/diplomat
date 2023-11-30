@@ -1,21 +1,23 @@
 use ironvnc_connector::security_handshake::{VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
 use ironvnc_connector::Sequence;
+
 macro_rules! vnc_authentication_step {
-        ($($name:ident, pass: $passwd:expr, challenge: $challenge:expr, response: $expected_response:expr;)+) => {
-            $(
-                #[test]
-                fn $name() {
-                    let auth_identity = VncAuthenticationAuthIdentity::new($passwd);
-                    let mut handshake = VncAuthenticationHandshake::new(auth_identity);
+    ($($name:ident, pass: $passwd:expr, challenge: $challenge:expr, response: $expected_response:expr;)+) => {
+        $(
+            #[test]
+            fn $name() {
+                let auth_identity = VncAuthenticationAuthIdentity::new($passwd);
+                let mut handshake = VncAuthenticationHandshake::new(auth_identity);
 
-                    let mut response = Vec::from([0; 16]);
-                    handshake.step(&$challenge, &mut response).unwrap();
+                let mut out = ::ironvnc_pdu::write_buf::WriteBuf::new();
+                handshake.step(&$challenge, &mut out).unwrap();
+                let response = out.filled();
 
-                    assert_eq!(response, $expected_response);
-                }
-            )+
-        };
-    }
+                assert_eq!(response, $expected_response);
+            }
+        )+
+    };
+}
 
 vnc_authentication_step!(
     short_password,

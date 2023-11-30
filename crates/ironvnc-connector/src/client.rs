@@ -1,13 +1,13 @@
 use alloc::boxed::Box;
 use alloc::fmt::Debug;
 use alloc::string::String;
-use alloc::vec::Vec;
 
 use ironvnc_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
     SecurityType,
 };
 use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
+use ironvnc_pdu::write_buf::WriteBuf;
 use ironvnc_pdu::{IntoOwnedPdu as _, PduDecode as _, PduEncode as _};
 use tap::prelude::*;
 
@@ -243,10 +243,6 @@ impl ClientConnector {
         }
     }
 
-    pub fn is_transport_upgrade(&self) -> bool {
-        matches!(self.state, ClientConnectorState::TransportUpgrade { .. })
-    }
-
     pub fn mark_transport_as_upgraded(&mut self) {
         debug_assert!(
             matches!(self.state, ClientConnectorState::TransportUpgrade { .. }),
@@ -272,8 +268,8 @@ impl ClientConnector {
         self.state = next_state;
     }
 
-    pub fn step_no_input(&mut self, output: &mut Vec<u8>) -> Result<usize, Error> {
-        self.step(&[], output)
+    pub fn step_no_input(&mut self, out: &mut WriteBuf) -> Result<usize, Error> {
+        self.step(&[], out)
     }
 }
 
@@ -288,7 +284,7 @@ impl Default for ClientConnector {
 }
 
 impl Sequence for ClientConnector {
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         let (written, next_state) = match core::mem::take(&mut self.state) {
             ClientConnectorState::Failed => return Err(Error::new("connector in failed state")),
 
@@ -480,7 +476,7 @@ impl Sequence for ClientConnector {
                     },
                 )
             }
-            ClientConnectorState::Connected { .. } => return Err(Error::new("Already connected")),
+            ClientConnectorState::Connected { .. } => return Err(Error::new("already connected")),
         };
 
         self.state = next_state;

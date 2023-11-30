@@ -41,8 +41,7 @@ where
     M::Value: PduEncode,
 {
     message.prop_map(|message| {
-        let mut buf = Vec::new();
-        message.encode_buf(&mut buf).expect("message payload");
+        let buf = message.encode_vec().expect("message payload");
         (message, buf)
     })
 }

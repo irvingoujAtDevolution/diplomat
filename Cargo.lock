@@ -1263,13 +1263,16 @@ name = "ironvnc-client"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bytes",
  "clap",
  "flate2",
  "imgref",
+ "ironard-mvs",
  "ironard-pdu",
  "ironvnc",
  "ironvnc-async",
  "ironvnc-graphics",
+ "ironvnc-session",
  "ironvnc-softbuffer",
  "rand_core",
  "rgb",
@@ -1335,8 +1338,9 @@ dependencies = [
 name = "ironvnc-session"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "arbitrary",
- "ironvnc-input",
+ "ironvnc-graphics",
  "ironvnc-pdu",
  "tracing",
 ]

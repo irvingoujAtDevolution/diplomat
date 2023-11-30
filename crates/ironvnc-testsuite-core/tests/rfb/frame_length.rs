@@ -22,10 +22,9 @@ fn assert_consumed_equal_frame_length_property_dh_response() {
         let key_size = message.client_public_key.len();
         let frame_length = message.frame_length();
 
-        let mut src = Vec::new();
-        message.encode_buf(&mut src).expect("message payload");
+        let src = message.encode_vec().expect("message payload");
 
-        let mut cursor = ReadCursor::new(src.as_slice());
+        let mut cursor = ReadCursor::new(&src);
         let cursor_len_before = cursor.len();
         DhResponse::read(key_size, &mut cursor).expect("message");
         let cursor_len_after = cursor.len();

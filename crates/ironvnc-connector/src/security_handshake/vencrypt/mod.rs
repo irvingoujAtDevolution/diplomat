@@ -4,13 +4,13 @@ mod x509;
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
-use alloc::vec::Vec;
 use core::any::Any;
 use core::fmt::Debug;
 use core::mem;
 
 use ironvencrypt_pdu::*;
 use ironvnc_pdu::handshake::SecurityType;
+use ironvnc_pdu::write_buf::WriteBuf;
 use ironvnc_pdu::{PduDecode, PduEncode};
 
 use crate::client::GenericAuthIdentity;
@@ -119,7 +119,7 @@ impl VeNCryptSecurityHandshake {
 }
 
 impl Sequence for VeNCryptSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         let (written, next_state) = match mem::take(&mut self.state) {
             VeNCryptAuthState::VersionExchange => {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
@@ -141,8 +141,7 @@ impl Sequence for VeNCryptSecurityHandshake {
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
                 // Then client sends back the highest VeNCrypt version it can support, up to version that it received from the server.
-                output.resize(version.frame_length(), 0);
-                version.encode(output)?;
+                let written = version.encode_buf(output)?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
                 // After that server sends one byte response which indicates if everything is OK.
@@ -152,7 +151,7 @@ impl Sequence for VeNCryptSecurityHandshake {
                     expected_ack: 0,
                 };
 
-                (version.frame_length(), state)
+                (written, state)
             }
             VeNCryptAuthState::Ack {
                 next_state,
@@ -188,8 +187,7 @@ impl Sequence for VeNCryptSecurityHandshake {
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
                 // After that client selects one VeNCrypt subtype and sends back the number of that type.
-                output.resize(security_subtype.frame_length(), 0);
-                security_subtype.encode(output)?;
+                let written = security_subtype.encode_buf(output)?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
                 // For TLS and X509 subtypes, the server then sends a one byte response which indicates if everything is OK.
@@ -205,7 +203,7 @@ impl Sequence for VeNCryptSecurityHandshake {
                     VeNCryptAuthState::SecurityHandshake { handshake }
                 };
 
-                (security_subtype.frame_length(), next_state)
+                (written, next_state)
             }
             VeNCryptAuthState::SecurityHandshake { mut handshake } => {
                 let written = handshake.step(input, output)?;

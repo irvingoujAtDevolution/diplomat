@@ -185,6 +185,22 @@ macro_rules! define_encoding_set {
                 }
             }
 
+            fn unpack_payload<'de>(
+                &self,
+                id: $crate::encoding::EncodingId,
+                src: &'de [u8],
+                pixel_format: &$crate::pixel_format::PixelFormat,
+                rect_width: u16,
+                rect_height: u16,
+            ) -> Result<&'de [u8], $crate::Error> {
+                match id {
+                    $( <$encoding as $crate::encoding::Encoding>::ID => <$encoding as $crate::encoding::Encoding>::unpack_payload(src, pixel_format, rect_width, rect_height), )*
+                    _ => Err($crate::Error::Other {
+                        context: $crate::ErrorContext::new("unknown encoding type"),
+                    }),
+                }
+            }
+
             fn tag_length(&self, id: $crate::encoding::EncodingId) -> Result<usize, $crate::Error> {
                 match id {
                     $( <$encoding as $crate::encoding::Encoding>::ID => Ok(<$encoding as $crate::encoding::Encoding>::TAG_LENGTH), )*
@@ -277,7 +293,6 @@ macro_rules! define_encoding_set {
                     $( Self::$encoding => <$encoding as $crate::encoding::Encoding>::unpack_payload(src, pixel_format, rect_width, rect_height), )*
                 }
             }
-
         }
     }
 }

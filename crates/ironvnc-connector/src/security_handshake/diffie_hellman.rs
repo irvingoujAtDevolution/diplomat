@@ -11,6 +11,7 @@ use ecb::Encryptor as EcbEncryptor;
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::SecurityType;
 use ironvnc_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
+use ironvnc_pdu::write_buf::WriteBuf;
 use ironvnc_pdu::{PduDecode, PduEncode};
 use num_bigint_dig::BigUint;
 
@@ -18,7 +19,7 @@ use crate::client::GenericAuthIdentity;
 use crate::rand::write_random_bytes;
 use crate::secret::Secret;
 use crate::security_handshake::{SecurityHandshake, VncRand};
-use crate::{Error, NextFrameInfo, Sequence, SessionResult, State};
+use crate::{ConnectorResult, Error, NextFrameInfo, Sequence, State};
 
 // https://cafbit.com/post/apple_remote_desktop_quirks/
 // Credentials are packed into { username[64], password[64] } structure during authorization
@@ -178,7 +179,7 @@ pub fn dh_authenticate(
     key_len: usize,
     modulus: &[u8],
     server_public_key: &[u8],
-) -> SessionResult<(Vec<u8>, Vec<u8>)> {
+) -> ConnectorResult<(Vec<u8>, Vec<u8>)> {
     if modulus.is_empty() || modulus.iter().all(|item| *item == 0) {
         return Err(Error::new("modulus is empty"));
     }
@@ -208,7 +209,7 @@ pub fn dh_authenticate(
 impl Sequence for DhSecurityHandshake {
     // http://cafbit.com/entry/apple_remote_desktop_quirks
     // ARD Authentication
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         match self.state {
             DhAuthenticationState::WaitForChallenge => {
                 let challenge = DhChallenge::decode(input)?;
@@ -241,17 +242,15 @@ impl Sequence for DhSecurityHandshake {
                     aes_key.try_into().expect("MD5 checksum should be 16 bytes"),
                 ));
 
-                let response = DhResponse {
+                let written = DhResponse {
                     encrypted_credentials: credentials.as_slice().into(),
                     client_public_key: client_public_key.as_slice().into(),
-                };
-
-                output.resize(response.frame_length(), 0);
-                response.encode(output)?;
+                }
+                .encode_buf(output)?;
 
                 self.state = DhAuthenticationState::Final;
 
-                Ok(response.frame_length())
+                Ok(written)
             }
             DhAuthenticationState::Final => Err(Error::new("DH authentication is finished")),
         }

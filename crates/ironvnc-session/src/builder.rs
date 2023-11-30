@@ -1,0 +1,211 @@
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+
+use ironvnc_pdu::client::{FramebufferUpdateRequest, SetEncodings};
+use ironvnc_pdu::encoding::{EncodingId, EncodingSet};
+use ironvnc_pdu::initialisation::ServerInit;
+use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_pdu::PduEncode as _;
+
+use crate::{ActionHandler, MessageHandler, MustPoll, RectangleHandler, Session, SessionEvent};
+
+type EncodingFilterFn = Box<dyn FnMut(EncodingId) -> bool>;
+
+pub struct SessionBuilder {
+    session: Session,
+    message_handlers: Vec<Box<dyn MessageHandler>>,
+    rectangle_handlers: Vec<Box<dyn RectangleHandler>>,
+    action_handlers: Vec<Box<dyn ActionHandler>>,
+    presets: Vec<Box<dyn SessionPreset>>,
+    encoding_filter: EncodingFilterFn,
+    must_poll: MustPoll,
+}
+
+impl SessionBuilder {
+    pub fn new(server_init: ServerInit<'_>) -> Self {
+        let default_encoding_set = Box::new(ironvnc_pdu::encoding::Raw);
+        let (session, must_poll) = Session::new(default_encoding_set, server_init);
+
+        Self {
+            session,
+            message_handlers: Vec::new(),
+            rectangle_handlers: Vec::new(),
+            action_handlers: Vec::new(),
+            presets: Vec::new(),
+            encoding_filter: default_encoding_filter(),
+            must_poll,
+        }
+    }
+
+    /// Specify the [`EncodingSet`] for the session.
+    ///
+    /// The [`SetEncodings`] message will be sent using this.
+    /// The order in which the encodings are sent is relying on the [`EncodingSet`] implementation.
+    /// This is important because this is used by server as a hint when choosing the encoding to use
+    /// for the framebuffer update rectangles.
+    ///
+    /// See also [`with_encoding_filter`](Self::with_encoding_filter) for filtering out encodings conditionally.
+    pub fn with_encoding_set<T: EncodingSet + 'static>(mut self, encoding_set: T) -> Self {
+        self.session.ctx.encoding_set = Box::new(encoding_set);
+        self
+    }
+
+    /// Specify the filter for determining which encoding should be sent.
+    pub fn with_encoding_filter<F>(mut self, filter: F) -> Self
+    where
+        F: FnMut(EncodingId) -> bool + 'static,
+    {
+        self.encoding_filter = Box::new(filter);
+        self
+    }
+
+    /// Registers an ad-hoc message handler, to be applied after presets
+    pub fn with_message_handler<T: MessageHandler + 'static>(mut self, handler: T) -> Self {
+        self.add_message_handler(handler);
+        self
+    }
+    /// Registers an ad-hoc message handler, to be applied after presets
+    pub fn add_message_handler<T: MessageHandler + 'static>(&mut self, handler: T) {
+        self.message_handlers.push(Box::new(handler));
+    }
+
+    /// Registers an ad-hoc rectangle handler, to be applied after presets
+    pub fn with_rectangle_handler<T: RectangleHandler + 'static>(mut self, handler: T) -> Self {
+        self.add_rectangle_handler(handler);
+        self
+    }
+    /// Registers an ad-hoc rectangle handler, to be applied after presets
+    pub fn add_rectangle_handler<T: RectangleHandler + 'static>(&mut self, handler: T) {
+        self.rectangle_handlers.push(Box::new(handler));
+    }
+
+    /// Registers an ad-hoc action handler, to be applied after presets
+    pub fn with_action_handler<T: ActionHandler + 'static>(mut self, handler: T) -> Self {
+        self.add_action_handler(handler);
+        self
+    }
+    /// Registers an ad-hoc action handler, to be applied after presets
+    pub fn add_action_handler<T: ActionHandler + 'static>(&mut self, handler: T) {
+        self.action_handlers.push(Box::new(handler));
+    }
+
+    pub fn with_preset<T: SessionPreset + 'static>(mut self, preset: T) -> Self {
+        self.add_preset(preset);
+        self
+    }
+    pub fn add_preset<T: SessionPreset + 'static>(&mut self, preset: T) {
+        self.presets.push(Box::new(preset));
+    }
+
+    /// Builds the session and return a frame lock token type
+    ///
+    /// The frame lock token type ensure that any event which may have been enqueued by the presets is pumped prior to
+    /// processing any message from the server.
+    pub fn build(mut self) -> (Session, MustPoll) {
+        let mut session = self.session;
+
+        defer_encoding_advertising(&mut session, self.encoding_filter);
+        defer_request_initial_framebuffer_update(&mut session);
+
+        self.presets
+            .iter_mut()
+            .for_each(|preset| preset.pre_apply(&mut session));
+
+        self.presets.iter_mut().for_each(|preset| preset.apply(&mut session));
+
+        self.presets
+            .iter_mut()
+            .for_each(|preset| preset.post_apply(&mut session));
+
+        self.message_handlers.into_iter().for_each(|handler| {
+            session.register_message_handler(handler);
+        });
+
+        self.rectangle_handlers.into_iter().for_each(|handler| {
+            session.register_rectangle_handler(handler);
+        });
+
+        self.action_handlers.into_iter().for_each(|handler| {
+            session.register_action_handler(handler);
+        });
+
+        (session, self.must_poll)
+    }
+}
+
+pub trait SessionPreset {
+    /// Apply before regular apply step
+    fn pre_apply(&mut self, session: &mut Session) {
+        let _ = session;
+    }
+
+    /// Regular apply step
+    fn apply(&mut self, session: &mut Session) {
+        let _ = session;
+    }
+
+    /// Apply after regular apply step
+    fn post_apply(&mut self, session: &mut Session) {
+        let _ = session;
+    }
+}
+
+impl<F> SessionPreset for F
+where
+    F: FnMut(&mut Session),
+{
+    fn apply(&mut self, session: &mut Session) {
+        self(session)
+    }
+}
+
+fn default_encoding_filter() -> EncodingFilterFn {
+    // Do not filter out anything.
+    Box::new(|_| true)
+}
+
+fn defer_encoding_advertising(session: &mut Session, encoding_filter: EncodingFilterFn) {
+    // Advertise supported encodings.
+    session.ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
+        |session: &mut Session, out: &mut WriteBuf| {
+            let mut encoding_filter = encoding_filter;
+
+            // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#setencodings
+            // The order of the encoding types given in
+            // this message is a hint by the client as to its preference (the
+            // first encoding specified being most preferred).
+            let encodings: Vec<EncodingId> = session
+                .ctx
+                .encoding_set
+                .values()
+                .iter()
+                .copied()
+                .filter(|id| encoding_filter(*id))
+                .collect();
+
+            info!(?encodings, "Advertise encodings");
+
+            SetEncodings { encodings }.encode_buf(out)?;
+
+            Ok(())
+        },
+    )));
+}
+
+fn defer_request_initial_framebuffer_update(session: &mut Session) {
+    session.ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
+        |session: &mut Session, out: &mut WriteBuf| {
+            // Send the initial framebuffer update request with incremental set to false.
+            FramebufferUpdateRequest {
+                incremental: false,
+                x_position: 0,
+                y_position: 0,
+                width: session.ctx.framebuffer.width(),
+                height: session.ctx.framebuffer.height(),
+            }
+            .encode_buf(out)?;
+
+            Ok(())
+        },
+    )));
+}

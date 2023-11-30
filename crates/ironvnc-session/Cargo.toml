@@ -22,6 +22,7 @@ arbitrary = ["std", "dep:arbitrary", "ironvnc-pdu/arbitrary"]
 
 [dependencies]
 ironvnc-pdu.workspace = true
-ironvnc-input.workspace = true
+ironvnc-graphics.workspace = true # FIXME(@CBenoit): the only required type is Framebuffer. It’s possible to remove this dependency in the future.
 tracing.workspace = true
+anyhow = "1.0"
 arbitrary = { version = "1", features = ["derive"], optional = true }

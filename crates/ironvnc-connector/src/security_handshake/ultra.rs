@@ -1,6 +1,5 @@
-use alloc::vec::Vec;
-
 use ironvnc_pdu::handshake::SecurityType;
+use ironvnc_pdu::write_buf::WriteBuf;
 
 use crate::client::GenericAuthIdentity;
 use crate::security_handshake::SecurityHandshake;
@@ -17,7 +16,7 @@ impl UltraSecurityHandshake {
 }
 
 impl Sequence for UltraSecurityHandshake {
-    fn step(&mut self, _: &[u8], _: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, _: &[u8], _: &mut WriteBuf) -> Result<usize, Error> {
         Err(Error::new("Ultra security handshake doesn't authenticate"))
     }
 

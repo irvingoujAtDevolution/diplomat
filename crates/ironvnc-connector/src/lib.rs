@@ -8,17 +8,16 @@ extern crate alloc;
 mod macros;
 
 pub mod client;
-pub mod decoder;
 pub mod rand;
 pub mod secret;
 pub mod security_handshake;
 
-use alloc::vec::Vec;
 use core::any::Any;
 use core::fmt;
 use core::fmt::Debug;
 
 use ironvnc_pdu::string::{VncStr, VncString};
+use ironvnc_pdu::write_buf::WriteBuf;
 use ironvnc_pdu::PduHint;
 
 pub trait State: Send + Sync + Debug {
@@ -74,7 +73,7 @@ impl NextFrameInfo {
 
 pub trait Sequence: Send + Sync {
     /// Performs a single step. Returns the number of bytes written into the `output` buffer.
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error>;
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error>;
 
     /// Peeks at next frame bytes and returns information about it.
     fn next_frame_info(&self) -> Option<NextFrameInfo>;
@@ -148,13 +147,13 @@ impl fmt::Display for Error {
 }
 // end-no-coverage //
 
-pub type SessionResult<T> = Result<T, Error>;
+pub type ConnectorResult<T> = Result<T, Error>;
 
 pub trait SessionResultExt {
     fn with_context(self, context: &'static str) -> Self;
 }
 
-impl<T> SessionResultExt for SessionResult<T> {
+impl<T> SessionResultExt for ConnectorResult<T> {
     fn with_context(self, context: &'static str) -> Self {
         self.map_err(|mut e| {
             e.context = context;

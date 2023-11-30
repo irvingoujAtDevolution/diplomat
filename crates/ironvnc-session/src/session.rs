@@ -1,0 +1,318 @@
+use alloc::boxed::Box;
+#[cfg(not(feature = "std"))]
+use alloc::collections::BTreeMap as Map;
+use core::any::TypeId;
+#[cfg(feature = "std")]
+use std::collections::HashMap as Map;
+
+use anyhow::Context as _;
+use ironvnc_graphics::{Color, Framebuffer};
+use ironvnc_pdu::client::{FramebufferUpdateRequest, MouseButtonMask};
+use ironvnc_pdu::encoding::{EncodingId, EncodingSet};
+use ironvnc_pdu::initialisation::ServerInit;
+use ironvnc_pdu::pixel_format::PixelFormat;
+use ironvnc_pdu::server::{FramebufferUpdate, MandatoryServerMessageContext};
+use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_pdu::{PduDecodeWithContext as _, PduEncode as _, PduWithContext as _, TypedPdu as _};
+
+use crate::{
+    ActionHandler, EventQueue, Extensions, IntoBox, MessageHandler, RectangleHandler, SessionAction, SessionBuilder,
+    SessionEvent, SessionResult,
+};
+
+pub struct Session {
+    pub ctx: SessionCtx,
+    message_handlers: Map<u8, Box<dyn MessageHandler>>,
+    rectangle_handlers: Map<EncodingId, Box<dyn RectangleHandler>>,
+    action_handlers: Map<TypeId, Box<dyn ActionHandler>>,
+}
+
+pub struct SessionCtx {
+    pub framebuffer: Framebuffer,
+    pub encoding_set: Box<dyn EncodingSet>,
+    /// Whether `FramebufferUpdate` messages are sent continuously or not
+    pub continuous_updates: bool,
+    pub display: DisplayCtx,
+    pub pointer: PointerCtx,
+    pub event_queue: EventQueue,
+    pub extensions: Extensions,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DisplayCtx {
+    pub pixel_format: PixelFormat,
+    pub scale_factor: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PointerCtx {
+    pub button_mask: MouseButtonMask,
+    pub x: u16,
+    pub y: u16,
+    pub wheel_delta_line_x_acc: f32,
+    pub wheel_delta_line_y_acc: f32,
+}
+
+impl Session {
+    pub fn builder(server_init: ServerInit<'_>) -> SessionBuilder {
+        SessionBuilder::new(server_init)
+    }
+
+    pub(crate) fn new(encoding_set: Box<dyn EncodingSet>, server_init: ServerInit<'_>) -> (Self, MustPoll) {
+        let session = Self {
+            ctx: SessionCtx {
+                framebuffer: Framebuffer::init(
+                    server_init.framebuffer_width,
+                    server_init.framebuffer_height,
+                    Color::DARK,
+                ),
+                encoding_set,
+                continuous_updates: false,
+                display: DisplayCtx {
+                    scale_factor: 1.0,
+                    pixel_format: server_init.pixel_format,
+                },
+                pointer: PointerCtx {
+                    button_mask: MouseButtonMask::empty(),
+                    x: 0,
+                    y: 0,
+                    wheel_delta_line_x_acc: 0.0,
+                    wheel_delta_line_y_acc: 0.0,
+                },
+                event_queue: EventQueue::default(),
+                extensions: Extensions::new(),
+            },
+            message_handlers: Map::new(),
+            rectangle_handlers: Map::new(),
+            action_handlers: Map::new(),
+        };
+
+        (session, MustPoll { _priv: () })
+    }
+
+    /// Registers a new message handler
+    ///
+    /// If there is already another handler with the same interest, it is unregistered and returned.
+    ///
+    /// This enables the following patterns:
+    /// - Temporarily override a handler with another by restoring the original later.
+    /// - Decorate the original handler by wrapping it.
+    pub fn register_message_handler<T>(&mut self, handler: T) -> Option<Box<dyn MessageHandler>>
+    where
+        T: IntoBox<dyn MessageHandler>,
+    {
+        let handler = handler.into_box();
+        let message_type = handler.interest();
+        self.message_handlers.insert(message_type, handler)
+    }
+
+    /// Registers a new rectangle handler
+    ///
+    /// If there is already another handler with the same interest, it is unregistered and returned.
+    ///
+    /// This enables the following patterns:
+    /// - Temporarily override a handler with another by restoring the original later.
+    /// - Decorate the original handler by wrapping it.
+    pub fn register_rectangle_handler<T>(&mut self, handler: T) -> Option<Box<dyn RectangleHandler>>
+    where
+        T: IntoBox<dyn RectangleHandler>,
+    {
+        let handler = handler.into_box();
+        let encoding_id = handler.interest();
+        self.rectangle_handlers.insert(encoding_id, handler)
+    }
+
+    /// Registers a new action handler
+    ///
+    /// If there is already another handler with the same interest, it is unregistered and returned.
+    ///
+    /// This enables the following patterns:
+    /// - Temporarily override a handler with another by restoring the original later.
+    /// - Decorate the original handler by wrapping it.
+    pub fn register_action_handler<T>(&mut self, handler: T) -> Option<Box<dyn ActionHandler>>
+    where
+        T: IntoBox<dyn ActionHandler>,
+    {
+        let handler = handler.into_box();
+        let type_id = handler.interest();
+        self.action_handlers.insert(type_id, handler)
+    }
+
+    /// Finds and returns the frame length by peeking at the first few bytes
+    ///
+    /// When `Ok(None)` is returned, it means that more bytes are required.
+    pub fn find_frame_length(
+        &self,
+        bytes: &[u8],
+        _token: &ReadyToProcess,
+    ) -> Result<Option<usize>, ironvnc_pdu::Error> {
+        if bytes.is_empty() {
+            return Ok(None);
+        }
+
+        let message_type = bytes[0];
+
+        let length = if message_type == FramebufferUpdate::MESSAGE_TYPE {
+            let ctx = MandatoryServerMessageContext {
+                pixel_format: self.ctx.display.pixel_format,
+                encoding_set: self.ctx.encoding_set.as_ref(),
+            };
+
+            match FramebufferUpdate::find_frame_length(bytes, &ctx) {
+                Ok(length) => Some(length),
+                Err(ironvnc_pdu::Error::NotEnoughBytes { .. }) => None,
+                Err(e) => return Err(e),
+            }
+        } else if let Some(handler) = self.message_handlers.get(&message_type) {
+            handler.find_frame_length(&self.ctx, bytes)?
+        } else {
+            return Err(ironvnc_pdu::Error::UnexpectedMessageType {
+                name: "message-type",
+                got: message_type,
+            });
+        };
+
+        Ok(length)
+    }
+
+    /// Processes a VNC frame received from the server
+    ///
+    /// This method must be called with a full, non-partial frame.
+    ///
+    /// # Panics
+    ///
+    /// Calling this method on an empty frame will cause a panic.
+    pub fn process_frame(
+        &mut self,
+        frame: &[u8],
+        out: &mut WriteBuf,
+        _token: ReadyToProcess,
+    ) -> SessionResult<MustPoll> {
+        debug_assert!(!frame.is_empty(), "frame must not be empty"); // easier to understand panic message for debug builds
+        let message_type = frame[0];
+        trace!(message_type, "Received message");
+
+        if message_type == FramebufferUpdate::MESSAGE_TYPE {
+            // The framebuffer update handler is special because it’s a very hot message (frequent).
+            // We save one pointer indirection and a map lookup by handling it this way.
+            // We explicitely do not allow overriding it, and instead rectangle handlers should be registered.
+
+            let message_ctx = MandatoryServerMessageContext {
+                pixel_format: self.ctx.display.pixel_format,
+                encoding_set: self.ctx.encoding_set.as_ref(),
+            };
+
+            let framebuffer_update =
+                FramebufferUpdate::decode_with_context(frame, &message_ctx).context("framebuffer update decode")?;
+
+            for rectangle in framebuffer_update.rectangles {
+                let header = rectangle.header;
+
+                trace!(
+                    encoding_id = %header.encoding_type,
+                    width = header.width,
+                    height = header.height,
+                    x_position = header.x_position,
+                    y_position = header.y_position,
+                    "Processing rectangle"
+                );
+
+                let payload = self.ctx.encoding_set.unpack_payload(
+                    header.encoding_type,
+                    &rectangle.encoding_data,
+                    &self.ctx.display.pixel_format,
+                    header.width,
+                    header.height,
+                )?;
+
+                if let Some(handler) = self.rectangle_handlers.get_mut(&header.encoding_type) {
+                    handler
+                        .handle(&mut self.ctx, header, payload, out)
+                        .context("message handler")?;
+                }
+
+                // Request next frame immediately unless continuous update mode is enabled.
+                if !self.ctx.continuous_updates {
+                    FramebufferUpdateRequest {
+                        incremental: true,
+                        x_position: 0,
+                        y_position: 0,
+                        width: self.ctx.framebuffer.width(),
+                        height: self.ctx.framebuffer.height(),
+                    }
+                    .encode_buf(out)
+                    .context("framebuffer update request")?;
+                }
+            }
+        } else if let Some(handler) = self.message_handlers.get_mut(&message_type) {
+            handler.handle(&mut self.ctx, frame, out).context("message handler")?;
+        } else {
+            // Typically unreachable because we generally don’t have access to frame that we don’t know the length of.
+            warn!(message_type, "Unhandled message (probably a bug)");
+        }
+
+        Ok(MustPoll { _priv: () })
+    }
+
+    pub fn process_action<A>(
+        &mut self,
+        mut action: A,
+        out: &mut WriteBuf,
+        _token: ReadyToProcess,
+    ) -> SessionResult<MustPoll>
+    where
+        A: SessionAction,
+    {
+        let type_id = action.as_any().type_id();
+
+        if let Some(handler) = self.action_handlers.get_mut(&type_id) {
+            handler.handle(&mut self.ctx, &mut action, out)?;
+        } else {
+            warn!("Received an action for which no handler is registered (probably a bug)");
+        }
+
+        Ok(MustPoll { _priv: () })
+    }
+
+    /// Pops the next session event
+    ///
+    /// A [`MustPoll`] type token is required, ensuring that events are only polled when ready.
+    /// Indeed, session events may provide [`Range`] values which must be used to slice the last
+    /// processed frame.
+    ///
+    /// It’s possible to curcumvent this by popping the session event, copying the range,
+    /// invalidating the frame and then using the span on the now invalid frame, or even
+    /// simply by indexing another unrelated array.
+    /// However, this can arguably be regarded as looking for troubles beyond what is reasonable
+    /// to guard against. This API is trying to strike a good balance between misuse-resistance,
+    /// ease of use and performance (e.g.: by using spans pointing to existing memory instead of
+    /// copying and allocating).
+    ///
+    /// This approach was chosen to avoid lifetime problems. If [`SessionEvent`] was holding an
+    /// actual slice borrowed from the frame, we would need to add a generic lifetime parameter
+    /// bounded by the frame lifetime. However, the frame is only living for a short time while
+    /// the event queue is intended to live for all the duration of the program (even though
+    /// events should all be popped while the frame is still alive).
+    pub fn pop_event(&mut self, _token: &MustPoll) -> Option<SessionEvent> {
+        self.ctx.event_queue.inner.pop_front()
+    }
+
+    /// Terminates event polling, and returns a type token allowing processing of new inputs
+    ///
+    /// Any event unhandled at this point is dropped, ensuring there is no [`Range`] (or byte span)
+    /// intended for slicing the soon-to-be-invalidated frame.
+    pub fn poll_end(&mut self, _token: MustPoll) -> ReadyToProcess {
+        self.ctx.event_queue.inner.clear();
+        ReadyToProcess { _priv: () }
+    }
+}
+
+/// Type token proving that the session is ready for processing a new frame
+pub struct ReadyToProcess {
+    _priv: (),
+}
+
+/// Type token proving that session events must be handled as soon as possible
+pub struct MustPoll {
+    _priv: (),
+}

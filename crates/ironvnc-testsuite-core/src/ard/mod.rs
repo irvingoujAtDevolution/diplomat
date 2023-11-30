@@ -72,7 +72,7 @@ prop_compose! {
 }
 
 pub fn ard_cursor_position() -> impl Strategy<Value = ArdCursorPosition> {
-    Just(ArdCursorPosition {})
+    Just(ArdCursorPosition)
 }
 
 prop_compose! {

@@ -6,7 +6,7 @@ pub enum InputEvent {
     PointerMoved { x: u16, y: u16 },
     MouseWheel { delta_line_x: f32, delta_line_y: f32 },
     MouseButton { is_down: bool, button: MouseButton },
-    ClientCutText(()), // TODO: support for client-provided text
+    ClientCutText(()), // TODO(#98): support for client-provided text
 }
 
 #[derive(Debug)]

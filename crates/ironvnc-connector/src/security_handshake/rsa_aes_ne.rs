@@ -14,6 +14,7 @@ use ironrealvnc_pdu::rsa_aes::{
 };
 use ironvnc_pdu::handshake::SecurityType;
 use ironvnc_pdu::vec::VncSlice;
+use ironvnc_pdu::write_buf::WriteBuf;
 use ironvnc_pdu::{cast_length, PduDecode, PduEncode};
 use num_bigint_dig::BigUint;
 use rsa::traits::PublicKeyParts;
@@ -181,7 +182,7 @@ impl RsaAesNeSecurityHandshake {
 }
 
 impl Sequence for RsaAesNeSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         match &mut self.state {
             RsaAesNeAuthState::PublicKeyExchange => {
                 let PublicKeyExchange {
@@ -207,20 +208,18 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     Error::new("failed to generate RSA private key").with_reason(err.to_string().into())
                 })?;
 
-                let key_exchange = PublicKeyExchange {
+                let written = PublicKeyExchange {
                     modulus: client_key.n().to_bytes_be().into(),
                     public_exponent: calculate_public_exponent(&client_key).into(),
-                };
-
-                output.resize(key_exchange.frame_length(), 0);
-                key_exchange.encode(output)?;
+                }
+                .encode_buf(output)?;
 
                 self.state = RsaAesNeAuthState::ChallengeExchange(Box::new(Some(ChallengeExchangeStateData {
                     server_key,
                     client_key,
                 })));
 
-                Ok(key_exchange.frame_length())
+                Ok(written)
             }
             RsaAesNeAuthState::ChallengeExchange(challenge_exchange) => {
                 let ChallengeExchangeStateData { client_key, server_key } =
@@ -263,12 +262,10 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     .encrypt(&mut self.identity.rand.as_mut(), Pkcs1v15Encrypt, &client_random)
                     .map_err(|_| Error::new("failed to encrypt client random with server public key"))?;
 
-                let client_challenge_msg = ChallengeExchange {
+                let written = ChallengeExchange {
                     challenge: VncSlice::from_slice(&client_challenge),
-                };
-
-                output.resize(client_challenge_msg.frame_length(), 0);
-                client_challenge_msg.encode(output)?;
+                }
+                .encode_buf(output)?;
 
                 self.state = RsaAesNeAuthState::HashExchange(Box::new(Some(HashExchangeStateData {
                     client_random,
@@ -277,7 +274,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     client_key,
                 })));
 
-                Ok(client_challenge_msg.frame_length())
+                Ok(written)
             }
             RsaAesNeAuthState::HashExchange(hash_exchange) => {
                 let HashExchangeStateData {
@@ -347,16 +344,15 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     .encrypt(&client_hash)
                     .map_err(|err| Error::new("failed to encrypt client hash").with_reason(err.to_string().into()))?;
 
-                let message = RsaAesMessage {
+                let written = RsaAesMessage {
                     encrypted_message: encrypted_client_hash.into(),
-                };
-                output.resize(message.frame_length(), 0);
-                message.encode_buf(output)?;
+                }
+                .encode_buf(output)?;
 
                 self.state = RsaAesNeAuthState::CredentialsExchange;
                 self.context = Some(context);
 
-                Ok(message.frame_length())
+                Ok(written)
             }
             RsaAesNeAuthState::CredentialsExchange => {
                 let context = self.context.as_mut().ok_or(Error::new(
@@ -412,18 +408,17 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 credentials.extend_from_slice(password);
 
                 let encrypted_credentials = context.encrypt(&credentials)?;
-                let message = RsaAesMessage {
-                    encrypted_message: encrypted_credentials.into(),
-                };
 
-                output.resize(message.frame_length(), 0);
-                message.encode(output)?;
+                let written = RsaAesMessage {
+                    encrypted_message: encrypted_credentials.into(),
+                }
+                .encode_buf(output)?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // After that the server continues with the encrypted SecurityResult message.
                 self.state = RsaAesNeAuthState::Final;
 
-                Ok(message.frame_length())
+                Ok(written)
             }
             RsaAesNeAuthState::Final => Err(Error::new("RSA-AES authentication is finished")),
         }

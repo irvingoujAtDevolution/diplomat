@@ -12,7 +12,7 @@ use crate::Error;
 /// ID number of the encoding or pseudo-encoding in which pixel data can be sent by the server.
 ///
 /// [Encodings](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#encodings)
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 #[repr(transparent)]
 pub struct EncodingId(i32);
@@ -447,6 +447,15 @@ pub trait EncodingSet {
         rect_height: u16,
     ) -> Result<usize, Error>;
 
+    fn unpack_payload<'de>(
+        &self,
+        id: EncodingId,
+        src: &'de [u8],
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<&'de [u8], Error>;
+
     fn tag_length(&self, id: EncodingId) -> Result<usize, Error>;
 
     fn contains(&self, id: EncodingId) -> bool {
@@ -470,6 +479,23 @@ impl<T: ?Sized + Encoding + Default> EncodingSet for T {
     ) -> Result<usize, Error> {
         if id == T::ID {
             T::find_data_length(bytes, pixel_format, rect_width, rect_height)
+        } else {
+            Err(Error::Other {
+                context: crate::ErrorContext::new("unknown encoding type"),
+            })
+        }
+    }
+
+    fn unpack_payload<'de>(
+        &self,
+        id: EncodingId,
+        src: &'de [u8],
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<&'de [u8], Error> {
+        if id == T::ID {
+            T::unpack_payload(src, pixel_format, rect_width, rect_height)
         } else {
             Err(Error::Other {
                 context: crate::ErrorContext::new("unknown encoding type"),
@@ -522,6 +548,7 @@ impl Encoding for Raw {
     }
 }
 
+// FIXME(@CBenoit): Zlib encoding is not part of RFC 6143. Move to ironvnc-rfbext-pdu crate
 /// The zlib encoding uses [zlib] to compress rectangles according to the [`Raw`] Encoding.
 ///
 /// A single zlib "stream" object is used for a given RFB connection, so that zlib rectangles must
@@ -892,5 +919,43 @@ impl<'de> CursorImage<'de> {
             data,
             bitmask_pos: pixels_size,
         })
+    }
+}
+
+// FIXME(@CBenoit): move to ironvnc-rfbext-pdu
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ExtendedClipboard;
+
+impl Encoding for ExtendedClipboard {
+    const ID: EncodingId = EncodingId::EXTENDED_CLIPBOARD;
+    const IS_PSEUDO: bool = true;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+        Ok(0)
+    }
+}
+
+// FIXME(@CBenoit): move to ironvnc-rfbext-pdu
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ExtendedDesktopSize;
+
+impl Encoding for ExtendedDesktopSize {
+    const ID: EncodingId = EncodingId::EXTENDED_DESKTOP_SIZE;
+    const IS_PSEUDO: bool = true;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+        <crate::screen::ExtendedDesktopSize as crate::Pdu>::find_frame_length(bytes)
     }
 }

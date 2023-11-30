@@ -3,9 +3,11 @@ use std::io;
 
 use bytes::Bytes;
 use ironvnc_connector::client::{ClientConnector, ClientConnectorState};
-use ironvnc_connector::{Error, NextFrameInfo, Sequence as _, State};
+use ironvnc_connector::security_handshake::TransportUpgradeType;
+use ironvnc_connector::{NextFrameInfo, Sequence as _, State};
 use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
 use ironvnc_pdu::initialisation::OwnedServerInit;
+use ironvnc_pdu::write_buf::WriteBuf;
 use tokio::io::AsyncRead;
 
 use crate::framed::Framed;
@@ -19,23 +21,26 @@ pub struct ConnectionResult {
 }
 
 #[derive(Debug, PartialEq)]
-pub enum ConnectionState {
+pub enum ConnectionState<'a> {
     Connected(ConnectionResult),
-    TransportUpgrade,
+    TransportUpgrade(&'a mut TransportUpgradeType),
 }
 
 #[instrument(skip_all, fields(version))]
-pub async fn connect<S>(stream: &mut S, connector: &mut ClientConnector) -> io::Result<ConnectionState>
+pub async fn connect<'a, S>(stream: &mut S, connector: &'a mut ClientConnector) -> io::Result<ConnectionState<'a>>
 where
     S: Unpin + AsyncReadWrite + 'static,
 {
     let mut framed = Framed::new(stream);
-    let mut buf = Vec::new();
+    let mut buf = WriteBuf::new();
 
     trace!("Begin connection procedure");
 
-    while !connector.state().is_terminal() && !connector.is_transport_upgrade() {
+    loop {
         debug!(connector.state = connector.state().name(), "Wait for next frame");
+
+        // Reset "filled" cursor prior to re-using the buffer.
+        buf.clear();
 
         let response_len = if let Some(next_frame_info) = connector.next_frame_info() {
             debug!(
@@ -52,40 +57,50 @@ where
             connector.step_no_input(&mut buf)?
         };
 
-        let response = &buf[..response_len];
-
-        if let ClientConnectorState::ExchangeSecurity { version } = connector.state {
-            tracing::Span::current().record("version", version.to_string());
-        }
+        let response = buf.filled();
+        debug_assert_eq!(response.len(), response_len);
 
         trace!("Frame processed");
 
         trace!(response_len, "Send response");
         framed.write_all(response).await?;
-    }
 
-    // Ensures there are no leftovers
-    let _ = framed.into_inner_no_leftover();
+        match &connector.state {
+            ClientConnectorState::ExchangeSecurity { version } => {
+                tracing::Span::current().record("version", version.to_string());
+            }
+            ClientConnectorState::TransportUpgrade { .. } => {
+                info!("Transport upgrade is required");
 
-    if connector.is_transport_upgrade() {
-        info!("Transport upgrade is required");
-        return Ok(ConnectionState::TransportUpgrade);
-    }
+                // Ensure there are no leftovers.
+                let _ = framed.into_inner_no_leftover();
 
-    match &connector.state {
-        ClientConnectorState::Connected {
-            version,
-            security,
-            server_init,
-        } => {
-            debug!(%version, %security, ?server_init, "Connected with success");
-            Ok(ConnectionState::Connected(ConnectionResult {
-                version: *version,
-                security: *security,
-                server_init: server_init.clone(),
-            }))
+                let ClientConnectorState::TransportUpgrade { upgrade_type, .. } = &mut connector.state else {
+                    // NOTE: Borrow checker "problem case 3", will be addressed by Polonius
+                    // https://github.com/rust-lang/rfcs/blob/master/text/2094-nll.md#problem-case-3-conditional-control-flow-across-functions
+                    unreachable!("just (safely) working around borrow checker limitations")
+                };
+
+                return Ok(ConnectionState::TransportUpgrade(upgrade_type));
+            }
+            ClientConnectorState::Connected {
+                version,
+                security,
+                server_init,
+            } => {
+                debug!(%version, %security, ?server_init, "Connected with success");
+
+                // Ensure there are no leftovers.
+                let _ = framed.into_inner_no_leftover();
+
+                return Ok(ConnectionState::Connected(ConnectionResult {
+                    version: *version,
+                    security: *security,
+                    server_init: server_init.clone(),
+                }));
+            }
+            _ => continue,
         }
-        _ => Err(Error::new("unexpected state").into()),
     }
 }
 

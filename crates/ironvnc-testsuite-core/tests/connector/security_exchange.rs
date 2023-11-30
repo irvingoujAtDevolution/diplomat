@@ -4,6 +4,7 @@ use ironvnc_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37,
     SecurityListV37, SecurityType,
 };
+use ironvnc_pdu::write_buf::WriteBuf;
 use ironvnc_pdu::{Pdu as _, PduDecode as _, PduHint};
 use ironvnc_testsuite_core::rfb::{payload, protocol_version, vnc_string};
 use proptest::prelude::*;
@@ -66,9 +67,9 @@ fn security_exchange() {
         //# Once the protocol version has been decided, the server and client
         //# must agree on the type of security to be used on the connection.
 
-        let mut buf = Vec::new();
+        let mut out = WriteBuf::new();
 
-        match connector.step(&payload, &mut buf) {
+        match connector.step(&payload, &mut out) {
             Ok(written) => {
                 let security_type = connector.security_type().expect("security type");
 
@@ -86,7 +87,7 @@ fn security_exchange() {
                     //# security type is to be used on the connection
 
                     assert_ne!(written, 0);
-                    let client_choice = SecurityChoiceV37::decode(&buf[..written]).expect("client choice response");
+                    let client_choice = SecurityChoiceV37::decode(out.filled()).expect("client choice response");
                     assert_eq!(client_choice.security_type, security_type);
                 } else {
                     assert_eq!(written, 0);

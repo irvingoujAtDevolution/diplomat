@@ -1,5 +1,6 @@
 use ironvnc_connector::Sequence as _;
 use ironvnc_pdu::handshake::ProtocolVersion;
+use ironvnc_pdu::write_buf::WriteBuf;
 use ironvnc_pdu::PduDecode as _;
 use ironvnc_testsuite_core::connector::*;
 use ironvnc_testsuite_core::rfb::{payload, protocol_version};
@@ -16,9 +17,10 @@ fn standard_version_handshake() {
         assert!(connector.state.is_exchange_version());
         assert_eq!(connector.next_frame_info().expect("hint").hint().as_str(), "ProtocolVersion");
 
-        let mut response = Vec::new();
-        connector.step(&payload, &mut response).expect("connector step");
+        let mut out = WriteBuf::new();
+        connector.step(&payload, &mut out).expect("connector step");
         assert!(connector.state.is_exchange_security());
+        let response = out.filled();
 
         //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
         //= type=test
@@ -26,7 +28,7 @@ fn standard_version_handshake() {
         //# a similar message giving the version number of the protocol that
         //# should actually be used (which may be different to that quoted by the
         //# server).
-        let client_version = ProtocolVersion::decode(&response).expect("client version response");
+        let client_version = ProtocolVersion::decode(response).expect("client version response");
         assert_eq!(client_version, connector.version().expect("VNC version"));
 
         //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
@@ -51,8 +53,8 @@ fn strange_version_handshake() {
         assert!(connector.state.is_exchange_version());
         assert_eq!(connector.next_frame_info().expect("hint").hint().as_str(), "ProtocolVersion");
 
-        let mut response = Vec::new();
-        connector.step(&payload, &mut response).expect("connector step");
+        let mut out = WriteBuf::new();
+        connector.step(&payload, &mut out).expect("connector step");
         assert!(connector.state.is_exchange_security());
 
         let vnc_version = connector.version().expect("VNC version");

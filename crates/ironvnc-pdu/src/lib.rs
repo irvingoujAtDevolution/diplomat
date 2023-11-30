@@ -1,5 +1,7 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
+// TODO(@CBenoit): rename crate to ironvnc-rfc6143-pdu
+
 extern crate alloc;
 
 #[macro_use]
@@ -18,12 +20,16 @@ pub mod security;
 pub mod server;
 pub mod string;
 pub mod vec;
+pub mod write_buf;
+
+// TODO(@CBenoit): move fundational types and traits to ironvnc-core
 
 use alloc::vec::Vec;
 use core::any::Any;
 use core::fmt;
 
 use cursor::WriteCursor;
+use write_buf::WriteBuf;
 
 use crate::cursor::ReadCursor;
 use crate::string::VncString;
@@ -46,6 +52,7 @@ pub trait Pdu {
     const FIXED_PART_SIZE: usize;
 
     /// Try to find the length of this frame given the first bytes.
+    // FIXME(#188): change signature to return Result<Option<usize>, Error> instead
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error>;
 }
 
@@ -159,14 +166,22 @@ pub trait PduEncode {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error>;
 
     /// Same as `encode` but resizes the buffer when it is too small to fit the PDU.
-    fn encode_buf(&self, buf: &mut Vec<u8>) -> Result<usize, Error> {
+    fn encode_buf(&self, buf: &mut WriteBuf) -> Result<usize, Error> {
         let frame_length = self.frame_length();
+        let dst = buf.unfilled_to(frame_length);
+        let written = self.encode(dst)?;
+        debug_assert_eq!(written, frame_length);
+        buf.advance(written);
+        Ok(written)
+    }
 
-        if buf.len() < frame_length {
-            buf.resize(frame_length, 0);
-        }
-
-        self.encode(buf)
+    /// Same as `encode` but allocates and returns a new buffer each time.
+    fn encode_vec(&self) -> Result<Vec<u8>, Error> {
+        let frame_length = self.frame_length();
+        let mut buf = ::alloc::vec![0; frame_length];
+        let written = self.encode(&mut buf)?;
+        debug_assert_eq!(written, frame_length);
+        Ok(buf)
     }
 
     /// Returns the PDU Hint associated to this PDU.
@@ -213,7 +228,7 @@ pub trait PduDecodeOwned: Sized {
     fn decode_owned_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error>;
 }
 
-// FIXME/QUESTION(@CBenoit): move Error to a separate crate?
+// TODO(@CBenoit): move Error to a separate crate?
 #[derive(Debug, Clone)]
 pub enum Error {
     NotEnoughBytes {

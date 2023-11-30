@@ -3,6 +3,8 @@ use alloc::{format, vec};
 
 use ironvnc_pdu::{Error, ErrorContext};
 
+// TODO(#107): replace by `imgref` and `rgb` crates
+
 #[derive(Debug, Clone, PartialEq, Eq, Copy)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct Color {

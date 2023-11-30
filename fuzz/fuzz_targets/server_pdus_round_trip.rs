@@ -99,8 +99,7 @@ use encodings::FuzzEncodingSet;
 mod encodings {
     use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
     use ironvnc_pdu::define_encoding_set;
-    use ironvnc_pdu::encoding::{Cursor, Raw, Zlib};
-    use ironvnc_pdu::screen::ExtendedDesktopSize;
+    use ironvnc_pdu::encoding::{Cursor, ExtendedDesktopSize, Raw, Zlib};
 
     define_encoding_set! {
         /// The set of all encodings supported by IronVNC

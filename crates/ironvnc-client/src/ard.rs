@@ -1,62 +1,161 @@
 use anyhow::Context as _;
-use ironard_pdu::{ArdAutoFrameUpdate, ArdDisplayInfo2, ArdSetDisplay};
-use ironvnc::pdu::encoding::Encoding;
-use ironvnc::pdu::server::{FramebufferUpdate, MandatoryServerMessageContext};
-use ironvnc_async::framed::Framed;
-use ironvnc_async::transport::ErasedReadWrite;
+use ironard_mvs::MvsDecoder;
+use ironard_pdu::{
+    ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdDisplayInfoId,
+    ArdDisplayInfoId2, ArdSetDisplay,
+};
+use ironvnc::pdu::encoding::{EncodingId, RectangleHeader};
+use ironvnc::pdu::write_buf::WriteBuf;
+use ironvnc::pdu::{PduDecode as _, PduEncode};
 use ironvnc_graphics::Color;
-use ironvnc_softbuffer::FrontendHandle;
+use ironvnc_session::{
+    make_action_handler, make_rectangle_handler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult,
+};
+use ironvnc_softbuffer::MouseButton;
 
-use crate::session::{send_message, SessionContext};
+use crate::rfc6143::MouseButtonAction;
 
 const ARD_GLOBAL_SCREEN_ID: u32 = 0;
 
-async fn receive_ard_display_info2(
-    framed: &mut Framed<ErasedReadWrite>,
-    message_ctx: &MandatoryServerMessageContext<'_>,
-) -> anyhow::Result<ArdDisplayInfo2> {
-    // Read exactly one frameupdate message containing a single rectangle using the ARD_DISPLAY_INFO_ID_2 Pseudo-encoding.
+#[derive(Default, Clone, Debug)]
+pub struct ArdPreset {
+    pub display_id: Option<u32>,
+}
 
-    let frame;
-    let update = {
-        use ironvnc::pdu::{PduDecodeWithContext as _, PduWithContext as _};
+// Internal extension
+#[derive(Clone, Copy)]
+struct DisplayId(u32);
 
-        frame = framed
-            .read_frame(|src| FramebufferUpdate::<'_>::find_frame_length(src, message_ctx))
-            .await
-            .context("read initial framebuffer update")?
-            .context("end of stream")?;
-        trace!(length = frame.len(), "Frame received");
+impl SessionPreset for ArdPreset {
+    fn apply(&mut self, session: &mut Session) {
+        if let Some(id) = self.display_id.take() {
+            session.ctx.extensions.insert(DisplayId(id));
+        }
 
-        let message =
-            FramebufferUpdate::decode_with_context(&frame, message_ctx).context("decode initial framebuffer update")?;
-        trace!(?message, "Received");
+        session.register_rectangle_handler(make_rectangle_handler((
+            EncodingId::ARD_CURSOR_IMAGE_ALPHA,
+            on_cursor_image_alpha,
+        )));
+        session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
+        session.register_rectangle_handler(make_rectangle_handler(on_display_info));
+        session.register_rectangle_handler(make_rectangle_handler(on_display_info_2));
 
-        message
-    };
+        // Initializing the MVS decoder is a faillible operation.
+        // Defer creation of the MVS decoder, and handle the failure as part of the session event handling.
+        session
+            .ctx
+            .event_queue
+            .enqueue(SessionEvent::Callback(Box::new(|session, _| {
+                // FIXME(#189): what happen if the framebuffer is resized?
+                let mvs_decoder = MvsDecoder::new(
+                    usize::from(session.ctx.framebuffer.width()),
+                    usize::from(session.ctx.framebuffer.height()),
+                )
+                .context("MVS decoder initialization")?;
 
-    // Decode the ARD_DISPLAY_INFO_ID_2 rectangle.
+                session.register_rectangle_handler((EncodingId::ARD_MVS, mvs_decoder));
 
-    {
-        use ironard_pdu::ArdDisplayInfoId2;
-        use ironvnc::pdu::PduDecode as _;
-
-        let rectangle = update
-            .rectangles
-            .first()
-            .context("no rectangle in first framebuffer update message")?;
-
-        let encoding_payload = ArdDisplayInfoId2::unpack_payload(
-            &rectangle.encoding_data,
-            &message_ctx.pixel_format,
-            rectangle.header.width,
-            rectangle.header.height,
-        )?;
-
-        let display_info2 = ArdDisplayInfo2::decode(encoding_payload)?;
-
-        Ok(display_info2)
+                Ok(())
+            })));
     }
+
+    fn post_apply(&mut self, session: &mut Session) {
+        // Override mouse button action handler.
+        session.register_action_handler(make_action_handler(on_mouse_button));
+    }
+}
+
+// FIXME(?): ArdCursorImageAlpha is not implementing Default (which is typically okay for unit structs,
+// which ArdCursorImageAlpha is not), so we can’t use it as a type marker for the handler.
+pub fn on_cursor_image_alpha(
+    /* _: ArdCursorImageAlpha, */
+    _: RectangleHeader,
+    payload: &[u8],
+) -> SessionResult<()> {
+    // TODO(#191): support for ARD cursors
+    let cursor_image_alpha = ArdCursorImageAlpha::decode(payload)?;
+    debug!(cursor_id = ?cursor_image_alpha.cursor_id, "Received ArdCursorImageAlpha");
+    Ok(())
+}
+
+pub fn on_cursor_position(
+    _: ArdCursorPosition,
+    ctx: &mut SessionCtx,
+    header: RectangleHeader,
+    _: &[u8],
+) -> SessionResult<()> {
+    let x = header.x_position;
+    let y = header.y_position;
+
+    debug!(x, y, "Received ArdCursorPosition");
+
+    ctx.event_queue.enqueue(SessionEvent::PointerMoved { x, y });
+
+    Ok(())
+}
+
+pub fn on_display_info(_: ArdDisplayInfoId, _: RectangleHeader, payload: &[u8]) -> SessionResult<()> {
+    let display_info = ArdDisplayInfo::decode(payload)?;
+    info!(?display_info);
+    Ok(())
+}
+
+pub fn on_display_info_2(
+    _: ArdDisplayInfoId2,
+    ctx: &mut SessionCtx,
+    _: RectangleHeader,
+    payload: &[u8],
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let display_info2 = ArdDisplayInfo2::decode(payload)?;
+    info!(%display_info2);
+
+    let display_id = ctx.extensions.get::<DisplayId>().copied();
+
+    let ArdDisplaySelected {
+        screen_id,
+        width,
+        height,
+        scale_factor,
+    } = select_ard_display(display_info2, display_id);
+
+    info!(
+        screen_id,
+        width,
+        height,
+        scale_factor = format!("{scale_factor:.2}"),
+        "Select ARD screen"
+    );
+
+    ctx.event_queue
+        .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
+    ctx.event_queue
+        .enqueue(SessionEvent::FramebufferResized { width, height });
+
+    ctx.framebuffer.reset_with_color(width, height, Color::DARK);
+
+    ctx.display.scale_factor = 1.0 / scale_factor;
+
+    ArdSetDisplay {
+        global: screen_id == ARD_GLOBAL_SCREEN_ID,
+        reserved: 0,
+        screen_id,
+    }
+    .encode_buf(out)?;
+
+    ArdAutoFrameUpdate {
+        enabled: true,
+        interval: 0,
+        x_pos: 0,
+        y_pos: 0,
+        width,
+        height,
+    }
+    .encode_buf(out)?;
+
+    ctx.continuous_updates = true;
+
+    Ok(())
 }
 
 struct ArdDisplaySelected {
@@ -66,13 +165,10 @@ struct ArdDisplaySelected {
     scale_factor: f64,
 }
 
-fn select_ard_display(display_info2: ArdDisplayInfo2, ard_display_id: Option<u32>) -> ArdDisplaySelected {
-    if let Some(display) = ard_display_id.and_then(|ard_display_id| {
-        display_info2
-            .displays
-            .iter()
-            .find(|display| display.id == ard_display_id)
-    }) {
+fn select_ard_display(display_info2: ArdDisplayInfo2, display_id: Option<DisplayId>) -> ArdDisplaySelected {
+    if let Some(display) =
+        display_id.and_then(|display_id| display_info2.displays.iter().find(|display| display.id == display_id.0))
+    {
         ArdDisplaySelected {
             screen_id: display.id,
             width: display.backing_right - display.backing_left,
@@ -99,63 +195,15 @@ fn select_ard_display(display_info2: ArdDisplayInfo2, ard_display_id: Option<u32
     }
 }
 
-pub async fn ard_session_setup(
-    session_ctx: &mut SessionContext,
-    message_ctx: &MandatoryServerMessageContext<'_>,
-    framed: &mut Framed<ErasedReadWrite>,
-    frontend_handle: &FrontendHandle,
-    ard_display_id: Option<u32>,
-) -> anyhow::Result<()> {
-    let ard_display_info2 = receive_ard_display_info2(framed, message_ctx).await?;
-    debug!(%ard_display_info2);
+pub fn on_mouse_button(mut action: MouseButtonAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    // For some reason, ARD is not using the same button IDs as standard RFB protocol.
+    // Right button is swapped with middle button.
+    match action.button {
+        MouseButton::Middle => action.button = MouseButton::Right,
+        MouseButton::Right => action.button = MouseButton::Middle,
+        _ => {}
+    }
 
-    let ArdDisplaySelected {
-        screen_id,
-        width,
-        height,
-        scale_factor,
-    } = select_ard_display(ard_display_info2, ard_display_id);
-
-    info!(
-        screen_id,
-        width,
-        height,
-        scale_factor = format!("{scale_factor:.2}"),
-        "Select ARD screen"
-    );
-
-    frontend_handle.emit_window_resizable(true);
-
-    frontend_handle.emit_resolution_change(u32::from(width), u32::from(height));
-
-    session_ctx.framebuffer.reset_with_color(width, height, Color::DARK);
-
-    session_ctx.server_scale_factor = 1.0 / scale_factor;
-
-    let ard_set_display = ArdSetDisplay {
-        global: screen_id == ARD_GLOBAL_SCREEN_ID,
-        reserved: 0,
-        screen_id,
-    };
-
-    send_message(framed, &ard_set_display)
-        .await
-        .context("Failed to send ArdSetDisplay message")?;
-
-    let ard_auto_frame_update = ArdAutoFrameUpdate {
-        enabled: true,
-        interval: 0,
-        x_pos: 0,
-        y_pos: 0,
-        width: session_ctx.framebuffer.width(),
-        height: session_ctx.framebuffer.height(),
-    };
-
-    send_message(framed, &ard_auto_frame_update)
-        .await
-        .context("Failed to send ArdAutoFrameUpdate")?;
-
-    session_ctx.auto_frame_update = true;
-
-    Ok(())
+    // Forward the modified action to the "base" handler implementing behavior described by RFC 6143.
+    crate::rfc6143::on_mouse_button(action, ctx, out)
 }

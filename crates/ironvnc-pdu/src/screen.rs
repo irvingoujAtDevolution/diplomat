@@ -1,5 +1,7 @@
 //! Screen related pseudo-encodings types
 
+// TODO(@CBenoit): move to ironvnc-rfbext-pdu crate
+
 use alloc::format;
 use alloc::vec::Vec;
 use core::any::Any;
@@ -7,9 +9,7 @@ use core::fmt::{Display, Formatter};
 
 use crate::client::ClientPdu;
 use crate::cursor::{ReadCursor, WriteCursor};
-use crate::encoding::{Encoding, EncodingId};
 use crate::padding::Padding;
-use crate::pixel_format::PixelFormat;
 use crate::{Error, ErrorContext, Pdu, PduDecode, PduEncode, PduHint, TypedPdu, TypedPduDecode, TypedPduEncode};
 
 #[derive(Debug, Copy, Clone)]
@@ -128,21 +128,6 @@ impl PduEncode for ExtendedDesktopSize {
 
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE + self.screens.len() * Screen::FIXED_PART_SIZE
-    }
-}
-
-impl Encoding for ExtendedDesktopSize {
-    const ID: EncodingId = EncodingId::EXTENDED_DESKTOP_SIZE;
-    const IS_PSEUDO: bool = true;
-    const TAG_LENGTH: usize = 0;
-
-    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
-        dst.write_slice(data);
-        Ok(())
-    }
-
-    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
-        ExtendedDesktopSize::find_frame_length(bytes)
     }
 }
 

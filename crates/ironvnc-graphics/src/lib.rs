@@ -1,9 +1,10 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
+
 mod framebuffer;
-pub mod raw;
-pub mod zlib;
+pub mod raw; // TODO(@CBenoit): move to ironvnc-rfc6143-impl
+pub mod zlib; // TODO(@CBenoit): move to ironvnc-rfbext-impl
 
 #[rustfmt::skip]
 pub use crate::framebuffer::{Color, Framebuffer, Rectangle};
@@ -11,6 +12,7 @@ pub use crate::framebuffer::{Color, Framebuffer, Rectangle};
 use alloc::vec::Vec;
 
 use ironvnc_pdu::Error;
+
 /// Encoding decoder trait
 pub trait PixelsDecoder: Send + Sync {
     /// Decode input data and set the decoded pixels into the passed rectangle.

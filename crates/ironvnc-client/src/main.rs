@@ -21,8 +21,9 @@ fn main() -> anyhow::Result<()> {
         args.host,
         args.port,
         GenericAuthIdentity::new(args.username, args.password, Some(Box::<OsRng>::default())),
-        args.encodings,
         args.disable_cursor,
+        args.disable_mvs,
+        args.disable_zlib,
         args.ard_display_id,
     );
     let ui_event_handler = vnc_session.ui_event_handler();
@@ -52,7 +53,7 @@ fn setup_logger() {
     use tracing_subscriber::{fmt, EnvFilter};
 
     let filter = EnvFilter::try_from_env("IRONVNC_LOG").unwrap_or(EnvFilter::new(
-        "info,ironvnc_client=debug,ironvnc_session_async=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",
+        "info,ironvnc_client=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",
     ));
 
     fmt().with_env_filter(filter).compact().init();

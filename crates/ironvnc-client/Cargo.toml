@@ -18,13 +18,16 @@ doctest = false
 test = false
 
 [dependencies]
-ironard-pdu.workspace = true
 ironvnc-async.workspace = true
 ironvnc-graphics.workspace = true
+ironvnc-session.workspace = true
 ironvnc-softbuffer.workspace = true
+ironard-pdu.workspace = true
+ironard-mvs.workspace = true
 ironvnc = { workspace = true, features = ["pdu", "graphics", "connector", "session"] }
 
 anyhow = "1.0"
+bytes = "1.5"
 clap = { version = "4.4", features = ["derive"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 shadow-rs = "0.24"

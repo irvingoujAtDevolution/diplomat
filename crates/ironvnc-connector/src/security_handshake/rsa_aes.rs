@@ -1,6 +1,5 @@
-use alloc::vec::Vec;
-
 use ironvnc_pdu::handshake::SecurityType;
+use ironvnc_pdu::write_buf::WriteBuf;
 
 use crate::security_handshake::{
     RsaAesNeAuthIdentity, RsaAesNeSecurityHandshake, SecurityHandshake, TransportUpgradeType,
@@ -22,7 +21,7 @@ impl RsaAesSecurityHandshake {
 }
 
 impl Sequence for RsaAesSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         self.handshake.step(input, output)
     }
 

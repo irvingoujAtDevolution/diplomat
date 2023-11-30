@@ -8,6 +8,7 @@ use des::Des;
 use ecb::Encryptor as EcbEncryptor;
 use ironvnc_pdu::handshake::SecurityType;
 use ironvnc_pdu::security::{VncAuthenticationChallenge, VncAuthenticationResponse};
+use ironvnc_pdu::write_buf::WriteBuf;
 use ironvnc_pdu::{PduDecode, PduEncode};
 
 use super::SecurityHandshake;
@@ -87,11 +88,10 @@ impl VncAuthenticationHandshake {
 }
 
 impl Sequence for VncAuthenticationHandshake {
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         match self.state {
             VncAuthenticationState::WaitForChallenge => {
                 let challenge = VncAuthenticationChallenge::decode(input)?;
-                let frame_len = challenge.frame_length();
 
                 type DesEcbEnc = EcbEncryptor<Des>;
 
@@ -121,14 +121,11 @@ impl Sequence for VncAuthenticationHandshake {
                     .encrypt_padded_mut::<NoPadding>(&mut response, response_len)
                     .map_err(|_| Error::new("DES padding error"))?;
 
-                let response = VncAuthenticationResponse { response };
-
-                output.resize(response.frame_length(), 0);
-                response.encode(output)?;
+                let written = VncAuthenticationResponse { response }.encode_buf(output)?;
 
                 self.state = VncAuthenticationState::Final;
 
-                Ok(frame_len)
+                Ok(written)
             }
             VncAuthenticationState::Final => Err(Error::new("VNC authentication is finished")),
         }

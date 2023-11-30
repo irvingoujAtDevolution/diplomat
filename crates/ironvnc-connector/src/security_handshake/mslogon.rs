@@ -16,6 +16,7 @@ use ironultravnc_pdu::mslogon2::{
 };
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::handshake::SecurityType;
+use ironvnc_pdu::write_buf::WriteBuf;
 use ironvnc_pdu::{PduDecode, PduEncode};
 
 use crate::client::GenericAuthIdentity;
@@ -122,7 +123,7 @@ impl MsLogon2SecurityHandshake {
 }
 
 impl Sequence for MsLogon2SecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut Vec<u8>) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         match &self.state {
             MsLogon2AuthState::WaitForChallenge => {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id45
@@ -199,20 +200,16 @@ impl Sequence for MsLogon2SecurityHandshake {
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id45
                 // The client then sends the encrypted data, and its public value to the server.
-                let response = MsLogon2Response {
+                let written = MsLogon2Response {
                     public_value: client_public_value.try_into().unwrap(),
                     encrypted_username: encrypted_username.try_into().unwrap(),
                     encrypted_password: encrypted_password.try_into().unwrap(),
-                };
+                }
+                .encode_buf(output)?;
 
-                let frame_length = response.frame_length();
-                output.resize(frame_length, 0);
-
-                response.encode(output)?;
-                assert_eq!(output.len(), 328);
                 self.state = MsLogon2AuthState::Final;
 
-                Ok(frame_length)
+                Ok(written)
             }
             MsLogon2AuthState::Final => Err(Error::new("MSLogon2 authentication is finished")),
         }

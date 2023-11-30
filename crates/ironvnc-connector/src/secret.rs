@@ -2,7 +2,7 @@ use core::fmt;
 
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-// TODO: move somewhere else? New crate? ironrdp-secret?
+// TODO(@CBenoit): move to ironvnc-core
 
 #[derive(Zeroize, ZeroizeOnDrop, Eq, PartialEq, Default, Clone)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
