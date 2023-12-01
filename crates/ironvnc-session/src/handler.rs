@@ -119,6 +119,10 @@ mod helpers {
 
     // pub-in-priv
     pub struct ExternallyTaggedEncoding;
+    // pub-in-priv
+    pub struct PseudoEncoding;
+    // pub-in-priv
+    pub struct GenuineEncoding;
 
     // --- MessageHandler --- //
 
@@ -237,7 +241,7 @@ mod helpers {
     pub fn make_message_handler<H, T, Marker>(handler: H) -> impl MessageHandler
     where
         H: StaticMessageHandler<T, Marker>,
-        for<'de> T: TypedPdu + PduDecode<'de> + 'de,
+        T: TypedPdu + for<'de> PduDecode<'de>,
     {
         struct Inner<InnerH, InnerT, InnerMarker> {
             inner: InnerH,
@@ -247,7 +251,7 @@ mod helpers {
         impl<InnerH, InnerT, InnerMarker> MessageHandler for Inner<InnerH, InnerT, InnerMarker>
         where
             InnerH: StaticMessageHandler<InnerT, InnerMarker>,
-            for<'de> InnerT: TypedPdu + PduDecode<'de> + 'de,
+            InnerT: TypedPdu + for<'de> PduDecode<'de>,
         {
             #[inline]
             fn interest(&self) -> u8 {
@@ -314,7 +318,7 @@ mod helpers {
     }
 
     // pub-in-priv trait
-    pub trait StaticRectangleHandler<Marker1, Marker2> {
+    pub trait StaticRectangleHandler<E, Marker1, Marker2> {
         /// Returns the message type this handler is interested into
         fn interest(&self) -> EncodingId;
 
@@ -327,7 +331,7 @@ mod helpers {
         ) -> SessionResult<()>;
     }
 
-    impl<F, E> StaticRectangleHandler<E, ArgsCtxOut> for F
+    impl<F, E> StaticRectangleHandler<E, ArgsCtxOut, GenuineEncoding> for F
     where
         F: FnMut(E, &mut SessionCtx, RectangleHeader, &[u8], &mut WriteBuf) -> SessionResult<()>,
         E: Encoding + Default,
@@ -349,7 +353,7 @@ mod helpers {
         }
     }
 
-    impl<F, E> StaticRectangleHandler<E, ArgsOut> for F
+    impl<F, E> StaticRectangleHandler<E, ArgsOut, GenuineEncoding> for F
     where
         F: FnMut(E, RectangleHeader, &[u8], &mut WriteBuf) -> SessionResult<()>,
         E: Encoding + Default,
@@ -371,7 +375,7 @@ mod helpers {
         }
     }
 
-    impl<F, E> StaticRectangleHandler<E, ArgsCtx> for F
+    impl<F, E> StaticRectangleHandler<E, ArgsCtx, GenuineEncoding> for F
     where
         F: FnMut(E, &mut SessionCtx, RectangleHeader, &[u8]) -> SessionResult<()>,
         E: Encoding + Default,
@@ -393,7 +397,7 @@ mod helpers {
         }
     }
 
-    impl<F, E> StaticRectangleHandler<E, ArgsNone> for F
+    impl<F, E> StaticRectangleHandler<E, ArgsNone, GenuineEncoding> for F
     where
         F: FnMut(E, RectangleHeader, &[u8]) -> SessionResult<()>,
         E: Encoding + Default,
@@ -415,7 +419,99 @@ mod helpers {
         }
     }
 
-    impl<F> StaticRectangleHandler<ExternallyTaggedEncoding, ArgsCtxOut> for (EncodingId, F)
+    impl<F, E> StaticRectangleHandler<E, ArgsCtxOut, PseudoEncoding> for F
+    where
+        F: FnMut(E, &mut SessionCtx, RectangleHeader, &mut WriteBuf) -> SessionResult<()>,
+        E: Encoding + for<'de> PduDecode<'de>,
+    {
+        #[inline]
+        fn interest(&self) -> EncodingId {
+            E::ID
+        }
+
+        #[inline]
+        fn handle(
+            &mut self,
+            ctx: &mut SessionCtx,
+            header: RectangleHeader,
+            payload: &[u8],
+            out: &mut WriteBuf,
+        ) -> SessionResult<()> {
+            let decoded = E::decode(payload)?;
+            self(decoded, ctx, header, out)
+        }
+    }
+
+    impl<F, E> StaticRectangleHandler<E, ArgsOut, PseudoEncoding> for F
+    where
+        F: FnMut(E, RectangleHeader, &mut WriteBuf) -> SessionResult<()>,
+        E: Encoding + for<'de> PduDecode<'de>,
+    {
+        #[inline]
+        fn interest(&self) -> EncodingId {
+            E::ID
+        }
+
+        #[inline]
+        fn handle(
+            &mut self,
+            _: &mut SessionCtx,
+            header: RectangleHeader,
+            payload: &[u8],
+            out: &mut WriteBuf,
+        ) -> SessionResult<()> {
+            let decoded = E::decode(payload)?;
+            self(decoded, header, out)
+        }
+    }
+
+    impl<F, E> StaticRectangleHandler<E, ArgsCtx, PseudoEncoding> for F
+    where
+        F: FnMut(E, &mut SessionCtx, RectangleHeader) -> SessionResult<()>,
+        E: Encoding + for<'de> PduDecode<'de>,
+    {
+        #[inline]
+        fn interest(&self) -> EncodingId {
+            E::ID
+        }
+
+        #[inline]
+        fn handle(
+            &mut self,
+            ctx: &mut SessionCtx,
+            header: RectangleHeader,
+            payload: &[u8],
+            _: &mut WriteBuf,
+        ) -> SessionResult<()> {
+            let decoded = E::decode(payload)?;
+            self(decoded, ctx, header)
+        }
+    }
+
+    impl<F, E> StaticRectangleHandler<E, ArgsNone, PseudoEncoding> for F
+    where
+        F: FnMut(E, RectangleHeader) -> SessionResult<()>,
+        E: Encoding + for<'de> PduDecode<'de>,
+    {
+        #[inline]
+        fn interest(&self) -> EncodingId {
+            E::ID
+        }
+
+        #[inline]
+        fn handle(
+            &mut self,
+            _: &mut SessionCtx,
+            header: RectangleHeader,
+            payload: &[u8],
+            _: &mut WriteBuf,
+        ) -> SessionResult<()> {
+            let decoded = E::decode(payload)?;
+            self(decoded, header)
+        }
+    }
+
+    impl<F> StaticRectangleHandler<(), ArgsCtxOut, ExternallyTaggedEncoding> for (EncodingId, F)
     where
         F: FnMut(&mut SessionCtx, RectangleHeader, &[u8], &mut WriteBuf) -> SessionResult<()>,
     {
@@ -436,7 +532,7 @@ mod helpers {
         }
     }
 
-    impl<F> StaticRectangleHandler<ExternallyTaggedEncoding, ArgsOut> for (EncodingId, F)
+    impl<F> StaticRectangleHandler<(), ArgsOut, ExternallyTaggedEncoding> for (EncodingId, F)
     where
         F: FnMut(RectangleHeader, &[u8], &mut WriteBuf) -> SessionResult<()>,
     {
@@ -457,7 +553,7 @@ mod helpers {
         }
     }
 
-    impl<F> StaticRectangleHandler<ExternallyTaggedEncoding, ArgsCtx> for (EncodingId, F)
+    impl<F> StaticRectangleHandler<(), ArgsCtx, ExternallyTaggedEncoding> for (EncodingId, F)
     where
         F: FnMut(&mut SessionCtx, RectangleHeader, &[u8]) -> SessionResult<()>,
     {
@@ -478,7 +574,7 @@ mod helpers {
         }
     }
 
-    impl<F> StaticRectangleHandler<ExternallyTaggedEncoding, ArgsNone> for (EncodingId, F)
+    impl<F> StaticRectangleHandler<(), ArgsNone, ExternallyTaggedEncoding> for (EncodingId, F)
     where
         F: FnMut(RectangleHeader, &[u8]) -> SessionResult<()>,
     {
@@ -503,18 +599,18 @@ mod helpers {
     ///
     /// Note that when using a type implementing [`Encoding`] as a type marker, you must ensure that this
     /// type also implements [`Default`].
-    pub fn make_rectangle_handler<H, T, Marker>(handler: H) -> impl RectangleHandler
+    pub fn make_rectangle_handler<H, E, Marker1, Marker2>(handler: H) -> impl RectangleHandler
     where
-        H: StaticRectangleHandler<T, Marker>,
+        H: StaticRectangleHandler<E, Marker1, Marker2>,
     {
-        struct Inner<InnerH, InnerT, InnerMarker> {
+        struct Inner<InnerH, InnerE, InnerMarker1, InnerMarker2> {
             inner: InnerH,
-            _action: core::marker::PhantomData<(InnerT, InnerMarker)>,
+            _action: core::marker::PhantomData<(InnerE, InnerMarker1, InnerMarker2)>,
         }
 
-        impl<InnerH, InnerT, InnerMarker> RectangleHandler for Inner<InnerH, InnerT, InnerMarker>
+        impl<InnerH, InnerE, InnerMarker1, InnerMarker2> RectangleHandler for Inner<InnerH, InnerE, InnerMarker1, InnerMarker2>
         where
-            InnerH: StaticRectangleHandler<InnerT, InnerMarker>,
+            InnerH: StaticRectangleHandler<InnerE, InnerMarker1, InnerMarker2>,
         {
             #[inline]
             fn interest(&self) -> EncodingId {

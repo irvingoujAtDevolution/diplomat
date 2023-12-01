@@ -1,8 +1,7 @@
 use anyhow::Context as _;
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdDisplayInfoId,
-    ArdDisplayInfoId2, ArdSetDisplay,
+    ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdSetDisplay,
 };
 use ironvnc::pdu::encoding::{EncodingId, RectangleHeader};
 use ironvnc::pdu::write_buf::WriteBuf;
@@ -63,25 +62,15 @@ impl SessionPreset for ArdPreset {
     }
 }
 
-// FIXME(?): ArdCursorImageAlpha is not implementing Default (which is typically okay for unit structs,
-// which ArdCursorImageAlpha is not), so we can’t use it as a type marker for the handler.
-pub fn on_cursor_image_alpha(
-    /* _: ArdCursorImageAlpha, */
-    _: RectangleHeader,
-    payload: &[u8],
-) -> SessionResult<()> {
-    // TODO(#191): support for ARD cursors
+// We use the "externally-tagged" approach, because ArdCursorImageAlpha<'_> is not 'static.
+pub fn on_cursor_image_alpha(_: RectangleHeader, payload: &[u8]) -> SessionResult<()> {
     let cursor_image_alpha = ArdCursorImageAlpha::decode(payload)?;
+    // TODO(#191): support for ARD cursors
     debug!(cursor_id = ?cursor_image_alpha.cursor_id, "Received ArdCursorImageAlpha");
     Ok(())
 }
 
-pub fn on_cursor_position(
-    _: ArdCursorPosition,
-    ctx: &mut SessionCtx,
-    header: RectangleHeader,
-    _: &[u8],
-) -> SessionResult<()> {
+pub fn on_cursor_position(_: ArdCursorPosition, ctx: &mut SessionCtx, header: RectangleHeader) -> SessionResult<()> {
     let x = header.x_position;
     let y = header.y_position;
 
@@ -92,20 +81,17 @@ pub fn on_cursor_position(
     Ok(())
 }
 
-pub fn on_display_info(_: ArdDisplayInfoId, _: RectangleHeader, payload: &[u8]) -> SessionResult<()> {
-    let display_info = ArdDisplayInfo::decode(payload)?;
+pub fn on_display_info(display_info: ArdDisplayInfo, _: RectangleHeader) -> SessionResult<()> {
     debug!(?display_info);
     Ok(())
 }
 
 pub fn on_display_info_2(
-    _: ArdDisplayInfoId2,
+    display_info2: ArdDisplayInfo2,
     ctx: &mut SessionCtx,
     _: RectangleHeader,
-    payload: &[u8],
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
-    let display_info2 = ArdDisplayInfo2::decode(payload)?;
     debug!(%display_info2);
 
     let display_id = ctx.extensions.get::<DisplayId>().copied();

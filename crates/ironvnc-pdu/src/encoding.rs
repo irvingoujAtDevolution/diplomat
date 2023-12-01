@@ -101,11 +101,11 @@ impl EncodingId {
     /// Apple Inc. ARD Cursor Position Pseudo-encoding (reversed by us)
     pub const ARD_CURSOR_POSITION: Self = Self(1100);
     /// Apple Inc. ARD Display Info Pseudo-encoding (reversed by us)
-    pub const ARD_DISPLAY_INFO_ID: Self = Self(1101);
+    pub const ARD_DISPLAY_INFO: Self = Self(1101);
     /// Apple Inc. ARD Cursor Image Alpha Pseudo-encoding (reversed by us)
     pub const ARD_CURSOR_IMAGE_ALPHA: Self = Self(1104);
     /// Apple Inc. ARD Display Info 2 Pseudo-encoding (reversed by us)
-    pub const ARD_DISPLAY_INFO_ID_2: Self = Self(1105);
+    pub const ARD_DISPLAY_INFO_2: Self = Self(1105);
 
     // -- Other registered encodings -- //
 
@@ -209,9 +209,9 @@ impl EncodingId {
             Self::VMWARE_VIRTUAL_MACHINE_STATE => Some("VMWARE_VIRTUAL_MACHINE_STATE"),
             Self::EXTENDED_CLIPBOARD => Some("EXTENDED_CLIPBOARD"),
             Self::ARD_CURSOR_POSITION => Some("ARD_CURSOR_POSITION"),
-            Self::ARD_DISPLAY_INFO_ID => Some("ARD_DISPLAY_INFO_ID"),
+            Self::ARD_DISPLAY_INFO => Some("ARD_DISPLAY_INFO"),
             Self::ARD_CURSOR_IMAGE_ALPHA => Some("ARD_CURSOR_IMAGE_ALPHA"),
-            Self::ARD_DISPLAY_INFO_ID_2 => Some("ARD_DISPLAY_INFO_ID_2"),
+            Self::ARD_DISPLAY_INFO_2 => Some("ARD_DISPLAY_INFO_2"),
             Self::ULTRA => Some("ULTRA"),
             Self::ULTRA_2 => Some("ULTRA_2"),
             Self::TRLE => Some("TRLE"),
@@ -938,24 +938,5 @@ impl Encoding for ExtendedClipboard {
 
     fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
         Ok(0)
-    }
-}
-
-// FIXME(@CBenoit): move to ironvnc-rfbext-pdu
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ExtendedDesktopSize;
-
-impl Encoding for ExtendedDesktopSize {
-    const ID: EncodingId = EncodingId::EXTENDED_DESKTOP_SIZE;
-    const IS_PSEUDO: bool = true;
-    const TAG_LENGTH: usize = 0;
-
-    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
-        dst.write_slice(data);
-        Ok(())
-    }
-
-    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
-        <crate::screen::ExtendedDesktopSize as crate::Pdu>::find_frame_length(bytes)
     }
 }

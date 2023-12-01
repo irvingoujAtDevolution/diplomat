@@ -97,9 +97,10 @@ fn is_valid_message(message: &FuzzServerMessage) -> bool {
 use encodings::FuzzEncodingSet;
 
 mod encodings {
-    use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
+    use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
     use ironvnc_pdu::define_encoding_set;
-    use ironvnc_pdu::encoding::{Cursor, ExtendedDesktopSize, Raw, Zlib};
+    use ironvnc_pdu::encoding::{Cursor, Raw, Zlib};
+    use ironvnc_pdu::screen::ExtendedDesktopSize;
 
     define_encoding_set! {
         /// The set of all encodings supported by IronVNC
@@ -109,8 +110,8 @@ mod encodings {
             Cursor,
             ExtendedDesktopSize,
             ArdMvs,
-            ArdDisplayInfoId,
-            ArdDisplayInfoId2,
+            ArdDisplayInfo,
+            ArdDisplayInfo2,
             ArdCursorImageAlpha,
             ArdCursorPosition,
         }

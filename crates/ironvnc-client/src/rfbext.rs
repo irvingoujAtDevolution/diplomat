@@ -11,7 +11,7 @@ use ironvnc::pdu::clipboard::{ActionsFlags, ExtendedClipboard, FormatsFlags, Vnc
 use ironvnc::pdu::encoding::{EncodingId, RectangleHeader};
 use ironvnc::pdu::screen::{ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc::pdu::write_buf::WriteBuf;
-use ironvnc::pdu::{encoding, PduDecode as _, PduEncode as _};
+use ironvnc::pdu::PduEncode as _;
 use ironvnc::session::{make_action_handler, make_rectangle_handler, Session, SessionEvent, SessionResult};
 use ironvnc_session::{SessionAction, SessionCtx};
 
@@ -128,10 +128,9 @@ pub struct ScreenConfig {
 }
 
 pub fn on_extended_desktop_size(
-    _: encoding::ExtendedDesktopSize,
+    extended_desktop_size: ExtendedDesktopSize,
     ctx: &mut SessionCtx,
     header: RectangleHeader,
-    payload: &[u8],
 ) -> SessionResult<()> {
     // Note that we MUST NOT send a framebuffer update request message with incremental set to false
     // when receiving a ExtendedDesktopSize rectangle.
@@ -141,7 +140,6 @@ pub fn on_extended_desktop_size(
     // > rectangle by sending a FramebufferUpdateRequest with incremental set to zero.
     // > Doing so would make the system go into an infinite loop.
 
-    let extended_desktop_size = ExtendedDesktopSize::decode(payload)?;
     let status = ExtendedDesktopStatus::try_from(header.y_position)?;
     let reason = match header.x_position {
         0 => String::from("The screen layout was changed via non-RFB means on the server"),

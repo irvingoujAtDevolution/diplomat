@@ -14,8 +14,8 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::ZLIB),
         Just(EncodingId::CURSOR),
         Just(EncodingId::ARD_MVS),
-        Just(EncodingId::ARD_DISPLAY_INFO_ID),
-        Just(EncodingId::ARD_DISPLAY_INFO_ID_2),
+        Just(EncodingId::ARD_DISPLAY_INFO),
+        Just(EncodingId::ARD_DISPLAY_INFO_2),
         Just(EncodingId::ARD_CURSOR_IMAGE_ALPHA),
         Just(EncodingId::ARD_CURSOR_POSITION),
         Just(EncodingId::EXTENDED_DESKTOP_SIZE),
@@ -49,7 +49,7 @@ pub fn encoding_data(
                 vec(any::<u8>(), cursor_size).prop_map_into().no_shrink().boxed()
             }
             EncodingId::ARD_MVS => vec(any::<u8>(), len).prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat()).prop_map_into().no_shrink().boxed(),
-            EncodingId::ARD_DISPLAY_INFO_ID => {
+            EncodingId::ARD_DISPLAY_INFO => {
                 let n_displays = u16::try_from(len).unwrap(); // never panic because `len` max value is 32
                 any::<u32>()
                     .prop_flat_map(move |version| {
@@ -71,7 +71,7 @@ pub fn encoding_data(
                     .no_shrink()
                     .boxed()
             }
-            EncodingId::ARD_DISPLAY_INFO_ID_2 => {
+            EncodingId::ARD_DISPLAY_INFO_2 => {
                 vec(any::<u8>(), len).prop_map(move |payload| [(len as u16).to_be_bytes().as_slice(), payload.as_slice()].concat()).prop_map_into().no_shrink().boxed()
             },
             EncodingId::ARD_CURSOR_IMAGE_ALPHA => {

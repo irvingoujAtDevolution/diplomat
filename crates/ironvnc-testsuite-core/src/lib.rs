@@ -1,6 +1,7 @@
-use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
+use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
 use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::encoding::{Cursor, ExtendedDesktopSize, Raw, Zlib};
+use ironvnc_pdu::encoding::{Cursor, Raw, Zlib};
+use ironvnc_pdu::screen::ExtendedDesktopSize;
 use ironvnc_pdu::{define_encoding_set, Pdu, PduDecode, PduDecodeOwned, PduEncode};
 
 pub mod ard;
@@ -21,8 +22,8 @@ define_encoding_set! {
         Cursor,
         ExtendedDesktopSize,
         ArdMvs,
-        ArdDisplayInfoId,
-        ArdDisplayInfoId2,
+        ArdDisplayInfo,
+        ArdDisplayInfo2,
         ArdCursorImageAlpha,
         ArdCursorPosition,
     }

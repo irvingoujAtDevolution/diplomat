@@ -20,7 +20,7 @@ use ironvnc_pdu::{
 };
 
 #[rustfmt::skip]
-pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, DisplayInfoPduHint, ArdDisplayInfoId, ArdDisplayInfoId2};
+pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, DisplayInfoPduHint};
 pub use auto_frame_update::ArdAutoFrameUpdate;
 pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
 pub use drag_event::{ArdServerDragEvent, ArdServerDragEventPduHint, OwnedArdServerDragEvent};
@@ -168,8 +168,8 @@ define_encoding_set! {
     #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
     pub struct ArdEncodingSet => enum ArdEncoding {
         ArdMvs,
-        ArdDisplayInfoId,
-        ArdDisplayInfoId2,
+        ArdDisplayInfo,
+        ArdDisplayInfo2,
         ArdCursorImageAlpha,
         ArdCursorPosition,
     }

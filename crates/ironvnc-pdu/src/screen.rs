@@ -9,7 +9,9 @@ use core::fmt::{Display, Formatter};
 
 use crate::client::ClientPdu;
 use crate::cursor::{ReadCursor, WriteCursor};
+use crate::encoding::{Encoding, EncodingId};
 use crate::padding::Padding;
+use crate::pixel_format::PixelFormat;
 use crate::{Error, ErrorContext, Pdu, PduDecode, PduEncode, PduHint, TypedPdu, TypedPduDecode, TypedPduEncode};
 
 #[derive(Debug, Copy, Clone)]
@@ -132,6 +134,21 @@ impl PduEncode for ExtendedDesktopSize {
 }
 
 impl_pdu_pod!(ExtendedDesktopSize);
+
+impl Encoding for ExtendedDesktopSize {
+    const ID: EncodingId = EncodingId::EXTENDED_DESKTOP_SIZE;
+    const IS_PSEUDO: bool = true;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+        <crate::screen::ExtendedDesktopSize as crate::Pdu>::find_frame_length(bytes)
+    }
+}
 
 #[derive(Debug, PartialEq)]
 pub enum ExtendedDesktopStatus {

@@ -223,9 +223,9 @@ async fn ignite_session(
                 EncodingId::EXTENDED_CLIPBOARD => false, // TODO(#175,#176,#177): support for extended clipboard.
                 EncodingId::EXTENDED_DESKTOP_SIZE => true,
                 EncodingId::ARD_CURSOR_POSITION
-                | EncodingId::ARD_DISPLAY_INFO_ID
+                | EncodingId::ARD_DISPLAY_INFO
                 | EncodingId::ARD_CURSOR_IMAGE_ALPHA
-                | EncodingId::ARD_DISPLAY_INFO_ID_2 => version == ProtocolVersion::V_ARD,
+                | EncodingId::ARD_DISPLAY_INFO_2 => version == ProtocolVersion::V_ARD,
 
                 // Fallback by checking the set of explicitely enabled genuine encodings.
                 _ => enabled.contains(&id),

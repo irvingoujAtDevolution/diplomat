@@ -1,6 +1,7 @@
-use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfoId, ArdDisplayInfoId2, ArdMvs};
+use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
 use ironvnc::pdu::define_encoding_set;
-use ironvnc::pdu::encoding::{Cursor, ExtendedClipboard, ExtendedDesktopSize, Raw, Zlib};
+use ironvnc::pdu::encoding::{Cursor, ExtendedClipboard, Raw, Zlib};
+use ironvnc::pdu::screen::ExtendedDesktopSize;
 
 define_encoding_set! {
     /// Encoding set supported by IronVNC client
@@ -16,8 +17,8 @@ define_encoding_set! {
         Cursor,
         ExtendedDesktopSize,
         ExtendedClipboard,
-        ArdDisplayInfoId,
-        ArdDisplayInfoId2,
+        ArdDisplayInfo,
+        ArdDisplayInfo2,
         ArdCursorImageAlpha,
         ArdCursorPosition,
     }

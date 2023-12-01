@@ -155,11 +155,8 @@ impl PduEncode for ArdDisplayInfo {
 
 impl_pdu_pod!(ArdDisplayInfo);
 
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ArdDisplayInfoId;
-
-impl Encoding for ArdDisplayInfoId {
-    const ID: EncodingId = EncodingId::ARD_DISPLAY_INFO_ID;
+impl Encoding for ArdDisplayInfo {
+    const ID: EncodingId = EncodingId::ARD_DISPLAY_INFO;
 
     const IS_PSEUDO: bool = true;
 
@@ -442,24 +439,21 @@ impl Display for ArdDisplayInfo2 {
 }
 // end-no-coverage //
 
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ArdDisplayInfoId2;
-
-impl Encoding for ArdDisplayInfoId2 {
-    const ID: EncodingId = EncodingId::ARD_DISPLAY_INFO_ID_2;
+impl Encoding for ArdDisplayInfo2 {
+    const ID: EncodingId = EncodingId::ARD_DISPLAY_INFO_2;
 
     const IS_PSEUDO: bool = true;
 
     const TAG_LENGTH: usize = 2;
 
     fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
-        dst.write_u16(cast_length!(data.len(), "ArdDisplayInfoId2", "length")?);
+        dst.write_u16(cast_length!(data.len(), "ArdDisplayInfo2", "length")?);
         dst.write_slice(data);
         Ok(())
     }
 
     fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
-        ensure_size!(name: "ArdDisplayInfoId2", in: bytes, size: Self::TAG_LENGTH);
+        ensure_size!(name: "ArdDisplayInfo2", in: bytes, size: Self::TAG_LENGTH);
 
         // TODO(@CBenoit): use `split_array_ref` when stabilized (https://github.com/rust-lang/rust/issues/90091)
         let tag: [u8; Self::TAG_LENGTH] = bytes[..Self::TAG_LENGTH].try_into().unwrap();
