@@ -49,6 +49,7 @@ pub use self::helpers::{make_action_handler, make_message_handler, make_rectangl
 // It’s a bit complicated, with many generics, but user of the API don’t have to care about all that.
 mod helpers {
     use alloc::boxed::Box;
+
     use ironvnc_graphics::PixelsDecoder;
     use ironvnc_pdu::encoding::Encoding;
     use ironvnc_pdu::{Pdu as _, PduDecode, TypedPdu};

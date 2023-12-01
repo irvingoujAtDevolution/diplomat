@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use anyhow::Context as _;
@@ -45,29 +46,23 @@ impl From<VncUiEventHandler> for ironvnc_softbuffer::UiEventCallback {
     }
 }
 
+pub struct SessionOptions {
+    pub disable_cursor: bool,
+    pub enabled_encodings: HashSet<EncodingId>,
+    pub ard_display_id: Option<u32>,
+}
+
 pub struct VncSession {
     input_event_tx: mpsc::UnboundedSender<UiEvent>,
     input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
     host: String,
     port: u16,
     auth_identity: GenericAuthIdentity,
-    disable_cursor: bool,
-    disable_mvs: bool,
-    disable_zlib: bool,
-    ard_display_id: Option<u32>,
+    options: SessionOptions,
 }
 
 impl VncSession {
-    pub fn init(
-        host: String,
-        port: u16,
-        auth_identity: GenericAuthIdentity,
-        // TODO(@CBenoit): add a configuration struct to reduce the number of parameters.
-        disable_cursor: bool,
-        disable_mvs: bool,
-        disable_zlib: bool,
-        ard_display_id: Option<u32>,
-    ) -> Self {
+    pub fn init(host: String, port: u16, auth_identity: GenericAuthIdentity, options: SessionOptions) -> Self {
         let (input_event_tx, input_event_rx) = mpsc::unbounded_channel();
 
         Self {
@@ -76,10 +71,7 @@ impl VncSession {
             host,
             port,
             auth_identity,
-            disable_cursor,
-            disable_mvs,
-            disable_zlib,
-            ard_display_id,
+            options,
         }
     }
 
@@ -96,10 +88,7 @@ impl VncSession {
             host,
             port,
             auth_identity,
-            disable_cursor,
-            disable_mvs,
-            disable_zlib,
-            ard_display_id,
+            options,
         } = self;
 
         info!(%host, %port, "Connecting to server...");
@@ -131,17 +120,9 @@ impl VncSession {
         let mut framed = Framed::new(transport);
 
         let run_session = || async {
-            let (session, ready_to_process) = ignite_session(
-                &mut framed,
-                &frontend_handle,
-                connection_result,
-                disable_cursor,
-                disable_mvs,
-                disable_zlib,
-                ard_display_id,
-            )
-            .await
-            .context("ignite session")?;
+            let (session, ready_to_process) = ignite_session(&mut framed, &frontend_handle, connection_result, options)
+                .await
+                .context("ignite session")?;
 
             active_session(framed, &frontend_handle, input_event_rx, session, ready_to_process)
                 .await
@@ -220,11 +201,7 @@ async fn ignite_session(
     framed: &mut Framed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
     connection_result: ConnectionResult,
-    // TODO(@CBenoit): add a configuration struct to reduce the number of parameters.
-    disable_cursor: bool,
-    disable_mvs: bool,
-    disable_zlib: bool,
-    ard_display_id: Option<u32>,
+    options: SessionOptions,
 ) -> anyhow::Result<(Session, ReadyToProcess)> {
     let ConnectionResult {
         version, server_init, ..
@@ -234,22 +211,30 @@ async fn ignite_session(
         .with_encoding_set(crate::encodings::IronEncodingSet)
         .with_preset(rfc6143_preset)
         .with_preset(rfbext_preset)
-        .with_encoding_filter(move |id| match id {
-            EncodingId::ZLIB => !disable_zlib,
-            EncodingId::CURSOR => !disable_cursor,
-            EncodingId::ARD_MVS => !disable_mvs && version == ProtocolVersion::V_ARD,
+        .with_encoding_filter(move |id| {
+            let enabled = &options.enabled_encodings;
 
-            EncodingId::ARD_CURSOR_POSITION
-            | EncodingId::ARD_DISPLAY_INFO_ID
-            | EncodingId::ARD_CURSOR_IMAGE_ALPHA
-            | EncodingId::ARD_DISPLAY_INFO_ID_2 => version == ProtocolVersion::V_ARD,
+            match id {
+                // Genuine encodings
+                EncodingId::ARD_MVS => version == ProtocolVersion::V_ARD && enabled.contains(&id),
 
-            _ => true,
+                // Pseudo-encodings
+                EncodingId::CURSOR => !options.disable_cursor,
+                EncodingId::EXTENDED_CLIPBOARD => false, // TODO(#175,#176,#177): support for extended clipboard.
+                EncodingId::EXTENDED_DESKTOP_SIZE => true,
+                EncodingId::ARD_CURSOR_POSITION
+                | EncodingId::ARD_DISPLAY_INFO_ID
+                | EncodingId::ARD_CURSOR_IMAGE_ALPHA
+                | EncodingId::ARD_DISPLAY_INFO_ID_2 => version == ProtocolVersion::V_ARD,
+
+                // Fallback by checking the set of explicitely enabled genuine encodings.
+                _ => enabled.contains(&id),
+            }
         });
 
     if version == ProtocolVersion::V_ARD {
         builder.add_preset(ArdPreset {
-            display_id: ard_display_id,
+            display_id: options.ard_display_id,
         });
     }
 

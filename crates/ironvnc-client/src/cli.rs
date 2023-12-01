@@ -1,5 +1,9 @@
+use std::collections::HashSet;
+use std::str::FromStr;
+
 use clap::Parser;
 use ironvnc::connector::secret::Secret;
+use ironvnc::pdu::encoding::EncodingId;
 use shadow_rs::shadow;
 
 shadow!(build);
@@ -31,13 +35,14 @@ pub struct Args {
     #[arg(long)]
     pub disable_cursor: bool,
 
-    /// Disable support for the Apple MVS encoding
-    #[arg(long)]
-    pub disable_mvs: bool,
-
-    /// Disable support for the Zlib encoding
-    #[arg(long)]
-    pub disable_zlib: bool,
+    /// Genuine encoding types to advertise as supported to the server.
+    ///
+    /// At least one encoding should be specified.
+    ///
+    /// Note that the server may always send pixel data in raw encoding even if not specified explicitely.
+    // TODO(#187): enable MVS by default once it is performant enough.
+    #[arg(long = "encodings", default_value = "raw,zlib")]
+    pub enabled_encodings: EnabledEncodings,
 
     /// Specify from which ARD display frame updates should come
     #[arg(long)]
@@ -47,5 +52,83 @@ pub struct Args {
 impl Args {
     pub fn parse() -> Self {
         <Self as Parser>::parse()
+    }
+}
+
+#[derive(Clone)]
+pub struct EnabledEncodings(pub HashSet<EncodingId>);
+
+/// Genuine encoding supported by IronVNC client.
+///
+/// "Genuine" in opposition to "Pseudo".
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Hash)]
+pub enum GenuineEncoding {
+    Raw,
+    Zlib,
+    Mvs,
+}
+
+impl std::fmt::Display for EnabledEncodings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut names = self
+            .0
+            .iter()
+            .map(|encoding| encoding.name().expect("no unknown encoding"));
+
+        if let Some(first) = names.next() {
+            write!(f, "{first}")?;
+            names.try_for_each(|name| write!(f, ",{name}"))?;
+        } else {
+            write!(f, "(empty)")?;
+        }
+
+        Ok(())
+    }
+}
+
+impl std::fmt::Debug for EnabledEncodings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{{{self}}}")
+    }
+}
+
+impl FromStr for EnabledEncodings {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let set = s
+            .split(',')
+            .filter(|name| !name.is_empty())
+            .map(|name| name.parse::<GenuineEncoding>().map(EncodingId::from))
+            .collect::<Result<HashSet<_>, _>>()?;
+
+        if set.is_empty() {
+            anyhow::bail!("at least one encoding should be specified");
+        }
+
+        Ok(EnabledEncodings(set))
+    }
+}
+
+impl FromStr for GenuineEncoding {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "raw" => Ok(Self::Raw),
+            "zlib" => Ok(Self::Zlib),
+            "mvs" => Ok(Self::Mvs),
+            other => Err(anyhow::format_err!("unknown encoding name: {other}")),
+        }
+    }
+}
+
+impl From<GenuineEncoding> for EncodingId {
+    fn from(value: GenuineEncoding) -> Self {
+        match value {
+            GenuineEncoding::Raw => EncodingId::RAW,
+            GenuineEncoding::Zlib => EncodingId::ZLIB,
+            GenuineEncoding::Mvs => EncodingId::ARD_MVS,
+        }
     }
 }

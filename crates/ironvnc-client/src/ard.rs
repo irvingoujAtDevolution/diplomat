@@ -96,7 +96,7 @@ pub fn on_cursor_position(
 
 pub fn on_display_info(_: ArdDisplayInfoId, _: RectangleHeader, payload: &[u8]) -> SessionResult<()> {
     let display_info = ArdDisplayInfo::decode(payload)?;
-    info!(?display_info);
+    debug!(?display_info);
     Ok(())
 }
 
@@ -108,7 +108,7 @@ pub fn on_display_info_2(
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
     let display_info2 = ArdDisplayInfo2::decode(payload)?;
-    info!(%display_info2);
+    debug!(%display_info2);
 
     let display_id = ctx.extensions.get::<DisplayId>().copied();
 

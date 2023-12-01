@@ -1,7 +1,7 @@
 use anyhow::Context as _;
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc_client::cli;
-use ironvnc_client::session::VncSession;
+use ironvnc_client::session::{SessionOptions, VncSession};
 use ironvnc_softbuffer::Frontend;
 use rand_core::OsRng;
 
@@ -21,10 +21,11 @@ fn main() -> anyhow::Result<()> {
         args.host,
         args.port,
         GenericAuthIdentity::new(args.username, args.password, Some(Box::<OsRng>::default())),
-        args.disable_cursor,
-        args.disable_mvs,
-        args.disable_zlib,
-        args.ard_display_id,
+        SessionOptions {
+            disable_cursor: args.disable_cursor,
+            enabled_encodings: args.enabled_encodings.0,
+            ard_display_id: args.ard_display_id,
+        },
     );
     let ui_event_handler = vnc_session.ui_event_handler();
 
