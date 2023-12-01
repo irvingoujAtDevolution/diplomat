@@ -400,36 +400,38 @@ fn poll_session_events(
             } => {
                 use rgb::alt::ARGB8;
 
-                // ARD and its MVS encoding may produce "empty" rectangles (Quantization, etc).
-                // TODO(#192): investigate and make sure this is normal behavior.
-                if width != 0 && height != 0 {
-                    // TODO(#107): use `imgref` and `rgb` crates in `ironvnc-graphics` directly
-                    let img: Vec<ARGB8> = session
-                        .ctx
-                        .framebuffer
-                        .buffer()
-                        .chunks_exact(usize::from(session.ctx.framebuffer.width()))
-                        .skip(usize::from(top))
-                        .take(usize::from(height))
-                        .flat_map(|row| {
-                            row.iter()
-                                .skip(usize::from(left))
-                                .take(usize::from(width))
-                                .map(|color| ARGB8 {
-                                    a: 0,
-                                    r: color.red.try_into().unwrap(),
-                                    g: color.green.try_into().unwrap(),
-                                    b: color.blue.try_into().unwrap(),
-                                })
-                        })
-                        .collect();
-
-                    let img = ImgVec::new(img, usize::from(width), usize::from(height));
-
-                    image_regions
-                        .get_or_insert(SmallVec::new())
-                        .push(ImageRegion { img, top, left });
+                // Zero-width updates are explicitely ignored, because it implies a null stride
+                // which `imgref` will reject by panicking.
+                if width == 0 {
+                    continue;
                 }
+
+                // TODO(#107): use `imgref` and `rgb` crates in `ironvnc-graphics` directly
+                let img: Vec<ARGB8> = session
+                    .ctx
+                    .framebuffer
+                    .buffer()
+                    .chunks_exact(usize::from(session.ctx.framebuffer.width()))
+                    .skip(usize::from(top))
+                    .take(usize::from(height))
+                    .flat_map(|row| {
+                        row.iter()
+                            .skip(usize::from(left))
+                            .take(usize::from(width))
+                            .map(|color| ARGB8 {
+                                a: 0,
+                                r: color.red.try_into().unwrap(),
+                                g: color.green.try_into().unwrap(),
+                                b: color.blue.try_into().unwrap(),
+                            })
+                    })
+                    .collect();
+
+                let img = ImgVec::new(img, usize::from(width), usize::from(height));
+
+                image_regions
+                    .get_or_insert(SmallVec::new())
+                    .push(ImageRegion { img, top, left });
             }
             SessionEvent::PointerIconRestored => {
                 frontend_handle.emit_pointer_default();

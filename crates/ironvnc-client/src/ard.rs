@@ -9,7 +9,8 @@ use ironvnc::pdu::write_buf::WriteBuf;
 use ironvnc::pdu::{PduDecode as _, PduEncode};
 use ironvnc_graphics::Color;
 use ironvnc_session::{
-    make_action_handler, make_rectangle_handler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult,
+    make_action_handler, make_rectangle_handler, RectangleHandler, Session, SessionCtx, SessionEvent, SessionPreset,
+    SessionResult,
 };
 use ironvnc_softbuffer::MouseButton;
 
@@ -46,14 +47,11 @@ impl SessionPreset for ArdPreset {
             .ctx
             .event_queue
             .enqueue(SessionEvent::Callback(Box::new(|session, _| {
-                // FIXME(#189): what happen if the framebuffer is resized?
-                let mvs_decoder = MvsDecoder::new(
-                    usize::from(session.ctx.framebuffer.width()),
-                    usize::from(session.ctx.framebuffer.height()),
-                )
-                .context("MVS decoder initialization")?;
-
-                session.register_rectangle_handler((EncodingId::ARD_MVS, mvs_decoder));
+                // FIXME(#189): handle framebuffer resizing (replace the MVS rectangle handler with a new one?)
+                let handler =
+                    MvsRectangleHandler::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height())
+                        .context("MVS decoder initialization")?;
+                session.register_rectangle_handler(handler);
 
                 Ok(())
             })));
@@ -206,4 +204,60 @@ pub fn on_mouse_button(mut action: MouseButtonAction, ctx: &mut SessionCtx, out:
 
     // Forward the modified action to the "base" handler implementing behavior described by RFC 6143.
     crate::rfc6143::on_mouse_button(action, ctx, out)
+}
+
+pub struct MvsRectangleHandler {
+    decoder: MvsDecoder,
+}
+
+impl MvsRectangleHandler {
+    pub fn new(width: u16, height: u16) -> SessionResult<Self> {
+        let decoder = MvsDecoder::new(usize::from(width), usize::from(height)).context("MVS decoder initialization")?;
+
+        Ok(Self { decoder })
+    }
+}
+
+impl RectangleHandler for MvsRectangleHandler {
+    fn interest(&self) -> EncodingId {
+        EncodingId::ARD_MVS
+    }
+
+    fn handle(
+        &mut self,
+        ctx: &mut SessionCtx,
+        header: RectangleHeader,
+        payload: &[u8],
+        _: &mut WriteBuf,
+    ) -> SessionResult<()> {
+        use ironvnc_graphics::PixelsDecoder as _;
+
+        let mut rectangle = ironvnc_graphics::Rectangle::init(
+            header.x_position,
+            header.y_position,
+            header.width,
+            header.height,
+            ironvnc_graphics::Color::DARK,
+        );
+
+        self.decoder.decode(payload, &ctx.framebuffer, &mut rectangle)?;
+
+        // The MVS encoding may produce zero-sized rectangles, in which event
+        // only the internal state of the decoder is changed, and the framebuffer is left untouched.
+        // As far as we know, this is only for the first rectangle (i.e.: Quantization).
+        if header.width == 0 && header.height == 0 {
+            return Ok(());
+        }
+
+        ctx.framebuffer.apply(&rectangle)?;
+
+        ctx.event_queue.enqueue(SessionEvent::FramebufferUpdated {
+            top: header.y_position,
+            left: header.x_position,
+            width: header.width,
+            height: header.height,
+        });
+
+        Ok(())
+    }
 }
