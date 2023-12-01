@@ -213,6 +213,11 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
             Event::UserEvent(RemoteEvent::FramebufferUpdate(regions)) => {
                 let logical_size = get_window_logical_size(&window);
 
+                // we can have width and height equal 0 if window is minimized
+                if logical_size.width == 0 || logical_size.height == 0 {
+                    return;
+                }
+
                 surface
                     .resize(
                         NonZeroU32::new(logical_size.width).unwrap(),
