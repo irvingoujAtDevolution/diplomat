@@ -1372,6 +1372,7 @@ dependencies = [
  "ironvnc-connector",
  "ironvnc-graphics",
  "ironvnc-pdu",
+ "ironvnc-session",
  "proptest",
  "rand_core",
  "rstest",

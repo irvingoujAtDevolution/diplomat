@@ -21,17 +21,17 @@ impl Extension {
 
     #[inline]
     pub fn type_id(&self) -> TypeId {
-        self.inner.as_any().type_id()
+        self.inner.as_ref().as_any().type_id()
     }
 
     #[inline]
     pub fn downcast_ref<T: AsAny + Send + Sync + 'static>(&self) -> Option<&T> {
-        self.inner.as_any().downcast_ref()
+        self.inner.as_ref().as_any().downcast_ref()
     }
 
     #[inline]
     pub fn downcast_mut<T: AsAny + Send + Sync + 'static>(&mut self) -> Option<&mut T> {
-        self.inner.as_any_mut().downcast_mut()
+        self.inner.as_mut().as_any_mut().downcast_mut()
     }
 
     #[inline]
@@ -64,13 +64,17 @@ impl Extensions {
     /// Gets a reference to a type previously inserted.
     pub fn get<T: AsAny + Send + Sync + 'static>(&self) -> Option<&T> {
         let type_id = TypeId::of::<T>();
-        self.map.get(&type_id).and_then(|ext| ext.downcast_ref())
+        self.map
+            .get(&type_id)
+            .map(|ext| ext.downcast_ref().expect("a value of type T"))
     }
 
     /// Gets a mutable reference to type previously inserted.
     pub fn get_mut<T: AsAny + Send + Sync + 'static>(&mut self) -> Option<&mut T> {
         let type_id = TypeId::of::<T>();
-        self.map.get_mut(&type_id).and_then(|ext| ext.downcast_mut())
+        self.map
+            .get_mut(&type_id)
+            .map(|ext| ext.downcast_mut().expect("a value of type T"))
     }
 
     /// Removes a type from this [`Extensions`].
@@ -90,6 +94,8 @@ impl Default for Extensions {
 
 impl fmt::Debug for Extensions {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Extensions").finish_non_exhaustive()
+        f.debug_struct("Extensions")
+            .field("n_extensions", &self.map.len())
+            .finish_non_exhaustive()
     }
 }

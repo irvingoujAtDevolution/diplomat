@@ -198,8 +198,7 @@ pub fn on_set_desktop_size(
 ) -> SessionResult<()> {
     let SetDesktopSizeAction { width, height } = action;
 
-    // UI send spurious WindowResize events after `window.request_inner_size()`.
-    // We detect and ignore those by checking if at least one of width or height changed.
+    // Early exit if the requested size is already set.
     if ctx.framebuffer.width() == width && ctx.framebuffer.height() == height {
         return Ok(());
     }

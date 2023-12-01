@@ -69,6 +69,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
     let mut surface = softbuffer::Surface::new(&context, window.clone()).expect("surface");
 
     window.set_cursor_visible(cursor_visible);
+    window.set_resizable(false);
 
     let mut exit_result = Ok(());
     let exit_result_ref = &mut exit_result;
@@ -78,6 +79,8 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
         match event {
             Event::WindowEvent { window_id, event } if window_id == window.id() => match event {
                 WindowEvent::Resized(physical_size) => {
+                    // NOTE: UI may send spurious WindowResize events after `window.request_inner_size()`.
+
                     let logical_size = LogicalSize::<u32>::from_physical(physical_size, window.scale_factor());
                     debug!(?physical_size, ?logical_size, "Resized");
 

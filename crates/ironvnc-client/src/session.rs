@@ -126,8 +126,6 @@ impl VncSession {
             connection_result.server_init.framebuffer_height,
         );
 
-        frontend_handle.emit_window_resizable(false);
-
         info!("Start active session");
 
         let mut framed = Framed::new(transport);
