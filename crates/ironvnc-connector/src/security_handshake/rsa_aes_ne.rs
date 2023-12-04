@@ -84,28 +84,68 @@ impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
     }
 }
 
+// BigUint has some debug_asserts that their own implementation of Arbitrary will make fail.
+// This functions checks if data can trigger these asserts.
+#[cfg(feature = "arbitrary")]
+fn check_if_data_is_valid_for_big_uint(data: &[u32]) -> arbitrary::Result<()> {
+    if data.is_empty() || data.last() == Some(&0) {
+        Err(arbitrary::Error::IncorrectFormat)
+    } else {
+        Ok(())
+    }
+}
+
 #[cfg(feature = "arbitrary")]
 fn arbitrary_public_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPublicKey> {
-    use arbitrary::Arbitrary;
-    let n = BigUint::arbitrary(u)?;
+    // NOTE: There is BigUint::arbitrary behind `fuzz` feature, but an arbitrary
+    // BigUint can trigger debug_asserts in `num-bigint-dig`.
+    // So it easier to just generate Vec<u32> and filter out what is not acceptable.
+    let n: Vec<u32> = u.arbitrary::<Vec<u32>>()?;
+    check_if_data_is_valid_for_big_uint(&n)?;
 
-    let n_bytes = n.to_bytes_be();
-    if n_bytes.is_empty() || n_bytes.iter().all(|item| *item == 0) || n_bytes.last() == Some(&0) {
-        return Err(arbitrary::Error::IncorrectFormat);
-    }
+    let e = u.arbitrary::<Vec<u32>>()?;
+    check_if_data_is_valid_for_big_uint(&e)?;
 
-    let e = BigUint::arbitrary(u)?;
-    let e_bytes = e.to_bytes_be();
-    if e_bytes.is_empty() || e_bytes.iter().all(|item| *item == 0) || n_bytes.last() == Some(&0) {
-        return Err(arbitrary::Error::IncorrectFormat);
-    }
-
+    let n = BigUint::new(n);
+    let e = BigUint::new(e);
     RsaPublicKey::new(n, e).map_err(|_| arbitrary::Error::IncorrectFormat)
 }
 
 #[cfg(feature = "arbitrary")]
-fn arbitrary_private_key(_: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPrivateKey> {
-    Ok(RsaPrivateKey::new(&mut rand_core::OsRng, RsaPublicKey::MAX_SIZE).unwrap())
+fn arbitrary_private_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPrivateKey> {
+    let n: Vec<u32> = u.arbitrary::<Vec<u32>>()?;
+    check_if_data_is_valid_for_big_uint(&n)?;
+
+    let e: Vec<u32> = u.arbitrary::<Vec<u32>>()?;
+    check_if_data_is_valid_for_big_uint(&e)?;
+
+    let d: Vec<u32> = u.arbitrary::<Vec<u32>>()?;
+    check_if_data_is_valid_for_big_uint(&e)?;
+
+    let primes = u.arbitrary::<Vec<Vec<u32>>>()?;
+    for prime in primes.iter() {
+        check_if_data_is_valid_for_big_uint(prime)?;
+    }
+
+    let n = BigUint::new(n);
+    let e = BigUint::new(e);
+    let d = BigUint::new(d);
+    let primes = primes.into_iter().map(BigUint::new).collect();
+
+    RsaPrivateKey::from_components(n, e, d, primes).map_err(|_| arbitrary::Error::IncorrectFormat)
+}
+
+#[derive(Debug)]
+struct PublicKeyExchangeStateData {
+    client_key: RsaPrivateKey,
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for PublicKeyExchangeStateData {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let client_key = arbitrary_private_key(u)?;
+        Ok(Self { client_key })
+    }
 }
 
 #[derive(Debug)]
@@ -128,11 +168,10 @@ struct HashExchangeStateData {
     client_key: RsaPrivateKey,
 }
 
-#[derive(Default, Debug)]
+#[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 enum RsaAesNeAuthState {
-    #[default]
-    PublicKeyExchange,
+    PublicKeyExchange(Box<Option<PublicKeyExchangeStateData>>),
     ChallengeExchange(Box<Option<ChallengeExchangeStateData>>),
     HashExchange(Box<Option<HashExchangeStateData>>),
     CredentialsExchange,
@@ -142,7 +181,7 @@ enum RsaAesNeAuthState {
 impl State for RsaAesNeAuthState {
     fn name(&self) -> &'static str {
         match self {
-            RsaAesNeAuthState::PublicKeyExchange => "PublicKeyExchange",
+            RsaAesNeAuthState::PublicKeyExchange { .. } => "PublicKeyExchange",
             RsaAesNeAuthState::ChallengeExchange { .. } => "ChallengeExchange",
             RsaAesNeAuthState::HashExchange { .. } => "HashExchange",
             RsaAesNeAuthState::CredentialsExchange => "CredentialsExchange",
@@ -168,12 +207,16 @@ pub struct RsaAesNeSecurityHandshake {
 }
 
 impl RsaAesNeSecurityHandshake {
-    pub fn new(identity: RsaAesNeAuthIdentity) -> Self {
-        Self {
+    pub fn new(mut identity: RsaAesNeAuthIdentity) -> Result<Self, Error> {
+        let client_key = RsaPrivateKey::new(&mut identity.rand.as_mut(), RSA_KEY_SIZE).map_err(|err| {
+            Error::new("failed to generate client RSA private key").with_reason(err.to_string().into())
+        })?;
+
+        Ok(Self {
             identity,
             context: None,
-            state: Default::default(),
-        }
+            state: RsaAesNeAuthState::PublicKeyExchange(Box::new(Some(PublicKeyExchangeStateData { client_key }))),
+        })
     }
 
     pub fn take_ra2_context(&mut self) -> Option<Ra2Context> {
@@ -184,7 +227,11 @@ impl RsaAesNeSecurityHandshake {
 impl Sequence for RsaAesNeSecurityHandshake {
     fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
         match &mut self.state {
-            RsaAesNeAuthState::PublicKeyExchange => {
+            RsaAesNeAuthState::PublicKeyExchange(client_key) => {
+                let PublicKeyExchangeStateData { client_key } = client_key.take().ok_or(Error::new(
+                    "RSA-AES authentication failed: state is PublicKeyExchange, but state related data is missing",
+                ))?;
+
                 let PublicKeyExchange {
                     modulus,
                     public_exponent,
@@ -204,9 +251,6 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The client should verify the server's public key to ensure that it is trustworthy.
                 // Then the client also sends its public key.
-                let client_key = RsaPrivateKey::new(&mut self.identity.rand.as_mut(), RSA_KEY_SIZE).map_err(|err| {
-                    Error::new("failed to generate RSA private key").with_reason(err.to_string().into())
-                })?;
 
                 let written = PublicKeyExchange {
                     modulus: client_key.n().to_bytes_be().into(),
@@ -426,7 +470,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
 
     fn next_frame_info(&self) -> Option<NextFrameInfo> {
         match self.state {
-            RsaAesNeAuthState::PublicKeyExchange => Some(expect_next_frame!(PublicKeyExchange)),
+            RsaAesNeAuthState::PublicKeyExchange { .. } => Some(expect_next_frame!(PublicKeyExchange)),
             RsaAesNeAuthState::ChallengeExchange { .. } => Some(expect_next_frame!(ChallengeExchange)),
             RsaAesNeAuthState::HashExchange { .. } => Some(expect_next_frame!(RsaAesMessage)),
             RsaAesNeAuthState::CredentialsExchange { .. } => Some(expect_next_frame!(RsaAesMessage)),

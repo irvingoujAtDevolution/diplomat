@@ -13,10 +13,10 @@ pub struct RsaAesSecurityHandshake {
 }
 
 impl RsaAesSecurityHandshake {
-    pub fn new(auth: RsaAesNeAuthIdentity) -> Self {
-        Self {
-            handshake: RsaAesNeSecurityHandshake::new(auth),
-        }
+    pub fn new(auth: RsaAesNeAuthIdentity) -> Result<Self, Error> {
+        Ok(Self {
+            handshake: RsaAesNeSecurityHandshake::new(auth)?,
+        })
     }
 }
 

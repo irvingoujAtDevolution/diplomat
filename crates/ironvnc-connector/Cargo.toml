@@ -18,7 +18,7 @@ test = false
 [features]
 default = []
 std = ["ironvnc-pdu/std"]
-arbitrary = ["std", "dep:arbitrary", "ironvnc-pdu/arbitrary", "rand_core/getrandom", "num-bigint-dig/fuzz"]
+arbitrary = ["std", "dep:arbitrary", "ironvnc-pdu/arbitrary", "rand_core/getrandom"]
 
 [dependencies]
 ironvnc-pdu.workspace = true

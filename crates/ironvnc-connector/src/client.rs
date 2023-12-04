@@ -548,12 +548,17 @@ impl SecuritySelector for DefaultSecuritySelector {
         _: ProtocolVersion,
         auth_identity: &mut GenericAuthIdentity,
     ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
+        // QUESTION: Why shouldn't  we return an Result?
         if types.contains(&SecurityType::VENCRYPT) {
             Some(Box::new(VeNCryptSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::RSA_AES) {
-            Some(Box::new(RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?)))
+            Some(Box::new(
+                RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
+            ))
         } else if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
-            Some(Box::new(RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?)))
+            Some(Box::new(
+                RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
+            ))
         } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
             Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
