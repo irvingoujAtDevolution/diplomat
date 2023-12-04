@@ -55,7 +55,7 @@ impl Extensions {
 
     /// Inserts a type into this [`Extensions`].
     pub fn insert<T: AsAny + Send + Sync + 'static>(&mut self, val: T) -> Option<T> {
-        let type_id = TypeId::of::<T>();
+        let type_id = T::type_id();
         self.map
             .insert(type_id, Extension::new(val))
             .and_then(|ext| ext.downcast())
@@ -63,7 +63,7 @@ impl Extensions {
 
     /// Gets a reference to a type previously inserted.
     pub fn get<T: AsAny + Send + Sync + 'static>(&self) -> Option<&T> {
-        let type_id = TypeId::of::<T>();
+        let type_id = T::type_id();
         self.map
             .get(&type_id)
             .map(|ext| ext.downcast_ref().expect("a value of type T"))
@@ -71,7 +71,7 @@ impl Extensions {
 
     /// Gets a mutable reference to type previously inserted.
     pub fn get_mut<T: AsAny + Send + Sync + 'static>(&mut self) -> Option<&mut T> {
-        let type_id = TypeId::of::<T>();
+        let type_id = T::type_id();
         self.map
             .get_mut(&type_id)
             .map(|ext| ext.downcast_mut().expect("a value of type T"))
@@ -81,7 +81,7 @@ impl Extensions {
     ///
     /// If a value was inserted for this type, it will be returned.
     pub fn remove<T: AsAny + Send + Sync + 'static>(&mut self) -> Option<T> {
-        let type_id = TypeId::of::<T>();
+        let type_id = T::type_id();
         self.map.remove(&type_id).and_then(|ext| ext.downcast())
     }
 }

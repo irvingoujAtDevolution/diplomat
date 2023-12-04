@@ -20,6 +20,40 @@ use crate::{
     SessionEvent, SessionResult,
 };
 
+/// A generic, sans-IO framework for a VNC (or RFB) session
+///
+/// The RFB protocol being a truly "thin client" protocol, there is very few requirements
+/// for the client. [RFC 6143] is describing the smallest set of non-optional features, but
+/// everything else is basicaly an extension.
+///
+/// For this reason, our implementation is very modular.
+/// Instead of handling everything out of the box, the user is expected to register handlers for
+/// managing various features:
+///
+/// - [`MessageHandler`], for processing server messages.
+/// - [`RectangleHandler`], for processing framebuffer updates.
+/// - [`ActionHandler`], for processing client interactions, typically input from the end user
+///    (e.g.: keyboard input, etc).
+///
+/// All the handlers are stored in an erased way. This is good for compilation time and binary size,
+/// and crucially, allows extensions to be decoupled from each other.
+///
+/// API-wise, when registering a handler, if there is already another handler with the same interest, this other one is
+/// unregistered and returned. It’s also possible to manually unregister any handler for a specific interest, and
+/// to retrieve an erased version of it.
+/// This enables the following patterns:
+///
+/// - Temporarily override a handler with another by restoring the original later.
+/// - Decorate the original handler by wrapping it.
+///
+/// It is encouraged to provide one or multiple [`SessionPreset`](crate::SessionPreset)s in "impl" crates
+/// so that user code don’t have to specify all the details when initializing the session.
+///
+/// Because this is a sans-IO interface, it is highly reusable and code written against it will
+/// be too. This also [generally good for simplicity, testability and correctness](why-sans-io).
+///
+/// [RFC 6143]: https://datatracker.ietf.org/doc/html/rfc6143
+/// [why-sans-io]: https://sans-io.readthedocs.io/how-to-sans-io.html#why-write-i-o-free-protocol-implementations
 pub struct Session {
     pub ctx: SessionCtx,
     message_handlers: Map<u8, Box<dyn MessageHandler>>,
@@ -93,10 +127,6 @@ impl Session {
     /// Registers a new message handler
     ///
     /// If there is already another handler with the same interest, it is unregistered and returned.
-    ///
-    /// This enables the following patterns:
-    /// - Temporarily override a handler with another by restoring the original later.
-    /// - Decorate the original handler by wrapping it.
     pub fn register_message_handler<T>(&mut self, handler: T) -> Option<Box<dyn MessageHandler>>
     where
         T: IntoBox<dyn MessageHandler>,
@@ -106,13 +136,14 @@ impl Session {
         self.message_handlers.insert(message_type, handler)
     }
 
+    /// Unregisters any handler interested by a specific message type, returning it if any.
+    pub fn unregister_message_handler(&mut self, message_type: u8) -> Option<Box<dyn MessageHandler>> {
+        self.message_handlers.remove(&message_type)
+    }
+
     /// Registers a new rectangle handler
     ///
     /// If there is already another handler with the same interest, it is unregistered and returned.
-    ///
-    /// This enables the following patterns:
-    /// - Temporarily override a handler with another by restoring the original later.
-    /// - Decorate the original handler by wrapping it.
     pub fn register_rectangle_handler<T>(&mut self, handler: T) -> Option<Box<dyn RectangleHandler>>
     where
         T: IntoBox<dyn RectangleHandler>,
@@ -122,13 +153,14 @@ impl Session {
         self.rectangle_handlers.insert(encoding_id, handler)
     }
 
+    /// Unregisters any handler interested by a specific encoding, returning it if any.
+    pub fn unregister_rectangle_handler(&mut self, interest: EncodingId) -> Option<Box<dyn RectangleHandler>> {
+        self.rectangle_handlers.remove(&interest)
+    }
+
     /// Registers a new action handler
     ///
     /// If there is already another handler with the same interest, it is unregistered and returned.
-    ///
-    /// This enables the following patterns:
-    /// - Temporarily override a handler with another by restoring the original later.
-    /// - Decorate the original handler by wrapping it.
     pub fn register_action_handler<T>(&mut self, handler: T) -> Option<Box<dyn ActionHandler>>
     where
         T: IntoBox<dyn ActionHandler>,
@@ -136,6 +168,12 @@ impl Session {
         let handler = handler.into_box();
         let type_id = handler.interest();
         self.action_handlers.insert(type_id, handler)
+    }
+
+    /// Unregisters any handler interested by a specific action type, returning it if any.
+    pub fn unregister_action_handler<A: SessionAction>(&mut self) -> Option<Box<dyn ActionHandler>> {
+        let type_id = A::type_id();
+        self.action_handlers.remove(&type_id)
     }
 
     /// Finds and returns the frame length by peeking at the first few bytes
@@ -247,7 +285,7 @@ impl Session {
         } else if let Some(handler) = self.message_handlers.get_mut(&message_type) {
             handler.handle(&mut self.ctx, frame, out).context("message handler")?;
         } else {
-            // Typically unreachable because we generally don’t have access to frame that we don’t know the length of.
+            // Typically unreachable because we generally don’t have access to frames that we don’t know the length of.
             warn!(message_type, "Unhandled message (probably a bug)");
         }
 
@@ -263,7 +301,7 @@ impl Session {
     where
         A: SessionAction,
     {
-        let type_id = action.as_any().type_id();
+        let type_id = A::type_id();
 
         if let Some(handler) = self.action_handlers.get_mut(&type_id) {
             handler.handle(&mut self.ctx, &mut action, out)?;
