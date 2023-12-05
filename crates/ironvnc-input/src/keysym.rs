@@ -2881,7 +2881,7 @@ impl KeySym {
 
     /// switch to application, left
     pub const XF86XK_ApplicationLeft: KeySym = KeySym(0x1008FF50);
-    /// switch to application, righ
+    /// switch to application, right
     pub const XF86XK_ApplicationRight: KeySym = KeySym(0x1008FF51);
     /// Launch bookreader          
     pub const XF86XK_Book: KeySym = KeySym(0x1008FF52);
@@ -2955,9 +2955,9 @@ impl KeySym {
     pub const XF86XK_Save: KeySym = KeySym(0x1008FF77);
     /// Scroll window/contents up  
     pub const XF86XK_ScrollUp: KeySym = KeySym(0x1008FF78);
-    /// Scrool window/contentd down
+    /// Scroll window/contents down
     pub const XF86XK_ScrollDown: KeySym = KeySym(0x1008FF79);
-    /// Use XKB mousekeys instead  
+    /// Use XKB mouse keys instead  
     pub const XF86XK_ScrollClick: KeySym = KeySym(0x1008FF7A);
     /// Send mail, file, object    
     pub const XF86XK_Send: KeySym = KeySym(0x1008FF7B);

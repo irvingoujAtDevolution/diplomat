@@ -22,7 +22,7 @@ pub mod string;
 pub mod vec;
 pub mod write_buf;
 
-// TODO(@CBenoit): move fundational types and traits to ironvnc-core
+// TODO(@CBenoit): move foundational types and traits to ironvnc-core
 
 use alloc::vec::Vec;
 use core::any::Any;

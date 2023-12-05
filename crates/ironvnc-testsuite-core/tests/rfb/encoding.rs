@@ -17,7 +17,7 @@ fn check_well_behaved() {
         let encoding_data_with_leftover = [rectangle.encoding_data.as_bytes(), LEFTOVER].concat();
 
         let encoding_type = TestEncoding::from_encoding_id(rectangle.header.encoding_type).expect("known encoding type");
-        assert_eq!(encoding_type.encoding_id(), rectangle.header.encoding_type, "encoding ID roundtrip");
+        assert_eq!(encoding_type.encoding_id(), rectangle.header.encoding_type, "encoding ID round trip");
 
         let tag_length = encoding_type.tag_length();
 

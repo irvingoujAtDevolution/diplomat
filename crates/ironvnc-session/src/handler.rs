@@ -714,7 +714,7 @@ mod helpers {
 
     /// Constructs an [`ActionHandler`] from an [`FnMut`]
     ///
-    /// This helper is for conventiently building action handlers from functions taking a concrete action type.
+    /// This helper is for conveniently building action handlers from functions taking a concrete action type.
     /// However, this requires the action to be cloned, as such, it’s not recommended to use this helper for
     /// frequent actions which are expensive to clone.
     /// That being said, typical actions are small structs, and the compiler is able to optimize out the copy completely.

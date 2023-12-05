@@ -227,7 +227,7 @@ async fn ignite_session(
                 | EncodingId::ARD_CURSOR_IMAGE_ALPHA
                 | EncodingId::ARD_DISPLAY_INFO_2 => version == ProtocolVersion::V_ARD,
 
-                // Fallback by checking the set of explicitely enabled genuine encodings.
+                // Fallback by checking the set of explicitly enabled genuine encodings.
                 _ => enabled.contains(&id),
             }
         });
@@ -400,7 +400,7 @@ fn poll_session_events(
             } => {
                 use rgb::alt::ARGB8;
 
-                // Zero-width updates are explicitely ignored, because it implies a null stride
+                // Zero-width updates are explicitly ignored, because it implies a null stride
                 // which `imgref` will reject by panicking.
                 if width == 0 {
                     continue;

@@ -95,7 +95,7 @@ pub enum SessionEvent {
     ///
     /// This is typically used for extending the client outside of the RFB specification.
     /// It is recommended to match on the [`TypeId`] of the extension first, in order to
-    /// perform a non-linear lookup before attempting to downcast (in a then non faillible way).
+    /// perform a non-linear lookup before attempting to downcast (in a then non fallible way).
     Custom(Extension),
     /// The session is terminated
     Terminate,

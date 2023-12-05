@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 use core::any::{Any, TypeId};
 
-// `AsAny` is a pub-in-priv item purposefuly (the blanket implementation should be enough)
+// `AsAny` is a pub-in-priv item purposely (the blanket implementation should be enough)
 
 /// Type information ([`TypeId`]) may be retrieved at runtime for this type.
 pub trait AsAny {

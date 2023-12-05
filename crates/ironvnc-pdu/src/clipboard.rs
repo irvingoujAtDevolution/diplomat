@@ -254,7 +254,7 @@ impl<'a> ExtendedClipboard<'a> {
             ActionsFlags::CAPS => {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#7727extended-clipboard-pseudo-encoding
                 // If caps is set then the other bits indicate which formats and actions that the sender is willing to receive.
-                // Following flags is an array indicating the maximing unsolicited size for each format.
+                // Following flags is an array indicating the maximum unsolicited size for each format.
 
                 let formats_count = formats.iter().count();
                 ensure_size!(name: "max unsolicited size for each format", in: src, size: formats_count * Self::MAX_UNSOLICITED_SIZE_TAG_SIZE);

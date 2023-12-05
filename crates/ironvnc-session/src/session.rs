@@ -24,7 +24,7 @@ use crate::{
 ///
 /// The RFB protocol being a truly "thin client" protocol, there is very few requirements
 /// for the client. [RFC 6143] is describing the smallest set of non-optional features, but
-/// everything else is basicaly an extension.
+/// everything else is basically an extension.
 ///
 /// For this reason, our implementation is very modular.
 /// Instead of handling everything out of the box, the user is expected to register handlers for
@@ -233,7 +233,7 @@ impl Session {
         if message_type == FramebufferUpdate::MESSAGE_TYPE {
             // The framebuffer update handler is special because it’s a very hot message (frequent).
             // We save one pointer indirection and a map lookup by handling it this way.
-            // We explicitely do not allow overriding it, and instead rectangle handlers should be registered.
+            // We explicitly do not allow overriding it, and instead rectangle handlers should be registered.
 
             let message_ctx = MandatoryServerMessageContext {
                 pixel_format: self.ctx.display.pixel_format,
@@ -318,7 +318,7 @@ impl Session {
     /// Indeed, session events may provide [`Range`] values which must be used to slice the last
     /// processed frame.
     ///
-    /// It’s possible to curcumvent this by popping the session event, copying the range,
+    /// It’s possible to circumvent this by popping the session event, copying the range,
     /// invalidating the frame and then using the span on the now invalid frame, or even
     /// simply by indexing another unrelated array.
     /// However, this can arguably be regarded as looking for troubles beyond what is reasonable

@@ -40,7 +40,7 @@ impl SessionPreset for ArdPreset {
         session.register_rectangle_handler(make_rectangle_handler(on_display_info));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info_2));
 
-        // Initializing the MVS decoder is a faillible operation.
+        // Initializing the MVS decoder is a fallible operation.
         // Defer creation of the MVS decoder, and handle the failure as part of the session event handling.
         session
             .ctx

@@ -58,7 +58,7 @@ impl PduHint for ScreenHint {
 /// * 1 -    Resize is administratively prohibited
 /// * 2 -    Out of resources
 /// * 3 -    Invalid screen layout
-/// * 4 -    Request forwarded (might complete asyncronously)
+/// * 4 -    Request forwarded (might complete asynchronously)
 /// This field shall be set to zero by the server and ignored by clients when not defined.
 /// Other error codes may be added in the future and clients must treat them as an unknown failure
 ///
@@ -184,7 +184,7 @@ impl Display for ExtendedDesktopStatus {
             ExtendedDesktopStatus::ResizeProhibited => write!(f, "Resize is administratively prohibited"),
             ExtendedDesktopStatus::OutOfResources => write!(f, "Out of resources"),
             ExtendedDesktopStatus::InvalidScreenLayout => write!(f, "Invalid screen layout"),
-            ExtendedDesktopStatus::RequestForwarded => write!(f, "Request forwarded (might complete asyncronously)"),
+            ExtendedDesktopStatus::RequestForwarded => write!(f, "Request forwarded (might complete asynchronously)"),
         }
     }
 }
