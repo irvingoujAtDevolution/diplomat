@@ -15,10 +15,10 @@ test = false
 
 [dependencies]
 ironvnc-input.workspace = true
+ironvnc-graphics.workspace = true
 tracing.workspace = true
 softbuffer = "0.4"
 winit = { version = "0.29" }
 anyhow = "1"
 imgref = "1.10"
-rgb = { version = "0.8", features = ["argb"] }
 smallvec = "1.11"

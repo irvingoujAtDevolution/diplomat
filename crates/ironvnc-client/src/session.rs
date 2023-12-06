@@ -12,6 +12,7 @@ use ironvnc::pdu::write_buf::WriteBuf;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
+use ironvnc_graphics::RGB8;
 use ironvnc_session::{MustPoll, ReadyToProcess, Session, SessionEvent};
 use ironvnc_softbuffer::{FrontendHandle, ImageRegion, InputEvent, UiEvent};
 use smallvec::SmallVec;
@@ -398,8 +399,6 @@ fn poll_session_events(
                 width,
                 height,
             } => {
-                use rgb::alt::ARGB8;
-
                 // Zero-width updates are explicitly ignored, because it implies a null stride
                 // which `imgref` will reject by panicking.
                 if width == 0 {
@@ -407,24 +406,14 @@ fn poll_session_events(
                 }
 
                 // TODO(#107): use `imgref` and `rgb` crates in `ironvnc-graphics` directly
-                let img: Vec<ARGB8> = session
+                let img: Vec<RGB8> = session
                     .ctx
                     .framebuffer
                     .buffer()
                     .chunks_exact(usize::from(session.ctx.framebuffer.width()))
                     .skip(usize::from(top))
                     .take(usize::from(height))
-                    .flat_map(|row| {
-                        row.iter()
-                            .skip(usize::from(left))
-                            .take(usize::from(width))
-                            .map(|color| ARGB8 {
-                                a: 0,
-                                r: color.red.try_into().unwrap(),
-                                g: color.green.try_into().unwrap(),
-                                b: color.blue.try_into().unwrap(),
-                            })
-                    })
+                    .flat_map(|row| row.iter().skip(usize::from(left)).take(usize::from(width)).copied())
                     .collect();
 
                 let img = ImgVec::new(img, usize::from(width), usize::from(height));
@@ -473,19 +462,10 @@ fn poll_session_events(
 }
 
 fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &FrontendHandle) {
-    use rgb::alt::ARGB8;
-
-    let img: Vec<ARGB8> = framebuffer
+    let img: Vec<RGB8> = framebuffer
         .buffer()
         .chunks_exact(usize::from(framebuffer.width()))
-        .flat_map(|row| {
-            row.iter().map(|color| ARGB8 {
-                a: 0,
-                r: color.red.try_into().unwrap(),
-                g: color.green.try_into().unwrap(),
-                b: color.blue.try_into().unwrap(),
-            })
-        })
+        .flat_map(|row| row.iter().copied())
         .collect();
 
     let img = ImgVec::new(img, usize::from(framebuffer.width()), usize::from(framebuffer.height()));

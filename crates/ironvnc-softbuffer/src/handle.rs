@@ -1,7 +1,7 @@
 use core::sync::atomic::{AtomicBool, Ordering};
 
 use imgref::ImgVec;
-use rgb::alt::ARGB8;
+use ironvnc_graphics::RGB8;
 use smallvec::SmallVec;
 use winit::event_loop::EventLoopProxy;
 
@@ -39,7 +39,7 @@ impl<T> From<winit::event_loop::EventLoopClosed<T>> for FrontendStatus {
 // TODO(#107): move this to ironvnc-graphics?
 #[derive(Clone)]
 pub struct ImageRegion {
-    pub img: ImgVec<ARGB8>,
+    pub img: ImgVec<RGB8>,
     pub top: u16,
     pub left: u16,
 }

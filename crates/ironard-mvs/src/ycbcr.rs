@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use ironvnc_graphics::Color;
+use ironvnc_graphics::RGB8;
 use ironvnc_pdu::{cast_int, ensure_size, Error};
 
 use crate::constants::{MVS_CB_B_TAB, MVS_CB_G_TAB, MVS_CR_G_TAB, MVS_CR_R_TAB, MVS_Y_CB_CR_RANGE};
@@ -19,7 +19,7 @@ impl YCbCr {
         Self { y, cb, cr }
     }
 
-    pub fn into_rgb(self) -> Result<Vec<Color>, Error> {
+    pub fn into_rgb(self) -> Result<Vec<RGB8>, Error> {
         let mut pixels = Vec::with_capacity(self.y.len());
         let YCbCr { y, cb, cr } = self;
 
@@ -34,13 +34,13 @@ impl YCbCr {
             let r = (((cr * 26345) >> 16) + cr + yp + 32) >> 6;
             let g = (((cr * 18734) >> 16) - cr + ((cb * -22554) >> 16) + yp + 32) >> 6;
             let b = (((cb * -14942) >> 16) + 2 * cb + yp + 32) >> 6;
-            let color = Color {
-                red: cast_int!(r.clamp(0, 255), "YCC to RGB", "red calculation")?,
-                green: cast_int!(g.clamp(0, 255), "YCC to RGB", "green calculation")?,
-                blue: cast_int!(b.clamp(0, 255), "YCC to RGB", "blue calculation")?,
-            };
 
-            pixels.push(color);
+            let red = cast_int!(r.clamp(0, 255), "YCC to RGB", "red calculation")?;
+            let green = cast_int!(g.clamp(0, 255), "YCC to RGB", "green calculation")?;
+            let blue = cast_int!(b.clamp(0, 255), "YCC to RGB", "blue calculation")?;
+
+            let pixel = RGB8::new(red, green, blue);
+            pixels.push(pixel);
         }
 
         Ok(pixels)
@@ -228,20 +228,20 @@ fn inverse_dct(quant: &[u16], coeff: &[i16; 64]) -> Result<[i16; 64], Error> {
     Ok(output)
 }
 
-pub fn ycc2_67bit_to_rgb(y: usize, cb: usize, cr: usize) -> Result<Color, Error> {
+pub fn ycc2_67bit_to_rgb(y: usize, cb: usize, cr: usize) -> Result<RGB8, Error> {
     let y: i32 = cast_int!(y, "YCC2 67bit to RGB", "y")?;
     let red_offset: usize = cast_int!(y + MVS_CR_R_TAB[cr] + 256, "YCC2 67bit to RGB", "red offset")?;
-    let red = u16::from(MVS_Y_CB_CR_RANGE[red_offset]);
+    let red = MVS_Y_CB_CR_RANGE[red_offset];
 
     let green_offset: usize = cast_int!(
         y + ((MVS_CB_G_TAB[cb] + MVS_CR_G_TAB[cr]) >> 16) + 256,
         "YCC2 67bit to RGB",
         "green offset"
     )?;
-    let green = u16::from(MVS_Y_CB_CR_RANGE[green_offset]);
+    let green = MVS_Y_CB_CR_RANGE[green_offset];
 
     let blue_offset: usize = cast_int!(y + MVS_CB_B_TAB[cb] + 256, "YCC2 67bit to RGB", "blue offset")?;
-    let blue = u16::from(MVS_Y_CB_CR_RANGE[blue_offset]);
+    let blue = MVS_Y_CB_CR_RANGE[blue_offset];
 
-    Ok(Color { red, green, blue })
+    Ok(RGB8::new(red, green, blue))
 }

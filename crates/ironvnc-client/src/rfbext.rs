@@ -175,7 +175,7 @@ pub fn on_extended_desktop_size(
     // because server may reject SetDesktopSize message and fallback to the old width and high.
     if ctx.framebuffer.width() != header.width || ctx.framebuffer.height() != header.height {
         ctx.framebuffer
-            .reset_with_color(header.width, header.height, ironvnc_graphics::Color::DARK);
+            .reset_with_color(header.width, header.height, ironvnc_graphics::COLOR_DARK);
     }
 
     Ok(())

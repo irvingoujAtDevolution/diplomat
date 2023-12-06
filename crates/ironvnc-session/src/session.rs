@@ -6,7 +6,7 @@ use core::any::TypeId;
 use std::collections::HashMap as Map;
 
 use anyhow::Context as _;
-use ironvnc_graphics::{Color, Framebuffer};
+use ironvnc_graphics::{Framebuffer, COLOR_DARK};
 use ironvnc_pdu::client::{FramebufferUpdateRequest, MouseButtonMask};
 use ironvnc_pdu::encoding::{EncodingId, EncodingSet};
 use ironvnc_pdu::initialisation::ServerInit;
@@ -98,7 +98,7 @@ impl Session {
                 framebuffer: Framebuffer::init(
                     server_init.framebuffer_width,
                     server_init.framebuffer_height,
-                    Color::DARK,
+                    COLOR_DARK,
                 ),
                 encoding_set,
                 continuous_updates: false,

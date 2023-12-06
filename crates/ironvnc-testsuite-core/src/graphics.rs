@@ -1,4 +1,4 @@
-use ironvnc_graphics::{Color, Framebuffer, Rectangle};
+use ironvnc_graphics::{Framebuffer, Rectangle, RGB8};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
 use proptest::collection::vec;
 use proptest::prelude::prop;
@@ -21,13 +21,19 @@ pub const DEFAULT_PIXEL_FORMAT: PixelFormat = PixelFormat {
     blue_shift: 0,
 };
 
-pub fn color(pixel_format: &PixelFormat) -> impl Strategy<Value = Color> {
+pub fn color(pixel_format: &PixelFormat) -> impl Strategy<Value = RGB8> {
     (
-        (0..pixel_format.red_max),
-        (0..pixel_format.green_max),
-        (0..pixel_format.blue_max),
+        0..pixel_format.red_max,
+        0..pixel_format.green_max,
+        0..pixel_format.blue_max,
     )
-        .prop_map(|(red, green, blue)| Color { red, green, blue })
+        .prop_map(|(red, green, blue)| {
+            RGB8::new(
+                red.try_into().unwrap(),
+                green.try_into().unwrap(),
+                blue.try_into().unwrap(),
+            )
+        })
 }
 
 // generate valid PixelFormat for encoding/decoding pixels
@@ -36,8 +42,8 @@ pub fn valid_pixel_format() -> impl Strategy<Value = PixelFormat> {
         .prop_flat_map(|bits_per_pixel| (Just(bits_per_pixel), 6..bits_per_pixel.as_u8()))
         .prop_flat_map(|(bits_per_pixel, depth)| (Just(bits_per_pixel), Just(depth), 1..(depth - 2)))
         .prop_flat_map(|(bits_per_pixel, depth, red_bits)| {
-            // VNC protocol uses u16 for one color. So we can't have more than 16 bits for the red color.
-            let red_bits = red_bits.min(16);
+            // VNC protocol uses maximum 8 bits for one color. So we can't have more than 8 bits for the red color.
+            let red_bits = red_bits.min(8);
             (
                 Just(bits_per_pixel),
                 Just(depth),
@@ -46,8 +52,8 @@ pub fn valid_pixel_format() -> impl Strategy<Value = PixelFormat> {
             )
         })
         .prop_flat_map(|(bits_per_pixel, depth, red_bits, green_bits)| {
-            // VNC protocol uses u16 for one color. So we can't have more than 16 bits for the green color.
-            let green_bits = green_bits.min(16);
+            // VNC protocol uses maximum 8 bit for one color. So we can't have more than 8 bits for the green color.
+            let green_bits = green_bits.min(8);
             (
                 Just(bits_per_pixel),
                 Just(depth),
@@ -57,8 +63,8 @@ pub fn valid_pixel_format() -> impl Strategy<Value = PixelFormat> {
             )
         })
         .prop_map(|(bits_per_pixel, depth, red_bits, green_bits, big_endian)| {
-            // VNC protocol uses u16 for one color. So we can't have more than 16 bits for the blue color.
-            let blue_bits = 16.min(depth - red_bits - green_bits);
+            // VNC protocol uses maximum 8 bit for for one color. So we can't have more than 8 for the blue color.
+            let blue_bits = 8.min(depth - red_bits - green_bits);
             let depth = red_bits + green_bits + blue_bits;
 
             PixelFormat {
@@ -83,8 +89,8 @@ prop_compose! {
     pub fn rectangle(pixel_format: PixelFormat)
         (
             // bigger screen dimension will cause time-consuming test running
-            width in (1..32_u16),
-            height in (1..32_u16),
+            width in 1..32_u16,
+            height in 1..32_u16,
         )
         (
             x_position in prop::num::u16::ANY,
@@ -113,8 +119,8 @@ prop_compose! {
 prop_compose! {
     pub fn framebuffer()
         (
-            width in (4..32_u16),
-            height in (4..32_u16),
+            width in 4..32_u16,
+            height in 4..32_u16,
         )
         (
             width in Just(width),

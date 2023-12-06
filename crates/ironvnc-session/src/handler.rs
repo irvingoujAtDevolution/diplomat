@@ -300,7 +300,7 @@ mod helpers {
                 header.y_position,
                 header.width,
                 header.height,
-                ironvnc_graphics::Color::DARK,
+                ironvnc_graphics::COLOR_DARK,
             );
 
             self.1.decode(payload, &ctx.framebuffer, &mut rectangle)?;
@@ -655,7 +655,7 @@ mod helpers {
     {
         #[inline]
         fn interest(&self) -> TypeId {
-            core::any::TypeId::of::<T>()
+            TypeId::of::<T>()
         }
 
         #[inline]
@@ -671,7 +671,7 @@ mod helpers {
     {
         #[inline]
         fn interest(&self) -> TypeId {
-            core::any::TypeId::of::<T>()
+            TypeId::of::<T>()
         }
 
         #[inline]
@@ -687,7 +687,7 @@ mod helpers {
     {
         #[inline]
         fn interest(&self) -> TypeId {
-            core::any::TypeId::of::<T>()
+            TypeId::of::<T>()
         }
 
         #[inline]
@@ -703,7 +703,7 @@ mod helpers {
     {
         #[inline]
         fn interest(&self) -> TypeId {
-            core::any::TypeId::of::<T>()
+            TypeId::of::<T>()
         }
 
         #[inline]

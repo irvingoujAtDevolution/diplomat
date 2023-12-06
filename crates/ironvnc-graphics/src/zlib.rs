@@ -4,9 +4,10 @@ use alloc::vec::Vec;
 
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 use ironvnc_pdu::{cast_length, Error, ErrorContext};
+use rgb::RGB8;
 
 use crate::raw::{RawDecoder, RawEncoder};
-use crate::{Color, Framebuffer, PixelsDecoder, PixelsEncoder, Rectangle};
+use crate::{Framebuffer, PixelsDecoder, PixelsEncoder, Rectangle};
 
 /// Zlib encoding decoder
 ///
@@ -101,7 +102,7 @@ impl ZlibEncoder {
 }
 
 impl PixelsEncoder for ZlibEncoder {
-    type Data<'d> = &'d [Color];
+    type Data<'d> = &'d [RGB8];
 
     fn encode(&mut self, data: Self::Data<'_>) -> Result<Vec<u8>, Error> {
         if data.is_empty() {

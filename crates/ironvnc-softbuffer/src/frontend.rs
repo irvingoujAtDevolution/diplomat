@@ -247,7 +247,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                             .skip(usize::from(region.left))
                             .zip(src_row)
                             .for_each(|(dst, src)| {
-                                *dst = u32::from_be_bytes([src.a, src.r, src.g, src.b]);
+                                *dst = u32::from_be_bytes([0, src.r, src.g, src.b]);
                             });
                     }
                 }

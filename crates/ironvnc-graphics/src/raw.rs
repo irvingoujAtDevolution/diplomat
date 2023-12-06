@@ -3,9 +3,10 @@ use alloc::{format, vec};
 
 use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
 use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
-use ironvnc_pdu::{cast_length, ensure_size, Error, ErrorContext};
+use ironvnc_pdu::{cast_int, ensure_size, Error, ErrorContext};
+use rgb::RGB8;
 
-use crate::{Color, Framebuffer, PixelsDecoder, PixelsEncoder, Rectangle};
+use crate::{Framebuffer, PixelsDecoder, PixelsEncoder, Rectangle};
 
 /// Raw encoding decoder
 ///
@@ -25,7 +26,7 @@ impl RawDecoder {
 }
 
 impl RawDecoder {
-    fn read_color(&self, pixel_data: &[u8], color: &mut Color) -> Result<(), Error> {
+    fn read_color(&self, pixel_data: &[u8], color: &mut RGB8) -> Result<(), Error> {
         match self.pixel_format.bits_per_pixel {
             BitsPerPixel::Bpp8 => {
                 ensure_size!(name: "pixel-data", in: pixel_data, size: 1);
@@ -38,8 +39,11 @@ impl RawDecoder {
                         context: ErrorContext::new("Raw decoder Bpp8 right shift for red failed")
                             .with_reason(format!("pixel: {pixel}, shift by {}", self.pixel_format.red_shift)),
                     })?;
-
-                color.red = u16::from(red_shifted) & self.pixel_format.red_max;
+                color.r = cast_int!(
+                    u16::from(red_shifted) & self.pixel_format.red_max,
+                    "RawDecoder Bpp8",
+                    "red"
+                )?;
 
                 let green_shifted = pixel
                     .checked_shr(u32::from(self.pixel_format.green_shift))
@@ -47,8 +51,11 @@ impl RawDecoder {
                         context: ErrorContext::new("Raw decoder Bpp8 right shift for green failed")
                             .with_reason(format!("pixel: {pixel}, shift by {}", self.pixel_format.green_shift)),
                     })?;
-
-                color.green = u16::from(green_shifted) & self.pixel_format.green_max;
+                color.g = cast_int!(
+                    u16::from(green_shifted) & self.pixel_format.green_max,
+                    "RawDecoder Bbp8",
+                    "green"
+                )?;
 
                 let blue_shifted = pixel
                     .checked_shr(u32::from(self.pixel_format.blue_shift))
@@ -56,7 +63,11 @@ impl RawDecoder {
                         context: ErrorContext::new("Raw decoder Bpp8 right shift for blue failed")
                             .with_reason(format!("pixel: {pixel}, shift by {}", self.pixel_format.blue_shift)),
                     })?;
-                color.blue = u16::from(blue_shifted) & self.pixel_format.blue_max;
+                color.b = cast_int!(
+                    u16::from(blue_shifted) & self.pixel_format.blue_max,
+                    "RawDecoder Bpp8",
+                    "blue"
+                )?;
             }
             BitsPerPixel::Bpp16 => {
                 ensure_size!(name: "pixel-data", in: pixel_data, size: 2);
@@ -73,8 +84,7 @@ impl RawDecoder {
                         context: ErrorContext::new("Raw decoder Bpp16 right shift for red failed")
                             .with_reason(format!("pixel: {pixel}, shift by {}", self.pixel_format.red_shift)),
                     })?;
-
-                color.red = red_shifted & self.pixel_format.red_max;
+                color.r = cast_int!(red_shifted & self.pixel_format.red_max, "RawDecoder Bpp16", "red")?;
 
                 let green_shifted = pixel
                     .checked_shr(u32::from(self.pixel_format.green_shift))
@@ -82,8 +92,7 @@ impl RawDecoder {
                         context: ErrorContext::new("Raw decoder Bpp16 right shift for green failed")
                             .with_reason(format!("pixel: {pixel}, shift by {}", self.pixel_format.green_shift)),
                     })?;
-
-                color.green = green_shifted & self.pixel_format.green_max;
+                color.g = cast_int!(green_shifted & self.pixel_format.green_max, "RawDecoder Bpp16", "green")?;
 
                 let blue_shifted = pixel
                     .checked_shr(u32::from(self.pixel_format.blue_shift))
@@ -91,8 +100,7 @@ impl RawDecoder {
                         context: ErrorContext::new("Raw decoder Bpp16 right shift for blue failed")
                             .with_reason(format!("pixel: {pixel}, shift by {}", self.pixel_format.blue_shift)),
                     })?;
-
-                color.blue = blue_shifted & self.pixel_format.blue_max;
+                color.b = cast_int!(blue_shifted & self.pixel_format.blue_max, "RawDecoder Bpp16", "blue")?;
             }
             BitsPerPixel::Bpp32 => {
                 ensure_size!(name: "pixel-data", in: pixel_data, size: 4);
@@ -110,7 +118,11 @@ impl RawDecoder {
                             .with_reason(format!("pixel: {pixel}, shift by {}", self.pixel_format.red_shift)),
                     })?;
 
-                let red = red_shifted & u32::from(self.pixel_format.red_max);
+                color.r = cast_int!(
+                    red_shifted & u32::from(self.pixel_format.red_max),
+                    "RawDecoder Bpp32",
+                    "red"
+                )?;
 
                 let green_shifted = pixel
                     .checked_shr(u32::from(self.pixel_format.green_shift))
@@ -118,7 +130,11 @@ impl RawDecoder {
                         context: ErrorContext::new("Raw decoder Bpp32 right shift for green failed")
                             .with_reason(format!("pixel: {pixel}, shift by {}", self.pixel_format.green_shift)),
                     })?;
-                let green = green_shifted & u32::from(self.pixel_format.green_max);
+                color.g = cast_int!(
+                    green_shifted & u32::from(self.pixel_format.green_max),
+                    "RawDecoder Bpp32",
+                    "green"
+                )?;
 
                 let blue_shifted = pixel
                     .checked_shr(u32::from(self.pixel_format.blue_shift))
@@ -126,11 +142,11 @@ impl RawDecoder {
                         context: ErrorContext::new("Raw decoder Bpp32 right shift for blue failed")
                             .with_reason(format!("pixel: {pixel}, shift by {}", self.pixel_format.blue_shift)),
                     })?;
-                let blue = blue_shifted & u32::from(self.pixel_format.blue_max);
-
-                color.red = red.try_into().unwrap();
-                color.green = green.try_into().unwrap();
-                color.blue = blue.try_into().unwrap();
+                color.b = cast_int!(
+                    blue_shifted & u32::from(self.pixel_format.blue_max),
+                    "RawDecoder Bpp32",
+                    "blue"
+                )?;
             }
         };
 
@@ -182,29 +198,26 @@ impl RawEncoder {
 }
 
 impl RawEncoder {
-    fn write_color(&self, color: &Color) -> Result<Vec<u8>, Error> {
+    fn write_color(&self, color: &RGB8) -> Result<Vec<u8>, Error> {
         match self.pixel_format.bits_per_pixel {
             BitsPerPixel::Bpp8 => {
-                let red: u8 = cast_length!(color.red, "Color", "red")?;
-                let mut pixel = red << usize::from(self.pixel_format.red_shift);
+                let mut pixel = color.r << usize::from(self.pixel_format.red_shift);
 
-                let green: u8 = cast_length!(color.green, "Color", "green")?;
-                let green: u8 = green << usize::from(self.pixel_format.green_shift);
+                let green: u8 = color.g << usize::from(self.pixel_format.green_shift);
                 pixel |= green;
 
-                let blue: u8 = cast_length!(color.blue, "Color", "blue")?;
-                let blue = blue << usize::from(self.pixel_format.blue_shift);
+                let blue = color.b << usize::from(self.pixel_format.blue_shift);
                 pixel |= blue;
 
                 Ok(pixel.to_be_bytes().to_vec())
             }
             BitsPerPixel::Bpp16 => {
-                let mut pixel = color.red << usize::from(self.pixel_format.red_shift);
+                let mut pixel = u16::from(color.r) << usize::from(self.pixel_format.red_shift);
 
-                let green = color.green << usize::from(self.pixel_format.green_shift);
+                let green = u16::from(color.g) << usize::from(self.pixel_format.green_shift);
                 pixel |= green;
 
-                let blue = color.blue << usize::from(self.pixel_format.blue_shift);
+                let blue = u16::from(color.b) << usize::from(self.pixel_format.blue_shift);
                 pixel |= blue;
 
                 let encoded = if self.pixel_format.big_endian {
@@ -216,12 +229,12 @@ impl RawEncoder {
                 Ok(encoded)
             }
             BitsPerPixel::Bpp32 => {
-                let mut pixel = u32::from(color.red) << usize::from(self.pixel_format.red_shift);
+                let mut pixel = u32::from(color.r) << usize::from(self.pixel_format.red_shift);
 
-                let green = u32::from(color.green) << usize::from(self.pixel_format.green_shift);
+                let green = u32::from(color.g) << usize::from(self.pixel_format.green_shift);
                 pixel |= green;
 
-                let blue = u32::from(color.blue) << usize::from(self.pixel_format.blue_shift);
+                let blue = u32::from(color.b) << usize::from(self.pixel_format.blue_shift);
                 pixel |= blue;
 
                 let encoded = if self.pixel_format.big_endian {
@@ -237,7 +250,7 @@ impl RawEncoder {
 }
 
 impl PixelsEncoder for RawEncoder {
-    type Data<'d> = &'d [Color];
+    type Data<'d> = &'d [RGB8];
 
     fn encode(&mut self, data: Self::Data<'_>) -> Result<Vec<u8>, Error> {
         let mut buf = vec![0; usize::from(self.pixel_format.bits_per_pixel.bytes_per_pixel()) * data.len()];

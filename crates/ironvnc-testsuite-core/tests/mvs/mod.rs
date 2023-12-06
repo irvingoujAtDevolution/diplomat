@@ -10,22 +10,22 @@ use ironard_mvs::constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZ
 use ironard_mvs::misc::normalize_tile_position;
 use ironard_mvs::update_type::{MvsPrimaryHeader, PrimaryTileType};
 use ironard_mvs::MvsDecoder;
-use ironvnc_graphics::{Color, Framebuffer, PixelsDecoder, Rectangle};
+use ironvnc_graphics::{Framebuffer, PixelsDecoder, Rectangle, COLOR_DARK, COLOR_WHITE, RGB8};
 use rstest::rstest;
 
 #[test]
 fn mvs_primary_white_decode() {
     let mvs_message_white = [0x00, 0x0F, 0x19, 0x00, 0x00, 0x0B, 0x0F, 0xDD, 0x9D, 0x36, 0x80, 0x6D];
 
-    let framebuffer = Framebuffer::init(800, 600, Color::DARK);
-    let mut rectangle = Rectangle::init(0, 0, 800, 600, Color::DARK);
+    let framebuffer = Framebuffer::init(800, 600, COLOR_DARK);
+    let mut rectangle = Rectangle::init(0, 0, 800, 600, COLOR_DARK);
 
     let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
     decoder
         .decode(&mvs_message_white, &framebuffer, &mut rectangle)
         .unwrap();
 
-    assert!(rectangle.pixels().iter().all(|pixel| pixel == &Color::WHITE));
+    assert!(rectangle.pixels().iter().all(|pixel| pixel == &COLOR_WHITE));
 }
 
 #[test]
@@ -36,8 +36,8 @@ fn mvs_primary_black_white_decode() {
         0x0F, 0x0F, 0x6D,
     ];
 
-    let framebuffer = Framebuffer::init(800, 600, Color::DARK);
-    let mut rectangle = Rectangle::init(0, 0, 800, 600, Color::DARK);
+    let framebuffer = Framebuffer::init(800, 600, COLOR_DARK);
+    let mut rectangle = Rectangle::init(0, 0, 800, 600, COLOR_DARK);
 
     let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
     decoder
@@ -47,9 +47,9 @@ fn mvs_primary_black_white_decode() {
     let line_size = 400;
     for (i, pair) in rectangle.pixels().chunks(8).enumerate() {
         let (first, second) = if (i / line_size) % 2 == 0 {
-            (Color::WHITE, Color::DARK)
+            (COLOR_WHITE, COLOR_DARK)
         } else {
-            (Color::DARK, Color::WHITE)
+            (COLOR_DARK, COLOR_WHITE)
         };
 
         assert!(pair[0..4].iter().all(|color| color == &first) && pair[4..].iter().all(|color| color == &second))
@@ -62,18 +62,14 @@ fn mvs_primary_aqua_blue_decode() {
         0x00, 0x0F, 0x19, 0x00, 0x00, 0x0B, 0x41, 0xFD, 0xD1, 0xD3, 0x68, 0x1C, 0xAB, 0x61, 0xB4,
     ];
 
-    let framebuffer = Framebuffer::init(800, 600, Color::DARK);
-    let mut rectangle = Rectangle::init(0, 0, 800, 600, Color::DARK);
+    let framebuffer = Framebuffer::init(800, 600, COLOR_DARK);
+    let mut rectangle = Rectangle::init(0, 0, 800, 600, COLOR_DARK);
 
     let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
     decoder
         .decode(&mvs_message_aqua_blue, &framebuffer, &mut rectangle)
         .unwrap();
-    let expected = Color {
-        red: 0x45,
-        green: 0x7A,
-        blue: 0xC0,
-    };
+    let expected = RGB8::new(0x45, 0x7A, 0xC0);
 
     assert!(rectangle.pixels().iter().all(|color| color == &expected));
 }
@@ -84,19 +80,15 @@ fn mvs_two_color_black_decode() {
         0x00, 0x0F, 0x19, 0x00, 0x00, 0x0B, 0x41, 0xFD, 0xD1, 0xD3, 0x68, 0x00, 0x60, 0x81, 0xB4,
     ];
 
-    let framebuffer = Framebuffer::init(800, 600, Color::DARK);
-    let mut rectangle = Rectangle::init(0, 0, 800, 600, Color::DARK);
+    let framebuffer = Framebuffer::init(800, 600, COLOR_DARK);
+    let mut rectangle = Rectangle::init(0, 0, 800, 600, COLOR_DARK);
 
     let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
     decoder
         .decode(&mvs_message_black, &framebuffer, &mut rectangle)
         .unwrap();
 
-    let expected = Color {
-        red: 0x01,
-        green: 0x01,
-        blue: 0x01,
-    };
+    let expected = RGB8::new(0x01, 0x01, 0x01);
 
     assert!(rectangle.pixels().iter().all(|color| color == &expected));
 }
@@ -108,8 +100,8 @@ fn mvs_primary_dct_decode() {
         0xE8, 0xAC, 0xB0, 0xC0, 0x0D, 0x49, 0xB4,
     ];
 
-    let framebuffer = Framebuffer::init(800, 600, Color::DARK);
-    let mut rectangle = Rectangle::init(0, 0, 800, 600, Color::DARK);
+    let framebuffer = Framebuffer::init(800, 600, COLOR_DARK);
+    let mut rectangle = Rectangle::init(0, 0, 800, 600, COLOR_DARK);
 
     let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
 
@@ -134,12 +126,11 @@ fn mvs_primary_dct_decode() {
 
     let expected = expected_mvs_yellow_blue_decoded
         .chunks(4)
-        .take(8)
-        .map(|bytes| Color::from_xrgb(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])))
-        .collect::<Vec<Color>>();
+        .map(|bytes| RGB8::new(bytes[2], bytes[1], bytes[0]))
+        .collect::<Vec<RGB8>>();
 
-    let actual = rectangle.pixels().iter().take(8).cloned().collect::<Vec<Color>>();
-    assert_eq!(&expected, &actual)
+    let actual = rectangle.pixels();
+    assert_eq!(&expected, actual)
 }
 
 #[test]
@@ -148,8 +139,8 @@ fn mvs_quantization_decode() {
     quantization_message.extend_from_slice(&MVS_LUMINANCE_QUANTIZATION);
     quantization_message.extend_from_slice(&MVS_CHROMINANCE_QUANTIZATION);
 
-    let framebuffer = Framebuffer::init(800, 600, Color::DARK);
-    let mut rectangle = Rectangle::init(0, 0, 800, 600, Color::DARK);
+    let framebuffer = Framebuffer::init(800, 600, COLOR_DARK);
+    let mut rectangle = Rectangle::init(0, 0, 800, 600, COLOR_DARK);
 
     let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
 
@@ -753,7 +744,7 @@ fn mvs_test_desktop() {
 
     let width = 800;
     let height = 600;
-    let mut framebuffer = Framebuffer::init(width, height, Color::DARK);
+    let mut framebuffer = Framebuffer::init(width, height, COLOR_DARK);
     let mut decoder = MvsDecoder::new(usize::from(width), usize::from(height)).expect("MvsDecoder::new shouldn't fail");
 
     let desktops = vec![
@@ -761,7 +752,7 @@ fn mvs_test_desktop() {
         desktop_10, desktop_11, desktop_12,
     ];
     for desktop in desktops {
-        let mut rectangle = Rectangle::init(desktop.x, desktop.y, desktop.width, desktop.height, Color::DARK);
+        let mut rectangle = Rectangle::init(desktop.x, desktop.y, desktop.width, desktop.height, COLOR_DARK);
         decoder.decode(&desktop.data, &framebuffer, &mut rectangle).unwrap();
         framebuffer.apply(&rectangle).unwrap();
     }
@@ -770,11 +761,11 @@ fn mvs_test_desktop() {
 
     let expected = expected_desktop_decoded
         .chunks(4)
-        .map(|bytes| Color::from_xrgb(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])))
-        .collect::<Vec<Color>>();
+        .map(|bytes| RGB8::new(bytes[2], bytes[1], bytes[0]))
+        .collect::<Vec<RGB8>>();
 
-    let actual = framebuffer.buffer().to_vec();
-    assert_eq!(&expected, &actual)
+    let actual = framebuffer.buffer();
+    assert_eq!(&expected, actual)
 }
 
 #[rstest]

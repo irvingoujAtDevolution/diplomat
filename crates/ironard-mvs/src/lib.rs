@@ -33,7 +33,7 @@ use core::fmt::Debug;
 use bitreader::BitReader;
 use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
-use ironvnc_graphics::{Color, Framebuffer, PixelsDecoder, Rectangle};
+use ironvnc_graphics::{Framebuffer, PixelsDecoder, Rectangle, COLOR_DARK, COLOR_WHITE, RGB8};
 use ironvnc_pdu::cursor::ReadCursor;
 use ironvnc_pdu::string::VncString;
 use ironvnc_pdu::{cast_int, ensure_size, Error, ErrorContext, PduDecode};
@@ -133,13 +133,9 @@ impl MvsDecoder {
         let mut last_coeffs = YCbCr::default();
         let mut fidelity_size = 0;
 
-        let mut color0 = Color::DARK;
-        let mut color1 = Color::WHITE;
-        let mut color2 = Color {
-            red: 0xB5,
-            green: 0xD5,
-            blue: 0xFE,
-        };
+        let mut color0 = COLOR_DARK;
+        let mut color1 = COLOR_WHITE;
+        let mut color2 = RGB8::new(0xB5, 0xD5, 0xFE);
 
         while x_tile < x_start + usize::from(rectangle.width()) && y_tile < y_start + usize::from(rectangle.height()) {
             let (tp, mut count) = header.read_primary_tile_type()?;
@@ -159,7 +155,7 @@ impl MvsDecoder {
                 }
                 match tp {
                     PrimaryTileType::White => {
-                        let whites = [Color::WHITE; MVS_TILE_SIZE * MVS_TILE_SIZE];
+                        let whites = [COLOR_WHITE; MVS_TILE_SIZE * MVS_TILE_SIZE];
                         self.draw_tile(tile_id, &whites, rectangle, framebuffer)?;
                     }
                     PrimaryTileType::LastMatch => {
@@ -197,8 +193,8 @@ impl MvsDecoder {
                     PrimaryTileType::BlackWhite => {
                         self.insert_two_color(
                             &mut body_reader,
-                            Color::WHITE,
-                            Color::DARK,
+                            COLOR_WHITE,
+                            COLOR_DARK,
                             tile_id,
                             rectangle,
                             framebuffer,
@@ -223,7 +219,7 @@ impl MvsDecoder {
                             }
                             self.draw_tile(
                                 tile_id,
-                                &vec![color0; MVS_TILE_SIZE * MVS_TILE_SIZE],
+                                &[color0; MVS_TILE_SIZE * MVS_TILE_SIZE],
                                 rectangle,
                                 framebuffer,
                             )?;
@@ -323,8 +319,8 @@ impl MvsDecoder {
     fn insert_two_color(
         &mut self,
         reader: &mut BitReader,
-        first: Color,
-        second: Color,
+        first: RGB8,
+        second: RGB8,
         tile_id: usize,
         rectangle: &mut Rectangle,
         framebuffer: &Framebuffer,
@@ -395,7 +391,7 @@ impl MvsDecoder {
         };
 
         let mut copy_pixels = Vec::with_capacity(row_max * col_max);
-
+        // TODO: Rewrite this logic into more functional way
         for row in 0..row_max {
             let y_offset = ((src_y_tile + row).saturating_sub(usize::from(rectangle.y_position())))
                 * usize::from(rectangle.width());
@@ -438,7 +434,7 @@ impl MvsDecoder {
     pub fn draw_tile(
         &self,
         tile_id: usize,
-        pixels: &[Color],
+        pixels: &[RGB8],
         rectangle: &mut Rectangle,
         framebuffer: &Framebuffer,
     ) -> Result<(), Error> {
@@ -448,6 +444,7 @@ impl MvsDecoder {
         let row_max = normalize_tile_height(y_tile, rectangle);
         let col_max = normalize_tile_width(x_tile, rectangle);
 
+        // TODO: Rewrite this logic into more functional way
         let mut pixels = pixels.iter();
         for row in 0..row_max {
             let y_offset =
@@ -606,7 +603,7 @@ impl MvsDecoder {
                                     "MVS Primary decode",
                                     "Rectangle height"
                                 )?,
-                                Color::DARK,
+                                COLOR_DARK,
                             );
                             framebuffer.copy_region_into(&mut match_tile).unwrap();
 

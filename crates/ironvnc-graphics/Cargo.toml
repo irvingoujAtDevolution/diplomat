@@ -24,3 +24,4 @@ arbitrary = ["std", "dep:arbitrary"]
 ironvnc-pdu.workspace = true # for Error only
 arbitrary = { version = "1", features = ["derive"], optional = true }
 flate2 = { version = "1.0", features = ["zlib"] }
+rgb = { version = "0.8", default-features = false }

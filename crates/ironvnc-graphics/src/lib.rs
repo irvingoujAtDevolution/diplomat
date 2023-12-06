@@ -7,11 +7,16 @@ pub mod raw; // TODO(@CBenoit): move to ironvnc-rfc6143-impl
 pub mod zlib; // TODO(@CBenoit): move to ironvnc-rfbext-impl
 
 #[rustfmt::skip]
-pub use crate::framebuffer::{Color, Framebuffer, Rectangle};
+pub use crate::framebuffer::{Framebuffer, Rectangle};
 
 use alloc::vec::Vec;
 
 use ironvnc_pdu::Error;
+use rgb::RGB;
+pub use rgb::RGB8;
+
+pub const COLOR_DARK: RGB8 = RGB::new(0, 0, 0);
+pub const COLOR_WHITE: RGB8 = RGB::new(0xFF, 0xFF, 0xFF);
 
 /// Encoding decoder trait
 pub trait PixelsDecoder: Send + Sync {

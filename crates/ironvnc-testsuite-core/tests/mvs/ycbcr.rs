@@ -1,6 +1,6 @@
 use ironard_mvs::misc::create_multiplier_table;
 use ironard_mvs::ycbcr::{ycc2_67bit_to_rgb, YCbCr};
-use ironvnc_graphics::Color;
+use ironvnc_graphics::RGB8;
 
 #[test]
 fn ycc2_67bit_to_rgb_convert() {
@@ -9,11 +9,7 @@ fn ycc2_67bit_to_rgb_convert() {
     let cb = usize::try_from((ycbcr >> 8) & 0xFF).unwrap();
     let cr = usize::try_from(ycbcr & 0xFF).unwrap();
 
-    let expected_color = Color {
-        red: 0x48,
-        green: 0x66,
-        blue: 0xAC,
-    };
+    let expected_color = RGB8::new(0x48, 0x66, 0xAC);
 
     assert_eq!(ycc2_67bit_to_rgb(y, cb, cr).unwrap(), expected_color);
 }
@@ -53,8 +49,11 @@ fn ycc_to_rgb_convert() {
         0xFFE1F68C,
     ]
     .into_iter()
-    .map(Color::from_xrgb)
-    .collect::<Vec<Color>>();
+    .map(|value: u32| {
+        let bytes = value.to_be_bytes();
+        RGB8::new(bytes[1], bytes[2], bytes[3])
+    })
+    .collect::<Vec<RGB8>>();
 
     let actual = ycbcr.into_rgb().unwrap();
     assert_eq!(expected, actual);

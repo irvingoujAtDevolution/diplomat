@@ -6,7 +6,7 @@ use ironard_pdu::{
 use ironvnc::pdu::encoding::{EncodingId, RectangleHeader};
 use ironvnc::pdu::write_buf::WriteBuf;
 use ironvnc::pdu::{PduDecode as _, PduEncode};
-use ironvnc_graphics::Color;
+use ironvnc_graphics::COLOR_DARK;
 use ironvnc_session::{
     make_action_handler, make_rectangle_handler, RectangleHandler, Session, SessionCtx, SessionEvent, SessionPreset,
     SessionResult,
@@ -116,7 +116,7 @@ pub fn on_display_info_2(
     ctx.event_queue
         .enqueue(SessionEvent::FramebufferResized { width, height });
 
-    ctx.framebuffer.reset_with_color(width, height, Color::DARK);
+    ctx.framebuffer.reset_with_color(width, height, COLOR_DARK);
 
     ctx.display.scale_factor = 1.0 / scale_factor;
 
@@ -223,7 +223,7 @@ impl RectangleHandler for MvsRectangleHandler {
             header.y_position,
             header.width,
             header.height,
-            ironvnc_graphics::Color::DARK,
+            COLOR_DARK,
         );
 
         self.decoder.decode(payload, &ctx.framebuffer, &mut rectangle)?;

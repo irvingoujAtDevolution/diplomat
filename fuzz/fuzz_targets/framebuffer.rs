@@ -1,6 +1,6 @@
 #![no_main]
 
-use ironvnc_graphics::{Color, Framebuffer, Rectangle};
+use ironvnc_graphics::{Framebuffer, Rectangle, COLOR_DARK};
 use libfuzzer_sys::fuzz_target;
 
 #[derive(Debug, arbitrary::Arbitrary)]
@@ -21,7 +21,7 @@ fuzz_target!(|context: FramebufferContext| {
             rectangle.y_position(),
             rectangle.width(),
             rectangle.height(),
-            Color::DARK,
+            COLOR_DARK,
         );
         framebuffer.copy_region_into(&mut rectangle_from_framebuffer).unwrap();
 

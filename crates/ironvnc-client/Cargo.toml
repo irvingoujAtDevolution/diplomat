@@ -37,7 +37,6 @@ tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "local-
 tracing.workspace = true
 smallvec = "1.11"
 imgref = "1.10"
-rgb = { version = "0.8", features = ["argb"] }
 tokio-rustls = { version = "0.24", default-features = false, features = ["dangerous_configuration"] }
 flate2 = { version = "1.0", features = ["zlib"] }
 

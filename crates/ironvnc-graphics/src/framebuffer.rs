@@ -2,47 +2,16 @@ use alloc::vec::Vec;
 use alloc::{format, vec};
 
 use ironvnc_pdu::{Error, ErrorContext};
+use rgb::RGB8;
 
-// TODO(#107): replace by `imgref` and `rgb` crates
-
-#[derive(Debug, Clone, PartialEq, Eq, Copy)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct Color {
-    pub red: u16,
-    pub green: u16,
-    pub blue: u16,
-}
-
-impl Color {
-    pub const DARK: Color = Color {
-        red: 0,
-        green: 0,
-        blue: 0,
-    };
-
-    pub const WHITE: Color = Color {
-        red: 0xFF,
-        green: 0xFF,
-        blue: 0xFF,
-    };
-
-    pub fn from_xrgb(xrgb: u32) -> Self {
-        let bytes = xrgb.to_be_bytes();
-        Color {
-            red: u16::from(bytes[1]),
-            green: u16::from(bytes[2]),
-            blue: u16::from(bytes[3]),
-        }
-    }
-}
-
+// TODO(#107): replace by `imgref`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rectangle {
     x_position: u16,
     y_position: u16,
     width: u16,
     height: u16,
-    pixels: Vec<Color>,
+    pixels: Vec<RGB8>,
 }
 
 #[cfg(feature = "arbitrary")]
@@ -56,20 +25,13 @@ impl<'a> arbitrary::Arbitrary<'a> for Rectangle {
             y_position: u16::arbitrary(u)?,
             width,
             height,
-            pixels: {
-                let pixels_amount = usize::from(width) * usize::from(height);
-                let mut pixels = Vec::with_capacity(pixels_amount);
-                for _ in 0..pixels_amount {
-                    pixels.push(Color::arbitrary(u)?);
-                }
-                pixels
-            },
+            pixels: arbitrary_pixels(u, usize::from(width), usize::from(height))?,
         })
     }
 }
 
 impl Rectangle {
-    pub fn init(x_position: u16, y_position: u16, width: u16, height: u16, background_color: Color) -> Self {
+    pub fn init(x_position: u16, y_position: u16, width: u16, height: u16, background_color: RGB8) -> Self {
         Self {
             x_position,
             y_position,
@@ -79,7 +41,7 @@ impl Rectangle {
         }
     }
 
-    fn check_pixels_len(width: impl Into<usize>, height: impl Into<usize>, pixels: &[Color]) -> Result<(), Error> {
+    fn check_pixels_len(width: impl Into<usize>, height: impl Into<usize>, pixels: &[RGB8]) -> Result<(), Error> {
         let width = width.into();
         let height = height.into();
 
@@ -96,7 +58,7 @@ impl Rectangle {
         Ok(())
     }
 
-    pub fn new(x_position: u16, y_position: u16, width: u16, height: u16, pixels: Vec<Color>) -> Result<Self, Error> {
+    pub fn new(x_position: u16, y_position: u16, width: u16, height: u16, pixels: Vec<RGB8>) -> Result<Self, Error> {
         Self::check_pixels_len(width, height, &pixels)?;
 
         Ok(Self {
@@ -124,15 +86,15 @@ impl Rectangle {
         self.height
     }
 
-    pub fn pixels(&self) -> &[Color] {
+    pub fn pixels(&self) -> &[RGB8] {
         &self.pixels
     }
 
-    pub fn pixels_mut(&mut self) -> &mut [Color] {
+    pub fn pixels_mut(&mut self) -> &mut [RGB8] {
         &mut self.pixels
     }
 
-    pub fn set_pixels(&mut self, pixels: Vec<Color>) -> Result<(), Error> {
+    pub fn set_pixels(&mut self, pixels: Vec<RGB8>) -> Result<(), Error> {
         Self::check_pixels_len(self.width, self.height, &pixels)?;
 
         self.pixels = pixels;
@@ -145,7 +107,7 @@ impl Rectangle {
 pub struct Framebuffer {
     width: u16,
     height: u16,
-    buffer: Vec<Color>,
+    buffer: Vec<RGB8>,
 }
 
 #[cfg(feature = "arbitrary")]
@@ -157,20 +119,13 @@ impl<'a> arbitrary::Arbitrary<'a> for Framebuffer {
         Ok(Self {
             width,
             height,
-            buffer: {
-                let pixels_amount = usize::from(width) * usize::from(height);
-                let mut buffer = Vec::with_capacity(pixels_amount);
-                for _ in 0..pixels_amount {
-                    buffer.push(Color::arbitrary(u)?);
-                }
-                buffer
-            },
+            buffer: arbitrary_pixels(u, usize::from(width), usize::from(height))?,
         })
     }
 }
 
 impl Framebuffer {
-    pub fn init(width: u16, height: u16, background_color: Color) -> Self {
+    pub fn init(width: u16, height: u16, background_color: RGB8) -> Self {
         Self {
             width,
             height,
@@ -186,7 +141,7 @@ impl Framebuffer {
         self.height
     }
 
-    pub fn new(width: u16, height: u16, buffer: Vec<Color>) -> Result<Self, Error> {
+    pub fn new(width: u16, height: u16, buffer: Vec<RGB8>) -> Result<Self, Error> {
         if usize::from(width) * usize::from(height) != buffer.len() {
             return Err(Error::Other {
                 context: ErrorContext::new("Invalid Framebuffer pixels len").with_reason(format!(
@@ -200,7 +155,7 @@ impl Framebuffer {
         Ok(Self { width, height, buffer })
     }
 
-    pub fn buffer(&self) -> &[Color] {
+    pub fn buffer(&self) -> &[RGB8] {
         &self.buffer
     }
 
@@ -291,7 +246,7 @@ impl Framebuffer {
     }
 
     /// Clears the buffer, resizes it to new size with a new background color
-    pub fn reset_with_color(&mut self, width: u16, height: u16, background_color: Color) {
+    pub fn reset_with_color(&mut self, width: u16, height: u16, background_color: RGB8) {
         self.buffer.clear();
         self.buffer
             .resize(usize::from(width) * usize::from(height), background_color);
@@ -299,4 +254,15 @@ impl Framebuffer {
         self.width = width;
         self.height = height;
     }
+}
+
+#[cfg(feature = "arbitrary")]
+fn arbitrary_pixels(u: &mut arbitrary::Unstructured, width: usize, height: usize) -> arbitrary::Result<Vec<RGB8>> {
+    let pixels_amount = width * height;
+    let mut pixels = Vec::with_capacity(pixels_amount);
+    for _ in 0..pixels_amount {
+        let pixel = RGB8::new(u.arbitrary()?, u.arbitrary()?, u.arbitrary()?);
+        pixels.push(pixel);
+    }
+    Ok(pixels)
 }
