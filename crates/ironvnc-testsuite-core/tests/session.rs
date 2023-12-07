@@ -27,9 +27,9 @@ fn extensions() {
 #[test]
 fn decorate_action_handler() {
     use ironvnc_pdu::initialisation::ServerInit;
-    use ironvnc_pdu::pixel_format::PixelFormat;
     use ironvnc_pdu::write_buf::WriteBuf;
     use ironvnc_session::{make_action_handler, Session, SessionAction, SessionCtx};
+    use ironvnc_testsuite_core::rfb::DEFAULT_PIXEL_FORMAT;
 
     struct OracleExt {
         flags: u8,
@@ -43,18 +43,7 @@ fn decorate_action_handler() {
     let (mut session, must_poll) = Session::builder(ServerInit {
         framebuffer_width: 0,
         framebuffer_height: 0,
-        pixel_format: PixelFormat {
-            bits_per_pixel: ironvnc_pdu::pixel_format::BitsPerPixel::Bpp8,
-            depth: 0,
-            big_endian: true,
-            true_color: false,
-            red_max: 0,
-            green_max: 0,
-            blue_max: 0,
-            red_shift: 0,
-            green_shift: 0,
-            blue_shift: 0,
-        },
+        pixel_format: DEFAULT_PIXEL_FORMAT,
         name: "".into(),
     })
     .with_action_handler(make_action_handler(|_: MyAction, ctx: &mut SessionCtx| {
@@ -71,6 +60,7 @@ fn decorate_action_handler() {
         Ok(())
     }))
     .build();
+
     let ready_to_process = session.poll_end(must_poll);
 
     let mut out = WriteBuf::new();

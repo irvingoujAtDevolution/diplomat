@@ -8,12 +8,12 @@ use rgb::RGB8;
 
 use crate::{Framebuffer, PixelsDecoder, PixelsEncoder, Rectangle};
 
-/// Raw encoding decoder
-///
-/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#raw-encoding)
+/// [Raw encoding] decoder
 ///
 /// The data consists of width * height pixel values (where width and height are the width and height of the rectangle).
-/// [How pixel data is decoded](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#serverinit).
+/// See [`PixelFormat`] to learn how pixels are representated in memory.
+///
+/// [Raw encoding]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#raw-encoding
 #[derive(Debug, Clone)]
 pub struct RawDecoder {
     pixel_format: PixelFormat,
@@ -27,6 +27,8 @@ impl RawDecoder {
 
 impl RawDecoder {
     fn read_color(&self, pixel_data: &[u8], color: &mut RGB8) -> Result<(), Error> {
+        // FIXME: https://github.com/Devolutions/IronVNC/pull/212#discussion_r1417974976
+        // Consider "pushing ifs up and fors down": https://matklad.github.io/2023/11/15/push-ifs-up-and-fors-down.html
         match self.pixel_format.bits_per_pixel {
             BitsPerPixel::Bpp8 => {
                 ensure_size!(name: "pixel-data", in: pixel_data, size: 1);
@@ -180,12 +182,12 @@ impl PixelsDecoder for RawDecoder {
     }
 }
 
-/// Raw encoding encoder
-///
-/// [Source](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#raw-encoding)
+/// [Raw encoding] encoder
 ///
 /// The data consists of width * height pixel values (where width and height are the width and height of the rectangle).
-/// [How pixel data is encoded](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#serverinit).
+/// See [`PixelFormat`] to learn how pixels are representated in memory.
+///
+/// [Raw encoding]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#raw-encoding
 #[derive(Debug, Clone)]
 pub struct RawEncoder {
     pixel_format: PixelFormat,
@@ -199,6 +201,7 @@ impl RawEncoder {
 
 impl RawEncoder {
     fn write_color(&self, color: &RGB8) -> Result<Vec<u8>, Error> {
+        // FIXME: https://github.com/Devolutions/IronVNC/pull/212#discussion_r1417974976
         match self.pixel_format.bits_per_pixel {
             BitsPerPixel::Bpp8 => {
                 let mut pixel = color.r << usize::from(self.pixel_format.red_shift);

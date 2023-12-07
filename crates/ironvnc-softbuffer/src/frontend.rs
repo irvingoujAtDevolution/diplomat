@@ -199,9 +199,9 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     });
                 }
                 WindowEvent::RedrawRequested => {
-                    // NOTE: As per winit documentation
-                    // > Applications should always aim to redraw whenever they receive a RedrawRequested event.
                     // https://docs.rs/winit/0.29.3/winit/window/struct.Window.html#method.request_redraw
+                    // As per winit documentation:
+                    // > Applications should always aim to redraw whenever they receive a RedrawRequested event.
                     // However, as of today, the framebuffer is held by the "backend" (session runner) and we can’t
                     // redraw immediately. Instead, we forward the redraw request and wait for a FramebufferUpdate
                     // event.
@@ -241,6 +241,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                         //     https://docs.rs/rgb/latest/rgb/trait.AsPixels.html
                         //     We need to stay tuned for softbuffer API updates.
                         //     Relevant issue: https://github.com/rust-windowing/softbuffer/issues/98
+                        // See also: https://github.com/Devolutions/IronVNC/pull/212#discussion_r1418026517
 
                         dst_row
                             .iter_mut()

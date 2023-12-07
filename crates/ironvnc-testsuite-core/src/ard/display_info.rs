@@ -2,10 +2,10 @@ use ironard_pdu::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2};
 use proptest::collection::vec;
 use proptest::prelude::*;
 
-use crate::rfb::pixel_format;
+use crate::rfb::unsound_pixel_format;
 
 pub fn ard_display() -> impl Strategy<Value = ArdDisplay> {
-    (prop::num::u32::ANY.no_shrink(), pixel_format()).prop_map(|(display_flags, pixel_format)| ArdDisplay {
+    (prop::num::u32::ANY.no_shrink(), unsound_pixel_format()).prop_map(|(display_flags, pixel_format)| ArdDisplay {
         display_flags,
         pixel_format,
     })
@@ -46,7 +46,7 @@ pub fn ard_display2() -> impl Strategy<Value = ArdDisplay2> {
             prop::num::u16::ANY.no_shrink(),
         ),
         prop::num::u32::ANY.no_shrink(),
-        pixel_format(),
+        unsound_pixel_format(),
     )
         .prop_map(
             |(

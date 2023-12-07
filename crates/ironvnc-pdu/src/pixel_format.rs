@@ -38,7 +38,27 @@ impl BitsPerPixel {
     }
 }
 
-/// [Pixel Format Data Structure](https://www.rfc-editor.org/rfc/rfc6143#section-7.4)
+/// [PIXEL_FORMAT][rfc] data structure
+///
+/// # Considerations
+///
+/// - The biggest pixel depth commonly used in VNC today is 24 bits with 8-bit color components.
+/// - Even with bits-per-pixel set to 32, the depth itself typically does not go beyond 24.
+/// - Pixel depth should be the sum of bits used according to `red_max`, `green_max`, and `blue_max`.
+/// - `red_max`, `green_max` and `blue_max` are ultimately treated as bit masks with consecutive `1`s only.
+///   E.g.: `00000001`, `00000011`, `00000111`, etc.
+/// - VNC "true color mode" is only enabled for 16 or 32 bpp, typically used along a color depth of 15, 16 or 24.
+///   - Strictly speaking, only 24-bit depth is said to be "true color", 15/16-bit depths are called "high color".
+///   - However, both "true color" and "high color" are enabled with the `true_color` flag of this structure.
+///     This flag is used to specify that no color map (or palette) is required, i.e., the colors are encoded
+///     directly into the framebuffer update rectangles.
+///
+/// References:
+/// - <https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#representation-of-pixel-data>
+/// - <https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#serverinit>
+/// - <https://en.wikipedia.org/wiki/Color_depth>
+///
+/// [rfc]: https://www.rfc-editor.org/rfc/rfc6143#section-7.4
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct PixelFormat {

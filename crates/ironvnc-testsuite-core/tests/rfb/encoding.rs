@@ -1,7 +1,6 @@
 use ironvnc_pdu::cursor::WriteCursor;
 use ironvnc_pdu::encoding::{EncodingType as _, OwnedRectangle};
 use ironvnc_pdu::pixel_format::PixelFormat;
-use ironvnc_testsuite_core::graphics::valid_pixel_format;
 use ironvnc_testsuite_core::{rfb, TestEncoding};
 use proptest::prelude::*;
 
@@ -46,6 +45,6 @@ fn check_well_behaved() {
 
     // Local proptest strategy.
     fn rectangle_strategy() -> impl Strategy<Value = (PixelFormat, OwnedRectangle)> {
-        valid_pixel_format().prop_flat_map(|pixel_format| (Just(pixel_format), rfb::rectangle(pixel_format)))
+        rfb::true_color_pixel_format().prop_flat_map(|pixel_format| (Just(pixel_format), rfb::rectangle(pixel_format)))
     }
 }

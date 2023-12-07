@@ -28,8 +28,21 @@ mod clipboard;
 mod encoding;
 mod security;
 
-// NOTE: shrinking is disabled for big ranges strategies because
-// the shrinking step can become quite slow otherwise.
+// NOTE: shrinking is disabled for big ranges strategies because the shrinking step can become quite slow otherwise.
+
+// This PixelFormat instance can be used in tests where pixel format is not important.
+pub const DEFAULT_PIXEL_FORMAT: PixelFormat = PixelFormat {
+    bits_per_pixel: BitsPerPixel::Bpp32,
+    depth: 24,
+    big_endian: false,
+    true_color: true,
+    red_max: 255,
+    green_max: 255,
+    blue_max: 255,
+    red_shift: 16,
+    green_shift: 8,
+    blue_shift: 0,
+};
 
 pub fn vnc_string() -> impl Strategy<Value = VncString> {
     vec(any::<u8>(), 0..128).prop_map(VncString::from).no_shrink()
@@ -124,7 +137,7 @@ pub fn client_init() -> impl Strategy<Value = ClientInit> {
     any::<bool>().prop_map(|shared_flag| ClientInit { shared_flag })
 }
 
-pub fn valid_bits_per_pixel() -> impl Strategy<Value = BitsPerPixel> {
+pub fn bits_per_pixel() -> impl Strategy<Value = BitsPerPixel> {
     prop_oneof![
         Just(BitsPerPixel::Bpp8),
         Just(BitsPerPixel::Bpp16),
@@ -132,9 +145,12 @@ pub fn valid_bits_per_pixel() -> impl Strategy<Value = BitsPerPixel> {
     ]
 }
 
-pub fn pixel_format() -> impl Strategy<Value = PixelFormat> {
+/// Generates an arbitrary [`PixelFormat`] struct which could make no sense.
+///
+/// Typically good enough and faster than [`true_color_pixel_format`].
+pub fn unsound_pixel_format() -> impl Strategy<Value = PixelFormat> {
     (
-        valid_bits_per_pixel(),
+        bits_per_pixel(),
         prop::bool::ANY,
         prop::bool::ANY,
         prop::num::u8::ANY.no_shrink(),
@@ -143,16 +159,17 @@ pub fn pixel_format() -> impl Strategy<Value = PixelFormat> {
     )
         .prop_map(
             |(bits_per_pixel, big_endian, true_color, red_shift, green_shift, blue_shift)| {
-                let color_max = 2_u16.pow(bits_per_pixel as u32 / 4) - 1;
+                let component_depth = bits_per_pixel.as_u8() / 4;
+                let component_max = 2_u16.pow(u32::from(component_depth)) - 1;
 
                 PixelFormat {
                     bits_per_pixel,
-                    depth: (bits_per_pixel as u8 / 4) * 3,
+                    depth: component_depth * 3,
                     big_endian,
                     true_color,
-                    red_max: color_max,
-                    green_max: color_max,
-                    blue_max: color_max,
+                    red_max: component_max,
+                    green_max: component_max,
+                    blue_max: component_max,
                     red_shift,
                     green_shift,
                     blue_shift,
@@ -161,11 +178,56 @@ pub fn pixel_format() -> impl Strategy<Value = PixelFormat> {
         )
 }
 
+/// Generates a sound [`PixelFormat`] for true colors (no color map)
+pub fn true_color_pixel_format() -> impl Strategy<Value = PixelFormat> {
+    // See `PixelFormat` documentation for the rationale behind this strategy.
+    prop_oneof![
+        (Just(BitsPerPixel::Bpp16), 15_u8..=16),
+        (Just(BitsPerPixel::Bpp32), 17_u8..=24)
+    ]
+    .prop_flat_map(|(bpp, max_depth)| {
+        // This sub-strategy generates component depths satisfying the following relation:
+        // red_depth + green_depth + blue_depth <= max_depth
+        let components_depth = (5_u8..=(max_depth - 10).min(8))
+            .prop_flat_map(move |red_depth| (Just(red_depth), 5_u8..=(max_depth - red_depth - 5).min(8)))
+            .prop_flat_map(move |(red_depth, green_depth)| {
+                (
+                    Just(red_depth),
+                    Just(green_depth),
+                    5_u8..=(max_depth - red_depth - green_depth).min(8),
+                )
+            });
+
+        (Just(bpp), components_depth, prop::bool::ANY)
+    })
+    .prop_map(|(bpp, (red_depth, green_depth, blue_depth), big_endian)| {
+        let depth = red_depth + green_depth + blue_depth;
+
+        // No overflow because: *_depth <= 8 and 2^8 <= 256 < u16::MAX
+        let red_max = 2_u16.pow(u32::from(red_depth)) - 1;
+        let green_max = 2_u16.pow(u32::from(green_depth)) - 1;
+        let blue_max = 2_u16.pow(u32::from(blue_depth)) - 1;
+
+        PixelFormat {
+            bits_per_pixel: bpp,
+            depth,
+            big_endian,
+            true_color: true,
+            red_max,
+            green_max,
+            blue_max,
+            red_shift: green_depth + blue_depth,
+            green_shift: blue_depth,
+            blue_shift: 0,
+        }
+    })
+}
+
 pub fn server_init() -> impl Strategy<Value = OwnedServerInit> {
     (
         (1..u16::MAX).no_shrink(),
         (1..u16::MAX).no_shrink(),
-        pixel_format(),
+        unsound_pixel_format(),
         vnc_string(),
     )
         .prop_map(
@@ -190,7 +252,7 @@ pub fn mandatory_client_message() -> impl Strategy<Value = OwnedMandatoryClientM
 }
 
 pub fn set_pixel_format() -> impl Strategy<Value = SetPixelFormat> {
-    pixel_format().prop_map(|pixel_format| SetPixelFormat { pixel_format })
+    unsound_pixel_format().prop_map(|pixel_format| SetPixelFormat { pixel_format })
 }
 
 prop_compose! {
@@ -257,16 +319,16 @@ pub fn mandatory_server_message() -> impl Strategy<Value = OwnedMandatoryServerM
 prop_compose! {
     pub fn framebuffer_update()
     (
-        // big amount of rectangles will cause high memory usage and time consuming values generation
+        // Big amount of rectangles will cause high memory usage and time consuming values generation.
         number_of_rectangles in 1..3_usize,
-        pixel_format in pixel_format(),
+        pixel_format in unsound_pixel_format(),
     )
     (
         rectangles in vec(rectangle(pixel_format), number_of_rectangles),
         pixel_format in Just(pixel_format),
     ) -> (PixelFormat, OwnedFramebufferUpdate) {
-        // to decode the FramebufferUpdate message we need PixelFormat.
-        // pixel_format is used for decoding testing
+        // To decode the FramebufferUpdate message we need PixelFormat.
+        // The `PixelFormat` is used for testing decoding logic.
         (
             pixel_format,
             FramebufferUpdate {
