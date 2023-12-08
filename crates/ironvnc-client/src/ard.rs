@@ -1,15 +1,16 @@
 use anyhow::Context as _;
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdSetDisplay,
+    ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdServerDragEvent,
+    ArdSetDisplay,
 };
 use ironvnc::pdu::encoding::{EncodingId, RectangleHeader};
 use ironvnc::pdu::write_buf::WriteBuf;
-use ironvnc::pdu::{PduDecode as _, PduEncode};
+use ironvnc::pdu::{Error, Pdu, PduDecode as _, PduEncode, TypedPdu};
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_session::{
-    make_action_handler, make_rectangle_handler, RectangleHandler, Session, SessionCtx, SessionEvent, SessionPreset,
-    SessionResult,
+    make_action_handler, make_rectangle_handler, MessageHandler, RectangleHandler, Session, SessionCtx, SessionEvent,
+    SessionPreset, SessionResult,
 };
 use ironvnc_softbuffer::MouseButton;
 
@@ -54,6 +55,8 @@ impl SessionPreset for ArdPreset {
 
                 Ok(())
             })));
+
+        session.register_message_handler(ArdServerDragEventHandler);
     }
 
     fn post_apply(&mut self, session: &mut Session) {
@@ -244,6 +247,24 @@ impl RectangleHandler for MvsRectangleHandler {
             height: header.height,
         });
 
+        Ok(())
+    }
+}
+
+struct ArdServerDragEventHandler;
+
+impl MessageHandler for ArdServerDragEventHandler {
+    fn interest(&self) -> u8 {
+        ArdServerDragEvent::MESSAGE_TYPE
+    }
+
+    fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
+        ArdServerDragEvent::find_frame_length(bytes).map(Some)
+    }
+
+    fn handle(&mut self, _: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
+        let ard_server_drag_event = ArdServerDragEvent::decode(frame)?;
+        debug!(?ard_server_drag_event);
         Ok(())
     }
 }
