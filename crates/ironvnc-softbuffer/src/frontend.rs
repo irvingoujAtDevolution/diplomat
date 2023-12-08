@@ -248,6 +248,17 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                             .skip(usize::from(region.left))
                             .zip(src_row)
                             .for_each(|(dst, src)| {
+                                // Alpha is expected to be always 0.
+                                // From softbuffer(https://docs.rs/softbuffer/latest/softbuffer/struct.Buffer.html) documentation:
+                                //     Within each u32 the highest order 8 bits are to be set to 0.
+                                //     The next highest order 8 bits are the red channel, then the green channel, and
+                                //     then the blue channel in the lowest-order 8 bits. See the examples for
+                                //     one way to build this format using bitwise operations.
+                                //
+                                //     Pixel format (u32):
+                                //     00000000RRRRRRRRGGGGGGGGBBBBBBBB
+                                //     0: Bit is 0 R: Red channel G: Green channel B: Blue channel
+
                                 *dst = u32::from_be_bytes([0, src.r, src.g, src.b]);
                             });
                     }
