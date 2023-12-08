@@ -1,5 +1,5 @@
+use alloc::vec;
 use alloc::vec::Vec;
-use alloc::{format, vec};
 use core::ops::BitOrAssign;
 
 use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
@@ -32,7 +32,7 @@ impl RawDecoder {
         T: Primitive,
     {
         // We assume the shifted values are ending up on the 8 least significant bits.
-        // Rationale: to our knowledge, no VNC server will ever advertise `red-max > 255 (0xFF)`, `green-max > 255 (0xFF)` and `blue-max > 255 (0xFF)`.
+        // Rationale: to our knowledge, no VNC server will ever advertise `red-max > 255 (0xFF)`, `green-max > 255 (0xFF)` or `blue-max > 255 (0xFF)`.
         // Since the compiler has no way to prove this, we exceptionally use truncating casts.
 
         let red_shifted = pixel_data.rshifted(self.pixel_format.red_shift);
@@ -73,35 +73,11 @@ impl PixelsDecoder for RawDecoder {
                     * usize::from(rectangle.height())
         );
 
-        if self.pixel_format.red_shift >= self.pixel_format.bits_per_pixel.as_u8() {
-            return Err(Error::Other {
-                context: ErrorContext::new("invalid PixelFormat red shift").with_reason(format!(
-                    "red shift({}) is larger than BPP({})",
-                    self.pixel_format.red_shift,
-                    self.pixel_format.bits_per_pixel.as_u8(),
-                )),
-            });
-        }
-
-        if self.pixel_format.green_shift >= self.pixel_format.bits_per_pixel.as_u8() {
-            return Err(Error::Other {
-                context: ErrorContext::new("invalid PixelFormat green shift").with_reason(format!(
-                    "green shift({}) is larger than BPP({})",
-                    self.pixel_format.red_shift,
-                    self.pixel_format.bits_per_pixel.as_u8(),
-                )),
-            });
-        }
-
-        if self.pixel_format.blue_shift >= self.pixel_format.bits_per_pixel.as_u8() {
-            return Err(Error::Other {
-                context: ErrorContext::new("invalid PixelFormat blue shift").with_reason(format!(
-                    "blue shift({}) is larger than BPP({})",
-                    self.pixel_format.red_shift,
-                    self.pixel_format.bits_per_pixel.as_u8(),
-                )),
-            });
-        }
+        // Sanity check for the output rectangle.
+        debug_assert_eq!(
+            rectangle.pixels().len(),
+            usize::from(rectangle.width()) * usize::from(rectangle.height())
+        );
 
         let pixels = rectangle.pixels_mut();
         let mut cursor = ReadCursor::new(raw_data);

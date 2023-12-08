@@ -467,6 +467,32 @@ impl Sequence for ClientConnector {
 
                 debug!(message = ?server_init, "Received");
 
+                // Check that the color shifts are not too big for the advertised number of bits per pixel.
+                // It doesn’t make sense to shift more bits than a single pixel can hold.
+                // Rationale: it would eliminate the color component completely.
+                // This is something we would like to know about, but not bad enough for a fatal error.
+                if server_init.pixel_format.red_shift >= server_init.pixel_format.bits_per_pixel.as_u8() {
+                    warn!(
+                        "server advertised red shift ({}) >= BPP ({})",
+                        server_init.pixel_format.red_shift,
+                        server_init.pixel_format.bits_per_pixel.as_u8(),
+                    );
+                }
+                if server_init.pixel_format.green_shift >= server_init.pixel_format.bits_per_pixel.as_u8() {
+                    warn!(
+                        "server advertised green shift ({}) >= BPP ({})",
+                        server_init.pixel_format.red_shift,
+                        server_init.pixel_format.bits_per_pixel.as_u8(),
+                    );
+                }
+                if server_init.pixel_format.blue_shift >= server_init.pixel_format.bits_per_pixel.as_u8() {
+                    warn!(
+                        "server advertised blue shift ({}) >= BPP ({})",
+                        server_init.pixel_format.red_shift,
+                        server_init.pixel_format.bits_per_pixel.as_u8(),
+                    );
+                }
+
                 (
                     0,
                     ClientConnectorState::Connected {

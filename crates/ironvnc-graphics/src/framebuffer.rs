@@ -47,8 +47,8 @@ impl Rectangle {
 
         if pixels.len() != width * height {
             return Err(Error::Other {
-                context: ErrorContext::new("Invalid pixels amount").with_reason(format!(
-                    "Expected {} pixels but got {}.",
+                context: ErrorContext::new("invalid pixels amount").with_reason(format!(
+                    "expected {} pixels but got {}",
                     width * height,
                     pixels.len()
                 )),
