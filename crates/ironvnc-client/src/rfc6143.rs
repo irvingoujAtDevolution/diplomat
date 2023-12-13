@@ -25,6 +25,7 @@ pub fn rfc6143_preset(session: &mut Session) {
     session.register_action_handler(make_action_handler(on_pointer_move));
     session.register_action_handler(make_action_handler(on_mouse_button));
     session.register_action_handler(make_action_handler(on_mouse_wheel));
+    session.register_action_handler(make_action_handler(on_touch_wheel));
     session.register_action_handler(make_action_handler(on_cut_text));
 }
 
@@ -111,19 +112,21 @@ pub struct MovePointerAction {
 impl SessionAction for MovePointerAction {}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum WheelAction {
-    Mouse {
-        delta_line_x: f32,
-        delta_line_y: f32,
-    },
-    Touch {
-        delta_pixel_x: f32,
-        delta_pixel_y: f32,
-        state: TouchPhase,
-    },
+pub struct MouseWheelAction {
+    pub delta_line_x: f32,
+    pub delta_line_y: f32,
 }
 
-impl SessionAction for WheelAction {}
+impl SessionAction for MouseWheelAction {}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TouchWheelAction {
+    pub delta_pixel_x: f32,
+    pub delta_pixel_y: f32,
+    pub state: TouchPhase,
+}
+
+impl SessionAction for TouchWheelAction {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MouseButtonAction {
@@ -197,28 +200,41 @@ pub fn on_mouse_button(action: MouseButtonAction, ctx: &mut SessionCtx, out: &mu
     Ok(())
 }
 
-pub fn on_mouse_wheel(action: WheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
-    let (delta_line_x, delta_line_y, state) = match action {
-        WheelAction::Mouse {
-            delta_line_x,
-            delta_line_y,
-        } => (delta_line_x, delta_line_y, None),
-        WheelAction::Touch {
-            delta_pixel_x,
-            delta_pixel_y,
-            state,
-        } => {
-            // Pixels to line mapping is pretty arbitrary, but it's proven to be good enough
-            const PIXELS_TO_LINE_SCALE: f32 = 1. / 50.;
+pub fn on_mouse_wheel(action: MouseWheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let MouseWheelAction {
+        delta_line_x,
+        delta_line_y,
+    } = action;
 
-            (
-                delta_pixel_x * PIXELS_TO_LINE_SCALE,
-                delta_pixel_y * PIXELS_TO_LINE_SCALE,
-                Some(state),
-            )
-        }
-    };
+    on_wheel(delta_line_x, delta_line_y, ctx, out)?;
 
+    Ok(())
+}
+
+pub fn on_touch_wheel(action: TouchWheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let TouchWheelAction {
+        delta_pixel_x,
+        delta_pixel_y,
+        state,
+    } = action;
+
+    // Pixels to line mapping is pretty arbitrary, but it's proven to be good enough
+    const PIXELS_TO_LINE_SCALE: f32 = 1. / 50.;
+
+    let delta_line_x = delta_pixel_x * PIXELS_TO_LINE_SCALE;
+    let delta_line_y = delta_pixel_y * PIXELS_TO_LINE_SCALE;
+
+    on_wheel(delta_line_x, delta_line_y, ctx, out)?;
+
+    if state == TouchPhase::Ended || state == TouchPhase::Cancelled {
+        ctx.pointer.wheel_delta_x_acc = 0.;
+        ctx.pointer.wheel_delta_y_acc = 0.;
+    }
+
+    Ok(())
+}
+
+pub fn on_wheel(delta_line_x: f32, delta_line_y: f32, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
     trace!(
         delta_line_x,
         wheel_delta_line_x_acc = ctx.pointer.wheel_delta_x_acc,
@@ -266,13 +282,6 @@ pub fn on_mouse_wheel(action: WheelAction, ctx: &mut SessionCtx, out: &mut Write
             y_position: scaled_y_position,
         }
         .encode_buf(out)?;
-    }
-
-    if let Some(state) = state {
-        if state == TouchPhase::Ended || state == TouchPhase::Cancelled {
-            ctx.pointer.wheel_delta_x_acc = 0.;
-            ctx.pointer.wheel_delta_y_acc = 0.;
-        }
     }
 
     Ok(())

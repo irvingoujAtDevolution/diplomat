@@ -23,7 +23,9 @@ use tokio_rustls::rustls::ServerName;
 
 use crate::ard::ArdPreset;
 use crate::rfbext::{rfbext_preset, SetDesktopSizeAction};
-use crate::rfc6143::{rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MovePointerAction, WheelAction};
+use crate::rfc6143::{
+    rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
+};
 
 pub struct VncUiEventHandler {
     tx: mpsc::UnboundedSender<UiEvent>,
@@ -319,7 +321,7 @@ async fn active_session(
                         UiEvent::WindowResize { width, height } => {
                             session
                                 .process_action(SetDesktopSizeAction { width, height }, &mut out, ready_to_process)
-                                .context("process clipboard action")?
+                                .context("process set desktop size action")?
                         }
                         UiEvent::WindowClosed => {
                             break 'main_loop;
@@ -331,27 +333,27 @@ async fn active_session(
                         UiEvent::Input(InputEvent::Key { is_down, key }) => {
                             session
                                 .process_action(KeyAction { is_down, key }, &mut out, ready_to_process)
-                                .context("process clipboard action")?
+                                .context("process key action")?
                         }
                         UiEvent::Input(InputEvent::PointerMoved { x, y }) => {
                             session
                                 .process_action(MovePointerAction { x, y }, &mut out, ready_to_process)
-                                .context("process clipboard action")?
+                                .context("process pointer move action")?
                         }
                         UiEvent::Input(InputEvent::MouseButton { is_down, button }) => {
                             session
                                 .process_action(MouseButtonAction { is_down, button }, &mut out, ready_to_process)
-                                .context("process clipboard action")?
+                                .context("process mouse button action")?
                         }
                         UiEvent::Input(InputEvent::MouseWheelLine { delta_line_x, delta_line_y}) => {
                             session
-                                .process_action(WheelAction::Mouse { delta_line_x: delta_line_x * wheel_speed_factor, delta_line_y: delta_line_y * wheel_speed_factor}, &mut out, ready_to_process)
-                                .context("process clipboard action")?
+                                .process_action(MouseWheelAction { delta_line_x: delta_line_x * wheel_speed_factor, delta_line_y: delta_line_y * wheel_speed_factor}, &mut out, ready_to_process)
+                                .context("process mouse wheel action")?
                         }
                          UiEvent::Input(InputEvent::MouseWheelPixel { delta_pixel_x, delta_pixel_y, state}) => {
                             session
-                                .process_action(WheelAction::Touch { delta_pixel_x: delta_pixel_x * wheel_speed_factor, delta_pixel_y: delta_pixel_y * wheel_speed_factor, state }, &mut out, ready_to_process)
-                                .context("process clipboard action")?
+                                .process_action(TouchWheelAction { delta_pixel_x: delta_pixel_x * wheel_speed_factor, delta_pixel_y: delta_pixel_y * wheel_speed_factor, state }, &mut out, ready_to_process)
+                                .context("process touch wheel action")?
                         }
                         UiEvent::Input(InputEvent::ClientCutText(())) => {
                             session

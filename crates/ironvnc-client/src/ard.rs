@@ -16,7 +16,7 @@ use ironvnc_session::{
 };
 use ironvnc_softbuffer::MouseButton;
 
-use crate::rfc6143::{MouseButtonAction, WheelAction};
+use crate::rfc6143::{MouseButtonAction, MouseWheelAction, TouchWheelAction};
 
 const ARD_GLOBAL_SCREEN_ID: u32 = 0;
 
@@ -65,8 +65,9 @@ impl SessionPreset for ArdPreset {
         // Override mouse button action handler.
         session.register_action_handler(make_action_handler(on_mouse_button));
 
-        // Override mouse wheel action handler.
+        // Override mouse and touch wheel action handlers.
         session.register_action_handler(make_action_handler(on_mouse_wheel));
+        session.register_action_handler(make_action_handler(on_touch_wheel));
     }
 }
 
@@ -274,31 +275,48 @@ impl MessageHandler for ArdServerDragEventHandler {
     }
 }
 
-pub fn on_mouse_wheel(action: WheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
-    let scaled_x_position = (ctx.pointer.x as f64 / ctx.display.scale_factor).round() as u16;
-    let scaled_y_position = (ctx.pointer.y as f64 / ctx.display.scale_factor).round() as u16;
+pub fn on_mouse_wheel(action: MouseWheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let MouseWheelAction {
+        delta_line_x,
+        delta_line_y,
+    } = action;
 
-    let (delta_x, delta_y, momentum_phase) = match action {
-        WheelAction::Mouse {
-            delta_line_x,
-            delta_line_y,
-        } => (delta_line_x, delta_line_y, NSEVENT_PHASE_NONE),
-        WheelAction::Touch {
-            delta_pixel_x,
-            delta_pixel_y,
-            state,
-        } => {
-            let momentum_phase = match state {
-                TouchPhase::Started => NSEVENT_PHASE_BEGAN,
-                TouchPhase::Moved => NSEVENT_PHASE_NONE,
-                TouchPhase::Ended => NSEVENT_PHASE_ENDED,
-                TouchPhase::Cancelled => NSEVENT_PHASE_CANCELLED,
-            };
+    on_wheel(delta_line_x, delta_line_y, NSEVENT_PHASE_NONE, ctx, out)?;
 
-            (delta_pixel_x, delta_pixel_y, momentum_phase)
-        }
+    Ok(())
+}
+
+pub fn on_touch_wheel(action: TouchWheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let TouchWheelAction {
+        delta_pixel_x,
+        delta_pixel_y,
+        state,
+    } = action;
+
+    let momentum_phase = match state {
+        TouchPhase::Started => NSEVENT_PHASE_BEGAN,
+        TouchPhase::Moved => NSEVENT_PHASE_NONE,
+        TouchPhase::Ended => NSEVENT_PHASE_ENDED,
+        TouchPhase::Cancelled => NSEVENT_PHASE_CANCELLED,
     };
 
+    on_wheel(delta_pixel_x, delta_pixel_y, momentum_phase, ctx, out)?;
+
+    if state == TouchPhase::Ended || state == TouchPhase::Cancelled {
+        ctx.pointer.wheel_delta_x_acc = 0.;
+        ctx.pointer.wheel_delta_y_acc = 0.;
+    }
+
+    Ok(())
+}
+
+pub fn on_wheel(
+    delta_x: f32,
+    delta_y: f32,
+    momentum_phase: u32,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
     trace!(
         delta_x,
         wheel_delta_x_acc = ctx.pointer.wheel_delta_x_acc,
@@ -310,9 +328,14 @@ pub fn on_mouse_wheel(action: WheelAction, ctx: &mut SessionCtx, out: &mut Write
     ctx.pointer.wheel_delta_x_acc += delta_x;
     ctx.pointer.wheel_delta_y_acc += delta_y;
 
+    // TODO(RRRadicalEdward): We probably want to send ArdScrollWheelEvent unconditionally when
+    // momentum_phase is NSEVENT_PHASE_ENDED or NSEVENT_PHASE_CANCELLED to notify the server that the movement ended.
     if ctx.pointer.wheel_delta_y_acc.abs() >= 1. || ctx.pointer.wheel_delta_x_acc.abs() >= 1. {
-        let delta_x = ctx.pointer.wheel_delta_x_acc.floor() as i16;
-        let delta_y = ctx.pointer.wheel_delta_y_acc.floor() as i16;
+        let delta_x = ctx.pointer.wheel_delta_x_acc.trunc() as i16;
+        let delta_y = ctx.pointer.wheel_delta_y_acc.trunc() as i16;
+
+        let scaled_x_position = (ctx.pointer.x as f64 / ctx.display.scale_factor).round() as u16;
+        let scaled_y_position = (ctx.pointer.y as f64 / ctx.display.scale_factor).round() as u16;
 
         ArdScrollWheelEvent {
             version: 1,
@@ -335,13 +358,8 @@ pub fn on_mouse_wheel(action: WheelAction, ctx: &mut SessionCtx, out: &mut Write
         }
         .encode_buf(out)?;
 
-        if momentum_phase == NSEVENT_PHASE_ENDED || momentum_phase == NSEVENT_PHASE_CANCELLED {
-            ctx.pointer.wheel_delta_x_acc = 0.;
-            ctx.pointer.wheel_delta_y_acc = 0.;
-        } else {
-            ctx.pointer.wheel_delta_x_acc -= f32::from(delta_x);
-            ctx.pointer.wheel_delta_y_acc -= f32::from(delta_y);
-        }
+        ctx.pointer.wheel_delta_x_acc -= f32::from(delta_x);
+        ctx.pointer.wheel_delta_y_acc -= f32::from(delta_y);
     }
 
     Ok(())
