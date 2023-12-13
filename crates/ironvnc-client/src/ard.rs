@@ -1,9 +1,11 @@
 use anyhow::Context as _;
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdServerDragEvent,
-    ArdSetDisplay,
+    ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdScrollWheelEvent,
+    ArdServerDragEvent, ArdSetDisplay, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED,
+    NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
+use ironvnc::input::TouchPhase;
 use ironvnc::pdu::encoding::{EncodingId, RectangleHeader};
 use ironvnc::pdu::write_buf::WriteBuf;
 use ironvnc::pdu::{Error, Pdu, PduDecode as _, PduEncode, TypedPdu};
@@ -14,7 +16,7 @@ use ironvnc_session::{
 };
 use ironvnc_softbuffer::MouseButton;
 
-use crate::rfc6143::MouseButtonAction;
+use crate::rfc6143::{MouseButtonAction, WheelAction};
 
 const ARD_GLOBAL_SCREEN_ID: u32 = 0;
 
@@ -62,6 +64,9 @@ impl SessionPreset for ArdPreset {
     fn post_apply(&mut self, session: &mut Session) {
         // Override mouse button action handler.
         session.register_action_handler(make_action_handler(on_mouse_button));
+
+        // Override mouse wheel action handler.
+        session.register_action_handler(make_action_handler(on_mouse_wheel));
     }
 }
 
@@ -267,4 +272,77 @@ impl MessageHandler for ArdServerDragEventHandler {
         debug!(?ard_server_drag_event);
         Ok(())
     }
+}
+
+pub fn on_mouse_wheel(action: WheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let scaled_x_position = (ctx.pointer.x as f64 / ctx.display.scale_factor).round() as u16;
+    let scaled_y_position = (ctx.pointer.y as f64 / ctx.display.scale_factor).round() as u16;
+
+    let (delta_x, delta_y, momentum_phase) = match action {
+        WheelAction::Mouse {
+            delta_line_x,
+            delta_line_y,
+        } => (delta_line_x, delta_line_y, NSEVENT_PHASE_NONE),
+        WheelAction::Touch {
+            delta_pixel_x,
+            delta_pixel_y,
+            state,
+        } => {
+            let momentum_phase = match state {
+                TouchPhase::Started => NSEVENT_PHASE_BEGAN,
+                TouchPhase::Moved => NSEVENT_PHASE_NONE,
+                TouchPhase::Ended => NSEVENT_PHASE_ENDED,
+                TouchPhase::Cancelled => NSEVENT_PHASE_CANCELLED,
+            };
+
+            (delta_pixel_x, delta_pixel_y, momentum_phase)
+        }
+    };
+
+    trace!(
+        delta_x,
+        wheel_delta_x_acc = ctx.pointer.wheel_delta_x_acc,
+        delta_y,
+        wheel_delta_y_acc = ctx.pointer.wheel_delta_y_acc,
+        momentum_phase,
+    );
+
+    ctx.pointer.wheel_delta_x_acc += delta_x;
+    ctx.pointer.wheel_delta_y_acc += delta_y;
+
+    if ctx.pointer.wheel_delta_y_acc.abs() >= 1. || ctx.pointer.wheel_delta_x_acc.abs() >= 1. {
+        let delta_x = ctx.pointer.wheel_delta_x_acc.floor() as i16;
+        let delta_y = ctx.pointer.wheel_delta_y_acc.floor() as i16;
+
+        ArdScrollWheelEvent {
+            version: 1,
+            tp: u16::from(ARD_SCROLL_WHEEL_EVENT_ID),
+            delta_x,
+            delta_y,
+            delta_z: 0,
+            fixed_delta_x: 0,
+            fixed_delta_y: 0,
+            fixed_delta_z: 0,
+            point_delta_x: 0,
+            point_delta_y: 0,
+            point_delta_z: 0,
+            scroll_phase: 0,
+            momentum_phase,
+            scroll_count: 0,
+            flags: 0,
+            x: scaled_x_position,
+            y: scaled_y_position,
+        }
+        .encode_buf(out)?;
+
+        if momentum_phase == NSEVENT_PHASE_ENDED || momentum_phase == NSEVENT_PHASE_CANCELLED {
+            ctx.pointer.wheel_delta_x_acc = 0.;
+            ctx.pointer.wheel_delta_y_acc = 0.;
+        } else {
+            ctx.pointer.wheel_delta_x_acc -= f32::from(delta_x);
+            ctx.pointer.wheel_delta_y_acc -= f32::from(delta_y);
+        }
+    }
+
+    Ok(())
 }

@@ -6,6 +6,7 @@ mod auto_frame_update;
 mod cursor;
 mod display_info;
 mod drag_event;
+mod scroll_wheel;
 mod set_display;
 
 use core::any::Any;
@@ -24,12 +25,17 @@ pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2,
 pub use auto_frame_update::ArdAutoFrameUpdate;
 pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
 pub use drag_event::{ArdServerDragEvent, ArdServerDragEventPduHint, OwnedArdServerDragEvent};
+pub use scroll_wheel::{
+    ArdScrollWheelEvent, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,
+    NSEVENT_PHASE_NONE,
+};
 pub use set_display::ArdSetDisplay;
 
 #[derive(Debug)]
 pub enum ArdClientPduHint {
     ArdAutoFrameUpdate,
     ArdSetDisplay,
+    ArdScrollWheelEvent,
 }
 
 impl PduHint for ArdClientPduHint {
@@ -37,6 +43,7 @@ impl PduHint for ArdClientPduHint {
         match &self {
             ArdClientPduHint::ArdAutoFrameUpdate => "ArdAutoFrameUpdate",
             ArdClientPduHint::ArdSetDisplay => "ArdSetDisplay",
+            ArdClientPduHint::ArdScrollWheelEvent => "ArdScrollWheelEvent",
         }
     }
 
@@ -63,6 +70,7 @@ impl PduHint for ArdClientMessageHint {
 pub enum ArdClientMessage {
     ArdAutoFrameUpdate(ArdAutoFrameUpdate),
     ArdSetDisplay(ArdSetDisplay),
+    ArdScrollWheelEvent(ArdScrollWheelEvent),
 }
 
 impl ClientPdu for ArdClientMessage {}
@@ -79,6 +87,7 @@ impl Pdu for ArdClientMessage {
         match bytes[0] {
             ArdAutoFrameUpdate::MESSAGE_TYPE => ArdAutoFrameUpdate::find_frame_length(bytes),
             ArdSetDisplay::MESSAGE_TYPE => ArdSetDisplay::find_frame_length(bytes),
+            ArdScrollWheelEvent::MESSAGE_TYPE => ArdScrollWheelEvent::find_frame_length(bytes),
             unexpected => Err(Error::UnexpectedMessageType {
                 name: Self::HINT.as_str(),
                 got: unexpected,
@@ -92,6 +101,7 @@ impl PduEncode for ArdClientMessage {
         match self {
             ArdClientMessage::ArdAutoFrameUpdate(ard_auto_frame_update) => ard_auto_frame_update.encode_cursor(dst),
             ArdClientMessage::ArdSetDisplay(ard_set_display) => ard_set_display.encode_cursor(dst),
+            ArdClientMessage::ArdScrollWheelEvent(ard_scroll_wheel_event) => ard_scroll_wheel_event.encode_cursor(dst),
         }
     }
 
@@ -99,6 +109,7 @@ impl PduEncode for ArdClientMessage {
         match self {
             ArdClientMessage::ArdAutoFrameUpdate(_) => &ArdClientPduHint::ArdAutoFrameUpdate,
             ArdClientMessage::ArdSetDisplay(_) => &ArdClientPduHint::ArdSetDisplay,
+            ArdClientMessage::ArdScrollWheelEvent(_) => &ArdClientPduHint::ArdScrollWheelEvent,
         }
     }
 
@@ -106,6 +117,7 @@ impl PduEncode for ArdClientMessage {
         match self {
             ArdClientMessage::ArdAutoFrameUpdate(ard_auto_frame_update) => ard_auto_frame_update.frame_length(),
             ArdClientMessage::ArdSetDisplay(ard_set_display) => ard_set_display.frame_length(),
+            ArdClientMessage::ArdScrollWheelEvent(ard_scroll_wheel_event) => ard_scroll_wheel_event.frame_length(),
         }
     }
 }
@@ -122,6 +134,9 @@ impl<'de> PduDecode<'de> for ArdClientMessage {
                 ArdClientMessage::ArdAutoFrameUpdate(ArdAutoFrameUpdate::decode_cursor(src)?)
             }
             ArdSetDisplay::MESSAGE_TYPE => ArdClientMessage::ArdSetDisplay(ArdSetDisplay::decode_cursor(src)?),
+            ArdScrollWheelEvent::MESSAGE_TYPE => {
+                ArdClientMessage::ArdScrollWheelEvent(ArdScrollWheelEvent::decode_cursor(src)?)
+            }
             unexpected => {
                 return Err(Error::UnexpectedMessageType {
                     name: Self::HINT.as_str(),

@@ -1,6 +1,6 @@
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, ArdServerDragEvent, ArdSetDisplay, OwnedArdCursorImageAlpha,
+    ArdDisplayInfo, ArdDisplayInfo2, ArdScrollWheelEvent, ArdServerDragEvent, ArdSetDisplay, OwnedArdCursorImageAlpha,
     OwnedArdServerDragEvent,
 };
 use ironvnc_pdu::{Pdu, PduHint};
@@ -30,7 +30,8 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
 pub fn ard_client_message() -> impl Strategy<Value = ArdClientMessage> {
     prop_oneof![
         ard_auto_frame_update().prop_map(ArdClientMessage::ArdAutoFrameUpdate),
-        ard_set_display().prop_map(ArdClientMessage::ArdSetDisplay)
+        ard_set_display().prop_map(ArdClientMessage::ArdSetDisplay),
+        ard_scroll_wheel_event().prop_map(ArdClientMessage::ArdScrollWheelEvent),
     ]
 }
 
@@ -104,6 +105,49 @@ prop_compose! {
                 session_id,
                 reserved2,
                 data: data.into(),
+            }
+        }
+}
+
+prop_compose! {
+    pub fn ard_scroll_wheel_event()
+        (
+            version in prop::num::u16::ANY,
+            tp in prop::num::u16::ANY,
+            delta_x in prop::num::i16::ANY,
+            delta_y in prop::num::i16::ANY,
+            delta_z in prop::num::i16::ANY,
+            fixed_delta_x in prop::num::u32::ANY,
+            fixed_delta_y in prop::num::u32::ANY,
+            fixed_delta_z in prop::num::u32::ANY,
+            point_delta_x in prop::num::u32::ANY,
+            point_delta_y in prop::num::u32::ANY,
+            point_delta_z in prop::num::u32::ANY,
+            scroll_phase in prop::num::u32::ANY,
+            momentum_phase in prop::num::u32::ANY,
+            scroll_count in prop::num::u32::ANY,
+            flags in prop::num::u32::ANY,
+            x in prop::num::u16::ANY,
+            y in prop::num::u16::ANY,
+        ) -> ArdScrollWheelEvent {
+            ArdScrollWheelEvent {
+                version,
+                tp,
+                delta_x,
+                delta_y,
+                delta_z,
+                fixed_delta_x,
+                fixed_delta_y,
+                fixed_delta_z,
+                point_delta_x,
+                point_delta_y,
+                point_delta_z,
+                scroll_phase,
+                momentum_phase,
+                scroll_count,
+                flags,
+                x,
+                y,
             }
         }
 }

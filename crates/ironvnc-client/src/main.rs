@@ -26,6 +26,7 @@ fn main() -> anyhow::Result<()> {
             enabled_encodings: args.enabled_encodings.0,
             ard_display_id: args.ard_display_id,
         },
+        args.wheel_speed_factor,
     );
     let ui_event_handler = vnc_session.ui_event_handler();
 

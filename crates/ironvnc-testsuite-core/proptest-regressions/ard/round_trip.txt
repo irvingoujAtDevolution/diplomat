@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc c404afd3fb73a7261b1708a1b343c304d338cd9d142c37f02fe0d8a5d11b69a6 # shrinks to message = ArdServerDragEvent { reserved: 0, session_id: 0, reserved2: 0, data: VncByteSlice(0x) }
+cc 52afbaf61a962ef0b346823ef48969bb6ff6dd802ac24688bb9112545d4fea91 # shrinks to message = ArdScrollWheelEvent(ArdScrollWheelEvent { version: 0, tp: 0, delta_x: 0, delta_y: 0, delta_z: 0, fixed_delta_x: 0, fixed_delta_y: 0, fixed_delta_z: 0, point_delta_x: 0, point_delta_y: 0, point_delta_z: 0, scroll_phase: 0, momentum_phase: 0, scroll_count: 0, flags: 0, x: 0, y: 0 })

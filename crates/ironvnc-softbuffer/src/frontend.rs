@@ -4,7 +4,7 @@ use std::rc::Rc;
 use anyhow::Context as _;
 use ironvnc_input::{unicode_char_to_x11_keysym, KeySym};
 use winit::dpi::{LogicalPosition, LogicalSize};
-use winit::event::{self, Event, KeyEvent, WindowEvent};
+use winit::event::{self, Event, KeyEvent, TouchPhase, WindowEvent};
 use winit::event_loop::{ControlFlow, EventLoop, EventLoopBuilder};
 use winit::keyboard::{Key, NativeKey};
 use winit::window::{Window, WindowBuilder};
@@ -155,21 +155,25 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     match delta {
                         event::MouseScrollDelta::LineDelta(delta_line_x, delta_line_y) => {
                             if delta_line_x.abs() > 0.001 || delta_line_y.abs() > 0.001 {
-                                input_callback.on_event(InputEvent::MouseWheel {
+                                input_callback.on_event(InputEvent::MouseWheelLine {
                                     delta_line_x,
                                     delta_line_y,
                                 });
                             }
                         }
                         event::MouseScrollDelta::PixelDelta(delta) => {
-                            // NOTE(@CBenoit): I couldn’t test this code path, it’s pretty arbitrary and I’m not sure how well it works
-
-                            const PIXELS_TO_LINE_SCALE: f64 = 1. / 50.;
-
                             if delta.x.abs() > 0.001 || delta.y.abs() > 0.001 {
-                                input_callback.on_event(InputEvent::MouseWheel {
-                                    delta_line_x: (delta.x * PIXELS_TO_LINE_SCALE) as f32,
-                                    delta_line_y: (delta.y * PIXELS_TO_LINE_SCALE) as f32,
+                                let wheel_state = match phase {
+                                    TouchPhase::Started => ironvnc_input::TouchPhase::Started,
+                                    TouchPhase::Moved => ironvnc_input::TouchPhase::Moved,
+                                    TouchPhase::Ended => ironvnc_input::TouchPhase::Ended,
+                                    TouchPhase::Cancelled => ironvnc_input::TouchPhase::Cancelled,
+                                };
+
+                                input_callback.on_event(InputEvent::MouseWheelPixel {
+                                    delta_pixel_x: delta.x as f32,
+                                    delta_pixel_y: delta.y as f32,
+                                    state: wheel_state,
                                 });
                             }
                         }

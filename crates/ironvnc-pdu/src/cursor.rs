@@ -66,6 +66,10 @@ impl<'a> ReadCursor<'a> {
         u64::from_be_bytes(self.read_array::<8>())
     }
 
+    pub fn read_i16(&mut self) -> i16 {
+        i16::from_be_bytes(self.read_array::<2>())
+    }
+
     pub fn read_i32(&mut self) -> i32 {
         i32::from_be_bytes(self.read_array::<4>())
     }
@@ -184,6 +188,10 @@ impl<'a> WriteCursor<'a> {
     }
 
     pub fn write_u64(&mut self, value: u64) {
+        self.write_array(&value.to_be_bytes())
+    }
+
+    pub fn write_i16(&mut self, value: i16) {
         self.write_array(&value.to_be_bytes())
     }
 

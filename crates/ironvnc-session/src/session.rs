@@ -83,8 +83,8 @@ pub struct PointerCtx {
     pub button_mask: MouseButtonMask,
     pub x: u16,
     pub y: u16,
-    pub wheel_delta_line_x_acc: f32,
-    pub wheel_delta_line_y_acc: f32,
+    pub wheel_delta_x_acc: f32,
+    pub wheel_delta_y_acc: f32,
 }
 
 impl Session {
@@ -110,8 +110,8 @@ impl Session {
                     button_mask: MouseButtonMask::empty(),
                     x: 0,
                     y: 0,
-                    wheel_delta_line_x_acc: 0.0,
-                    wheel_delta_line_y_acc: 0.0,
+                    wheel_delta_x_acc: 0.0,
+                    wheel_delta_y_acc: 0.0,
                 },
                 event_queue: EventQueue::default(),
                 extensions: Extensions::new(),

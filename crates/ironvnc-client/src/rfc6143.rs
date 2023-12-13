@@ -1,4 +1,5 @@
 use ironvnc::graphics;
+use ironvnc::input::TouchPhase;
 use ironvnc::pdu::client::{ClientCutText, KeyEvent, MouseButtonMask, PointerEvent};
 use ironvnc::pdu::clipboard::VncClipboard;
 use ironvnc::pdu::cursor::ReadCursor;
@@ -110,12 +111,19 @@ pub struct MovePointerAction {
 impl SessionAction for MovePointerAction {}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct MouseWheelAction {
-    pub delta_line_x: f32,
-    pub delta_line_y: f32,
+pub enum WheelAction {
+    Mouse {
+        delta_line_x: f32,
+        delta_line_y: f32,
+    },
+    Touch {
+        delta_pixel_x: f32,
+        delta_pixel_y: f32,
+        state: TouchPhase,
+    },
 }
 
-impl SessionAction for MouseWheelAction {}
+impl SessionAction for WheelAction {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MouseButtonAction {
@@ -189,39 +197,55 @@ pub fn on_mouse_button(action: MouseButtonAction, ctx: &mut SessionCtx, out: &mu
     Ok(())
 }
 
-pub fn on_mouse_wheel(action: MouseWheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
-    let MouseWheelAction {
-        delta_line_x,
-        delta_line_y,
-    } = action;
+pub fn on_mouse_wheel(action: WheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let (delta_line_x, delta_line_y, state) = match action {
+        WheelAction::Mouse {
+            delta_line_x,
+            delta_line_y,
+        } => (delta_line_x, delta_line_y, None),
+        WheelAction::Touch {
+            delta_pixel_x,
+            delta_pixel_y,
+            state,
+        } => {
+            // Pixels to line mapping is pretty arbitrary, but it's proven to be good enough
+            const PIXELS_TO_LINE_SCALE: f32 = 1. / 50.;
+
+            (
+                delta_pixel_x * PIXELS_TO_LINE_SCALE,
+                delta_pixel_y * PIXELS_TO_LINE_SCALE,
+                Some(state),
+            )
+        }
+    };
 
     trace!(
         delta_line_x,
-        wheel_delta_line_x_acc = ctx.pointer.wheel_delta_line_x_acc,
+        wheel_delta_line_x_acc = ctx.pointer.wheel_delta_x_acc,
         delta_line_y,
-        wheel_delta_line_y_acc = ctx.pointer.wheel_delta_line_y_acc,
+        wheel_delta_line_y_acc = ctx.pointer.wheel_delta_y_acc,
     );
 
-    ctx.pointer.wheel_delta_line_x_acc += delta_line_x;
-    ctx.pointer.wheel_delta_line_y_acc += delta_line_y;
+    ctx.pointer.wheel_delta_x_acc += delta_line_x;
+    ctx.pointer.wheel_delta_y_acc += delta_line_y;
 
-    while ctx.pointer.wheel_delta_line_x_acc.abs() > 0.99 || ctx.pointer.wheel_delta_line_y_acc.abs() > 0.99 {
+    while ctx.pointer.wheel_delta_x_acc.abs() > 0.99 || ctx.pointer.wheel_delta_y_acc.abs() > 0.99 {
         let mut mask_with_wheel = ctx.pointer.button_mask;
 
-        if ctx.pointer.wheel_delta_line_x_acc > 0.99 {
+        if ctx.pointer.wheel_delta_x_acc > 0.99 {
             mask_with_wheel.insert(MouseButtonMask::WHEEL_RIGHT);
-            ctx.pointer.wheel_delta_line_x_acc -= 1.0;
-        } else if ctx.pointer.wheel_delta_line_x_acc < -0.99 {
+            ctx.pointer.wheel_delta_x_acc -= 1.0;
+        } else if ctx.pointer.wheel_delta_x_acc < -0.99 {
             mask_with_wheel.insert(MouseButtonMask::WHEEL_LEFT);
-            ctx.pointer.wheel_delta_line_x_acc += 1.0;
+            ctx.pointer.wheel_delta_x_acc += 1.0;
         }
 
-        if ctx.pointer.wheel_delta_line_y_acc > 0.99 {
+        if ctx.pointer.wheel_delta_y_acc > 0.99 {
             mask_with_wheel.insert(MouseButtonMask::WHEEL_UP);
-            ctx.pointer.wheel_delta_line_y_acc -= 1.0;
-        } else if ctx.pointer.wheel_delta_line_y_acc < -0.99 {
+            ctx.pointer.wheel_delta_y_acc -= 1.0;
+        } else if ctx.pointer.wheel_delta_y_acc < -0.99 {
             mask_with_wheel.insert(MouseButtonMask::WHEEL_DOWN);
-            ctx.pointer.wheel_delta_line_y_acc += 1.0;
+            ctx.pointer.wheel_delta_y_acc += 1.0;
         }
 
         let scaled_x_position = (ctx.pointer.x as f64 / ctx.display.scale_factor).round() as u16;
@@ -242,6 +266,13 @@ pub fn on_mouse_wheel(action: MouseWheelAction, ctx: &mut SessionCtx, out: &mut 
             y_position: scaled_y_position,
         }
         .encode_buf(out)?;
+    }
+
+    if let Some(state) = state {
+        if state == TouchPhase::Ended || state == TouchPhase::Cancelled {
+            ctx.pointer.wheel_delta_x_acc = 0.;
+            ctx.pointer.wheel_delta_y_acc = 0.;
+        }
     }
 
     Ok(())

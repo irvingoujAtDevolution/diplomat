@@ -9,11 +9,11 @@ use ironvnc::graphics::Framebuffer;
 use ironvnc::pdu::encoding::EncodingId;
 use ironvnc::pdu::handshake::ProtocolVersion;
 use ironvnc::pdu::write_buf::WriteBuf;
+use ironvnc::session::{MustPoll, ReadyToProcess, Session, SessionEvent};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
 use ironvnc_graphics::RGB8;
-use ironvnc_session::{MustPoll, ReadyToProcess, Session, SessionEvent};
 use ironvnc_softbuffer::{FrontendHandle, ImageRegion, InputEvent, UiEvent};
 use smallvec::SmallVec;
 use tap::prelude::*;
@@ -23,9 +23,7 @@ use tokio_rustls::rustls::ServerName;
 
 use crate::ard::ArdPreset;
 use crate::rfbext::{rfbext_preset, SetDesktopSizeAction};
-use crate::rfc6143::{
-    rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction,
-};
+use crate::rfc6143::{rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MovePointerAction, WheelAction};
 
 pub struct VncUiEventHandler {
     tx: mpsc::UnboundedSender<UiEvent>,
@@ -60,10 +58,17 @@ pub struct VncSession {
     port: u16,
     auth_identity: GenericAuthIdentity,
     options: SessionOptions,
+    wheel_speed_factor: f32,
 }
 
 impl VncSession {
-    pub fn init(host: String, port: u16, auth_identity: GenericAuthIdentity, options: SessionOptions) -> Self {
+    pub fn init(
+        host: String,
+        port: u16,
+        auth_identity: GenericAuthIdentity,
+        options: SessionOptions,
+        wheel_speed_factor: f32,
+    ) -> Self {
         let (input_event_tx, input_event_rx) = mpsc::unbounded_channel();
 
         Self {
@@ -73,6 +78,7 @@ impl VncSession {
             port,
             auth_identity,
             options,
+            wheel_speed_factor,
         }
     }
 
@@ -90,6 +96,7 @@ impl VncSession {
             port,
             auth_identity,
             options,
+            wheel_speed_factor,
         } = self;
 
         info!(%host, %port, "Connecting to server...");
@@ -125,9 +132,16 @@ impl VncSession {
                 .await
                 .context("ignite session")?;
 
-            active_session(framed, &frontend_handle, input_event_rx, session, ready_to_process)
-                .await
-                .context("active session")?;
+            active_session(
+                framed,
+                &frontend_handle,
+                input_event_rx,
+                session,
+                ready_to_process,
+                wheel_speed_factor,
+            )
+            .await
+            .context("active session")?;
 
             Ok(())
         };
@@ -208,7 +222,7 @@ async fn ignite_session(
         version, server_init, ..
     } = connection_result;
 
-    let mut builder = ironvnc_session::Session::builder(server_init)
+    let mut builder = Session::builder(server_init)
         .with_encoding_set(crate::encodings::IronEncodingSet)
         .with_preset(rfc6143_preset)
         .with_preset(rfbext_preset)
@@ -264,6 +278,7 @@ async fn active_session(
     mut input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
     mut session: Session,
     mut ready_to_process: ReadyToProcess,
+    wheel_speed_factor: f32,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
@@ -328,9 +343,14 @@ async fn active_session(
                                 .process_action(MouseButtonAction { is_down, button }, &mut out, ready_to_process)
                                 .context("process clipboard action")?
                         }
-                        UiEvent::Input(InputEvent::MouseWheel { delta_line_x, delta_line_y }) => {
+                        UiEvent::Input(InputEvent::MouseWheelLine { delta_line_x, delta_line_y}) => {
                             session
-                                .process_action(MouseWheelAction { delta_line_x, delta_line_y }, &mut out, ready_to_process)
+                                .process_action(WheelAction::Mouse { delta_line_x: delta_line_x * wheel_speed_factor, delta_line_y: delta_line_y * wheel_speed_factor}, &mut out, ready_to_process)
+                                .context("process clipboard action")?
+                        }
+                         UiEvent::Input(InputEvent::MouseWheelPixel { delta_pixel_x, delta_pixel_y, state}) => {
+                            session
+                                .process_action(WheelAction::Touch { delta_pixel_x: delta_pixel_x * wheel_speed_factor, delta_pixel_y: delta_pixel_y * wheel_speed_factor, state }, &mut out, ready_to_process)
                                 .context("process clipboard action")?
                         }
                         UiEvent::Input(InputEvent::ClientCutText(())) => {

@@ -47,6 +47,10 @@ pub struct Args {
     /// Specify from which ARD display frame updates should come
     #[arg(long)]
     pub ard_display_id: Option<u32>,
+
+    /// Specify wheel speed. Allows to adjust wheel speed for mouse or touchpad.   
+    #[arg(long, default_value = "1.0")]
+    pub wheel_speed_factor: f32,
 }
 
 impl Args {

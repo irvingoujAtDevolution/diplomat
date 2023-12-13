@@ -49,3 +49,11 @@ impl MouseButton {
         }
     }
 }
+
+#[derive(Debug, Copy, Clone, PartialEq)]
+pub enum TouchPhase {
+    Started,
+    Moved,
+    Ended,
+    Cancelled,
+}

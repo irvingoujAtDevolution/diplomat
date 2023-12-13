@@ -1,11 +1,29 @@
+use ironvnc_input::TouchPhase;
 pub use ironvnc_input::{KeySym, MouseButton};
 
 #[derive(Debug)]
 pub enum InputEvent {
-    Key { is_down: bool, key: KeySym },
-    PointerMoved { x: u16, y: u16 },
-    MouseWheel { delta_line_x: f32, delta_line_y: f32 },
-    MouseButton { is_down: bool, button: MouseButton },
+    Key {
+        is_down: bool,
+        key: KeySym,
+    },
+    PointerMoved {
+        x: u16,
+        y: u16,
+    },
+    MouseWheelLine {
+        delta_line_x: f32,
+        delta_line_y: f32,
+    },
+    MouseWheelPixel {
+        delta_pixel_x: f32,
+        delta_pixel_y: f32,
+        state: TouchPhase,
+    },
+    MouseButton {
+        is_down: bool,
+        button: MouseButton,
+    },
     ClientCutText(()), // TODO(#98): support for client-provided text
 }
 
