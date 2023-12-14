@@ -2,7 +2,7 @@
 name = "ironvnc"
 version = "0.1.0"
 readme = "README.md"
-description = "A Rust implementation of the Virtual Network Computing Protocol (VNC)"
+description = "A meta crate re-exporting IronVNC crates for convenience"
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true
@@ -18,29 +18,133 @@ test = false
 [features]
 default = []
 
+full = [
+  "std",
+  "ard-mvs",
+  "ard-pdu",
+  "ard-impl",
+  "realvnc-pdu",
+  "realvnc-impl",
+  "tightvnc-pdu",
+  "tightvnc-impl",
+  "ultravnc-pdu",
+  "ultravnc-impl",
+  "vencrypt-pdu",
+  "vencrypt-impl",
+  "connector",
+  "core",
+  "graphics",
+  "input",
+  "qemu-pdu",
+  "qemu-impl",
+  "rfbext-pdu",
+  "rfbext-impl",
+  "rfc6143-pdu",
+  "rfc6143-impl",
+  "session",
+  "vmware-pdu",
+  "vmware-impl",
+]
+
+ard-mvs = ["dep:ironard-mvs"]
+ard-pdu = ["dep:ironard-pdu"]
+ard-impl = ["dep:ironard-impl"]
+realvnc-pdu = ["dep:ironrealvnc-pdu"]
+realvnc-impl = ["dep:ironrealvnc-impl"]
+tightvnc-pdu = ["dep:irontightvnc-pdu"]
+tightvnc-impl = ["dep:irontightvnc-impl"]
+ultravnc-pdu = ["dep:ironultravnc-pdu"]
+ultravnc-impl = ["dep:ironultravnc-impl"]
+vencrypt-pdu = ["dep:ironvencrypt-pdu"]
+vencrypt-impl = ["dep:ironvencrypt-impl"]
 connector = ["dep:ironvnc-connector"]
+core = ["dep:ironvnc-core"]
 graphics = ["dep:ironvnc-graphics"]
 input = ["dep:ironvnc-input"]
-pdu = ["dep:ironvnc-pdu"]
+qemu-pdu = ["dep:ironvnc-qemu-pdu"]
+qemu-impl = ["dep:ironvnc-qemu-impl"]
+rfbext-pdu = ["dep:ironvnc-rfbext-pdu"]
+rfbext-impl = ["dep:ironvnc-rfbext-impl"]
+rfc6143-pdu = ["dep:ironvnc-rfc6143-pdu"]
+rfc6143-impl = ["dep:ironvnc-rfc6143-impl"]
 session = ["dep:ironvnc-session"]
+vmware-pdu = ["dep:ironvnc-vmware-pdu"]
+vmware-impl = ["dep:ironvnc-vmware-impl"]
 
 std = [
+  "ironard-mvs?/std",
+  "ironard-pdu?/std",
+  "ironard-impl?/std",
+  "ironrealvnc-pdu?/std",
+  "ironrealvnc-impl?/std",
+  "irontightvnc-pdu?/std",
+  "irontightvnc-impl?/std",
+  "ironultravnc-pdu?/std",
+  "ironultravnc-impl?/std",
+  "ironvencrypt-pdu?/std",
+  "ironvencrypt-impl?/std",
   "ironvnc-connector?/std",
+  "ironvnc-core?/std",
   "ironvnc-graphics?/std",
-  "ironvnc-pdu?/std",
+  "ironvnc-qemu-pdu?/std",
+  "ironvnc-qemu-impl?/std",
+  "ironvnc-rfbext-pdu?/std",
+  "ironvnc-rfbext-impl?/std",
+  "ironvnc-rfc6143-pdu?/std",
+  "ironvnc-rfc6143-impl?/std",
   "ironvnc-session?/std",
+  "ironvnc-vmware-pdu?/std",
+  "ironvnc-vmware-impl?/std",
 ]
 arbitrary = [
   "std",
+  "ironard-mvs?/arbitrary",
+  "ironard-pdu?/arbitrary",
+  "ironard-impl?/arbitrary",
+  "ironrealvnc-pdu?/arbitrary",
+  "ironrealvnc-impl?/arbitrary",
+  "irontightvnc-pdu?/arbitrary",
+  "irontightvnc-impl?/arbitrary",
+  "ironultravnc-pdu?/arbitrary",
+  "ironultravnc-impl?/arbitrary",
+  "ironvencrypt-pdu?/arbitrary",
+  "ironvencrypt-impl?/arbitrary",
   "ironvnc-connector?/arbitrary",
+  "ironvnc-core?/arbitrary",
   "ironvnc-graphics?/arbitrary",
-  "ironvnc-pdu?/arbitrary",
+  "ironvnc-qemu-pdu?/arbitrary",
+  "ironvnc-qemu-impl?/arbitrary",
+  "ironvnc-rfbext-pdu?/arbitrary",
+  "ironvnc-rfbext-impl?/arbitrary",
+  "ironvnc-rfc6143-pdu?/arbitrary",
+  "ironvnc-rfc6143-impl?/arbitrary",
   "ironvnc-session?/arbitrary",
+  "ironvnc-vmware-pdu?/arbitrary",
+  "ironvnc-vmware-impl?/arbitrary",
 ]
 
 [dependencies]
+ironard-mvs = { workspace = true, optional = true }
+ironard-pdu = { workspace = true, optional = true }
+ironard-impl = { workspace = true, optional = true }
+ironrealvnc-pdu = { workspace = true, optional = true }
+ironrealvnc-impl = { workspace = true, optional = true }
+irontightvnc-pdu = { workspace = true, optional = true }
+irontightvnc-impl = { workspace = true, optional = true }
+ironultravnc-pdu = { workspace = true, optional = true }
+ironultravnc-impl = { workspace = true, optional = true }
+ironvencrypt-pdu = { workspace = true, optional = true }
+ironvencrypt-impl = { workspace = true, optional = true }
 ironvnc-connector = { workspace = true, optional = true }
+ironvnc-core = { workspace = true, optional = true }
 ironvnc-graphics = { workspace = true, optional = true }
 ironvnc-input = { workspace = true, optional = true }
-ironvnc-pdu = { workspace = true, optional = true }
+ironvnc-qemu-pdu = { workspace = true, optional = true }
+ironvnc-qemu-impl = { workspace = true, optional = true }
+ironvnc-rfbext-pdu = { workspace = true, optional = true }
+ironvnc-rfbext-impl = { workspace = true, optional = true }
+ironvnc-rfc6143-pdu = { workspace = true, optional = true }
+ironvnc-rfc6143-impl = { workspace = true, optional = true }
 ironvnc-session = { workspace = true, optional = true }
+ironvnc-vmware-pdu = { workspace = true, optional = true }
+ironvnc-vmware-impl = { workspace = true, optional = true }

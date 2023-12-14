@@ -1,7 +1,7 @@
 use alloc::collections::BTreeMap;
 use alloc::format;
 
-use ironvnc_pdu::{Error, ErrorContext};
+use ironvnc_core::{Error, ErrorContext};
 
 use crate::constants::MVS_JPEG_TRANSPOSE_ORDER;
 use crate::ycbcr::YCbCr;

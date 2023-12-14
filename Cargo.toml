@@ -15,21 +15,33 @@ keywords = ["vnc", "rfb", "remote-desktop", "network", "protocol"]
 categories = ["network-programming"]
 
 [workspace.dependencies]
+ironard-impl = { version = "0.1", path = "crates/ironard-impl" }
 ironard-mvs = { version = "0.1", path = "crates/ironard-mvs" }
 ironard-pdu = { version = "0.1", path = "crates/ironard-pdu" }
+ironrealvnc-impl = { version = "0.1", path = "crates/ironrealvnc-impl" }
 ironrealvnc-pdu = { version = "0.1", path = "crates/ironrealvnc-pdu" }
+irontightvnc-impl = { version = "0.1", path = "crates/irontightvnc-impl" }
+irontightvnc-pdu = { version = "0.1", path = "crates/irontightvnc-pdu" }
+ironultravnc-impl = { version = "0.1", path = "crates/ironultravnc-impl" }
+ironultravnc-pdu = { version = "0.1", path = "crates/ironultravnc-pdu" }
+ironvencrypt-impl = { version = "0.1", path = "crates/ironvencrypt-impl" }
 ironvencrypt-pdu = { version = "0.1", path = "crates/ironvencrypt-pdu" }
-ironultravnc-pdu = { version = "0.1", path = "crates/ironultravnc-pdu"}
 ironvnc-async = { version = "0.1", path = "crates/ironvnc-async" }
 ironvnc-connector = { version = "0.1", path = "crates/ironvnc-connector" }
+ironvnc-core = { version = "0.1", path = "crates/ironvnc-core" }
 ironvnc-graphics = { version = "0.1", path = "crates/ironvnc-graphics" }
 ironvnc-input = { version = "0.1", path = "crates/ironvnc-input" }
-ironvnc-pdu = { version = "0.1", path = "crates/ironvnc-pdu" }
+ironvnc-qemu-impl = { version = "0.1", path = "crates/ironvnc-qemu-impl" }
+ironvnc-qemu-pdu = { version = "0.1", path = "crates/ironvnc-qemu-pdu" }
+ironvnc-rfbext-pdu = { version = "0.1", path = "crates/ironvnc-rfbext-pdu" }
+ironvnc-rfbext-impl = { version = "0.1", path = "crates/ironvnc-rfbext-impl" }
+ironvnc-rfc6143-impl = { version = "0.1", path = "crates/ironvnc-rfc6143-impl" }
+ironvnc-rfc6143-pdu = { version = "0.1", path = "crates/ironvnc-rfc6143-pdu" }
 ironvnc-session = { version = "0.1", path = "crates/ironvnc-session" }
 ironvnc-softbuffer = { version = "0.1", path = "crates/ironvnc-softbuffer" }
 ironvnc = { version = "0.1", path = "crates/ironvnc" }
-ironvnc-testsuite-core = { path = "crates/ironvnc-testsuite-core" }
-ironvnc-testsuite-extra = { path = "crates/ironvnc-testsuite-extra" }
+ironvnc-vmware-impl = { version = "0.1", path = "crates/ironvnc-vmware-impl" }
+ironvnc-vmware-pdu = { version = "0.1", path = "crates/ironvnc-vmware-pdu" }
 
 tracing = "0.1"
 

@@ -6,15 +6,15 @@ use des::cipher::block_padding::NoPadding;
 use des::cipher::{BlockEncryptMut, KeyInit};
 use des::Des;
 use ecb::Encryptor as EcbEncryptor;
-use ironvnc_pdu::handshake::SecurityType;
-use ironvnc_pdu::security::{VncAuthenticationChallenge, VncAuthenticationResponse};
-use ironvnc_pdu::write_buf::WriteBuf;
-use ironvnc_pdu::{PduDecode, PduEncode};
+use ironvnc_core::{PduDecode, PduEncode, SecurityType, WriteBuf};
+use ironvnc_rfc6143_pdu::security::{VncAuthenticationChallenge, VncAuthenticationResponse};
 
 use super::SecurityHandshake;
 use crate::client::GenericAuthIdentity;
 use crate::secret::Secret;
 use crate::{Error, NextFrameInfo, Sequence, State};
+
+// TODO(@CBenoit): move to ironvnc-rfc6143-impl
 
 #[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]

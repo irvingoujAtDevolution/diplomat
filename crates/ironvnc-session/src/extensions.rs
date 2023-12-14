@@ -6,7 +6,7 @@ use core::fmt;
 #[cfg(feature = "std")]
 use std::collections::HashMap as Map;
 
-use crate::as_any::AsAny;
+use ironvnc_core::AsAny;
 
 /// Erased type for downcastable user-defined type.
 pub struct Extension {

@@ -17,7 +17,7 @@ encode_decode_round_trip_tests! {
 #[test]
 fn decode_encode_round_trip() {
     proptest!(|((hint, payload) in vencrypt::any_payload())| {
-        if let Some(hint) = ironvnc_pdu::hint_downcast::<VeNCryptPduHint>(hint).copied() {
+        if let Some(hint) = ironvnc_core::hint_downcast::<VeNCryptPduHint>(hint).copied() {
             match hint {
                 VeNCryptPduHint::ProtocolVersion => assert_decode_encode_round_trip_property::<VeNCryptProtocolVersion>(&payload),
                 VeNCryptPduHint::Acknowledgment => assert_decode_encode_round_trip_property::<VeNCryptAcknowledgment>(&payload),

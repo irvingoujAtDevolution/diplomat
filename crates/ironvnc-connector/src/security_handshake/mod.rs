@@ -34,6 +34,7 @@ pub enum TransportUpgradeType {
     RA2(Option<Ra2Context>),
 }
 
+// TODO(@CBenoit): move to ironvnc-core
 pub trait SecurityHandshake<T>: Sequence + core::fmt::Debug {
     fn security_type(&self) -> T;
     fn transport_upgrade_type(&mut self) -> Option<TransportUpgradeType> {
@@ -44,7 +45,7 @@ pub trait SecurityHandshake<T>: Sequence + core::fmt::Debug {
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecurityHandshake<ironvnc_pdu::handshake::SecurityType>> {
+impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecurityHandshake<ironvnc_core::SecurityType>> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         match u.choose_index(10)? {
             0 => Ok(Box::new(NoSecurityHandshake)),

@@ -1,19 +1,20 @@
-use ironvnc_pdu::client::{MandatoryClientMessage, MandatoryClientMessageHint};
-use ironvnc_pdu::cursor::ReadCursor;
-use ironvnc_pdu::handshake::{
+use ironvnc_core::{FindLengthWithCtx as _, PduDecodeWithContext, PduEncode, ReadCursor};
+use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
+use ironvnc_rfc6143_pdu::client::{
+    ClientCutText, ClientPduHint, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat,
+};
+use ironvnc_rfc6143_pdu::handshake::{
     HandshakePduHint, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33,
     SecurityResultV38,
 };
-use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
-use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
-use ironvnc_pdu::security::{
+use ironvnc_rfc6143_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
+use ironvnc_rfc6143_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
     VncAuthenticationResponse,
 };
-use ironvnc_pdu::server::{
+use ironvnc_rfc6143_pdu::server::{
     Bell, FramebufferUpdate, MandatoryServerMessageContext, ServerCutText, ServerPduHint, SetColorMapEntries,
 };
-use ironvnc_pdu::{PduDecodeWithContext, PduEncode, PduWithContext};
 use ironvnc_testsuite_core::{
     assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, rfb, TestEncodingSet,
 };
@@ -25,7 +26,7 @@ fn framebuffer_update() {
         let ctx = MandatoryServerMessageContext { pixel_format, encoding_set: &TestEncodingSet };
 
         let buf = message.encode_vec().expect("message payload");
-        let expected_length = <FramebufferUpdate as PduWithContext>::find_frame_length(&buf, &ctx).expect("frame length");
+        let expected_length = FramebufferUpdate::find_frame_length_with_ctx(&buf, &ctx).expect("frame length");
         assert_eq!(buf.len(), expected_length, "expected length");
 
         let round_tripped_message = FramebufferUpdate::decode_cursor_with_context(&mut ReadCursor::new(&buf), &ctx).expect("message");
@@ -73,7 +74,7 @@ encode_decode_round_trip_tests! {
 #[test]
 fn any_payload() {
     proptest!(|((hint, payload) in rfb::any_payload())| {
-        if let Some(hint) = ironvnc_pdu::hint_downcast::<HandshakePduHint>(hint).copied() {
+        if let Some(hint) = ironvnc_core::hint_downcast::<HandshakePduHint>(hint).copied() {
             match hint {
                 HandshakePduHint::ProtocolVersion => assert_decode_encode_round_trip_property::<ProtocolVersion>(&payload),
                 HandshakePduHint::SecurityListV37 => assert_decode_encode_round_trip_property::<SecurityListV37>(&payload),
@@ -82,31 +83,38 @@ fn any_payload() {
                 HandshakePduHint::SecurityResultV38 => assert_decode_encode_round_trip_property::<SecurityResultV38>(&payload),
                 HandshakePduHint::SecurityResultV33 => assert_decode_encode_round_trip_property::<SecurityResultV33>(&payload),
             }
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<InitPduHint>(hint).copied() {
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<InitPduHint>(hint).copied() {
             match hint {
                 InitPduHint::ClientInit => assert_decode_encode_round_trip_property::<ClientInit>(&payload),
                 InitPduHint::ServerInit => assert_decode_encode_round_trip_property::<ServerInit>(&payload),
             }
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ServerPduHint>(hint).copied() {
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ServerPduHint>(hint).copied() {
             match hint {
                 ServerPduHint::SetColorMapEntries => assert_decode_encode_round_trip_property::<SetColorMapEntries>(&payload),
                 ServerPduHint::Bell => assert_decode_encode_round_trip_property::<Bell>(&payload),
                 ServerPduHint::ServerCutText => assert_decode_encode_round_trip_property::<ServerCutText>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
-        } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
-            assert_decode_encode_round_trip_property::<MandatoryClientMessage>(&payload);
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ClientPduHint>(hint) {
+            match hint {
+                ClientPduHint::SetPixelFormat => assert_decode_encode_round_trip_property::<SetPixelFormat>(&payload),
+                ClientPduHint::SetEncodings => assert_decode_encode_round_trip_property::<SetEncodings>(&payload),
+                ClientPduHint::FramebufferUpdateRequest => assert_decode_encode_round_trip_property::<FramebufferUpdateRequest>(&payload),
+                ClientPduHint::KeyEvent => assert_decode_encode_round_trip_property::<KeyEvent>(&payload),
+                ClientPduHint::PointerEvent => assert_decode_encode_round_trip_property::<PointerEvent>(&payload),
+                ClientPduHint::ClientCutText => assert_decode_encode_round_trip_property::<ClientCutText>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
             match hint {
                 VncAuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<VncAuthenticationChallenge>(&payload),
                 VncAuthenticationPduHint::Response => assert_decode_encode_round_trip_property::<VncAuthenticationResponse>(&payload),
             }
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<DhAuthenticationPduHint>(hint).copied() {
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<DhAuthenticationPduHint>(hint).copied() {
             match hint {
                 DhAuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<DhChallenge>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ScreenHint>(hint).copied() {
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ScreenHint>(hint).copied() {
             match hint {
                 ScreenHint::Screen => assert_decode_encode_round_trip_property::<Screen>(&payload),
                 ScreenHint::ExtendedDesktopSize => assert_decode_encode_round_trip_property::<ExtendedDesktopSize>(&payload),

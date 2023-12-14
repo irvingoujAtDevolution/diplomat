@@ -1,16 +1,14 @@
 use core::any::TypeId;
 
-use ironvnc_pdu::encoding::{EncodingId, RectangleHeader};
-use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_core::{AsAny, EncodingId, RectangleHeader, WriteBuf};
 
-use crate::as_any::AsAny;
 use crate::{SessionCtx, SessionResult};
 
 pub trait MessageHandler {
     /// Returns the message type this handler is interested into
     fn interest(&self) -> u8;
 
-    fn find_frame_length(&self, ctx: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_pdu::Error>;
+    fn find_frame_length(&self, ctx: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error>;
 
     fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()>;
 }
@@ -50,9 +48,8 @@ pub use self::helpers::{make_action_handler, make_message_handler, make_rectangl
 mod helpers {
     use alloc::boxed::Box;
 
+    use ironvnc_core::{Encoding, FindLength, PduDecode, TypeTag};
     use ironvnc_graphics::PixelsDecoder;
-    use ironvnc_pdu::encoding::Encoding;
-    use ironvnc_pdu::{Pdu as _, PduDecode, TypedPdu};
 
     use super::*;
     use crate::SessionEvent;
@@ -132,7 +129,7 @@ mod helpers {
         /// Returns the message type this handler is interested into
         fn interest(&self) -> u8;
 
-        fn find_frame_length(&self, ctx: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_pdu::Error>;
+        fn find_frame_length(&self, ctx: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error>;
 
         fn handle(&mut self, ctx: &mut SessionCtx, message: T, out: &mut WriteBuf) -> SessionResult<()>;
     }
@@ -140,7 +137,7 @@ mod helpers {
     impl<F, T> StaticMessageHandler<T, ArgsCtxOut> for F
     where
         F: FnMut(T, &mut SessionCtx, &mut WriteBuf) -> SessionResult<()>,
-        T: TypedPdu,
+        T: FindLength + TypeTag,
     {
         #[inline]
         fn interest(&self) -> u8 {
@@ -148,10 +145,10 @@ mod helpers {
         }
 
         #[inline]
-        fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_pdu::Error> {
+        fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
             match T::find_frame_length(bytes) {
                 Ok(length) => Ok(Some(length)),
-                Err(ironvnc_pdu::Error::NotEnoughBytes { .. }) => Ok(None),
+                Err(ironvnc_core::Error::NotEnoughBytes { .. }) => Ok(None),
                 Err(e) => Err(e),
             }
         }
@@ -165,7 +162,7 @@ mod helpers {
     impl<F, T> StaticMessageHandler<T, ArgsOut> for F
     where
         F: FnMut(T, &mut WriteBuf) -> SessionResult<()>,
-        T: TypedPdu,
+        T: FindLength + TypeTag,
     {
         #[inline]
         fn interest(&self) -> u8 {
@@ -173,10 +170,10 @@ mod helpers {
         }
 
         #[inline]
-        fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_pdu::Error> {
+        fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
             match T::find_frame_length(bytes) {
                 Ok(length) => Ok(Some(length)),
-                Err(ironvnc_pdu::Error::NotEnoughBytes { .. }) => Ok(None),
+                Err(ironvnc_core::Error::NotEnoughBytes { .. }) => Ok(None),
                 Err(e) => Err(e),
             }
         }
@@ -190,7 +187,7 @@ mod helpers {
     impl<F, T> StaticMessageHandler<T, ArgsCtx> for F
     where
         F: FnMut(T, &mut SessionCtx) -> SessionResult<()>,
-        T: TypedPdu,
+        T: FindLength + TypeTag,
     {
         #[inline]
         fn interest(&self) -> u8 {
@@ -198,10 +195,10 @@ mod helpers {
         }
 
         #[inline]
-        fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_pdu::Error> {
+        fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
             match T::find_frame_length(bytes) {
                 Ok(length) => Ok(Some(length)),
-                Err(ironvnc_pdu::Error::NotEnoughBytes { .. }) => Ok(None),
+                Err(ironvnc_core::Error::NotEnoughBytes { .. }) => Ok(None),
                 Err(e) => Err(e),
             }
         }
@@ -215,7 +212,7 @@ mod helpers {
     impl<F, T> StaticMessageHandler<T, ArgsNone> for F
     where
         F: FnMut(T) -> SessionResult<()>,
-        T: TypedPdu,
+        T: FindLength + TypeTag,
     {
         #[inline]
         fn interest(&self) -> u8 {
@@ -223,10 +220,10 @@ mod helpers {
         }
 
         #[inline]
-        fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_pdu::Error> {
+        fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
             match T::find_frame_length(bytes) {
                 Ok(length) => Ok(Some(length)),
-                Err(ironvnc_pdu::Error::NotEnoughBytes { .. }) => Ok(None),
+                Err(ironvnc_core::Error::NotEnoughBytes { .. }) => Ok(None),
                 Err(e) => Err(e),
             }
         }
@@ -241,7 +238,7 @@ mod helpers {
     pub fn make_message_handler<H, T, Marker>(handler: H) -> impl MessageHandler
     where
         H: StaticMessageHandler<T, Marker>,
-        T: TypedPdu + for<'de> PduDecode<'de>,
+        T: FindLength + TypeTag + for<'de> PduDecode<'de>,
     {
         struct Inner<InnerH, InnerT, InnerMarker> {
             inner: InnerH,
@@ -251,7 +248,7 @@ mod helpers {
         impl<InnerH, InnerT, InnerMarker> MessageHandler for Inner<InnerH, InnerT, InnerMarker>
         where
             InnerH: StaticMessageHandler<InnerT, InnerMarker>,
-            InnerT: TypedPdu + for<'de> PduDecode<'de>,
+            InnerT: FindLength + TypeTag + for<'de> PduDecode<'de>,
         {
             #[inline]
             fn interest(&self) -> u8 {
@@ -259,7 +256,7 @@ mod helpers {
             }
 
             #[inline]
-            fn find_frame_length(&self, ctx: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_pdu::Error> {
+            fn find_frame_length(&self, ctx: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
                 self.inner.find_frame_length(ctx, bytes)
             }
 

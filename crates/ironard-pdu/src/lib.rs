@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
@@ -9,15 +10,9 @@ mod drag_event;
 mod scroll_wheel;
 mod set_display;
 
-use core::any::Any;
-
-use ironvnc_pdu::client::ClientPdu;
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::encoding::{Encoding, EncodingId};
-use ironvnc_pdu::pixel_format::PixelFormat;
-use ironvnc_pdu::{
-    cast_length, define_encoding_set, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Error, Pdu, PduDecode,
-    PduEncode, PduHint, TypedPdu,
+use ironvnc_core::{
+    cast_length, ensure_size, impl_pdu_pod, ClientPdu, Encoding, EncodingId, Error, FindLength, GetHint, Hint,
+    PduDecode, PduEncode, PixelFormat, ReadCursor, TypeTag as _, WriteCursor,
 };
 
 #[rustfmt::skip]
@@ -38,7 +33,7 @@ pub enum ArdClientPduHint {
     ArdScrollWheelEvent,
 }
 
-impl PduHint for ArdClientPduHint {
+impl Hint for ArdClientPduHint {
     fn as_str(&self) -> &'static str {
         match &self {
             ArdClientPduHint::ArdAutoFrameUpdate => "ArdAutoFrameUpdate",
@@ -46,25 +41,9 @@ impl PduHint for ArdClientPduHint {
             ArdClientPduHint::ArdScrollWheelEvent => "ArdScrollWheelEvent",
         }
     }
-
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ArdClientMessageHint;
-
-impl PduHint for ArdClientMessageHint {
-    fn as_str(&self) -> &'static str {
-        "ArdClientMessageHint"
-    }
-
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-}
-
+// TODO(@CBenoit): consider removing this type
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum ArdClientMessage {
@@ -73,23 +52,32 @@ pub enum ArdClientMessage {
     ArdScrollWheelEvent(ArdScrollWheelEvent),
 }
 
-impl ClientPdu for ArdClientMessage {}
-
 impl_pdu_pod!(ArdClientMessage);
 
-impl Pdu for ArdClientMessage {
-    const HINT: &'static dyn PduHint = &ArdClientMessageHint;
-    const FIXED_PART_SIZE: usize = 1 /*  message-type */;
+impl ClientPdu for ArdClientMessage {}
+
+impl GetHint for ArdClientMessage {
+    fn hint(&self) -> &'static dyn Hint {
+        match self {
+            ArdClientMessage::ArdAutoFrameUpdate(_) => &ArdClientPduHint::ArdAutoFrameUpdate,
+            ArdClientMessage::ArdSetDisplay(_) => &ArdClientPduHint::ArdSetDisplay,
+            ArdClientMessage::ArdScrollWheelEvent(_) => &ArdClientPduHint::ArdScrollWheelEvent,
+        }
+    }
+}
+
+impl FindLength for ArdClientMessage {
+    const FIXED_PART_SIZE: usize = 1 /* message-type */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+        ensure_size!(name: "ArdClientMessage", in: bytes, size: Self::FIXED_PART_SIZE);
 
         match bytes[0] {
             ArdAutoFrameUpdate::MESSAGE_TYPE => ArdAutoFrameUpdate::find_frame_length(bytes),
             ArdSetDisplay::MESSAGE_TYPE => ArdSetDisplay::find_frame_length(bytes),
             ArdScrollWheelEvent::MESSAGE_TYPE => ArdScrollWheelEvent::find_frame_length(bytes),
             unexpected => Err(Error::UnexpectedMessageType {
-                name: Self::HINT.as_str(),
+                name: "ArdClientMessage",
                 got: unexpected,
             }),
         }
@@ -102,14 +90,6 @@ impl PduEncode for ArdClientMessage {
             ArdClientMessage::ArdAutoFrameUpdate(ard_auto_frame_update) => ard_auto_frame_update.encode_cursor(dst),
             ArdClientMessage::ArdSetDisplay(ard_set_display) => ard_set_display.encode_cursor(dst),
             ArdClientMessage::ArdScrollWheelEvent(ard_scroll_wheel_event) => ard_scroll_wheel_event.encode_cursor(dst),
-        }
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        match self {
-            ArdClientMessage::ArdAutoFrameUpdate(_) => &ArdClientPduHint::ArdAutoFrameUpdate,
-            ArdClientMessage::ArdSetDisplay(_) => &ArdClientPduHint::ArdSetDisplay,
-            ArdClientMessage::ArdScrollWheelEvent(_) => &ArdClientPduHint::ArdScrollWheelEvent,
         }
     }
 
@@ -127,7 +107,7 @@ impl<'de> PduDecode<'de> for ArdClientMessage {
     where
         Self: Sized,
     {
-        ensure_fixed_part_size!(in: src);
+        ensure_size!(name: "ArdClientMessage", in: src, size: Self::FIXED_PART_SIZE);
 
         let message = match src.peek_u8() {
             ArdAutoFrameUpdate::MESSAGE_TYPE => {
@@ -139,7 +119,7 @@ impl<'de> PduDecode<'de> for ArdClientMessage {
             }
             unexpected => {
                 return Err(Error::UnexpectedMessageType {
-                    name: Self::HINT.as_str(),
+                    name: "ArdClientMessage",
                     got: unexpected,
                 })
             }
@@ -176,16 +156,5 @@ impl Encoding for ArdMvs {
         let len: usize = cast_length!(u32::from_be_bytes(tag), "ArdMvs", "length")?;
 
         Ok(Self::TAG_LENGTH + len)
-    }
-}
-
-define_encoding_set! {
-    #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-    pub struct ArdEncodingSet => enum ArdEncoding {
-        ArdMvs,
-        ArdDisplayInfo,
-        ArdDisplayInfo2,
-        ArdCursorImageAlpha,
-        ArdCursorPosition,
     }
 }

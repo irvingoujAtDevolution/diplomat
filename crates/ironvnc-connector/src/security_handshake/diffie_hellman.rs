@@ -1,3 +1,11 @@
+//! The [Diffie-Hellman Authentication][src1] security handshake
+//!
+//! This security scheme is also commonly referred to as the ["ARD authentication" or "Mac authentication"][src2].
+//! It is not a proprietary Apple thing, but rarely, if ever, shows up outside of ARD servers.
+//!
+//! [src1]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#diffie-hellman-authentication
+//! [src2]: https://cafbit.com/post/apple_remote_desktop_quirks/
+
 use alloc::boxed::Box;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -8,11 +16,8 @@ use aes::cipher::block_padding::NoPadding;
 use aes::cipher::{BlockEncryptMut, KeyInit};
 use aes::Aes128;
 use ecb::Encryptor as EcbEncryptor;
-use ironvnc_pdu::cursor::WriteCursor;
-use ironvnc_pdu::handshake::SecurityType;
-use ironvnc_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
-use ironvnc_pdu::write_buf::WriteBuf;
-use ironvnc_pdu::{PduDecode, PduEncode};
+use ironvnc_core::{PduDecode, PduEncode, SecurityType, WriteBuf, WriteCursor};
+use ironvnc_rfc6143_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
 use num_bigint_dig::BigUint;
 
 use crate::client::GenericAuthIdentity;
@@ -21,10 +26,10 @@ use crate::secret::Secret;
 use crate::security_handshake::{SecurityHandshake, VncRand};
 use crate::{ConnectorResult, Error, NextFrameInfo, Sequence, State};
 
-// https://cafbit.com/post/apple_remote_desktop_quirks/
-// Credentials are packed into { username[64], password[64] } structure during authorization
-// Null-terminate each.
-// So, the username or password can have a maximum of 63 bytes in length
+// TODO(@CBenoit): move to ironvnc-rfbext-impl crate
+
+// Credentials are packed in plaintext into a 128-byte structure: { char[64] username, char[64] password }
+// Each field is null-terminated, and thus the username or password will be 63 bytes long at most.
 pub const MAX_USERNAME_LEN: usize = 63;
 pub const MAX_PASSWORD_LEN: usize = 63;
 
@@ -157,6 +162,7 @@ impl State for DhAuthenticationState {
 
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[doc(alias("ARD authentication", "Mac authentication"))]
 pub struct DhSecurityHandshake {
     session_key: Option<Secret<[u8; AES128_KEY_LEN]>>,
     auth_identity: DhAuthIdentity,

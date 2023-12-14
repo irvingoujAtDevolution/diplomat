@@ -1,7 +1,7 @@
 use std::io;
 
 use bytes::{Bytes, BytesMut};
-use ironvnc_pdu::PduEncode;
+use ironvnc_core::PduEncode;
 
 pub struct Framed<S> {
     stream: S,
@@ -46,9 +46,9 @@ impl<S> Framed<S> {
 /// Function to call when there are no more bytes available to be read from the underlying I/O.
 fn decode_frame_eof<F>(buf: &mut BytesMut, find_frame_length_fn: F) -> io::Result<Option<Bytes>>
 where
-    F: FnOnce(&[u8]) -> Result<usize, ironvnc_pdu::Error>,
+    F: FnOnce(&[u8]) -> Result<usize, ironvnc_core::Error>,
 {
-    match ironvnc_pdu::decode_frame(buf, find_frame_length_fn)? {
+    match ironvnc_core::decode_frame(buf, find_frame_length_fn)? {
         Some(frame) => Ok(Some(frame)),
         None => {
             if buf.is_empty() {
@@ -73,11 +73,11 @@ mod __tokio_impl {
     {
         pub async fn read_frame<F>(&mut self, find_frame_length_fn: F) -> io::Result<Option<Bytes>>
         where
-            F: Fn(&[u8]) -> Result<usize, ironvnc_pdu::Error>,
+            F: Fn(&[u8]) -> Result<usize, ironvnc_core::Error>,
         {
             loop {
                 // Try decoding and see if a frame has been received already
-                if let Some(frame) = ironvnc_pdu::decode_frame(&mut self.buf, &find_frame_length_fn)? {
+                if let Some(frame) = ironvnc_core::decode_frame(&mut self.buf, &find_frame_length_fn)? {
                     return Ok(Some(frame));
                 }
 
@@ -128,7 +128,7 @@ mod __tokio_impl {
             use tokio::io::AsyncWriteExt as _;
 
             let mut buf = BytesMut::new();
-            ironvnc_pdu::encode_frame(message, &mut buf)?;
+            ironvnc_core::encode_frame(message, &mut buf)?;
 
             self.stream.write_all(&buf).await?;
             self.stream.flush().await?;
@@ -164,7 +164,7 @@ mod __futures_impl {
         {
             loop {
                 // Try decoding and see if a frame has been received already
-                if let Some(frame) = ironvnc_pdu::decode_frame(&mut self.buf)? {
+                if let Some(frame) = ironvnc_core::decode_frame(&mut self.buf)? {
                     return Ok(Some(frame));
                 }
 
@@ -220,7 +220,7 @@ mod __futures_impl {
             use futures_util::io::AsyncWriteExt as _;
 
             let mut buf = BytesMut::new();
-            ironvnc_pdu::encode_frame(message, &mut buf)?;
+            ironvnc_core::encode_frame(message, &mut buf)?;
 
             self.stream.write_all(&buf).await?;
             self.stream.flush().await?;

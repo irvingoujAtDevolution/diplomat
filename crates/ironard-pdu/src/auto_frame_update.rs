@@ -1,10 +1,8 @@
 use core::fmt::Debug;
 
-use ironvnc_pdu::client::ClientPdu;
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::padding::Padding;
-use ironvnc_pdu::{
-    ensure_body_fixed_part_size, impl_pdu_pod, Error, PduHint, TypedPdu, TypedPduDecode, TypedPduEncode,
+use ironvnc_core::{
+    ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, ClientPdu, Error, Hint, Padding, ReadCursor, StaticHint,
+    TypeTag, TypedPduDecode, TypedPduEncode, WriteCursor,
 };
 
 use crate::ArdClientPduHint;
@@ -24,12 +22,17 @@ impl ClientPdu for ArdAutoFrameUpdate {}
 
 impl_pdu_pod!(ArdAutoFrameUpdate);
 
-impl TypedPdu for ArdAutoFrameUpdate {
-    const HINT: &'static dyn PduHint = &ArdClientPduHint::ArdAutoFrameUpdate;
+impl TypeTag for ArdAutoFrameUpdate {
     const MESSAGE_TYPE: u8 = 9;
+}
 
-    const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2
-        /* enabled */ + 4/* interval */ + 2 /* x_pos */ + 2 /* y_pos */
+impl StaticHint for ArdAutoFrameUpdate {
+    const HINT: &'static dyn Hint = &ArdClientPduHint::ArdAutoFrameUpdate;
+}
+
+impl BodyFindLength for ArdAutoFrameUpdate {
+    const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* enabled */ + 4 /* interval */
+        + 2 /* x_pos */ + 2 /* y_pos */
         + 2 /* width */ + 2 /* height */;
 
     fn find_body_length(_: &[u8]) -> Result<usize, Error> {
@@ -64,10 +67,6 @@ impl TypedPduEncode for ArdAutoFrameUpdate {
         dst.write_u16(self.height);
 
         Ok(())
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        <Self as TypedPdu>::HINT
     }
 
     fn body_length(&self) -> usize {

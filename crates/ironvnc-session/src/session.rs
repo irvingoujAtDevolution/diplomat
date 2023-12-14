@@ -6,14 +6,14 @@ use core::any::TypeId;
 use std::collections::HashMap as Map;
 
 use anyhow::Context as _;
+use ironvnc_core::{
+    EncodingId, EncodingSet, FindLengthWithCtx as _, PduDecodeWithContext as _, PduEncode as _, PixelFormat,
+    TypeTag as _, WriteBuf,
+};
 use ironvnc_graphics::{Framebuffer, COLOR_DARK};
-use ironvnc_pdu::client::{FramebufferUpdateRequest, MouseButtonMask};
-use ironvnc_pdu::encoding::{EncodingId, EncodingSet};
-use ironvnc_pdu::initialisation::ServerInit;
-use ironvnc_pdu::pixel_format::PixelFormat;
-use ironvnc_pdu::server::{FramebufferUpdate, MandatoryServerMessageContext};
-use ironvnc_pdu::write_buf::WriteBuf;
-use ironvnc_pdu::{PduDecodeWithContext as _, PduEncode as _, PduWithContext as _, TypedPdu as _};
+use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, MouseButtonMask};
+use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, MandatoryServerMessageContext};
 
 use crate::{
     ActionHandler, EventQueue, Extensions, IntoBox, MessageHandler, RectangleHandler, SessionAction, SessionBuilder,
@@ -22,11 +22,11 @@ use crate::{
 
 /// A generic, sans-IO framework for a VNC (or RFB) session
 ///
-/// The RFB protocol being a truly "thin client" protocol, there is very few requirements
-/// for the client. [RFC 6143] is describing the smallest set of non-optional features, but
-/// everything else is basically an extension.
+/// As the RFB protocol is a truly "thin client" protocol, there are very few requirements for the client.
+/// [RFC 6143], which defines the RFB protocol, describes the minimal set of non-optional features.
+/// Everything else is basically an extension.
 ///
-/// For this reason, our implementation is very modular.
+/// In line with this streamlined feature set, our implementation also embraces simplicity and prioritizes modularity.
 /// Instead of handling everything out of the box, the user is expected to register handlers for
 /// managing various features:
 ///
@@ -46,8 +46,8 @@ use crate::{
 /// - Temporarily override a handler with another by restoring the original later.
 /// - Decorate the original handler by wrapping it.
 ///
-/// It is encouraged to provide one or multiple [`SessionPreset`](crate::SessionPreset)s in "impl" crates
-/// so that user code don’t have to specify all the details when initializing the session.
+/// It is encouraged to provide one or multiple [`SessionPreset`](crate::SessionPreset)s in implementing crates
+/// so that user code don’t have to register all the handlers manually when initializing the session.
 ///
 /// Because this is a sans-IO interface, it is highly reusable and code written against it will
 /// be too. This also [generally good for simplicity, testability and correctness](why-sans-io).
@@ -183,7 +183,7 @@ impl Session {
         &self,
         bytes: &[u8],
         _token: &ReadyToProcess,
-    ) -> Result<Option<usize>, ironvnc_pdu::Error> {
+    ) -> Result<Option<usize>, ironvnc_core::Error> {
         if bytes.is_empty() {
             return Ok(None);
         }
@@ -196,15 +196,15 @@ impl Session {
                 encoding_set: self.ctx.encoding_set.as_ref(),
             };
 
-            match FramebufferUpdate::find_frame_length(bytes, &ctx) {
+            match FramebufferUpdate::find_frame_length_with_ctx(bytes, &ctx) {
                 Ok(length) => Some(length),
-                Err(ironvnc_pdu::Error::NotEnoughBytes { .. }) => None,
+                Err(ironvnc_core::Error::NotEnoughBytes { .. }) => None,
                 Err(e) => return Err(e),
             }
         } else if let Some(handler) = self.message_handlers.get(&message_type) {
             handler.find_frame_length(&self.ctx, bytes)?
         } else {
-            return Err(ironvnc_pdu::Error::UnexpectedMessageType {
+            return Err(ironvnc_core::Error::UnexpectedMessageType {
                 name: "message-type",
                 got: message_type,
             });

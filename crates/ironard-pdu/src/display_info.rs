@@ -1,11 +1,9 @@
 use alloc::vec::Vec;
 use core::fmt::{Display, Formatter};
 
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::encoding::{Encoding, EncodingId};
-use ironvnc_pdu::pixel_format::PixelFormat;
-use ironvnc_pdu::{
-    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Error, Pdu, PduDecode, PduEncode, PduHint,
+use ironvnc_core::{
+    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Encoding, EncodingId, Error, FindLength, Hint,
+    PduDecode, PduEncode, PixelFormat, ReadCursor, StaticHint, WriteCursor,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -16,7 +14,7 @@ pub enum DisplayInfoPduHint {
     ArdDisplayInfo2,
 }
 
-impl PduHint for DisplayInfoPduHint {
+impl Hint for DisplayInfoPduHint {
     fn as_str(&self) -> &'static str {
         match self {
             DisplayInfoPduHint::ArdDisplay => "ArdDisplay",
@@ -24,10 +22,6 @@ impl PduHint for DisplayInfoPduHint {
             DisplayInfoPduHint::ArdDisplayInfo => "ArdDisplayInfo",
             DisplayInfoPduHint::ArdDisplayInfo2 => "ArdDisplayInfo2",
         }
-    }
-
-    fn as_any(&self) -> &dyn core::any::Any {
-        self
     }
 }
 
@@ -38,8 +32,13 @@ pub struct ArdDisplay {
     pub pixel_format: PixelFormat,
 }
 
-impl Pdu for ArdDisplay {
-    const HINT: &'static dyn PduHint = &DisplayInfoPduHint::ArdDisplay;
+impl_pdu_pod!(ArdDisplay);
+
+impl StaticHint for ArdDisplay {
+    const HINT: &'static dyn Hint = &DisplayInfoPduHint::ArdDisplay;
+}
+
+impl FindLength for ArdDisplay {
     const FIXED_PART_SIZE: usize = 4 /* display_flags */ + PixelFormat::SIZE;
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
@@ -66,16 +65,10 @@ impl PduEncode for ArdDisplay {
         Ok(())
     }
 
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
-    }
-
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE
     }
 }
-
-impl_pdu_pod!(ArdDisplay);
 
 #[derive(Debug, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -86,8 +79,13 @@ pub struct ArdDisplayInfo {
     pub displays: Vec<ArdDisplay>,
 }
 
-impl Pdu for ArdDisplayInfo {
-    const HINT: &'static dyn PduHint = &DisplayInfoPduHint::ArdDisplayInfo;
+impl_pdu_pod!(ArdDisplayInfo);
+
+impl StaticHint for ArdDisplayInfo {
+    const HINT: &'static dyn Hint = &DisplayInfoPduHint::ArdDisplayInfo;
+}
+
+impl FindLength for ArdDisplayInfo {
     const FIXED_PART_SIZE: usize = 2 /* width */ +  2 /* height */ + 4 /* version */ + 2 /* displays count */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
@@ -144,16 +142,10 @@ impl PduEncode for ArdDisplayInfo {
         Ok(())
     }
 
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
-    }
-
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE + self.displays.len() * ArdDisplay::FIXED_PART_SIZE
     }
 }
-
-impl_pdu_pod!(ArdDisplayInfo);
 
 impl Encoding for ArdDisplayInfo {
     const ID: EncodingId = EncodingId::ARD_DISPLAY_INFO;
@@ -191,8 +183,13 @@ pub struct ArdDisplay2 {
     pub pixel_format: PixelFormat,
 }
 
-impl Pdu for ArdDisplay2 {
-    const HINT: &'static dyn PduHint = &DisplayInfoPduHint::ArdDisplay2;
+impl_pdu_pod!(ArdDisplay2);
+
+impl StaticHint for ArdDisplay2 {
+    const HINT: &'static dyn Hint = &DisplayInfoPduHint::ArdDisplay2;
+}
+
+impl FindLength for ArdDisplay2 {
     const FIXED_PART_SIZE: usize = 8 /* backing_scale_factor */ + 8 /* display_scale_factor */ + 4 /* display_id */ + 2 /* display_top */
             + 2 /* display_left */  + 2 /* display_button */ + 2 /* display_right */ + 2 /* backing_top */ + 2 /* backing_left */
             + 2 /* backing_bottom */ + 2 /* backing_right */ + 4 /* display_flags */
@@ -247,10 +244,6 @@ impl PduEncode for ArdDisplay2 {
         Ok(())
     }
 
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
-    }
-
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE
     }
@@ -278,8 +271,6 @@ impl PartialEq for ArdDisplay2 {
                 || self.backing_scale_factor == other.scale_factor)
     }
 }
-
-impl_pdu_pod!(ArdDisplay2);
 
 // begin-no-coverage //
 impl Display for ArdDisplay2 {
@@ -320,8 +311,13 @@ pub struct ArdDisplayInfo2 {
     pub displays: Vec<ArdDisplay2>,
 }
 
-impl Pdu for ArdDisplayInfo2 {
-    const HINT: &'static dyn PduHint = &DisplayInfoPduHint::ArdDisplayInfo2;
+impl_pdu_pod!(ArdDisplayInfo2);
+
+impl StaticHint for ArdDisplayInfo2 {
+    const HINT: &'static dyn Hint = &DisplayInfoPduHint::ArdDisplayInfo2;
+}
+
+impl FindLength for ArdDisplayInfo2 {
     const FIXED_PART_SIZE: usize = 2 /* version */ + 2 /* global_display_width */ + 2 /* global_display_height */
         + 2 /* global_backing_width */ + 2 /* global_backing_height */ + 4 /* display_id */ + 4 /* display_flags */
         + 2 /* displays count */;
@@ -402,16 +398,10 @@ impl PduEncode for ArdDisplayInfo2 {
         Ok(())
     }
 
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
-    }
-
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE + self.displays.len() * ArdDisplay2::FIXED_PART_SIZE
     }
 }
-
-impl_pdu_pod!(ArdDisplayInfo2);
 
 // begin-no-coverage //
 impl Display for ArdDisplayInfo2 {

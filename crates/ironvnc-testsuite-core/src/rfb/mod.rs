@@ -1,21 +1,19 @@
-use ironvnc_pdu::client::{
-    FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask, OwnedMandatoryClientMessage,
-    PointerEvent, SetEncodings, SetPixelFormat,
+use ironvnc_core::{BitsPerPixel, Hint, PduEncode, PixelFormat, SecurityType, StaticHint as _, VncString};
+use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
+use ironvnc_rfc6143_pdu::client::{
+    ClientCutText, FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask,
+    OwnedMandatoryClientMessage, PointerEvent, SetEncodings, SetPixelFormat,
 };
-use ironvnc_pdu::handshake::{
+use ironvnc_rfc6143_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
-    SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38, SecurityType,
+    SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
-use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
-use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
-use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
-use ironvnc_pdu::server::{
+use ironvnc_rfc6143_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
+use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
+use ironvnc_rfc6143_pdu::server::{
     Bell, Color, FramebufferUpdate, MandatoryServerMessage, OwnedFramebufferUpdate, OwnedMandatoryServerMessage,
     ServerCutText, SetColorMapEntries,
 };
-use ironvnc_pdu::string::VncString;
-use ironvnc_pdu::{Pdu as _, PduEncode, PduHint};
 use proptest::collection::vec;
 use proptest::prelude::*;
 
@@ -59,7 +57,7 @@ where
     })
 }
 
-pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
+pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     prop_oneof![
         payload(protocol_version()).prop_map(|(_, payload)| (ProtocolVersion::HINT, payload)),
         payload(security_list_v37()).prop_map(|(_, payload)| (SecurityListV37::HINT, payload)),
@@ -69,7 +67,12 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
         payload(security_result_v33()).prop_map(|(_, payload)| (SecurityResultV33::HINT, payload)),
         payload(client_init()).prop_map(|(_, payload)| (ClientInit::HINT, payload)),
         payload(server_init()).prop_map(|(_, payload)| (ServerInit::HINT, payload)),
-        payload(mandatory_client_message()).prop_map(|(_, payload)| (MandatoryClientMessage::HINT, payload)),
+        payload(set_pixel_format()).prop_map(|(_, payload)| (SetPixelFormat::HINT, payload)),
+        payload(set_encodings()).prop_map(|(_, payload)| (SetEncodings::HINT, payload)),
+        payload(framebuffer_update_request()).prop_map(|(_, payload)| (FramebufferUpdateRequest::HINT, payload)),
+        payload(key_event()).prop_map(|(_, payload)| (KeyEvent::HINT, payload)),
+        payload(pointer_event()).prop_map(|(_, payload)| (PointerEvent::HINT, payload)),
+        payload(client_cut_text()).prop_map(|(_, payload)| (ClientCutText::HINT, payload)),
         payload(vnc_authentication_challenge()).prop_map(|(_, payload)| (VncAuthenticationChallenge::HINT, payload)),
         payload(vnc_authentication_response()).prop_map(|(_, payload)| (VncAuthenticationResponse::HINT, payload)),
         payload(dh_challenge()).prop_map(|(_, payload)| (DhChallenge::HINT, payload)),
@@ -244,7 +247,7 @@ pub fn mandatory_client_message() -> impl Strategy<Value = OwnedMandatoryClientM
     prop_oneof![
         set_pixel_format().prop_map(MandatoryClientMessage::SetPixelFormat),
         set_encodings().prop_map(MandatoryClientMessage::SetEncodings),
-        frame_buffer_update_request().prop_map(MandatoryClientMessage::FramebufferUpdateRequest),
+        framebuffer_update_request().prop_map(MandatoryClientMessage::FramebufferUpdateRequest),
         key_event().prop_map(MandatoryClientMessage::KeyEvent),
         pointer_event().prop_map(MandatoryClientMessage::PointerEvent),
         client_cut_text().prop_map(MandatoryClientMessage::ClientCutText),
@@ -267,7 +270,7 @@ prop_compose! {
     }
 }
 
-pub fn frame_buffer_update_request() -> impl Strategy<Value = FramebufferUpdateRequest> {
+pub fn framebuffer_update_request() -> impl Strategy<Value = FramebufferUpdateRequest> {
     (
         prop::bool::ANY,
         (1..u16::MAX).no_shrink(),

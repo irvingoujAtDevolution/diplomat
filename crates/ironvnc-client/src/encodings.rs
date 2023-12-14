@@ -1,10 +1,11 @@
-use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
-use ironvnc::pdu::define_encoding_set;
-use ironvnc::pdu::encoding::{Cursor, ExtendedClipboard, Raw, Zlib};
-use ironvnc::pdu::screen::ExtendedDesktopSize;
+use ironvnc::ard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
+use ironvnc::core::define_encoding_set;
+use ironvnc::rfbext_pdu::encoding::{ExtendedClipboard, Zlib};
+use ironvnc::rfbext_pdu::screen::ExtendedDesktopSize;
+use ironvnc::rfc6143_pdu::encoding::{Cursor, Raw};
 
 define_encoding_set! {
-    /// Encoding set supported by IronVNC client
+    /// Encoding set supported by IronVNC viewer
     pub struct IronEncodingSet => enum IronEncoding {
         // -- Encodings -- //
         // The order in which we specify them is used as a hint to the server for the client preference.

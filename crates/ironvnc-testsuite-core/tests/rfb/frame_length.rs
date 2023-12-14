@@ -1,17 +1,18 @@
-use ironvnc_pdu::client::{MandatoryClientMessage, MandatoryClientMessageHint};
-use ironvnc_pdu::cursor::ReadCursor;
-use ironvnc_pdu::handshake::{
+use ironvnc_core::{PduEncode, ReadCursor};
+use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
+use ironvnc_rfc6143_pdu::client::{
+    ClientCutText, ClientPduHint, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat,
+};
+use ironvnc_rfc6143_pdu::handshake::{
     HandshakePduHint, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33,
     SecurityResultV38,
 };
-use ironvnc_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
-use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
-use ironvnc_pdu::security::{
+use ironvnc_rfc6143_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
+use ironvnc_rfc6143_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
     VncAuthenticationResponse,
 };
-use ironvnc_pdu::server::{Bell, ServerCutText, ServerPduHint, SetColorMapEntries};
-use ironvnc_pdu::PduEncode;
+use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, ServerPduHint, SetColorMapEntries};
 use ironvnc_testsuite_core::rfb::{self, any_payload};
 use ironvnc_testsuite_core::{assert_consumed_equal_frame_length_property, frame_length_tests};
 use proptest::prelude::*;
@@ -38,7 +39,7 @@ fn assert_consumed_equal_frame_length_property_dh_response() {
 #[test]
 fn consume_as_much_as_advertised() {
     proptest!(|((hint, payload) in any_payload())| {
-        if let Some(hint) = ironvnc_pdu::hint_downcast::<HandshakePduHint>(hint).copied() {
+        if let Some(hint) = ironvnc_core::hint_downcast::<HandshakePduHint>(hint).copied() {
             match hint {
                 HandshakePduHint::ProtocolVersion => assert_consumed_equal_frame_length_property::<ProtocolVersion>(&payload),
                 HandshakePduHint::SecurityListV37 => assert_consumed_equal_frame_length_property::<SecurityListV37>(&payload),
@@ -47,31 +48,38 @@ fn consume_as_much_as_advertised() {
                 HandshakePduHint::SecurityResultV38 => assert_consumed_equal_frame_length_property::<SecurityResultV38>(&payload),
                 HandshakePduHint::SecurityResultV33 => assert_consumed_equal_frame_length_property::<SecurityResultV33>(&payload),
             }
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<InitPduHint>(hint).copied() {
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<InitPduHint>(hint).copied() {
             match hint {
                 InitPduHint::ClientInit => assert_consumed_equal_frame_length_property::<ClientInit>(&payload),
                 InitPduHint::ServerInit => assert_consumed_equal_frame_length_property::<ServerInit>(&payload),
             }
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ServerPduHint>(hint).copied() {
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ServerPduHint>(hint).copied() {
             match hint {
                 ServerPduHint::SetColorMapEntries => assert_consumed_equal_frame_length_property::<SetColorMapEntries>(&payload),
                 ServerPduHint::Bell => assert_consumed_equal_frame_length_property::<Bell>(&payload),
                 ServerPduHint::ServerCutText => assert_consumed_equal_frame_length_property::<ServerCutText>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
-        } else if ironvnc_pdu::hint_is::<MandatoryClientMessageHint>(hint) {
-            assert_consumed_equal_frame_length_property::<MandatoryClientMessage>(&payload);
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ClientPduHint>(hint) {
+            match hint {
+                ClientPduHint::SetPixelFormat => assert_consumed_equal_frame_length_property::<SetPixelFormat>(&payload),
+                ClientPduHint::SetEncodings => assert_consumed_equal_frame_length_property::<SetEncodings>(&payload),
+                ClientPduHint::FramebufferUpdateRequest => assert_consumed_equal_frame_length_property::<FramebufferUpdateRequest>(&payload),
+                ClientPduHint::KeyEvent => assert_consumed_equal_frame_length_property::<KeyEvent>(&payload),
+                ClientPduHint::PointerEvent => assert_consumed_equal_frame_length_property::<PointerEvent>(&payload),
+                ClientPduHint::ClientCutText => assert_consumed_equal_frame_length_property::<ClientCutText>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
             match hint {
                 VncAuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<VncAuthenticationChallenge>(&payload),
                 VncAuthenticationPduHint::Response => assert_consumed_equal_frame_length_property::<VncAuthenticationResponse>(&payload),
             }
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<DhAuthenticationPduHint>(hint).copied() {
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<DhAuthenticationPduHint>(hint).copied() {
             match hint {
                 DhAuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<DhChallenge>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
-        } else if let Some(hint) = ironvnc_pdu::hint_downcast::<ScreenHint>(hint).copied() {
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ScreenHint>(hint).copied() {
             match hint {
                 ScreenHint::Screen => assert_consumed_equal_frame_length_property::<Screen>(&payload),
                 ScreenHint::ExtendedDesktopSize => assert_consumed_equal_frame_length_property::<ExtendedDesktopSize>(&payload),

@@ -18,12 +18,12 @@ test = false
 [features]
 internal = []
 default = []
-std = []
+std = ["ironvnc-core/std"]
 arbitrary = ["std", "dep:arbitrary"]
 
 [dependencies]
 cfg-if = { version = "1.0", features = [] }
-ironvnc-pdu.workspace = true # for Error only
+ironvnc-core.workspace = true # for Error only
 ironvnc-graphics.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }

@@ -2,7 +2,7 @@
 
 use ironvnc_connector::client::ClientConnector;
 use ironvnc_connector::Sequence as _;
-use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_core::WriteBuf;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|input: Input<'_>| {

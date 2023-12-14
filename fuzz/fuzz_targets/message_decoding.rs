@@ -9,21 +9,20 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
 };
-use ironvnc_pdu::client::MandatoryClientMessage;
-use ironvnc_pdu::cursor::ReadCursor;
-use ironvnc_pdu::handshake::{
+use ironvnc_core::{FindLength, PduDecode, ReadCursor, StaticName};
+use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
+use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
+use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_pdu::initialisation::{ClientInit, ServerInit};
-use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
-use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
-use ironvnc_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
-use ironvnc_pdu::{Pdu, PduDecode};
+use ironvnc_rfc6143_pdu::initialisation::{ClientInit, ServerInit};
+use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
+use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 use libfuzzer_sys::fuzz_target;
 
 fn decode<'de, M>(src: &'de [u8])
 where
-    M: core::fmt::Debug + PduDecode<'de> + Pdu + PartialEq,
+    M: core::fmt::Debug + PduDecode<'de> + FindLength + StaticName + PartialEq,
 {
     let frame_length_res = M::find_frame_length(src);
 
@@ -39,12 +38,12 @@ where
                 cursor_len_before - cursor_len_after,
                 frame_length,
                 "Message name: {}",
-                M::HINT.as_str()
+                M::NAME
             );
         }
         (Ok(_), Err(_)) => panic!(
             "was able to decode a {} message but not to find the frame length",
-            M::HINT.as_str()
+            M::NAME
         ),
         _ => {}
     }

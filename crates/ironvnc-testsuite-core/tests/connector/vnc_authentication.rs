@@ -9,7 +9,7 @@ macro_rules! vnc_authentication_step {
                 let auth_identity = VncAuthenticationAuthIdentity::new($passwd);
                 let mut handshake = VncAuthenticationHandshake::new(auth_identity);
 
-                let mut out = ::ironvnc_pdu::write_buf::WriteBuf::new();
+                let mut out = ::ironvnc_core::WriteBuf::new();
                 handshake.step(&$challenge, &mut out).unwrap();
                 let response = out.filled();
 

@@ -1,3 +1,3 @@
 # IronARD MVS
 
-ARD MVS codec implementation
+ARD MVS codec implementation.

@@ -17,7 +17,7 @@ frame_length_tests! {
 #[test]
 fn consume_as_much_as_advertised() {
     proptest!(|((hint, payload) in vencrypt::any_payload())| {
-        if let Some(hint) = ironvnc_pdu::hint_downcast::<VeNCryptPduHint>(hint).copied() {
+        if let Some(hint) = ironvnc_core::hint_downcast::<VeNCryptPduHint>(hint).copied() {
             match hint {
                 VeNCryptPduHint::ProtocolVersion => assert_consumed_equal_frame_length_property::<VeNCryptProtocolVersion>(&payload),
                 VeNCryptPduHint::Acknowledgment => assert_consumed_equal_frame_length_property::<VeNCryptAcknowledgment>(&payload),

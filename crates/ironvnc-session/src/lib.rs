@@ -1,10 +1,10 @@
+#![doc = include_str!("../README.md")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
 #[macro_use]
 extern crate tracing;
 
-mod as_any;
 mod builder;
 mod event;
 mod extensions;

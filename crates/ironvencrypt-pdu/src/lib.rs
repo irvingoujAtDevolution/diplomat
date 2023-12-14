@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
@@ -7,12 +8,9 @@ use core::fmt;
 use core::fmt::{Debug, Display, Formatter};
 use core::mem::size_of;
 
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::handshake::SecurityType;
-use ironvnc_pdu::string::VncStr;
-use ironvnc_pdu::{
-    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error, IntoOwnedPdu, Pdu,
-    PduDecode, PduEncode, PduHint,
+use ironvnc_core::{
+    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error, FindLength, Hint,
+    IntoOwned, PduDecode, PduEncode, ReadCursor, SecurityType, StaticHint, StaticName as _, VncStr, WriteCursor,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -30,7 +28,7 @@ impl Debug for VeNCryptPduHint {
     }
 }
 
-impl PduHint for VeNCryptPduHint {
+impl Hint for VeNCryptPduHint {
     fn as_str(&self) -> &'static str {
         match &self {
             VeNCryptPduHint::ProtocolVersion => "Version",
@@ -39,10 +37,6 @@ impl PduHint for VeNCryptPduHint {
             VeNCryptPduHint::SecuritySubtypeList => "SecuritySubtypeList",
             VeNCryptPduHint::VeNCryptPlain => "VeNCryptPlain",
         }
-    }
-
-    fn as_any(&self) -> &dyn core::any::Any {
-        self
     }
 }
 
@@ -55,9 +49,11 @@ pub struct VeNCryptProtocolVersion {
 
 impl_pdu_pod!(VeNCryptProtocolVersion);
 
-impl Pdu for VeNCryptProtocolVersion {
-    const HINT: &'static dyn PduHint = &VeNCryptPduHint::ProtocolVersion;
+impl StaticHint for VeNCryptProtocolVersion {
+    const HINT: &'static dyn Hint = &VeNCryptPduHint::ProtocolVersion;
+}
 
+impl FindLength for VeNCryptProtocolVersion {
     const FIXED_PART_SIZE: usize = 1 /* Major version number */ + 1 /* Minor version number */;
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
@@ -71,10 +67,6 @@ impl PduEncode for VeNCryptProtocolVersion {
         dst.write_u8(self.minor_version);
 
         Ok(())
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
     }
 
     fn frame_length(&self) -> usize {
@@ -101,9 +93,11 @@ pub struct VeNCryptAcknowledgment {
 
 impl_pdu_pod!(VeNCryptAcknowledgment);
 
-impl Pdu for VeNCryptAcknowledgment {
-    const HINT: &'static dyn PduHint = &VeNCryptPduHint::Acknowledgment;
+impl StaticHint for VeNCryptAcknowledgment {
+    const HINT: &'static dyn Hint = &VeNCryptPduHint::Acknowledgment;
+}
 
+impl FindLength for VeNCryptAcknowledgment {
     const FIXED_PART_SIZE: usize = 1 /* Ack */;
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
@@ -116,10 +110,6 @@ impl PduEncode for VeNCryptAcknowledgment {
         dst.write_u8(self.ack);
 
         Ok(())
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
     }
 
     fn frame_length(&self) -> usize {
@@ -175,9 +165,11 @@ impl VeNCryptSecuritySubtype {
 
 impl_pdu_pod!(VeNCryptSecuritySubtype);
 
-impl Pdu for VeNCryptSecuritySubtype {
-    const HINT: &'static dyn PduHint = &VeNCryptPduHint::SecuritySubtype;
+impl StaticHint for VeNCryptSecuritySubtype {
+    const HINT: &'static dyn Hint = &VeNCryptPduHint::SecuritySubtype;
+}
 
+impl FindLength for VeNCryptSecuritySubtype {
     const FIXED_PART_SIZE: usize = size_of::<u32>();
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
@@ -190,10 +182,6 @@ impl PduEncode for VeNCryptSecuritySubtype {
         dst.write_u32((*self).into());
 
         Ok(())
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
     }
 
     fn frame_length(&self) -> usize {
@@ -230,7 +218,7 @@ impl TryFrom<u32> for VeNCryptSecuritySubtype {
             other if other == u32::from(SecurityType::NONE) => Ok(VeNCryptSecuritySubtype::None),
             other if other == u32::from(SecurityType::VNC_AUTHENTICATION) => Ok(VeNCryptSecuritySubtype::Vnc),
             _ => Err(Error::InvalidMessage {
-                name: VeNCryptSecuritySubtype::HINT.as_str(),
+                name: VeNCryptSecuritySubtype::NAME,
                 field: "authentication subtype",
                 reason: "unknown subtype value",
             }),
@@ -282,9 +270,11 @@ pub struct VeNCryptSecuritySubtypeList {
 
 impl_pdu_pod!(VeNCryptSecuritySubtypeList);
 
-impl Pdu for VeNCryptSecuritySubtypeList {
-    const HINT: &'static dyn PduHint = &VeNCryptPduHint::SecuritySubtypeList;
+impl StaticHint for VeNCryptSecuritySubtypeList {
+    const HINT: &'static dyn Hint = &VeNCryptPduHint::SecuritySubtypeList;
+}
 
+impl FindLength for VeNCryptSecuritySubtypeList {
     const FIXED_PART_SIZE: usize = 1 /* subtypes-length */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
@@ -309,10 +299,6 @@ impl PduEncode for VeNCryptSecuritySubtypeList {
         }
 
         Ok(())
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
     }
 
     fn frame_length(&self) -> usize {
@@ -344,10 +330,10 @@ pub struct VeNCryptPlainCredentials<'a> {
 
 impl_pdu_borrowing!(VeNCryptPlainCredentials, VeNCryptPlainCredentialsOwned);
 
-impl<'a> IntoOwnedPdu for VeNCryptPlainCredentials<'a> {
+impl<'a> IntoOwned for VeNCryptPlainCredentials<'a> {
     type Owned = VeNCryptPlainCredentialsOwned;
 
-    fn into_owned_pdu(self) -> Self::Owned {
+    fn into_owned(self) -> Self::Owned {
         VeNCryptPlainCredentialsOwned {
             username: self.username.into_owned(),
             password: self.password.into_owned(),
@@ -355,9 +341,11 @@ impl<'a> IntoOwnedPdu for VeNCryptPlainCredentials<'a> {
     }
 }
 
-impl<'a> Pdu for VeNCryptPlainCredentials<'a> {
-    const HINT: &'static dyn PduHint = &VeNCryptPduHint::VeNCryptPlain;
+impl StaticHint for VeNCryptPlainCredentials<'_> {
+    const HINT: &'static dyn Hint = &VeNCryptPduHint::VeNCryptPlain;
+}
 
+impl FindLength for VeNCryptPlainCredentials<'_> {
     const FIXED_PART_SIZE: usize = 4 /* username-length */ + 4 /* password-length */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
@@ -380,10 +368,6 @@ impl<'a> PduEncode for VeNCryptPlainCredentials<'a> {
         dst.write_slice(self.password.as_bytes());
 
         Ok(())
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
     }
 
     fn frame_length(&self) -> usize {

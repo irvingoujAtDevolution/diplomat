@@ -1,7 +1,6 @@
-use ironvnc_pdu::client::ClientPdu;
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::{
-    ensure_body_fixed_part_size, impl_pdu_pod, Error, PduHint, TypedPdu, TypedPduDecode, TypedPduEncode,
+use ironvnc_core::{
+    ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, ClientPdu, Error, Hint, ReadCursor, StaticHint, TypeTag,
+    TypedPduDecode, TypedPduEncode, WriteCursor,
 };
 
 use crate::ArdClientPduHint;
@@ -14,15 +13,21 @@ pub struct ArdSetDisplay {
     pub screen_id: u32,
 }
 
-impl ClientPdu for ArdSetDisplay {}
-
 impl_pdu_pod!(ArdSetDisplay);
 
-impl TypedPdu for ArdSetDisplay {
-    const HINT: &'static dyn PduHint = &ArdClientPduHint::ArdSetDisplay;
-    const MESSAGE_TYPE: u8 = 13;
+impl ClientPdu for ArdSetDisplay {}
 
+impl StaticHint for ArdSetDisplay {
+    const HINT: &'static dyn Hint = &ArdClientPduHint::ArdSetDisplay;
+}
+
+impl TypeTag for ArdSetDisplay {
+    const MESSAGE_TYPE: u8 = 13;
+}
+
+impl BodyFindLength for ArdSetDisplay {
     const BODY_FIXED_PART_SIZE: usize = 1 /* global */ + 2 /* reserved */ + 4 /* screen-id */;
+
     fn find_body_length(_: &[u8]) -> Result<usize, Error> {
         Ok(Self::BODY_FIXED_PART_SIZE)
     }
@@ -49,10 +54,6 @@ impl TypedPduEncode for ArdSetDisplay {
         dst.write_u32(self.screen_id);
 
         Ok(())
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        <Self as TypedPdu>::HINT
     }
 
     fn body_length(&self) -> usize {

@@ -9,12 +9,12 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
 };
-use ironvnc_pdu::client::MandatoryClientMessage;
-use ironvnc_pdu::cursor::WriteCursor;
-use ironvnc_pdu::handshake::*;
-use ironvnc_pdu::initialisation::*;
-use ironvnc_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
-use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
+use ironvnc_core::WriteCursor;
+use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
+use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
+use ironvnc_rfc6143_pdu::handshake::*;
+use ironvnc_rfc6143_pdu::initialisation::*;
+use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|message: AnyMessage<'_>| {
@@ -43,14 +43,14 @@ macro_rules! wrapper {
         }
 
         impl $( < $lt > )? $name $( < $lt > )? {
-            fn encode_cursor(&self, cursor: &mut WriteCursor<'_>) -> Result<&'static str, ironvnc_pdu::Error> {
-                use ironvnc_pdu::{Pdu as _, PduEncode as _};
+            fn encode_cursor(&self, cursor: &mut WriteCursor<'_>) -> Result<&'static str, ironvnc_core::Error> {
+                use ironvnc_core::{StaticName as _, PduEncode as _};
 
                 let name = match self {
                     $(
                         Self::$msg_ty(message) => {
                             message.encode_cursor(cursor)?;
-                            $msg_ty::HINT.as_str()
+                            $msg_ty::NAME
                         }
                     )+
                 };
@@ -59,7 +59,7 @@ macro_rules! wrapper {
             }
 
             fn frame_length(&self) -> usize {
-                use ironvnc_pdu::PduEncode as _;
+                use ironvnc_core::PduEncode as _;
 
                 match self {
                     $(
@@ -68,23 +68,23 @@ macro_rules! wrapper {
                 }
             }
 
-            fn decode(name: &str, src: & $( $lt )? [u8]) -> Result<Self, ironvnc_pdu::Error> {
-                use ironvnc_pdu::{Pdu as _, PduDecode as _};
+            fn decode(name: &str, src: & $( $lt )? [u8]) -> Result<Self, ironvnc_core::Error> {
+                use ironvnc_core::{StaticName as _, PduDecode as _};
 
                 match name {
                     $(
-                        _ if name == $msg_ty::HINT.as_str() => $msg_ty::decode(src).map(Self::$msg_ty),
+                        _ if name == $msg_ty::NAME => $msg_ty::decode(src).map(Self::$msg_ty),
                     )+
                     _ => panic!("unexpected case"),
                 }
             }
 
-            fn find_frame_length(name: &str, bytes: &[u8]) -> Result<usize, ironvnc_pdu::Error> {
-                use ironvnc_pdu::Pdu as _;
+            fn find_frame_length(name: &str, bytes: &[u8]) -> Result<usize, ironvnc_core::Error> {
+                use ironvnc_core::{StaticName as _, FindLength as _};
 
                 match name {
                     $(
-                        _ if name == $msg_ty::HINT.as_str() => $msg_ty::find_frame_length(bytes),
+                        _ if name == $msg_ty::NAME => $msg_ty::find_frame_length(bytes),
                     )+
                     _ => panic!("unexpected case"),
                 }

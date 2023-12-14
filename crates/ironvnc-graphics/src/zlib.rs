@@ -3,7 +3,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
-use ironvnc_pdu::{cast_length, Error, ErrorContext};
+use ironvnc_core::{cast_length, Error, ErrorContext};
 use rgb::RGB8;
 
 use crate::raw::{RawDecoder, RawEncoder};

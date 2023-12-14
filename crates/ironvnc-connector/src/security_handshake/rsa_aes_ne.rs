@@ -12,10 +12,7 @@ use ironrealvnc_pdu::rsa_aes::{
     ChallengeExchange, CredentialsRequirement, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage,
     HASH_SIZE,
 };
-use ironvnc_pdu::handshake::SecurityType;
-use ironvnc_pdu::vec::VncSlice;
-use ironvnc_pdu::write_buf::WriteBuf;
-use ironvnc_pdu::{cast_length, PduDecode, PduEncode};
+use ironvnc_core::{cast_length, PduDecode, PduEncode, SecurityType, VncSlice, WriteBuf};
 use num_bigint_dig::BigUint;
 use rsa::traits::PublicKeyParts;
 use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
@@ -26,6 +23,8 @@ use crate::client::GenericAuthIdentity;
 use crate::secret::Secret;
 use crate::security_handshake::{SecurityHandshake, VncRand};
 use crate::{Error, NextFrameInfo, Sequence, State};
+
+// TODO(@CBenoit): move to ironrealvnc-impl
 
 const RSA_KEY_SIZE: usize = 2048;
 const RANDOM_SIZE: usize = 16;
@@ -501,7 +500,7 @@ fn make_session_key(first_random: &[u8; RANDOM_SIZE], second_random: &[u8; RANDO
 fn compute_hash(
     first_key: &dyn PublicKeyParts,
     second_key: &dyn PublicKeyParts,
-) -> Result<[u8; HASH_SIZE], ironvnc_pdu::Error> {
+) -> Result<[u8; HASH_SIZE], ironvnc_core::Error> {
     let first_key = PublicKeyExchange {
         modulus: first_key.n().to_bytes_be().into(),
         public_exponent: calculate_public_exponent(first_key).into(),

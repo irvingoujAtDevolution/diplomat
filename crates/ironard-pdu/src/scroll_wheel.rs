@@ -1,7 +1,6 @@
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::padding::Padding;
-use ironvnc_pdu::{
-    cast_length, ensure_body_fixed_part_size, impl_pdu_pod, Error, PduHint, TypedPdu, TypedPduDecode, TypedPduEncode,
+use ironvnc_core::{
+    cast_length, ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, Error, Hint, Padding, ReadCursor,
+    StaticHint, TypeTag, TypedPduDecode, TypedPduEncode, WriteCursor,
 };
 
 use crate::ArdClientPduHint;
@@ -43,9 +42,15 @@ pub struct ArdScrollWheelEvent {
     pub y: u16,
 }
 
-impl TypedPdu for ArdScrollWheelEvent {
-    const HINT: &'static dyn PduHint = &ArdClientPduHint::ArdScrollWheelEvent;
+impl StaticHint for ArdScrollWheelEvent {
+    const HINT: &'static dyn Hint = &ArdClientPduHint::ArdScrollWheelEvent;
+}
+
+impl TypeTag for ArdScrollWheelEvent {
     const MESSAGE_TYPE: u8 = ARD_MSG_GESTURE_EVENT_ID;
+}
+
+impl BodyFindLength for ArdScrollWheelEvent {
     const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* size */ + 2 /* version */ + 2 /* type */
         + 2 /* delta x */           + 2 /* delta y */           + 2 /* delta z */
         + 4 /* fixed_delta x */     + 4 /* fixed_delta y */     + 4 /* fixed_delta z */
@@ -94,10 +99,6 @@ impl TypedPduEncode for ArdScrollWheelEvent {
         dst.write_u16(self.y);
 
         Ok(())
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        <Self as TypedPdu>::HINT
     }
 
     fn body_length(&self) -> usize {

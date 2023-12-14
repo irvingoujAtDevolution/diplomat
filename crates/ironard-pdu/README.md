@@ -1,3 +1,3 @@
 # IronARD PDU
 
-PDU encoding and decoding for ARD protocol
+PDU encoding and decoding for ARD.

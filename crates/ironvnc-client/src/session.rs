@@ -3,29 +3,26 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use imgref::ImgVec;
+use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc::connector::security_handshake::TransportUpgradeType;
-use ironvnc::graphics::Framebuffer;
-use ironvnc::pdu::encoding::EncodingId;
-use ironvnc::pdu::handshake::ProtocolVersion;
-use ironvnc::pdu::write_buf::WriteBuf;
+use ironvnc::core::{EncodingId, WriteBuf};
+use ironvnc::graphics::{Framebuffer, RGB8};
+use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
+use ironvnc::rfc6143_impl::{
+    rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
+};
+use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{MustPoll, ReadyToProcess, Session, SessionEvent};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
-use ironvnc_graphics::RGB8;
 use ironvnc_softbuffer::{FrontendHandle, ImageRegion, InputEvent, UiEvent};
 use smallvec::SmallVec;
 use tap::prelude::*;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::ServerName;
-
-use crate::ard::ArdPreset;
-use crate::rfbext::{rfbext_preset, SetDesktopSizeAction};
-use crate::rfc6143::{
-    rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
-};
 
 pub struct VncUiEventHandler {
     tx: mpsc::UnboundedSender<UiEvent>,
@@ -227,7 +224,7 @@ async fn ignite_session(
     let mut builder = Session::builder(server_init)
         .with_encoding_set(crate::encodings::IronEncodingSet)
         .with_preset(rfc6143_preset)
-        .with_preset(rfbext_preset)
+        .with_preset(RfbextPreset)
         .with_encoding_filter(move |id| {
             let enabled = &options.enabled_encodings;
 
@@ -299,7 +296,7 @@ async fn active_session(
                     // FIXME(#188): make the closure return something like Result<Option<usize>, Error>
                     match session.find_frame_length(src, &ready_to_process) {
                         Ok(Some(length)) => Ok(length),
-                        Ok(None) => Err(ironvnc::pdu::Error::NotEnoughBytes {
+                        Ok(None) => Err(ironvnc::core::Error::NotEnoughBytes {
                             name: "not an error",
                             received: 0,
                             expected: 1,

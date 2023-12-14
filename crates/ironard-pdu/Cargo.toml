@@ -2,7 +2,7 @@
 name = "ironard-pdu"
 version = "0.1.0"
 readme = "README.md"
-description = "PDU encoding and decoding for ARD protocol"
+description = "PDU encoding and decoding for ARD"
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true
@@ -17,9 +17,9 @@ test = false
 
 [features]
 default = []
-std = []
+std = ["ironvnc-core/std"]
 arbitrary = ["std", "dep:arbitrary"]
 
 [dependencies]
-ironvnc-pdu.workspace = true
+ironvnc-core.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }

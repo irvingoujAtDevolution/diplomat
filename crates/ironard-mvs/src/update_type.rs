@@ -2,9 +2,10 @@ use alloc::format;
 use core::fmt::{Debug, Formatter};
 
 use bitreader::BitReader;
-use ironvnc_pdu::cursor::ReadCursor;
-use ironvnc_pdu::string::VncString;
-use ironvnc_pdu::{cast_length, ensure_fixed_part_size, Error, ErrorContext, Pdu, PduDecode, PduHint};
+use ironvnc_core::{
+    cast_length, ensure_fixed_part_size, Error, ErrorContext, FindLength, Hint, PduDecode, ReadCursor, StaticHint,
+    StaticName, VncString,
+};
 
 use crate::check_bitreader;
 
@@ -15,13 +16,9 @@ pub const MVS_QUANTIZATION_SIZE: usize = 64;
 #[derive(Debug)]
 struct MvsUpdateTypePduHint;
 
-impl PduHint for MvsUpdateTypePduHint {
+impl Hint for MvsUpdateTypePduHint {
     fn as_str(&self) -> &'static str {
         "MVS Update type"
-    }
-
-    fn as_any(&self) -> &dyn core::any::Any {
-        self
     }
 }
 
@@ -32,17 +29,13 @@ enum MvsPduHint {
     Quantization,
 }
 
-impl PduHint for MvsPduHint {
+impl Hint for MvsPduHint {
     fn as_str(&self) -> &'static str {
         match self {
             MvsPduHint::PrimaryHeader => "MVS Primary header",
             MvsPduHint::PartialHeader => "MVS Partial header",
             MvsPduHint::Quantization => "MVS Quantization",
         }
-    }
-
-    fn as_any(&self) -> &dyn core::any::Any {
-        self
     }
 }
 
@@ -53,8 +46,15 @@ pub(crate) enum MvsUpdateType<'a> {
     Quantization(MvsQuantizationHeader<'a>),
 }
 
-impl Pdu for MvsUpdateType<'_> {
-    const HINT: &'static dyn PduHint = &MvsUpdateTypePduHint;
+impl StaticName for MvsUpdateType<'_> {
+    const NAME: &'static str = "MvsUpdateType";
+}
+
+impl StaticHint for MvsUpdateType<'_> {
+    const HINT: &'static dyn Hint = &MvsUpdateTypePduHint;
+}
+
+impl FindLength for MvsUpdateType<'_> {
     const FIXED_PART_SIZE: usize = 1;
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
@@ -120,8 +120,15 @@ impl MvsPrimaryHeader<'_> {
     }
 }
 
-impl Pdu for MvsPrimaryHeader<'_> {
-    const HINT: &'static dyn PduHint = &MvsPduHint::PrimaryHeader;
+impl StaticName for MvsPrimaryHeader<'_> {
+    const NAME: &'static str = "MvsPrimaryHeader";
+}
+
+impl StaticHint for MvsPrimaryHeader<'_> {
+    const HINT: &'static dyn Hint = &MvsPduHint::PrimaryHeader;
+}
+
+impl FindLength for MvsPrimaryHeader<'_> {
     const FIXED_PART_SIZE: usize = MVS_PRIMARY_HEADER_SIZE;
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
@@ -222,8 +229,15 @@ pub(crate) struct MvsPartialHeader {
     pub(crate) cb_count: u8,
 }
 
-impl Pdu for MvsPartialHeader {
-    const HINT: &'static dyn PduHint = &MvsPduHint::PartialHeader;
+impl StaticName for MvsPartialHeader {
+    const NAME: &'static str = "MvsPartialHeader";
+}
+
+impl StaticHint for MvsPartialHeader {
+    const HINT: &'static dyn Hint = &MvsPduHint::PartialHeader;
+}
+
+impl FindLength for MvsPartialHeader {
     const FIXED_PART_SIZE: usize = MVS_PARTIAL_HEADER_SIZE;
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
@@ -279,8 +293,15 @@ pub(crate) struct MvsQuantizationHeader<'a> {
     pub(crate) chrominance_quantization: &'a [u8],
 }
 
-impl Pdu for MvsQuantizationHeader<'_> {
-    const HINT: &'static dyn PduHint = &MvsPduHint::Quantization;
+impl StaticHint for MvsQuantizationHeader<'_> {
+    const HINT: &'static dyn Hint = &MvsPduHint::Quantization;
+}
+
+impl StaticName for MvsQuantizationHeader<'_> {
+    const NAME: &'static str = "MvsQuantizationHeader";
+}
+
+impl FindLength for MvsQuantizationHeader<'_> {
     const FIXED_PART_SIZE: usize = MVS_QUANTIZATION_SIZE * 2;
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {

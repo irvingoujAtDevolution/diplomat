@@ -1,9 +1,10 @@
-use ironvnc_pdu::handshake::SecurityType;
-use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_core::{SecurityType, WriteBuf};
 
 use super::SecurityHandshake;
 use crate::client::GenericAuthIdentity;
 use crate::{Error, NextFrameInfo, Sequence, State};
+
+// TODO(@CBenoit): move to ironvnc-rfc6143-impl
 
 #[derive(Copy, Clone, Debug)]
 pub struct NoSecurityHandshake;

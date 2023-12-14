@@ -10,14 +10,12 @@ use ironvencrypt_pdu::{
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc_connector::secret::Secret;
-use ironvnc_pdu::handshake::{
-    ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38, SecurityType,
+use ironvnc_core::{BitsPerPixel, GetHint, PduEncode, PixelFormat, SecurityType, VncStr};
+use ironvnc_rfc6143_pdu::handshake::{
+    ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_pdu::initialisation::{OwnedServerInit, ServerInit};
-use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
-use ironvnc_pdu::security::{DhChallenge, VncAuthenticationChallenge};
-use ironvnc_pdu::string::VncStr;
-use ironvnc_pdu::PduEncode;
+use ironvnc_rfc6143_pdu::initialisation::{OwnedServerInit, ServerInit};
+use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge};
 use rand_core::OsRng;
 use rstest::rstest;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
@@ -35,9 +33,9 @@ impl MockStream {
         }
     }
 
-    fn with<M: PduEncode>(mut self, message: M) -> Self {
+    fn with<M: PduEncode + GetHint>(mut self, message: M) -> Self {
         let mut dst = BytesMut::new();
-        ironvnc_pdu::encode_frame(&message, &mut dst).unwrap_or_else(|_| panic!("{:?}", message.hint().as_str()));
+        ironvnc_core::encode_frame(&message, &mut dst).unwrap_or_else(|_| panic!("{:?}", message.hint().as_str()));
         self.msg_queue.push(dst);
         self
     }
@@ -83,7 +81,8 @@ mod security_selectors {
         DhSecurityHandshake, MsLogon2SecurityHandshake, NoSecurityHandshake, SecurityHandshake, UltraSecurityHandshake,
         VeNCryptSecurityHandshake, VncAuthenticationHandshake,
     };
-    use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
+    use ironvnc_core::SecurityType;
+    use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 
     macro_rules! create_security_selector {
         ($name:ident, $security:ty, $security_type:expr) => {

@@ -2,14 +2,14 @@ use ironrealvnc_pdu::rsa_aes::{
     ChallengeExchange, CredentialsRequirement, CredentialsSubtype, HashExchange, OwnedChallengeExchange,
     OwnedPublicKeyExchange, OwnedRsaAesMessage, PublicKeyExchange, RsaAesMessage,
 };
-use ironvnc_pdu::{Pdu, PduHint};
+use ironvnc_core::{Hint, StaticHint as _};
 use proptest::collection::vec;
 use proptest::num;
 use proptest::prelude::*;
 
 use crate::rfb::payload;
 
-pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
+pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     prop_oneof![
         payload(public_key_exchange()).prop_map(|(_, payload)| (PublicKeyExchange::HINT, payload)),
         payload(challenge_exchange()).prop_map(|(_, payload)| (ChallengeExchange::HINT, payload))

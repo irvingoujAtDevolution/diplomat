@@ -2,10 +2,10 @@
 
 use ironard_mvs::ycbcr::YCbCr;
 use ironard_mvs::MvsDecoder;
+use ironvnc_core::PixelFormat;
 use ironvnc_graphics::raw::RawDecoder;
 use ironvnc_graphics::zlib::ZlibDecoder;
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, Rectangle};
-use ironvnc_pdu::pixel_format::PixelFormat;
 use libfuzzer_sys::fuzz_target;
 
 #[derive(Debug, Clone, arbitrary::Arbitrary)]

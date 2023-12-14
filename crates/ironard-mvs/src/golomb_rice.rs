@@ -1,7 +1,7 @@
 use alloc::format;
 
 use bitreader::BitReader;
-use ironvnc_pdu::{cast_int, Error, ErrorContext};
+use ironvnc_core::{cast_int, Error, ErrorContext};
 
 use super::check_bitreader;
 

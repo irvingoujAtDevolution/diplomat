@@ -1,10 +1,11 @@
-use ironvnc_pdu::handshake::SecurityType;
-use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_core::{SecurityType, WriteBuf};
 
 use crate::security_handshake::{
     RsaAesNeAuthIdentity, RsaAesNeSecurityHandshake, SecurityHandshake, TransportUpgradeType,
 };
 use crate::{Error, NextFrameInfo, Sequence, State};
+
+// TODO(@CBenoit): move to ironrealvnc-impl
 
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]

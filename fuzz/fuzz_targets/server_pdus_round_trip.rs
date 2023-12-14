@@ -1,10 +1,11 @@
 #![no_main]
 
 use core::fmt;
-use ironvnc_pdu::cursor::WriteCursor;
-use ironvnc_pdu::encoding::data_length_is_valid_for_rectangle;
-use ironvnc_pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
-use ironvnc_pdu::{Error, PduDecodeWithContext, PduEncode, PduWithContext};
+
+use ironvnc_core::{
+    data_length_is_valid_for_rectangle, Error, FindLengthWithCtx, PduDecodeWithContext, PduEncode, WriteCursor,
+};
+use ironvnc_rfc6143_pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|message: FuzzServerMessage| {
@@ -47,7 +48,7 @@ impl fmt::Debug for FuzzServerMessage<'_> {
 
 impl<'a> arbitrary::Arbitrary<'a> for FuzzServerMessage<'a> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        use ironvnc_pdu::ArbitraryWithContext as _;
+        use ironvnc_core::ArbitraryWithContext as _;
 
         let pixel_format = u.arbitrary()?;
 
@@ -71,15 +72,15 @@ impl<'a> FuzzServerMessage<'a> {
         self.1.encode_cursor(dst)
     }
 
-    fn find_frame_length(bytes: &[u8], context: &MandatoryServerMessageContext) -> Result<usize, Error> {
-        <MandatoryServerMessage as PduWithContext>::find_frame_length(bytes, context)
+    fn find_frame_length(bytes: &[u8], ctx: &MandatoryServerMessageContext) -> Result<usize, Error> {
+        MandatoryServerMessage::find_frame_length_with_ctx(bytes, ctx)
     }
 
     fn decode_with_context(
         bytes: &'a [u8],
-        context: &MandatoryServerMessageContext,
+        ctx: &MandatoryServerMessageContext,
     ) -> Result<MandatoryServerMessage<'a>, Error> {
-        MandatoryServerMessage::decode_with_context(bytes, context)
+        MandatoryServerMessage::decode_with_context(bytes, ctx)
     }
 }
 
@@ -98,9 +99,10 @@ use encodings::FuzzEncodingSet;
 
 mod encodings {
     use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
-    use ironvnc_pdu::define_encoding_set;
-    use ironvnc_pdu::encoding::{Cursor, Raw, Zlib};
-    use ironvnc_pdu::screen::ExtendedDesktopSize;
+    use ironvnc_core::define_encoding_set;
+    use ironvnc_rfbext_pdu::encoding::Zlib;
+    use ironvnc_rfbext_pdu::screen::ExtendedDesktopSize;
+    use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
 
     define_encoding_set! {
         /// The set of all encodings supported by IronVNC

@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
@@ -33,10 +34,8 @@ use core::fmt::Debug;
 use bitreader::BitReader;
 use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
+use ironvnc_core::{cast_int, ensure_size, Error, ErrorContext, PduDecode, ReadCursor, VncString};
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, Rectangle, COLOR_DARK, COLOR_WHITE, RGB8};
-use ironvnc_pdu::cursor::ReadCursor;
-use ironvnc_pdu::string::VncString;
-use ironvnc_pdu::{cast_int, ensure_size, Error, ErrorContext, PduDecode};
 
 use crate::cache::{MvsCache, MvsCacheEntry};
 use crate::constants::MVS_JPEG_TRANSPOSE_ORDER;
@@ -55,8 +54,8 @@ const MVS_HIGH_QUALITY_COUNT: u8 = 15;
 
 macro_rules! check_bitreader {
     ($result:expr, $context:expr) => {{
-        $result.map_err(|err| ironvnc_pdu::Error::Other {
-            context: ironvnc_pdu::ErrorContext::new($context).with_reason(alloc::string::ToString::to_string(&err)),
+        $result.map_err(|err| ironvnc_core::Error::Other {
+            context: ironvnc_core::ErrorContext::new($context).with_reason(alloc::string::ToString::to_string(&err)),
         })?
     }};
     ($result:expr) => {{

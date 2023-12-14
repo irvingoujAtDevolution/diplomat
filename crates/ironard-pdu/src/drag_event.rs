@@ -1,23 +1,14 @@
-use core::any::Any;
-
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::padding::Padding;
-use ironvnc_pdu::vec::VncSlice;
-use ironvnc_pdu::{
-    cast_length, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing, Error, IntoOwnedPdu, PduHint, TypedPdu,
-    TypedPduDecode, TypedPduEncode,
+use ironvnc_core::{
+    cast_length, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing, BodyFindLength, Error, Hint, IntoOwned,
+    Padding, ReadCursor, StaticHint, TypeTag, TypedPduDecode, TypedPduEncode, VncSlice, WriteCursor,
 };
 
 #[derive(Debug)]
 pub struct ArdServerDragEventPduHint;
 
-impl PduHint for ArdServerDragEventPduHint {
+impl Hint for ArdServerDragEventPduHint {
     fn as_str(&self) -> &'static str {
         "ArdServerDragEvent"
-    }
-
-    fn as_any(&self) -> &dyn Any {
-        self
     }
 }
 
@@ -35,10 +26,15 @@ pub struct ArdServerDragEvent<'a> {
     pub data: VncSlice<'a>,
 }
 
-impl TypedPdu for ArdServerDragEvent<'_> {
-    const HINT: &'static dyn PduHint = &ArdServerDragEventPduHint;
+impl StaticHint for ArdServerDragEvent<'_> {
+    const HINT: &'static dyn Hint = &ArdServerDragEventPduHint;
+}
 
+impl TypeTag for ArdServerDragEvent<'_> {
     const MESSAGE_TYPE: u8 = 32;
+}
+
+impl BodyFindLength for ArdServerDragEvent<'_> {
     const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* reserved */ + 4 /* session-id */ + 4 /* reserved-2 */ + 4 /* data size*/;
 
     fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
@@ -55,7 +51,7 @@ impl TypedPdu for ArdServerDragEvent<'_> {
     }
 }
 
-impl<'a, 'de: 'a> TypedPduDecode<'de> for ArdServerDragEvent<'a> {
+impl<'de> TypedPduDecode<'de> for ArdServerDragEvent<'de> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -94,10 +90,6 @@ impl TypedPduEncode for ArdServerDragEvent<'_> {
         Ok(())
     }
 
-    fn hint(&self) -> &'static dyn PduHint {
-        <Self as TypedPdu>::HINT
-    }
-
     fn body_length(&self) -> usize {
         Self::BODY_FIXED_PART_SIZE + self.data.len()
     }
@@ -105,10 +97,10 @@ impl TypedPduEncode for ArdServerDragEvent<'_> {
 
 impl_pdu_borrowing!(ArdServerDragEvent, OwnedArdServerDragEvent);
 
-impl IntoOwnedPdu for ArdServerDragEvent<'_> {
+impl IntoOwned for ArdServerDragEvent<'_> {
     type Owned = OwnedArdServerDragEvent;
 
-    fn into_owned_pdu(self) -> Self::Owned {
+    fn into_owned(self) -> Self::Owned {
         ArdServerDragEvent {
             reserved: self.reserved,
             session_id: self.session_id,

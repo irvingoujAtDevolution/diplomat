@@ -2,7 +2,7 @@ use ironvnc_connector::client::{ClientConnector, ClientConnectorState, DefaultSe
 use ironvnc_connector::security_handshake::{
     DhAuthIdentity, DhSecurityHandshake, NoSecurityHandshake, SecurityHandshake, VncAuthenticationHandshake,
 };
-use ironvnc_pdu::handshake::SecurityType;
+use ironvnc_core::SecurityType;
 use proptest::prelude::*;
 use proptest::strategy::LazyJust;
 

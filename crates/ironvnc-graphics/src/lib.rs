@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 extern crate alloc;
@@ -8,7 +9,7 @@ pub mod zlib; // TODO(@CBenoit): move to ironvnc-rfbext-impl
 
 use alloc::vec::Vec;
 
-use ironvnc_pdu::Error;
+use ironvnc_core::Error;
 
 #[rustfmt::skip]
 pub use crate::framebuffer::{Framebuffer, Rectangle};

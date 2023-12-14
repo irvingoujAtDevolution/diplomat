@@ -1,10 +1,6 @@
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::encoding::{Encoding, EncodingId};
-use ironvnc_pdu::pixel_format::PixelFormat;
-use ironvnc_pdu::vec::VncSlice;
-use ironvnc_pdu::{
-    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error, IntoOwnedPdu, Pdu,
-    PduDecode, PduEncode, PduHint,
+use ironvnc_core::{
+    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Encoding, EncodingId, Error,
+    FindLength, Hint, IntoOwned, PduDecode, PduEncode, PixelFormat, ReadCursor, StaticHint, VncSlice, WriteCursor,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -13,16 +9,12 @@ pub enum CursorPduHint {
     ArdCursorPosition,
 }
 
-impl PduHint for CursorPduHint {
+impl Hint for CursorPduHint {
     fn as_str(&self) -> &'static str {
         match self {
             CursorPduHint::ArdCursorImageAlpha => "ArdCursorImageAlpha",
             CursorPduHint::ArdCursorPosition => "ArdCursorPosition",
         }
-    }
-
-    fn as_any(&self) -> &dyn core::any::Any {
-        self
     }
 }
 
@@ -33,8 +25,13 @@ pub struct ArdCursorImageAlpha<'a> {
     pub cursor: VncSlice<'a>,
 }
 
-impl<'a> Pdu for ArdCursorImageAlpha<'a> {
-    const HINT: &'static dyn PduHint = &CursorPduHint::ArdCursorImageAlpha;
+impl_pdu_borrowing!(ArdCursorImageAlpha, OwnedArdCursorImageAlpha);
+
+impl StaticHint for ArdCursorImageAlpha<'_> {
+    const HINT: &'static dyn Hint = &CursorPduHint::ArdCursorImageAlpha;
+}
+
+impl FindLength for ArdCursorImageAlpha<'_> {
     const FIXED_PART_SIZE: usize = 4 /* cursor_id */ + 4 /* cursor length */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
@@ -63,12 +60,10 @@ impl<'de> PduDecode<'de> for ArdCursorImageAlpha<'de> {
     }
 }
 
-impl_pdu_borrowing!(ArdCursorImageAlpha, OwnedArdCursorImageAlpha);
-
-impl IntoOwnedPdu for ArdCursorImageAlpha<'_> {
+impl IntoOwned for ArdCursorImageAlpha<'_> {
     type Owned = OwnedArdCursorImageAlpha;
 
-    fn into_owned_pdu(self) -> Self::Owned {
+    fn into_owned(self) -> Self::Owned {
         ArdCursorImageAlpha {
             cursor_id: self.cursor_id,
             cursor: self.cursor.into_owned(),
@@ -89,10 +84,6 @@ impl<'a> PduEncode for ArdCursorImageAlpha<'a> {
         dst.write_slice(&self.cursor);
 
         Ok(())
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
     }
 
     fn frame_length(&self) -> usize {
@@ -119,8 +110,13 @@ impl<'a> Encoding for ArdCursorImageAlpha<'a> {
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ArdCursorPosition;
 
-impl Pdu for ArdCursorPosition {
-    const HINT: &'static dyn PduHint = &CursorPduHint::ArdCursorPosition;
+impl_pdu_pod!(ArdCursorPosition);
+
+impl StaticHint for ArdCursorPosition {
+    const HINT: &'static dyn Hint = &CursorPduHint::ArdCursorPosition;
+}
+
+impl FindLength for ArdCursorPosition {
     const FIXED_PART_SIZE: usize = 0;
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
@@ -139,16 +135,10 @@ impl PduEncode for ArdCursorPosition {
         Ok(())
     }
 
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
-    }
-
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE
     }
 }
-
-impl_pdu_pod!(ArdCursorPosition);
 
 impl Encoding for ArdCursorPosition {
     const ID: EncodingId = EncodingId::ARD_CURSOR_POSITION;

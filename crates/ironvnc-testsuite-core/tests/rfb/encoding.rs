@@ -1,6 +1,4 @@
-use ironvnc_pdu::cursor::WriteCursor;
-use ironvnc_pdu::encoding::{EncodingType as _, OwnedRectangle};
-use ironvnc_pdu::pixel_format::PixelFormat;
+use ironvnc_core::{EncodingType as _, OwnedRectangle, PixelFormat, WriteCursor};
 use ironvnc_testsuite_core::{rfb, TestEncoding};
 use proptest::prelude::*;
 

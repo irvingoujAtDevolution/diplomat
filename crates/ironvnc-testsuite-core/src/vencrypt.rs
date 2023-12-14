@@ -2,14 +2,13 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptPlainCredentialsOwned, VeNCryptProtocolVersion,
     VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
-use ironvnc_pdu::string::VncStr;
-use ironvnc_pdu::{Pdu, PduHint};
+use ironvnc_core::{Hint, StaticHint as _, VncStr};
 use proptest::collection::vec;
 use proptest::prelude::*;
 
 use crate::rfb::payload;
 
-pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
+pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     prop_oneof![
         payload(vencrypt_protocol_version()).prop_map(|(_, payload)| (VeNCryptProtocolVersion::HINT, payload)),
         payload(vencrypt_acknowledgment()).prop_map(|(_, payload)| (VeNCryptAcknowledgment::HINT, payload)),

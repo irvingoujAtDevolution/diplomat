@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 use alloc::{format, vec};
 
-use ironvnc_pdu::{Error, ErrorContext};
+use ironvnc_core::{Error, ErrorContext};
 use rgb::RGB8;
 
 // TODO(#107): replace by `imgref`

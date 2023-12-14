@@ -2,13 +2,11 @@ use alloc::boxed::Box;
 use alloc::fmt::Debug;
 use alloc::string::String;
 
-use ironvnc_pdu::handshake::{
+use ironvnc_core::{IntoOwned as _, PduDecode as _, PduEncode as _, SecurityType, WriteBuf};
+use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
-    SecurityType,
 };
-use ironvnc_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
-use ironvnc_pdu::write_buf::WriteBuf;
-use ironvnc_pdu::{IntoOwnedPdu as _, PduDecode as _, PduEncode as _};
+use ironvnc_rfc6143_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use tap::prelude::*;
 
 use crate::secret::Secret;
@@ -126,7 +124,7 @@ impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for ClientConnectorState {
             6 => ClientConnectorState::Connected {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 security: arbitrary::Arbitrary::arbitrary(u)?,
-                server_init: ServerInit::arbitrary(u)?.into_owned_pdu(), // <- this can’t be automatically derived
+                server_init: ServerInit::arbitrary(u)?.into_owned(), // <- this can’t be automatically derived
             },
             _ => unreachable!(),
         };
@@ -463,7 +461,7 @@ impl Sequence for ClientConnector {
                 }
             }
             ClientConnectorState::WaitForServerInit { version, security } => {
-                let server_init = ServerInit::decode(input)?.into_owned_pdu();
+                let server_init = ServerInit::decode(input)?.into_owned();
 
                 debug!(message = ?server_init, "Received");
 

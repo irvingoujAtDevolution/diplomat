@@ -1,11 +1,8 @@
-use core::any::Any;
 use core::mem::size_of;
 
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::vec::VncSlice;
-use ironvnc_pdu::{
-    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error, IntoOwnedPdu, Pdu,
-    PduDecode, PduEncode, PduHint,
+use ironvnc_core::{
+    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error, FindLength, Hint,
+    IntoOwned, PduDecode, PduEncode, ReadCursor, StaticHint, VncSlice, WriteCursor,
 };
 
 pub const HASH_SIZE: usize = 20;
@@ -19,7 +16,7 @@ pub enum RsaAesPduHint {
     Credentials,
 }
 
-impl PduHint for RsaAesPduHint {
+impl Hint for RsaAesPduHint {
     fn as_str(&self) -> &'static str {
         match &self {
             RsaAesPduHint::PublicKey => "PublicKey",
@@ -27,10 +24,6 @@ impl PduHint for RsaAesPduHint {
             RsaAesPduHint::Hash => "Hash",
             RsaAesPduHint::Credentials => "Credentials",
         }
-    }
-
-    fn as_any(&self) -> &dyn Any {
-        self
     }
 }
 
@@ -41,8 +34,11 @@ pub struct PublicKeyExchange<'a> {
     pub public_exponent: VncSlice<'a>,
 }
 
-impl Pdu for PublicKeyExchange<'_> {
-    const HINT: &'static dyn PduHint = &RsaAesPduHint::PublicKey;
+impl StaticHint for PublicKeyExchange<'_> {
+    const HINT: &'static dyn Hint = &RsaAesPduHint::PublicKey;
+}
+
+impl FindLength for PublicKeyExchange<'_> {
     const FIXED_PART_SIZE: usize = 4 /* server-key-length */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
@@ -95,10 +91,6 @@ impl PduEncode for PublicKeyExchange<'_> {
         Ok(())
     }
 
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
-    }
-
     fn frame_length(&self) -> usize {
         let key_length = self.modulus.len();
         Self::FIXED_PART_SIZE + 2 * key_length
@@ -107,10 +99,10 @@ impl PduEncode for PublicKeyExchange<'_> {
 
 impl_pdu_borrowing!(PublicKeyExchange, OwnedPublicKeyExchange);
 
-impl IntoOwnedPdu for PublicKeyExchange<'_> {
+impl IntoOwned for PublicKeyExchange<'_> {
     type Owned = OwnedPublicKeyExchange;
 
-    fn into_owned_pdu(self) -> Self::Owned {
+    fn into_owned(self) -> Self::Owned {
         PublicKeyExchange {
             modulus: self.modulus.into_owned(),
             public_exponent: self.public_exponent.into_owned(),
@@ -124,8 +116,11 @@ pub struct ChallengeExchange<'a> {
     pub challenge: VncSlice<'a>,
 }
 
-impl<'a> Pdu for ChallengeExchange<'a> {
-    const HINT: &'static dyn PduHint = &RsaAesPduHint::Challenge;
+impl StaticHint for ChallengeExchange<'_> {
+    const HINT: &'static dyn Hint = &RsaAesPduHint::Challenge;
+}
+
+impl FindLength for ChallengeExchange<'_> {
     const FIXED_PART_SIZE: usize = 2 /* message length */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
@@ -164,10 +159,6 @@ impl<'a> PduEncode for ChallengeExchange<'a> {
         Ok(())
     }
 
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
-    }
-
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE + self.challenge.len()
     }
@@ -175,10 +166,10 @@ impl<'a> PduEncode for ChallengeExchange<'a> {
 
 impl_pdu_borrowing!(ChallengeExchange, OwnedChallengeExchange);
 
-impl IntoOwnedPdu for ChallengeExchange<'_> {
+impl IntoOwned for ChallengeExchange<'_> {
     type Owned = OwnedChallengeExchange;
 
-    fn into_owned_pdu(self) -> Self::Owned {
+    fn into_owned(self) -> Self::Owned {
         ChallengeExchange {
             challenge: self.challenge.into_owned(),
         }
@@ -191,8 +182,11 @@ pub struct HashExchange {
     pub hash: [u8; HASH_SIZE],
 }
 
-impl Pdu for HashExchange {
-    const HINT: &'static dyn PduHint = &RsaAesPduHint::Hash;
+impl StaticHint for HashExchange {
+    const HINT: &'static dyn Hint = &RsaAesPduHint::Hash;
+}
+
+impl FindLength for HashExchange {
     const FIXED_PART_SIZE: usize = HASH_SIZE;
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
@@ -213,10 +207,6 @@ impl PduEncode for HashExchange {
         dst.write_array(&self.hash);
 
         Ok(())
-    }
-
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
     }
 
     fn frame_length(&self) -> usize {
@@ -262,8 +252,11 @@ pub struct CredentialsSubtype {
     pub subtype: CredentialsRequirement,
 }
 
-impl Pdu for CredentialsSubtype {
-    const HINT: &'static dyn PduHint = &RsaAesPduHint::Credentials;
+impl StaticHint for CredentialsSubtype {
+    const HINT: &'static dyn Hint = &RsaAesPduHint::Credentials;
+}
+
+impl FindLength for CredentialsSubtype {
     const FIXED_PART_SIZE: usize = size_of::<CredentialsSubtype>();
 
     fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
@@ -288,10 +281,6 @@ impl PduEncode for CredentialsSubtype {
         Ok(())
     }
 
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
-    }
-
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE
     }
@@ -302,13 +291,9 @@ impl_pdu_pod!(CredentialsSubtype);
 #[derive(Debug)]
 pub struct RsaAesMessagePduHint;
 
-impl PduHint for RsaAesMessagePduHint {
+impl Hint for RsaAesMessagePduHint {
     fn as_str(&self) -> &'static str {
         "RsaAesMessage"
-    }
-
-    fn as_any(&self) -> &dyn Any {
-        self
     }
 }
 
@@ -329,8 +314,11 @@ impl<'a> RsaAesMessage<'a> {
     }
 }
 
-impl Pdu for RsaAesMessage<'_> {
-    const HINT: &'static dyn PduHint = &RsaAesMessagePduHint;
+impl StaticHint for RsaAesMessage<'_> {
+    const HINT: &'static dyn Hint = &RsaAesMessagePduHint;
+}
+
+impl FindLength for RsaAesMessage<'_> {
     const FIXED_PART_SIZE: usize = 2 /* encrypted message length */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
@@ -374,10 +362,6 @@ impl PduEncode for RsaAesMessage<'_> {
         Ok(())
     }
 
-    fn hint(&self) -> &'static dyn PduHint {
-        Self::HINT
-    }
-
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE + self.encrypted_message.len()
     }
@@ -385,10 +369,10 @@ impl PduEncode for RsaAesMessage<'_> {
 
 impl_pdu_borrowing!(RsaAesMessage, OwnedRsaAesMessage);
 
-impl<'a> IntoOwnedPdu for RsaAesMessage<'a> {
+impl<'a> IntoOwned for RsaAesMessage<'a> {
     type Owned = OwnedRsaAesMessage;
 
-    fn into_owned_pdu(self) -> Self::Owned {
+    fn into_owned(self) -> Self::Owned {
         OwnedRsaAesMessage {
             encrypted_message: self.encrypted_message.into_owned(),
         }

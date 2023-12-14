@@ -1,8 +1,5 @@
-use ironvnc_pdu::encoding::{EncodingId, OwnedRectangle, RectangleHeader};
-use ironvnc_pdu::pixel_format::PixelFormat;
-use ironvnc_pdu::screen::Screen;
-use ironvnc_pdu::vec::VncVec;
-use ironvnc_pdu::Pdu;
+use ironvnc_core::{EncodingId, FindLength as _, OwnedRectangle, PixelFormat, RectangleHeader, VncVec};
+use ironvnc_rfbext_pdu::screen::Screen;
 use proptest::collection::vec;
 use proptest::prelude::{any, prop};
 use proptest::prop_oneof;

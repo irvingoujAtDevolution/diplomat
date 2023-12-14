@@ -2,20 +2,6 @@
 
 A collection of Rust crates providing an implementation of the Virtual Network Computing Protocol.
 
-## Crates
-
-- `crates/ironvnc`: simply re-export `ironvnc-pdu,` `ironvnc-session,` `ironvnc-graphics` and `ironvnc-input` for convenience,
-- `crates/ironvnc-pdu`: PDU encoding and decoding (no I/O, trivial to fuzz),
-- `crates/ironvnc-graphics`: image processing primitives (no I/O, trivial to fuzz),
-- `crates/ironvnc-session`: state machines to drive a VNC session (no I/O, not _too_ hard to fuzz),
-- `crates/ironvnc-input`: utilities to manage and build input packets (no I/O),
-- `crates/ironvnc-session-async`: provides `Future`s wrapping the session state machines conveniently,
-- `crates/ironvnc-client`: basic CLI application for testing purposes,
-- `crates/ironvnc-pdu-generators`: `proptest` generators for `ironvnc-pdu` types,
-- `crates/ironvnc-session-generators`: `proptest` generators for `ironvnc-session` types,
-- `crates/ironvnc-web`: WebAssembly high-level bindings targeting web browsers,
-- and finally, `ironvnc-fuzz` (`fuzz`): fuzz targets for core crates.
-
 ## General design
 
 - Avoid I/O wherever possible
@@ -26,6 +12,111 @@ A collection of Rust crates providing an implementation of the Virtual Network C
 - In libraries, provide concrete error types either hand-crafted or using `thiserror` crate
 - In binaries, use the convenient catch-all error type `anyhow::Error`
 - Free-form automation a-la `make` following [`cargo xtask`](https://github.com/matklad/cargo-xtask) specification
+
+## Crates
+
+- `ironvnc`: A meta crate re-exporting IronVNC crates for convenience.
+- `ironvnc-core`: Provides the building blocks to implement the Virtual Network Computing Protocol (VNC).
+- `ironvnc-connector`: State machines to drive a VNC connection sequence.
+- `ironvnc-session`: State machines to drive a VNC session.
+- `ironvnc-input`: Utilities to manage and build input packets.
+- `ironvnc-graphics`: Image processing primitives.
+- `ironvnc-rfc6143-pdu`: Decoding and encoding of the PDUs defined in RFC 6143.
+- `ironvnc-rfc6143-impl`: Session preset and implementation for authentication defined in RFC 6143.
+- `ironvnc-rfbext-pdu`: PDU encoding and decoding for RFB extended.
+- `ironvnc-rfbext-impl`: Extended RFB session preset and authentication methods implementation.
+- `ironard-pdu`: PDU encoding and decoding for ARD.
+- `ironard-mvs`: ARD MVS codec implementation.
+- `ironard-impl`: ARD session preset and authentication methods implementation.
+- `ironrealvnc-pdu`: PDU encoding and decoding for RealVNC.
+- `ironrealvnc-impl`: RealVNC session preset and authentication methods implementation.
+- `irontightvnc-pdu`: PDU encoding and decoding for TightVNC.
+- `irontightvnc-impl`: TightVNC session preset and authentication methods implementation.
+- `ironultravnc-pdu`: PDU encoding and decoding for UltraVNC.
+- `ironultravnc-impl`: UltraVNC session preset and authentication methods implementation.
+- `ironvencrypt-pdu`: PDU encoding and decoding for VeNCrypt.
+- `ironvencrypt-impl`: VeNCrypt session preset and authentication methods implementation.
+- `ironvnc-qemu-pdu`: PDU encoding and decoding for QEMU VNC.
+- `ironvnc-qemu-impl`: QEMU VNC session preset and authentication methods implementation.
+- `ironvnc-vmware-pdu`: PDU encoding and decoding for VMware VNC.
+- `ironvnc-vmware-impl`: VMware VNC session preset and authentication methods implementation.
+- `ironvnc-async`: Provides `Future`s wrapping the connector state machines conveniently.
+- `ironvnc-softbuffer`: `softbuffer`-based frontend for IronVNC viewer.
+- `ironvnc-client`: Portable VNC viewer without GPU acceleration.
+- `ironvnc-web`: WebAssembly high-level bindings targeting web browsers.
+- `ironvnc-testsuite-core`: IronVNC test suite for core tier.
+- `ironvnc-testsuite-extra`: IronVNC test suite for extra tier.
+
+## Bird’s eye view
+
+As the RFB protocol is a truly "thin client" protocol, there are very few requirements for the client.
+[RFC 6143], which defines the RFB protocol, describes the minimal set of non-optional features.
+Everything else is basically an extension.
+In line with this streamlined feature set, our implementation also embraces simplicity and prioritizes modularity.
+
+The following flowchart illustrates the modular structure of our implementation:
+
+```mermaid
+flowchart RL
+	subgraph Core tier
+		%% Foundational
+		ironvnc-core
+		ironvnc-input
+		ironvnc-graphics --> ironvnc-core
+		ironvnc-rfc6143-pdu --> ironvnc-core
+		ironvnc-connector --> ironvnc-rfc6143-pdu
+		ironvnc-session --> ironvnc-rfc6143-pdu
+		ironvnc-rfc6143-impl --> ironvnc-rfc6143-pdu
+
+		%% Other "pdu" crates
+		ironard-pdu --> ironvnc-core
+		ironvnc-rfbext-pdu --> ironvnc-core
+		ironvnc-qemu-pdu --> ironvnc-core
+		ironvnc-vmware-pdu --> ironvnc-core
+		ironrealvnc-pdu --> ironvnc-core
+		irontightvnc-pdu --> ironvnc-core
+		ironultravnc-pdu --> ironvnc-core
+		ironvencrypt-pdu --> ironvnc-core
+
+		%% Codecs
+		ironard-mvs --> ironvnc-graphics
+	end
+
+	subgraph Extra tier
+		subgraph Impls
+			ironard-impl -->  ironard-mvs & ironard-pdu & ironvnc-rfc6143-impl
+			ironvnc-rfbext-impl --> ironvnc-rfbext-pdu
+			ironvnc-qemu-impl --> ironvnc-qemu-pdu
+			ironvnc-vmware-impl --> ironvnc-vmware-pdu
+			ironrealvnc-impl --> ironrealvnc-pdu
+			irontightvnc-impl --> irontightvnc-pdu
+			ironultravnc-impl --> ironultravnc-pdu
+			ironvencrypt-impl --> ironvencrypt-pdu
+		end
+
+		Impls --> ironvnc-session & ironvnc-connector
+
+		ironvnc-async --> ironvnc-connector & ironvnc-session
+		ironvnc-softbuffer --> ironvnc-input
+	end
+
+	ironvnc-client --> ironvnc-async & ironvnc-softbuffer & Impls
+```
+
+This approach results in a highly decoupled, parallel-compilable code and healthy compile times.
+
+It’s generally fine for "impl" crates to depend on `ironvnc-rfc6143-impl` in order to "decorate" handlers:
+
+- Override or extend a message handler
+- Override or extend an action handler
+
+For instance, `ironard` is decorating the `MouseButtonAction` handler in order to perform a conversion.
+
+Furthermore, `ironvnc-rfc6143-pdu` is a bit special because it defines important types required by `ironvnc-connector` and `ironvnc-session`.
+
+Otherwise, efforts should be made to keep a shallow dependency graph.
+
+[RFC 6143]: https://datatracker.ietf.org/doc/html/rfc6143
 
 ## Specification compliance
 

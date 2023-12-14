@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use clap::Parser;
 use ironvnc::connector::secret::Secret;
-use ironvnc::pdu::encoding::EncodingId;
+use ironvnc::core::EncodingId;
 use shadow_rs::shadow;
 
 shadow!(build);
@@ -62,7 +62,7 @@ impl Args {
 #[derive(Clone)]
 pub struct EnabledEncodings(pub HashSet<EncodingId>);
 
-/// Genuine encoding supported by IronVNC client.
+/// Genuine encoding supported by IronVNC viewer.
 ///
 /// "Genuine" in opposition to "Pseudo".
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Hash)]

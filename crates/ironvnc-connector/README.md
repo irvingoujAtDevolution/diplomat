@@ -9,9 +9,3 @@ There is no state machine for the final stage (normal protocol interaction).
 At this point, all you need are wrapper types like `MandatoryClientMessage` and
 `MandatoryServerMessage` to encode / decode frames. The `StateMachine` trait may be
 used to provide further abstraction in a separate crate as necessary.
-
-## Design
-
-- Keep it simple
-- No I/O
-- `no_std`

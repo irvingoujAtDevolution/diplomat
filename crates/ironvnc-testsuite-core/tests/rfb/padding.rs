@@ -1,5 +1,4 @@
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::padding::Padding;
+use ironvnc_core::{Padding, ReadCursor, WriteCursor};
 use proptest::prelude::*;
 
 //= https://www.rfc-editor.org/rfc/rfc6143#section-7

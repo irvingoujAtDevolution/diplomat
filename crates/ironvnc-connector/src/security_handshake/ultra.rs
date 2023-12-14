@@ -1,9 +1,10 @@
-use ironvnc_pdu::handshake::SecurityType;
-use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_core::{SecurityType, WriteBuf};
 
 use crate::client::GenericAuthIdentity;
 use crate::security_handshake::SecurityHandshake;
 use crate::{Error, NextFrameInfo, Sequence, State};
+
+// TODO(@CBenoit): move to `ironultravnc-impl`
 
 #[derive(Copy, Clone, Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]

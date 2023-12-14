@@ -9,9 +9,7 @@ use core::fmt::Debug;
 use core::mem;
 
 use ironvencrypt_pdu::*;
-use ironvnc_pdu::handshake::SecurityType;
-use ironvnc_pdu::write_buf::WriteBuf;
-use ironvnc_pdu::{PduDecode, PduEncode};
+use ironvnc_core::{PduDecode, PduEncode, SecurityType, WriteBuf};
 
 use crate::client::GenericAuthIdentity;
 use crate::secret::Secret;
@@ -22,6 +20,8 @@ use crate::security_handshake::{
     VncAuthenticationHandshake,
 };
 use crate::{Error, NextFrameInfo, Sequence, State};
+
+// TODO(@CBenoit): move to `ironvencrypt-impl`
 
 const VENCRYPT_SUPPORTED_MAJOR_VERSION: u8 = 0;
 const VENCRYPT_SUPPORTED_MINOR_VERSION: u8 = 2;

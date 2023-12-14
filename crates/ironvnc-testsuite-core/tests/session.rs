@@ -26,8 +26,8 @@ fn extensions() {
 
 #[test]
 fn decorate_action_handler() {
-    use ironvnc_pdu::initialisation::ServerInit;
-    use ironvnc_pdu::write_buf::WriteBuf;
+    use ironvnc_core::WriteBuf;
+    use ironvnc_rfc6143_pdu::initialisation::ServerInit;
     use ironvnc_session::{make_action_handler, Session, SessionAction, SessionCtx};
     use ironvnc_testsuite_core::rfb::DEFAULT_PIXEL_FORMAT;
 

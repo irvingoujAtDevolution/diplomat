@@ -4,7 +4,7 @@ use proptest::proptest;
 #[test]
 fn consume_as_much_as_advertised() {
     proptest!(|((hint, payload) in ultra::any_payload())| {
-        if let Some(hint) = ironvnc_pdu::hint_downcast::<MsLogon2AuthenticationPduHint>(hint).copied() {
+        if let Some(hint) = ironvnc_core::hint_downcast::<MsLogon2AuthenticationPduHint>(hint).copied() {
             match hint {
                 MsLogon2AuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<MsLogon2DhChallenge>(&payload),
                 MsLogon2AuthenticationPduHint::Response => assert_consumed_equal_frame_length_property::<MsLogon2Response>(&payload),

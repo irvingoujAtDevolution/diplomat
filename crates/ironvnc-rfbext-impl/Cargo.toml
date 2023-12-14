@@ -1,0 +1,33 @@
+[package]
+name = "ironvnc-rfbext-impl"
+version = "0.1.0"
+readme = "README.md"
+description = "Extended RFB session preset and authentication methods implementation"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+doctest = false
+test = false
+
+[features]
+default = []
+std = ["ironvnc-core/std"]
+arbitrary = ["std", "dep:arbitrary"]
+
+[dependencies]
+ironvnc-core.workspace = true
+ironvnc-graphics.workspace = true # TODO(@CBenoit): remove this dependency once Raw encoding impl is moved to this crate
+ironvnc-input.workspace = true
+ironvnc-rfbext-pdu.workspace = true
+ironvnc-rfc6143-pdu.workspace = true
+ironvnc-session.workspace = true
+tracing.workspace = true
+flate2 = { version = "1.0", features = ["zlib"] }
+arbitrary = { version = "1", features = ["derive"], optional = true }
+anyhow = "1.0" # TODO(@CBenoit): use ironrdp_error

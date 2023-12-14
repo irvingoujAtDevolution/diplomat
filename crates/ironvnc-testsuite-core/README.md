@@ -1,12 +1,20 @@
 # IronVNC test suite core
 
 Tests for core tier crates:
-- ironard-mvs 
-- ironard-pdu
-- ironrealvnc-pdu
-- ironvencrypt-pdu 
-- ironvnc-connector 
-- ironvnc-graphics
+
+- ironvnc-core
 - ironvnc-input
-- ironvnc-pdu
+- ironvnc-graphics
+- ironvnc-rfc6143-pdu
+- ironvnc-connector
 - ironvnc-session
+- ironvnc-rfc6143-impl
+- ironard-pdu
+- ironvnc-rfbext-pdu
+- ironvnc-qemu-pdu
+- ironvnc-vmware-pdu
+- ironrealvnc-pdu
+- irontightvnc-pdu
+- ironultravnc-pdu
+- ironvencrypt-pdu
+- ironard-mvs

@@ -5,9 +5,9 @@ use bytes::Bytes;
 use ironvnc_connector::client::{ClientConnector, ClientConnectorState};
 use ironvnc_connector::security_handshake::TransportUpgradeType;
 use ironvnc_connector::{NextFrameInfo, Sequence as _, State};
-use ironvnc_pdu::handshake::{ProtocolVersion, SecurityType};
-use ironvnc_pdu::initialisation::OwnedServerInit;
-use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_core::{SecurityType, WriteBuf};
+use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
+use ironvnc_rfc6143_pdu::initialisation::OwnedServerInit;
 use tokio::io::AsyncRead;
 
 use crate::framed::Framed;
@@ -113,7 +113,7 @@ async fn read_next_frame<R: AsyncRead + Unpin>(
             Ok(length) => {
                 return framed.read_exact(length).await;
             }
-            Err(ironvnc_pdu::Error::NotEnoughBytes {
+            Err(ironvnc_core::Error::NotEnoughBytes {
                 name,
                 received,
                 expected,

@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
+use ironvnc_core::{cast_int, ensure_size, Error};
 use ironvnc_graphics::RGB8;
-use ironvnc_pdu::{cast_int, ensure_size, Error};
 
 use crate::constants::{MVS_CB_B_TAB, MVS_CB_G_TAB, MVS_CR_G_TAB, MVS_CR_R_TAB, MVS_Y_CB_CR_RANGE};
 use crate::update_type::MVS_QUANTIZATION_SIZE;

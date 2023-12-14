@@ -11,6 +11,7 @@
 
 mod ard;
 mod connector;
+mod core;
 mod graphics;
 mod mvs;
 mod realvnc;

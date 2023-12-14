@@ -1,0 +1,30 @@
+[package]
+name = "ironvnc-rfc6143-impl"
+version = "0.1.0"
+readme = "README.md"
+description = "Session preset and implementation for authentication defined in RFC 6143"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+doctest = false
+test = false
+
+[features]
+default = []
+std = ["ironvnc-core/std"]
+arbitrary = ["std", "dep:arbitrary"]
+
+[dependencies]
+ironvnc-core.workspace = true
+ironvnc-input.workspace = true
+ironvnc-session.workspace = true
+ironvnc-graphics.workspace = true # TODO(@CBenoit): remove this dependency once Raw encoding impl is moved to this crate
+ironvnc-rfc6143-pdu.workspace = true
+tracing.workspace = true
+arbitrary = { version = "1", features = ["derive"], optional = true }

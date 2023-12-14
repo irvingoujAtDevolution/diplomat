@@ -3,7 +3,7 @@ use ironard_pdu::{
     ArdDisplayInfo, ArdDisplayInfo2, ArdScrollWheelEvent, ArdServerDragEvent, ArdSetDisplay, OwnedArdCursorImageAlpha,
     OwnedArdServerDragEvent,
 };
-use ironvnc_pdu::{Pdu, PduHint};
+use ironvnc_core::{Hint, StaticHint as _};
 use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::{prop_compose, prop_oneof};
@@ -13,9 +13,11 @@ pub use display_info::{ard_display, ard_display2, ard_display_info, ard_display_
 
 use crate::rfb::payload;
 
-pub fn any_payload() -> impl Strategy<Value = (&'static dyn PduHint, Vec<u8>)> {
+pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     prop_oneof![
-        payload(ard_client_message()).prop_map(|(_, payload)| (ArdClientMessage::HINT, payload)),
+        payload(ard_auto_frame_update()).prop_map(|(_, payload)| (ArdAutoFrameUpdate::HINT, payload)),
+        payload(ard_set_display()).prop_map(|(_, payload)| (ArdSetDisplay::HINT, payload)),
+        payload(ard_scroll_wheel_event()).prop_map(|(_, payload)| (ArdScrollWheelEvent::HINT, payload)),
         payload(ard_display()).prop_map(|(_, payload)| (ArdDisplay::HINT, payload)),
         payload(ard_display_info()).prop_map(|(_, payload)| (ArdDisplayInfo::HINT, payload)),
         payload(ard_display2()).prop_map(|(_, payload)| (ArdDisplay2::HINT, payload)),

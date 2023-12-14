@@ -1,5 +1,5 @@
+use ironvnc_core::PixelFormat;
 use ironvnc_graphics::{Framebuffer, Rectangle, RGB8};
-use ironvnc_pdu::pixel_format::PixelFormat;
 use proptest::collection::vec;
 use proptest::prelude::prop;
 use proptest::prop_compose;

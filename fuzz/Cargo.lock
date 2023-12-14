@@ -303,8 +303,8 @@ dependencies = [
  "arbitrary",
  "bitreader",
  "cfg-if",
+ "ironvnc-core",
  "ironvnc-graphics",
- "ironvnc-pdu",
  "tracing",
 ]
 
@@ -313,7 +313,7 @@ name = "ironard-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "ironvnc-pdu",
+ "ironvnc-core",
 ]
 
 [[package]]
@@ -321,7 +321,7 @@ name = "ironrealvnc-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "ironvnc-pdu",
+ "ironvnc-core",
 ]
 
 [[package]]
@@ -329,7 +329,7 @@ name = "ironultravnc-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "ironvnc-pdu",
+ "ironvnc-core",
 ]
 
 [[package]]
@@ -337,7 +337,7 @@ name = "ironvencrypt-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "ironvnc-pdu",
+ "ironvnc-core",
 ]
 
 [[package]]
@@ -354,8 +354,9 @@ dependencies = [
  "ironrealvnc-pdu",
  "ironultravnc-pdu",
  "ironvencrypt-pdu",
+ "ironvnc-core",
  "ironvnc-graphics",
- "ironvnc-pdu",
+ "ironvnc-rfc6143-pdu",
  "md5",
  "num-bigint-dig",
  "rand_core",
@@ -364,6 +365,14 @@ dependencies = [
  "tap",
  "tracing",
  "zeroize",
+]
+
+[[package]]
+name = "ironvnc-core"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "bitflags",
 ]
 
 [[package]]
@@ -377,8 +386,10 @@ dependencies = [
  "ironultravnc-pdu",
  "ironvencrypt-pdu",
  "ironvnc-connector",
+ "ironvnc-core",
  "ironvnc-graphics",
- "ironvnc-pdu",
+ "ironvnc-rfbext-pdu",
+ "ironvnc-rfc6143-pdu",
  "libfuzzer-sys",
 ]
 
@@ -388,16 +399,25 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "flate2",
- "ironvnc-pdu",
+ "ironvnc-core",
  "rgb",
 ]
 
 [[package]]
-name = "ironvnc-pdu"
+name = "ironvnc-rfbext-pdu"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "ironvnc-core",
+]
+
+[[package]]
+name = "ironvnc-rfc6143-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
  "bitflags",
+ "ironvnc-core",
 ]
 
 [[package]]

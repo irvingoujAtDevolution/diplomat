@@ -17,16 +17,17 @@ test = false
 
 [features]
 default = []
-std = ["ironvnc-pdu/std"]
-arbitrary = ["std", "dep:arbitrary", "ironvnc-pdu/arbitrary", "rand_core/getrandom"]
+std = ["ironvnc-core/std"]
+arbitrary = ["std", "dep:arbitrary", "ironvnc-core/arbitrary", "rand_core/getrandom"]
 
 [dependencies]
-ironvnc-pdu.workspace = true
+ironard-mvs.workspace = true
 ironrealvnc-pdu.workspace = true
 ironultravnc-pdu.workspace = true
-ironvnc-graphics.workspace = true
-ironard-mvs.workspace = true
 ironvencrypt-pdu.workspace = true
+ironvnc-core.workspace = true
+ironvnc-graphics.workspace = true
+ironvnc-rfc6143-pdu.workspace = true
 tap = "1.0"
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }

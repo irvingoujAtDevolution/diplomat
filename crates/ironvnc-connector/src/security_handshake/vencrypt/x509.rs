@@ -1,7 +1,7 @@
 use core::any::Any;
 
 use ironvencrypt_pdu::VeNCryptSecuritySubtype;
-use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_core::WriteBuf;
 
 use crate::security_handshake::vencrypt::plain::VeNCryptPlainSecurityHandshake;
 use crate::security_handshake::{

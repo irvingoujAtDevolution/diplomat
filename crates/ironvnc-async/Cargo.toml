@@ -21,9 +21,10 @@ tokio = ["dep:tokio", "dep:tokio-util", "dep:futures-core", "dep:futures-sink"]
 futures = ["dep:futures-util", "dep:futures-sink", "dep:asynchronous-codec"]
 
 [dependencies]
-ironvnc-pdu = { workspace = true, features = ["std", "bytes"] }
+ironvnc-core = { workspace = true, features = ["std", "bytes"] }
 ironvnc-connector = { workspace = true, features = ["std"] }
 ironrealvnc-pdu.workspace = true
+ironvnc-rfc6143-pdu.workspace = true
 bytes = "1.5"
 tap = "1.0"
 tracing.workspace = true

@@ -2,7 +2,7 @@
 name = "ironvnc-client"
 version = "0.1.0"
 readme = "README.md"
-description = "Portable VNC client without GPU acceleration"
+description = "Portable VNC viewer without GPU acceleration"
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true
@@ -19,12 +19,8 @@ test = false
 
 [dependencies]
 ironvnc-async.workspace = true
-ironvnc-graphics.workspace = true
-ironvnc-session.workspace = true
 ironvnc-softbuffer.workspace = true
-ironard-pdu.workspace = true
-ironard-mvs.workspace = true
-ironvnc = { workspace = true, features = ["pdu", "graphics", "connector", "session", "input"] }
+ironvnc = { workspace = true, features = ["full"] }
 
 anyhow = "1.0"
 bytes = "1.5"

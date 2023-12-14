@@ -1,6 +1,6 @@
 use std::io;
 
-use ironvnc_pdu::{Pdu, PduDecodeOwned, PduEncode};
+use ironvnc_core::{Pdu, PduDecodeOwned, PduEncode};
 
 /// VNC `Decoder` and `Encoder`.
 #[derive(Debug, Clone, Copy, Default)]
@@ -15,27 +15,28 @@ impl<T> VncCodec<T> {
 #[cfg(feature = "tokio")]
 mod __tokio_impl {
     use bytes::BytesMut;
+    use ironvnc_core::FindLength;
     use tokio_util::codec::{Decoder, Encoder};
 
     use super::*;
 
     impl<T> Decoder for VncCodec<T>
     where
-        T: PduDecodeOwned + Pdu,
+        T: PduDecodeOwned + FindLength + Pdu,
     {
         type Item = T;
 
         type Error = io::Error;
 
         fn decode(&mut self, src: &mut BytesMut) -> Result<Option<Self::Item>, Self::Error> {
-            let frame = ironvnc_pdu::decode_frame(src, |src| T::find_frame_length(src))?;
+            let frame = ironvnc_core::decode_frame(src, |src| T::find_frame_length(src))?;
 
             let Some(frame) = frame else {
                 return Ok(None);
             };
 
             // Parse the VNC message contained in this frame
-            let mut cursor = ironvnc_pdu::cursor::ReadCursor::new(&frame);
+            let mut cursor = ironvnc_core::ReadCursor::new(&frame);
             let message = T::decode_owned_cursor(&mut cursor)?;
             debug_assert_eq!(cursor.len(), 0);
 
@@ -47,7 +48,7 @@ mod __tokio_impl {
         type Error = io::Error;
 
         fn encode(&mut self, item: T, dst: &mut BytesMut) -> Result<(), Self::Error> {
-            ironvnc_pdu::encode_frame(&item, dst)?;
+            ironvnc_core::encode_frame(&item, dst)?;
             Ok(())
         }
     }
@@ -68,14 +69,14 @@ mod __futures_impl {
         type Error = io::Error;
 
         fn decode(&mut self, src: &mut bytes::BytesMut) -> Result<Option<Self::Item>, Self::Error> {
-            let frame = ironvnc_pdu::decode_frame(src, |src| T::find_frame_length(src))?;
+            let frame = ironvnc_core::decode_frame(src, |src| T::find_frame_length(src))?;
 
             let Some(frame) = frame else {
                 return Ok(None);
             };
 
             // Parse the VNC message contained in this frame
-            let mut cursor = ironvnc_pdu::cursor::ReadCursor::new(&frame);
+            let mut cursor = ironvnc_core::ReadCursor::new(&frame);
             let message = T::decode_owned_cursor(&mut cursor)?;
             debug_assert_eq!(cursor.len(), 0);
 
@@ -88,7 +89,7 @@ mod __futures_impl {
         type Error = io::Error;
 
         fn encode(&mut self, item: T, mut dst: &mut bytes::BytesMut) -> Result<(), Self::Error> {
-            ironvnc_pdu::encode_frame(&item, &mut dst)?;
+            ironvnc_core::encode_frame(&item, &mut dst)?;
             Ok(())
         }
     }

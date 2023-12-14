@@ -17,14 +17,14 @@ frame_length_tests! {
 #[test]
 fn consume_as_much_as_advertised() {
     proptest!(|((hint, payload) in realvnc::any_payload())| {
-        if let Some(hint) = ironvnc_pdu::hint_downcast::<RsaAesPduHint>(hint).copied() {
+        if let Some(hint) = ironvnc_core::hint_downcast::<RsaAesPduHint>(hint).copied() {
             match hint {
                 RsaAesPduHint::PublicKey => assert_consumed_equal_frame_length_property::<PublicKeyExchange>(&payload),
                 RsaAesPduHint::Challenge => assert_consumed_equal_frame_length_property::<ChallengeExchange>(&payload),
                 RsaAesPduHint::Hash => assert_consumed_equal_frame_length_property::<HashExchange>(&payload),
                 RsaAesPduHint::Credentials => assert_consumed_equal_frame_length_property::<CredentialsSubtype>(&payload),
             }
-        } else if ironvnc_pdu::hint_is::<RsaAesMessagePduHint>(hint) {
+        } else if ironvnc_core::hint_is::<RsaAesMessagePduHint>(hint) {
             assert_consumed_equal_frame_length_property::<RsaAesMessage>(&payload);
         }  else {
             panic!("Unexpected PDU hint type: {hint:?}");

@@ -2,7 +2,7 @@ use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use core::ops::Range;
 
-use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_core::WriteBuf;
 
 use crate::{Extension, Session, SessionResult};
 

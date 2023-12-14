@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 #[macro_use]
@@ -16,9 +17,7 @@ use core::any::Any;
 use core::fmt;
 use core::fmt::Debug;
 
-use ironvnc_pdu::string::{VncStr, VncString};
-use ironvnc_pdu::write_buf::WriteBuf;
-use ironvnc_pdu::PduHint;
+use ironvnc_core::{Hint, VncStr, VncString, WriteBuf};
 
 pub trait State: Send + Sync + Debug {
     fn name(&self) -> &'static str;
@@ -50,23 +49,23 @@ impl State for () {
 
 #[derive(Clone, Copy)]
 pub struct NextFrameInfo {
-    find_length_fn: &'static dyn Fn(&[u8]) -> Result<usize, ironvnc_pdu::Error>,
-    hint: &'static dyn PduHint,
+    find_length_fn: &'static dyn Fn(&[u8]) -> Result<usize, ironvnc_core::Error>,
+    hint: &'static dyn Hint,
 }
 
 impl NextFrameInfo {
-    pub fn new<F: Fn(&[u8]) -> Result<usize, ironvnc_pdu::Error>>(
+    pub fn new<F: Fn(&[u8]) -> Result<usize, ironvnc_core::Error>>(
         find_length_fn: &'static F,
-        hint: &'static dyn PduHint,
+        hint: &'static dyn Hint,
     ) -> Self {
         Self { find_length_fn, hint }
     }
 
-    pub fn frame_length(&self, bytes: &[u8]) -> Result<usize, ironvnc_pdu::Error> {
+    pub fn frame_length(&self, bytes: &[u8]) -> Result<usize, ironvnc_core::Error> {
         (self.find_length_fn)(bytes)
     }
 
-    pub fn hint(&self) -> &'static dyn PduHint {
+    pub fn hint(&self) -> &'static dyn Hint {
         self.hint
     }
 }
@@ -85,7 +84,7 @@ pub trait Sequence: Send + Sync {
 #[derive(Debug)]
 pub struct Error {
     pub context: &'static str,
-    pub source: Option<ironvnc_pdu::Error>,
+    pub source: Option<ironvnc_core::Error>,
     pub reason: Option<VncString>,
 }
 
@@ -98,7 +97,7 @@ impl Error {
         }
     }
 
-    pub fn with_source(mut self, source: ironvnc_pdu::Error) -> Self {
+    pub fn with_source(mut self, source: ironvnc_core::Error) -> Self {
         self.source = Some(source);
         self
     }
@@ -119,8 +118,8 @@ impl From<Error> for std::io::Error {
     }
 }
 
-impl From<ironvnc_pdu::Error> for Error {
-    fn from(value: ironvnc_pdu::Error) -> Self {
+impl From<ironvnc_core::Error> for Error {
+    fn from(value: ironvnc_core::Error) -> Self {
         Self {
             context: "invalid payload",
             source: Some(value),

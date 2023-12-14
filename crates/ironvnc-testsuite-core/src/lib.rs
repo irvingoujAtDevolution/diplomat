@@ -1,8 +1,12 @@
+#![doc = include_str!("../README.md")]
+
 use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::encoding::{Cursor, Raw, Zlib};
-use ironvnc_pdu::screen::ExtendedDesktopSize;
-use ironvnc_pdu::{define_encoding_set, Pdu, PduDecode, PduDecodeOwned, PduEncode};
+use ironvnc_core::{
+    define_encoding_set, FindLength, Pdu, PduDecode, PduDecodeOwned, PduEncode, ReadCursor, WriteCursor,
+};
+use ironvnc_rfbext_pdu::encoding::Zlib;
+use ironvnc_rfbext_pdu::screen::ExtendedDesktopSize;
+use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
 
 pub mod ard;
 pub mod connector;
@@ -43,9 +47,9 @@ where
 
 pub fn assert_consumed_equal_frame_length_property<'a, T>(src: &'a [u8])
 where
-    T: core::fmt::Debug + PduDecode<'a> + Pdu + PartialEq,
+    T: core::fmt::Debug + PduDecode<'a> + FindLength + PartialEq,
 {
-    let frame_length = <T as Pdu>::find_frame_length(src).expect("required length");
+    let frame_length = T::find_frame_length(src).expect("required length");
     assert!(src.len() >= frame_length);
 
     let mut cursor = ReadCursor::new(src);
@@ -62,14 +66,14 @@ pub fn assert_decode_encode_round_trip_property<'a, T>(original_payload: &'a [u8
 where
     T: core::fmt::Debug + PduDecode<'a> + PduEncode + PartialEq,
 {
-    let decoded = <T as PduDecode>::decode(original_payload).expect("message");
+    let decoded = T::decode(original_payload).expect("message");
     let round_tripped_payload = decoded.encode_vec().expect("message payload");
     assert_eq!(original_payload, round_tripped_payload);
 }
 
 pub fn assert_encode_decode_round_trip_property<T>(message: T)
 where
-    T: core::fmt::Debug + Pdu + PduEncode + PduDecodeOwned + PartialEq,
+    T: core::fmt::Debug + Pdu + PduEncode + PduDecodeOwned + FindLength + PartialEq,
 {
     let buf = message.encode_vec().expect("message payload");
 

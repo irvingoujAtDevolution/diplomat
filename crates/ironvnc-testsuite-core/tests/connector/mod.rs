@@ -1,4 +1,4 @@
-use ironvnc_pdu::assert_obj_safe;
+use ironvnc_core::assert_obj_safe;
 
 mod security_exchange;
 mod version_exchange;

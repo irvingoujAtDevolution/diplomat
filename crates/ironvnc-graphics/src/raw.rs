@@ -2,9 +2,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::ops::BitOrAssign;
 
-use ironvnc_pdu::cursor::{ReadCursor, WriteCursor};
-use ironvnc_pdu::pixel_format::{BitsPerPixel, PixelFormat};
-use ironvnc_pdu::{ensure_size, Error, ErrorContext};
+use ironvnc_core::{ensure_size, BitsPerPixel, Error, ErrorContext, PixelFormat, ReadCursor, WriteCursor};
 use rgb::RGB8;
 
 use crate::{Framebuffer, PixelsDecoder, PixelsEncoder, Rectangle};

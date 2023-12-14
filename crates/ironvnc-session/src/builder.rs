@@ -1,11 +1,9 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use ironvnc_pdu::client::{FramebufferUpdateRequest, SetEncodings};
-use ironvnc_pdu::encoding::{EncodingId, EncodingSet};
-use ironvnc_pdu::initialisation::ServerInit;
-use ironvnc_pdu::write_buf::WriteBuf;
-use ironvnc_pdu::PduEncode as _;
+use ironvnc_core::{EncodingId, EncodingSet, PduEncode as _, WriteBuf};
+use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, SetEncodings};
+use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
 use crate::{ActionHandler, MessageHandler, MustPoll, RectangleHandler, Session, SessionEvent};
 
@@ -23,7 +21,7 @@ pub struct SessionBuilder {
 
 impl SessionBuilder {
     pub fn new(server_init: ServerInit<'_>) -> Self {
-        let default_encoding_set = Box::new(ironvnc_pdu::encoding::Raw);
+        let default_encoding_set = Box::new(ironvnc_rfc6143_pdu::encoding::Raw);
         let (session, must_poll) = Session::new(default_encoding_set, server_init);
 
         Self {

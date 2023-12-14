@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
-use ironvnc_pdu::client::{ClientCutText, OwnedClientCutText};
-use ironvnc_pdu::clipboard::{ActionsFlags, ClipboardFormat, ExtendedClipboard, FormatsFlags, VncClipboard};
-use ironvnc_pdu::server::{OwnedServerCutText, ServerCutText};
+use ironvnc_rfc6143_pdu::client::{ClientCutText, OwnedClientCutText};
+use ironvnc_rfc6143_pdu::clipboard::{ActionsFlags, ClipboardFormat, ExtendedClipboard, FormatsFlags, VncClipboard};
+use ironvnc_rfc6143_pdu::server::{OwnedServerCutText, ServerCutText};
 use proptest::bits;
 use proptest::collection::{btree_map, vec};
 use proptest::prelude::*;

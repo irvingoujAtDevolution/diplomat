@@ -1,0 +1,26 @@
+[package]
+name = "ironvnc-qemu-impl"
+version = "0.1.0"
+readme = "README.md"
+description = "QEMU VNC session preset and authentication methods implementation"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+doctest = false
+test = false
+
+[features]
+default = []
+std = ["ironvnc-core/std"]
+arbitrary = ["std", "dep:arbitrary"]
+
+[dependencies]
+ironvnc-core.workspace = true
+tracing.workspace = true
+arbitrary = { version = "1", features = ["derive"], optional = true }

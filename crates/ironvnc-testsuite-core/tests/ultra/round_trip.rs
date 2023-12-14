@@ -5,7 +5,7 @@ use proptest::proptest;
 #[test]
 fn any_payload() {
     proptest!(|((hint, payload) in ultra::any_payload())| {
-        if let Some(hint) = ironvnc_pdu::hint_downcast::<MsLogon2AuthenticationPduHint>(hint).copied() {
+        if let Some(hint) = ironvnc_core::hint_downcast::<MsLogon2AuthenticationPduHint>(hint).copied() {
             match hint {
                 MsLogon2AuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<MsLogon2DhChallenge>(&payload),
                 MsLogon2AuthenticationPduHint::Response => assert_decode_encode_round_trip_property::<MsLogon2Response>(&payload),

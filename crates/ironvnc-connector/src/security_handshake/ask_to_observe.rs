@@ -1,8 +1,9 @@
-use ironvnc_pdu::handshake::SecurityType;
-use ironvnc_pdu::write_buf::WriteBuf;
+use ironvnc_core::{SecurityType, WriteBuf};
 
 use super::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake, SecurityHandshake};
 use crate::{Error, NextFrameInfo, Sequence, State};
+
+// TODO(@CBenoit): move to `ironard-impl`
 
 pub type AskToObserveState = DhAuthenticationState;
 pub type AskToObserveAuthIdentity = DhAuthIdentity;

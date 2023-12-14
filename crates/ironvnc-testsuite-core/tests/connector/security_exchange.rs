@@ -1,11 +1,10 @@
 use ironvnc_connector::client::ClientConnector;
 use ironvnc_connector::Sequence as _;
-use ironvnc_pdu::handshake::{
+use ironvnc_core::{Hint, PduDecode as _, SecurityType, StaticHint as _, WriteBuf};
+use ironvnc_rfc6143_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37,
-    SecurityListV37, SecurityType,
+    SecurityListV37,
 };
-use ironvnc_pdu::write_buf::WriteBuf;
-use ironvnc_pdu::{Pdu as _, PduDecode as _, PduHint};
 use ironvnc_testsuite_core::rfb::{payload, protocol_version, vnc_string};
 use proptest::prelude::*;
 use proptest::strategy::LazyJust;
@@ -28,7 +27,7 @@ pub fn security_choice_v33_supported_type() -> impl Strategy<Value = OwnedSecuri
     ]
 }
 
-pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &'static dyn PduHint, Vec<u8>)> {
+pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &'static dyn Hint, Vec<u8>)> {
     protocol_version().prop_flat_map(|version| {
         let into_connector = move || ClientConnector {
             state: ironvnc_connector::client::ClientConnectorState::ExchangeSecurity { version },

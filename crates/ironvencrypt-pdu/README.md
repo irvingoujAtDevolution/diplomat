@@ -1,3 +1,3 @@
 # IronVeNCrypt PDU
 
-PDU encoding and decoding for VeNCrypt
+PDU encoding and decoding for VeNCrypt.
