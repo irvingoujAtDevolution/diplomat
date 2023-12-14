@@ -326,9 +326,13 @@ pub fn on_wheel(
     ctx.pointer.wheel_delta_x_acc += delta_x;
     ctx.pointer.wheel_delta_y_acc += delta_y;
 
-    // TODO(RRRadicalEdward): We probably want to send ArdScrollWheelEvent unconditionally when
-    // momentum_phase is NSEVENT_PHASE_ENDED or NSEVENT_PHASE_CANCELLED to notify the server that the movement ended.
-    if ctx.pointer.wheel_delta_y_acc.abs() >= 1. || ctx.pointer.wheel_delta_x_acc.abs() >= 1. {
+    if ctx.pointer.wheel_delta_y_acc.abs() >= 1.
+        || ctx.pointer.wheel_delta_x_acc.abs() >= 1.
+        // Send ArdScrollWheelEvent explicitly to notify the server that the movement ended.
+        // Although it doesn't seems to make difference.
+        || momentum_phase == NSEVENT_PHASE_ENDED
+        || momentum_phase == NSEVENT_PHASE_CANCELLED
+    {
         let delta_x = ctx.pointer.wheel_delta_x_acc.trunc() as i16;
         let delta_y = ctx.pointer.wheel_delta_y_acc.trunc() as i16;
 
