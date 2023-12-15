@@ -778,7 +778,7 @@ fn dct_calculate_ac_coefficients(
         };
 
         if check_bitreader!(body_reader.read_bool()) {
-            let ac = expand_ac_rice_low(body_reader).unwrap() * ac_factor;
+            let ac = expand_ac_rice_low(body_reader)? * ac_factor;
 
             coeffs[MVS_JPEG_TRANSPOSE_ORDER[coeff_index]] = ac;
             coeff_index += 1;
