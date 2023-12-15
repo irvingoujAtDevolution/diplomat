@@ -898,6 +898,23 @@ fn mvs_partial_dct_read_new_coeff_one_bit(old_coeff: i8, reader: &mut BitReader)
 
 impl PixelsDecoder for MvsDecoder {
     fn decode(&mut self, raw_data: &[u8], framebuffer: &Framebuffer, rectangle: &mut Rectangle) -> Result<(), Error> {
+        if framebuffer.width()
+            < rectangle
+                .width()
+                .checked_add(rectangle.x_position())
+                .unwrap_or(u16::MAX)
+            || framebuffer.height()
+                < rectangle
+                    .height()
+                    .checked_add(rectangle.y_position())
+                    .unwrap_or(u16::MAX)
+        {
+            return Err(Error::Other {
+                context: ErrorContext::new("invalid Rectangle")
+                    .with_reason("specified Rectangle doesn't reference a part of Framebuffer"),
+            });
+        }
+
         let mut cursor = ReadCursor::new(raw_data);
         ensure_size!(name: "raw data", in: cursor, size: 1);
 

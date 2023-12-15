@@ -52,6 +52,7 @@ fn mvs_encoding(context: EncodingContext<'_>) {
         ..
     } = context;
 
+    // FIXME(RRRadicalEdward): MvsDecoder should be initialized with width and height of Framebuffer
     if let Ok(mut decoder) = MvsDecoder::new(rectangle.width().into(), rectangle.height().into()) {
         let _ = decoder.decode(data, &framebuffer, &mut rectangle);
     }

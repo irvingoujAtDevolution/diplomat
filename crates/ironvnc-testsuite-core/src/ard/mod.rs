@@ -9,6 +9,8 @@ use proptest::prelude::*;
 use proptest::{prop_compose, prop_oneof};
 
 mod display_info;
+pub mod mvs_regressions_data;
+
 pub use display_info::{ard_display, ard_display2, ard_display_info, ard_display_info2};
 
 use crate::rfb::payload;
