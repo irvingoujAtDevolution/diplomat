@@ -8,12 +8,12 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::{prop_compose, prop_oneof};
 
-mod display_info;
-pub mod mvs_regressions_data;
-
-pub use display_info::{ard_display, ard_display2, ard_display_info, ard_display_info2};
-
 use crate::rfb::payload;
+
+mod display_info;
+pub use self::display_info::{ard_display, ard_display2, ard_display_info, ard_display_info2};
+
+pub mod mvs_regressions_data;
 
 pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     prop_oneof![

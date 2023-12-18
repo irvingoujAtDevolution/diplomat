@@ -29,12 +29,13 @@ ironvencrypt-pdu = { version = "0.1", path = "crates/ironvencrypt-pdu" }
 ironvnc-async = { version = "0.1", path = "crates/ironvnc-async" }
 ironvnc-connector = { version = "0.1", path = "crates/ironvnc-connector" }
 ironvnc-core = { version = "0.1", path = "crates/ironvnc-core" }
+ironvnc-fuzzing = { version = "0.0", path = "crates/ironvnc-fuzzing" }
 ironvnc-graphics = { version = "0.1", path = "crates/ironvnc-graphics" }
 ironvnc-input = { version = "0.1", path = "crates/ironvnc-input" }
 ironvnc-qemu-impl = { version = "0.1", path = "crates/ironvnc-qemu-impl" }
 ironvnc-qemu-pdu = { version = "0.1", path = "crates/ironvnc-qemu-pdu" }
-ironvnc-rfbext-pdu = { version = "0.1", path = "crates/ironvnc-rfbext-pdu" }
 ironvnc-rfbext-impl = { version = "0.1", path = "crates/ironvnc-rfbext-impl" }
+ironvnc-rfbext-pdu = { version = "0.1", path = "crates/ironvnc-rfbext-pdu" }
 ironvnc-rfc6143-impl = { version = "0.1", path = "crates/ironvnc-rfc6143-impl" }
 ironvnc-rfc6143-pdu = { version = "0.1", path = "crates/ironvnc-rfc6143-pdu" }
 ironvnc-session = { version = "0.1", path = "crates/ironvnc-session" }

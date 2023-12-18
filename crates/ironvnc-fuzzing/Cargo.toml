@@ -1,0 +1,23 @@
+[package]
+name = "ironvnc-fuzzing"
+version = "0.0.0"
+edition = "2021"
+description = "Provides test case generators and oracles for use with IronVNC fuzzing"
+publish = false
+
+[lib]
+doctest = false
+test = false
+
+[dependencies]
+arbitrary = { version = "1", features = ["derive"] }
+ironvnc-core = { workspace = true, features = ["arbitrary"] }
+ironvnc-rfc6143-pdu = { workspace = true, features = ["arbitrary"] }
+ironvnc-rfbext-pdu = { workspace = true, features = ["arbitrary"] }
+ironard-pdu = { workspace = true, features = ["arbitrary"] }
+ironrealvnc-pdu = { workspace = true, features = ["arbitrary"] }
+ironvencrypt-pdu = { workspace = true, features = ["arbitrary"] }
+ironultravnc-pdu = { workspace = true, features = ["arbitrary"] }
+ironvnc-connector = { workspace = true, features = ["arbitrary"] }
+ironvnc-graphics = { workspace = true, features = ["arbitrary"] }
+ironard-mvs = { workspace = true, features = ["arbitrary"] }

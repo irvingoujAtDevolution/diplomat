@@ -14,18 +14,8 @@ members = ["."]
 debug = 1
 
 [dependencies]
-ironvnc-core = { path = "../crates/ironvnc-core", features = ["arbitrary"] }
-ironvnc-rfc6143-pdu = { path = "../crates/ironvnc-rfc6143-pdu", features = ["arbitrary"] }
-ironvnc-rfbext-pdu = { path = "../crates/ironvnc-rfbext-pdu", features = ["arbitrary"] }
-ironard-pdu = { path = "../crates/ironard-pdu", features = ["arbitrary"] }
-ironrealvnc-pdu = { path = "../crates/ironrealvnc-pdu", features = ["arbitrary"] }
-ironvencrypt-pdu = { path = "../crates/ironvencrypt-pdu", features = ["arbitrary"] }
-ironultravnc-pdu = { path = "../crates/ironultravnc-pdu", features = ["arbitrary"] }
-ironvnc-connector = { path = "../crates/ironvnc-connector", features = ["arbitrary"] }
-ironvnc-graphics = { path = "../crates/ironvnc-graphics", features = ["arbitrary"] }
-ironard-mvs = { path = "../crates/ironard-mvs", features = ["arbitrary", "internal"] }
+ironvnc-fuzzing = { path = "../crates/ironvnc-fuzzing" }
 libfuzzer-sys = "0.4"
-arbitrary = { version = "1", features = ["derive"] }
 
 [[bin]]
 name = "message_decoding"

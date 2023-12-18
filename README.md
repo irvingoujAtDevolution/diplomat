@@ -46,6 +46,8 @@ A collection of Rust crates providing an implementation of the Virtual Network C
 - `ironvnc-web`: WebAssembly high-level bindings targeting web browsers.
 - `ironvnc-testsuite-core`: IronVNC test suite for core tier.
 - `ironvnc-testsuite-extra`: IronVNC test suite for extra tier.
+- `ironvnc-fuzzing`: Provides test case generators and oracles for use with fuzzing.
+- `ironvnc-fuzz` (`fuzz` folder): Fuzz targets (or harnesses).
 
 ## Bird’s eye view
 

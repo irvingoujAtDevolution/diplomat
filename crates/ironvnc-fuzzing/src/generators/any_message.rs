@@ -1,0 +1,113 @@
+use ironard_pdu::{
+    ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdServerDragEvent,
+};
+use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
+use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
+use ironvencrypt_pdu::{
+    VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
+    VeNCryptSecuritySubtypeList,
+};
+use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
+use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
+use ironvnc_rfc6143_pdu::handshake::{
+    ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
+};
+use ironvnc_rfc6143_pdu::initialisation::{ClientInit, ServerInit};
+use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
+
+macro_rules! wrapper {
+    (pub enum $name:ident $( < $lt:lifetime > )? ; with $( $msg_ty:ident $( < $variant_lt:lifetime > )?, )+) => {
+        #[allow(clippy::large_enum_variant)]
+        #[derive(Arbitrary, Debug, PartialEq)]
+        pub enum $name $( < $lt > )? {
+            $( $msg_ty ( $msg_ty $( < $variant_lt > )? ) ),+
+        }
+
+        impl $( < $lt > )? $name $( < $lt > )? {
+            pub fn encode_cursor(&self, cursor: &mut ironvnc_core::WriteCursor<'_>) -> Result<&'static str, ironvnc_core::Error> {
+                use ironvnc_core::{StaticName as _, PduEncode as _};
+
+                let name = match self {
+                    $(
+                        Self::$msg_ty(message) => {
+                            message.encode_cursor(cursor)?;
+                            $msg_ty::NAME
+                        }
+                    )+
+                };
+
+                Ok(name)
+            }
+
+            pub fn frame_length(&self) -> usize {
+                use ironvnc_core::PduEncode as _;
+
+                match self {
+                    $(
+                        Self::$msg_ty(message) => message.frame_length(),
+                    )+
+                }
+            }
+
+            pub fn decode(name: &str, src: & $( $lt )? [u8]) -> Result<Self, ironvnc_core::Error> {
+                use ironvnc_core::{StaticName as _, PduDecode as _};
+
+                match name {
+                    $(
+                        _ if name == $msg_ty::NAME => $msg_ty::decode(src).map(Self::$msg_ty),
+                    )+
+                    _ => panic!("unexpected case"),
+                }
+            }
+
+            pub fn find_frame_length(name: &str, bytes: &[u8]) -> Result<usize, ironvnc_core::Error> {
+                use ironvnc_core::{StaticName as _, FindLength as _};
+
+                match name {
+                    $(
+                        _ if name == $msg_ty::NAME => $msg_ty::find_frame_length(bytes),
+                    )+
+                    _ => panic!("unexpected case"),
+                }
+            }
+        }
+    };
+}
+
+wrapper! {
+    pub enum AnyMessage<'a>;
+    with
+        ProtocolVersion,
+        SecurityListV37<'a>,
+        SecurityChoiceV37,
+        SecurityChoiceV33<'a>,
+        SecurityResultV38<'a>,
+        SecurityResultV33,
+        ClientInit,
+        ServerInit<'a>,
+        VncAuthenticationChallenge,
+        VncAuthenticationResponse,
+        DhChallenge<'a>,
+        MsLogon2DhChallenge,
+        MsLogon2Response,
+        MandatoryClientMessage<'a>,
+        ArdClientMessage,
+        ArdDisplayInfo,
+        ArdDisplayInfo2,
+        ArdCursorImageAlpha<'a>,
+        ArdCursorPosition,
+        ArdServerDragEvent<'a>,
+        PublicKeyExchange<'a>,
+        ChallengeExchange<'a>,
+        HashExchange,
+        CredentialsSubtype,
+        RsaAesMessage<'a>,
+        VeNCryptProtocolVersion,
+        VeNCryptAcknowledgment,
+        VeNCryptSecuritySubtype,
+        VeNCryptSecuritySubtypeList,
+        VeNCryptPlainCredentials<'a>,
+        Screen,
+        ExtendedDesktopSize,
+        SetDesktopSize,
+}

@@ -10,3 +10,4 @@
 //! binaries themselves are run sequentially.
 
 mod connection_sequence;
+mod fuzz_regression;

@@ -12,7 +12,7 @@ pub fn mvs_regressions() -> Vec<MvsRegressionContext> {
     vec![rectangle_out_of_framebuffer(), expand_ac_rice_low_panic()]
 }
 
-// Issue - https://github.com/Devolutions/IronVNC/issues/182.
+// Issue - https://github.com/Devolutions/IronVNC/issues/182
 // MVS could panic on a tile normalization if Rectangle laid out of Framebuffer.
 fn rectangle_out_of_framebuffer() -> MvsRegressionContext {
     let width = 26;
@@ -36,7 +36,7 @@ fn rectangle_out_of_framebuffer() -> MvsRegressionContext {
     }
 }
 
-// Issue - https://github.com/Devolutions/IronVNC/issues/225.
+// Issue - https://github.com/Devolutions/IronVNC/issues/225
 // The input data could trigger unconditional unwrap on expand_ac_rice_low function.
 fn expand_ac_rice_low_panic() -> MvsRegressionContext {
     let width = 26;

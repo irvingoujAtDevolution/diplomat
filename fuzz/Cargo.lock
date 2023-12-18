@@ -379,6 +379,14 @@ dependencies = [
 name = "ironvnc-fuzz"
 version = "0.0.0"
 dependencies = [
+ "ironvnc-fuzzing",
+ "libfuzzer-sys",
+]
+
+[[package]]
+name = "ironvnc-fuzzing"
+version = "0.0.0"
+dependencies = [
  "arbitrary",
  "ironard-mvs",
  "ironard-pdu",
@@ -390,7 +398,6 @@ dependencies = [
  "ironvnc-graphics",
  "ironvnc-rfbext-pdu",
  "ironvnc-rfc6143-pdu",
- "libfuzzer-sys",
 ]
 
 [[package]]
