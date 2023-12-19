@@ -1,10 +1,11 @@
 use alloc::vec::Vec;
 
 use ironvnc_core::{cast_int, ensure_size, Error};
-use ironvnc_graphics::RGB8;
+use ironvnc_graphics::{ImgVec, RGB8};
 
 use crate::constants::{MVS_CB_B_TAB, MVS_CB_G_TAB, MVS_CR_G_TAB, MVS_CR_R_TAB, MVS_Y_CB_CR_RANGE};
 use crate::update_type::MVS_QUANTIZATION_SIZE;
+use crate::MVS_TILE_SIZE;
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -19,7 +20,7 @@ impl YCbCr {
         Self { y, cb, cr }
     }
 
-    pub fn into_rgb(self) -> Result<Vec<RGB8>, Error> {
+    pub fn into_rgb(self) -> Result<ImgVec<RGB8>, Error> {
         let mut pixels = Vec::with_capacity(self.y.len());
         let YCbCr { y, cb, cr } = self;
 
@@ -43,7 +44,7 @@ impl YCbCr {
             pixels.push(pixel);
         }
 
-        Ok(pixels)
+        Ok(ImgVec::new(pixels, MVS_TILE_SIZE, MVS_TILE_SIZE))
     }
 
     pub fn inverse_dct(&self, luminance_multipliers: &[u16], chrominance_multipliers: &[u16]) -> Result<YCbCr, Error> {

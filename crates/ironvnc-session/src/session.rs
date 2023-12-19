@@ -7,7 +7,7 @@ use std::collections::HashMap as Map;
 
 use anyhow::Context as _;
 use ironvnc_core::{
-    EncodingId, EncodingSet, FindLengthWithCtx as _, PduDecodeWithContext as _, PduEncode as _, PixelFormat,
+    cast_int, EncodingId, EncodingSet, FindLengthWithCtx as _, PduDecodeWithContext as _, PduEncode as _, PixelFormat,
     TypeTag as _, WriteBuf,
 };
 use ironvnc_graphics::{Framebuffer, COLOR_DARK};
@@ -95,9 +95,9 @@ impl Session {
     pub(crate) fn new(encoding_set: Box<dyn EncodingSet>, server_init: ServerInit<'_>) -> (Self, MustPoll) {
         let session = Self {
             ctx: SessionCtx {
-                framebuffer: Framebuffer::init(
-                    server_init.framebuffer_width,
-                    server_init.framebuffer_height,
+                framebuffer: Framebuffer::new(
+                    usize::from(server_init.framebuffer_width),
+                    usize::from(server_init.framebuffer_height),
                     COLOR_DARK,
                 ),
                 encoding_set,
@@ -275,8 +275,8 @@ impl Session {
                         incremental: true,
                         x_position: 0,
                         y_position: 0,
-                        width: self.ctx.framebuffer.width(),
-                        height: self.ctx.framebuffer.height(),
+                        width: cast_int!(self.ctx.framebuffer.width(), "FramebufferUpdateRequest", "width")?,
+                        height: cast_int!(self.ctx.framebuffer.height(), "FramebufferUpdateRequest", "height")?,
                     }
                     .encode_buf(out)
                     .context("framebuffer update request")?;

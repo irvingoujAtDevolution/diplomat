@@ -1,7 +1,6 @@
 use core::sync::atomic::{AtomicBool, Ordering};
 
-use imgref::ImgVec;
-use ironvnc_graphics::RGB8;
+use ironvnc_graphics::ImgRegion;
 use smallvec::SmallVec;
 use winit::event_loop::EventLoopProxy;
 
@@ -36,20 +35,12 @@ impl<T> From<winit::event_loop::EventLoopClosed<T>> for FrontendStatus {
     }
 }
 
-// TODO(#107): move this to ironvnc-graphics?
-#[derive(Clone)]
-pub struct ImageRegion {
-    pub img: ImgVec<RGB8>,
-    pub top: u16,
-    pub left: u16,
-}
-
 pub(crate) enum RemoteEvent {
     Connected {
         framebuffer_width: u16,
         framebuffer_height: u16,
     },
-    FramebufferUpdate(SmallVec<[ImageRegion; 3]>),
+    FramebufferUpdate(SmallVec<[ImgRegion; 3]>),
     ConnectionFailure(anyhow::Error),
     PointerDefault,
     PointerHidden,
@@ -58,8 +49,8 @@ pub(crate) enum RemoteEvent {
         y: f64,
     },
     ResolutionChange {
-        width: u16,
-        height: u16,
+        width: usize,
+        height: usize,
     },
     WindowResizable(bool),
     Terminated(anyhow::Result<()>),
@@ -92,11 +83,11 @@ impl FrontendHandle {
         })
     }
 
-    pub fn emit_single_image_region_update(&self, image_region: ImageRegion) -> FrontendStatus {
+    pub fn emit_single_image_region_update(&self, image_region: ImgRegion) -> FrontendStatus {
         self.send_event_impl(RemoteEvent::FramebufferUpdate(smallvec::smallvec![image_region]))
     }
 
-    pub fn emit_framebuffer_update(&self, image_regions: SmallVec<[ImageRegion; 3]>) -> FrontendStatus {
+    pub fn emit_framebuffer_update(&self, image_regions: SmallVec<[ImgRegion; 3]>) -> FrontendStatus {
         self.send_event_impl(RemoteEvent::FramebufferUpdate(image_regions))
     }
 
@@ -120,7 +111,7 @@ impl FrontendHandle {
         self.send_event_impl(RemoteEvent::WindowResizable(resizable))
     }
 
-    pub fn emit_resolution_change(&self, width: u16, height: u16) -> FrontendStatus {
+    pub fn emit_resolution_change(&self, width: usize, height: usize) -> FrontendStatus {
         self.send_event_impl(RemoteEvent::ResolutionChange { width, height })
     }
 

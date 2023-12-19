@@ -1,102 +1,75 @@
-use alloc::vec::Vec;
 use alloc::{format, vec};
 
+use imgref::{ImgRef, ImgRefMut, ImgVec};
 use ironvnc_core::{Error, ErrorContext};
 use rgb::RGB8;
 
-// TODO(#107): replace by `imgref`
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Rectangle {
-    x_position: u16,
-    y_position: u16,
-    width: u16,
-    height: u16,
-    pixels: Vec<RGB8>,
+pub struct ImgRegion {
+    left: usize,
+    top: usize,
+    pixels: ImgVec<RGB8>,
 }
 
 #[cfg(feature = "arbitrary")]
-impl<'a> arbitrary::Arbitrary<'a> for Rectangle {
+impl<'a> arbitrary::Arbitrary<'a> for ImgRegion {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        let width = u.choose_index(512)?.try_into().unwrap();
-        let height = u.choose_index(512)?.try_into().unwrap();
+        // Note: width and height are not allowed to be zero as it would trigger an assert in imgref's ImgVec::new
+        let width = u.choose_index(512)?;
+        let height = u.choose_index(512)?;
+
+        // HACK(fuzz): We return an IncorrectFormat error instead of generating well-formed values directly
+        // because historically zero-sized Rectangles were generated.
+        if width == 0 || height == 0 {
+            return Err(arbitrary::Error::IncorrectFormat);
+        }
 
         Ok(Self {
-            x_position: u16::arbitrary(u)?,
-            y_position: u16::arbitrary(u)?,
-            width,
-            height,
-            pixels: arbitrary_pixels(u, usize::from(width), usize::from(height))?,
+            left: usize::arbitrary(u)?,
+            top: usize::arbitrary(u)?,
+            pixels: arbitrary_pixels(u, width, height)?,
         })
     }
 }
 
-impl Rectangle {
-    pub fn init(x_position: u16, y_position: u16, width: u16, height: u16, background_color: RGB8) -> Self {
+impl ImgRegion {
+    pub fn init(x_position: usize, y_position: usize, width: usize, height: usize, background_color: RGB8) -> Self {
         Self {
-            x_position,
-            y_position,
-            width,
-            height,
-            pixels: vec![background_color; usize::from(width) * usize::from(height)],
+            left: x_position,
+            top: y_position,
+            pixels: ImgVec::new(vec![background_color; width * height], width, height),
         }
     }
 
-    fn check_pixels_len(width: impl Into<usize>, height: impl Into<usize>, pixels: &[RGB8]) -> Result<(), Error> {
-        let width = width.into();
-        let height = height.into();
-
-        if pixels.len() != width * height {
-            return Err(Error::Other {
-                context: ErrorContext::new("invalid pixels amount").with_reason(format!(
-                    "expected {} pixels but got {}",
-                    width * height,
-                    pixels.len()
-                )),
-            });
-        }
-
-        Ok(())
+    pub fn new(left: usize, top: usize, pixels: ImgVec<RGB8>) -> Self {
+        Self { left, top, pixels }
     }
 
-    pub fn new(x_position: u16, y_position: u16, width: u16, height: u16, pixels: Vec<RGB8>) -> Result<Self, Error> {
-        Self::check_pixels_len(width, height, &pixels)?;
-
-        Ok(Self {
-            x_position,
-            y_position,
-            width,
-            height,
-            pixels,
-        })
+    pub fn left(&self) -> usize {
+        self.left
     }
 
-    pub fn x_position(&self) -> u16 {
-        self.x_position
+    pub fn top(&self) -> usize {
+        self.top
     }
 
-    pub fn y_position(&self) -> u16 {
-        self.y_position
+    pub fn width(&self) -> usize {
+        self.pixels.width()
     }
 
-    pub fn width(&self) -> u16 {
-        self.width
+    pub fn height(&self) -> usize {
+        self.pixels.height()
     }
 
-    pub fn height(&self) -> u16 {
-        self.height
+    pub fn pixels(&self) -> ImgRef<RGB8> {
+        self.pixels.as_ref()
     }
 
-    pub fn pixels(&self) -> &[RGB8] {
-        &self.pixels
+    pub fn pixels_mut(&mut self) -> ImgRefMut<RGB8> {
+        self.pixels.as_mut()
     }
 
-    pub fn pixels_mut(&mut self) -> &mut [RGB8] {
-        &mut self.pixels
-    }
-
-    pub fn set_pixels(&mut self, pixels: Vec<RGB8>) -> Result<(), Error> {
-        Self::check_pixels_len(self.width, self.height, &pixels)?;
-
+    pub fn set_pixels(&mut self, pixels: ImgVec<RGB8>) -> Result<(), Error> {
         self.pixels = pixels;
 
         Ok(())
@@ -104,165 +77,143 @@ impl Rectangle {
 }
 
 #[derive(Debug, Clone)]
-pub struct Framebuffer {
-    width: u16,
-    height: u16,
-    buffer: Vec<RGB8>,
-}
+pub struct Framebuffer(ImgVec<RGB8>);
 
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for Framebuffer {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        let width = u.choose_index(512)?.try_into().unwrap();
-        let height = u.choose_index(512)?.try_into().unwrap();
+        // Note: width and height are not allowed to be zero as it would trigger an assert in imgref's ImgVec::new
+        let width = u.choose_index(512)?;
+        let height = u.choose_index(512)?;
 
-        Ok(Self {
-            width,
-            height,
-            buffer: arbitrary_pixels(u, usize::from(width), usize::from(height))?,
-        })
+        // HACK(fuzz): We return an IncorrectFormat error instead of generating well-formed values directly
+        // because historically zero-sized Rectangles were generated.
+        if width == 0 || height == 0 {
+            return Err(arbitrary::Error::IncorrectFormat);
+        }
+
+        Ok(Self(arbitrary_pixels(u, width, height)?))
     }
 }
 
 impl Framebuffer {
-    pub fn init(width: u16, height: u16, background_color: RGB8) -> Self {
-        Self {
-            width,
-            height,
-            buffer: vec![background_color; usize::from(width) * usize::from(height)],
-        }
+    pub fn new(width: usize, height: usize, background_color: RGB8) -> Self {
+        Self(ImgVec::new(vec![background_color; width * height], width, height))
     }
 
-    pub fn width(&self) -> u16 {
-        self.width
+    pub fn from_pixels(pixels: ImgVec<RGB8>) -> Self {
+        Self(pixels)
     }
 
-    pub fn height(&self) -> u16 {
-        self.height
+    pub fn width(&self) -> usize {
+        self.0.width()
     }
 
-    pub fn new(width: u16, height: u16, buffer: Vec<RGB8>) -> Result<Self, Error> {
-        if usize::from(width) * usize::from(height) != buffer.len() {
-            return Err(Error::Other {
-                context: ErrorContext::new("Invalid Framebuffer pixels len").with_reason(format!(
-                    "Expected width * height = {} pixels but got {}.",
-                    usize::from(width) * usize::from(height),
-                    buffer.len()
-                )),
-            });
-        }
-
-        Ok(Self { width, height, buffer })
+    pub fn height(&self) -> usize {
+        self.0.height()
     }
 
-    pub fn buffer(&self) -> &[RGB8] {
-        &self.buffer
+    pub fn buffer(&self) -> ImgRef<RGB8> {
+        self.0.as_ref()
     }
 
-    pub fn copy_region_into(&self, rectangle: &mut Rectangle) -> Result<(), Error> {
-        if rectangle.width() + rectangle.x_position() > self.width {
+    pub fn copy_region_into(&self, rectangle: &mut ImgRegion) -> Result<(), Error> {
+        let rectangle_x_position = rectangle.left();
+        let rectangle_y_position = rectangle.top();
+
+        if rectangle.width() + rectangle_x_position > self.width() {
             return Err(Error::Other {
                 context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
                     "Rectangle x-position({}), width({}). Framebuffer width: ({}).",
-                    rectangle.x_position(),
+                    rectangle.left(),
                     rectangle.width(),
-                    self.width
+                    self.width()
                 )),
             });
         }
 
-        if rectangle.height() + rectangle.y_position() > self.height {
+        if rectangle.height() + rectangle_y_position > self.height() {
             return Err(Error::Other {
                 context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
                     "Rectangle y-position({}), height({}). Framebuffer height: ({}).",
-                    rectangle.y_position(),
+                    rectangle.top(),
                     rectangle.height(),
-                    self.height
+                    self.height()
                 )),
             });
         }
 
-        let rectangle_x_position = usize::from(rectangle.x_position());
-        let rectangle_y_position = usize::from(rectangle.y_position());
-        let width = usize::from(self.width);
-        let rectangle_width = usize::from(rectangle.width());
-        let rectangle_height = usize::from(rectangle.height());
+        let mirror = self.0.sub_image(
+            rectangle_x_position,
+            rectangle_y_position,
+            rectangle.width(),
+            rectangle.height(),
+        );
 
-        let pixels_amount = rectangle_width * rectangle_height;
-        let mut pixels = Vec::with_capacity(pixels_amount);
-
-        for i in 0..rectangle_height {
-            let start = width * (rectangle_y_position + i) + rectangle_x_position;
-
-            pixels.extend_from_slice(&self.buffer[start..(start + rectangle_width)]);
+        for (dst_row, src_row) in rectangle.pixels.rows_mut().zip(mirror.rows()) {
+            dst_row.copy_from_slice(src_row);
         }
-
-        rectangle.set_pixels(pixels)?;
 
         Ok(())
     }
 
-    pub fn apply(&mut self, rectangle: &Rectangle) -> Result<(), Error> {
-        let width = usize::from(self.width);
-        let height = usize::from(self.height);
+    pub fn apply(&mut self, rectangle: &ImgRegion) -> Result<(), Error> {
+        let rectangle_x_position = rectangle.left();
+        let rectangle_y_position = rectangle.top();
 
-        let rectangle_width = usize::from(rectangle.width());
-        let rectangle_height = usize::from(rectangle.height());
-        let rectangle_x_position = usize::from(rectangle.x_position());
-        let rectangle_y_position = usize::from(rectangle.y_position());
-
-        if rectangle_width + rectangle_x_position > width {
+        if rectangle.width() + rectangle_x_position > self.width() {
             return Err(Error::Other {
                 context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
                     "Rectangle x-position({}), width({}). Framebuffer width: ({}).",
-                    rectangle.x_position(),
+                    rectangle.left(),
                     rectangle.width(),
-                    self.width
+                    self.width()
                 )),
             });
         }
 
-        if rectangle_height + rectangle_y_position > height {
+        if rectangle.height() + rectangle_y_position > self.height() {
             return Err(Error::Other {
                 context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
                     "Rectangle y-position({}), height({}). Framebuffer height: ({}).",
-                    rectangle.y_position(),
+                    rectangle.top(),
                     rectangle.height(),
-                    self.width
+                    self.height()
                 )),
             });
         }
 
-        let pixels = rectangle.pixels();
+        let mut mirror = self.0.sub_image_mut(
+            rectangle_x_position,
+            rectangle_y_position,
+            rectangle.width(),
+            rectangle.height(),
+        );
 
-        for row in 0..usize::from(rectangle.height()) {
-            let colors_slice = &pixels[(rectangle_width * row)..(rectangle_width * (row + 1))];
-
-            let start = width * (rectangle_y_position + row) + rectangle_x_position;
-            self.buffer[start..(start + rectangle_width)].clone_from_slice(colors_slice);
+        for (dst_row, src_row) in mirror.rows_mut().zip(rectangle.pixels.rows()) {
+            dst_row.copy_from_slice(src_row);
         }
 
         Ok(())
     }
 
     /// Clears the buffer, resizes it to new size with a new background color
-    pub fn reset_with_color(&mut self, width: u16, height: u16, background_color: RGB8) {
-        self.buffer.clear();
-        self.buffer
-            .resize(usize::from(width) * usize::from(height), background_color);
+    pub fn reset_with_color(&mut self, width: usize, height: usize, background_color: RGB8) {
+        let mut buf = core::mem::take(self.0.buf_mut());
+        buf.clear();
+        buf.resize(width * height, background_color);
 
-        self.width = width;
-        self.height = height;
+        self.0 = ImgVec::new(buf, width, height);
     }
 }
 
 #[cfg(feature = "arbitrary")]
-fn arbitrary_pixels(u: &mut arbitrary::Unstructured, width: usize, height: usize) -> arbitrary::Result<Vec<RGB8>> {
+fn arbitrary_pixels(u: &mut arbitrary::Unstructured, width: usize, height: usize) -> arbitrary::Result<ImgVec<RGB8>> {
     let pixels_amount = width * height;
     let mut pixels = Vec::with_capacity(pixels_amount);
     for _ in 0..pixels_amount {
         let pixel = RGB8::new(u.arbitrary()?, u.arbitrary()?, u.arbitrary()?);
         pixels.push(pixel);
     }
-    Ok(pixels)
+    Ok(ImgVec::new(pixels, width, height))
 }

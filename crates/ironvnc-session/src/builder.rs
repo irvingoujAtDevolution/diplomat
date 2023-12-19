@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use ironvnc_core::{EncodingId, EncodingSet, PduEncode as _, WriteBuf};
+use ironvnc_core::{cast_int, EncodingId, EncodingSet, PduEncode as _, WriteBuf};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, SetEncodings};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
@@ -198,8 +198,8 @@ fn defer_request_initial_framebuffer_update(session: &mut Session) {
                 incremental: false,
                 x_position: 0,
                 y_position: 0,
-                width: session.ctx.framebuffer.width(),
-                height: session.ctx.framebuffer.height(),
+                width: cast_int!(session.ctx.framebuffer.width(), "Framebuffer", "width")?,
+                height: cast_int!(session.ctx.framebuffer.height(), "Framebuffer", "height")?,
             }
             .encode_buf(out)?;
 

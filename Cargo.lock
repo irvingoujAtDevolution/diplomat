@@ -1347,7 +1347,6 @@ dependencies = [
  "bytes",
  "clap",
  "flate2",
- "imgref",
  "ironvnc",
  "ironvnc-async",
  "ironvnc-softbuffer",
@@ -1421,6 +1420,7 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "flate2",
+ "imgref",
  "ironvnc-core",
  "rgb",
 ]
@@ -1509,7 +1509,6 @@ name = "ironvnc-softbuffer"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "imgref",
  "ironvnc-graphics",
  "ironvnc-input",
  "smallvec",

@@ -120,10 +120,13 @@ pub fn on_display_info_2(
 
     ctx.event_queue
         .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
-    ctx.event_queue
-        .enqueue(SessionEvent::FramebufferResized { width, height });
+    ctx.event_queue.enqueue(SessionEvent::FramebufferResized {
+        width: usize::from(width),
+        height: usize::from(height),
+    });
 
-    ctx.framebuffer.reset_with_color(width, height, COLOR_DARK);
+    ctx.framebuffer
+        .reset_with_color(usize::from(width), usize::from(height), COLOR_DARK);
 
     ctx.display.scale_factor = 1.0 / scale_factor;
 
@@ -204,8 +207,8 @@ pub struct MvsRectangleHandler {
 }
 
 impl MvsRectangleHandler {
-    pub fn new(width: u16, height: u16) -> SessionResult<Self> {
-        let decoder = MvsDecoder::new(usize::from(width), usize::from(height)).context("MVS decoder initialization")?;
+    pub fn new(width: usize, height: usize) -> SessionResult<Self> {
+        let decoder = MvsDecoder::new(width, height).context("MVS decoder initialization")?;
 
         Ok(Self { decoder })
     }
@@ -225,22 +228,24 @@ impl RectangleHandler for MvsRectangleHandler {
     ) -> SessionResult<()> {
         use ironvnc_graphics::PixelsDecoder as _;
 
-        let mut rectangle = ironvnc_graphics::Rectangle::init(
-            header.x_position,
-            header.y_position,
-            header.width,
-            header.height,
+        // FIXME(RRRadicalEdward):
+        // In MVS we can have width and height of the update equal 0 and it's in case of quantization update which comes only once and it's the first message.
+        // But if width is equal to 0, an assert in `imgref` is triggered during Rectangle::init.
+        // This is workaround to detour the assert.
+        if header.width == 0 && header.height == 0 {
+            self.decoder.decode_quantization(payload)?;
+            return Ok(());
+        }
+
+        let mut rectangle = ironvnc_graphics::ImgRegion::init(
+            usize::from(header.x_position),
+            usize::from(header.y_position),
+            usize::from(header.width),
+            usize::from(header.height),
             COLOR_DARK,
         );
 
         self.decoder.decode(payload, &ctx.framebuffer, &mut rectangle)?;
-
-        // The MVS encoding may produce zero-sized rectangles, in which event
-        // only the internal state of the decoder is changed, and the framebuffer is left untouched.
-        // As far as we know, this is only for the first rectangle (i.e.: Quantization).
-        if header.width == 0 && header.height == 0 {
-            return Ok(());
-        }
 
         ctx.framebuffer.apply(&rectangle)?;
 

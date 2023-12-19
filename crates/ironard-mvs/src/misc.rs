@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use ironvnc_graphics::{Framebuffer, Rectangle};
+use ironvnc_graphics::{Framebuffer, ImgRegion};
 
 use crate::MVS_TILE_SIZE;
 
@@ -12,20 +12,20 @@ pub fn normalize_tile_position(position: usize, distance: usize, offset: usize) 
     }
 }
 
-pub fn normalize_tile_width(x: usize, rectangle: &Rectangle) -> usize {
-    normalize_tile_position(x, usize::from(rectangle.width()), usize::from(rectangle.x_position()))
+pub fn normalize_tile_width(x: usize, rectangle: &ImgRegion) -> usize {
+    normalize_tile_position(x, rectangle.width(), rectangle.left())
 }
 
 pub fn normalize_tile_width_framebuffer(x: usize, framebuffer: &Framebuffer) -> usize {
-    normalize_tile_position(x, usize::from(framebuffer.width()), 0)
+    normalize_tile_position(x, framebuffer.width(), 0)
 }
 
-pub fn normalize_tile_height(y: usize, rectangle: &Rectangle) -> usize {
-    normalize_tile_position(y, usize::from(rectangle.height()), usize::from(rectangle.y_position()))
+pub fn normalize_tile_height(y: usize, rectangle: &ImgRegion) -> usize {
+    normalize_tile_position(y, rectangle.height(), rectangle.top())
 }
 
 pub fn normalize_tile_height_framebuffer(y: usize, framebuffer: &Framebuffer) -> usize {
-    normalize_tile_position(y, usize::from(framebuffer.height()), 0)
+    normalize_tile_position(y, framebuffer.height(), 0)
 }
 
 pub fn create_multiplier_table(quantization: &[u8]) -> Vec<u16> {

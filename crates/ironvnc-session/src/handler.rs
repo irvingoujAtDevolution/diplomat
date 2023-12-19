@@ -49,7 +49,7 @@ mod helpers {
     use alloc::boxed::Box;
 
     use ironvnc_core::{Encoding, FindLength, PduDecode, TypeTag};
-    use ironvnc_graphics::PixelsDecoder;
+    use ironvnc_graphics::{ImgRegion, PixelsDecoder};
 
     use super::*;
     use crate::SessionEvent;
@@ -292,11 +292,11 @@ mod helpers {
             payload: &[u8],
             _: &mut WriteBuf,
         ) -> SessionResult<()> {
-            let mut rectangle = ironvnc_graphics::Rectangle::init(
-                header.x_position,
-                header.y_position,
-                header.width,
-                header.height,
+            let mut rectangle = ImgRegion::init(
+                usize::from(header.x_position),
+                usize::from(header.y_position),
+                usize::from(header.width),
+                usize::from(header.height),
                 ironvnc_graphics::COLOR_DARK,
             );
 

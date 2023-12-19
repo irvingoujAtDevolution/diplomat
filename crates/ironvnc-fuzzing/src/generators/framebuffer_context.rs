@@ -1,7 +1,7 @@
-use ironvnc_graphics::{Framebuffer, Rectangle};
+use ironvnc_graphics::{Framebuffer, ImgRegion};
 
 #[derive(Debug, Arbitrary)]
 pub struct FramebufferContext {
-    pub rectangle: Rectangle,
+    pub rectangle: ImgRegion,
     pub framebuffer: Framebuffer,
 }

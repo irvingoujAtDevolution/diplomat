@@ -45,7 +45,7 @@ fn mvs_encoding(context: &EncodingContext<'_>) {
 
     let mut rectangle = rectangle.clone();
 
-    let Ok(mut decoder) = MvsDecoder::new(framebuffer.width().into(), framebuffer.height().into()) else {
+    let Ok(mut decoder) = MvsDecoder::new(framebuffer.width(), framebuffer.height()) else {
         return;
     };
 

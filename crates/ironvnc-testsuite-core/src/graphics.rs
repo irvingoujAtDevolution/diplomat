@@ -1,5 +1,5 @@
 use ironvnc_core::PixelFormat;
-use ironvnc_graphics::{Framebuffer, Rectangle, RGB8};
+use ironvnc_graphics::{Framebuffer, ImgRegion, ImgVec, RGB8};
 use proptest::collection::vec;
 use proptest::prelude::prop;
 use proptest::prop_compose;
@@ -22,6 +22,10 @@ pub fn color(pixel_format: &PixelFormat) -> impl Strategy<Value = RGB8> {
         })
 }
 
+pub fn pixels(pixel_format: &PixelFormat, width: usize, height: usize) -> impl Strategy<Value = ImgVec<RGB8>> {
+    vec(color(pixel_format), width * height).prop_map(move |pixels| ImgVec::new(pixels, width, height))
+}
+
 prop_compose! {
     pub fn rectangle(pixel_format: PixelFormat)
         (
@@ -30,13 +34,11 @@ prop_compose! {
             height in 1..32_u16,
         )
         (
-            x_position in prop::num::u16::ANY,
-            y_position in prop::num::u16::ANY,
-            width in Just(width),
-            height in Just(height),
-            pixels in vec(color(&pixel_format), usize::from(width) * usize::from(height)),
-        ) -> Rectangle {
-            Rectangle::new(x_position, y_position, width, height, pixels).unwrap()
+            x_position in prop::num::usize::ANY,
+            y_position in prop::num::usize::ANY,
+            pixels in pixels(&pixel_format, usize::from(width), usize::from(height)),
+        ) -> ImgRegion {
+            ImgRegion::new(x_position, y_position, pixels)
         }
 }
 
@@ -48,27 +50,18 @@ prop_compose! {
         (
             pixel_format in Just(pixel_format),
             rectangle in rectangle(pixel_format),
-        ) -> (PixelFormat, Rectangle) {
+        ) -> (PixelFormat, ImgRegion) {
             (pixel_format, rectangle)
         }
 }
 
-prop_compose! {
-    pub fn framebuffer()
-        (
-            width in 4..32_u16,
-            height in 4..32_u16,
-        )
-        (
-            width in Just(width),
-            height in Just(height),
-            buffer in vec(color(&DEFAULT_PIXEL_FORMAT), usize::from(width) * usize::from(height)),
-        ) -> Framebuffer {
-            Framebuffer::new(width, height, buffer).unwrap()
-        }
+pub fn framebuffer() -> impl Strategy<Value = Framebuffer> {
+    (4..32_usize, 4..32_usize)
+        .prop_flat_map(|(width, height)| pixels(&DEFAULT_PIXEL_FORMAT, width, height))
+        .prop_map(Framebuffer::from_pixels)
 }
 
-pub fn rectangle_in_dimension(buffer_width: u16, buffer_height: u16) -> impl Strategy<Value = Rectangle> {
+pub fn rectangle_in_dimension(buffer_width: usize, buffer_height: usize) -> impl Strategy<Value = ImgRegion> {
     (0..(buffer_width - 2), 0..(buffer_height - 2))
         .prop_flat_map(move |(x_position, y_position)| {
             (
@@ -82,14 +75,10 @@ pub fn rectangle_in_dimension(buffer_width: u16, buffer_height: u16) -> impl Str
             (
                 Just(x_position),
                 Just(y_position),
-                Just(width),
-                Just(height),
-                vec(color(&DEFAULT_PIXEL_FORMAT), usize::from(width) * usize::from(height)),
+                pixels(&DEFAULT_PIXEL_FORMAT, width, height),
             )
         })
-        .prop_map(|(x_position, y_position, width, height, pixels)| {
-            Rectangle::new(x_position, y_position, width, height, pixels).unwrap()
-        })
+        .prop_map(|(x_position, y_position, pixels)| ImgRegion::new(x_position, y_position, pixels))
 }
 
 prop_compose! {
@@ -100,7 +89,7 @@ prop_compose! {
         (
             rectangle in rectangle_in_dimension(framebuffer.width(), framebuffer.height()),
             framebuffer in Just(framebuffer),
-        ) -> (Rectangle, Framebuffer) {
+        ) -> (ImgRegion, Framebuffer) {
             (rectangle, framebuffer)
         }
 }

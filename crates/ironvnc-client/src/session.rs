@@ -2,12 +2,11 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use imgref::ImgVec;
 use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc::connector::security_handshake::TransportUpgradeType;
 use ironvnc::core::{EncodingId, WriteBuf};
-use ironvnc::graphics::{Framebuffer, RGB8};
+use ironvnc::graphics::{Framebuffer, ImgRegion, ImgVec};
 use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
@@ -17,7 +16,7 @@ use ironvnc::session::{MustPoll, ReadyToProcess, Session, SessionEvent};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
-use ironvnc_softbuffer::{FrontendHandle, ImageRegion, InputEvent, UiEvent};
+use ironvnc_softbuffer::{FrontendHandle, InputEvent, UiEvent};
 use smallvec::SmallVec;
 use tap::prelude::*;
 use tokio::net::TcpStream;
@@ -424,22 +423,25 @@ fn poll_session_events(
                     continue;
                 }
 
-                // TODO(#107): use `imgref` and `rgb` crates in `ironvnc-graphics` directly
-                let img: Vec<RGB8> = session
+                let (pixels, width, height) = session
                     .ctx
                     .framebuffer
                     .buffer()
-                    .chunks_exact(usize::from(session.ctx.framebuffer.width()))
-                    .skip(usize::from(top))
-                    .take(usize::from(height))
-                    .flat_map(|row| row.iter().skip(usize::from(left)).take(usize::from(width)).copied())
-                    .collect();
+                    .sub_image(
+                        usize::from(left),
+                        usize::from(top),
+                        usize::from(width),
+                        usize::from(height),
+                    )
+                    .to_contiguous_buf();
 
-                let img = ImgVec::new(img, usize::from(width), usize::from(height));
+                let img = ImgVec::new(pixels.into_owned(), width, height);
 
-                image_regions
-                    .get_or_insert(SmallVec::new())
-                    .push(ImageRegion { img, top, left });
+                image_regions.get_or_insert(SmallVec::new()).push(ImgRegion::new(
+                    usize::from(left),
+                    usize::from(top),
+                    img,
+                ));
             }
             SessionEvent::PointerIconRestored => {
                 frontend_handle.emit_pointer_default();
@@ -481,15 +483,12 @@ fn poll_session_events(
 }
 
 fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &FrontendHandle) {
-    let img: Vec<RGB8> = framebuffer
-        .buffer()
-        .chunks_exact(usize::from(framebuffer.width()))
-        .flat_map(|row| row.iter().copied())
-        .collect();
+    // HACK: wait for https://github.com/kornelski/imgref/issues/22
+    let (pixels, width, height) = framebuffer.buffer().to_contiguous_buf();
 
-    let img = ImgVec::new(img, usize::from(framebuffer.width()), usize::from(framebuffer.height()));
+    let img = ImgVec::new(pixels.into_owned(), width, height);
 
-    let image_region = ImageRegion { img, top: 0, left: 0 };
+    let image_region = ImgRegion::new(0, 0, img);
 
     frontend_handle.emit_single_image_region_update(image_region);
 }

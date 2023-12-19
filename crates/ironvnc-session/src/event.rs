@@ -59,7 +59,7 @@ pub enum SessionEvent {
         enabled: bool,
     },
     /// The framebuffer has been resized by server
-    FramebufferResized { width: u16, height: u16 },
+    FramebufferResized { width: usize, height: usize },
     /// The framebuffer has been updated at the specified region
     FramebufferUpdated {
         top: u16,

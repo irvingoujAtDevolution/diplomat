@@ -1,4 +1,4 @@
-use ironvnc_graphics::{Rectangle, COLOR_DARK};
+use ironvnc_graphics::{ImgRegion, COLOR_DARK};
 
 use crate::generators::FramebufferContext;
 
@@ -9,9 +9,9 @@ pub fn oracle(context: FramebufferContext) {
     } = context;
 
     if framebuffer.apply(&rectangle).is_ok() {
-        let mut rectangle_from_framebuffer = Rectangle::init(
-            rectangle.x_position(),
-            rectangle.y_position(),
+        let mut rectangle_from_framebuffer = ImgRegion::init(
+            rectangle.left(),
+            rectangle.top(),
             rectangle.width(),
             rectangle.height(),
             COLOR_DARK,

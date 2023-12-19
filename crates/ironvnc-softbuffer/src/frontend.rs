@@ -237,8 +237,8 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                 for region in &regions {
                     for (dst_row, src_row) in dst
                         .chunks_exact_mut(surface_width)
-                        .skip(usize::from(region.top))
-                        .zip(region.img.rows())
+                        .skip(region.top())
+                        .zip(region.pixels().rows())
                     {
                         // TODO(@CBenoit): if softbuffer allows us to work with &[u8] instead,
                         //     we can use `rgb::AsPixels` trait to get a nice performance boost
@@ -249,7 +249,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
 
                         dst_row
                             .iter_mut()
-                            .skip(usize::from(region.left))
+                            .skip(region.left())
                             .zip(src_row)
                             .for_each(|(dst, src)| {
                                 // Alpha is expected to be always 0.
@@ -271,10 +271,10 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                 let damage_regions: Vec<softbuffer::Rect> = regions
                     .iter()
                     .map(|region| softbuffer::Rect {
-                        x: u32::from(region.left),
-                        y: u32::from(region.top),
-                        width: NonZeroU32::new(u32::try_from(region.img.width()).unwrap()).unwrap(),
-                        height: NonZeroU32::new(u32::try_from(region.img.height()).unwrap()).unwrap(),
+                        x: u32::try_from(region.left()).unwrap(),
+                        y: u32::try_from(region.top()).unwrap(),
+                        width: NonZeroU32::new(u32::try_from(region.width()).unwrap()).unwrap(),
+                        height: NonZeroU32::new(u32::try_from(region.height()).unwrap()).unwrap(),
                     })
                     .collect();
 
@@ -309,7 +309,10 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
             }
             Event::UserEvent(RemoteEvent::ResolutionChange { width, height }) => {
                 let current_logical_size =
-                    LogicalSize::<u16>::from_physical(window.inner_size(), window.scale_factor());
+                    LogicalSize::<u32>::from_physical(window.inner_size(), window.scale_factor());
+
+                let width = width.try_into().expect("width won't exceed u32::MAX (4294967295)");
+                let height = height.try_into().expect("height won't exceed u32::MAX (4294967295)");
                 let new_logical_size = LogicalSize::new(width, height);
 
                 // don't resize if we already have the needed size
@@ -317,10 +320,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     let _ = window.request_inner_size(new_logical_size);
 
                     surface
-                        .resize(
-                            NonZeroU32::new(u32::from(width)).unwrap(),
-                            NonZeroU32::new(u32::from(height)).unwrap(),
-                        )
+                        .resize(NonZeroU32::new(width).unwrap(), NonZeroU32::new(height).unwrap())
                         .unwrap();
                 }
             }

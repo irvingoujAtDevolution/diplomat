@@ -41,8 +41,8 @@ fn decorate_action_handler() {
     impl SessionAction for MyAction {}
 
     let (mut session, must_poll) = Session::builder(ServerInit {
-        framebuffer_width: 0,
-        framebuffer_height: 0,
+        framebuffer_width: 1,
+        framebuffer_height: 1,
         pixel_format: DEFAULT_PIXEL_FORMAT,
         name: "".into(),
     })

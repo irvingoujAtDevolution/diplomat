@@ -3,11 +3,12 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
+use imgref::ImgRef;
 use ironvnc_core::{cast_length, Error, ErrorContext};
 use rgb::RGB8;
 
 use crate::raw::{RawDecoder, RawEncoder};
-use crate::{Framebuffer, PixelsDecoder, PixelsEncoder, Rectangle};
+use crate::{Framebuffer, ImgRegion, PixelsDecoder, PixelsEncoder};
 
 /// Zlib encoding decoder
 ///
@@ -34,7 +35,7 @@ impl PixelsDecoder for ZlibDecoder {
         &mut self,
         mut raw_data: &[u8],
         framebuffer: &Framebuffer,
-        rectangle: &mut Rectangle,
+        rectangle: &mut ImgRegion,
     ) -> Result<(), Error> {
         let mut decompressed_data = Vec::new();
         let mut buf = [0; 1024];
@@ -102,10 +103,10 @@ impl ZlibEncoder {
 }
 
 impl PixelsEncoder for ZlibEncoder {
-    type Data<'d> = &'d [RGB8];
+    type Data<'d> = ImgRef<'d, RGB8>;
 
     fn encode(&mut self, data: Self::Data<'_>) -> Result<Vec<u8>, Error> {
-        if data.is_empty() {
+        if data.buf().is_empty() {
             return Ok(Vec::new());
         }
 

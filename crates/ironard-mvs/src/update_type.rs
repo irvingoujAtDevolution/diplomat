@@ -197,7 +197,7 @@ pub enum PrimaryTileType {
 }
 
 impl TryFrom<u8> for PrimaryTileType {
-    type Error = crate::Error;
+    type Error = Error;
 
     fn try_from(value: u8) -> Result<Self, Error> {
         match value {
@@ -265,7 +265,7 @@ pub enum PartialTileType {
 }
 
 impl TryFrom<u8> for PartialTileType {
-    type Error = crate::Error;
+    type Error = Error;
 
     fn try_from(value: u8) -> Result<Self, Error> {
         match value {

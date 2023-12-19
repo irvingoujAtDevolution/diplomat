@@ -287,6 +287,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "imgref"
+version = "1.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90d944e334f00f4449c9640b440a171f816be0152305c12ef90424fc35fd035c"
+
+[[package]]
 name = "inout"
 version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -406,6 +412,7 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "flate2",
+ "imgref",
  "ironvnc-core",
  "rgb",
 ]

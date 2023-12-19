@@ -2,10 +2,11 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::ops::BitOrAssign;
 
+use imgref::{ImgRef, ImgRefMut};
 use ironvnc_core::{ensure_size, BitsPerPixel, Error, ErrorContext, PixelFormat, ReadCursor, WriteCursor};
 use rgb::RGB8;
 
-use crate::{Framebuffer, PixelsDecoder, PixelsEncoder, Rectangle};
+use crate::{Framebuffer, ImgRegion, PixelsDecoder, PixelsEncoder};
 
 /// [Raw encoding] decoder
 ///
@@ -48,7 +49,7 @@ impl RawDecoder {
     fn decode_pixels<const N: usize, T, ByteOrder>(
         &self,
         cursor: &mut ReadCursor,
-        pixels: &mut [RGB8],
+        pixels: ImgRefMut<RGB8>,
     ) -> Result<(), Error>
     where
         T: FromBytes<N, ByteOrder> + Primitive,
@@ -63,19 +64,16 @@ impl RawDecoder {
 }
 
 impl PixelsDecoder for RawDecoder {
-    fn decode(&mut self, raw_data: &[u8], _: &Framebuffer, rectangle: &mut Rectangle) -> Result<(), Error> {
+    fn decode(&mut self, raw_data: &[u8], _: &Framebuffer, rectangle: &mut ImgRegion) -> Result<(), Error> {
         ensure_size!(name: "RawDecoder",
             in: raw_data, size:
                 usize::from(self.pixel_format.bits_per_pixel.bytes_per_pixel())
-                    * usize::from(rectangle.width())
-                    * usize::from(rectangle.height())
+                    * rectangle.width()
+                    * rectangle.height()
         );
 
         // Sanity check for the output rectangle.
-        debug_assert_eq!(
-            rectangle.pixels().len(),
-            usize::from(rectangle.width()) * usize::from(rectangle.height())
-        );
+        debug_assert_eq!(rectangle.pixels().buf().len(), rectangle.width() * rectangle.height());
 
         let pixels = rectangle.pixels_mut();
         let mut cursor = ReadCursor::new(raw_data);
@@ -140,7 +138,7 @@ impl RawEncoder {
         pixel_data
     }
 
-    fn write_pixels<const N: usize, T, ByteOrder>(&self, pixels: &[RGB8], cursor: &mut WriteCursor)
+    fn write_pixels<const N: usize, T, ByteOrder>(&self, pixels: ImgRef<'_, RGB8>, cursor: &mut WriteCursor)
     where
         T: ToBytes<N, ByteOrder> + Primitive,
     {
@@ -152,10 +150,10 @@ impl RawEncoder {
 }
 
 impl PixelsEncoder for RawEncoder {
-    type Data<'d> = &'d [RGB8];
+    type Data<'d> = ImgRef<'d, RGB8>;
 
     fn encode(&mut self, data: Self::Data<'_>) -> Result<Vec<u8>, Error> {
-        let mut buf = vec![0; usize::from(self.pixel_format.bits_per_pixel.bytes_per_pixel()) * data.len()];
+        let mut buf = vec![0; usize::from(self.pixel_format.bits_per_pixel.bytes_per_pixel()) * data.buf().len()];
 
         let mut cursor = WriteCursor::new(&mut buf);
 

@@ -56,7 +56,7 @@ fn ycc_to_rgb_convert() {
     .collect::<Vec<RGB8>>();
 
     let actual = ycbcr.into_rgb().unwrap();
-    assert_eq!(expected, actual);
+    assert_eq!(&expected, actual.buf());
 }
 
 #[test]

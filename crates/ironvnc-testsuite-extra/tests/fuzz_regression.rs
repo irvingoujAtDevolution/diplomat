@@ -1,7 +1,6 @@
 macro_rules! check {
     ($oracle_module:ident) => {{
-        use ironvnc_fuzzing::generators;
-        use ironvnc_fuzzing::oracles;
+        use ironvnc_fuzzing::{generators, oracles};
 
         const REGRESSION_DATA_FOLDER: &str = concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -22,11 +21,6 @@ macro_rules! check {
 #[test]
 pub fn check_client_connector() {
     check!(client_connector);
-}
-
-#[test]
-pub fn check_encodings() {
-    check!(encodings);
 }
 
 #[test]

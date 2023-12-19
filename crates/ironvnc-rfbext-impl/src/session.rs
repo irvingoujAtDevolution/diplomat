@@ -205,16 +205,17 @@ pub fn on_extended_desktop_size(
             .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
     }
 
-    ctx.event_queue.enqueue(SessionEvent::FramebufferResized {
-        width: header.width,
-        height: header.height,
-    });
+    let width = usize::from(header.width);
+    let height = usize::from(header.height);
+
+    ctx.event_queue
+        .enqueue(SessionEvent::FramebufferResized { width, height });
 
     // Reset framebuffer width and height when server sent a new width or height
     // because server may reject SetDesktopSize message and fallback to the old width and high.
-    if ctx.framebuffer.width() != header.width || ctx.framebuffer.height() != header.height {
+    if ctx.framebuffer.width() != width || ctx.framebuffer.height() != height {
         ctx.framebuffer
-            .reset_with_color(header.width, header.height, ironvnc_graphics::COLOR_DARK);
+            .reset_with_color(width, height, ironvnc_graphics::COLOR_DARK);
     }
 
     Ok(())
@@ -236,7 +237,7 @@ pub fn on_set_desktop_size(
     let SetDesktopSizeAction { width, height } = action;
 
     // Early exit if the requested size is already set.
-    if ctx.framebuffer.width() == width && ctx.framebuffer.height() == height {
+    if ctx.framebuffer.width() == usize::from(width) && ctx.framebuffer.height() == usize::from(height) {
         return Ok(());
     }
 

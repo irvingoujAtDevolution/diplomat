@@ -1,11 +1,11 @@
-use ironvnc_graphics::{Framebuffer, Rectangle, COLOR_DARK};
+use ironvnc_graphics::{Framebuffer, ImgRegion, ImgVec, COLOR_DARK};
 
 pub struct MvsRegressionContext {
     pub width: usize,
     pub height: usize,
     pub framebuffer: Framebuffer,
     pub data: Vec<u8>,
-    pub rectangle: Rectangle,
+    pub rectangle: ImgRegion,
 }
 
 pub fn mvs_regressions() -> Vec<MvsRegressionContext> {
@@ -28,11 +28,11 @@ fn rectangle_out_of_framebuffer() -> MvsRegressionContext {
     ];
 
     MvsRegressionContext {
-        width: usize::from(width),
-        height: usize::from(height),
-        framebuffer: Framebuffer::new(0, 0, Vec::new()).unwrap(),
+        width,
+        height,
+        framebuffer: Framebuffer::new(1, 1, COLOR_DARK),
         data,
-        rectangle: Rectangle::new(1, 1, width, height, vec![COLOR_DARK; usize::from(width * height)]).unwrap(),
+        rectangle: ImgRegion::new(2, 2, ImgVec::new(vec![COLOR_DARK; width * height], width, height)),
     }
 }
 
@@ -56,10 +56,10 @@ fn expand_ac_rice_low_panic() -> MvsRegressionContext {
     ];
 
     MvsRegressionContext {
-        width: usize::from(width),
-        height: usize::from(height),
-        framebuffer: Framebuffer::new(width, height, vec![COLOR_DARK; usize::from(width * height)]).unwrap(),
+        width,
+        height,
+        framebuffer: Framebuffer::new(width, height, COLOR_DARK),
         data,
-        rectangle: Rectangle::new(0, 0, width, height, vec![COLOR_DARK; usize::from(width * height)]).unwrap(),
+        rectangle: ImgRegion::new(0, 0, ImgVec::new(vec![COLOR_DARK; width * height], width, height)),
     }
 }
