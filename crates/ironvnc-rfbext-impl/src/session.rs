@@ -64,11 +64,7 @@ impl MessageHandler for ServerCutTextHandler {
     }
 
     fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
-        match ServerCutText::find_frame_length(bytes) {
-            Ok(length) => Ok(Some(length)),
-            Err(ironvnc_core::Error::NotEnoughBytes { .. }) => Ok(None),
-            Err(e) => Err(e),
-        }
+        ServerCutText::find_frame_length(bytes)
     }
 
     fn handle(&mut self, _: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {

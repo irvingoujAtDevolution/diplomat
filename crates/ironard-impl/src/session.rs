@@ -268,7 +268,7 @@ impl MessageHandler for ArdServerDragEventHandler {
     }
 
     fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
-        ArdServerDragEvent::find_frame_length(bytes).map(Some)
+        ArdServerDragEvent::find_frame_length(bytes)
     }
 
     fn handle(&mut self, _: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {

@@ -146,11 +146,7 @@ mod helpers {
 
         #[inline]
         fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
-            match T::find_frame_length(bytes) {
-                Ok(length) => Ok(Some(length)),
-                Err(ironvnc_core::Error::NotEnoughBytes { .. }) => Ok(None),
-                Err(e) => Err(e),
-            }
+            T::find_frame_length(bytes)
         }
 
         #[inline]
@@ -171,11 +167,7 @@ mod helpers {
 
         #[inline]
         fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
-            match T::find_frame_length(bytes) {
-                Ok(length) => Ok(Some(length)),
-                Err(ironvnc_core::Error::NotEnoughBytes { .. }) => Ok(None),
-                Err(e) => Err(e),
-            }
+            T::find_frame_length(bytes)
         }
 
         #[inline]
@@ -196,11 +188,7 @@ mod helpers {
 
         #[inline]
         fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
-            match T::find_frame_length(bytes) {
-                Ok(length) => Ok(Some(length)),
-                Err(ironvnc_core::Error::NotEnoughBytes { .. }) => Ok(None),
-                Err(e) => Err(e),
-            }
+            T::find_frame_length(bytes)
         }
 
         #[inline]
@@ -221,11 +209,7 @@ mod helpers {
 
         #[inline]
         fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
-            match T::find_frame_length(bytes) {
-                Ok(length) => Ok(Some(length)),
-                Err(ironvnc_core::Error::NotEnoughBytes { .. }) => Ok(None),
-                Err(e) => Err(e),
-            }
+            T::find_frame_length(bytes)
         }
 
         #[inline]

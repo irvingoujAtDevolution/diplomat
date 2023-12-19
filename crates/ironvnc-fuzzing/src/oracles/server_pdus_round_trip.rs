@@ -18,7 +18,9 @@ pub fn oracle(message: ServerMessage<'_>) {
 
         // The message is expected to be valid, check for additional properties
 
-        let expected_length = ServerMessage::find_frame_length(&buf, context).expect("frame length");
+        let expected_length = ServerMessage::find_frame_length(&buf, context)
+            .expect("find_frame_length shouldn't fail")
+            .expect("frame length");
         assert_eq!(buf.len(), expected_length);
 
         let round_tripped_message = ServerMessage::decode_with_context(&buf, context).expect("message");

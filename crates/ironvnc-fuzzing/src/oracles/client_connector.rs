@@ -19,7 +19,7 @@ pub fn oracle(input: Input<'_>) {
 
         if let Some(next_frame_info) = next_frame_info {
             // If we are able to run a step, then the PDU length has been found once and we should be able to repeat.
-            let frame_length = next_frame_info.frame_length(payload).unwrap();
+            let frame_length = next_frame_info.frame_length(payload).unwrap().unwrap();
             assert!(payload.len() >= frame_length);
         }
     }

@@ -38,12 +38,12 @@ impl Encoding for Raw {
         pixel_format: &PixelFormat,
         rect_width: u16,
         rect_height: u16,
-    ) -> Result<usize, Error> {
+    ) -> Result<Option<usize>, Error> {
         let width = usize::from(rect_width);
         let height = usize::from(rect_height);
         let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
         let len = width * height * bytes_per_pixel;
-        Ok(len)
+        Ok(Some(len))
     }
 }
 
@@ -72,7 +72,7 @@ impl Encoding for Cursor {
         pixel_format: &PixelFormat,
         rect_width: u16,
         rect_height: u16,
-    ) -> Result<usize, Error> {
+    ) -> Result<Option<usize>, Error> {
         let width = usize::from(rect_width);
         let height = usize::from(rect_height);
         let byte_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
@@ -82,7 +82,7 @@ impl Encoding for Cursor {
 
         let size = pixels_size + bitmask_size;
 
-        Ok(size)
+        Ok(Some(size))
     }
 }
 

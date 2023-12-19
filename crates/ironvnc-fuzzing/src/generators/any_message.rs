@@ -60,7 +60,7 @@ macro_rules! wrapper {
                 }
             }
 
-            pub fn find_frame_length(name: &str, bytes: &[u8]) -> Result<usize, ironvnc_core::Error> {
+            pub fn find_frame_length(name: &str, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
                 use ironvnc_core::{StaticName as _, FindLength as _};
 
                 match name {

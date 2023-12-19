@@ -1,6 +1,7 @@
 use ironvnc_core::{
-    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Encoding, EncodingId, Error,
-    FindLength, Hint, IntoOwned, PduDecode, PduEncode, PixelFormat, ReadCursor, StaticHint, VncSlice, WriteCursor,
+    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod,
+    Encoding, EncodingId, Error, FindLength, Hint, IntoOwned, PduDecode, PduEncode, PixelFormat, ReadCursor,
+    StaticHint, VncSlice, WriteCursor,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -34,13 +35,13 @@ impl StaticHint for ArdCursorImageAlpha<'_> {
 impl FindLength for ArdCursorImageAlpha<'_> {
     const FIXED_PART_SIZE: usize = 4 /* cursor_id */ + 4 /* cursor length */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         let mut src = ReadCursor::new(bytes);
-        ensure_fixed_part_size!(in: src);
+        check_fixed_part_size!(in: src);
         let _cursor_id = src.read_u32();
         let cursor_length: usize = cast_length!(src.read_u32(), "ArdCursorImageAlpha-encoding", "CursorSize")?;
 
-        Ok(Self::FIXED_PART_SIZE + cursor_length)
+        Ok(Some(Self::FIXED_PART_SIZE + cursor_length))
     }
 }
 
@@ -101,7 +102,7 @@ impl<'a> Encoding for ArdCursorImageAlpha<'a> {
         Ok(())
     }
 
-    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
         ArdCursorImageAlpha::find_frame_length(bytes)
     }
 }
@@ -119,8 +120,8 @@ impl StaticHint for ArdCursorPosition {
 impl FindLength for ArdCursorPosition {
     const FIXED_PART_SIZE: usize = 0;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -150,7 +151,7 @@ impl Encoding for ArdCursorPosition {
         Ok(())
     }
 
-    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
-        Ok(0)
+    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        Ok(Some(0))
     }
 }

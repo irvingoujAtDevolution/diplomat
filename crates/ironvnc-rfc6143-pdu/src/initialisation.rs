@@ -46,8 +46,8 @@ impl StaticHint for ClientInit {
 impl FindLength for ClientInit {
     const FIXED_PART_SIZE: usize = 1 /* shared-flag */;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -115,10 +115,10 @@ impl StaticHint for ServerInit<'_> {
 impl FindLength for ServerInit<'_> {
     const FIXED_PART_SIZE: usize = 2 /* width */ + 2 /* height */ + PixelFormat::SIZE /* pixel-format */ + 4 /* name length */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
-        let name_len = string_expected_length!(in: bytes, offset: Self::FIXED_PART_SIZE - 4, field: "name");
-        Ok(Self::FIXED_PART_SIZE + name_len)
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
+        let name_len = string_check_length!(in: bytes, offset: Self::FIXED_PART_SIZE - 4, field: "name");
+        Ok(Some(Self::FIXED_PART_SIZE + name_len))
     }
 }
 

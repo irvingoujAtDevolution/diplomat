@@ -3,8 +3,8 @@ use core::fmt::{Debug, Formatter};
 
 use bitreader::BitReader;
 use ironvnc_core::{
-    cast_length, ensure_fixed_part_size, Error, ErrorContext, FindLength, Hint, PduDecode, ReadCursor, StaticHint,
-    StaticName, VncString,
+    cast_length, check_fixed_part_size, ensure_fixed_part_size, Error, ErrorContext, FindLength, Hint, PduDecode,
+    ReadCursor, StaticHint, StaticName, VncString,
 };
 
 use crate::check_bitreader;
@@ -57,8 +57,8 @@ impl StaticHint for MvsUpdateType<'_> {
 impl FindLength for MvsUpdateType<'_> {
     const FIXED_PART_SIZE: usize = 1;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
 
         let update_type = UpdateType::try_from(bytes[0])?;
 
@@ -131,8 +131,8 @@ impl StaticHint for MvsPrimaryHeader<'_> {
 impl FindLength for MvsPrimaryHeader<'_> {
     const FIXED_PART_SIZE: usize = MVS_PRIMARY_HEADER_SIZE;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -240,8 +240,8 @@ impl StaticHint for MvsPartialHeader {
 impl FindLength for MvsPartialHeader {
     const FIXED_PART_SIZE: usize = MVS_PARTIAL_HEADER_SIZE;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -304,8 +304,8 @@ impl StaticName for MvsQuantizationHeader<'_> {
 impl FindLength for MvsQuantizationHeader<'_> {
     const FIXED_PART_SIZE: usize = MVS_QUANTIZATION_SIZE * 2;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 

@@ -28,8 +28,8 @@ impl TypeTag for ArdSetDisplay {
 impl BodyFindLength for ArdSetDisplay {
     const BODY_FIXED_PART_SIZE: usize = 1 /* global */ + 2 /* reserved */ + 4 /* screen-id */;
 
-    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::BODY_FIXED_PART_SIZE)
+    fn find_body_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::BODY_FIXED_PART_SIZE))
     }
 }
 

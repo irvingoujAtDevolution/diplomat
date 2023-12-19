@@ -15,7 +15,7 @@ pub enum VncClipboard<'a> {
 impl<'a> VncClipboard<'a> {
     pub const FIXED_PART_SIZE: usize = 3 /* padding */ + 4 /* length */;
 
-    pub fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+    pub fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         let mut src = ReadCursor::new(bytes);
         ensure_size!(name: "VncClipboardBody", in: src, size: Self::FIXED_PART_SIZE);
 
@@ -27,7 +27,7 @@ impl<'a> VncClipboard<'a> {
 
         let length: usize = cast_length!(length, "VncClipboardBody", "body length")?;
 
-        Ok(Self::FIXED_PART_SIZE + length)
+        Ok(Some(Self::FIXED_PART_SIZE + length))
     }
 
     pub fn frame_length(&self) -> usize {

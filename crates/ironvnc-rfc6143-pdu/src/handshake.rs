@@ -101,8 +101,8 @@ impl StaticHint for ProtocolVersion {
 impl FindLength for ProtocolVersion {
     const FIXED_PART_SIZE: usize = 12 /* version message */;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -178,17 +178,17 @@ impl StaticHint for SecurityListV37<'_> {
 impl FindLength for SecurityListV37<'_> {
     const FIXED_PART_SIZE: usize = 1 /* number-of-security-types */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
 
         let additional_length = match bytes[0] {
-            0 => string_expected_length!(in: bytes, offset: 1, field: "reason") + 4,
+            0 => string_check_length!(in: bytes, offset: 1, field: "reason") + 4,
             1.. => usize::from(bytes[0]) * SecurityType::U8_LENGTH, // number-of-security-types * U8
         };
 
         let total_length = Self::FIXED_PART_SIZE + additional_length;
 
-        Ok(total_length)
+        Ok(Some(total_length))
     }
 }
 
@@ -276,8 +276,8 @@ impl StaticHint for SecurityChoiceV37 {
 impl FindLength for SecurityChoiceV37 {
     const FIXED_PART_SIZE: usize = SecurityType::U8_LENGTH /* security-type */;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -335,15 +335,15 @@ impl StaticHint for SecurityChoiceV33<'_> {
 impl FindLength for SecurityChoiceV33<'_> {
     const FIXED_PART_SIZE: usize = SecurityType::U32_LENGTH /* security-type */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
 
         let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
-            0 => string_expected_length!(in: bytes, offset: 4, field: "reason") + 4,
+            0 => string_check_length!(in: bytes, offset: 4, field: "reason") + 4,
             1.. => 0,
         };
 
-        Ok(Self::FIXED_PART_SIZE + additional_length)
+        Ok(Some(Self::FIXED_PART_SIZE + additional_length))
     }
 }
 
@@ -461,15 +461,15 @@ impl StaticHint for SecurityResultV38<'_> {
 impl FindLength for SecurityResultV38<'_> {
     const FIXED_PART_SIZE: usize = 4 /* status */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
 
         let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
-            1..=2 => string_expected_length!(in: bytes, offset: 4, field: "reason") + 4,
+            1..=2 => string_check_length!(in: bytes, offset: 4, field: "reason") + 4,
             0 | 3.. => 0,
         };
 
-        Ok(Self::FIXED_PART_SIZE + additional_length)
+        Ok(Some(Self::FIXED_PART_SIZE + additional_length))
     }
 }
 
@@ -550,8 +550,8 @@ impl StaticHint for SecurityResultV33 {
 impl FindLength for SecurityResultV33 {
     const FIXED_PART_SIZE: usize = 4 /* status */;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 

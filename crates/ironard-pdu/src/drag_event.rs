@@ -1,6 +1,7 @@
 use ironvnc_core::{
-    cast_length, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing, BodyFindLength, Error, Hint, IntoOwned,
-    Padding, ReadCursor, StaticHint, TypeTag, TypedPduDecode, TypedPduEncode, VncSlice, WriteCursor,
+    cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing,
+    BodyFindLength, Error, Hint, IntoOwned, Padding, ReadCursor, StaticHint, TypeTag, TypedPduDecode, TypedPduEncode,
+    VncSlice, WriteCursor,
 };
 
 #[derive(Debug)]
@@ -37,8 +38,8 @@ impl TypeTag for ArdServerDragEvent<'_> {
 impl BodyFindLength for ArdServerDragEvent<'_> {
     const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* reserved */ + 4 /* session-id */ + 4 /* reserved-2 */ + 4 /* data size*/;
 
-    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_body_fixed_part_size!(in: bytes);
+    fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_body_fixed_part_size!(in: bytes);
 
         let mut src = ReadCursor::new(bytes);
         let _padding = src.read_u8();
@@ -47,7 +48,7 @@ impl BodyFindLength for ArdServerDragEvent<'_> {
         let _reserved2 = src.read_u32();
         let data_size: usize = cast_length!(src.read_u32(), "data length")?;
 
-        Ok(Self::BODY_FIXED_PART_SIZE + data_size)
+        Ok(Some(Self::BODY_FIXED_PART_SIZE + data_size))
     }
 }
 

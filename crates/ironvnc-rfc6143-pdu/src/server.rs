@@ -119,8 +119,8 @@ impl NeedsContext for MandatoryServerMessage<'_> {
 impl<'a> FindLengthWithCtx for MandatoryServerMessage<'a> {
     const FIXED_PART_SIZE: usize = 1 /* message-type */;
 
-    fn find_frame_length_with_ctx(bytes: &[u8], ctx: Self::Context<'_>) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+    fn find_frame_length_with_ctx(bytes: &[u8], ctx: Self::Context<'_>) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
 
         match bytes[0] {
             0 => FramebufferUpdate::find_frame_length_with_ctx(bytes, ctx),
@@ -228,8 +228,8 @@ impl NeedsContext for FramebufferUpdate<'_> {
 impl BodyFindLengthWithCtx for FramebufferUpdate<'_> {
     const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* number of rectangles */;
 
-    fn find_body_length_with_ctx(bytes: &[u8], ctx: Self::Context<'_>) -> Result<usize, Error> {
-        ensure_body_fixed_part_size!(in: bytes);
+    fn find_body_length_with_ctx(bytes: &[u8], ctx: Self::Context<'_>) -> Result<Option<usize>, Error> {
+        check_body_fixed_part_size!(in: bytes);
         let mut src = ReadCursor::new(bytes);
 
         Padding::<1>::read(&mut src);
@@ -239,12 +239,16 @@ impl BodyFindLengthWithCtx for FramebufferUpdate<'_> {
         let mut size_for_all_rectangles = 0;
 
         for _ in 0..number_of_rectangles {
-            let rectangle_size = Rectangle::find_length(src.remaining(), ctx.encoding_set, &ctx.pixel_format)?;
+            let Some(rectangle_size) = Rectangle::find_length(src.remaining(), ctx.encoding_set, &ctx.pixel_format)?
+            else {
+                return Ok(None);
+            };
+
             size_for_all_rectangles += rectangle_size;
             src.advance(rectangle_size);
         }
 
-        Ok(Self::BODY_FIXED_PART_SIZE + size_for_all_rectangles)
+        Ok(Some(Self::BODY_FIXED_PART_SIZE + size_for_all_rectangles))
     }
 }
 
@@ -381,13 +385,13 @@ impl TypeTag for SetColorMapEntries {
 impl BodyFindLength for SetColorMapEntries {
     const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* first color */ + 2 /* number of colors */;
 
-    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_body_fixed_part_size!(in: bytes);
+    fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_body_fixed_part_size!(in: bytes);
 
         // 3..5 - skip padding and first color
         let number_of_colors = usize::from(u16::from_be_bytes(bytes[3..5].try_into().unwrap()));
 
-        Ok(Self::BODY_FIXED_PART_SIZE + number_of_colors * Color::SIZE)
+        Ok(Some(Self::BODY_FIXED_PART_SIZE + number_of_colors * Color::SIZE))
     }
 }
 
@@ -453,8 +457,8 @@ impl TypeTag for Bell {
 impl BodyFindLength for Bell {
     const BODY_FIXED_PART_SIZE: usize = 0;
 
-    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(0)
+    fn find_body_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(0))
     }
 }
 
@@ -518,7 +522,7 @@ impl TypeTag for ServerCutText<'_> {
 impl BodyFindLength for ServerCutText<'_> {
     const BODY_FIXED_PART_SIZE: usize = VncClipboard::FIXED_PART_SIZE;
 
-    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
+    fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         VncClipboard::find_frame_length(bytes)
     }
 }

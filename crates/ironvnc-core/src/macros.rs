@@ -3,6 +3,31 @@
 //! Some are exported and available to external crates
 
 #[macro_export]
+macro_rules! check_size {
+    (in: $buf:ident, size: $expected:expr) => {{
+        let received = $buf.len();
+        let expected = $expected;
+        if !(received >= expected) {
+            return Ok(Option::<usize>::None);
+        }
+    }};
+}
+
+#[macro_export]
+macro_rules! check_fixed_part_size {
+    (in: $buf:ident) => {{
+        $crate::check_size!(in: $buf, size: Self::FIXED_PART_SIZE)
+    }};
+}
+
+#[macro_export]
+macro_rules! check_body_fixed_part_size {
+    (in: $buf:ident) => {{
+        $crate::check_size!(in: $buf, size: Self::BODY_FIXED_PART_SIZE)
+    }};
+}
+
+#[macro_export]
 macro_rules! ensure_size {
     (name: $name:expr, in: $buf:ident, size: $expected:expr) => {{
         let received = $buf.len();
@@ -88,15 +113,15 @@ macro_rules! decode_string {
 
 /// Computes additional length required in order to decode a string from its length bytes.
 #[macro_export]
-macro_rules! string_expected_length {
+macro_rules! string_check_length {
     (in: $bytes:ident, offset: $from:expr, name: $name:expr, field: $field:expr) => {{
         let to = $from + 4;
-        $crate::ensure_size!(name: $name, in: $bytes, size: to);
+        $crate::check_size!(in: $bytes, size: to);
         let length: usize = $crate::cast_length!(u32::from_be_bytes($bytes[$from..to].try_into().unwrap()), $name, $field)?;
         length
     }};
     (in: $bytes:ident, offset: $from:expr, field: $field:expr) => {{
-        $crate::string_expected_length!(in: $bytes, offset: $from, name: <Self as $crate::StaticName>::NAME, field: $field)
+        $crate::string_check_length!(in: $bytes, offset: $from, name: <Self as $crate::StaticName>::NAME, field: $field)
     }};
 }
 
@@ -212,7 +237,7 @@ macro_rules! define_encoding_set {
                 pixel_format: &$crate::PixelFormat,
                 rect_width: u16,
                 rect_height: u16
-            ) -> Result<usize, $crate::Error> {
+            ) -> Result<Option<usize>, $crate::Error> {
                 match id {
                     $( <$encoding as $crate::Encoding>::ID => <$encoding as $crate::Encoding>::find_data_length(src, pixel_format, rect_width, rect_height), )*
                     _ => Err($crate::Error::Other {
@@ -300,7 +325,7 @@ macro_rules! define_encoding_set {
                 pixel_format: &$crate::PixelFormat,
                 rect_width: u16,
                 rect_height: u16
-            ) -> Result<usize, $crate::Error> {
+            ) -> Result<Option<usize>, $crate::Error> {
                 match self {
                     $( Self::$encoding => <$encoding as $crate::Encoding>::find_data_length(src, pixel_format, rect_width, rect_height), )*
                 }

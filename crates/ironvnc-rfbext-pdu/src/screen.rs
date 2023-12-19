@@ -5,9 +5,9 @@ use alloc::vec::Vec;
 use core::fmt::{Display, Formatter};
 
 use ironvnc_core::{
-    cast_length, ensure_body_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_pod, BodyFindLength,
-    ClientPdu, Encoding, EncodingId, Error, ErrorContext, FindLength, Hint, Padding, PduDecode, PduEncode, PixelFormat,
-    ReadCursor, StaticHint, TypeTag, TypedPduDecode, TypedPduEncode, WriteCursor,
+    cast_length, check_size, ensure_body_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_pod,
+    BodyFindLength, ClientPdu, Encoding, EncodingId, Error, ErrorContext, FindLength, Hint, Padding, PduDecode,
+    PduEncode, PixelFormat, ReadCursor, StaticHint, TypeTag, TypedPduDecode, TypedPduEncode, WriteCursor,
 };
 
 #[derive(Debug, Copy, Clone)]
@@ -74,12 +74,12 @@ impl StaticHint for ExtendedDesktopSize {
 impl FindLength for ExtendedDesktopSize {
     const FIXED_PART_SIZE: usize = 1 /* number-of-screens */ + 3 /* padding */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         let mut src = ReadCursor::new(bytes);
-        ensure_size!(in: src, size: 1);
+        check_size!(in: src, size: 1);
         let screens_count = usize::from(src.read_u8());
 
-        Ok(Self::FIXED_PART_SIZE + screens_count * Screen::FIXED_PART_SIZE)
+        Ok(Some(Self::FIXED_PART_SIZE + screens_count * Screen::FIXED_PART_SIZE))
     }
 }
 
@@ -136,7 +136,7 @@ impl Encoding for ExtendedDesktopSize {
         Ok(())
     }
 
-    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
         ExtendedDesktopSize::find_frame_length(bytes)
     }
 }
@@ -211,16 +211,18 @@ impl TypeTag for SetDesktopSize {
 impl BodyFindLength for SetDesktopSize {
     const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* width */ + 2 /* height */ + 1 /* number-of-screens */ + 1 /* padding */;
 
-    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
+    fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         let mut src = ReadCursor::new(bytes);
-        ensure_size!(in: src, size: Self::BODY_FIXED_PART_SIZE - 1 /* we don't need the last padding */);
+        check_size!(in: src, size: Self::BODY_FIXED_PART_SIZE - 1 /* we don't need the last padding */);
 
         Padding::<1>::read(&mut src);
         let _width = src.read_u16();
         let _height = src.read_u16();
         let screens_count = usize::from(src.read_u8());
 
-        Ok(Self::BODY_FIXED_PART_SIZE + screens_count * Screen::FIXED_PART_SIZE)
+        Ok(Some(
+            Self::BODY_FIXED_PART_SIZE + screens_count * Screen::FIXED_PART_SIZE,
+        ))
     }
 }
 
@@ -301,8 +303,8 @@ impl StaticHint for Screen {
 impl FindLength for Screen {
     const FIXED_PART_SIZE: usize = 4 /* id */ + 2 /* x-position */ + 2 /* y-position */  + 2 /* width */  + 2 /* height */ + 4 /* flags */;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 

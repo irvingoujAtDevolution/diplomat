@@ -42,7 +42,7 @@ impl<'a> ServerMessage<'a> {
         self.1.encode_cursor(dst)
     }
 
-    pub fn find_frame_length(bytes: &[u8], ctx: &MandatoryServerMessageContext) -> Result<usize, Error> {
+    pub fn find_frame_length(bytes: &[u8], ctx: &MandatoryServerMessageContext) -> Result<Option<usize>, Error> {
         MandatoryServerMessage::find_frame_length_with_ctx(bytes, ctx)
     }
 

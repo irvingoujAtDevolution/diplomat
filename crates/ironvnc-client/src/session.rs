@@ -291,18 +291,7 @@ async fn active_session(
                 // Alternative: run `read_frame` in another task and use message passing to retrieve
                 // the `Bytes`. Problem: needs some refactoring to work around the fact that we can’t easily share
                 // `Session` between tasks without using a Mutex (benchmark requested).
-                result = framed.read_frame(|src| {
-                    // FIXME(#188): make the closure return something like Result<Option<usize>, Error>
-                    match session.find_frame_length(src, &ready_to_process) {
-                        Ok(Some(length)) => Ok(length),
-                        Ok(None) => Err(ironvnc::core::Error::NotEnoughBytes {
-                            name: "not an error",
-                            received: 0,
-                            expected: 1,
-                        }),
-                        Err(e) => Err(e),
-                    }
-                }) => {
+                result = framed.read_frame(|src| session.find_frame_length(src, &ready_to_process)) => {
                     let frame = result.context("read frame")?.context("end of stream")?;
                     trace!(length = frame.len(), "Frame received");
 

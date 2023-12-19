@@ -110,15 +110,11 @@ async fn read_next_frame<R: AsyncRead + Unpin>(
 ) -> io::Result<Bytes> {
     loop {
         match framed_info.frame_length(framed.peek()) {
-            Ok(length) => {
+            Ok(Some(length)) => {
                 return framed.read_exact(length).await;
             }
-            Err(ironvnc_core::Error::NotEnoughBytes {
-                name,
-                received,
-                expected,
-            }) => {
-                trace!("Need more data to parse {name}(received: {received}, expected: {expected})");
+            Ok(None) => {
+                trace!("Need more data to parse");
                 let len = framed.read().await?;
 
                 // Handle EOF

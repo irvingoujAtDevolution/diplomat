@@ -2,8 +2,8 @@ use alloc::vec::Vec;
 use core::fmt::{Display, Formatter};
 
 use ironvnc_core::{
-    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Encoding, EncodingId, Error, FindLength, Hint,
-    PduDecode, PduEncode, PixelFormat, ReadCursor, StaticHint, WriteCursor,
+    cast_length, check_fixed_part_size, check_size, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Encoding,
+    EncodingId, Error, FindLength, Hint, PduDecode, PduEncode, PixelFormat, ReadCursor, StaticHint, WriteCursor,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -41,8 +41,8 @@ impl StaticHint for ArdDisplay {
 impl FindLength for ArdDisplay {
     const FIXED_PART_SIZE: usize = 4 /* display_flags */ + PixelFormat::SIZE;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -88,14 +88,16 @@ impl StaticHint for ArdDisplayInfo {
 impl FindLength for ArdDisplayInfo {
     const FIXED_PART_SIZE: usize = 2 /* width */ +  2 /* height */ + 4 /* version */ + 2 /* displays count */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
         let mut src = ReadCursor::new(bytes);
         let _width = src.read_u16();
         let _height = src.read_u16();
         let _version = src.read_u32();
         let display_count = usize::from(src.read_u16());
-        Ok(Self::FIXED_PART_SIZE + ArdDisplay::FIXED_PART_SIZE * display_count)
+        Ok(Some(
+            Self::FIXED_PART_SIZE + ArdDisplay::FIXED_PART_SIZE * display_count,
+        ))
     }
 }
 
@@ -159,7 +161,7 @@ impl Encoding for ArdDisplayInfo {
         Ok(())
     }
 
-    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
         ArdDisplayInfo::find_frame_length(bytes)
     }
 }
@@ -195,8 +197,8 @@ impl FindLength for ArdDisplay2 {
             + 2 /* backing_bottom */ + 2 /* backing_right */ + 4 /* display_flags */
             + PixelFormat::SIZE;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -322,9 +324,9 @@ impl FindLength for ArdDisplayInfo2 {
         + 2 /* global_backing_width */ + 2 /* global_backing_height */ + 4 /* display_id */ + 4 /* display_flags */
         + 2 /* displays count */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         let mut src = ReadCursor::new(bytes);
-        ensure_fixed_part_size!(in: src);
+        check_fixed_part_size!(in: src);
         let _version = src.read_u16();
         let _global_display_width = src.read_u16();
         let _global_display_height = src.read_u16();
@@ -336,7 +338,9 @@ impl FindLength for ArdDisplayInfo2 {
 
         let display_count = usize::from(src.read_u16());
 
-        Ok(Self::FIXED_PART_SIZE + ArdDisplay2::FIXED_PART_SIZE * display_count)
+        Ok(Some(
+            Self::FIXED_PART_SIZE + ArdDisplay2::FIXED_PART_SIZE * display_count,
+        ))
     }
 }
 
@@ -442,14 +446,14 @@ impl Encoding for ArdDisplayInfo2 {
         Ok(())
     }
 
-    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
-        ensure_size!(name: "ArdDisplayInfo2", in: bytes, size: Self::TAG_LENGTH);
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        check_size!(in: bytes, size: Self::TAG_LENGTH);
 
         // TODO(@CBenoit): use `split_array_ref` when stabilized (https://github.com/rust-lang/rust/issues/90091)
         let tag: [u8; Self::TAG_LENGTH] = bytes[..Self::TAG_LENGTH].try_into().unwrap();
 
         let len = usize::from(u16::from_be_bytes(tag));
 
-        Ok(Self::TAG_LENGTH + len)
+        Ok(Some(Self::TAG_LENGTH + len))
     }
 }

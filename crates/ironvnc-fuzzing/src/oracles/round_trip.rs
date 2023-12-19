@@ -11,7 +11,9 @@ pub fn oracle(message: AnyMessage<'_>) {
     if let Ok(message_name) = message.encode_cursor(&mut cursor) {
         assert_eq!(cursor.pos(), expected_frame_length);
 
-        let expected_length = AnyMessage::find_frame_length(message_name, &buf).expect("frame length");
+        let expected_length = AnyMessage::find_frame_length(message_name, &buf)
+            .expect("find_frame_length shouldn't fail")
+            .expect("frame length");
         assert_eq!(buf.len(), expected_length);
 
         let round_tripped_message = AnyMessage::decode(message_name, &buf).expect("message");

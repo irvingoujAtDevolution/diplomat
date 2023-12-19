@@ -1,4 +1,4 @@
-use ironvnc_core::{cast_length, ensure_size, Encoding, EncodingId, Error, PixelFormat, WriteCursor};
+use ironvnc_core::{cast_length, check_size, Encoding, EncodingId, Error, PixelFormat, WriteCursor};
 
 /// The zlib encoding uses [zlib] to compress rectangles according to the [`Raw`] Encoding.
 ///
@@ -20,8 +20,8 @@ impl Encoding for Zlib {
         Ok(())
     }
 
-    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
-        ensure_size!(name: "Zlib encoding", in: bytes, size: Self::TAG_LENGTH);
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        check_size!(in: bytes, size: Self::TAG_LENGTH);
 
         // TODO(@CBenoit): use `split_array_ref` when stabilized: https://github.com/rust-lang/rust/issues/90091
         // Alternatively, `split_first_chunk`: https://github.com/rust-lang/rust/pull/117561
@@ -30,7 +30,7 @@ impl Encoding for Zlib {
         // The tag only contains the length of the payload.
         let len: usize = cast_length!(u32::from_be_bytes(tag), "Zlib encoding", "length")?;
 
-        Ok(Self::TAG_LENGTH + len)
+        Ok(Some(Self::TAG_LENGTH + len))
     }
 }
 
@@ -47,7 +47,7 @@ impl Encoding for ExtendedClipboard {
         Ok(())
     }
 
-    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
-        Ok(0)
+    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        Ok(Some(0))
     }
 }

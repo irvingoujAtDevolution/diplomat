@@ -1,8 +1,8 @@
 use core::mem::size_of;
 
 use ironvnc_core::{
-    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error, FindLength, Hint,
-    IntoOwned, PduDecode, PduEncode, ReadCursor, StaticHint, VncSlice, WriteCursor,
+    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error,
+    FindLength, Hint, IntoOwned, PduDecode, PduEncode, ReadCursor, StaticHint, VncSlice, WriteCursor,
 };
 
 pub const HASH_SIZE: usize = 20;
@@ -41,13 +41,13 @@ impl StaticHint for PublicKeyExchange<'_> {
 impl FindLength for PublicKeyExchange<'_> {
     const FIXED_PART_SIZE: usize = 4 /* server-key-length */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         let mut src = ReadCursor::new(bytes);
-        ensure_fixed_part_size!(in: src);
+        check_fixed_part_size!(in: src);
 
         let server_key_length: usize = cast_length!(src.read_u32(), "PublicKeyExchange", "server key length")?;
         let components_size = 2 * (server_key_length / 8);
-        Ok(Self::FIXED_PART_SIZE + components_size)
+        Ok(Some(Self::FIXED_PART_SIZE + components_size))
     }
 }
 
@@ -123,13 +123,13 @@ impl StaticHint for ChallengeExchange<'_> {
 impl FindLength for ChallengeExchange<'_> {
     const FIXED_PART_SIZE: usize = 2 /* message length */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         let mut src = ReadCursor::new(bytes);
-        ensure_fixed_part_size!(in: src);
+        check_fixed_part_size!(in: src);
 
         let challenge_size = usize::from(src.read_u16());
 
-        Ok(Self::FIXED_PART_SIZE + challenge_size)
+        Ok(Some(Self::FIXED_PART_SIZE + challenge_size))
     }
 }
 
@@ -189,8 +189,8 @@ impl StaticHint for HashExchange {
 impl FindLength for HashExchange {
     const FIXED_PART_SIZE: usize = HASH_SIZE;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -259,8 +259,8 @@ impl StaticHint for CredentialsSubtype {
 impl FindLength for CredentialsSubtype {
     const FIXED_PART_SIZE: usize = size_of::<CredentialsSubtype>();
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -321,12 +321,14 @@ impl StaticHint for RsaAesMessage<'_> {
 impl FindLength for RsaAesMessage<'_> {
     const FIXED_PART_SIZE: usize = 2 /* encrypted message length */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         let mut src = ReadCursor::new(bytes);
-        ensure_fixed_part_size!(in: src);
+        check_fixed_part_size!(in: src);
         let encrypted_message_len = src.read_u16();
 
-        Ok(Self::FIXED_PART_SIZE + usize::from(encrypted_message_len) + MAC_SIZE)
+        Ok(Some(
+            Self::FIXED_PART_SIZE + usize::from(encrypted_message_len) + MAC_SIZE,
+        ))
     }
 }
 

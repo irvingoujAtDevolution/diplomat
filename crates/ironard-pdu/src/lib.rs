@@ -11,8 +11,8 @@ mod scroll_wheel;
 mod set_display;
 
 use ironvnc_core::{
-    cast_length, ensure_size, impl_pdu_pod, ClientPdu, Encoding, EncodingId, Error, FindLength, GetHint, Hint,
-    PduDecode, PduEncode, PixelFormat, ReadCursor, TypeTag as _, WriteCursor,
+    cast_length, check_fixed_part_size, check_size, ensure_size, impl_pdu_pod, ClientPdu, Encoding, EncodingId, Error,
+    FindLength, GetHint, Hint, PduDecode, PduEncode, PixelFormat, ReadCursor, TypeTag as _, WriteCursor,
 };
 
 #[rustfmt::skip]
@@ -69,8 +69,8 @@ impl GetHint for ArdClientMessage {
 impl FindLength for ArdClientMessage {
     const FIXED_PART_SIZE: usize = 1 /* message-type */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_size!(name: "ArdClientMessage", in: bytes, size: Self::FIXED_PART_SIZE);
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
 
         match bytes[0] {
             ArdAutoFrameUpdate::MESSAGE_TYPE => ArdAutoFrameUpdate::find_frame_length(bytes),
@@ -145,8 +145,8 @@ impl Encoding for ArdMvs {
         Ok(())
     }
 
-    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<usize, Error> {
-        ensure_size!(name: "ArdMvs", in: bytes, size: Self::TAG_LENGTH);
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        check_size!(in: bytes, size: Self::TAG_LENGTH);
 
         // TODO(@CBenoit): use `split_array_ref` when stabilized: https://github.com/rust-lang/rust/issues/90091
         // Alternatively, `split_first_chunk`: https://github.com/rust-lang/rust/pull/117561
@@ -155,6 +155,6 @@ impl Encoding for ArdMvs {
         // The tag only contains the length of the payload.
         let len: usize = cast_length!(u32::from_be_bytes(tag), "ArdMvs", "length")?;
 
-        Ok(Self::TAG_LENGTH + len)
+        Ok(Some(Self::TAG_LENGTH + len))
     }
 }

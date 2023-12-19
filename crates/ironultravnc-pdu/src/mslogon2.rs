@@ -47,8 +47,8 @@ impl StaticHint for MsLogon2DhChallenge {
 impl FindLength for MsLogon2DhChallenge {
     const FIXED_PART_SIZE: usize = MSLOGON_DH_KEY_SIZE /* generator */ + MSLOGON_DH_KEY_SIZE /* modulus */ + MSLOGON_DH_KEY_SIZE /* public-value */;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -95,8 +95,8 @@ impl StaticHint for MsLogon2Response {
 impl FindLength for MsLogon2Response {
     const FIXED_PART_SIZE: usize = MSLOGON_DH_KEY_SIZE /* public-value */ + MSLOGON_ENCRYPTED_USERNAME_SIZE /* encrypted-username */ + MSLOGON_ENCRYPTED_PASSWORD_SIZE  /* encrypted-password */;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 

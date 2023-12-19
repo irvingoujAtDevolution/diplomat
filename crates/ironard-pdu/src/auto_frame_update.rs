@@ -35,8 +35,8 @@ impl BodyFindLength for ArdAutoFrameUpdate {
         + 2 /* x_pos */ + 2 /* y_pos */
         + 2 /* width */ + 2 /* height */;
 
-    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::BODY_FIXED_PART_SIZE)
+    fn find_body_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::BODY_FIXED_PART_SIZE))
     }
 }
 

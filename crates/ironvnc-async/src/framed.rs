@@ -46,7 +46,7 @@ impl<S> Framed<S> {
 /// Function to call when there are no more bytes available to be read from the underlying I/O.
 fn decode_frame_eof<F>(buf: &mut BytesMut, find_frame_length_fn: F) -> io::Result<Option<Bytes>>
 where
-    F: FnOnce(&[u8]) -> Result<usize, ironvnc_core::Error>,
+    F: FnOnce(&[u8]) -> Result<Option<usize>, ironvnc_core::Error>,
 {
     match ironvnc_core::decode_frame(buf, find_frame_length_fn)? {
         Some(frame) => Ok(Some(frame)),
@@ -73,7 +73,7 @@ mod __tokio_impl {
     {
         pub async fn read_frame<F>(&mut self, find_frame_length_fn: F) -> io::Result<Option<Bytes>>
         where
-            F: Fn(&[u8]) -> Result<usize, ironvnc_core::Error>,
+            F: Fn(&[u8]) -> Result<Option<usize>, ironvnc_core::Error>,
         {
             loop {
                 // Try decoding and see if a frame has been received already

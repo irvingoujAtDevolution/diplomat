@@ -84,8 +84,8 @@ impl GetHint for MandatoryClientMessage<'_> {
 impl FindLength for MandatoryClientMessage<'_> {
     const FIXED_PART_SIZE: usize = 1 /* message-type */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
 
         match bytes[0] {
             0 => SetPixelFormat::find_frame_length(bytes),
@@ -207,8 +207,8 @@ impl StaticHint for SetPixelFormat {
 impl BodyFindLength for SetPixelFormat {
     const BODY_FIXED_PART_SIZE: usize = 3 /* padding */ + PixelFormat::SIZE /* pixel-format */;
 
-    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::BODY_FIXED_PART_SIZE)
+    fn find_body_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::BODY_FIXED_PART_SIZE))
     }
 }
 
@@ -271,13 +271,15 @@ impl StaticHint for SetEncodings {
 impl BodyFindLength for SetEncodings {
     const BODY_FIXED_PART_SIZE: usize = 1 /* padding */ + 2 /* number of encodings */;
 
-    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_body_fixed_part_size!(in: bytes);
+    fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_body_fixed_part_size!(in: bytes);
 
         // 1..3 - skip 1 padding byte
         let number_of_encodings = usize::from(u16::from_be_bytes(bytes[1..3].try_into().unwrap()));
 
-        Ok(Self::BODY_FIXED_PART_SIZE + number_of_encodings * EncodingId::S32_LENGTH)
+        Ok(Some(
+            Self::BODY_FIXED_PART_SIZE + number_of_encodings * EncodingId::S32_LENGTH,
+        ))
     }
 }
 
@@ -360,8 +362,8 @@ impl StaticHint for FramebufferUpdateRequest {
 impl BodyFindLength for FramebufferUpdateRequest {
     const BODY_FIXED_PART_SIZE: usize = 1 /* incremental */ + 2 /* x-position */ + 2 /* y-position */ + 2 /* width */ + 2 /* height */;
 
-    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::BODY_FIXED_PART_SIZE)
+    fn find_body_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::BODY_FIXED_PART_SIZE))
     }
 }
 
@@ -431,8 +433,8 @@ impl StaticHint for KeyEvent {
 impl BodyFindLength for KeyEvent {
     const BODY_FIXED_PART_SIZE: usize = 1 /* down-flag */ + 2 /* padding */ + 4 /* key */;
 
-    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::BODY_FIXED_PART_SIZE)
+    fn find_body_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::BODY_FIXED_PART_SIZE))
     }
 }
 
@@ -520,8 +522,8 @@ impl StaticHint for PointerEvent {
 impl BodyFindLength for PointerEvent {
     const BODY_FIXED_PART_SIZE: usize = 1 /* button-mask */ + 2 /* x-position */ + 2 /* y-position */;
 
-    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::BODY_FIXED_PART_SIZE)
+    fn find_body_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::BODY_FIXED_PART_SIZE))
     }
 }
 
@@ -587,7 +589,7 @@ impl StaticHint for ClientCutText<'_> {
 impl BodyFindLength for ClientCutText<'_> {
     const BODY_FIXED_PART_SIZE: usize = VncClipboard::FIXED_PART_SIZE;
 
-    fn find_body_length(bytes: &[u8]) -> Result<usize, Error> {
+    fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         VncClipboard::find_frame_length(bytes)
     }
 }

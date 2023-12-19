@@ -69,16 +69,10 @@ pub trait PduDecodeWithContext<'de>: Sized + NeedsContext {
 #[cfg(feature = "bytes")]
 pub fn decode_frame<F>(src: &mut bytes::BytesMut, find_frame_length_fn: F) -> Result<Option<bytes::Bytes>, Error>
 where
-    F: FnOnce(&[u8]) -> Result<usize, Error>,
+    F: FnOnce(&[u8]) -> Result<Option<usize>, Error>,
 {
-    let expected_frame_length = match find_frame_length_fn(src) {
-        Ok(length) => length,
-        Err(Error::NotEnoughBytes { received, expected, .. }) => {
-            // Not enough bytes to find the frame length, reserve more space immediately
-            src.reserve(expected - received);
-            return Ok(None);
-        }
-        Err(e) => return Err(e),
+    let Some(expected_frame_length) = find_frame_length_fn(src)? else {
+        return Ok(None);
     };
 
     if src.len() < expected_frame_length {

@@ -35,7 +35,7 @@ define_encoding_set! {
 
 pub fn assert_amount_wrote_equal_frame_length_property<T>(message: T)
 where
-    T: core::fmt::Debug + crate::PduEncode + PartialEq,
+    T: core::fmt::Debug + PduEncode + PartialEq,
 {
     let expected_frame_length = message.frame_length();
     let mut dst = vec![0; expected_frame_length];
@@ -49,7 +49,9 @@ pub fn assert_consumed_equal_frame_length_property<'a, T>(src: &'a [u8])
 where
     T: core::fmt::Debug + PduDecode<'a> + FindLength + PartialEq,
 {
-    let frame_length = T::find_frame_length(src).expect("required length");
+    let frame_length = T::find_frame_length(src)
+        .expect("find_frame_length failed")
+        .expect("required length");
     assert!(src.len() >= frame_length);
 
     let mut cursor = ReadCursor::new(src);
@@ -77,7 +79,9 @@ where
 {
     let buf = message.encode_vec().expect("message payload");
 
-    let expected_length = T::find_frame_length(&buf).expect("frame length");
+    let expected_length = T::find_frame_length(&buf)
+        .expect("find_frame_length failed")
+        .expect("frame length");
     assert_eq!(buf.len(), expected_length, "expected length");
 
     let round_tripped_message = T::decode_owned(&buf).expect("message");

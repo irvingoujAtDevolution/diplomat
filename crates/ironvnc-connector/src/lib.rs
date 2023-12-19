@@ -42,26 +42,28 @@ impl State for () {
         true
     }
 
-    fn as_any(&self) -> &dyn core::any::Any {
+    fn as_any(&self) -> &dyn Any {
         self
     }
 }
 
+type FnFindLength = dyn Fn(&[u8]) -> Result<Option<usize>, ironvnc_core::Error>;
+
 #[derive(Clone, Copy)]
 pub struct NextFrameInfo {
-    find_length_fn: &'static dyn Fn(&[u8]) -> Result<usize, ironvnc_core::Error>,
+    find_length_fn: &'static FnFindLength,
     hint: &'static dyn Hint,
 }
 
 impl NextFrameInfo {
-    pub fn new<F: Fn(&[u8]) -> Result<usize, ironvnc_core::Error>>(
+    pub fn new<F: Fn(&[u8]) -> Result<Option<usize>, ironvnc_core::Error>>(
         find_length_fn: &'static F,
         hint: &'static dyn Hint,
     ) -> Self {
         Self { find_length_fn, hint }
     }
 
-    pub fn frame_length(&self, bytes: &[u8]) -> Result<usize, ironvnc_core::Error> {
+    pub fn frame_length(&self, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
         (self.find_length_fn)(bytes)
     }
 

@@ -196,11 +196,7 @@ impl Session {
                 encoding_set: self.ctx.encoding_set.as_ref(),
             };
 
-            match FramebufferUpdate::find_frame_length_with_ctx(bytes, &ctx) {
-                Ok(length) => Some(length),
-                Err(ironvnc_core::Error::NotEnoughBytes { .. }) => None,
-                Err(e) => return Err(e),
-            }
+            FramebufferUpdate::find_frame_length_with_ctx(bytes, &ctx)?
         } else if let Some(handler) = self.message_handlers.get(&message_type) {
             handler.find_frame_length(&self.ctx, bytes)?
         } else {

@@ -69,7 +69,7 @@ where
     let cursor_len_after = cursor.len();
 
     match (decoded_msg_res, frame_length_res) {
-        (Ok(_), Ok(frame_length)) => {
+        (Ok(_), Ok(Some(frame_length))) => {
             assert_eq!(
                 cursor_len_before - cursor_len_after,
                 frame_length,
@@ -77,7 +77,7 @@ where
                 M::NAME
             );
         }
-        (Ok(_), Err(_)) => panic!(
+        (Ok(_), Ok(None)) | (Ok(_), Err(_)) => panic!(
             "was able to decode a {} message but not to find the frame length",
             M::NAME
         ),

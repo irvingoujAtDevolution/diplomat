@@ -26,7 +26,7 @@ fn framebuffer_update() {
         let ctx = MandatoryServerMessageContext { pixel_format, encoding_set: &TestEncodingSet };
 
         let buf = message.encode_vec().expect("message payload");
-        let expected_length = FramebufferUpdate::find_frame_length_with_ctx(&buf, &ctx).expect("frame length");
+        let expected_length = FramebufferUpdate::find_frame_length_with_ctx(&buf, &ctx).expect("find_frame_length_with_ctx").expect("frame length");
         assert_eq!(buf.len(), expected_length, "expected length");
 
         let round_tripped_message = FramebufferUpdate::decode_cursor_with_context(&mut ReadCursor::new(&buf), &ctx).expect("message");

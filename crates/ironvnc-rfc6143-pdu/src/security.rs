@@ -46,8 +46,8 @@ impl StaticHint for VncAuthenticationChallenge {
 impl FindLength for VncAuthenticationChallenge {
     const FIXED_PART_SIZE: usize = 16;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -91,8 +91,8 @@ impl StaticHint for VncAuthenticationResponse {
 impl FindLength for VncAuthenticationResponse {
     const FIXED_PART_SIZE: usize = 16;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -168,12 +168,12 @@ impl StaticHint for DhChallenge<'_> {
 impl<'a> FindLength for DhChallenge<'a> {
     const FIXED_PART_SIZE: usize = 2 /* generator */ + 2 /* key len */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
 
         let key_len = u16::from_be_bytes(bytes[2..4].try_into().unwrap());
 
-        Ok(Self::FIXED_PART_SIZE + usize::from(key_len) * 2)
+        Ok(Some(Self::FIXED_PART_SIZE + usize::from(key_len) * 2))
     }
 }
 
@@ -275,7 +275,7 @@ impl StaticHint for DhResponse<'_> {
 impl<'a> FindLength for DhResponse<'a> {
     const FIXED_PART_SIZE: usize = 0;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
         Err(Error::Other {
             context: ErrorContext::new("Can not determine DhResponse frame length."),
         })

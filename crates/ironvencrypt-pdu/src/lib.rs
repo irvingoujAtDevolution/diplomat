@@ -9,8 +9,9 @@ use core::fmt::{Debug, Display, Formatter};
 use core::mem::size_of;
 
 use ironvnc_core::{
-    cast_length, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error, FindLength, Hint,
-    IntoOwned, PduDecode, PduEncode, ReadCursor, SecurityType, StaticHint, StaticName as _, VncStr, WriteCursor,
+    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error,
+    FindLength, Hint, IntoOwned, PduDecode, PduEncode, ReadCursor, SecurityType, StaticHint, StaticName as _, VncStr,
+    WriteCursor,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -56,8 +57,8 @@ impl StaticHint for VeNCryptProtocolVersion {
 impl FindLength for VeNCryptProtocolVersion {
     const FIXED_PART_SIZE: usize = 1 /* Major version number */ + 1 /* Minor version number */;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -100,8 +101,8 @@ impl StaticHint for VeNCryptAcknowledgment {
 impl FindLength for VeNCryptAcknowledgment {
     const FIXED_PART_SIZE: usize = 1 /* Ack */;
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -172,8 +173,8 @@ impl StaticHint for VeNCryptSecuritySubtype {
 impl FindLength for VeNCryptSecuritySubtype {
     const FIXED_PART_SIZE: usize = size_of::<u32>();
 
-    fn find_frame_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::FIXED_PART_SIZE)
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
     }
 }
 
@@ -277,12 +278,14 @@ impl StaticHint for VeNCryptSecuritySubtypeList {
 impl FindLength for VeNCryptSecuritySubtypeList {
     const FIXED_PART_SIZE: usize = 1 /* subtypes-length */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
         let mut src = ReadCursor::new(bytes);
         let subtypes_count = usize::from(src.read_u8());
 
-        Ok(Self::FIXED_PART_SIZE + subtypes_count * VeNCryptSecuritySubtype::FIXED_PART_SIZE)
+        Ok(Some(
+            Self::FIXED_PART_SIZE + subtypes_count * VeNCryptSecuritySubtype::FIXED_PART_SIZE,
+        ))
     }
 }
 
@@ -348,14 +351,14 @@ impl StaticHint for VeNCryptPlainCredentials<'_> {
 impl FindLength for VeNCryptPlainCredentials<'_> {
     const FIXED_PART_SIZE: usize = 4 /* username-length */ + 4 /* password-length */;
 
-    fn find_frame_length(bytes: &[u8]) -> Result<usize, Error> {
-        ensure_fixed_part_size!(in: bytes);
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
 
         let mut src = ReadCursor::new(bytes);
         let username_length: usize = cast_length!(src.read_u32(), "VeNCryptPlain", "username-length")?;
         let password_length: usize = cast_length!(src.read_u32(), "VeNCryptPlain", "password-length")?;
 
-        Ok(Self::FIXED_PART_SIZE + username_length + password_length)
+        Ok(Some(Self::FIXED_PART_SIZE + username_length + password_length))
     }
 }
 

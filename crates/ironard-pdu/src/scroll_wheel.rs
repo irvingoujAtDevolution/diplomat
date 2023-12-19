@@ -58,8 +58,8 @@ impl BodyFindLength for ArdScrollWheelEvent {
         + 4 /* scroll phase */      + 4 /* momentum phase */    + 4 /* scroll count */
         + 4 /* flags */             + 2 /* x */                 + 2 /* y */;
 
-    fn find_body_length(_: &[u8]) -> Result<usize, Error> {
-        Ok(Self::BODY_FIXED_PART_SIZE)
+    fn find_body_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::BODY_FIXED_PART_SIZE))
     }
 }
 

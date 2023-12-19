@@ -23,7 +23,7 @@ fn check_well_behaved() {
             &pixel_format,
             rectangle.header.width,
             rectangle.header.height
-        ).expect("find_data_length");
+        ).expect("find_data_length").expect("data length");
         assert_eq!(data_length, rectangle.encoding_data.len(), "found data length");
 
         let effective_payload = encoding_type.unpack_payload(
