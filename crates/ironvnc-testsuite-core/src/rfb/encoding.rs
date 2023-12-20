@@ -16,6 +16,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::ARD_CURSOR_IMAGE_ALPHA),
         Just(EncodingId::ARD_CURSOR_POSITION),
         Just(EncodingId::EXTENDED_DESKTOP_SIZE),
+        Just(EncodingId::DESKTOP_SIZE),
     ]
     .no_shrink()
 }
@@ -98,6 +99,7 @@ pub fn encoding_data(
                     .no_shrink()
                     .boxed()
             }
+            EncodingId::DESKTOP_SIZE => Just(VncVec::from(Vec::new())).boxed(),
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()

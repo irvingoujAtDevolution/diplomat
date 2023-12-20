@@ -15,6 +15,7 @@ pub enum ScreenHint {
     Screen,
     ExtendedDesktopSize,
     SetDesktopSize,
+    DesktopSize,
 }
 
 impl Hint for ScreenHint {
@@ -23,6 +24,7 @@ impl Hint for ScreenHint {
             ScreenHint::ExtendedDesktopSize => "ExtendedDesktopSize",
             ScreenHint::Screen => "Screen",
             ScreenHint::SetDesktopSize => "SetDesktopSize",
+            ScreenHint::DesktopSize => "DesktopSize",
         }
     }
 }
@@ -339,5 +341,62 @@ impl PduEncode for Screen {
 
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE
+    }
+}
+
+/// A client which requests the [DesktopSize] pseudo-encoding is declaring that it is capable of coping
+/// with a change in the framebuffer width and/or height.
+///
+/// The server changes the desktop size by sending a pseudo-rectangle with the [DesktopSize] pseudo-encoding.
+/// The pseudo-rectangle's x-position and y-position are ignored, and width and height indicate the new width and height of the framebuffer.
+/// There is no further data associated with the pseudo-rectangle.
+///
+/// [DesktopSize]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#774desktopsize-pseudo-encoding
+#[derive(Default, Debug, PartialEq, Clone, Copy)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct DesktopSize;
+
+impl_pdu_pod!(DesktopSize);
+
+impl StaticHint for DesktopSize {
+    const HINT: &'static dyn Hint = &ScreenHint::DesktopSize;
+}
+
+impl FindLength for DesktopSize {
+    const FIXED_PART_SIZE: usize = 0;
+
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
+    }
+}
+
+impl<'de> PduDecode<'de> for DesktopSize {
+    fn decode_cursor(_: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        Ok(Self)
+    }
+}
+
+impl PduEncode for DesktopSize {
+    fn encode_cursor(&self, _: &mut WriteCursor<'_>) -> Result<(), Error> {
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        Self::FIXED_PART_SIZE
+    }
+}
+
+impl Encoding for DesktopSize {
+    const ID: EncodingId = EncodingId::DESKTOP_SIZE;
+    const IS_PSEUDO: bool = true;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        Ok(Some(0))
     }
 }

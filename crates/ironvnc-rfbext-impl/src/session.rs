@@ -6,7 +6,7 @@ use flate2::read::ZlibDecoder;
 use ironvnc_core::{
     EncodingId, FindLength as _, PduDecode as _, PduEncode as _, RectangleHeader, TypeTag as _, WriteBuf,
 };
-use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
+use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::ClientCutText;
 use ironvnc_rfc6143_pdu::clipboard::{ActionsFlags, ExtendedClipboard, FormatsFlags, VncClipboard};
 use ironvnc_rfc6143_pdu::server::ServerCutText;
@@ -43,11 +43,22 @@ impl SessionPreset for RfbextPreset {
         // > and to determine if the server supports the SetDesktopSize message.
         session.register_rectangle_handler(make_rectangle_handler(on_extended_desktop_size));
 
+        // https://github.com/ultravnc/UltraVNC/issues/8#issuecomment-757503461
+        // UltraVNC sends DESKTOP_SIZE on resolution change on the server side,
+        // even if EXTENDED_DESKTOP_SIZE is supported.
+        //
+        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#774desktopsize-pseudo-encoding
+        // > A client which requests the DesktopSize pseudo-encoding is declaring that it is capable of
+        // > coping with a change in the framebuffer width and/or height.
+        session.register_rectangle_handler(make_rectangle_handler(on_desktop_size));
+
         let raw_decoder = ironvnc_graphics::raw::RawDecoder::new(session.ctx.display.pixel_format);
         let zlib_decoder = ironvnc_graphics::zlib::ZlibDecoder::new(raw_decoder);
         session.register_rectangle_handler((EncodingId::ZLIB, zlib_decoder));
 
         session.register_action_handler(make_action_handler(on_set_desktop_size));
+
+        session.register_rectangle_handler(make_rectangle_handler(on_desktop_size));
     }
 
     fn post_apply(&mut self, session: &mut Session) {
@@ -201,18 +212,7 @@ pub fn on_extended_desktop_size(
             .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
     }
 
-    let width = usize::from(header.width);
-    let height = usize::from(header.height);
-
-    ctx.event_queue
-        .enqueue(SessionEvent::FramebufferResized { width, height });
-
-    // Reset framebuffer width and height when server sent a new width or height
-    // because server may reject SetDesktopSize message and fallback to the old width and high.
-    if ctx.framebuffer.width() != width || ctx.framebuffer.height() != height {
-        ctx.framebuffer
-            .reset_with_color(width, height, ironvnc_graphics::COLOR_DARK);
-    }
+    resize_window(ctx, usize::from(header.width), usize::from(header.height));
 
     Ok(())
 }
@@ -265,4 +265,25 @@ pub fn on_set_desktop_size(
     }
 
     Ok(())
+}
+
+pub fn on_desktop_size(_: DesktopSize, ctx: &mut SessionCtx, header: RectangleHeader) -> SessionResult<()> {
+    // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#774desktopsize-pseudo-encoding
+    // > The pseudo-rectangle's x-position and y-position are ignored,
+    // > and width and height indicate the new width and height of the framebuffer.
+    resize_window(ctx, usize::from(header.width), usize::from(header.height));
+
+    Ok(())
+}
+
+fn resize_window(ctx: &mut SessionCtx, width: usize, height: usize) {
+    ctx.event_queue
+        .enqueue(SessionEvent::FramebufferResized { width, height });
+
+    // Reset framebuffer width and height when server sent a new width or height
+    // because server may reject SetDesktopSize message and fallback to the old width and high.
+    if ctx.framebuffer.width() != width || ctx.framebuffer.height() != height {
+        ctx.framebuffer
+            .reset_with_color(width, height, ironvnc_graphics::COLOR_DARK);
+    }
 }

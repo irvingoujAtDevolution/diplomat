@@ -8,7 +8,7 @@ use ironvencrypt_pdu::{
     VeNCryptSecuritySubtypeList,
 };
 use ironvnc_core::{FindLength, PduDecode, ReadCursor, StaticName};
-use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
+use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
@@ -54,6 +54,7 @@ pub fn oracle(data: &[u8]) {
     decode::<Screen>(data);
     decode::<ExtendedDesktopSize>(data);
     decode::<SetDesktopSize>(data);
+    decode::<DesktopSize>(data);
 }
 
 fn decode<'de, M>(src: &'de [u8])

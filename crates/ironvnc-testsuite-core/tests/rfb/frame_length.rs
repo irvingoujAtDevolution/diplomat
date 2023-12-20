@@ -1,5 +1,5 @@
 use ironvnc_core::{PduEncode, ReadCursor};
-use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
+use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
     ClientCutText, ClientPduHint, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat,
 };
@@ -84,8 +84,9 @@ fn consume_as_much_as_advertised() {
                 ScreenHint::Screen => assert_consumed_equal_frame_length_property::<Screen>(&payload),
                 ScreenHint::ExtendedDesktopSize => assert_consumed_equal_frame_length_property::<ExtendedDesktopSize>(&payload),
                 ScreenHint::SetDesktopSize => assert_consumed_equal_frame_length_property::<SetDesktopSize>(&payload),
+                ScreenHint::DesktopSize => assert_consumed_equal_frame_length_property::<DesktopSize>(&payload),
             }
-        } else{
+        } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
     })
@@ -110,4 +111,5 @@ frame_length_tests! {
     screen;
     extended_desktop_size;
     set_desktop_size;
+    desktop_size;
 }

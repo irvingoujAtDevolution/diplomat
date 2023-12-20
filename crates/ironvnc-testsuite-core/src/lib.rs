@@ -5,7 +5,7 @@ use ironvnc_core::{
     define_encoding_set, FindLength, Pdu, PduDecode, PduDecodeOwned, PduEncode, ReadCursor, WriteCursor,
 };
 use ironvnc_rfbext_pdu::encoding::Zlib;
-use ironvnc_rfbext_pdu::screen::ExtendedDesktopSize;
+use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
 use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
 
 pub mod ard;
@@ -30,6 +30,7 @@ define_encoding_set! {
         ArdDisplayInfo2,
         ArdCursorImageAlpha,
         ArdCursorPosition,
+        DesktopSize,
     }
 }
 

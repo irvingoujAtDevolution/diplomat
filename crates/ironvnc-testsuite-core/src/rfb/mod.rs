@@ -1,5 +1,5 @@
 use ironvnc_core::{BitsPerPixel, Hint, PduEncode, PixelFormat, SecurityType, StaticHint as _, VncString};
-use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, Screen, SetDesktopSize};
+use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
     ClientCutText, FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask,
     OwnedMandatoryClientMessage, PointerEvent, SetEncodings, SetPixelFormat,
@@ -80,7 +80,8 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(bell()).prop_map(|(_, payload)| (Bell::HINT, payload)),
         payload(server_cut_text()).prop_map(|(_, payload)| (ServerCutText::HINT, payload)),
         payload(extended_desktop_size()).prop_map(|(_, payload)| (ExtendedDesktopSize::HINT, payload)),
-        payload(set_desktop_size()).prop_map(|(_, payload)| (SetDesktopSize::HINT, payload))
+        payload(set_desktop_size()).prop_map(|(_, payload)| (SetDesktopSize::HINT, payload)),
+        payload(desktop_size()).prop_map(|(_, payload)| (DesktopSize::HINT, payload))
     ]
     .no_shrink()
 }
@@ -413,4 +414,8 @@ prop_compose! {
             screens,
         }
     }
+}
+
+pub fn desktop_size() -> impl Strategy<Value = DesktopSize> {
+    Just(DesktopSize)
 }

@@ -1,5 +1,5 @@
 use ironvnc_core::{FindLengthWithCtx as _, PduDecodeWithContext, PduEncode, ReadCursor};
-use ironvnc_rfbext_pdu::screen::{ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
+use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
     ClientCutText, ClientPduHint, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat,
 };
@@ -69,6 +69,7 @@ encode_decode_round_trip_tests! {
     screen;
     extended_desktop_size;
     set_desktop_size;
+    desktop_size;
 }
 
 #[test]
@@ -119,6 +120,7 @@ fn any_payload() {
                 ScreenHint::Screen => assert_decode_encode_round_trip_property::<Screen>(&payload),
                 ScreenHint::ExtendedDesktopSize => assert_decode_encode_round_trip_property::<ExtendedDesktopSize>(&payload),
                 ScreenHint::SetDesktopSize => assert_decode_encode_round_trip_property::<SetDesktopSize>(&payload),
+                ScreenHint::DesktopSize => assert_decode_encode_round_trip_property::<DesktopSize>(&payload),
             }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
