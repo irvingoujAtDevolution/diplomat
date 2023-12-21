@@ -6,3 +6,5 @@ extern crate alloc;
 pub mod continuous_updates;
 pub mod encoding;
 pub mod screen;
+
+pub mod fence;

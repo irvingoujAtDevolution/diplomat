@@ -422,6 +422,7 @@ name = "ironvnc-rfbext-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
+ "bitflags",
  "ironvnc-core",
 ]
 

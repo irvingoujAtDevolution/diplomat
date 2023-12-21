@@ -1,5 +1,6 @@
 use ironvnc_core::{BitsPerPixel, Hint, PduEncode, PixelFormat, SecurityType, StaticHint as _, VncString};
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
+use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags, OwnedFence};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
     ClientCutText, FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask,
@@ -84,7 +85,8 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(set_desktop_size()).prop_map(|(_, payload)| (SetDesktopSize::HINT, payload)),
         payload(desktop_size()).prop_map(|(_, payload)| (DesktopSize::HINT, payload)),
         payload(enable_continuous_updates()).prop_map(|(_, payload)| (EnableContinuousUpdates::HINT, payload)),
-        payload(end_of_continuous_updates()).prop_map(|(_, payload)| (EndOfContinuousUpdates::HINT, payload))
+        payload(end_of_continuous_updates()).prop_map(|(_, payload)| (EndOfContinuousUpdates::HINT, payload)),
+        payload(fence()).prop_map(|(_, payload)| (Fence::HINT, payload))
     ]
     .no_shrink()
 }
@@ -445,4 +447,21 @@ prop_compose! {
 
 pub fn end_of_continuous_updates() -> impl Strategy<Value = EndOfContinuousUpdates> {
     Just(EndOfContinuousUpdates)
+}
+
+prop_compose! {
+    pub fn fence()
+    (
+        payload_length in 0..5usize,
+    )
+    (
+        bit_shift in 0..16usize,
+        payload in vec(prop::num::u8::ANY, payload_length),
+    )
+    -> OwnedFence {
+         Fence {
+            flags: FenceFlags::from_bits_retain(1 << bit_shift),
+            payload: payload.into(),
+        }
+    }
 }

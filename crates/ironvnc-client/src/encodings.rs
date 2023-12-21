@@ -2,6 +2,7 @@ use ironvnc::ard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, A
 use ironvnc::core::define_encoding_set;
 use ironvnc::rfbext_pdu::continuous_updates::ContinuousUpdates;
 use ironvnc::rfbext_pdu::encoding::{ExtendedClipboard, Zlib};
+use ironvnc::rfbext_pdu::fence::Fence;
 use ironvnc::rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
 use ironvnc::rfc6143_pdu::encoding::{Cursor, Raw};
 
@@ -25,5 +26,6 @@ define_encoding_set! {
         ArdCursorPosition,
         DesktopSize,
         ContinuousUpdates,
+        Fence,
     }
 }

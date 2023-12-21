@@ -4,9 +4,11 @@ use std::io::Read as _;
 use anyhow::Context as _;
 use flate2::read::ZlibDecoder;
 use ironvnc_core::{
-    cast_int, EncodingId, FindLength as _, PduDecode as _, PduEncode as _, RectangleHeader, TypeTag as _, WriteBuf,
+    cast_int, EncodingId, Error, FindLength as _, PduDecode as _, PduEncode as _, RectangleHeader, TypeTag as _,
+    WriteBuf,
 };
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
+use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::ClientCutText;
 use ironvnc_rfc6143_pdu::clipboard::{ActionsFlags, ExtendedClipboard, FormatsFlags, VncClipboard};
@@ -61,6 +63,7 @@ impl SessionPreset for RfbextPreset {
 
         session.register_rectangle_handler(make_rectangle_handler(on_desktop_size));
         session.register_message_handler(make_message_handler(on_end_of_continuous_updates));
+        session.register_message_handler(FenceHandler);
     }
 
     fn post_apply(&mut self, session: &mut Session) {
@@ -328,5 +331,31 @@ fn resize_window(ctx: &mut SessionCtx, width: usize, height: usize) {
     if ctx.framebuffer.width() != width || ctx.framebuffer.height() != height {
         ctx.framebuffer
             .reset_with_color(width, height, ironvnc_graphics::COLOR_DARK);
+    }
+}
+pub struct FenceHandler;
+
+impl MessageHandler for FenceHandler {
+    fn interest(&self) -> u8 {
+        Fence::MESSAGE_TYPE
+    }
+
+    fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
+        Fence::find_frame_length(bytes)
+    }
+
+    fn handle(&mut self, _: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {
+        let mut fence = Fence::decode(frame)?;
+        // BLOCK_AFTER and BLOCK_BEFORE are automatically handled by the fact that
+        // we process each incoming message synchronously.
+        fence.flags &= FenceFlags::BLOCK_AFTER | FenceFlags::BLOCK_BEFORE;
+
+        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#748clientfence
+        // > Receiver should respond with a _Fence_  with the _Request_ bit cleared, as well as clearing
+        // > any bits it does not understand. The remaining bits should remain set in the response.
+        // > This allows the sender to determine which flags the receiver supports when new ones are defined in the future.
+        fence.encode_buf(out)?;
+
+        Ok(())
     }
 }
