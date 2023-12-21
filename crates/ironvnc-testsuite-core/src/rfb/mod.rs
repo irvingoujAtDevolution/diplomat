@@ -1,4 +1,5 @@
 use ironvnc_core::{BitsPerPixel, Hint, PduEncode, PixelFormat, SecurityType, StaticHint as _, VncString};
+use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
     ClientCutText, FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask,
@@ -81,7 +82,9 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(server_cut_text()).prop_map(|(_, payload)| (ServerCutText::HINT, payload)),
         payload(extended_desktop_size()).prop_map(|(_, payload)| (ExtendedDesktopSize::HINT, payload)),
         payload(set_desktop_size()).prop_map(|(_, payload)| (SetDesktopSize::HINT, payload)),
-        payload(desktop_size()).prop_map(|(_, payload)| (DesktopSize::HINT, payload))
+        payload(desktop_size()).prop_map(|(_, payload)| (DesktopSize::HINT, payload)),
+        payload(enable_continuous_updates()).prop_map(|(_, payload)| (EnableContinuousUpdates::HINT, payload)),
+        payload(end_of_continuous_updates()).prop_map(|(_, payload)| (EndOfContinuousUpdates::HINT, payload))
     ]
     .no_shrink()
 }
@@ -418,4 +421,28 @@ prop_compose! {
 
 pub fn desktop_size() -> impl Strategy<Value = DesktopSize> {
     Just(DesktopSize)
+}
+
+prop_compose! {
+    pub fn enable_continuous_updates()
+    (
+        enable_flag in prop::bool::ANY.no_shrink(),
+        x_position in prop::num::u16::ANY.no_shrink(),
+        y_position in prop::num::u16::ANY.no_shrink(),
+        width in prop::num::u16::ANY.no_shrink(),
+        height in prop::num::u16::ANY.no_shrink(),
+    )
+    -> EnableContinuousUpdates {
+         EnableContinuousUpdates {
+            enable_flag,
+            x_position,
+            y_position,
+            width,
+            height,
+        }
+    }
+}
+
+pub fn end_of_continuous_updates() -> impl Strategy<Value = EndOfContinuousUpdates> {
+    Just(EndOfContinuousUpdates)
 }

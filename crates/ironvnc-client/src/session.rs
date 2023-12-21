@@ -236,6 +236,7 @@ async fn ignite_session(
                 EncodingId::EXTENDED_CLIPBOARD => false, // TODO(#175,#176,#177): support for extended clipboard.
                 EncodingId::EXTENDED_DESKTOP_SIZE => true,
                 EncodingId::DESKTOP_SIZE => true,
+                EncodingId::CONTINUOUS_UPDATES => true,
                 EncodingId::ARD_CURSOR_POSITION
                 | EncodingId::ARD_DISPLAY_INFO
                 | EncodingId::ARD_CURSOR_IMAGE_ALPHA

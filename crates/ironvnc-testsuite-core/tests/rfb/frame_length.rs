@@ -1,4 +1,5 @@
 use ironvnc_core::{PduEncode, ReadCursor};
+use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
     ClientCutText, ClientPduHint, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat,
@@ -86,6 +87,15 @@ fn consume_as_much_as_advertised() {
                 ScreenHint::SetDesktopSize => assert_consumed_equal_frame_length_property::<SetDesktopSize>(&payload),
                 ScreenHint::DesktopSize => assert_consumed_equal_frame_length_property::<DesktopSize>(&payload),
             }
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ContinuousUpdatesHint>(hint).copied() {
+            match hint {
+                ContinuousUpdatesHint::EnableContinuousUpdates => {
+                    assert_consumed_equal_frame_length_property::<EnableContinuousUpdates>(&payload);
+                }
+                ContinuousUpdatesHint::EndOfContinuousUpdates => {
+                    assert_consumed_equal_frame_length_property::<EndOfContinuousUpdates>(&payload);
+                }
+            }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -112,4 +122,6 @@ frame_length_tests! {
     extended_desktop_size;
     set_desktop_size;
     desktop_size;
+    enable_continuous_updates;
+    end_of_continuous_updates;
 }

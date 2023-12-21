@@ -4,15 +4,16 @@ use std::io::Read as _;
 use anyhow::Context as _;
 use flate2::read::ZlibDecoder;
 use ironvnc_core::{
-    EncodingId, FindLength as _, PduDecode as _, PduEncode as _, RectangleHeader, TypeTag as _, WriteBuf,
+    cast_int, EncodingId, FindLength as _, PduDecode as _, PduEncode as _, RectangleHeader, TypeTag as _, WriteBuf,
 };
+use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::ClientCutText;
 use ironvnc_rfc6143_pdu::clipboard::{ActionsFlags, ExtendedClipboard, FormatsFlags, VncClipboard};
 use ironvnc_rfc6143_pdu::server::ServerCutText;
 use ironvnc_session::{
-    make_action_handler, make_rectangle_handler, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent,
-    SessionPreset, SessionResult,
+    make_action_handler, make_message_handler, make_rectangle_handler, MessageHandler, Session, SessionAction,
+    SessionCtx, SessionEvent, SessionPreset, SessionResult,
 };
 
 #[derive(Default, Clone, Copy, Debug)]
@@ -59,6 +60,7 @@ impl SessionPreset for RfbextPreset {
         session.register_action_handler(make_action_handler(on_set_desktop_size));
 
         session.register_rectangle_handler(make_rectangle_handler(on_desktop_size));
+        session.register_message_handler(make_message_handler(on_end_of_continuous_updates));
     }
 
     fn post_apply(&mut self, session: &mut Session) {
@@ -272,6 +274,47 @@ pub fn on_desktop_size(_: DesktopSize, ctx: &mut SessionCtx, header: RectangleHe
     // > The pseudo-rectangle's x-position and y-position are ignored,
     // > and width and height indicate the new width and height of the framebuffer.
     resize_window(ctx, usize::from(header.width), usize::from(header.height));
+
+    Ok(())
+}
+pub fn on_end_of_continuous_updates(
+    _: EndOfContinuousUpdates,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    if !ctx.continuous_updates {
+        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#7716continuousupdates-pseudo-encoding
+        // > The server must send a EndOfContinuousUpdates message the first time it sees a SetEncodings
+        // > message with the ContinuousUpdates pseudo-encoding, in order to inform the client that the extension is SUPPORTED.
+        enable_continuous_updates(ctx, out)?;
+    } else {
+        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#755endofcontinuousupdates
+        // > EndOfContinuousUpdates indicates that the server has stopped sending continuous updates
+        // > and is now only reacting to FramebufferUpdateRequest messages.
+        ctx.continuous_updates = false;
+        debug!("Disabled continuous updates");
+    }
+
+    Ok(())
+}
+
+fn enable_continuous_updates(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#747enablecontinuousupdates
+    // > If enable-flag is non-zero, then the server can start sending FramebufferUpdate messages
+    // > as needed for the area specified by x-position, y-position, width, and height.
+
+    EnableContinuousUpdates {
+        enable_flag: true,
+        x_position: 0,
+        y_position: 0,
+        width: cast_int!(ctx.framebuffer.width(), "EnableContinuousUpdates", "width")?,
+        height: cast_int!(ctx.framebuffer.height(), "EnableContinuousUpdates", "height")?,
+    }
+    .encode_buf(out)?;
+
+    ctx.continuous_updates = true;
+
+    debug!("Enabled continuous updates");
 
     Ok(())
 }

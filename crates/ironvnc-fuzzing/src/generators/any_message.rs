@@ -7,6 +7,7 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
 };
+use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
 use ironvnc_rfc6143_pdu::handshake::{
@@ -111,4 +112,6 @@ wrapper! {
         ExtendedDesktopSize,
         SetDesktopSize,
         DesktopSize,
+        EnableContinuousUpdates,
+        EndOfContinuousUpdates,
 }
