@@ -40,11 +40,11 @@ use ironvnc_graphics::{Framebuffer, ImgRef, ImgRegion, ImgVec, PixelsDecoder, CO
 use crate::cache::{MvsCache, MvsCacheEntry};
 use crate::constants::MVS_JPEG_TRANSPOSE_ORDER;
 use crate::golomb_rice::{expand_ac_rice_high, expand_ac_rice_low, expand_ac_special, expand_dc_rice};
+use crate::misc::MVS_TILE_SIZE;
 use crate::update_type::{
     MvsPartialHeader, MvsPrimaryHeader, MvsQuantizationHeader, MvsUpdateType, PartialTileType, PrimaryTileType,
 };
 use crate::ycbcr::{ycc2_67bit_to_rgb, YCbCr};
-const MVS_TILE_SIZE: usize = 8;
 
 const MVS_PRIMARY_END_MARKER: u8 = 0x6D;
 const MVS_PARTIAL_END_MARKER: u32 = 0x6D7673;
@@ -64,10 +64,7 @@ macro_rules! check_bitreader {
 
 pub(crate) use check_bitreader;
 
-use crate::misc::{
-    create_multiplier_table, normalize_tile_height, normalize_tile_height_framebuffer, normalize_tile_width,
-    normalize_tile_width_framebuffer,
-};
+use crate::misc::{create_multiplier_table, Tile};
 
 #[derive(Debug)]
 pub struct MvsDecoder {
@@ -325,13 +322,9 @@ impl MvsDecoder {
         framebuffer: &Framebuffer,
         rectangle: &mut ImgRegion,
     ) -> Result<(), Error> {
-        let y_tile = (tile_id / self.tiles_per_row) * MVS_TILE_SIZE;
-        let x_tile = (tile_id % self.tiles_per_row) * MVS_TILE_SIZE;
+        let tile = Tile::new(tile_id, self.tiles_per_row).normalize_tile_rectangle(rectangle)?;
 
-        let row_max = normalize_tile_height(y_tile, rectangle);
-        let col_max = normalize_tile_width(x_tile, rectangle);
-
-        let mut pixels = Vec::with_capacity(row_max * col_max);
+        let mut pixels = Vec::with_capacity(tile.width * tile.height);
         let mut row_bit = 0x80;
         let row_mask = check_bitreader!(reader.read_u8(8));
         for row in 0..MVS_TILE_SIZE {
@@ -341,9 +334,9 @@ impl MvsDecoder {
                 0
             };
 
-            if row < row_max {
+            if row < tile.height {
                 let mut col_bit = 0x80;
-                for _ in 0..col_max {
+                for _ in 0..tile.width {
                     let target_pixel = if (row_bit & row_mask) != 0 {
                         first
                     } else {
@@ -359,7 +352,12 @@ impl MvsDecoder {
             row_bit >>= 1;
         }
 
-        self.draw_tile(tile_id, ImgRef::new(&pixels, row_max, col_max), framebuffer, rectangle)
+        self.draw_tile(
+            tile_id,
+            ImgRef::new(&pixels, tile.width, tile.height),
+            framebuffer,
+            rectangle,
+        )
     }
 
     fn copy_tile(
@@ -369,33 +367,18 @@ impl MvsDecoder {
         framebuffer: &Framebuffer,
         rectangle: &mut ImgRegion,
     ) -> Result<(), Error> {
-        let src_y_tile = (src_tile_id / self.tiles_per_row) * MVS_TILE_SIZE;
-        let src_x_tile = (src_tile_id % self.tiles_per_row) * MVS_TILE_SIZE;
+        let src_tile = Tile::new(src_tile_id, self.tiles_per_row).normalize_tile_rectangle(rectangle)?;
+        let dst_tile = Tile::new(dst_tile_id, self.tiles_per_row).normalize_tile_rectangle(rectangle)?;
 
-        let row_max = {
-            let src_row_max = normalize_tile_height(src_y_tile, rectangle);
-
-            let dst_y_tile = (dst_tile_id / self.tiles_per_row) * MVS_TILE_SIZE;
-            let dst_row_max = normalize_tile_height(dst_y_tile, rectangle);
-
-            cmp::min(src_row_max, dst_row_max)
-        };
-
-        let col_max = {
-            let src_col_max = normalize_tile_width(src_x_tile, rectangle);
-
-            let dst_x_tile = (dst_tile_id % self.tiles_per_row) * MVS_TILE_SIZE;
-            let dst_col_max = normalize_tile_width(dst_x_tile, rectangle);
-
-            cmp::min(src_col_max, dst_col_max)
-        };
+        let row_max = cmp::min(src_tile.height, dst_tile.height);
+        let col_max = cmp::min(src_tile.width, dst_tile.width);
 
         let copy_pixels = {
             let (pixels, width, height) = rectangle
                 .pixels()
                 .sub_image(
-                    src_x_tile - rectangle.left(),
-                    src_y_tile - rectangle.top(),
+                    src_tile.left - rectangle.left(),
+                    src_tile.top - rectangle.top(),
                     col_max,
                     row_max,
                 )
@@ -426,18 +409,14 @@ impl MvsDecoder {
         framebuffer: &Framebuffer,
         rectangle: &mut ImgRegion,
     ) -> Result<(), Error> {
-        let y_tile = (tile_id / self.tiles_per_row) * MVS_TILE_SIZE;
-        let x_tile = (tile_id % self.tiles_per_row) * MVS_TILE_SIZE;
-
-        let row_max = normalize_tile_height(y_tile, rectangle);
-        let col_max = normalize_tile_width(x_tile, rectangle);
+        let tile = Tile::new(tile_id, self.tiles_per_row).normalize_tile_rectangle(rectangle)?;
 
         // TODO: Rewrite this logic into more functional way
         let mut pixels = pixels.pixels();
-        for row in 0..row_max {
-            let y_offset = ((y_tile + row).saturating_sub(rectangle.top())) * rectangle.width();
-            for col in 0..col_max {
-                let x_offset = (x_tile + col).saturating_sub(rectangle.left());
+        for row in 0..tile.height {
+            let y_offset = ((tile.top + row).saturating_sub(rectangle.top())) * rectangle.width();
+            for col in 0..tile.height {
+                let x_offset = (tile.left + col).saturating_sub(rectangle.left());
                 let index = y_offset + x_offset;
                 // If incoming pixels count are less than current tile size (e.g we're copying a tile where source tile is unaligned),
                 // we need to keep the leftover pixels as is(reuse the same pixels in the Framebuffer)
@@ -446,8 +425,8 @@ impl MvsDecoder {
                     next_pixel
                 } else {
                     let pixels = framebuffer.buffer();
-                    let row = pixels.rows().nth(y_tile + row).unwrap();
-                    row[x_tile + col]
+                    let row = pixels.rows().nth(tile.top + row).unwrap();
+                    row[tile.left + col]
                 };
 
                 let mut pixels = rectangle.pixels_mut();
@@ -573,19 +552,15 @@ impl MvsDecoder {
                         {
                             self.copy_tile(tile_id, match_id, framebuffer, rectangle)?
                         } else {
-                            let width = cast_int!(
-                                normalize_tile_width_framebuffer(match_x, framebuffer),
-                                "MVS Primary decode",
-                                "Rectangle width"
-                            )?;
+                            let match_tile =
+                                Tile::new(match_id, self.tiles_per_row).normalize_tile_framebuffer(framebuffer)?;
 
-                            let height = cast_int!(
-                                normalize_tile_height_framebuffer(match_y, framebuffer),
-                                "MVS Primary decode",
-                                "Rectangle height"
-                            )?;
-
-                            let match_tile = framebuffer.buffer().sub_image(match_x, match_y, width, height);
+                            let match_tile = framebuffer.buffer().sub_image(
+                                match_tile.left,
+                                match_tile.top,
+                                match_tile.width,
+                                match_tile.height,
+                            );
                             self.draw_tile(tile_id, match_tile, framebuffer, rectangle)?
                         }
                     }

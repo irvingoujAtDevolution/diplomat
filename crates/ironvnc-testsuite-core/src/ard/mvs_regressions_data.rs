@@ -9,7 +9,11 @@ pub struct MvsRegressionContext {
 }
 
 pub fn mvs_regressions() -> Vec<MvsRegressionContext> {
-    vec![rectangle_out_of_framebuffer(), expand_ac_rice_low_panic()]
+    vec![
+        rectangle_out_of_framebuffer(),
+        expand_ac_rice_low_panic(),
+        match_tile_id_lay_out_rectangle(),
+    ]
 }
 
 // Issue - https://github.com/Devolutions/IronVNC/issues/182
@@ -61,5 +65,40 @@ fn expand_ac_rice_low_panic() -> MvsRegressionContext {
         framebuffer: Framebuffer::new(width, height, COLOR_DARK),
         data,
         rectangle: ImgRegion::new(0, 0, ImgVec::new(vec![COLOR_DARK; width * height], width, height)),
+    }
+}
+
+// Issue - https://github.com/Devolutions/IronVNC/issues/231
+// The input make a tile lay out of Rectangle x and y range.
+fn match_tile_id_lay_out_rectangle() -> MvsRegressionContext {
+    let width = 1;
+    let height = 4;
+    let framebuffer = Framebuffer::from_pixels(ImgVec::new(vec![COLOR_DARK; width * height], width, height));
+
+    let rectangle_width = 1;
+    let rectangle_height = 3;
+    let rectangle = ImgRegion::new(
+        0,
+        1,
+        ImgVec::new(
+            vec![COLOR_DARK; rectangle_height * rectangle_width],
+            rectangle_width,
+            rectangle_height,
+        ),
+    );
+
+    let data = vec![
+        1, 109, 118, 115, 44, 0, 255, 249, 0, 0, 0, 0, 0, 0, 162, 1, 0, 4, 1, 0, 0, 0, 0, 96, 0, 0, 0, 0, 1, 1, 0, 1,
+        252, 3, 0, 0, 0, 0, 0, 0, 5, 64, 1, 0, 0, 0, 0, 162, 1, 0, 0, 96, 0, 4, 1, 0, 0, 0, 0, 0, 96, 0, 0, 0, 0, 0, 0,
+        0, 0, 3, 0, 0, 0, 0, 162, 1, 0, 4, 1, 0, 0, 0, 0, 0, 1, 0, 4, 1, 0, 0, 0, 0, 0, 96, 4, 0, 0, 255, 0, 2, 1, 109,
+        118, 115, 23, 65,
+    ];
+
+    MvsRegressionContext {
+        width,
+        height,
+        framebuffer,
+        data,
+        rectangle,
     }
 }

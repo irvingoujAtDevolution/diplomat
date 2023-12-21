@@ -7,7 +7,7 @@ use std::vec;
 
 use bitreader::BitReader;
 use ironard_mvs::constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
-use ironard_mvs::misc::normalize_tile_position;
+use ironard_mvs::misc::{Tile, MVS_TILE_SIZE};
 use ironard_mvs::update_type::{MvsPrimaryHeader, PrimaryTileType};
 use ironard_mvs::MvsDecoder;
 use ironvnc_graphics::{Framebuffer, ImgRegion, PixelsDecoder, COLOR_DARK, COLOR_WHITE, RGB8};
@@ -774,20 +774,25 @@ fn mvs_test_desktop() {
 }
 
 #[rstest]
-#[case(0, 8, 0, 8)]
-#[case(8, 16, 8, 8)]
-#[case(8, 16, 5, 8)]
-#[case(8, 6, 3, 1)]
-#[case(8, 8, 3, 3)]
-#[case(8, 8, 0, 0)]
-#[case(8, 9, 0, 1)]
-#[case(8, 16, 8, 8)]
-#[case(8, 16, 5, 8)]
+#[case(Tile {left: 0, top: 0, width: MVS_TILE_SIZE, height: MVS_TILE_SIZE}, 0, 0, MVS_TILE_SIZE, MVS_TILE_SIZE, Ok(Tile {left: 0, top: 0, width: MVS_TILE_SIZE, height: MVS_TILE_SIZE}))]
+#[case(Tile {left: 4, top: 0, width: MVS_TILE_SIZE, height: MVS_TILE_SIZE}, 3, 0, MVS_TILE_SIZE, MVS_TILE_SIZE, Ok(Tile {left: 4, top: 0, width: 7, height: MVS_TILE_SIZE}))]
+#[case(Tile {left: 0, top: 4, width: MVS_TILE_SIZE, height: MVS_TILE_SIZE}, 0, 3, MVS_TILE_SIZE, MVS_TILE_SIZE, Ok(Tile {left: 0, top: 4, width: MVS_TILE_SIZE, height: 7}))]
+#[case(Tile {left: 4, top: 4, width: MVS_TILE_SIZE, height: MVS_TILE_SIZE}, 3, 3, MVS_TILE_SIZE, MVS_TILE_SIZE, Ok(Tile {left: 4, top: 4, width: 7, height: 7}))]
+#[case(Tile {left: 1, top: 0, width: MVS_TILE_SIZE, height: MVS_TILE_SIZE}, 2, 0, 1, 1, Err(String::from("other: tile lays out of valid x position range: tile x position: 1, valid x range 2..3")))]
+#[case(Tile {left: 0, top: 1, width: MVS_TILE_SIZE, height: MVS_TILE_SIZE}, 0, 2, 1, 1, Err(String::from("other: tile lays out of valid y position range: tile y position: 1, valid y range 2..3")))]
+#[case(Tile {left: 4, top: 0, width: MVS_TILE_SIZE, height: MVS_TILE_SIZE}, 1, 0, 2, 1, Err(String::from("other: tile lays out of valid x position range: tile x position: 4, valid x range 1..3")))]
+#[case(Tile {left: 0, top: 4, width: MVS_TILE_SIZE, height: MVS_TILE_SIZE}, 0, 1, 1, 2, Err(String::from("other: tile lays out of valid y position range: tile y position: 4, valid y range 1..3")))]
 fn normalize_tile_test(
-    #[case] position: usize,
-    #[case] distance: usize,
-    #[case] offset: usize,
-    #[case] expected: usize,
+    #[case] tile: Tile,
+    #[case] left: usize,
+    #[case] top: usize,
+    #[case] width: usize,
+    #[case] height: usize,
+    #[case] expected: Result<Tile, String>,
 ) {
-    assert_eq!(expected, normalize_tile_position(position, distance, offset))
+    assert_eq!(
+        expected,
+        tile.normalize_tile(left, top, width, height)
+            .map_err(|err| err.to_string())
+    );
 }

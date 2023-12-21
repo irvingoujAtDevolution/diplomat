@@ -1,31 +1,74 @@
+use alloc::format;
 use alloc::vec::Vec;
 
+use ironvnc_core::{Error, ErrorContext};
 use ironvnc_graphics::{Framebuffer, ImgRegion};
 
-use crate::MVS_TILE_SIZE;
+pub const MVS_TILE_SIZE: usize = 8;
 
-pub fn normalize_tile_position(position: usize, distance: usize, offset: usize) -> usize {
-    if position + MVS_TILE_SIZE - offset > distance {
-        distance.saturating_sub(position - offset)
-    } else {
-        MVS_TILE_SIZE
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+pub struct Tile {
+    pub left: usize,
+    pub top: usize,
+    pub width: usize,
+    pub height: usize,
+}
+
+impl Tile {
+    pub fn new(tile_id: usize, tiles_per_row: usize) -> Tile {
+        Tile {
+            left: (tile_id % tiles_per_row) * MVS_TILE_SIZE,
+            top: (tile_id / tiles_per_row) * MVS_TILE_SIZE,
+            width: MVS_TILE_SIZE,
+            height: MVS_TILE_SIZE,
+        }
     }
-}
+    pub fn normalize_tile(&self, left: usize, top: usize, width: usize, height: usize) -> Result<Tile, Error> {
+        let left_max = left + width;
+        if !(left..left_max).contains(&self.left) {
+            return Err(Error::Other {
+                context: ErrorContext::new("tile lays out of valid x position range").with_reason(format!(
+                    "tile x position: {}, valid x range {left}..{left_max}",
+                    self.left
+                )),
+            });
+        }
 
-pub fn normalize_tile_width(x: usize, rectangle: &ImgRegion) -> usize {
-    normalize_tile_position(x, rectangle.width(), rectangle.left())
-}
+        let top_max = top + height;
+        if !(top..top_max).contains(&self.top) {
+            return Err(Error::Other {
+                context: ErrorContext::new("tile lays out of valid y position range")
+                    .with_reason(format!("tile y position: {}, valid y range {top}..{top_max}", self.top)),
+            });
+        }
 
-pub fn normalize_tile_width_framebuffer(x: usize, framebuffer: &Framebuffer) -> usize {
-    normalize_tile_position(x, framebuffer.width(), 0)
-}
+        let mut tile = *self;
 
-pub fn normalize_tile_height(y: usize, rectangle: &ImgRegion) -> usize {
-    normalize_tile_position(y, rectangle.height(), rectangle.top())
-}
+        tile.width = Self::normalize_dimension(self.left, left, width);
 
-pub fn normalize_tile_height_framebuffer(y: usize, framebuffer: &Framebuffer) -> usize {
-    normalize_tile_position(y, framebuffer.height(), 0)
+        tile.height = Self::normalize_dimension(self.top, top, height);
+
+        Ok(tile)
+    }
+
+    pub fn normalize_tile_rectangle(&self, rectangle: &ImgRegion) -> Result<Tile, Error> {
+        let tile = self.normalize_tile(rectangle.left(), rectangle.top(), rectangle.width(), rectangle.height())?;
+        Ok(tile)
+    }
+
+    pub fn normalize_tile_framebuffer(&self, framebuffer: &Framebuffer) -> Result<Tile, Error> {
+        let tile = self.normalize_tile(0, 0, framebuffer.width(), framebuffer.height())?;
+
+        Ok(tile)
+    }
+
+    fn normalize_dimension(position: usize, dimension_offset: usize, dimension_max_distance: usize) -> usize {
+        if position + MVS_TILE_SIZE - dimension_offset > dimension_max_distance {
+            dimension_max_distance - (position - dimension_offset)
+        } else {
+            MVS_TILE_SIZE
+        }
+    }
 }
 
 pub fn create_multiplier_table(quantization: &[u8]) -> Vec<u16> {
