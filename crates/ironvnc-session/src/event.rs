@@ -94,8 +94,10 @@ pub enum SessionEvent {
     /// A user-defined extension which can be downcasted back into the original concrete type
     ///
     /// This is typically used for extending the client outside of the RFB specification.
-    /// It is recommended to match on the [`TypeId`] of the extension first, in order to
+    /// It is recommended to match on the [TypeId] of the extension first, in order to
     /// perform a non-linear lookup before attempting to downcast (in a then non fallible way).
+    ///
+    /// [TypeId]: core::any::TypeId
     Custom(Extension),
     /// The session is terminated
     Terminate,

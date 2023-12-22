@@ -4,13 +4,11 @@ use ironvnc_core::{
 };
 
 /// A client which requests the [ContinuousUpdates] pseudo-encoding is declaring that it wishes to use
-/// the [EnableContinuousUpdates] extension. The server must send a [EndOfContinuousUpdates] message
+/// the [`EnableContinuousUpdates`] extension. The server must send a [`EndOfContinuousUpdates`] message
 /// the first time it sees a `SetEncodings` message with the _ContinuousUpdates_ pseudo-encoding,
 /// in order to inform the client that the extension is supported.
 ///
 /// [ContinuousUpdates]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id112
-/// [EnableContinuousUpdates]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#enablecontinuousupdates
-/// [EndOfContinuousUpdates]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#endofcontinuousupdates
 pub struct ContinuousUpdates;
 
 impl Encoding for ContinuousUpdates {
@@ -47,14 +45,14 @@ impl Hint for ContinuousUpdatesHint {
 /// as a result of a [FramebufferUpdateRequest] message, or sending `FramebufferUpdate` messages continuously.
 ///
 /// The client must establish that the server supports this message before sending it.
-/// The client can do so using either the [Tight Security Type] authentication, or using the [ContinuousUpdates Pseudo-encoding].
+/// The client can do so using either the [Tight Security Type] authentication, or using the [`ContinuousUpdates`].
 ///
 /// If _enable-flag_ is non-zero, then the server can start sending `FramebufferUpdate` messages as needed
 /// for the area specified by x-position, y-position, width, and height. If continuous updates are already active,
 /// then they must remain active and the coordinates must be replaced with the last message seen.
 ///
 /// If _enable-flag_ is zero, then the server must only send `FramebufferUpdate` messages as a result of receiving
-/// FramebufferUpdateRequest messages. The server must also immediately send out a [EndOfContinuousUpdates] message.
+/// FramebufferUpdateRequest messages. The server must also immediately send out a [`EndOfContinuousUpdates`] message.
 /// This message must be sent out even if continuous updates were already disabled.
 ///
 /// The server must ignore all incremental update requests (`FramebufferUpdateRequest` with incremental set to non-zero)
@@ -62,11 +60,9 @@ impl Hint for ContinuousUpdatesHint {
 /// in such a request does not overlap the area specified for continuous updates.
 ///
 /// [EnableContinuousUpdates]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#747enablecontinuousupdates
-/// [FramebufferUpdate]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#framebufferupdate
-/// [FramebufferUpdateRequest]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#framebufferupdaterequest
 /// [Tight Security Type]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-security-type
-/// [ContinuousUpdates Pseudo-encoding]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#continuousupdates-pseudo-encoding
-/// [EndOfContinuousUpdates]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#endofcontinuousupdates
+/// [FramebufferUpdateRequest]:../../ironvnc_rfc6143_pdu/client/struct.FramebufferUpdateRequest.html
+/// [FramebufferUpdate]: ../../ironvnc_rfc6143_pdu/server/struct.FramebufferUpdate.html
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct EnableContinuousUpdates {
@@ -130,12 +126,11 @@ impl TypedPduEncode for EnableContinuousUpdates {
     }
 }
 
-/// [EndOfContinuousUpdates] is sent whenever the server sees an [EnableContinuousUpdates] message with enable set to a non-zero value.
+/// [EndOfContinuousUpdates] is sent whenever the server sees an [`EnableContinuousUpdates`] message with enable set to a non-zero value.
 /// It indicates that the server has stopped sending continuous updates and is now only reacting to [FramebufferUpdateRequest] messages.
 ///
 /// [EndOfContinuousUpdates]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#755endofcontinuousupdates
-/// [EnableContinuousUpdates]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#enablecontinuousupdates
-/// [FramebufferUpdateRequest]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#framebufferupdaterequest
+/// [FramebufferUpdateRequest]:../../ironvnc_rfc6143_pdu/client/struct.FramebufferUpdateRequest.html
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct EndOfContinuousUpdates;

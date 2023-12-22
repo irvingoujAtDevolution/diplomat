@@ -311,7 +311,7 @@ impl Session {
     /// Pops the next session event
     ///
     /// A [`MustPoll`] type token is required, ensuring that events are only polled when ready.
-    /// Indeed, session events may provide [`Range`] values which must be used to slice the last
+    /// Indeed, session events may provide [Range] values which must be used to slice the last
     /// processed frame.
     ///
     /// It’s possible to circumvent this by popping the session event, copying the range,
@@ -327,14 +327,18 @@ impl Session {
     /// bounded by the frame lifetime. However, the frame is only living for a short time while
     /// the event queue is intended to live for all the duration of the program (even though
     /// events should all be popped while the frame is still alive).
+    ///
+    /// [Range]: core::ops::Range
     pub fn pop_event(&mut self, _token: &MustPoll) -> Option<SessionEvent> {
         self.ctx.event_queue.inner.pop_front()
     }
 
     /// Terminates event polling, and returns a type token allowing processing of new inputs
     ///
-    /// Any event unhandled at this point is dropped, ensuring there is no [`Range`] (or byte span)
+    /// Any event unhandled at this point is dropped, ensuring there is no [Range] (or byte span)
     /// intended for slicing the soon-to-be-invalidated frame.
+    ///
+    /// [Range]: core::ops::Range
     pub fn poll_end(&mut self, _token: MustPoll) -> ReadyToProcess {
         self.ctx.event_queue.inner.clear();
         ReadyToProcess { _priv: () }

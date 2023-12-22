@@ -1,11 +1,12 @@
 use ironvnc_core::{cast_length, check_size, Encoding, EncodingId, Error, PixelFormat, WriteCursor};
 
-/// The zlib encoding uses [zlib] to compress rectangles according to the [`Raw`] Encoding.
+/// The zlib encoding uses [zlib] to compress rectangles according to the [Raw] Encoding.
 ///
 /// A single zlib "stream" object is used for a given RFB connection, so that zlib rectangles must
 /// be encoded and decoded strictly in order.
 ///
 /// [zlib]: http://zlib.net
+/// [Raw]: ../../ironvnc_rfc6143_pdu/encoding/struct.Raw.html
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Zlib;
 
