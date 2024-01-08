@@ -25,5 +25,5 @@ bstr = ["dep:bstr"]
 [dependencies]
 bitflags = "2.4"
 bytes = { version = "1.5", optional = true }
-bstr = { version = "1.8", optional = true }
+bstr = { version = "1.9", optional = true }
 arbitrary = { version = "1", features = ["derive"], optional = true }
