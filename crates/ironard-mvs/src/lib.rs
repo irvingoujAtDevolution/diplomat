@@ -430,7 +430,7 @@ impl MvsDecoder {
                 };
 
                 let mut pixels = rectangle.pixels_mut();
-                let pixel = pixels.buf_mut().get_mut(index).ok_or(Error::Other {
+                let pixel = pixels.buf_mut().get_mut(index).ok_or_else(|| Error::Other {
                     context: ErrorContext::new("Failed fill a pixel to set a new one")
                         .with_reason(VncString::from(format!("There is no pixels at {index} index"))),
                 })?;
