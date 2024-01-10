@@ -98,8 +98,8 @@ fn inverse_dct(quant: &[u16], coeff: &[i16; 64]) -> Result<[i16; 64], Error> {
 
         let mut a2 = x3 - x5; /* a2 = x3 - x5; */
         let mut a1 = x3 + x5; /* a1 = x3 + x5; */
-        a1 = (((a1 as f32 * cos4).round() as i32) >> 16) + a1; /* a1 *= cos4; */
-        a2 = ((a2 as f32 * cos4).round() as i32 >> 16) + a2; /* a2 *= cos4; */
+        a1 = (((a1 as f32 * cos4) as i32) >> 16) + a1; /* a1 *= cos4; */
+        a2 = ((a2 as f32 * cos4) as i32 >> 16) + a2; /* a2 *= cos4; */
 
         /* stage 2 */
 
@@ -111,14 +111,14 @@ fn inverse_dct(quant: &[u16], coeff: &[i16; 64]) -> Result<[i16; 64], Error> {
         /* stage 3 */
 
         /* c0 = (b3 * cos1) - (b0 * sin1); */
-        let c0 = (((b3 as f32 * cos1).round() as i32 >> 16) + b3) - ((b0 as f32 * sin1).round() as i32 >> 16);
+        let c0 = (((b3 as f32 * cos1) as i32 >> 16) + b3) - ((b0 as f32 * sin1) as i32 >> 16);
         /* c3 = (b0 * cos1) + (b3 * sin1); */
-        let c3 = (((b0 as f32 * cos1).round() as i32 >> 16) + b0) + ((b3 as f32 * sin1).round() as i32 >> 16);
+        let c3 = (((b0 as f32 * cos1) as i32 >> 16) + b0) + ((b3 as f32 * sin1) as i32 >> 16);
 
         /* c1 = (b1 * sin5) - (b2 * cos5); */
-        let c1 = (((b1 as f32 * sin5).round() as i32 >> 16) + b1) - (((b2 as f32 * cos5).round() as i32 >> 16) + b2);
+        let c1 = (((b1 as f32 * sin5) as i32 >> 16) + b1) - (((b2 as f32 * cos5) as i32 >> 16) + b2);
         /* c2 = (b2 * sin5) + (b1 * cos5); */
-        let c2 = (((b2 as f32 * sin5).round() as i32 >> 16) + b2) + (((b1 as f32 * cos5).round() as i32 >> 16) + b1);
+        let c2 = (((b2 as f32 * sin5) as i32 >> 16) + b2) + (((b1 as f32 * cos5) as i32 >> 16) + b1);
 
         /* reverse even part */
 
@@ -126,13 +126,13 @@ fn inverse_dct(quant: &[u16], coeff: &[i16; 64]) -> Result<[i16; 64], Error> {
 
         let mut a0 = x0 + x4; /* a0 = x0 + x4; */
         a1 = x0 - x4; /* a1 = x0 - x4; */
-        a0 = ((a0 as f32 * cos4).round() as i32 >> 16) + a0; /* a0 *= cos4; */
-        a1 = ((a1 as f32 * cos4).round() as i32 >> 16) + a1; /* a1 *= cos4; */
+        a0 = ((a0 as f32 * cos4) as i32 >> 16) + a0; /* a0 *= cos4; */
+        a1 = ((a1 as f32 * cos4) as i32 >> 16) + a1; /* a1 *= cos4; */
 
         /* a2 = (x6 * cos2) - (x2 * sin2); */
-        a2 = (((x6 as f32 * cos2).round() as i32 >> 16) + x6) - ((x2 as f32 * sin2).round() as i32 >> 16);
+        a2 = (((x6 as f32 * cos2) as i32 >> 16) + x6) - ((x2 as f32 * sin2) as i32 >> 16);
         /* a3 = (x6 * sin2) + (x2 * cos2); */
-        let a3 = ((x6 as f32 * sin2).round() as i32 >> 16) + (((x2 as f32 * cos2).round() as i32 >> 16) + x2);
+        let a3 = ((x6 as f32 * sin2) as i32 >> 16) + (((x2 as f32 * cos2) as i32 >> 16) + x2);
 
         /* stage 3 */
 
@@ -171,8 +171,8 @@ fn inverse_dct(quant: &[u16], coeff: &[i16; 64]) -> Result<[i16; 64], Error> {
 
         let mut a1 = x3 + x5; /* a1 = x3 + x5; */
         let mut a2 = x3 - x5; /* a2 = x3 - x5; */
-        a1 = ((a1 as f32 * cos4).round() as i32 >> 16) + a1; /* a1 *= cos4; */
-        a2 = ((a2 as f32 * cos4).round() as i32 >> 16) + a2; /* a2 *= cos4; */
+        a1 = ((a1 as f32 * cos4) as i32 >> 16) + a1; /* a1 *= cos4; */
+        a2 = ((a2 as f32 * cos4) as i32 >> 16) + a2; /* a2 *= cos4; */
 
         /* stage 2 */
 
@@ -184,14 +184,14 @@ fn inverse_dct(quant: &[u16], coeff: &[i16; 64]) -> Result<[i16; 64], Error> {
         /* stage 3 */
 
         /* c0 = (b3 * cos1) - (b0 * sin1); */
-        let c0 = (((b3 as f32 * cos1).round() as i32 >> 16) + b3) - ((b0 as f32 * sin1).round() as i32 >> 16);
+        let c0 = (((b3 as f32 * cos1) as i32 >> 16) + b3) - ((b0 as f32 * sin1) as i32 >> 16);
         /* c3 = (b0 * cos1) + (b3 * sin1); */
-        let c3 = (((b0 as f32 * cos1).round() as i32 >> 16) + b0) + ((b3 as f32 * sin1).round() as i32 >> 16);
+        let c3 = (((b0 as f32 * cos1) as i32 >> 16) + b0) + ((b3 as f32 * sin1) as i32 >> 16);
 
         /* c1 = (b1 * sin5) - (b2 * cos5); */
-        let c1 = (((b1 as f32 * sin5).round() as i32 >> 16) + b1) - (((b2 as f32 * cos5).round() as i32 >> 16) + b2);
+        let c1 = (((b1 as f32 * sin5) as i32 >> 16) + b1) - (((b2 as f32 * cos5) as i32 >> 16) + b2);
         /* c2 = (b2 * sin5) + (b1 * cos5); */
-        let c2 = (((b2 as f32 * sin5).round() as i32 >> 16) + b2) + (((b1 as f32 * cos5).round() as i32 >> 16) + b1);
+        let c2 = (((b2 as f32 * sin5) as i32 >> 16) + b2) + (((b1 as f32 * cos5) as i32 >> 16) + b1);
 
         /* reverse even part */
 
@@ -199,13 +199,13 @@ fn inverse_dct(quant: &[u16], coeff: &[i16; 64]) -> Result<[i16; 64], Error> {
 
         let mut a0 = x0 + x4; /* a0 = x0 + x4; */
         a1 = x0 - x4; /* a1 = x0 - x4; */
-        a0 = ((a0 as f32 * cos4).round() as i32 >> 16) + a0; /* a0 *= cos4; */
-        a1 = ((a1 as f32 * cos4).round() as i32 >> 16) + a1; /* a1 *= cos4; */
+        a0 = ((a0 as f32 * cos4) as i32 >> 16) + a0; /* a0 *= cos4; */
+        a1 = ((a1 as f32 * cos4) as i32 >> 16) + a1; /* a1 *= cos4; */
 
         /* a2 = (x6 * cos2) - (x2 * sin2); */
-        a2 = (((x6 as f32 * cos2).round() as i32 >> 16) + x6) - ((x2 as f32 * sin2).round() as i32 >> 16);
+        a2 = (((x6 as f32 * cos2) as i32 >> 16) + x6) - ((x2 as f32 * sin2) as i32 >> 16);
         /* a3 = (x6 * sin2) + (x2 * cos2); */
-        let a3 = ((x6 as f32 * sin2).round() as i32 >> 16) + (((x2 as f32 * cos2).round() as i32 >> 16) + x2);
+        let a3 = ((x6 as f32 * sin2) as i32 >> 16) + (((x2 as f32 * cos2) as i32 >> 16) + x2);
 
         /* stage 3 */
 
