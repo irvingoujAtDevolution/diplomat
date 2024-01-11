@@ -72,8 +72,8 @@ pub struct MvsDecoder {
     seq_id: usize,
     tiles: Vec<TileContext>,
     tiles_per_row: usize,
-    luminance_multipliers: Vec<u16>,
-    chrominance_multipliers: Vec<u16>,
+    luminance_multipliers: Vec<i16>,
+    chrominance_multipliers: Vec<i16>,
     huff_derived_table: DerivedTable,
 }
 
@@ -100,11 +100,11 @@ impl MvsDecoder {
         })
     }
 
-    pub fn luminance_multipliers(&self) -> &[u16] {
+    pub fn luminance_multipliers(&self) -> &[i16] {
         &self.luminance_multipliers
     }
 
-    pub fn chrominance_multipliers(&self) -> &[u16] {
+    pub fn chrominance_multipliers(&self) -> &[i16] {
         &self.chrominance_multipliers
     }
 

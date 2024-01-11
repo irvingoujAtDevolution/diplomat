@@ -47,7 +47,7 @@ impl YCbCr {
         Ok(ImgVec::new(pixels, MVS_TILE_SIZE, MVS_TILE_SIZE))
     }
 
-    pub fn inverse_dct(&self, luminance_multipliers: &[u16], chrominance_multipliers: &[u16]) -> Result<YCbCr, Error> {
+    pub fn inverse_dct(&self, luminance_multipliers: &[i16], chrominance_multipliers: &[i16]) -> Result<YCbCr, Error> {
         ensure_size!(name: "luminance multipliers", in: luminance_multipliers, size: MVS_QUANTIZATION_SIZE * 2);
         ensure_size!(name: "chrominance multipliers", in: chrominance_multipliers, size: MVS_QUANTIZATION_SIZE * 2);
 
@@ -55,9 +55,9 @@ impl YCbCr {
         let chroma_quant = chrominance_multipliers.get(64..).unwrap();
 
         Ok(YCbCr {
-            y: inverse_dct(luma_quant, &self.y)?,
-            cb: inverse_dct(chroma_quant, &self.cb)?,
-            cr: inverse_dct(chroma_quant, &self.cr)?,
+            y: inverse_dct(luma_quant, &self.y[..])?,
+            cb: inverse_dct(chroma_quant, &self.cb[..])?,
+            cr: inverse_dct(chroma_quant, &self.cr[..])?,
         })
     }
 }
@@ -68,162 +68,168 @@ impl Default for YCbCr {
     }
 }
 
-fn inverse_dct(quant: &[u16], coeff: &[i16; 64]) -> Result<[i16; 64], Error> {
-    let sin1 = 12785f32;
-    let cos1 = -1259f32;
+fn inverse_dct(quant: &[i16], coeff: &[i16]) -> Result<[i16; 64], Error> {
+    use wide::{i16x8, i32x8};
 
-    let cos2 = -4988f32;
-    let sin2 = 25080f32;
+    let sin1 = i16x8::splat(12785);
+    let cos1 = i16x8::splat(-1259);
 
-    let cos4 = -19195f32;
+    let cos2 = i16x8::splat(-4988);
+    let sin2 = i16x8::splat(25080);
 
-    let sin5 = -11044f32;
-    let cos5 = -29126f32;
+    let cos4 = i16x8::splat(-19195);
 
-    let mut buffer = [0i32; 64];
+    let sin5 = i16x8::splat(-11044);
+    let cos5 = i16x8::splat(-29126);
 
-    for ((quant_offset, coeffs_offset), buffer_offset) in (0..8).zip(0..8).zip((0..64).step_by(8)) {
-        let x0 = i32::from(coeff[coeffs_offset]) * i32::from(quant[quant_offset]);
-        let x1 = i32::from(coeff[8 + coeffs_offset]) * i32::from(quant[8 + quant_offset]);
-        let x2 = i32::from(coeff[8 * 2 + coeffs_offset]) * i32::from(quant[8 * 2 + quant_offset]);
-        let x3 = i32::from(coeff[8 * 3 + coeffs_offset]) * i32::from(quant[8 * 3 + quant_offset]);
-        let x4 = i32::from(coeff[8 * 4 + coeffs_offset]) * i32::from(quant[8 * 4 + quant_offset]);
-        let x5 = i32::from(coeff[8 * 5 + coeffs_offset]) * i32::from(quant[8 * 5 + quant_offset]);
-        let x6 = i32::from(coeff[8 * 6 + coeffs_offset]) * i32::from(quant[8 * 6 + quant_offset]);
-        let x7 = i32::from(coeff[8 * 7 + coeffs_offset]) * i32::from(quant[8 * 7 + quant_offset]);
+    let i16x8_array_from_slice = |array: &[i16]| -> [i16x8; 8] {
+        let mut tmp = [i16x8::new([0; 8]); 8];
+        for (item, array) in tmp.iter_mut().zip(array.chunks(8)) {
+            *item = i16x8::from_slice_unaligned(array);
+        }
 
-        /* reverse odd part */
+        tmp
+    };
 
-        /* stage 1 */
+    // This function behaves exactly like _mm_mulhi_epi16(see https://doc.rust-lang.org/beta/core/arch/x86_64/fn._mm_mulhi_epi16.html).
+    let i16x8_mul_hi_16 = |first: i16x8, second: i16x8| -> i16x8 {
+        i16x8::from_i32x8_truncate((i32x8::from_i16x8(first) * i32x8::from_i16x8(second)) >> 16)
+    };
 
-        let mut a2 = x3 - x5; /* a2 = x3 - x5; */
-        let mut a1 = x3 + x5; /* a1 = x3 + x5; */
-        a1 = (((a1 as f32 * cos4) as i32) >> 16) + a1; /* a1 *= cos4; */
-        a2 = ((a2 as f32 * cos4) as i32 >> 16) + a2; /* a2 *= cos4; */
+    let x = i16x8_array_from_slice(coeff);
+    let q = i16x8_array_from_slice(quant);
 
-        /* stage 2 */
+    let x0 = x[0] * q[0];
+    let x1 = x[1] * q[1];
+    let x2 = x[2] * q[2];
+    let x3 = x[3] * q[3];
+    let x4 = x[4] * q[4];
+    let x5 = x[5] * q[5];
+    let x6 = x[6] * q[6];
+    let x7 = x[7] * q[7];
 
-        let b0 = x1 + a1; /* b0 = a0 + a1; */
-        let b1 = x1 - a1; /* b1 = a0 - a1; */
-        let b3 = x7 + a2; /* b3 = a3 + a2; */
-        let b2 = x7 - a2; /* b2 = a3 - a2; */
+    let mut a2 = x3 - x5; /* a2 = x3 - x5; */
+    let mut a1 = x3 + x5; /* a1 = x3 + x5; */
+    a1 = i16x8_mul_hi_16(a1, cos4) + a1; /* a1 *= cos4; */
+    a2 = i16x8_mul_hi_16(a2, cos4) + a2; /* a2 *= cos4; */
 
-        /* stage 3 */
+    /* stage 2 */
 
-        /* c0 = (b3 * cos1) - (b0 * sin1); */
-        let c0 = (((b3 as f32 * cos1) as i32 >> 16) + b3) - ((b0 as f32 * sin1) as i32 >> 16);
-        /* c3 = (b0 * cos1) + (b3 * sin1); */
-        let c3 = (((b0 as f32 * cos1) as i32 >> 16) + b0) + ((b3 as f32 * sin1) as i32 >> 16);
+    let b0 = x1 + a1; /* b0 = a0 + a1; */
+    let b1 = x1 - a1; /* b1 = a0 - a1; */
+    let b3 = x7 + a2; /* b3 = a3 + a2; */
+    let b2 = x7 - a2; /* b2 = a3 - a2; */
 
-        /* c1 = (b1 * sin5) - (b2 * cos5); */
-        let c1 = (((b1 as f32 * sin5) as i32 >> 16) + b1) - (((b2 as f32 * cos5) as i32 >> 16) + b2);
-        /* c2 = (b2 * sin5) + (b1 * cos5); */
-        let c2 = (((b2 as f32 * sin5) as i32 >> 16) + b2) + (((b1 as f32 * cos5) as i32 >> 16) + b1);
+    /* stage 3 */
 
-        /* reverse even part */
+    /* c0 = (b3 * cos1) - (b0 * sin1); */
+    let c0 = (i16x8_mul_hi_16(b3, cos1) + b3) - i16x8_mul_hi_16(b0, sin1);
+    /* c3 = (b0 * cos1) + (b3 * sin1); */
+    let c3 = (i16x8_mul_hi_16(b0, cos1) + b0) + i16x8_mul_hi_16(b3, sin1);
 
-        /* stage 2 */
+    /* c1 = (b1 * sin5) - (b2 * cos5); */
+    let c1 = (i16x8_mul_hi_16(b1, sin5) + b1) - (i16x8_mul_hi_16(b2, cos5) + b2);
+    /* c2 = (b2 * sin5) + (b1 * cos5); */
+    let c2 = (i16x8_mul_hi_16(b2, sin5) + b2) + (i16x8_mul_hi_16(b1, cos5) + b1);
 
-        let mut a0 = x0 + x4; /* a0 = x0 + x4; */
-        a1 = x0 - x4; /* a1 = x0 - x4; */
-        a0 = ((a0 as f32 * cos4) as i32 >> 16) + a0; /* a0 *= cos4; */
-        a1 = ((a1 as f32 * cos4) as i32 >> 16) + a1; /* a1 *= cos4; */
+    /* reverse even part */
 
-        /* a2 = (x6 * cos2) - (x2 * sin2); */
-        a2 = (((x6 as f32 * cos2) as i32 >> 16) + x6) - ((x2 as f32 * sin2) as i32 >> 16);
-        /* a3 = (x6 * sin2) + (x2 * cos2); */
-        let a3 = ((x6 as f32 * sin2) as i32 >> 16) + (((x2 as f32 * cos2) as i32 >> 16) + x2);
+    /* stage 2 */
 
-        /* stage 3 */
+    let a0 = x0 + x4; /* a0 = x0 + x4; */
+    a1 = x0 - x4; /* a1 = x0 - x4; */
 
-        let b0 = a0 + a3; /* b0 = a0 + a3; */
-        let b3 = a0 - a3; /* b3 = a0 - a3; */
-        let b1 = a1 + a2; /* b1 = a1 + a2; */
-        let b2 = a1 - a2; /* b2 = a1 - a2; */
+    let a0 = i16x8_mul_hi_16(a0, cos4) + a0; /* a0 *= cos4; */
+    a1 = i16x8_mul_hi_16(a1, cos4) + a1; /* a1 *= cos4; */
 
-        /* output stage */
-        buffer[buffer_offset] = b0 + c3;
-        buffer[7 + buffer_offset] = b0 - c3;
-        buffer[1 + buffer_offset] = b2 + c1;
-        buffer[6 + buffer_offset] = b2 - c1;
-        buffer[2 + buffer_offset] = b1 + c2;
-        buffer[5 + buffer_offset] = b1 - c2;
-        buffer[4 + buffer_offset] = b3 + c0;
-        buffer[3 + buffer_offset] = b3 - c0;
-    }
+    /* a2 = (x6 * cos2) - (x2 * sin2); */
+    a2 = (i16x8_mul_hi_16(x6, cos2) + x6) - i16x8_mul_hi_16(x2, sin2);
+    /* a3 = (x6 * sin2) + (x2 * cos2); */
+    let a3 = i16x8_mul_hi_16(x6, sin2) + (i16x8_mul_hi_16(x2, cos2) + x2);
+
+    /* stage 3 */
+
+    let b0 = a0 + a3; /* b0 = a0 + a3; */
+    let b3 = a0 - a3; /* b3 = a0 - a3; */
+    let b1 = a1 + a2; /* b1 = a1 + a2; */
+    let b2 = a1 - a2; /* b2 = a1 - a2; */
+
+    let y0 = b0 + c3;
+    let y7 = b0 - c3;
+    let y1 = b2 + c1;
+    let y6 = b2 - c1;
+    let y2 = b1 + c2;
+    let y5 = b1 - c2;
+    let y4 = b3 + c0;
+    let y3 = b3 - c0;
+
+    let [x0, x1, x2, x3, x4, x5, x6, x7] = i16x8::transpose([y0, y1, y2, y3, y4, y5, y6, y7]);
 
     /* reverse rows */
+
+    /* reverse odd part */
+
+    /* stage 1 */
+
+    let mut a1 = x3 + x5; /* a1 = x3 + x5; */
+    let mut a2 = x3 - x5; /* a2 = x3 - x5; */
+    a1 = i16x8_mul_hi_16(a1, cos4) + a1; /* a1 *= cos4; */
+    a2 = i16x8_mul_hi_16(a2, cos4) + a2; /* a2 *= cos4; */
+
+    /* stage 2 */
+
+    let b0 = x1 + a1; /* b0 = a0 + a1; */
+    let b1 = x1 - a1; /* b1 = a0 - a1; */
+    let b3 = x7 + a2; /* b3 = a3 + a2; */
+    let b2 = x7 - a2; /* b2 = a3 - a2; */
+
+    /* stage 3 */
+
+    /* c0 = (b3 * cos1) - (b0 * sin1); */
+    let c0 = (i16x8_mul_hi_16(b3, cos1) + b3) - i16x8_mul_hi_16(b0, sin1);
+    /* c3 = (b0 * cos1) + (b3 * sin1); */
+    let c3 = (i16x8_mul_hi_16(b0, cos1) + b0) + i16x8_mul_hi_16(b3, sin1);
+
+    /* c1 = (b1 * sin5) - (b2 * cos5); */
+    let c1 = (i16x8_mul_hi_16(b1, sin5) + b1) - (i16x8_mul_hi_16(b2, cos5) + b2);
+    /* c2 = (b2 * sin5) + (b1 * cos5); */
+    let c2 = (i16x8_mul_hi_16(b2, sin5) + b2) + (i16x8_mul_hi_16(b1, cos5) + b1);
+
+    /* reverse even part */
+
+    /* stage 2 */
+
+    let mut a0 = x0 + x4; /* a0 = x0 + x4; */
+    a1 = x0 - x4; /* a1 = x0 - x4; */
+    a0 = i16x8_mul_hi_16(a0, cos4) + a0; /* a0 *= cos4; */
+    a1 = i16x8_mul_hi_16(a1, cos4) + a1; /* a1 *= cos4; */
+
+    /* a2 = (x6 * cos2) - (x2 * sin2); */
+    a2 = (i16x8_mul_hi_16(x6, cos2) + x6) - i16x8_mul_hi_16(x2, sin2);
+    /* a3 = (x6 * sin2) + (x2 * cos2); */
+    let a3 = i16x8_mul_hi_16(x6, sin2) + (i16x8_mul_hi_16(x2, cos2) + x2);
+
+    /* stage 3 */
+
+    let b0 = a0 + a3; /* b0 = a0 + a3; */
+    let b3 = a0 - a3; /* b3 = a0 - a3; */
+    let b1 = a1 + a2; /* b1 = a1 + a2; */
+    let b2 = a1 - a2; /* b2 = a1 - a2; */
+
+    /* output stage */
+
+    let y0 = b0 + c3;
+    let y7 = b0 - c3;
+    let y1 = b2 + c1;
+    let y6 = b2 - c1;
+    let y2 = b1 + c2;
+    let y5 = b1 - c2;
+    let y4 = b3 + c0;
+    let y3 = b3 - c0;
+
     let mut output = [0i16; 64];
-
-    for (buffer_offset, output_offset) in (0..8).zip(0..8) {
-        let x0 = buffer[buffer_offset];
-        let x1 = buffer[8 + buffer_offset];
-        let x2 = buffer[8 * 2 + buffer_offset];
-        let x3 = buffer[8 * 3 + buffer_offset];
-        let x4 = buffer[8 * 4 + buffer_offset];
-        let x5 = buffer[8 * 5 + buffer_offset];
-        let x6 = buffer[8 * 6 + buffer_offset];
-        let x7 = buffer[8 * 7 + buffer_offset];
-
-        /* reverse odd part */
-
-        /* stage 1 */
-
-        let mut a1 = x3 + x5; /* a1 = x3 + x5; */
-        let mut a2 = x3 - x5; /* a2 = x3 - x5; */
-        a1 = ((a1 as f32 * cos4) as i32 >> 16) + a1; /* a1 *= cos4; */
-        a2 = ((a2 as f32 * cos4) as i32 >> 16) + a2; /* a2 *= cos4; */
-
-        /* stage 2 */
-
-        let b0 = x1 + a1; /* b0 = a0 + a1; */
-        let b1 = x1 - a1; /* b1 = a0 - a1; */
-        let b3 = x7 + a2; /* b3 = a3 + a2; */
-        let b2 = x7 - a2; /* b2 = a3 - a2; */
-
-        /* stage 3 */
-
-        /* c0 = (b3 * cos1) - (b0 * sin1); */
-        let c0 = (((b3 as f32 * cos1) as i32 >> 16) + b3) - ((b0 as f32 * sin1) as i32 >> 16);
-        /* c3 = (b0 * cos1) + (b3 * sin1); */
-        let c3 = (((b0 as f32 * cos1) as i32 >> 16) + b0) + ((b3 as f32 * sin1) as i32 >> 16);
-
-        /* c1 = (b1 * sin5) - (b2 * cos5); */
-        let c1 = (((b1 as f32 * sin5) as i32 >> 16) + b1) - (((b2 as f32 * cos5) as i32 >> 16) + b2);
-        /* c2 = (b2 * sin5) + (b1 * cos5); */
-        let c2 = (((b2 as f32 * sin5) as i32 >> 16) + b2) + (((b1 as f32 * cos5) as i32 >> 16) + b1);
-
-        /* reverse even part */
-
-        /* stage 2 */
-
-        let mut a0 = x0 + x4; /* a0 = x0 + x4; */
-        a1 = x0 - x4; /* a1 = x0 - x4; */
-        a0 = ((a0 as f32 * cos4) as i32 >> 16) + a0; /* a0 *= cos4; */
-        a1 = ((a1 as f32 * cos4) as i32 >> 16) + a1; /* a1 *= cos4; */
-
-        /* a2 = (x6 * cos2) - (x2 * sin2); */
-        a2 = (((x6 as f32 * cos2) as i32 >> 16) + x6) - ((x2 as f32 * sin2) as i32 >> 16);
-        /* a3 = (x6 * sin2) + (x2 * cos2); */
-        let a3 = ((x6 as f32 * sin2) as i32 >> 16) + (((x2 as f32 * cos2) as i32 >> 16) + x2);
-
-        /* stage 3 */
-
-        let b0 = a0 + a3; /* b0 = a0 + a3; */
-        let b3 = a0 - a3; /* b3 = a0 - a3; */
-        let b1 = a1 + a2; /* b1 = a1 + a2; */
-        let b2 = a1 - a2; /* b2 = a1 - a2; */
-
-        /* output stage */
-        // We need wrapping semantic here
-        output[output_offset] = (b0 + c3) as i16;
-        output[8 * 7 + output_offset] = (b0 - c3) as i16;
-        output[8 + output_offset] = (b2 + c1) as i16;
-        output[8 * 6 + output_offset] = (b2 - c1) as i16;
-        output[8 * 2 + output_offset] = (b1 + c2) as i16;
-        output[8 * 5 + output_offset] = (b1 - c2) as i16;
-        output[8 * 4 + output_offset] = (b3 + c0) as i16;
-        output[8 * 3 + output_offset] = (b3 - c0) as i16;
+    for (y, output) in [y0, y1, y2, y3, y4, y5, y6, y7].into_iter().zip(output.chunks_mut(8)) {
+        output.copy_from_slice(y.as_array_ref());
     }
 
     Ok(output)

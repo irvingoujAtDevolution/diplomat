@@ -71,19 +71,14 @@ impl Tile {
     }
 }
 
-pub fn create_multiplier_table(quantization: &[u8]) -> Vec<u16> {
-    let mut table = quantization
-        .iter()
-        .take(64)
-        .copied()
-        .map(u16::from)
-        .collect::<Vec<u16>>();
+pub fn create_multiplier_table(quantization: &[u8]) -> Vec<i16> {
+    let mut table = quantization.iter().take(64).copied().map(i16::from).collect::<Vec<_>>();
     table.resize(64 * 2, 0);
 
     let mut k: usize = 0;
     for i in 0..8 {
         for j in 0..8 {
-            table[64 + (j * 8) + i] = u16::from(quantization[k]) * 16;
+            table[64 + (j * 8) + i] = i16::from(quantization[k]) * 16;
             k += 1;
         }
     }
