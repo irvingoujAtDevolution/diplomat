@@ -1,0 +1,10 @@
+[package]
+name = "encoding-decoder"
+version = "0.0.0"
+publish = false
+description = "Small binary for testing different encodings implementation"
+
+[dependencies]
+ironvnc-graphics = { path = "../../crates/ironvnc-graphics" }
+ironard-mvs = { path = "../../crates/ironard-mvs" }
+ironvnc-core = { path = "../../crates/ironvnc-core" }

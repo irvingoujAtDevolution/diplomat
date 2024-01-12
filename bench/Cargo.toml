@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["encoding-decoder"]
+
+[profile.release]
+debug = 1
+
