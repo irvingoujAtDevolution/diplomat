@@ -65,7 +65,7 @@ fn main() {
 
 // Naming format - <frame-id>-<x>-<y>-<width>-<height>.bin
 fn parse_rectangle_info_from_filename(filename: &str) -> (u16, u16, u16, u16) {
-    let mut splitted = filename.split('-').skip(2);
+    let mut splitted = filename.split('-');
 
     let _frame_id = splitted.next().unwrap();
 
@@ -91,14 +91,12 @@ fn load_updates_from_dir(path: &str) -> io::Result<Vec<Update>> {
         frame_id.parse::<u16>().unwrap()
     });
 
-    println!("{entries:?}");
-
     let mut updates = Vec::with_capacity(entries.len());
     for entry in entries.into_iter() {
-        let filename = entry.file_name().unwrap().to_str().unwrap();
+        let filename = entry.file_stem().unwrap().to_str().unwrap();
         let (x, y, width, height) = parse_rectangle_info_from_filename(filename);
 
-        let encoded = fs::read(path)?;
+        let encoded = fs::read(entry)?;
 
         updates.push(Update {
             encoded,
