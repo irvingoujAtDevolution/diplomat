@@ -31,7 +31,7 @@ tap = "1.0"
 tokio = { version = "1.35", default-features = false, features = ["rt", "net", "time", "fs", "macros"] }
 tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "local-time"] }
 tracing.workspace = true
-smallvec = "1.11"
+smallvec = "1.12"
 tokio-rustls = { version = "0.24", default-features = false, features = ["dangerous_configuration"] }
 flate2 = { version = "1.0", features = ["zlib"] }
 
