@@ -66,7 +66,7 @@ impl MvsCache {
             });
         }
 
-        let cache = self.cached.get(&index).ok_or(Error::Other {
+        let cache = self.cached.get(&index).ok_or_else(|| Error::Other {
             context: ErrorContext::new("Failed to get a cached tile")
                 .with_reason(format!("There is not tile at {index} index")),
         })?;

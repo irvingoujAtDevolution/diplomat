@@ -140,7 +140,7 @@ impl MvsDecoder {
                 let tile_id = ((y_tile / MVS_TILE_SIZE) * self.tiles_per_row) + (x_tile / MVS_TILE_SIZE);
 
                 {
-                    let tile = self.tiles.get_mut(tile_id).ok_or(Error::Other {
+                    let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
                         context: ErrorContext::new("MVS Primary decode failed")
                             .with_reason(format!("There is not tile context at {tile_id} index")),
                     })?;
@@ -171,19 +171,19 @@ impl MvsDecoder {
                         };
 
                         self.copy_tile(tile_id, match_id, framebuffer, rectangle)?;
-                        let tile = self.tiles.get_mut(tile_id).ok_or(Error::Other {
+                        let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
                             context: ErrorContext::new("MVS Primary LastMatch decode failed")
                                 .with_reason(format!("There is not tile context at {tile_id} index")),
                         })?;
                         tile.match_id = Some(match_id);
                     }
                     PrimaryTileType::UpperMatch => {
-                        let match_id = tile_id.checked_sub(self.tiles_per_row).ok_or(Error::Other {
+                        let match_id = tile_id.checked_sub(self.tiles_per_row).ok_or_else(|| Error::Other {
                             context: ErrorContext::new("LastMatch: cannot calculate match id")
                                 .with_reason(format!("tile_id: {tile_id}, tiles_per_row: {}", self.tiles_per_row)),
                         })?;
                         self.copy_tile(tile_id, match_id, framebuffer, rectangle)?;
-                        let tile = self.tiles.get_mut(tile_id).ok_or(Error::Other {
+                        let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
                             context: ErrorContext::new("MVS partial UpperMatch decode failed")
                                 .with_reason(format!("There is not tile context at {tile_id} index")),
                         })?;
@@ -468,7 +468,7 @@ impl MvsDecoder {
                 // This tile update does nothing
                 PartialTileType::None => {}
                 PartialTileType::Dct => {
-                    let tile = self.tiles.get_mut(tile_id).ok_or(Error::Other {
+                    let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
                         context: ErrorContext::new("MVS partial DCT decode failed")
                             .with_reason(format!("There is not tile context at {tile_id} index")),
                     })?;
@@ -518,12 +518,12 @@ impl MvsDecoder {
                     self.cache.push(cache_entry);
                 }
                 PartialTileType::Match => {
-                    let tile = self.tiles.get(tile_id).ok_or(Error::Other {
+                    let tile = self.tiles.get(tile_id).ok_or_else(|| Error::Other {
                         context: ErrorContext::new("MVS partial match decode failed")
                             .with_reason(format!("There is not tile context at {tile_id} index")),
                     })?;
 
-                    let match_id = tile.match_id.ok_or(Error::Other {
+                    let match_id = tile.match_id.ok_or_else(|| Error::Other {
                         context: ErrorContext::new("MVS partial match decode failed")
                             .with_reason(format!("Match id is missed for tile at {tile_id} index")),
                     })?;
@@ -537,7 +537,7 @@ impl MvsDecoder {
                         });
                     }
 
-                    let match_tile = self.tiles.get(match_id).ok_or(Error::Other {
+                    let match_tile = self.tiles.get(match_id).ok_or_else(|| Error::Other {
                         context: ErrorContext::new("MVS partial Match decode failed")
                             .with_reason(format!("There is not tile context at {tile_id} index")),
                     })?;

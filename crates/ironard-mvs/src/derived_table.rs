@@ -227,7 +227,7 @@ impl DerivedTable {
                 "Derived table JPEG Huffman decode",
                 "index"
             )?;
-            *self.huff_table.values.get(index).ok_or(Error::Other {
+            *self.huff_table.values.get(index).ok_or_else(|| Error::Other {
                 context: ErrorContext::new("Huff table values indexing failed")
                     .with_reason(format!("index:{index}, len: {}", self.huff_table.values.len())),
             })?
