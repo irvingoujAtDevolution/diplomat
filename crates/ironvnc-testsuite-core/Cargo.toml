@@ -34,3 +34,4 @@ rand_core = "0.6"
 ironard-mvs = { workspace = true, features = ["internal"] } # NOTE: avoid feature unification for "internal" gate
 rstest = "0.18"
 bitreader = "0.3"
+wide = "0.7"

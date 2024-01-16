@@ -2,6 +2,7 @@ mod golomb_rice;
 mod ycbcr;
 
 mod derived_table;
+mod simd;
 
 use std::vec;
 

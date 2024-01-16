@@ -1217,6 +1217,7 @@ dependencies = [
  "cfg-if",
  "ironvnc-core",
  "ironvnc-graphics",
+ "safe_arch",
  "tracing",
  "wide",
 ]
@@ -1545,6 +1546,7 @@ dependencies = [
  "proptest",
  "rand_core",
  "rstest",
+ "wide",
 ]
 
 [[package]]

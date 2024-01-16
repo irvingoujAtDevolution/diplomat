@@ -317,6 +317,7 @@ dependencies = [
  "cfg-if",
  "ironvnc-core",
  "ironvnc-graphics",
+ "safe_arch",
  "tracing",
  "wide",
 ]
