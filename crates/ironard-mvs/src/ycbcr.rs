@@ -66,17 +66,17 @@ impl YCbCr {
             let b2 = mul_i16_keep_high(simd_14942, cb2) + cb2 + cb2 + yp2;
             let b = pack_i16_to_u8((b1 + simd_32) >> 6, (b2 + simd_32) >> 6);
 
-            let g1 = unpack_low_u8(g, g);
-            let g2 = unpack_high_u8(g, g);
+            let g1 = u8x16::unpack_low(g, g);
+            let g2 = u8x16::unpack_high(g, g);
 
-            let br1 = unpack_low_u8(b, r);
-            let br2 = unpack_high_u8(b, r);
+            let br1 = u8x16::unpack_low(b, r);
+            let br2 = u8x16::unpack_high(b, r);
 
-            let l1 = unpack_low_u8(br1, g1);
-            let h1 = unpack_high_u8(br1, g1);
+            let l1 = u8x16::unpack_low(br1, g1);
+            let h1 = u8x16::unpack_high(br1, g1);
 
-            let l2 = unpack_low_u8(br2, g2);
-            let h2 = unpack_high_u8(br2, g2);
+            let l2 = u8x16::unpack_low(br2, g2);
+            let h2 = u8x16::unpack_high(br2, g2);
 
             for pack in [l1, h1, l2, h2] {
                 let pack = pack.as_array_ref();
@@ -274,160 +274,6 @@ fn inverse_dct(quant: &[i16], coeff: &[i16]) -> Result<[i16; 64], Error> {
     }
 
     Ok(output)
-}
-
-/// Unpack and interleave low lanes of two u8x16
-pub fn unpack_low_u8(lhs: u8x16, rhs: u8x16) -> u8x16 {
-    cfg_if::cfg_if! {
-        if #[cfg(target_feature = "sse2")] {
-            use safe_arch::m128i;
-            u8x16::new(safe_arch::unpack_low_i8_m128i(m128i::from(lhs.to_array()), m128i::from(rhs.to_array())).into())
-        } else if #[cfg(target_feature = "simd128")] {
-            use core::mem::transmute;
-            use core::arch::wasm32::{u8x16_shuffle, u8x16};
-
-            let lhs = u8x16(
-                lhs.as_array_ref()[0],
-                lhs.as_array_ref()[1],
-                lhs.as_array_ref()[2],
-                lhs.as_array_ref()[3],
-                lhs.as_array_ref()[4],
-                lhs.as_array_ref()[5],
-                lhs.as_array_ref()[6],
-                lhs.as_array_ref()[7],
-                lhs.as_array_ref()[8],
-                lhs.as_array_ref()[9],
-                lhs.as_array_ref()[10],
-                lhs.as_array_ref()[11],
-                lhs.as_array_ref()[12],
-                lhs.as_array_ref()[13],
-                lhs.as_array_ref()[14],
-                lhs.as_array_ref()[15],
-            );
-
-            let rhs = u8x16(
-                rhs.as_array_ref()[0],
-                rhs.as_array_ref()[1],
-                rhs.as_array_ref()[2],
-                rhs.as_array_ref()[3],
-                rhs.as_array_ref()[4],
-                rhs.as_array_ref()[5],
-                rhs.as_array_ref()[6],
-                rhs.as_array_ref()[7],
-                rhs.as_array_ref()[8],
-                rhs.as_array_ref()[9],
-                rhs.as_array_ref()[10],
-                rhs.as_array_ref()[11],
-                rhs.as_array_ref()[12],
-                rhs.as_array_ref()[13],
-                rhs.as_array_ref()[14],
-                rhs.as_array_ref()[15]
-            );
-
-            let out: [u8; 16] = unsafe {
-                transmute(u8x16_shuffle::<0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23>(lhs, rhs))
-            };
-            u8x16::new(out)
-        } else if #[cfg(all(target_feature = "neon", target_arch = "aarch64"))] {
-            use core::mem::transmute;
-            use core::arch::aarch64::{vget_low_u8, vcombine_u8, vzip_u8};
-
-            let lhs = unsafe { vget_low_u8(transmute(lhs)) };
-            let rhs = unsafe { vget_low_u8(transmute(rhs)) };
-
-            let zipped = unsafe { vzip_u8(lhs, rhs) };
-            let out: [u8; 16] = unsafe { transmute(vcombine_u8(zipped.0, zipped.1)) };
-            u8x16::new(out)
-        } else {
-            u8x16::new([
-                lhs.as_array_ref()[0], rhs.as_array_ref()[0],
-                lhs.as_array_ref()[1], rhs.as_array_ref()[1],
-                lhs.as_array_ref()[2], rhs.as_array_ref()[2],
-                lhs.as_array_ref()[3], rhs.as_array_ref()[3],
-                lhs.as_array_ref()[4], rhs.as_array_ref()[4],
-                lhs.as_array_ref()[5], rhs.as_array_ref()[5],
-                lhs.as_array_ref()[6], rhs.as_array_ref()[6],
-                lhs.as_array_ref()[7], rhs.as_array_ref()[7],
-            ])
-        }
-    }
-}
-
-/// Unpack and interleave high lanes of two u8x16
-pub fn unpack_high_u8(lhs: u8x16, rhs: u8x16) -> u8x16 {
-    cfg_if::cfg_if! {
-        if #[cfg(target_feature = "sse2")] {
-            use safe_arch::m128i;
-            u8x16::new(safe_arch::unpack_high_i8_m128i(m128i::from(lhs.to_array()), m128i::from(rhs.to_array())).into())
-        } else if #[cfg(target_feature = "simd128")] {
-            use core::mem::transmute;
-            use core::arch::wasm32::{u8x16_shuffle, u8x16};
-
-            let lhs = u8x16(
-                lhs.as_array_ref()[0],
-                lhs.as_array_ref()[1],
-                lhs.as_array_ref()[2],
-                lhs.as_array_ref()[3],
-                lhs.as_array_ref()[4],
-                lhs.as_array_ref()[5],
-                lhs.as_array_ref()[6],
-                lhs.as_array_ref()[7],
-                lhs.as_array_ref()[8],
-                lhs.as_array_ref()[9],
-                lhs.as_array_ref()[10],
-                lhs.as_array_ref()[11],
-                lhs.as_array_ref()[12],
-                lhs.as_array_ref()[13],
-                lhs.as_array_ref()[14],
-                lhs.as_array_ref()[15],
-            );
-
-            let rhs = u8x16(
-                rhs.as_array_ref()[0],
-                rhs.as_array_ref()[1],
-                rhs.as_array_ref()[2],
-                rhs.as_array_ref()[3],
-                rhs.as_array_ref()[4],
-                rhs.as_array_ref()[5],
-                rhs.as_array_ref()[6],
-                rhs.as_array_ref()[7],
-                rhs.as_array_ref()[8],
-                rhs.as_array_ref()[9],
-                rhs.as_array_ref()[10],
-                rhs.as_array_ref()[11],
-                rhs.as_array_ref()[12],
-                rhs.as_array_ref()[13],
-                rhs.as_array_ref()[14],
-                rhs.as_array_ref()[15]
-            );
-
-            let out = unsafe {
-                transmute(u8x16_shuffle::<8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31>(lhs, rhs))
-            };
-            u8x16::new(out)
-        } else if #[cfg(all(target_feature = "neon", target_arch = "aarch64"))] {
-            use core::arch::aarch64::{vget_high_u8, vcombine_u8, vzip_u8};
-            use core::mem::transmute;
-
-            let lhs = unsafe { vget_high_u8(transmute(lhs)) };
-            let rhs = unsafe { vget_high_u8(transmute(rhs)) };
-
-            let zipped = unsafe { vzip_u8(lhs, rhs) };
-            let out: [u8; 16] = unsafe { transmute(vcombine_u8(zipped.0, zipped.1)) };
-            u8x16::new(out)
-        } else {
-            u8x16::new([
-                lhs.as_array_ref()[8], rhs.as_array_ref()[8],
-                lhs.as_array_ref()[9], rhs.as_array_ref()[9],
-                lhs.as_array_ref()[10], rhs.as_array_ref()[10],
-                lhs.as_array_ref()[11], rhs.as_array_ref()[11],
-                lhs.as_array_ref()[12], rhs.as_array_ref()[12],
-                lhs.as_array_ref()[13], rhs.as_array_ref()[13],
-                lhs.as_array_ref()[14], rhs.as_array_ref()[14],
-                lhs.as_array_ref()[15], rhs.as_array_ref()[15],
-            ])
-        }
-    }
 }
 
 /// Pack and saturate two i16x8 to u8x16

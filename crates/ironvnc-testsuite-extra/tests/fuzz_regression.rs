@@ -27,3 +27,8 @@ pub fn check_client_connector() {
 pub fn check_round_trip() {
     check!(round_trip);
 }
+
+#[test]
+pub fn check_encodings() {
+    check!(encodings);
+}

@@ -40,8 +40,8 @@ fn mvs_expand_ac_rice_low(#[case] bits: Vec<u8>, #[case] skip_bits_count: u64, #
 fn mvs_expand_ac_special(
     #[case] bits: Vec<u8>,
     #[case] skip_bits_count: u64,
-    #[case] factor: u32,
-    #[case] index: u32,
+    #[case] factor: i16,
+    #[case] index: i16,
     #[case] expected: (u32, i16),
 ) {
     let mut bits_reader = BitReader::new(&bits);

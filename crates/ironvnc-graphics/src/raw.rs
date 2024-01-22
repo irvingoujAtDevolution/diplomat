@@ -69,6 +69,12 @@ impl RawDecoder {
 
 impl PixelsDecoder for RawDecoder {
     fn decode(&mut self, raw_data: &[u8], framebuffer: &mut Framebuffer, region: Region) -> Result<(), Error> {
+        if region.width == 0 || region.height == 0 {
+            return Err(Error::Other {
+                context: ErrorContext::new("Region is empty"),
+            });
+        }
+
         if region.width > MAX_REGION_WIDTH || region.height > MAX_REGION_HEIGHT {
             return Err(Error::Other {
                 context: ErrorContext::new("Region is too big"),

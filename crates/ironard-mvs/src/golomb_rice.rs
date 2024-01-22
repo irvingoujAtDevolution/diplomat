@@ -175,17 +175,17 @@ pub fn expand_ac_rice_high(reader: &mut BitReader) -> Result<i16, Error> {
     Ok(i_val)
 }
 
-pub fn expand_ac_special(reader: &mut BitReader, factor: u32, index: u32) -> Result<(u32, i16), Error> {
+pub fn expand_ac_special(reader: &mut BitReader, factor: i16, index: i16) -> Result<(u32, i16), Error> {
     let tp = u32::from(check_bitreader!(reader.read_u8(2)));
 
     let value = match tp {
         1 => {
             if check_bitreader!(reader.read_bool()) {
-                let bits = u32::from(check_bitreader!(reader.read_u8(2)));
+                let bits = i16::from(check_bitreader!(reader.read_u8(2)));
                 let mut run = bits + 3;
                 if bits == 3 {
                     while index + run < 64 {
-                        let tmp = u32::from(check_bitreader!(reader.read_u8(3)));
+                        let tmp = i16::from(check_bitreader!(reader.read_u8(3)));
                         run += tmp;
 
                         if tmp != 7 {
@@ -194,16 +194,13 @@ pub fn expand_ac_special(reader: &mut BitReader, factor: u32, index: u32) -> Res
                     }
                 }
 
-                cast_int!(run, "Expand AC special", "value cast")?
+                run
             } else {
                 0
             }
         }
-        2 => cast_int!(factor, "Expand AC special", "value cast")?,
-        3 => {
-            let val: i16 = cast_int!(factor, "Expand AC special", "value cast")?;
-            -val
-        }
+        2 => factor,
+        3 => -factor,
         _ => 0,
     };
 
