@@ -12,8 +12,8 @@ use alloc::vec::Vec;
 use ironvnc_core::Error;
 
 #[rustfmt::skip]
-pub use crate::framebuffer::{ImgRegion, Framebuffer};
-pub use imgref::{ImgRef, ImgVec};
+pub use crate::framebuffer::{ImgRegion, Framebuffer, Region};
+pub use imgref::{ImgRef, ImgRefMut, ImgVec};
 pub use rgb::RGB8;
 
 pub const COLOR_DARK: RGB8 = RGB8::new(0, 0, 0);
@@ -27,7 +27,7 @@ pub trait PixelsDecoder: Send + Sync {
     /// * `raw_data`: byte slice to the data to decode. `raw_data` is all encoded data for the given rectangle.
     /// * `rectangle`: destination rectangle for the pixels.
     /// * `framebuffer`: current framebuffer. Some encodings (like `RRE`) can require framebuffer data.
-    fn decode(&mut self, raw_data: &[u8], framebuffer: &Framebuffer, rectangle: &mut ImgRegion) -> Result<(), Error>;
+    fn decode(&mut self, raw_data: &[u8], framebuffer: &mut Framebuffer, region: Region) -> Result<(), Error>;
 }
 
 /// Encoding encoder trait

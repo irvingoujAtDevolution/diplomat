@@ -1,40 +1,56 @@
 use ironvnc_graphics::raw::{RawDecoder, RawEncoder};
 use ironvnc_graphics::zlib::{ZlibDecoder, ZlibEncoder};
-use ironvnc_graphics::{Framebuffer, ImgRegion, PixelsDecoder, PixelsEncoder, COLOR_DARK};
-use ironvnc_testsuite_core::graphics::rectangle_with_pixel_format;
+use ironvnc_graphics::{PixelsDecoder, PixelsEncoder, Region};
+use ironvnc_testsuite_core::graphics::framebuffer_with_rectangle_and_pixel_format;
 use proptest::proptest;
 
 #[test]
 fn raw_encoding_roundtrip() {
-    proptest!(|((pixel_format, rectangle) in rectangle_with_pixel_format())| {
+    proptest!(|((mut framebuffer, rectangle, pixel_format) in framebuffer_with_rectangle_and_pixel_format())| {
         let mut encoder = RawEncoder::new(pixel_format);
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
         let mut decoder = RawDecoder::new(pixel_format);
+        let region = Region {
+            left: rectangle.left(),
+            top: rectangle.top(),
+            width: rectangle.width(),
+            height: rectangle.height(),
+        };
 
-        let framebuffer = Framebuffer::new(1080, 720, COLOR_DARK);
-        let mut decoded_rectangle = ImgRegion::init(rectangle.left(), rectangle.top(), rectangle.width(), rectangle.height(), COLOR_DARK);
+        decoder.decode(&encoded_pixels, &mut framebuffer, region).unwrap();
 
-        decoder.decode(&encoded_pixels, &framebuffer, &mut decoded_rectangle).unwrap();
+        let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
 
-        assert_eq!(decoded_rectangle, rectangle);
+        for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
+            assert_eq!(expected, actual);
+        }
     });
 }
 
 #[test]
 fn zlib_encoding_roundtrip() {
-    proptest!(|((pixel_format, rectangle) in rectangle_with_pixel_format())| {
+    proptest!(|((mut framebuffer, rectangle, pixel_format) in framebuffer_with_rectangle_and_pixel_format())| {
         let mut encoder = ZlibEncoder::new(RawEncoder::new(pixel_format));
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
         let mut decoder = ZlibDecoder::new(RawDecoder::new(pixel_format));
 
-        let framebuffer = Framebuffer::new(1080, 720, COLOR_DARK);
-        let mut decoded_rectangle = ImgRegion::init(rectangle.left(), rectangle.top(), rectangle.width(), rectangle.height(), COLOR_DARK);
-        decoder.decode(&encoded_pixels, &framebuffer, &mut decoded_rectangle).unwrap();
+        let region = Region {
+            left: rectangle.left(),
+            top: rectangle.top(),
+            width: rectangle.width(),
+            height: rectangle.height(),
+        };
 
-        assert_eq!(decoded_rectangle, rectangle);
+        decoder.decode(&encoded_pixels, &mut framebuffer, region).unwrap();
+
+        let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
+
+        for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
+            assert_eq!(expected, actual);
+        }
     });
 }

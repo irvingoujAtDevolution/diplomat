@@ -12,8 +12,8 @@ use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
 use ironvnc_rfc6143_impl::{MouseButtonAction, MouseWheelAction, TouchWheelAction};
 use ironvnc_session::{
-    make_action_handler, make_rectangle_handler, MessageHandler, RectangleHandler, Session, SessionCtx, SessionEvent,
-    SessionPreset, SessionResult,
+    make_action_handler, make_rectangle_handler, MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset,
+    SessionResult,
 };
 
 const ARD_GLOBAL_SCREEN_ID: u32 = 0;
@@ -48,10 +48,9 @@ impl SessionPreset for ArdPreset {
             .event_queue
             .enqueue(SessionEvent::Callback(Box::new(|session, _| {
                 // FIXME(#189): handle framebuffer resizing (replace the MVS rectangle handler with a new one?)
-                let handler =
-                    MvsRectangleHandler::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height())
-                        .context("MVS decoder initialization")?;
-                session.register_rectangle_handler(handler);
+                let decoder = MvsDecoder::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height())
+                    .context("MVS decoder initialization")?;
+                session.register_rectangle_handler((EncodingId::ARD_MVS, decoder));
 
                 Ok(())
             })));
@@ -200,64 +199,6 @@ pub fn on_mouse_button(mut action: MouseButtonAction, ctx: &mut SessionCtx, out:
 
     // Forward the modified action to the "base" handler implementing behavior described by RFC 6143.
     ironvnc_rfc6143_impl::on_mouse_button(action, ctx, out)
-}
-
-pub struct MvsRectangleHandler {
-    decoder: MvsDecoder,
-}
-
-impl MvsRectangleHandler {
-    pub fn new(width: usize, height: usize) -> SessionResult<Self> {
-        let decoder = MvsDecoder::new(width, height).context("MVS decoder initialization")?;
-
-        Ok(Self { decoder })
-    }
-}
-
-impl RectangleHandler for MvsRectangleHandler {
-    fn interest(&self) -> EncodingId {
-        EncodingId::ARD_MVS
-    }
-
-    fn handle(
-        &mut self,
-        ctx: &mut SessionCtx,
-        header: RectangleHeader,
-        payload: &[u8],
-        _: &mut WriteBuf,
-    ) -> SessionResult<()> {
-        use ironvnc_graphics::PixelsDecoder as _;
-
-        // FIXME(RRRadicalEdward):
-        // In MVS we can have width and height of the update equal 0 and it's in case of quantization update which comes only once and it's the first message.
-        // But if width is equal to 0, an assert in `imgref` is triggered during Rectangle::init.
-        // This is workaround to detour the assert.
-        if header.width == 0 && header.height == 0 {
-            self.decoder.decode_quantization(payload)?;
-            return Ok(());
-        }
-
-        let mut rectangle = ironvnc_graphics::ImgRegion::init(
-            usize::from(header.x_position),
-            usize::from(header.y_position),
-            usize::from(header.width),
-            usize::from(header.height),
-            COLOR_DARK,
-        );
-
-        self.decoder.decode(payload, &ctx.framebuffer, &mut rectangle)?;
-
-        ctx.framebuffer.apply(&rectangle)?;
-
-        ctx.event_queue.enqueue(SessionEvent::FramebufferUpdated {
-            top: header.y_position,
-            left: header.x_position,
-            width: header.width,
-            height: header.height,
-        });
-
-        Ok(())
-    }
 }
 
 struct ArdServerDragEventHandler;

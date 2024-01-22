@@ -12,7 +12,6 @@
 
 pub mod client_connector;
 pub mod encodings;
-pub mod framebuffer;
 pub mod message_decoding;
 pub mod round_trip;
 pub mod server_pdus_round_trip;

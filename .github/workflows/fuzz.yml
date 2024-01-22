@@ -47,7 +47,6 @@ jobs:
           - client_connector
           - server_pdus_round_trip
           - encodings
-          - framebuffer
 
     steps:
       - uses: actions/checkout@v3

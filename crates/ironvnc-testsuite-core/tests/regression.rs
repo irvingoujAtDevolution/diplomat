@@ -7,13 +7,11 @@ pub fn check_mvs_regressions() {
 
     for regression in mvs_regressions() {
         let MvsRegressionContext {
-            width,
-            height,
-            framebuffer,
-            mut rectangle,
+            region,
+            mut framebuffer,
             data,
         } = regression;
-        let mut decoder = MvsDecoder::new(width, height).unwrap();
-        let _ = decoder.decode(&data, &framebuffer, &mut rectangle);
+        let mut decoder = MvsDecoder::new(framebuffer.width(), framebuffer.height()).unwrap();
+        let _ = decoder.decode(&data, &mut framebuffer, region);
     }
 }

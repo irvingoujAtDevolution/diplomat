@@ -34,8 +34,8 @@ use core::fmt::Debug;
 use bitreader::BitReader;
 use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
-use ironvnc_core::{cast_int, ensure_size, Error, ErrorContext, PduDecode, ReadCursor, VncString};
-use ironvnc_graphics::{Framebuffer, ImgRef, ImgRegion, ImgVec, PixelsDecoder, COLOR_DARK, COLOR_WHITE, RGB8};
+use ironvnc_core::{cast_int, ensure_size, Error, ErrorContext, FindLength, PduDecode, ReadCursor};
+use ironvnc_graphics::{Framebuffer, ImgRef, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
 
 use crate::cache::{MvsCache, MvsCacheEntry};
 use crate::constants::MVS_JPEG_TRANSPOSE_ORDER;
@@ -112,13 +112,13 @@ impl MvsDecoder {
         &mut self,
         mut header: MvsPrimaryHeader,
         cursor: &mut ReadCursor,
-        framebuffer: &Framebuffer,
-        rectangle: &mut ImgRegion,
+        region: Region,
+        framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
         self.seq_id += 1;
 
-        let x_start = rectangle.left();
-        let y_start = rectangle.top();
+        let x_start = region.left;
+        let y_start = region.top;
 
         let mut x_tile = x_start;
         let mut y_tile = y_start;
@@ -132,7 +132,7 @@ impl MvsDecoder {
         let mut color1 = COLOR_WHITE;
         let mut color2 = RGB8::new(0xB5, 0xD5, 0xFE);
 
-        while x_tile < x_start + rectangle.width() && y_tile < y_start + rectangle.height() {
+        while x_tile < x_start + region.width && y_tile < y_start + region.height {
             let (tp, mut count) = header.read_primary_tile_type()?;
 
             trace!(update_type = ?tp, tiles_count = count, "MVS primary tile");
@@ -155,7 +155,7 @@ impl MvsDecoder {
                             MVS_TILE_SIZE,
                             MVS_TILE_SIZE,
                         );
-                        self.draw_tile(tile_id, tile, framebuffer, rectangle)?;
+                        self.draw_tile(tile_id, tile, region, framebuffer)?;
                     }
                     PrimaryTileType::LastMatch => {
                         if tile_id == 0 {
@@ -165,12 +165,12 @@ impl MvsDecoder {
                         }
 
                         let match_id = if x_tile == x_start {
-                            tile_id - self.tiles_per_row + ((rectangle.width() + 7) / 8) - 1
+                            tile_id - self.tiles_per_row + ((region.width + 7) / 8) - 1
                         } else {
                             tile_id - 1
                         };
 
-                        self.copy_tile(tile_id, match_id, framebuffer, rectangle)?;
+                        self.copy_tile(tile_id, match_id, region, framebuffer)?;
                         let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
                             context: ErrorContext::new("MVS Primary LastMatch decode failed")
                                 .with_reason(format!("There is not tile context at {tile_id} index")),
@@ -182,7 +182,7 @@ impl MvsDecoder {
                             context: ErrorContext::new("LastMatch: cannot calculate match id")
                                 .with_reason(format!("tile_id: {tile_id}, tiles_per_row: {}", self.tiles_per_row)),
                         })?;
-                        self.copy_tile(tile_id, match_id, framebuffer, rectangle)?;
+                        self.copy_tile(tile_id, match_id, region, framebuffer)?;
                         let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
                             context: ErrorContext::new("MVS partial UpperMatch decode failed")
                                 .with_reason(format!("There is not tile context at {tile_id} index")),
@@ -190,14 +190,7 @@ impl MvsDecoder {
                         tile.match_id = Some(match_id);
                     }
                     PrimaryTileType::BlackWhite => {
-                        self.insert_two_color(
-                            &mut body_reader,
-                            COLOR_WHITE,
-                            COLOR_DARK,
-                            tile_id,
-                            framebuffer,
-                            rectangle,
-                        )?;
+                        self.insert_two_color(&mut body_reader, COLOR_WHITE, COLOR_DARK, tile_id, region, framebuffer)?;
                     }
                     PrimaryTileType::TwoColor => {
                         let read_ycbcr_values = |reader: &mut BitReader| -> Result<(usize, usize, usize), Error> {
@@ -219,7 +212,7 @@ impl MvsDecoder {
 
                             let pixels = [color0; MVS_TILE_SIZE * MVS_TILE_SIZE];
                             let tile = ImgRef::new(&pixels, MVS_TILE_SIZE, MVS_TILE_SIZE);
-                            self.draw_tile(tile_id, tile, framebuffer, rectangle)?;
+                            self.draw_tile(tile_id, tile, region, framebuffer)?;
                         } else {
                             if !saved_colors {
                                 let (y, cb, cr) = read_ycbcr_values(&mut body_reader)?;
@@ -229,7 +222,7 @@ impl MvsDecoder {
                                 color2 = ycc2_67bit_to_rgb(y, cb, cr)?;
                             }
 
-                            self.insert_two_color(&mut body_reader, color1, color2, tile_id, framebuffer, rectangle)?;
+                            self.insert_two_color(&mut body_reader, color1, color2, tile_id, region, framebuffer)?;
                         }
                     }
                     PrimaryTileType::Dct => {
@@ -280,25 +273,25 @@ impl MvsDecoder {
                         tile.cr = cast_int!(coeffs.cr[0], "MVS decode primary", "tile cr save")?;
                         tile.cb = cast_int!(coeffs.cb[0], "MVS decode primary", "tile cb save")?;
 
-                        self.draw_dct_tile(tile_id, &coeffs, framebuffer, rectangle)?;
+                        self.draw_dct_tile(tile_id, &coeffs, region, framebuffer)?;
                     }
                     PrimaryTileType::IndexCached => {
                         let cached_index =
                             check_bitreader!(body_reader.read_u16(16), "BitReader failed to read cache index");
                         let cached = self.cache.get(usize::from(cached_index))?;
-                        self.draw_dct_tile(tile_id, &cached, framebuffer, rectangle)?
+                        self.draw_dct_tile(tile_id, &cached, region, framebuffer)?
                     }
                     PrimaryTileType::LastCached => {
                         let cached = self.cache.last_accessed()?;
-                        self.draw_dct_tile(tile_id, &cached, framebuffer, rectangle)?;
+                        self.draw_dct_tile(tile_id, &cached, region, framebuffer)?;
                     }
                 }
 
                 x_tile += MVS_TILE_SIZE;
-                if x_tile >= (x_start + rectangle.width()) {
+                if x_tile >= (x_start + region.width) {
                     y_tile += MVS_TILE_SIZE;
 
-                    if y_tile < (y_start + rectangle.height()) {
+                    if y_tile < (y_start + region.height) {
                         x_tile = x_start;
                     }
                 }
@@ -319,10 +312,10 @@ impl MvsDecoder {
         first: RGB8,
         second: RGB8,
         tile_id: usize,
-        framebuffer: &Framebuffer,
-        rectangle: &mut ImgRegion,
+        region: Region,
+        framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
-        let tile = Tile::new(tile_id, self.tiles_per_row).normalize_tile_rectangle(rectangle)?;
+        let tile = Tile::new(tile_id, self.tiles_per_row).normalize_tile_region(region)?;
 
         let mut pixels = Vec::with_capacity(tile.width * tile.height);
         let mut row_bit = 0x80;
@@ -355,8 +348,8 @@ impl MvsDecoder {
         self.draw_tile(
             tile_id,
             ImgRef::new(&pixels, tile.width, tile.height),
+            region,
             framebuffer,
-            rectangle,
         )
     }
 
@@ -364,78 +357,47 @@ impl MvsDecoder {
         &self,
         dst_tile_id: usize,
         src_tile_id: usize,
-        framebuffer: &Framebuffer,
-        rectangle: &mut ImgRegion,
+        region: Region,
+        framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
-        let src_tile = Tile::new(src_tile_id, self.tiles_per_row).normalize_tile_rectangle(rectangle)?;
-        let dst_tile = Tile::new(dst_tile_id, self.tiles_per_row).normalize_tile_rectangle(rectangle)?;
+        let src_tile = Tile::new(src_tile_id, self.tiles_per_row).normalize_tile_region(region)?;
+        let dst_tile = Tile::new(dst_tile_id, self.tiles_per_row).normalize_tile_region(region)?;
 
         let row_max = cmp::min(src_tile.height, dst_tile.height);
         let col_max = cmp::min(src_tile.width, dst_tile.width);
 
-        let copy_pixels = {
-            let (pixels, width, height) = rectangle
-                .pixels()
-                .sub_image(
-                    src_tile.left - rectangle.left(),
-                    src_tile.top - rectangle.top(),
-                    col_max,
-                    row_max,
-                )
-                .to_contiguous_buf();
-            ImgVec::new(pixels.into_owned(), width, height)
-        };
-
-        self.draw_tile(dst_tile_id, copy_pixels.as_ref(), framebuffer, rectangle)
+        let copy_pixels = framebuffer.to_pixels(src_tile.left, src_tile.top, col_max, row_max);
+        self.draw_tile(dst_tile_id, copy_pixels.as_ref(), region, framebuffer)
     }
 
     pub fn draw_dct_tile(
         &self,
         tile_id: usize,
         coeffs: &YCbCr,
-        framebuffer: &Framebuffer,
-        rectangle: &mut ImgRegion,
+        region: Region,
+        framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
         let inverted_coeffs = coeffs.inverse_dct(&self.luminance_multipliers, &self.chrominance_multipliers)?;
 
         let pixels = inverted_coeffs.into_rgb()?;
-        self.draw_tile(tile_id, pixels.as_ref(), framebuffer, rectangle)
+        self.draw_tile(tile_id, pixels.as_ref(), region, framebuffer)
     }
 
     pub fn draw_tile(
         &self,
         tile_id: usize,
         pixels: ImgRef<RGB8>,
-        framebuffer: &Framebuffer,
-        rectangle: &mut ImgRegion,
+        region: Region,
+        framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
-        let tile = Tile::new(tile_id, self.tiles_per_row).normalize_tile_rectangle(rectangle)?;
+        let tile = Tile::new(tile_id, self.tiles_per_row).normalize_tile_region(region)?;
 
-        // TODO: Rewrite this logic into more functional way
-        let mut pixels = pixels.pixels();
-        for row in 0..tile.height {
-            let y_offset = ((tile.top + row).saturating_sub(rectangle.top())) * rectangle.width();
-            for col in 0..tile.height {
-                let x_offset = (tile.left + col).saturating_sub(rectangle.left());
-                let index = y_offset + x_offset;
-                // If incoming pixels count are less than current tile size (e.g we're copying a tile where source tile is unaligned),
-                // we need to keep the leftover pixels as is(reuse the same pixels in the Framebuffer)
-                // so we won't have black pixels at the place.
-                let next_pixel = if let Some(next_pixel) = pixels.next() {
-                    next_pixel
-                } else {
-                    let pixels = framebuffer.buffer();
-                    let row = pixels.rows().nth(tile.top + row).unwrap();
-                    row[tile.left + col]
-                };
+        let mut framebuffer = framebuffer.buffer_mut();
+        let mut damaged = framebuffer.sub_image_mut(tile.left, tile.top, tile.width, tile.height);
 
-                let mut pixels = rectangle.pixels_mut();
-                let pixel = pixels.buf_mut().get_mut(index).ok_or_else(|| Error::Other {
-                    context: ErrorContext::new("Failed fill a pixel to set a new one")
-                        .with_reason(VncString::from(format!("There is no pixels at {index} index"))),
-                })?;
-                *pixel = next_pixel;
-            }
+        for (damaged, new) in damaged.rows_mut().zip(pixels.rows()) {
+            let row_size = usize::min(damaged.len(), new.len());
+            damaged[..row_size].copy_from_slice(&new[..row_size]);
         }
 
         Ok(())
@@ -445,21 +407,20 @@ impl MvsDecoder {
         &mut self,
         header: MvsPartialHeader,
         cursor: &mut ReadCursor,
-        framebuffer: &Framebuffer,
-        rectangle: &mut ImgRegion,
+        region: Region,
+        framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
         let MvsPartialHeader { cr_count, cb_count } = header;
 
         let mut body_reader = BitReader::new(cursor.read_remaining());
 
-        let x_start = rectangle.left();
-        let y_start = rectangle.top();
+        let x_start = region.left;
+        let y_start = region.top;
 
         let mut y_tile = y_start;
         let mut x_tile = x_start;
 
-        framebuffer.copy_region_into(rectangle)?;
-        while x_tile < x_start + rectangle.width() && y_tile < y_start + rectangle.height() {
+        while x_tile < x_start + region.width && y_tile < y_start + region.height {
             let tile_id = ((y_tile / MVS_TILE_SIZE) * self.tiles_per_row) + (x_tile / MVS_TILE_SIZE);
 
             let tp = PartialTileType::try_from(check_bitreader!(body_reader.read_u8(2)))?;
@@ -514,7 +475,7 @@ impl MvsDecoder {
                         *cache_coeff = cast_int!(coeffs.cb[jpeg_index], "MVS partial decode DCT", "cache coeff")?;
                     }
 
-                    self.draw_dct_tile(tile_id, &coeffs, framebuffer, rectangle)?;
+                    self.draw_dct_tile(tile_id, &coeffs, region, framebuffer)?;
                     self.cache.push(cache_entry);
                 }
                 PartialTileType::Match => {
@@ -547,21 +508,20 @@ impl MvsDecoder {
                         let match_x = (match_id % self.tiles_per_row) * MVS_TILE_SIZE;
 
                         // copy directly if matched tile is within the Rectangle otherwise copy from Framebuffer
-                        if (y_start..y_start + rectangle.height()).contains(&match_y)
-                            && (x_start..x_start + rectangle.width()).contains(&match_x)
+                        if (y_start..y_start + region.height).contains(&match_y)
+                            && (x_start..x_start + region.width).contains(&match_x)
                         {
-                            self.copy_tile(tile_id, match_id, framebuffer, rectangle)?
+                            self.copy_tile(tile_id, match_id, region, framebuffer)?
                         } else {
                             let match_tile =
                                 Tile::new(match_id, self.tiles_per_row).normalize_tile_framebuffer(framebuffer)?;
-
-                            let match_tile = framebuffer.buffer().sub_image(
+                            let match_pixels = framebuffer.to_pixels(
                                 match_tile.left,
                                 match_tile.top,
                                 match_tile.width,
                                 match_tile.height,
                             );
-                            self.draw_tile(tile_id, match_tile, framebuffer, rectangle)?
+                            self.draw_tile(tile_id, match_pixels.as_ref(), region, framebuffer)?
                         }
                     }
                 }
@@ -573,15 +533,15 @@ impl MvsDecoder {
                             .get(usize::from(check_bitreader!(body_reader.read_u16(16))))?
                     };
 
-                    self.draw_dct_tile(tile_id, &cached, framebuffer, rectangle)?
+                    self.draw_dct_tile(tile_id, &cached, region, framebuffer)?
                 }
             }
 
             x_tile += MVS_TILE_SIZE;
-            if x_tile >= (x_start + rectangle.width()) {
+            if x_tile >= (x_start + region.width) {
                 y_tile += MVS_TILE_SIZE;
 
-                if y_tile < (y_start + rectangle.height()) {
+                if y_tile < (y_start + region.height) {
                     x_tile = x_start;
                 }
             }
@@ -863,24 +823,43 @@ fn mvs_partial_dct_read_new_coeff_one_bit(old_coeff: i8, reader: &mut BitReader)
 }
 
 impl PixelsDecoder for MvsDecoder {
-    fn decode(&mut self, raw_data: &[u8], framebuffer: &Framebuffer, rectangle: &mut ImgRegion) -> Result<(), Error> {
-        if framebuffer.width() < rectangle.width().saturating_add(rectangle.left())
-            || framebuffer.height() < rectangle.height().saturating_add(rectangle.top())
-        {
-            return Err(Error::Other {
-                context: ErrorContext::new("invalid Rectangle")
-                    .with_reason("specified Rectangle doesn't reference a part of Framebuffer"),
-            });
-        }
+    fn decode(&mut self, raw_data: &[u8], framebuffer: &mut Framebuffer, region: Region) -> Result<(), Error> {
+        let check_if_region_is_valid = || -> Result<(), Error> {
+            if framebuffer.width() < region.width.saturating_add(region.left)
+                || framebuffer.height() < region.height.saturating_add(region.top)
+            {
+                Err(Error::Other {
+                    context: ErrorContext::new("invalid Region")
+                        .with_reason("specified Region doesn't reference a part of Framebuffer"),
+                })
+            } else {
+                Ok(())
+            }
+        };
+
+        let expected = MvsUpdateType::find_frame_length(raw_data)?.ok_or(Error::NotEnoughBytes {
+            name: "MvsUpdateType",
+            received: raw_data.len(),
+            expected: 0,
+        })?;
+
+        ensure_size!(name: "MvsUpdateType", in: raw_data, size: expected);
 
         let mut cursor = ReadCursor::new(raw_data);
-        ensure_size!(name: "raw data", in: cursor, size: 1);
-
         let update_type = MvsUpdateType::decode_cursor(&mut cursor)?;
         trace!(?update_type, "MVS received update type");
+
         match update_type {
-            MvsUpdateType::Primary(header) => self.decode_primary(header, &mut cursor, framebuffer, rectangle)?,
-            MvsUpdateType::Partial(header) => self.decode_partial(header, &mut cursor, framebuffer, rectangle)?,
+            MvsUpdateType::Primary(header) => {
+                check_if_region_is_valid()?;
+
+                self.decode_primary(header, &mut cursor, region, framebuffer)?;
+            }
+            MvsUpdateType::Partial(header) => {
+                check_if_region_is_valid()?;
+
+                self.decode_partial(header, &mut cursor, region, framebuffer)?;
+            }
             MvsUpdateType::Quantization(quantization) => self.handle_quantization(quantization)?,
         }
 

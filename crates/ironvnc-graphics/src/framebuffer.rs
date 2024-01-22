@@ -1,8 +1,17 @@
-use alloc::{format, vec};
+use alloc::vec;
 
 use imgref::{ImgRef, ImgRefMut, ImgVec};
-use ironvnc_core::{Error, ErrorContext};
+use ironvnc_core::Error;
 use rgb::RGB8;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct Region {
+    pub left: usize,
+    pub top: usize,
+    pub width: usize,
+    pub height: usize,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImgRegion {
@@ -117,84 +126,13 @@ impl Framebuffer {
         self.0.as_ref()
     }
 
-    pub fn copy_region_into(&self, rectangle: &mut ImgRegion) -> Result<(), Error> {
-        let rectangle_x_position = rectangle.left();
-        let rectangle_y_position = rectangle.top();
-
-        if rectangle.width() + rectangle_x_position > self.width() {
-            return Err(Error::Other {
-                context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
-                    "Rectangle x-position({}), width({}). Framebuffer width: ({}).",
-                    rectangle.left(),
-                    rectangle.width(),
-                    self.width()
-                )),
-            });
-        }
-
-        if rectangle.height() + rectangle_y_position > self.height() {
-            return Err(Error::Other {
-                context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
-                    "Rectangle y-position({}), height({}). Framebuffer height: ({}).",
-                    rectangle.top(),
-                    rectangle.height(),
-                    self.height()
-                )),
-            });
-        }
-
-        let mirror = self.0.sub_image(
-            rectangle_x_position,
-            rectangle_y_position,
-            rectangle.width(),
-            rectangle.height(),
-        );
-
-        for (dst_row, src_row) in rectangle.pixels.rows_mut().zip(mirror.rows()) {
-            dst_row.copy_from_slice(src_row);
-        }
-
-        Ok(())
+    pub fn buffer_mut(&mut self) -> ImgRefMut<RGB8> {
+        self.0.as_mut()
     }
 
-    pub fn apply(&mut self, rectangle: &ImgRegion) -> Result<(), Error> {
-        let rectangle_x_position = rectangle.left();
-        let rectangle_y_position = rectangle.top();
-
-        if rectangle.width() + rectangle_x_position > self.width() {
-            return Err(Error::Other {
-                context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
-                    "Rectangle x-position({}), width({}). Framebuffer width: ({}).",
-                    rectangle.left(),
-                    rectangle.width(),
-                    self.width()
-                )),
-            });
-        }
-
-        if rectangle.height() + rectangle_y_position > self.height() {
-            return Err(Error::Other {
-                context: ErrorContext::new("Rectangle extends beyond the framebuffer").with_reason(format!(
-                    "Rectangle y-position({}), height({}). Framebuffer height: ({}).",
-                    rectangle.top(),
-                    rectangle.height(),
-                    self.height()
-                )),
-            });
-        }
-
-        let mut mirror = self.0.sub_image_mut(
-            rectangle_x_position,
-            rectangle_y_position,
-            rectangle.width(),
-            rectangle.height(),
-        );
-
-        for (dst_row, src_row) in mirror.rows_mut().zip(rectangle.pixels.rows()) {
-            dst_row.copy_from_slice(src_row);
-        }
-
-        Ok(())
+    pub fn to_pixels(&self, left: usize, top: usize, width: usize, height: usize) -> ImgVec<RGB8> {
+        let (pixels, width, height) = self.buffer().sub_image(left, top, width, height).to_contiguous_buf();
+        ImgVec::new(pixels.into_owned(), width, height)
     }
 
     /// Clears the buffer, resizes it to new size with a new background color

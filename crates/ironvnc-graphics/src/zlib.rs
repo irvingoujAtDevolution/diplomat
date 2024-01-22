@@ -7,8 +7,9 @@ use imgref::ImgRef;
 use ironvnc_core::{cast_length, Error, ErrorContext};
 use rgb::RGB8;
 
+use crate::framebuffer::Region;
 use crate::raw::{RawDecoder, RawEncoder};
-use crate::{Framebuffer, ImgRegion, PixelsDecoder, PixelsEncoder};
+use crate::{Framebuffer, PixelsDecoder, PixelsEncoder};
 
 /// Zlib encoding decoder
 ///
@@ -31,12 +32,7 @@ impl ZlibDecoder {
 }
 
 impl PixelsDecoder for ZlibDecoder {
-    fn decode(
-        &mut self,
-        mut raw_data: &[u8],
-        framebuffer: &Framebuffer,
-        rectangle: &mut ImgRegion,
-    ) -> Result<(), Error> {
+    fn decode(&mut self, mut raw_data: &[u8], framebuffer: &mut Framebuffer, region: Region) -> Result<(), Error> {
         let mut decompressed_data = Vec::new();
         let mut buf = [0; 1024];
 
@@ -78,7 +74,7 @@ impl PixelsDecoder for ZlibDecoder {
             }
         }
 
-        self.raw_decoder.decode(&decompressed_data, framebuffer, rectangle)
+        self.raw_decoder.decode(&decompressed_data, framebuffer, region)
     }
 }
 

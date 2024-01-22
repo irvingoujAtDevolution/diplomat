@@ -11,22 +11,35 @@ use ironard_mvs::constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZ
 use ironard_mvs::misc::{Tile, MVS_TILE_SIZE};
 use ironard_mvs::update_type::{MvsPrimaryHeader, PrimaryTileType};
 use ironard_mvs::MvsDecoder;
-use ironvnc_graphics::{Framebuffer, ImgRegion, PixelsDecoder, COLOR_DARK, COLOR_WHITE, RGB8};
+use ironvnc_graphics::{Framebuffer, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
 use rstest::rstest;
+
+fn from_bytes_to_pixels(bytes: &[u8]) -> Vec<RGB8> {
+    bytes
+        .chunks(4)
+        .map(|bytes| RGB8::new(bytes[2], bytes[1], bytes[0]))
+        .collect()
+}
 
 #[test]
 fn mvs_primary_white_decode() {
     let mvs_message_white = [0x00, 0x0F, 0x19, 0x00, 0x00, 0x0B, 0x0F, 0xDD, 0x9D, 0x36, 0x80, 0x6D];
 
-    let framebuffer = Framebuffer::new(800, 600, COLOR_DARK);
-    let mut rectangle = ImgRegion::init(0, 0, 800, 600, COLOR_DARK);
+    let width = 800;
+    let height = 600;
 
-    let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
-    decoder
-        .decode(&mvs_message_white, &framebuffer, &mut rectangle)
-        .unwrap();
+    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let region = Region {
+        left: 0,
+        top: 0,
+        width,
+        height,
+    };
 
-    assert!(rectangle.pixels().pixels().all(|pixel| pixel == COLOR_WHITE));
+    let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
+    decoder.decode(&mvs_message_white, &mut framebuffer, region).unwrap();
+
+    assert!(framebuffer.buffer().pixels().all(|pixel| pixel == COLOR_WHITE));
 }
 
 #[test]
@@ -37,16 +50,24 @@ fn mvs_primary_black_white_decode() {
         0x0F, 0x0F, 0x6D,
     ];
 
-    let framebuffer = Framebuffer::new(800, 600, COLOR_DARK);
-    let mut rectangle = ImgRegion::init(0, 0, 800, 600, COLOR_DARK);
+    let width = 800;
+    let height = 600;
 
-    let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
+    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let region = Region {
+        left: 0,
+        top: 0,
+        width,
+        height,
+    };
+
+    let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
     decoder
-        .decode(&mvs_message_black_white, &framebuffer, &mut rectangle)
+        .decode(&mvs_message_black_white, &mut framebuffer, region)
         .unwrap();
 
     let line_size = 400;
-    for (i, pair) in rectangle.pixels().buf().chunks(8).enumerate() {
+    for (i, pair) in framebuffer.buffer().buf().chunks(8).enumerate() {
         let (first, second) = if (i / line_size) % 2 == 0 {
             (COLOR_WHITE, COLOR_DARK)
         } else {
@@ -63,16 +84,24 @@ fn mvs_primary_aqua_blue_decode() {
         0x00, 0x0F, 0x19, 0x00, 0x00, 0x0B, 0x41, 0xFD, 0xD1, 0xD3, 0x68, 0x1C, 0xAB, 0x61, 0xB4,
     ];
 
-    let framebuffer = Framebuffer::new(800, 600, COLOR_DARK);
-    let mut rectangle = ImgRegion::init(0, 0, 800, 600, COLOR_DARK);
+    let width = 800;
+    let height = 600;
 
-    let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
+    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let region = Region {
+        left: 0,
+        top: 0,
+        width,
+        height,
+    };
+
+    let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
     decoder
-        .decode(&mvs_message_aqua_blue, &framebuffer, &mut rectangle)
+        .decode(&mvs_message_aqua_blue, &mut framebuffer, region)
         .unwrap();
     let expected = RGB8::new(0x45, 0x7A, 0xC0);
 
-    assert!(rectangle.pixels().pixels().all(|color| color == expected));
+    assert!(framebuffer.buffer().pixels().all(|color| color == expected));
 }
 
 #[test]
@@ -81,17 +110,23 @@ fn mvs_two_color_black_decode() {
         0x00, 0x0F, 0x19, 0x00, 0x00, 0x0B, 0x41, 0xFD, 0xD1, 0xD3, 0x68, 0x00, 0x60, 0x81, 0xB4,
     ];
 
-    let framebuffer = Framebuffer::new(800, 600, COLOR_DARK);
-    let mut rectangle = ImgRegion::init(0, 0, 800, 600, COLOR_DARK);
+    let width = 800;
+    let height = 600;
 
-    let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
-    decoder
-        .decode(&mvs_message_black, &framebuffer, &mut rectangle)
-        .unwrap();
+    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let region = Region {
+        left: 0,
+        top: 0,
+        width,
+        height,
+    };
+
+    let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
+    decoder.decode(&mvs_message_black, &mut framebuffer, region).unwrap();
 
     let expected = RGB8::new(0x01, 0x01, 0x01);
 
-    assert!(rectangle.pixels().pixels().all(|color| color == expected));
+    assert!(framebuffer.buffer().pixels().all(|color| color == expected));
 }
 
 #[test]
@@ -101,10 +136,18 @@ fn mvs_primary_dct_decode() {
         0xE8, 0xAC, 0xB0, 0xC0, 0x0D, 0x49, 0xB4,
     ];
 
-    let framebuffer = Framebuffer::new(800, 600, COLOR_DARK);
-    let mut rectangle = ImgRegion::init(0, 0, 800, 600, COLOR_DARK);
+    let width = 800;
+    let height = 600;
 
-    let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
+    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let region = Region {
+        left: 0,
+        top: 0,
+        width,
+        height,
+    };
+
+    let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
 
     let quantization: [u8; 129] = [
         0x02, 0x08, 0x05, 0x05, 0x07, 0x0C, 0x0B, 0x0C, 0x10, 0x05, 0x06, 0x05, 0x05, 0x0D, 0x09, 0x09, 0x0B, 0x06,
@@ -117,21 +160,17 @@ fn mvs_primary_dct_decode() {
         0x31, 0x31, 0x31,
     ];
 
-    decoder.decode(&quantization, &framebuffer, &mut rectangle).unwrap();
+    decoder.decode(&quantization, &mut framebuffer, region).unwrap();
 
     decoder
-        .decode(&yellow_blue_diamonds_pattern, &framebuffer, &mut rectangle)
+        .decode(&yellow_blue_diamonds_pattern, &mut framebuffer, region)
         .unwrap();
 
     let expected_mvs_yellow_blue_decoded = include_bytes!("../../test_data/mvs/mvs_test_yellow_blue.bin");
+    let expected = from_bytes_to_pixels(expected_mvs_yellow_blue_decoded);
 
-    let expected = expected_mvs_yellow_blue_decoded
-        .chunks(4)
-        .map(|bytes| RGB8::new(bytes[2], bytes[1], bytes[0]))
-        .collect::<Vec<RGB8>>();
-
-    let actual = rectangle.pixels();
-    assert_eq!(&expected, actual.buf())
+    let actual = framebuffer.buffer();
+    assert_eq!(&expected, actual.buf());
 }
 
 #[test]
@@ -140,10 +179,18 @@ fn mvs_quantization_decode() {
     quantization_message.extend_from_slice(&MVS_LUMINANCE_QUANTIZATION);
     quantization_message.extend_from_slice(&MVS_CHROMINANCE_QUANTIZATION);
 
-    let framebuffer = Framebuffer::new(800, 600, COLOR_DARK);
-    let mut rectangle = ImgRegion::init(0, 0, 800, 600, COLOR_DARK);
+    let width = 800;
+    let height = 600;
 
-    let mut decoder = MvsDecoder::new(800, 600).expect("MvsDecoder::new shouldn't fail");
+    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let region = Region {
+        left: 0,
+        top: 0,
+        width,
+        height,
+    };
+
+    let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
 
     let expected_chrominance_multipliers = vec![
         19, 19, 24, 47, 76, 99, 99, 99, 19, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99,
@@ -162,9 +209,7 @@ fn mvs_quantization_decode() {
         704, 864, 1024, 1200,
     ];
 
-    decoder
-        .decode(&quantization_message, &framebuffer, &mut rectangle)
-        .unwrap();
+    decoder.decode(&quantization_message, &mut framebuffer, region).unwrap();
 
     assert_eq!(decoder.luminance_multipliers(), expected_luminance_multipliers);
     assert_eq!(decoder.chrominance_multipliers(), expected_chrominance_multipliers);
@@ -178,7 +223,6 @@ fn decode_partial_tile_type(
     #[case] expected_type: PrimaryTileType,
     #[case] expected_count: u32,
 ) {
-    //let data = vec![0x0F, 0xDD, 0x9D, 0x36, 0x80, 0x6D];
     let mut bits_reader = BitReader::new(&data);
     bits_reader.skip(1).unwrap();
     let mut header = MvsPrimaryHeader {
@@ -194,20 +238,19 @@ fn decode_partial_tile_type(
 }
 
 struct MvsTestData {
-    x: usize,
-    y: usize,
-    width: usize,
-    height: usize,
+    region: Region,
     data: Vec<u8>,
 }
 
 #[test]
 fn mvs_test_desktop() {
     let desktop_0 = MvsTestData {
-        x: 0,
-        y: 0,
-        width: 0,
-        height: 0,
+        region: Region {
+            left: 0,
+            top: 0,
+            width: 0,
+            height: 0,
+        },
         data: vec![
             0x02, 0x08, 0x05, 0x05, 0x07, 0x0C, 0x0B, 0x0C, 0x10, 0x05, 0x06, 0x05, 0x05, 0x0D, 0x09, 0x09, 0x0B, 0x06,
             0x06, 0x07, 0x0C, 0x0A, 0x0A, 0x0B, 0x0E, 0x06, 0x08, 0x07, 0x0A, 0x0B, 0x0C, 0x11, 0x11, 0x08, 0x0B, 0x09,
@@ -220,10 +263,12 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_1 = MvsTestData {
-        x: 0,
-        y: 0,
-        width: 800,
-        height: 600,
+        region: Region {
+            left: 0,
+            top: 0,
+            width: 800,
+            height: 600,
+        },
         data: vec![
             0x00, 0x0F, 0x19, 0x00, 0x00, 0x46, 0x51, 0x5A, 0x98, 0x58, 0x15, 0x81, 0x5C, 0x95, 0x89, 0x8D, 0xA1, 0x8D,
             0x91, 0xA5, 0xF8, 0x11, 0x8D, 0xB9, 0xA5, 0xB1, 0x51, 0x59, 0x15, 0xB9, 0x5C, 0x95, 0x99, 0x5B, 0x15, 0x99,
@@ -387,10 +432,12 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_2 = MvsTestData {
-        x: 0,
-        y: 0,
-        width: 64,
-        height: 32,
+        region: Region {
+            left: 0,
+            top: 0,
+            width: 64,
+            height: 32,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x55, 0x20, 0x80, 0x00, 0x4B, 0xB8, 0xFA, 0xD7, 0xCB, 0x15, 0x3D, 0x2E, 0x2D, 0x09, 0xBD,
             0x71, 0x0A, 0xD3, 0x4C, 0x13, 0x50, 0xEF, 0x1B, 0x13, 0x69, 0x0D, 0xA4, 0x28, 0x4E, 0x58, 0x02, 0x4C, 0xBB,
@@ -414,19 +461,23 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_3 = MvsTestData {
-        x: 0,
-        y: 32,
-        width: 64,
-        height: 32,
+        region: Region {
+            left: 0,
+            top: 32,
+            width: 64,
+            height: 32,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x43, 0x3D, 0x31, 0x55, 0x55, 0x15, 0x55, 0x55, 0x55, 0x55, 0x55, 0x36, 0xBB, 0x39, 0x80,
         ],
     };
     let desktop_4 = MvsTestData {
-        x: 0,
-        y: 0,
-        width: 128,
-        height: 32,
+        region: Region {
+            left: 0,
+            top: 0,
+            width: 128,
+            height: 32,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x20, 0x00, 0xC0, 0x00, 0x34, 0xF3, 0x5B, 0x60, 0x97, 0x37, 0x82, 0x1C, 0x69, 0x44, 0x26,
             0x17, 0x88, 0xC5, 0x03, 0x04, 0x00, 0x36, 0x04, 0x9E, 0xF4, 0x28, 0x07, 0x6A, 0xC0, 0x00, 0x33, 0x92, 0x9B,
@@ -451,10 +502,12 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_5 = MvsTestData {
-        x: 0,
-        y: 0,
-        width: 192,
-        height: 32,
+        region: Region {
+            left: 0,
+            top: 0,
+            width: 192,
+            height: 32,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x20, 0x00, 0x28, 0x20, 0x9F, 0x94, 0xA0, 0xD4, 0x39, 0x03, 0x57, 0x88, 0x03, 0x2B, 0x16,
             0x8C, 0xB4, 0xCE, 0x30, 0x82, 0xC7, 0x0A, 0x73, 0x9A, 0x4E, 0x50, 0x90, 0x20, 0x70, 0x0E, 0x33, 0x9A, 0x10,
@@ -479,10 +532,12 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_6 = MvsTestData {
-        x: 0,
-        y: 0,
-        width: 256,
-        height: 32,
+        region: Region {
+            left: 0,
+            top: 0,
+            width: 256,
+            height: 32,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x20, 0x00, 0x28, 0x20, 0x80, 0x00, 0x7D, 0xE3, 0x46, 0x2A, 0x9B, 0x6D, 0x14, 0xCD, 0x72,
             0xD2, 0xC9, 0x49, 0x26, 0xC5, 0x0E, 0x04, 0xD0, 0x31, 0x8C, 0x49, 0x1D, 0xE8, 0x14, 0x1E, 0xD4, 0xFD, 0x88,
@@ -510,10 +565,12 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_7 = MvsTestData {
-        x: 0,
-        y: 0,
-        width: 320,
-        height: 32,
+        region: Region {
+            left: 0,
+            top: 0,
+            width: 320,
+            height: 32,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x20, 0x00, 0x28, 0x20, 0x80, 0x00, 0x00, 0x80, 0xA9, 0xF8, 0x04, 0x0B, 0xDB, 0x64, 0x0C,
             0x30, 0xD7, 0x0C, 0xE3, 0x69, 0x8D, 0x42, 0x02, 0x04, 0x67, 0x56, 0x10, 0x48, 0x54, 0xA6, 0x03, 0x05, 0xC3,
@@ -540,10 +597,12 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_8 = MvsTestData {
-        x: 0,
-        y: 0,
-        width: 384,
-        height: 32,
+        region: Region {
+            left: 0,
+            top: 0,
+            width: 384,
+            height: 32,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x20, 0x00, 0x28, 0x20, 0x80, 0x00, 0x00, 0x80, 0xA8, 0x00, 0xC0, 0x00, 0x35, 0x3D, 0x3C,
             0x3A, 0x06, 0x15, 0x03, 0x78, 0xC0, 0xED, 0x65, 0x89, 0x8A, 0x70, 0x92, 0x1C, 0xCA, 0x20, 0x89, 0x90, 0x40,
@@ -571,10 +630,12 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_9 = MvsTestData {
-        x: 0,
-        y: 0,
-        width: 448,
-        height: 32,
+        region: Region {
+            left: 0,
+            top: 0,
+            width: 448,
+            height: 32,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x20, 0x00, 0x28, 0x20, 0x80, 0x00, 0x00, 0x80, 0xA8, 0x00, 0x2A, 0x00, 0xAA, 0xA7, 0xF7,
             0xB8, 0xEA, 0xEF, 0x09, 0x4F, 0x2D, 0x31, 0xC6, 0xF7, 0x51, 0x17, 0x78, 0x6C, 0x28, 0x2E, 0x0B, 0x29, 0x34,
@@ -596,10 +657,12 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_10 = MvsTestData {
-        x: 0,
-        y: 0,
-        width: 800,
-        height: 8,
+        region: Region {
+            left: 0,
+            top: 0,
+            width: 800,
+            height: 8,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x20, 0x00, 0x28, 0x20, 0x80, 0x00, 0x00, 0x80, 0xA8, 0x00, 0x2A, 0x00, 0xAA, 0xA0, 0xC0,
             0x00, 0x2F, 0x2D, 0xFC, 0x31, 0xAE, 0xD3, 0x48, 0xA4, 0x69, 0x96, 0xB6, 0x4B, 0x18, 0xD0, 0xE0, 0x81, 0x26,
@@ -641,10 +704,12 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_11 = MvsTestData {
-        x: 0,
-        y: 8,
-        width: 800,
-        height: 8,
+        region: Region {
+            left: 0,
+            top: 8,
+            width: 800,
+            height: 8,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x20, 0x08, 0x00, 0x00, 0x80, 0x00, 0x00, 0x80, 0x08, 0x00, 0x02, 0x00, 0x2A, 0xA0, 0xC0,
             0x00, 0xF2, 0xE0, 0x00, 0x48, 0x00, 0x5B, 0x21, 0xFF, 0x58, 0x2A, 0x3F, 0xD5, 0x37, 0xE3, 0x4F, 0xDA, 0xA7,
@@ -707,10 +772,12 @@ fn mvs_test_desktop() {
         ],
     };
     let desktop_12 = MvsTestData {
-        x: 0,
-        y: 16,
-        width: 800,
-        height: 8,
+        region: Region {
+            left: 0,
+            top: 16,
+            width: 800,
+            height: 8,
+        },
         data: vec![
             0x01, 0x0E, 0x13, 0x20, 0x08, 0x00, 0x00, 0x80, 0x08, 0x00, 0x80, 0x08, 0x00, 0x02, 0x00, 0x2A, 0xA0, 0xC0,
             0x01, 0x93, 0x1B, 0x48, 0xAC, 0x02, 0x2F, 0x10, 0x06, 0x03, 0x00, 0xCB, 0x9A, 0xE0, 0xD3, 0x19, 0x19, 0x20,
@@ -748,30 +815,20 @@ fn mvs_test_desktop() {
     let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
     let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
 
-    {
-        // FIXME(RRRadicalEdward): We need to process quantization separate because in this update width and height equal to 0 so an assert in imgref is triggered during Rectangle::init
-        decoder.decode_quantization(&desktop_0.data).unwrap();
-    }
-
     let desktops = vec![
-        desktop_1, desktop_2, desktop_3, desktop_4, desktop_5, desktop_6, desktop_7, desktop_8, desktop_9, desktop_10,
-        desktop_11, desktop_12,
+        desktop_0, desktop_1, desktop_2, desktop_3, desktop_4, desktop_5, desktop_6, desktop_7, desktop_8, desktop_9,
+        desktop_10, desktop_11, desktop_12,
     ];
     for desktop in desktops {
-        let mut rectangle = ImgRegion::init(desktop.x, desktop.y, desktop.width, desktop.height, COLOR_DARK);
-        decoder.decode(&desktop.data, &framebuffer, &mut rectangle).unwrap();
-        framebuffer.apply(&rectangle).unwrap();
+        decoder.decode(&desktop.data, &mut framebuffer, desktop.region).unwrap();
     }
 
     let expected_desktop_decoded = include_bytes!("../../test_data/mvs/mvs_test_desktop.bin");
+    let expected = from_bytes_to_pixels(expected_desktop_decoded);
 
-    let expected = expected_desktop_decoded
-        .chunks(4)
-        .map(|bytes| RGB8::new(bytes[2], bytes[1], bytes[0]))
-        .collect::<Vec<RGB8>>();
-
-    let actual = framebuffer.buffer();
-    assert_eq!(&expected, actual.buf())
+    for (expected, actual) in expected.chunks(width).zip(framebuffer.buffer().rows()) {
+        assert_eq!(expected, actual);
+    }
 }
 
 #[rstest]

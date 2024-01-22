@@ -43,7 +43,7 @@ fn main() {
     if codec == MVS_CODEC_NAME {
         let decoder = MvsDecoder::new(WIDTH, HEIGHT).unwrap();
 
-        mvs_decoder_routine(updates, decoder, &mut framebuffer);
+        decoder_routine(updates, decoder, &mut framebuffer);
     } else {
         let pixel_format = PixelFormat {
             bits_per_pixel: BitsPerPixel::Bpp32,
@@ -110,38 +110,6 @@ fn load_updates_from_dir(path: &str) -> io::Result<Vec<Update>> {
     Ok(updates)
 }
 
-fn mvs_decoder_routine(updates: Vec<Update>, mut decoder: MvsDecoder, framebuffer: &mut Framebuffer) {
-    for update in updates.into_iter() {
-        let Update {
-            encoded,
-            x,
-            y,
-            width,
-            height,
-        } = update;
-
-        if width == 0 && height == 0 {
-            decoder.decode_quantization(&encoded).unwrap();
-            continue;
-        }
-
-        let mut rectangle = ironvnc_graphics::ImgRegion::init(
-            usize::from(x),
-            usize::from(y),
-            usize::from(width),
-            usize::from(height),
-            COLOR_DARK,
-        );
-
-        decoder
-            .decode(&encoded, framebuffer, &mut rectangle)
-            .expect("decoding failed");
-        framebuffer
-            .apply(&rectangle)
-            .expect("failed to apply decoded rectangle");
-    }
-}
-
 fn decoder_routine(updates: Vec<Update>, mut decoder: impl PixelsDecoder, framebuffer: &mut Framebuffer) {
     for update in updates.into_iter() {
         let Update {
@@ -152,19 +120,13 @@ fn decoder_routine(updates: Vec<Update>, mut decoder: impl PixelsDecoder, frameb
             height,
         } = update;
 
-        let mut rectangle = ironvnc_graphics::ImgRegion::init(
-            usize::from(x),
-            usize::from(y),
-            usize::from(width),
-            usize::from(height),
-            COLOR_DARK,
-        );
+        let region = ironvnc_graphics::Region {
+            left: usize::from(x),
+            top: usize::from(y),
+            width: usize::from(width),
+            height: usize::from(height),
+        };
 
-        decoder
-            .decode(&encoded, framebuffer, &mut rectangle)
-            .expect("decoding failed");
-        framebuffer
-            .apply(&rectangle)
-            .expect("failed to apply decoded rectangle");
+        decoder.decode(&encoded, framebuffer, region).expect("decoding failed");
     }
 }

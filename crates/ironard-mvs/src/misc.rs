@@ -2,7 +2,7 @@ use alloc::format;
 use alloc::vec::Vec;
 
 use ironvnc_core::{Error, ErrorContext};
-use ironvnc_graphics::{Framebuffer, ImgRegion};
+use ironvnc_graphics::{Framebuffer, Region};
 
 pub const MVS_TILE_SIZE: usize = 8;
 
@@ -51,8 +51,8 @@ impl Tile {
         Ok(tile)
     }
 
-    pub fn normalize_tile_rectangle(&self, rectangle: &ImgRegion) -> Result<Tile, Error> {
-        let tile = self.normalize_tile(rectangle.left(), rectangle.top(), rectangle.width(), rectangle.height())?;
+    pub fn normalize_tile_region(&self, region: Region) -> Result<Tile, Error> {
+        let tile = self.normalize_tile(region.left, region.top, region.width, region.height)?;
         Ok(tile)
     }
 

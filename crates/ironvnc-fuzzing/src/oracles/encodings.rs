@@ -5,55 +5,49 @@ use ironvnc_graphics::PixelsDecoder;
 
 use crate::generators::EncodingContext;
 
-fn raw_encoding(context: &EncodingContext<'_>) {
+fn raw_encoding(context: &mut EncodingContext<'_>) {
     let EncodingContext {
         pixel_format,
-        rectangle,
+        region,
         framebuffer,
         data,
         ..
     } = context;
-
-    let mut rectangle = rectangle.clone();
 
     let mut decoder = RawDecoder::new(*pixel_format);
-    let _ = decoder.decode(data, framebuffer, &mut rectangle);
+    let _ = decoder.decode(data, framebuffer, *region);
 }
 
-fn zlib_encoding(context: &EncodingContext<'_>) {
+fn zlib_encoding(context: &mut EncodingContext<'_>) {
     let EncodingContext {
         pixel_format,
-        rectangle,
+        region,
         framebuffer,
         data,
         ..
     } = context;
-
-    let mut rectangle = rectangle.clone();
 
     let mut decoder = ZlibDecoder::new(RawDecoder::new(*pixel_format));
-    let _ = decoder.decode(data, framebuffer, &mut rectangle);
+    let _ = decoder.decode(data, framebuffer, *region);
 }
 
-fn mvs_encoding(context: &EncodingContext<'_>) {
+fn mvs_encoding(context: &mut EncodingContext<'_>) {
     let EncodingContext {
-        rectangle,
+        region,
         framebuffer,
         data,
         ..
     } = context;
-
-    let mut rectangle = rectangle.clone();
 
     let Ok(mut decoder) = MvsDecoder::new(framebuffer.width(), framebuffer.height()) else {
         return;
     };
 
-    let _ = decoder.decode(data, framebuffer, &mut rectangle);
+    let _ = decoder.decode(data, framebuffer, *region);
 }
 
-pub fn oracle(context: EncodingContext<'_>) {
-    raw_encoding(&context);
-    zlib_encoding(&context);
-    mvs_encoding(&context);
+pub fn oracle(mut context: EncodingContext<'_>) {
+    raw_encoding(&mut context);
+    zlib_encoding(&mut context);
+    mvs_encoding(&mut context);
 }

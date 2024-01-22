@@ -1,11 +1,9 @@
-use ironvnc_graphics::{Framebuffer, ImgRegion, ImgVec, COLOR_DARK};
+use ironvnc_graphics::{Framebuffer, ImgVec, Region, COLOR_DARK};
 
 pub struct MvsRegressionContext {
-    pub width: usize,
-    pub height: usize,
+    pub region: Region,
     pub framebuffer: Framebuffer,
     pub data: Vec<u8>,
-    pub rectangle: ImgRegion,
 }
 
 pub fn mvs_regressions() -> Vec<MvsRegressionContext> {
@@ -32,11 +30,14 @@ fn rectangle_out_of_framebuffer() -> MvsRegressionContext {
     ];
 
     MvsRegressionContext {
-        width,
-        height,
+        region: Region {
+            left: 2,
+            top: 2,
+            width,
+            height,
+        },
         framebuffer: Framebuffer::new(1, 1, COLOR_DARK),
         data,
-        rectangle: ImgRegion::new(2, 2, ImgVec::new(vec![COLOR_DARK; width * height], width, height)),
     }
 }
 
@@ -60,11 +61,14 @@ fn expand_ac_rice_low_panic() -> MvsRegressionContext {
     ];
 
     MvsRegressionContext {
-        width,
-        height,
+        region: Region {
+            left: 0,
+            top: 0,
+            width,
+            height,
+        },
         framebuffer: Framebuffer::new(width, height, COLOR_DARK),
         data,
-        rectangle: ImgRegion::new(0, 0, ImgVec::new(vec![COLOR_DARK; width * height], width, height)),
     }
 }
 
@@ -75,18 +79,6 @@ fn match_tile_id_lay_out_rectangle() -> MvsRegressionContext {
     let height = 4;
     let framebuffer = Framebuffer::from_pixels(ImgVec::new(vec![COLOR_DARK; width * height], width, height));
 
-    let rectangle_width = 1;
-    let rectangle_height = 3;
-    let rectangle = ImgRegion::new(
-        0,
-        1,
-        ImgVec::new(
-            vec![COLOR_DARK; rectangle_height * rectangle_width],
-            rectangle_width,
-            rectangle_height,
-        ),
-    );
-
     let data = vec![
         1, 109, 118, 115, 44, 0, 255, 249, 0, 0, 0, 0, 0, 0, 162, 1, 0, 4, 1, 0, 0, 0, 0, 96, 0, 0, 0, 0, 1, 1, 0, 1,
         252, 3, 0, 0, 0, 0, 0, 0, 5, 64, 1, 0, 0, 0, 0, 162, 1, 0, 0, 96, 0, 4, 1, 0, 0, 0, 0, 0, 96, 0, 0, 0, 0, 0, 0,
@@ -95,10 +87,13 @@ fn match_tile_id_lay_out_rectangle() -> MvsRegressionContext {
     ];
 
     MvsRegressionContext {
-        width,
-        height,
+        region: Region {
+            left: 0,
+            top: 1,
+            width: 1,
+            height: 3,
+        },
         framebuffer,
         data,
-        rectangle,
     }
 }

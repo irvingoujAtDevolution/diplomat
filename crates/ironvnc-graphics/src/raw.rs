@@ -6,7 +6,11 @@ use imgref::{ImgRef, ImgRefMut};
 use ironvnc_core::{ensure_size, BitsPerPixel, Error, ErrorContext, PixelFormat, ReadCursor, WriteCursor};
 use rgb::RGB8;
 
-use crate::{Framebuffer, ImgRegion, PixelsDecoder, PixelsEncoder};
+use crate::framebuffer::Region;
+use crate::{Framebuffer, PixelsDecoder, PixelsEncoder};
+
+const MAX_REGION_WIDTH: usize = 18000;
+const MAX_REGION_HEIGHT: usize = 18000;
 
 /// [Raw encoding] decoder
 ///
@@ -49,12 +53,12 @@ impl RawDecoder {
     fn decode_pixels<const N: usize, T, ByteOrder>(
         &self,
         cursor: &mut ReadCursor,
-        pixels: ImgRefMut<RGB8>,
+        mut pixels: ImgRefMut<RGB8>,
     ) -> Result<(), Error>
     where
         T: FromBytes<N, ByteOrder> + Primitive,
     {
-        for pixel in pixels {
+        for pixel in pixels.pixels_mut() {
             let pixel_data = T::from_bytes(cursor.read_array::<N>());
             *pixel = self.decode_pixel(pixel_data)?;
         }
@@ -64,18 +68,42 @@ impl RawDecoder {
 }
 
 impl PixelsDecoder for RawDecoder {
-    fn decode(&mut self, raw_data: &[u8], _: &Framebuffer, rectangle: &mut ImgRegion) -> Result<(), Error> {
+    fn decode(&mut self, raw_data: &[u8], framebuffer: &mut Framebuffer, region: Region) -> Result<(), Error> {
+        if region.width > MAX_REGION_WIDTH || region.height > MAX_REGION_HEIGHT {
+            return Err(Error::Other {
+                context: ErrorContext::new("Region is too big"),
+            });
+        }
+
         ensure_size!(name: "RawDecoder",
             in: raw_data, size:
                 usize::from(self.pixel_format.bits_per_pixel.bytes_per_pixel())
-                    * rectangle.width()
-                    * rectangle.height()
+                    * region.width
+                    * region.height
         );
 
-        // Sanity check for the output rectangle.
-        debug_assert_eq!(rectangle.pixels().buf().len(), rectangle.width() * rectangle.height());
+        if framebuffer.width() < region.left + region.width {
+            return Err(Error::Other {
+                context: ErrorContext::new("Region exceeded Framebuffer width").with_reason(alloc::format!(
+                    "Region slide: {}, Framebuffer width: {}",
+                    region.left + region.width,
+                    framebuffer.width()
+                )),
+            });
+        }
 
-        let pixels = rectangle.pixels_mut();
+        if framebuffer.height() < region.top + region.height {
+            return Err(Error::Other {
+                context: ErrorContext::new("Region exceeded Framebuffer height").with_reason(alloc::format!(
+                    "Region slide: {}, Framebuffer height: {}",
+                    region.top + region.height,
+                    framebuffer.width()
+                )),
+            });
+        }
+
+        let mut pixels = framebuffer.buffer_mut();
+        let damaged = pixels.sub_image_mut(region.left, region.top, region.width, region.height);
         let mut cursor = ReadCursor::new(raw_data);
 
         match self.pixel_format.bits_per_pixel {
@@ -87,16 +115,16 @@ impl PixelsDecoder for RawDecoder {
             }
             BitsPerPixel::Bpp16 => {
                 if self.pixel_format.big_endian {
-                    self.decode_pixels::<2, u16, BE>(&mut cursor, pixels)?;
+                    self.decode_pixels::<2, u16, BE>(&mut cursor, damaged)?;
                 } else {
-                    self.decode_pixels::<2, u16, LE>(&mut cursor, pixels)?;
+                    self.decode_pixels::<2, u16, LE>(&mut cursor, damaged)?;
                 }
             }
             BitsPerPixel::Bpp32 => {
                 if self.pixel_format.big_endian {
-                    self.decode_pixels::<4, u32, BE>(&mut cursor, pixels)?;
+                    self.decode_pixels::<4, u32, BE>(&mut cursor, damaged)?;
                 } else {
-                    self.decode_pixels::<4, u32, LE>(&mut cursor, pixels)?;
+                    self.decode_pixels::<4, u32, LE>(&mut cursor, damaged)?;
                 }
             }
         };

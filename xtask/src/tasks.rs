@@ -16,7 +16,6 @@ const FUZZ_TARGETS: &[&str] = &[
     "client_connector",
     "server_pdus_round_trip",
     "encodings",
-    "framebuffer",
 ];
 const COV_IGNORE_REGEX: &str =
     "(xtask|crates/ironvnc-client|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing)";

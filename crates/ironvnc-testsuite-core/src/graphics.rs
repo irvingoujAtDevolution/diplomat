@@ -61,7 +61,11 @@ pub fn framebuffer() -> impl Strategy<Value = Framebuffer> {
         .prop_map(Framebuffer::from_pixels)
 }
 
-pub fn rectangle_in_dimension(buffer_width: usize, buffer_height: usize) -> impl Strategy<Value = ImgRegion> {
+pub fn rectangle_in_dimension(
+    buffer_width: usize,
+    buffer_height: usize,
+    pixel_format: PixelFormat,
+) -> impl Strategy<Value = ImgRegion> {
     (0..(buffer_width - 2), 0..(buffer_height - 2))
         .prop_flat_map(move |(x_position, y_position)| {
             (
@@ -71,25 +75,23 @@ pub fn rectangle_in_dimension(buffer_width: usize, buffer_height: usize) -> impl
                 1..(buffer_height - y_position),
             )
         })
-        .prop_flat_map(|(x_position, y_position, width, height)| {
-            (
-                Just(x_position),
-                Just(y_position),
-                pixels(&DEFAULT_PIXEL_FORMAT, width, height),
-            )
+        .prop_flat_map(move |(x_position, y_position, width, height)| {
+            (Just(x_position), Just(y_position), pixels(&pixel_format, width, height))
         })
         .prop_map(|(x_position, y_position, pixels)| ImgRegion::new(x_position, y_position, pixels))
 }
 
 prop_compose! {
-    pub fn framebuffer_with_rectangle()
+    pub fn framebuffer_with_rectangle_and_pixel_format()
         (
             framebuffer in framebuffer(),
+            pixel_format in true_color_pixel_format(),
         )
         (
-            rectangle in rectangle_in_dimension(framebuffer.width(), framebuffer.height()),
+            rectangle in rectangle_in_dimension(framebuffer.width(), framebuffer.height(), pixel_format),
             framebuffer in Just(framebuffer),
-        ) -> (ImgRegion, Framebuffer) {
-            (rectangle, framebuffer)
+            pixel_froamt in Just(pixel_format),
+        ) -> (Framebuffer, ImgRegion, PixelFormat) {
+            (framebuffer, rectangle, pixel_froamt)
         }
 }

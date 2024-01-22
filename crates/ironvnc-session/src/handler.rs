@@ -49,7 +49,7 @@ mod helpers {
     use alloc::boxed::Box;
 
     use ironvnc_core::{Encoding, FindLength, PduDecode, TypeTag};
-    use ironvnc_graphics::{ImgRegion, PixelsDecoder};
+    use ironvnc_graphics::{PixelsDecoder, Region};
 
     use super::*;
     use crate::SessionEvent;
@@ -276,16 +276,14 @@ mod helpers {
             payload: &[u8],
             _: &mut WriteBuf,
         ) -> SessionResult<()> {
-            let mut rectangle = ImgRegion::init(
-                usize::from(header.x_position),
-                usize::from(header.y_position),
-                usize::from(header.width),
-                usize::from(header.height),
-                ironvnc_graphics::COLOR_DARK,
-            );
+            let region = Region {
+                left: usize::from(header.x_position),
+                top: usize::from(header.y_position),
+                width: usize::from(header.width),
+                height: usize::from(header.height),
+            };
 
-            self.1.decode(payload, &ctx.framebuffer, &mut rectangle)?;
-            ctx.framebuffer.apply(&rectangle)?;
+            self.1.decode(payload, &mut ctx.framebuffer, region)?;
 
             ctx.event_queue.enqueue(SessionEvent::FramebufferUpdated {
                 top: header.y_position,
