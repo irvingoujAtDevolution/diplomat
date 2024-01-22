@@ -40,8 +40,7 @@ pub struct Args {
     /// At least one encoding should be specified.
     ///
     /// Note that the server may always send pixel data in raw encoding even if not specified explicitly.
-    // TODO(#187): enable MVS by default once it is performant enough.
-    #[arg(long = "encodings", default_value = "raw,zlib")]
+    #[arg(long = "encodings", default_value = "raw,zlib,mvs")]
     pub enabled_encodings: EnabledEncodings,
 
     /// Specify from which ARD display frame updates should come
