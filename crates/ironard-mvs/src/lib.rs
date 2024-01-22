@@ -366,7 +366,7 @@ impl MvsDecoder {
         let row_max = cmp::min(src_tile.height, dst_tile.height);
         let col_max = cmp::min(src_tile.width, dst_tile.width);
 
-        let copy_pixels = framebuffer.to_pixels(src_tile.left, src_tile.top, col_max, row_max);
+        let copy_pixels = framebuffer.to_owned_sub_image(src_tile.left, src_tile.top, col_max, row_max);
         self.draw_tile(dst_tile_id, copy_pixels.as_ref(), region, framebuffer)
     }
 
@@ -515,7 +515,7 @@ impl MvsDecoder {
                         } else {
                             let match_tile =
                                 Tile::new(match_id, self.tiles_per_row).normalize_tile_framebuffer(framebuffer)?;
-                            let match_pixels = framebuffer.to_pixels(
+                            let match_pixels = framebuffer.to_owned_sub_image(
                                 match_tile.left,
                                 match_tile.top,
                                 match_tile.width,

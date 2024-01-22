@@ -6,7 +6,7 @@ use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc::connector::security_handshake::TransportUpgradeType;
 use ironvnc::core::{EncodingId, WriteBuf};
-use ironvnc::graphics::{Framebuffer, ImgRegion, ImgVec};
+use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
@@ -415,19 +415,12 @@ fn poll_session_events(
                     continue;
                 }
 
-                let (pixels, width, height) = session
-                    .ctx
-                    .framebuffer
-                    .buffer()
-                    .sub_image(
-                        usize::from(left),
-                        usize::from(top),
-                        usize::from(width),
-                        usize::from(height),
-                    )
-                    .to_contiguous_buf();
-
-                let img = ImgVec::new(pixels.into_owned(), width, height);
+                let img = session.ctx.framebuffer.to_owned_sub_image(
+                    usize::from(left),
+                    usize::from(top),
+                    usize::from(width),
+                    usize::from(height),
+                );
 
                 image_regions.get_or_insert(SmallVec::new()).push(ImgRegion::new(
                     usize::from(left),
@@ -475,12 +468,11 @@ fn poll_session_events(
 }
 
 fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &FrontendHandle) {
-    // HACK: wait for https://github.com/kornelski/imgref/issues/22
-    let (pixels, width, height) = framebuffer.buffer().to_contiguous_buf();
+    let left = 0;
+    let top = 0;
 
-    let img = ImgVec::new(pixels.into_owned(), width, height);
-
-    let image_region = ImgRegion::new(0, 0, img);
+    let img = framebuffer.to_owned_sub_image(left, top, framebuffer.width(), framebuffer.height());
+    let image_region = ImgRegion::new(left, top, img);
 
     frontend_handle.emit_single_image_region_update(image_region);
 }

@@ -130,7 +130,8 @@ impl Framebuffer {
         self.0.as_mut()
     }
 
-    pub fn to_pixels(&self, left: usize, top: usize, width: usize, height: usize) -> ImgVec<RGB8> {
+    pub fn to_owned_sub_image(&self, left: usize, top: usize, width: usize, height: usize) -> ImgVec<RGB8> {
+        // HACK: wait for https://github.com/kornelski/imgref/issues/22
         let (pixels, width, height) = self.buffer().sub_image(left, top, width, height).to_contiguous_buf();
         ImgVec::new(pixels.into_owned(), width, height)
     }
