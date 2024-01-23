@@ -43,11 +43,11 @@ impl MvsCache {
     pub fn push(&mut self, cache: MvsCacheEntry) {
         if let Some(entry) = self.cached.get_mut(self.next_cache_index) {
             *entry = cache;
-            self.next_cache_index += 1;
         } else {
             self.next_cache_index = 1;
             self.cached[self.next_cache_index] = cache;
         }
+        self.next_cache_index += 1;
     }
 
     pub fn get(&mut self, index: usize) -> Result<YCbCr, Error> {
