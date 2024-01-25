@@ -1,6 +1,7 @@
 use ironvnc::ard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
 use ironvnc::core::define_encoding_set;
 use ironvnc::rfbext_pdu::continuous_updates::ContinuousUpdates;
+use ironvnc::rfbext_pdu::copy_rect::CopyRect;
 use ironvnc::rfbext_pdu::encoding::{ExtendedClipboard, Zlib};
 use ironvnc::rfbext_pdu::fence::Fence;
 use ironvnc::rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
@@ -14,6 +15,7 @@ define_encoding_set! {
         ArdMvs,
         Zlib,
         Raw,
+        CopyRect,
 
         // -- Pseudo-encodings -- //
         // The order doesn’t matter.

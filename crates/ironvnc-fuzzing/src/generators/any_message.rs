@@ -8,6 +8,7 @@ use ironvencrypt_pdu::{
     VeNCryptSecuritySubtypeList,
 };
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
+use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::fence::Fence;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
@@ -116,4 +117,5 @@ wrapper! {
         EnableContinuousUpdates,
         EndOfContinuousUpdates,
         Fence<'a>,
+        CopyRect,
 }

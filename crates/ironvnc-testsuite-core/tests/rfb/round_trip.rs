@@ -1,5 +1,6 @@
 use ironvnc_core::{FindLengthWithCtx as _, PduDecodeWithContext, PduEncode, ReadCursor};
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContinuousUpdates, EndOfContinuousUpdates};
+use ironvnc_rfbext_pdu::copy_rect::{CopyRect, CopyRectHint};
 use ironvnc_rfbext_pdu::fence::{Fence, FenceHint};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
@@ -75,6 +76,7 @@ encode_decode_round_trip_tests! {
     enable_continuous_updates;
     end_of_continuous_updates;
     fence;
+    copy_rect;
 }
 
 #[test]
@@ -138,6 +140,8 @@ fn any_payload() {
             }
         } else if ironvnc_core::hint_is::<FenceHint>(hint) {
               assert_decode_encode_round_trip_property::<Fence>(&payload);
+        } else if ironvnc_core::hint_is::<CopyRectHint>(hint) {
+              assert_decode_encode_round_trip_property::<CopyRect>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }

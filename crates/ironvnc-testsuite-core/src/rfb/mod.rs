@@ -1,5 +1,6 @@
 use ironvnc_core::{BitsPerPixel, Hint, PduEncode, PixelFormat, SecurityType, StaticHint as _, VncString};
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
+use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags, OwnedFence};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
@@ -86,7 +87,8 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(desktop_size()).prop_map(|(_, payload)| (DesktopSize::HINT, payload)),
         payload(enable_continuous_updates()).prop_map(|(_, payload)| (EnableContinuousUpdates::HINT, payload)),
         payload(end_of_continuous_updates()).prop_map(|(_, payload)| (EndOfContinuousUpdates::HINT, payload)),
-        payload(fence()).prop_map(|(_, payload)| (Fence::HINT, payload))
+        payload(fence()).prop_map(|(_, payload)| (Fence::HINT, payload)),
+        payload(copy_rect()).prop_map(|(_, payload)| (CopyRect::HINT, payload))
     ]
     .no_shrink()
 }
@@ -464,4 +466,11 @@ prop_compose! {
             payload: payload.into(),
         }
     }
+}
+
+pub fn copy_rect() -> impl Strategy<Value = CopyRect> {
+    any::<(u16, u16)>().prop_map(|(src_x_position, src_y_position)| CopyRect {
+        src_x_position,
+        src_y_position,
+    })
 }

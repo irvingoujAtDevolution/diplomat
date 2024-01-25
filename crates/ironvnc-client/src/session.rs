@@ -238,6 +238,7 @@ async fn ignite_session(
                 EncodingId::DESKTOP_SIZE => true,
                 EncodingId::CONTINUOUS_UPDATES => true,
                 EncodingId::FENCE => true,
+                EncodingId::COPY_RECT => true,
                 EncodingId::ARD_CURSOR_POSITION
                 | EncodingId::ARD_DISPLAY_INFO
                 | EncodingId::ARD_CURSOR_IMAGE_ALPHA

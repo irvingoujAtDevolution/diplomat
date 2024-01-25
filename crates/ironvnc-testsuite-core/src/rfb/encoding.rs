@@ -1,3 +1,5 @@
+use std::mem::size_of_val;
+
 use ironvnc_core::{EncodingId, FindLength as _, OwnedRectangle, PixelFormat, RectangleHeader, VncVec};
 use ironvnc_rfbext_pdu::screen::Screen;
 use proptest::collection::vec;
@@ -17,6 +19,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::ARD_CURSOR_POSITION),
         Just(EncodingId::EXTENDED_DESKTOP_SIZE),
         Just(EncodingId::DESKTOP_SIZE),
+        Just(EncodingId::COPY_RECT),
     ]
     .no_shrink()
 }
@@ -100,6 +103,15 @@ pub fn encoding_data(
                     .boxed()
             }
             EncodingId::DESKTOP_SIZE => Just(VncVec::from(Vec::new())).boxed(),
+            EncodingId::COPY_RECT => {
+                any::<(u16, u16)>().prop_flat_map(|(src_x, src_y)| {
+
+                    let mut data = Vec::with_capacity(size_of_val(&src_x) + size_of_val(&src_y));
+                    data.extend_from_slice(&src_x.to_be_bytes());
+                    data.extend_from_slice(&src_y.to_be_bytes());
+                    Just(data)
+                }).prop_map_into().no_shrink().boxed()
+            },
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()

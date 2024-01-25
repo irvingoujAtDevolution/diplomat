@@ -8,6 +8,7 @@ use ironvnc_core::{
     WriteBuf,
 };
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
+use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::ClientCutText;
@@ -58,6 +59,8 @@ impl SessionPreset for RfbextPreset {
         let raw_decoder = ironvnc_graphics::raw::RawDecoder::new(session.ctx.display.pixel_format);
         let zlib_decoder = ironvnc_graphics::zlib::ZlibDecoder::new(raw_decoder);
         session.register_rectangle_handler((EncodingId::ZLIB, zlib_decoder));
+
+        session.register_rectangle_handler(make_rectangle_handler((EncodingId::COPY_RECT, on_copy_rect)));
 
         session.register_action_handler(make_action_handler(on_set_desktop_size));
 
@@ -358,4 +361,38 @@ impl MessageHandler for FenceHandler {
 
         Ok(())
     }
+}
+
+fn on_copy_rect(ctx: &mut SessionCtx, header: RectangleHeader, payload: &[u8]) -> SessionResult<()> {
+    let copy_rect = CopyRect::decode(payload)?;
+
+    debug!(?copy_rect, ?header, "Got a CopyRect");
+
+    let src = ctx.framebuffer.to_owned_sub_image(
+        usize::from(copy_rect.src_x_position),
+        usize::from(copy_rect.src_y_position),
+        usize::from(header.width),
+        usize::from(header.height),
+    );
+
+    let mut pixels = ctx.framebuffer.buffer_mut();
+    let mut dst = pixels.sub_image_mut(
+        usize::from(header.x_position),
+        usize::from(header.y_position),
+        usize::from(header.width),
+        usize::from(header.height),
+    );
+
+    for (update_part, copy_from) in dst.rows_mut().zip(src.rows()) {
+        update_part.copy_from_slice(copy_from);
+    }
+
+    ctx.event_queue.enqueue(SessionEvent::FramebufferUpdated {
+        top: header.y_position,
+        left: header.x_position,
+        width: header.width,
+        height: header.height,
+    });
+
+    Ok(())
 }

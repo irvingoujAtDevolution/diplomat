@@ -8,3 +8,5 @@ pub mod encoding;
 pub mod screen;
 
 pub mod fence;
+
+pub mod copy_rect;

@@ -1,5 +1,6 @@
 use ironvnc_core::{PduEncode, ReadCursor};
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContinuousUpdates, EndOfContinuousUpdates};
+use ironvnc_rfbext_pdu::copy_rect::{CopyRect, CopyRectHint};
 use ironvnc_rfbext_pdu::fence::{Fence, FenceHint};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
@@ -99,6 +100,8 @@ fn consume_as_much_as_advertised() {
             }
         } else if ironvnc_core::hint_is::<FenceHint>(hint) {
             assert_consumed_equal_frame_length_property::<Fence>(&payload);
+        } else if ironvnc_core::hint_is::<CopyRectHint>(hint) {
+            assert_consumed_equal_frame_length_property::<CopyRect>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -128,4 +131,5 @@ frame_length_tests! {
     enable_continuous_updates;
     end_of_continuous_updates;
     fence;
+    copy_rect;
 }

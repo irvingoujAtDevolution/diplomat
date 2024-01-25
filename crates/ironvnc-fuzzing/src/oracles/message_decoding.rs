@@ -9,6 +9,7 @@ use ironvencrypt_pdu::{
 };
 use ironvnc_core::{FindLength, PduDecode, ReadCursor, StaticName};
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
+use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::fence::Fence;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
@@ -60,6 +61,7 @@ pub fn oracle(data: &[u8]) {
     decode::<EnableContinuousUpdates>(data);
     decode::<EndOfContinuousUpdates>(data);
     decode::<Fence>(data);
+    decode::<CopyRect>(data);
 }
 
 fn decode<'de, M>(src: &'de [u8])
