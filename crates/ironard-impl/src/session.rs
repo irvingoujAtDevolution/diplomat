@@ -65,6 +65,12 @@ impl SessionPreset for ArdPreset {
         // Override mouse and touch wheel action handlers.
         session.register_action_handler(make_action_handler(on_mouse_wheel));
         session.register_action_handler(make_action_handler(on_touch_wheel));
+
+        // When using ARD auto updates (continuous updates), sending an initial FramebufferUpdateRequest
+        // results in incorrect frame updates. (Empirically observed.)
+        // For this reason, we disable the initial FramebufferUpdateRequest by setting continuous_updates to true
+        // immediately.
+        session.ctx.continuous_updates = true;
     }
 }
 
