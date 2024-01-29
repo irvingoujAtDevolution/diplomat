@@ -303,18 +303,14 @@ async fn active_session(
 
         let (frame, must_poll) = 'io_loop: loop {
             tokio::select! {
-                // FIXME(#190): we stop reading the input event when a frame length is found.
-                // It’s possible to fix that by using `read` instead of `read_frame`, and continue the 'io_loop.
-                // Alternative: run `read_frame` in another task and use message passing to retrieve
-                // the `Bytes`. Problem: needs some refactoring to work around the fact that we can’t easily share
-                // `Session` between tasks without using a Mutex (benchmark requested).
-                result = framed.read_frame(|src| session.find_frame_length(src, &ready_to_process)) => {
-                    let frame = result.context("read frame")?.context("end of stream")?;
-                    trace!(length = frame.len(), "Frame received");
+                result = framed.read_frame(|src| session.find_frame_length(src, &ready_to_process))=> {
+                    if let Some(frame) = result.context("read frame")? {
+                        trace!(length = frame.len(), "Frame received");
 
-                    let must_poll = session.process_frame(&frame, &mut out, ready_to_process).context("process frame")?;
+                        let must_poll = session.process_frame(&frame, &mut out, ready_to_process).context("process frame")?;
 
-                    break 'io_loop (frame, must_poll);
+                        break 'io_loop (frame, must_poll);
+                    }
                 }
                 input_event = input_event_rx.recv() => {
                     let input_event = input_event.context("GUI is stopped")?;

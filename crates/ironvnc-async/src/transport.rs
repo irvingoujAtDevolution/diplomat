@@ -190,10 +190,10 @@ mod __futures_impl {
     }
 
     impl Encoder for Ra2Codec {
-        type Item = Vec<u8>;
+        type Item<'a> = Vec<u8>;
         type Error = io::Error;
 
-        fn encode(&mut self, item: Self::Item, dst: &mut BytesMut) -> Result<(), Self::Error> {
+        fn encode(&mut self, item: Self::Item<'_>, dst: &mut BytesMut) -> Result<(), Self::Error> {
             let encrypted_message = self
                 .ra2_context
                 .encrypt(&item)

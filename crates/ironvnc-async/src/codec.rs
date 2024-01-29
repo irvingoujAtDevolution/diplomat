@@ -57,12 +57,13 @@ mod __tokio_impl {
 #[cfg(feature = "futures")]
 mod __futures_impl {
     use asynchronous_codec::{Decoder, Encoder};
+    use ironvnc_core::FindLength;
 
     use super::*;
 
     impl<T> Decoder for VncCodec<T>
     where
-        T: PduDecodeOwned + Pdu,
+        T: PduDecodeOwned + Pdu + FindLength,
     {
         type Item = T;
 
@@ -85,11 +86,11 @@ mod __futures_impl {
     }
 
     impl<T: PduEncode> Encoder for VncCodec<T> {
-        type Item = T;
+        type Item<'a> = T;
         type Error = io::Error;
 
-        fn encode(&mut self, item: T, mut dst: &mut bytes::BytesMut) -> Result<(), Self::Error> {
-            ironvnc_core::encode_frame(&item, &mut dst)?;
+        fn encode(&mut self, item: T, dst: &mut bytes::BytesMut) -> Result<(), Self::Error> {
+            ironvnc_core::encode_frame(&item, dst)?;
             Ok(())
         }
     }

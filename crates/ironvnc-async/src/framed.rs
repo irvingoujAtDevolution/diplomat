@@ -75,20 +75,20 @@ mod __tokio_impl {
         where
             F: Fn(&[u8]) -> Result<Option<usize>, ironvnc_core::Error>,
         {
-            loop {
-                // Try decoding and see if a frame has been received already
-                if let Some(frame) = ironvnc_core::decode_frame(&mut self.buf, &find_frame_length_fn)? {
-                    return Ok(Some(frame));
-                }
-
-                let len = self.read().await?;
-
-                // Handle EOF
-                if len == 0 {
-                    let frame = decode_frame_eof(&mut self.buf, find_frame_length_fn)?;
-                    return Ok(frame);
-                }
+            // Try decoding and see if a frame has been received already
+            if let Some(frame) = ironvnc_core::decode_frame(&mut self.buf, &find_frame_length_fn)? {
+                return Ok(Some(frame));
             }
+
+            let len = self.read().await?;
+
+            // Handle EOF
+            if len == 0 {
+                let frame = decode_frame_eof(&mut self.buf, find_frame_length_fn)?;
+                return Ok(frame);
+            }
+
+            Ok(None)
         }
 
         pub async fn read_exact(&mut self, length: usize) -> io::Result<Bytes> {
@@ -158,24 +158,24 @@ mod __futures_impl {
     where
         S: Unpin + AsyncRead,
     {
-        pub async fn read_frame<T>(&mut self) -> io::Result<Option<T>>
+        pub async fn read_frame<F>(&mut self, find_frame_length_fn: F) -> io::Result<Option<Bytes>>
         where
-            T: PduDecodeOwned + Pdu,
+            F: Fn(&[u8]) -> Result<Option<usize>, ironvnc_core::Error>,
         {
-            loop {
-                // Try decoding and see if a frame has been received already
-                if let Some(frame) = ironvnc_core::decode_frame(&mut self.buf)? {
-                    return Ok(Some(frame));
-                }
-
-                let len = self.read().await?;
-
-                // Handle EOF
-                if len == 0 {
-                    let frame = decode_frame_eof(&mut self.buf)?;
-                    return Ok(frame);
-                }
+            // Try decoding and see if a frame has been received already
+            if let Some(frame) = ironvnc_core::decode_frame(&mut self.buf, &find_frame_length_fn)? {
+                return Ok(Some(frame));
             }
+
+            let len = self.read().await?;
+
+            // Handle EOF
+            if len == 0 {
+                let frame = decode_frame_eof(&mut self.buf, &find_frame_length_fn)?;
+                return Ok(frame);
+            }
+
+            Ok(None)
         }
 
         pub async fn read_exact(&mut self, length: usize) -> io::Result<Bytes> {

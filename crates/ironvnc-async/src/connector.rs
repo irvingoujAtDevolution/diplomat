@@ -2,12 +2,15 @@ use std::fmt::Debug;
 use std::io;
 
 use bytes::Bytes;
+#[cfg(feature = "futures")]
+use futures_util::AsyncRead;
 use ironvnc_connector::client::{ClientConnector, ClientConnectorState};
 use ironvnc_connector::security_handshake::TransportUpgradeType;
 use ironvnc_connector::{NextFrameInfo, Sequence as _, State};
 use ironvnc_core::{SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc_rfc6143_pdu::initialisation::OwnedServerInit;
+#[cfg(feature = "tokio")]
 use tokio::io::AsyncRead;
 
 use crate::framed::Framed;
