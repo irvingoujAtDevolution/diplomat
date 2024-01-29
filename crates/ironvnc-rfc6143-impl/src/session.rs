@@ -9,7 +9,7 @@ use ironvnc_rfc6143_pdu::encoding;
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText};
 use ironvnc_session::{
     make_action_handler, make_message_handler, make_rectangle_handler, DisplayCtx, MessageHandler, Session,
-    SessionAction, SessionCtx, SessionResult,
+    SessionAction, SessionCtx, SessionEvent, SessionResult,
 };
 
 pub fn rfc6143_preset(session: &mut Session) {
@@ -45,20 +45,12 @@ impl MessageHandler for ServerCutTextHandler {
         ServerCutText::find_frame_length(bytes)
     }
 
-    fn handle(&mut self, _: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
+    fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
         let server_cut_text = ServerCutText::decode(frame)?;
+        ctx.event_queue
+            .enqueue(SessionEvent::Clipboard(server_cut_text.clipboard.into_owned()));
 
-        match server_cut_text.clipboard {
-            VncClipboard::Text(text) => {
-                let text = String::from_utf8_lossy(text.as_bytes());
-                info!(%text, "Got clipboard data");
-                Ok(())
-            }
-            VncClipboard::Extended(_) => {
-                warn!("Received extended clipboard message, but it is not supported");
-                Ok(())
-            }
-        }
+        Ok(())
     }
 }
 
@@ -135,7 +127,7 @@ impl SessionAction for MouseButtonAction {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CutTextAction {
-    pub text: String,
+    pub clipboard: VncClipboard<'static>,
 }
 
 impl SessionAction for CutTextAction {}
@@ -286,7 +278,7 @@ pub fn on_wheel(delta_line_x: f32, delta_line_y: f32, ctx: &mut SessionCtx, out:
 
 pub fn on_cut_text(action: CutTextAction, out: &mut WriteBuf) -> SessionResult<()> {
     ClientCutText {
-        clipboard: VncClipboard::Text(action.text.into()),
+        clipboard: action.clipboard,
     }
     .encode_buf(out)?;
 

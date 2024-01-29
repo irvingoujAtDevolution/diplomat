@@ -28,6 +28,5 @@ ironvnc-rfbext-pdu.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 ironvnc-session.workspace = true
 tracing.workspace = true
-flate2 = { version = "1.0", features = ["zlib"] }
 arbitrary = { version = "1", features = ["derive"], optional = true }
 anyhow = "1.0" # TODO(@CBenoit): use ironrdp_error

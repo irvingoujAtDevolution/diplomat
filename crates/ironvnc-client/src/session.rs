@@ -11,11 +11,13 @@ use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
+use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{MustPoll, ReadyToProcess, Session, SessionEvent};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
 use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
+use ironvnc_clipboard::ClientClipboardMessageSender;
 use ironvnc_softbuffer::{FrontendHandle, InputEvent, UiEvent};
 use smallvec::SmallVec;
 use tap::prelude::*;
@@ -23,6 +25,7 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::ServerName;
 
+#[derive(Clone)]
 pub struct VncUiEventHandler {
     tx: mpsc::UnboundedSender<UiEvent>,
 }
@@ -37,6 +40,15 @@ impl ironvnc_softbuffer::UiEventHandler for VncUiEventHandler {
     }
 }
 
+impl ClientClipboardMessageSender for VncUiEventHandler {
+    fn send_clipboard_message(&self, message: OwnedVncClipboard) {
+        match self.tx.send(UiEvent::Clipboard(message)) {
+            Ok(()) => {}
+            Err(error) => error!(error = %error, "Error while sending VNC clipboard message to the session"),
+        }
+    }
+}
+
 impl From<VncUiEventHandler> for ironvnc_softbuffer::UiEventCallback {
     fn from(value: VncUiEventHandler) -> Self {
         Self::new(value)
@@ -47,6 +59,7 @@ pub struct SessionOptions {
     pub disable_cursor: bool,
     pub enabled_encodings: HashSet<EncodingId>,
     pub ard_display_id: Option<u32>,
+    pub disable_clipboard: bool,
 }
 
 pub struct VncSession {
@@ -233,7 +246,7 @@ async fn ignite_session(
 
                 // Pseudo-encodings
                 EncodingId::CURSOR => !options.disable_cursor,
-                EncodingId::EXTENDED_CLIPBOARD => false, // TODO(#175,#176,#177): support for extended clipboard.
+                EncodingId::EXTENDED_CLIPBOARD => !options.disable_clipboard,
                 EncodingId::EXTENDED_DESKTOP_SIZE => true,
                 EncodingId::DESKTOP_SIZE => true,
                 EncodingId::CONTINUOUS_UPDATES => true,
@@ -339,14 +352,14 @@ async fn active_session(
                                 .process_action(MouseWheelAction { delta_line_x: delta_line_x * wheel_speed_factor, delta_line_y: delta_line_y * wheel_speed_factor}, &mut out, ready_to_process)
                                 .context("process mouse wheel action")?
                         }
-                         UiEvent::Input(InputEvent::MouseWheelPixel { delta_pixel_x, delta_pixel_y, state}) => {
+                        UiEvent::Input(InputEvent::MouseWheelPixel { delta_pixel_x, delta_pixel_y, state}) => {
                             session
                                 .process_action(TouchWheelAction { delta_pixel_x: delta_pixel_x * wheel_speed_factor, delta_pixel_y: delta_pixel_y * wheel_speed_factor, state }, &mut out, ready_to_process)
                                 .context("process touch wheel action")?
                         }
-                        UiEvent::Input(InputEvent::ClientCutText(())) => {
+                        UiEvent::Clipboard(clipboard) => {
                             session
-                                .process_action(CutTextAction { text: String::new() }, &mut out, ready_to_process)
+                                .process_action(CutTextAction { clipboard }, &mut out, ready_to_process)
                                 .context("process clipboard action")?
                         }
                     };
@@ -443,10 +456,8 @@ fn poll_session_events(
             SessionEvent::PointerMoved { x, y } => {
                 frontend_handle.emit_pointer_position(x as f64, y as f64);
             }
-            SessionEvent::Clipboard { data_span, .. } => {
-                let clipboard_data = &frame[data_span];
-                // TODO(#98): support for clipboard
-                let _ = clipboard_data;
+            SessionEvent::Clipboard(clipboard) => {
+                frontend_handle.emit_clipboard_update(clipboard);
             }
             SessionEvent::Callback(callback) => {
                 callback(session, out).context("callback failure")?;

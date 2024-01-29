@@ -35,6 +35,10 @@ pub struct Args {
     #[arg(long)]
     pub disable_cursor: bool,
 
+    /// Disable clipboard pseudo-encoding support
+    #[arg(long)]
+    pub disable_clipboard: bool,
+
     /// Genuine encoding types to advertise as supported to the server.
     ///
     /// At least one encoding should be specified.
@@ -47,7 +51,7 @@ pub struct Args {
     #[arg(long)]
     pub ard_display_id: Option<u32>,
 
-    /// Specify wheel speed. Allows to adjust wheel speed for mouse or touchpad.   
+    /// Specify wheel speed. Allows to adjust wheel speed for mouse or touchpad.
     #[arg(long, default_value = "1.0")]
     pub wheel_speed_factor: f32,
 }

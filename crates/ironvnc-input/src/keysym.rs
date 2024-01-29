@@ -2733,18 +2733,18 @@ impl KeySym {
     pub const XF86XK_MonBrightnessUp: KeySym = KeySym(0x1008FF02);
     /// Monitor/panel brightness
     pub const XF86XK_MonBrightnessDown: KeySym = KeySym(0x1008FF03);
-    /// Keyboards may be lit    
+    /// Keyboards may be lit
     pub const XF86XK_KbdLightOnOff: KeySym = KeySym(0x1008FF04);
-    /// Keyboards may be lit    
+    /// Keyboards may be lit
     pub const XF86XK_KbdBrightnessUp: KeySym = KeySym(0x1008FF05);
-    /// Keyboards may be lit    
+    /// Keyboards may be lit
     pub const XF86XK_KbdBrightnessDown: KeySym = KeySym(0x1008FF06);
     /// Monitor/panel brightness
     pub const XF86XK_MonBrightnessCycle: KeySym = KeySym(0x1008FF07);
 
     // == Keys found on some "Internet" keyboards. == //
 
-    /// System into standby mode  
+    /// System into standby mode
     pub const XF86XK_Standby: KeySym = KeySym(0x1008FF10);
     /// Volume control down
     pub const XF86XK_AudioLowerVolume: KeySym = KeySym(0x1008FF11);
@@ -2752,23 +2752,23 @@ impl KeySym {
     pub const XF86XK_AudioMute: KeySym = KeySym(0x1008FF12);
     /// Volume control up
     pub const XF86XK_AudioRaiseVolume: KeySym = KeySym(0x1008FF13);
-    /// Start playing of audio >  
+    /// Start playing of audio >
     pub const XF86XK_AudioPlay: KeySym = KeySym(0x1008FF14);
-    /// Stop playing audio        
+    /// Stop playing audio
     pub const XF86XK_AudioStop: KeySym = KeySym(0x1008FF15);
-    /// Previous track            
+    /// Previous track
     pub const XF86XK_AudioPrev: KeySym = KeySym(0x1008FF16);
-    /// Next track                
+    /// Next track
     pub const XF86XK_AudioNext: KeySym = KeySym(0x1008FF17);
-    /// Display user's home page  
+    /// Display user's home page
     pub const XF86XK_HomePage: KeySym = KeySym(0x1008FF18);
     /// Invoke user's mail program
     pub const XF86XK_Mail: KeySym = KeySym(0x1008FF19);
-    /// Start application         
+    /// Start application
     pub const XF86XK_Start: KeySym = KeySym(0x1008FF1A);
-    /// Search                    
+    /// Search
     pub const XF86XK_Search: KeySym = KeySym(0x1008FF1B);
-    /// Record audio application  
+    /// Record audio application
     pub const XF86XK_AudioRecord: KeySym = KeySym(0x1008FF1C);
 
     // These are sometimes found on PDA's (e.g. Palm, PocketPC or elsewhere)
@@ -2779,44 +2779,44 @@ impl KeySym {
     pub const XF86XK_Memo: KeySym = KeySym(0x1008FF1E);
     /// Invoke To Do List program
     pub const XF86XK_ToDoList: KeySym = KeySym(0x1008FF1F);
-    /// Invoke Calendar program   
+    /// Invoke Calendar program
     pub const XF86XK_Calendar: KeySym = KeySym(0x1008FF20);
-    /// Deep sleep the system     
+    /// Deep sleep the system
     pub const XF86XK_PowerDown: KeySym = KeySym(0x1008FF21);
-    /// Adjust screen contrast    
+    /// Adjust screen contrast
     pub const XF86XK_ContrastAdjust: KeySym = KeySym(0x1008FF22);
-    /// Rocker switches exist up  
+    /// Rocker switches exist up
     pub const XF86XK_RockerUp: KeySym = KeySym(0x1008FF23);
-    /// and down                  
+    /// and down
     pub const XF86XK_RockerDown: KeySym = KeySym(0x1008FF24);
-    /// and let you press them    
+    /// and let you press them
     pub const XF86XK_RockerEnter: KeySym = KeySym(0x1008FF25);
 
     // Some more "Internet" keyboard symbols
 
-    /// Like back on a browser    
+    /// Like back on a browser
     pub const XF86XK_Back: KeySym = KeySym(0x1008FF26);
     /// Like forward on a browser
     pub const XF86XK_Forward: KeySym = KeySym(0x1008FF27);
-    /// Stop current operation    
+    /// Stop current operation
     pub const XF86XK_Stop: KeySym = KeySym(0x1008FF28);
-    /// Refresh the page          
+    /// Refresh the page
     pub const XF86XK_Refresh: KeySym = KeySym(0x1008FF29);
     /// Power off system entirely
     pub const XF86XK_PowerOff: KeySym = KeySym(0x1008FF2A);
     /// Wake up system from sleep
     pub const XF86XK_WakeUp: KeySym = KeySym(0x1008FF2B);
-    /// Eject device (e.g. DVD)   
+    /// Eject device (e.g. DVD)
     pub const XF86XK_Eject: KeySym = KeySym(0x1008FF2C);
-    /// Invoke screensaver        
+    /// Invoke screensaver
     pub const XF86XK_ScreenSaver: KeySym = KeySym(0x1008FF2D);
-    /// Invoke web browser        
+    /// Invoke web browser
     pub const XF86XK_WWW: KeySym = KeySym(0x1008FF2E);
-    /// Put system to sleep       
+    /// Put system to sleep
     pub const XF86XK_Sleep: KeySym = KeySym(0x1008FF2F);
-    /// Show favorite locations   
+    /// Show favorite locations
     pub const XF86XK_Favorites: KeySym = KeySym(0x1008FF30);
-    /// Pause audio playing       
+    /// Pause audio playing
     pub const XF86XK_AudioPause: KeySym = KeySym(0x1008FF31);
     /// Launch media collection app
     pub const XF86XK_AudioMedia: KeySym = KeySym(0x1008FF32);
@@ -2824,154 +2824,154 @@ impl KeySym {
     pub const XF86XK_MyComputer: KeySym = KeySym(0x1008FF33);
     /// Display vendor home web site
     pub const XF86XK_VendorHome: KeySym = KeySym(0x1008FF34);
-    /// Light bulb keys exist      
+    /// Light bulb keys exist
     pub const XF86XK_LightBulb: KeySym = KeySym(0x1008FF35);
-    /// Display shopping web site  
+    /// Display shopping web site
     pub const XF86XK_Shop: KeySym = KeySym(0x1008FF36);
     /// Show history of web surfing
     pub const XF86XK_History: KeySym = KeySym(0x1008FF37);
-    /// Open selected URL          
+    /// Open selected URL
     pub const XF86XK_OpenURL: KeySym = KeySym(0x1008FF38);
     /// Add URL to favorites list
     pub const XF86XK_AddFavorite: KeySym = KeySym(0x1008FF39);
-    /// Show "hot" links           
+    /// Show "hot" links
     pub const XF86XK_HotLinks: KeySym = KeySym(0x1008FF3A);
-    /// Invoke brightness adj. UI  
+    /// Invoke brightness adj. UI
     pub const XF86XK_BrightnessAdjust: KeySym = KeySym(0x1008FF3B);
-    /// Display financial site     
+    /// Display financial site
     pub const XF86XK_Finance: KeySym = KeySym(0x1008FF3C);
-    /// Display user's community   
+    /// Display user's community
     pub const XF86XK_Community: KeySym = KeySym(0x1008FF3D);
-    /// "rewind" audio track       
+    /// "rewind" audio track
     pub const XF86XK_AudioRewind: KeySym = KeySym(0x1008FF3E);
     /// ???
     pub const XF86XK_BackForward: KeySym = KeySym(0x1008FF3F);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_Launch0: KeySym = KeySym(0x1008FF40);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_Launch1: KeySym = KeySym(0x1008FF41);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_Launch2: KeySym = KeySym(0x1008FF42);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_Launch3: KeySym = KeySym(0x1008FF43);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_Launch4: KeySym = KeySym(0x1008FF44);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_Launch5: KeySym = KeySym(0x1008FF45);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_Launch6: KeySym = KeySym(0x1008FF46);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_Launch7: KeySym = KeySym(0x1008FF47);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_Launch8: KeySym = KeySym(0x1008FF48);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_Launch9: KeySym = KeySym(0x1008FF49);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_LaunchA: KeySym = KeySym(0x1008FF4A);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_LaunchB: KeySym = KeySym(0x1008FF4B);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_LaunchC: KeySym = KeySym(0x1008FF4C);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_LaunchD: KeySym = KeySym(0x1008FF4D);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_LaunchE: KeySym = KeySym(0x1008FF4E);
-    /// Launch Application         
+    /// Launch Application
     pub const XF86XK_LaunchF: KeySym = KeySym(0x1008FF4F);
 
     /// switch to application, left
     pub const XF86XK_ApplicationLeft: KeySym = KeySym(0x1008FF50);
     /// switch to application, right
     pub const XF86XK_ApplicationRight: KeySym = KeySym(0x1008FF51);
-    /// Launch bookreader          
+    /// Launch bookreader
     pub const XF86XK_Book: KeySym = KeySym(0x1008FF52);
-    /// Launch CD/DVD player       
+    /// Launch CD/DVD player
     pub const XF86XK_CD: KeySym = KeySym(0x1008FF53);
-    /// Launch Calculater          
+    /// Launch Calculater
     pub const XF86XK_Calculater: KeySym = KeySym(0x1008FF54);
-    /// Clear window, screen       
+    /// Clear window, screen
     pub const XF86XK_Clear: KeySym = KeySym(0x1008FF55);
-    /// Close window               
+    /// Close window
     pub const XF86XK_Close: KeySym = KeySym(0x1008FF56);
-    /// Copy selection             
+    /// Copy selection
     pub const XF86XK_Copy: KeySym = KeySym(0x1008FF57);
-    /// Cut selection              
+    /// Cut selection
     pub const XF86XK_Cut: KeySym = KeySym(0x1008FF58);
-    /// Output switch key          
+    /// Output switch key
     pub const XF86XK_Display: KeySym = KeySym(0x1008FF59);
-    /// Launch DOS (emulation)     
+    /// Launch DOS (emulation)
     pub const XF86XK_DOS: KeySym = KeySym(0x1008FF5A);
-    /// Open documents window      
+    /// Open documents window
     pub const XF86XK_Documents: KeySym = KeySym(0x1008FF5B);
-    /// Launch spread sheet        
+    /// Launch spread sheet
     pub const XF86XK_Excel: KeySym = KeySym(0x1008FF5C);
-    /// Launch file explorer       
+    /// Launch file explorer
     pub const XF86XK_Explorer: KeySym = KeySym(0x1008FF5D);
-    /// Launch game                
+    /// Launch game
     pub const XF86XK_Game: KeySym = KeySym(0x1008FF5E);
-    /// Go to URL                  
+    /// Go to URL
     pub const XF86XK_Go: KeySym = KeySym(0x1008FF5F);
     /// Logitech iTouch- don't use
     pub const XF86XK_iTouch: KeySym = KeySym(0x1008FF60);
-    /// Log off system             
+    /// Log off system
     pub const XF86XK_LogOff: KeySym = KeySym(0x1008FF61);
-    /// ??                         
+    /// ??
     pub const XF86XK_Market: KeySym = KeySym(0x1008FF62);
-    /// enter meeting in calendar  
+    /// enter meeting in calendar
     pub const XF86XK_Meeting: KeySym = KeySym(0x1008FF63);
     /// distinguish keyboard from PB
     pub const XF86XK_MenuKB: KeySym = KeySym(0x1008FF65);
     /// distinguish PB from keyboard
     pub const XF86XK_MenuPB: KeySym = KeySym(0x1008FF66);
-    /// Favourites                 
+    /// Favourites
     pub const XF86XK_MySites: KeySym = KeySym(0x1008FF67);
-    /// New (folder, document...   
+    /// New (folder, document...
     pub const XF86XK_New: KeySym = KeySym(0x1008FF68);
-    /// News                       
+    /// News
     pub const XF86XK_News: KeySym = KeySym(0x1008FF69);
     /// Office home (old Staroffice
     pub const XF86XK_OfficeHome: KeySym = KeySym(0x1008FF6A);
-    /// Open                       
+    /// Open
     pub const XF86XK_Open: KeySym = KeySym(0x1008FF6B);
     /// ??
     pub const XF86XK_Option: KeySym = KeySym(0x1008FF6C);
-    /// Paste                      
+    /// Paste
     pub const XF86XK_Paste: KeySym = KeySym(0x1008FF6D);
-    /// Launch phone; dial number  
+    /// Launch phone; dial number
     pub const XF86XK_Phone: KeySym = KeySym(0x1008FF6E);
-    /// Compaq's Q - don't use     
+    /// Compaq's Q - don't use
     pub const XF86XK_Q: KeySym = KeySym(0x1008FF70);
-    /// Reply e.g., mail           
+    /// Reply e.g., mail
     pub const XF86XK_Reply: KeySym = KeySym(0x1008FF72);
     /// Reload web page, file, etc.
     pub const XF86XK_Reload: KeySym = KeySym(0x1008FF73);
     /// Rotate windows e.g. xrandr
     pub const XF86XK_RotateWindows: KeySym = KeySym(0x1008FF74);
-    /// don't use                  
+    /// don't use
     pub const XF86XK_RotationPB: KeySym = KeySym(0x1008FF75);
-    /// don't use                  
+    /// don't use
     pub const XF86XK_RotationKB: KeySym = KeySym(0x1008FF76);
     /// Save (file, document, state
     pub const XF86XK_Save: KeySym = KeySym(0x1008FF77);
-    /// Scroll window/contents up  
+    /// Scroll window/contents up
     pub const XF86XK_ScrollUp: KeySym = KeySym(0x1008FF78);
     /// Scroll window/contents down
     pub const XF86XK_ScrollDown: KeySym = KeySym(0x1008FF79);
-    /// Use XKB mouse keys instead  
+    /// Use XKB mouse keys instead
     pub const XF86XK_ScrollClick: KeySym = KeySym(0x1008FF7A);
-    /// Send mail, file, object    
+    /// Send mail, file, object
     pub const XF86XK_Send: KeySym = KeySym(0x1008FF7B);
-    /// Spell checker              
+    /// Spell checker
     pub const XF86XK_Spell: KeySym = KeySym(0x1008FF7C);
-    /// Split window or screen     
+    /// Split window or screen
     pub const XF86XK_SplitScreen: KeySym = KeySym(0x1008FF7D);
-    /// Get support (??)           
+    /// Get support (??)
     pub const XF86XK_Support: KeySym = KeySym(0x1008FF7E);
     /// Show tasks
     pub const XF86XK_TaskPane: KeySym = KeySym(0x1008FF7F);
-    /// Launch terminal emulator   
+    /// Launch terminal emulator
     pub const XF86XK_Terminal: KeySym = KeySym(0x1008FF80);
-    /// toolbox of desktop/app.    
+    /// toolbox of desktop/app.
     pub const XF86XK_Tools: KeySym = KeySym(0x1008FF81);
     /// ??
     pub const XF86XK_Travel: KeySym = KeySym(0x1008FF82);
@@ -2981,53 +2981,53 @@ impl KeySym {
     pub const XF86XK_User1KB: KeySym = KeySym(0x1008FF85);
     /// ??
     pub const XF86XK_User2KB: KeySym = KeySym(0x1008FF86);
-    /// Launch video player      
+    /// Launch video player
     pub const XF86XK_Video: KeySym = KeySym(0x1008FF87);
     /// button from a mouse wheel
     pub const XF86XK_WheelButton: KeySym = KeySym(0x1008FF88);
-    /// Launch word processor    
+    /// Launch word processor
     pub const XF86XK_Word: KeySym = KeySym(0x1008FF89);
     pub const XF86XK_Xfer: KeySym = KeySym(0x1008FF8A);
-    /// zoom in view, map, etc.  
+    /// zoom in view, map, etc.
     pub const XF86XK_ZoomIn: KeySym = KeySym(0x1008FF8B);
     /// zoom out view, map, etc.
     pub const XF86XK_ZoomOut: KeySym = KeySym(0x1008FF8C);
 
-    /// mark yourself as away    
+    /// mark yourself as away
     pub const XF86XK_Away: KeySym = KeySym(0x1008FF8D);
-    /// as in instant messaging  
+    /// as in instant messaging
     pub const XF86XK_Messenger: KeySym = KeySym(0x1008FF8E);
-    /// Launch web camera app.   
+    /// Launch web camera app.
     pub const XF86XK_WebCam: KeySym = KeySym(0x1008FF8F);
-    /// Forward in mail          
+    /// Forward in mail
     pub const XF86XK_MailForward: KeySym = KeySym(0x1008FF90);
-    /// Show pictures            
+    /// Show pictures
     pub const XF86XK_Pictures: KeySym = KeySym(0x1008FF91);
     /// Launch music application
     pub const XF86XK_Music: KeySym = KeySym(0x1008FF92);
 
     /// Display battery information
     pub const XF86XK_Battery: KeySym = KeySym(0x1008FF93);
-    /// Enable/disable Bluetooth   
+    /// Enable/disable Bluetooth
     pub const XF86XK_Bluetooth: KeySym = KeySym(0x1008FF94);
-    /// Enable/disable WLAN        
+    /// Enable/disable WLAN
     pub const XF86XK_WLAN: KeySym = KeySym(0x1008FF95);
     /// Enable/disable UWB
     pub const XF86XK_UWB: KeySym = KeySym(0x1008FF96);
 
-    /// fast-forward audio track   
+    /// fast-forward audio track
     pub const XF86XK_AudioForward: KeySym = KeySym(0x1008FF97);
-    /// toggle repeat mode         
+    /// toggle repeat mode
     pub const XF86XK_AudioRepeat: KeySym = KeySym(0x1008FF98);
-    /// toggle shuffle mode        
+    /// toggle shuffle mode
     pub const XF86XK_AudioRandomPlay: KeySym = KeySym(0x1008FF99);
-    /// cycle through subtitle     
+    /// cycle through subtitle
     pub const XF86XK_Subtitle: KeySym = KeySym(0x1008FF9A);
     /// cycle through audio tracks
     pub const XF86XK_AudioCycleTrack: KeySym = KeySym(0x1008FF9B);
-    /// cycle through angles       
+    /// cycle through angles
     pub const XF86XK_CycleAngle: KeySym = KeySym(0x1008FF9C);
-    /// video: go one frame back   
+    /// video: go one frame back
     pub const XF86XK_FrameBack: KeySym = KeySym(0x1008FF9D);
     /// video: go one frame forward
     pub const XF86XK_FrameForward: KeySym = KeySym(0x1008FF9E);
@@ -3040,18 +3040,18 @@ impl KeySym {
     /// Go to a top-level menu in a video
     pub const XF86XK_TopMenu: KeySym = KeySym(0x1008FFA2);
 
-    /// Red button                 
+    /// Red button
     pub const XF86XK_Red: KeySym = KeySym(0x1008FFA3);
-    /// Green button               
+    /// Green button
     pub const XF86XK_Green: KeySym = KeySym(0x1008FFA4);
-    /// Yellow button              
+    /// Yellow button
     pub const XF86XK_Yellow: KeySym = KeySym(0x1008FFA5);
-    /// Blue button                
+    /// Blue button
     pub const XF86XK_Blue: KeySym = KeySym(0x1008FFA6);
 
-    /// Sleep to RAM               
+    /// Sleep to RAM
     pub const XF86XK_Suspend: KeySym = KeySym(0x1008FFA7);
-    /// Sleep to disk              
+    /// Sleep to disk
     pub const XF86XK_Hibernate: KeySym = KeySym(0x1008FFA8);
     /// Toggle between touchpad/trackstick
     pub const XF86XK_TouchpadToggle: KeySym = KeySym(0x1008FFA9);
@@ -3105,7 +3105,7 @@ impl KeySym {
     pub const XF86XK_Next_VMode: KeySym = KeySym(0x1008FE22);
     /// prev. video mode available
     pub const XF86XK_Prev_VMode: KeySym = KeySym(0x1008FE23);
-    /// print window tree to log  
+    /// print window tree to log
     pub const XF86XK_LogWindowTree: KeySym = KeySym(0x1008FE24);
     /// print all active grabs to log
     pub const XF86XK_LogGrabInfo: KeySym = KeySym(0x1008FE25);

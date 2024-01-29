@@ -91,6 +91,7 @@ impl SessionBuilder {
         self.add_preset(preset);
         self
     }
+
     pub fn add_preset<T: SessionPreset + 'static>(&mut self, preset: T) {
         self.presets.push(Box::new(preset));
     }

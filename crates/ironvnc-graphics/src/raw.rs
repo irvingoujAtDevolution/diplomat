@@ -194,7 +194,7 @@ impl PixelsEncoder for RawEncoder {
         match self.pixel_format.bits_per_pixel {
             BitsPerPixel::Bpp8 => {
                 return Err(Error::Other {
-                    context: ErrorContext::new("8 bits per fixe is not unsupported")
+                    context: ErrorContext::new("8 bits per pixel is not supported")
                         .with_reason("color maps are not supported"),
                 });
             }

@@ -14,8 +14,9 @@ fn main() -> anyhow::Result<()> {
 
     debug!("Args: {args:?}");
 
-    let frontend = Frontend::init().context("frontend initialization")?;
-    let frontend_handle = frontend.handle();
+    // Make clippy warning silent on non-windows platforms.
+    #[allow(unused_mut)]
+    let mut frontend = Frontend::init().context("frontend initialization")?;
 
     let vnc_session = VncSession::init(
         args.host,
@@ -25,12 +26,29 @@ fn main() -> anyhow::Result<()> {
             disable_cursor: args.disable_cursor,
             enabled_encodings: args.enabled_encodings.0,
             ard_display_id: args.ard_display_id,
+            disable_clipboard: args.disable_clipboard,
         },
         args.wheel_speed_factor,
     );
     let ui_event_handler = vnc_session.ui_event_handler();
 
-    trace!("Create async runtime");
+    #[cfg(windows)]
+    let (_clipboard_guard, clipboard_proxy) = if !args.disable_clipboard {
+        let (clipboard_guard, clipboard_proxy) = init_clipboard_windows(&mut frontend, ui_event_handler.clone())?;
+        (Some(clipboard_guard), Some(clipboard_proxy))
+    } else {
+        (None, None)
+    };
+
+    #[cfg(not(windows))]
+    let clipboard_proxy: Option<ironvnc_clipboard::CliprdrProxy> = None;
+
+    // IMPORTANT: Clipboard initialization logic expands frontend handle functionality (setting the
+    // TX channel side for the clipboard proxy) therefore frontend handle should be obtained only
+    // after the clipboard was initialized.
+    let frontend_handle = frontend.handle();
+
+    trace!("Start VNC session");
 
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -41,6 +59,11 @@ fn main() -> anyhow::Result<()> {
 
     std::thread::scope(|s| {
         s.spawn(|| {
+            if let Some(clipboard_proxy) = clipboard_proxy {
+                // Spawn cliprdr proxy task, which will be alive for the lifetime of the VNC session.
+                rt.spawn(clipboard_proxy.run());
+            }
+
             rt.block_on(vnc_session.start(frontend_handle));
             trace!("VNC session terminated");
         });
@@ -49,13 +72,41 @@ fn main() -> anyhow::Result<()> {
     })
 }
 
+#[cfg(windows)]
+fn init_clipboard_windows(
+    frontend: &mut Frontend,
+    vnc_ui_event_handler: ironvnc_client::session::VncUiEventHandler,
+) -> anyhow::Result<(ironvnc_clipboard::WinClipboardGuard, ironvnc_clipboard::CliprdrProxy)> {
+    let (cliprdr_proxy_tx, cliprdr_proxy_rx) = ironvnc_clipboard::cliprdr_proxy_channel();
+
+    let (clipboard_guard, cliprdr_backend_factory) = match frontend.raw_window_handle()? {
+        ironvnc_softbuffer::RawWindowHandle::Win32(hwnd) => {
+            let hwnd = windows::Win32::Foundation::HWND(hwnd.hwnd.into());
+            // SAFETY: `hwnd` is a valid window handle and will be valid for the lifetime of the
+            // clipboard backend.
+            unsafe { ironvnc_clipboard::WinClipboard::init(hwnd, cliprdr_proxy_tx.clone())? }
+        }
+        _ => anyhow::bail!("BUG: Invalid window handle on windows"),
+    };
+
+    frontend.set_cliprdr_proxy_tx(cliprdr_proxy_tx);
+
+    let cliprdr_proxy = ironvnc_clipboard::CliprdrProxy::new(
+        cliprdr_backend_factory,
+        cliprdr_proxy_rx,
+        Box::new(vnc_ui_event_handler),
+    );
+
+    Ok((clipboard_guard, cliprdr_proxy))
+}
+
 fn setup_logger() {
     use std::panic;
 
     use tracing_subscriber::{fmt, EnvFilter};
 
     let filter = EnvFilter::try_from_env("IRONVNC_LOG").unwrap_or(EnvFilter::new(
-        "info,ironvnc_client=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",
+        "info,ironvnc_clipboard=debug,ironvnc_client=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",
     ));
 
     fmt().with_env_filter(filter).compact().init();

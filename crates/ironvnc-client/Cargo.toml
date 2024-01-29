@@ -20,6 +20,7 @@ test = false
 [dependencies]
 ironvnc-async.workspace = true
 ironvnc-softbuffer.workspace = true
+ironvnc-clipboard.workspace = true
 ironvnc = { workspace = true, features = ["full"] }
 
 anyhow = "1.0"
@@ -34,6 +35,11 @@ tracing.workspace = true
 smallvec = "1.13"
 tokio-rustls = { version = "0.24", default-features = false, features = ["dangerous_configuration"] }
 flate2 = { version = "1.0", features = ["zlib"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.48", features = [
+    "Win32_Foundation",
+] }
 
 [build-dependencies]
 shadow-rs = "0.26"

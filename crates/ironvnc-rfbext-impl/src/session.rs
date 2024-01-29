@@ -1,8 +1,4 @@
-use std::collections::BTreeMap;
-use std::io::Read as _;
-
 use anyhow::Context as _;
-use flate2::read::ZlibDecoder;
 use ironvnc_core::{
     cast_int, EncodingId, Error, FindLength as _, PduDecode as _, PduEncode as _, RectangleHeader, TypeTag as _,
     WriteBuf,
@@ -11,9 +7,6 @@ use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfConti
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
-use ironvnc_rfc6143_pdu::client::ClientCutText;
-use ironvnc_rfc6143_pdu::clipboard::{ActionsFlags, ExtendedClipboard, FormatsFlags, VncClipboard};
-use ironvnc_rfc6143_pdu::server::ServerCutText;
 use ironvnc_session::{
     make_action_handler, make_message_handler, make_rectangle_handler, MessageHandler, Session, SessionAction,
     SessionCtx, SessionEvent, SessionPreset, SessionResult,
@@ -68,109 +61,6 @@ impl SessionPreset for RfbextPreset {
         session.register_message_handler(make_message_handler(on_end_of_continuous_updates));
         session.register_message_handler(FenceHandler);
     }
-
-    fn post_apply(&mut self, session: &mut Session) {
-        // Override server cut text handler.
-        session.register_message_handler(ServerCutTextHandler);
-    }
-}
-
-pub struct ServerCutTextHandler;
-
-impl MessageHandler for ServerCutTextHandler {
-    fn interest(&self) -> u8 {
-        ServerCutText::MESSAGE_TYPE
-    }
-
-    fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
-        ServerCutText::find_frame_length(bytes)
-    }
-
-    fn handle(&mut self, _: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {
-        let server_cut_text = ServerCutText::decode(frame)?;
-
-        match server_cut_text.clipboard {
-            VncClipboard::Text(text) => {
-                let text = String::from_utf8_lossy(text.as_bytes());
-                info!(%text, "Got clipboard data");
-                Ok(())
-            }
-            VncClipboard::Extended(extended) => on_extended_clipboard(extended, out),
-        }
-    }
-}
-
-pub fn on_extended_clipboard(extended_clipboard: ExtendedClipboard<'_>, out: &mut WriteBuf) -> anyhow::Result<()> {
-    match extended_clipboard {
-        ExtendedClipboard::Capabilities { formats, actions } => {
-            info!(supported_formats = ?formats, supported_actions = ?actions, "Got ExtendedClipboard Capabilities message");
-
-            let response = ClientCutText {
-                clipboard: VncClipboard::Extended(ExtendedClipboard::Capabilities {
-                    // Since IronVNC doesn't support sending of clipboard data,
-                    // respond with an empty list of supported formats.
-                    formats: BTreeMap::new(),
-                    actions: ActionsFlags::CAPS | ActionsFlags::NOTIFY | ActionsFlags::PEEK,
-                }),
-            };
-
-            response.encode_buf(out)?;
-        }
-        ExtendedClipboard::Request { formats } => {
-            info!(requested_formats = ?formats, "Got ExtendedClipboard Request message");
-        }
-        ExtendedClipboard::Peek => {
-            info!("Got ExtendedClipboard Peek message");
-
-            let response = ClientCutText {
-                clipboard: VncClipboard::Extended(ExtendedClipboard::Notify {
-                    // IronVNC doesn't support sending of clipboard data yet, hence empty flags.
-                    formats: FormatsFlags::empty(),
-                }),
-            };
-
-            response.encode_buf(out)?;
-        }
-        ExtendedClipboard::Notify { formats } => {
-            info!(avaliable_formats = ?formats, "Got ExtendedClipboard Notify message");
-
-            if formats.contains(FormatsFlags::TEXT) {
-                let response = ClientCutText {
-                    clipboard: VncClipboard::Extended(ExtendedClipboard::Request {
-                        formats: FormatsFlags::TEXT,
-                    }),
-                };
-
-                response.encode_buf(out)?;
-            }
-        }
-        ExtendedClipboard::Provide { data, formats } => {
-            let mut decompressor = ZlibDecoder::new(data.as_bytes());
-
-            for format in formats {
-                let mut size = [0u8; 4];
-                decompressor
-                    .read_exact(&mut size)
-                    .context("failed to decompress size of compressed data")?;
-
-                let size = usize::try_from(u32::from_be_bytes(size))?;
-                let mut data = vec![0u8; size];
-
-                decompressor
-                    .read_exact(&mut data)
-                    .context("failed to decompressed clipboard data")?;
-
-                if format == FormatsFlags::TEXT {
-                    let text = String::from_utf8_lossy(&data);
-                    info!(%text, "Got ExtendedClipboard Provide message");
-                } else {
-                    info!(?format, ?data, "Got ExtendedClipboard Provide data");
-                }
-            }
-        }
-    }
-
-    Ok(())
 }
 
 /// The screen configuration extracted from the SCREEN structure of the [ExtendedDesktopSize Pseudo-encoding][source]

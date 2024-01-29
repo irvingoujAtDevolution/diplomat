@@ -1,5 +1,6 @@
 use ironvnc_input::TouchPhase;
 pub use ironvnc_input::{KeySym, MouseButton};
+use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 
 #[derive(Debug)]
 pub enum InputEvent {
@@ -24,7 +25,6 @@ pub enum InputEvent {
         is_down: bool,
         button: MouseButton,
     },
-    ClientCutText(()), // TODO(#98): support for client-provided text
 }
 
 #[derive(Debug)]
@@ -33,6 +33,7 @@ pub enum UiEvent {
     WindowClosed,
     RedrawRequested,
     Input(InputEvent),
+    Clipboard(OwnedVncClipboard),
 }
 
 impl From<InputEvent> for UiEvent {

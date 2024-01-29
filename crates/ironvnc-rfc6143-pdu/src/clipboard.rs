@@ -12,6 +12,8 @@ pub enum VncClipboard<'a> {
     Extended(ExtendedClipboard<'a>),
 }
 
+pub type OwnedVncClipboard = VncClipboard<'static>;
+
 impl<'a> VncClipboard<'a> {
     pub const FIXED_PART_SIZE: usize = 3 /* padding */ + 4 /* length */;
 
@@ -410,6 +412,12 @@ impl ClipboardFormat {
 impl From<ClipboardFormat> for u16 {
     fn from(value: ClipboardFormat) -> Self {
         value.0.bits()
+    }
+}
+
+impl From<ClipboardFormat> for FormatsFlags {
+    fn from(value: ClipboardFormat) -> Self {
+        value.0
     }
 }
 

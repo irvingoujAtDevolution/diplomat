@@ -1,0 +1,39 @@
+[package]
+name = "ironvnc-clipboard"
+version = "0.1.0"
+readme = "README.md"
+description = "Provides clipboard implementation for IronVNC clients"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+
+[lib]
+doctest = false
+test = false
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+ironvnc-rfc6143-pdu.workspace = true
+ironvnc-rfc6143-impl.workspace = true
+ironvnc-core.workspace = true
+ironvnc-session = { workspace = true, features = ["std", "arbitrary"] }
+
+ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP.git", rev = "7519d8c" }
+ironrdp-cliprdr-native = { git = "https://github.com/Devolutions/IronRDP.git", rev = "7519d8c" }
+ironrdp-cliprdr-format = { git = "https://github.com/Devolutions/IronRDP.git", rev = "7519d8c" }
+
+anyhow = "1"
+flate2 = { version = "1.0", features = ["zlib"] }
+tokio = { version = "1.35", default-features = false, features = ["sync"] }
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.48", features = [
+    "Win32_Foundation",
+] }

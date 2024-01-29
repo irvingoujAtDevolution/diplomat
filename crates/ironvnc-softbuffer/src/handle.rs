@@ -1,6 +1,8 @@
 use core::sync::atomic::{AtomicBool, Ordering};
 
+use ironvnc_clipboard::CliprdrProxyTx;
 use ironvnc_graphics::ImgRegion;
+use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 use smallvec::SmallVec;
 use winit::event_loop::EventLoopProxy;
 
@@ -58,16 +60,18 @@ pub(crate) enum RemoteEvent {
 
 pub struct FrontendHandle {
     proxy: EventLoopProxy<RemoteEvent>,
+    cliprdr_proxy_tx: Option<CliprdrProxyTx>,
     // Memory ordering doesn’t matter much for this value se we’ll use `Ordering::Relaxed`.
     // Rationale is that we just want to _eventually_ know that the event loop is closed.
     is_closed: AtomicBool,
 }
 
 impl FrontendHandle {
-    pub(crate) fn new(proxy: EventLoopProxy<RemoteEvent>) -> Self {
+    pub(crate) fn new(proxy: EventLoopProxy<RemoteEvent>, cliprdr_proxy_tx: Option<CliprdrProxyTx>) -> Self {
         Self {
             proxy,
             is_closed: AtomicBool::new(false),
+            cliprdr_proxy_tx,
         }
     }
 
@@ -105,6 +109,18 @@ impl FrontendHandle {
 
     pub fn emit_pointer_position(&self, x: f64, y: f64) -> FrontendStatus {
         self.send_event_impl(RemoteEvent::PointerPosition { x, y })
+    }
+
+    pub fn emit_clipboard_update(&self, clipboard: OwnedVncClipboard) -> FrontendStatus {
+        // IMPORTANT: We don’t want to block the event loop here, because cliprdr by itself
+        // may block the main thread (e.g. on Windows platform) while waiting for clipboard data.
+        // Therefore we send the message here directly to the cliprdr proxy which is potentially
+        // running in the separate thread/async task on a separate thread.
+        if let Some(proxy) = &self.cliprdr_proxy_tx {
+            proxy.send_vnc_message(clipboard);
+        }
+
+        FrontendStatus::Running
     }
 
     pub fn emit_window_resizable(&self, resizable: bool) -> FrontendStatus {

@@ -3,6 +3,7 @@ use alloc::collections::VecDeque;
 use core::ops::Range;
 
 use ironvnc_core::WriteBuf;
+use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 
 use crate::{Extension, Session, SessionResult};
 
@@ -79,13 +80,8 @@ pub enum SessionEvent {
     },
     /// The pointer has been moved by server
     PointerMoved { x: u16, y: u16 },
-    /// Clipboard data was received from the server
-    Clipboard {
-        // TODO(#98): Basic support for clipboard
-        format: (),
-        /// Span in the server frame where the clipboard data is to be found
-        data_span: Range<usize>,
-    },
+    /// Clipboard data received from the server.
+    Clipboard(OwnedVncClipboard),
     /// A [`FnOnce`] which must be called on the [`Session`] which emitted it
     ///
     /// These callbacks are a way for handlers to defer changes to the [`Session`].

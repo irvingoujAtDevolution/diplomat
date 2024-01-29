@@ -71,11 +71,11 @@ prop_compose! {
 
 prop_compose! {
     pub fn vencrypt_plain()
-        (   username_lenght in (0..20usize),
+        (   username_length in (0..20usize),
             password_length in (0..20usize),
         )
         (
-            username in vec(any::<u8>(), username_lenght),
+            username in vec(any::<u8>(), username_length),
             password in vec(any::<u8>(), password_length),
         ) -> VeNCryptPlainCredentialsOwned {
         VeNCryptPlainCredentialsOwned {

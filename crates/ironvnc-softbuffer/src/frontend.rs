@@ -2,11 +2,13 @@ use std::num::NonZeroU32;
 use std::rc::Rc;
 
 use anyhow::Context as _;
+use ironvnc_clipboard::CliprdrProxyTx;
 use ironvnc_input::{unicode_char_to_x11_keysym, KeySym};
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event::{self, Event, KeyEvent, TouchPhase, WindowEvent};
 use winit::event_loop::{ControlFlow, EventLoop, EventLoopBuilder};
 use winit::keyboard::{Key, NativeKey};
+pub use winit::raw_window_handle::RawWindowHandle;
 use winit::window::{Window, WindowBuilder};
 
 use crate::handle::{FrontendHandle, RemoteEvent};
@@ -17,9 +19,10 @@ const MIN_LOGICAL_WIDTH: u32 = 128;
 const MIN_LOGICAL_HEIGHT: u32 = 128;
 
 pub struct Frontend {
-    pub window: Rc<Window>,
-    pub context: softbuffer::Context<Rc<Window>>,
+    window: Rc<Window>,
+    context: softbuffer::Context<Rc<Window>>,
     event_loop: EventLoop<RemoteEvent>,
+    cliprdr_proxy_tx: Option<CliprdrProxyTx>,
 }
 
 impl Frontend {
@@ -42,11 +45,22 @@ impl Frontend {
             window,
             event_loop,
             context,
+            cliprdr_proxy_tx: None,
         })
     }
 
     pub fn handle(&self) -> FrontendHandle {
-        FrontendHandle::new(self.event_loop.create_proxy())
+        FrontendHandle::new(self.event_loop.create_proxy(), self.cliprdr_proxy_tx.clone())
+    }
+
+    pub fn set_cliprdr_proxy_tx(&mut self, proxy: CliprdrProxyTx) {
+        self.cliprdr_proxy_tx = Some(proxy);
+    }
+
+    pub fn raw_window_handle(&self) -> anyhow::Result<RawWindowHandle> {
+        use winit::raw_window_handle::HasWindowHandle;
+        let handle = self.window.window_handle()?.as_raw();
+        Ok(handle)
     }
 
     pub fn run(self, input_callback: impl Into<UiEventCallback>, cursor_visible: bool) -> anyhow::Result<()> {
@@ -64,6 +78,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
         window,
         event_loop,
         context,
+        cliprdr_proxy_tx,
     } = frontend;
 
     let mut surface = softbuffer::Surface::new(&context, window.clone()).expect("surface");
@@ -331,6 +346,9 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                 let _ = window.request_inner_size(LogicalSize::new(framebuffer_width, framebuffer_height));
             }
             Event::LoopExiting => {
+                if let Some(cliprdr_proxy) = &cliprdr_proxy_tx {
+                    cliprdr_proxy.send_terminate();
+                }
                 input_callback.on_event(UiEvent::WindowClosed);
             }
             _ => {}
