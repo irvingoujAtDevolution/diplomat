@@ -51,20 +51,20 @@ impl YCbCr {
             let r1 = mul_i16_keep_high(cr1, simd_26345) + cr1 + yp1;
             let r2 = mul_i16_keep_high(cr2, simd_26345) + cr2 + yp2;
             let shift = (r1 + simd_32) >> 6;
-            let r = pack_i16_to_u8(shift, (r2 + simd_32) >> 6);
+            let r = u8x16::narrow_i16x8(shift, (r2 + simd_32) >> 6);
 
             // G = (0.28586 * Cr) - Cr + (Cb * 0.34414) + Y'
             // G = ((((F_0_285 * Cr) >> 16) - Cr) + ((Cb * -F_0_344) >> 16) + Yp + 32) >> 6;
             let g1 = mul_i16_keep_high(cr1, simd_18734) - cr1 + mul_i16_keep_high(cb1, simd_22554) + yp1;
             let g2 = mul_i16_keep_high(cr2, simd_18734) - cr2 + mul_i16_keep_high(cb2, simd_22554) + yp2;
             let shift = (g1 + simd_32) >> 6;
-            let g = pack_i16_to_u8(shift, (g2 + simd_32) >> 6);
+            let g = u8x16::narrow_i16x8(shift, (g2 + simd_32) >> 6);
 
             // B = (0.22800 * Cb) + Cb + Cb + Y'
             // B = (((-F_0_228 * Cb) >> 16) + Cb + Cb + Yp + 32) >> 6;
             let b1 = mul_i16_keep_high(simd_14942, cb1) + cb1 + cb1 + yp1;
             let b2 = mul_i16_keep_high(simd_14942, cb2) + cb2 + cb2 + yp2;
-            let b = pack_i16_to_u8((b1 + simd_32) >> 6, (b2 + simd_32) >> 6);
+            let b = u8x16::narrow_i16x8((b1 + simd_32) >> 6, (b2 + simd_32) >> 6);
 
             let g1 = u8x16::unpack_low(g, g);
             let g2 = u8x16::unpack_high(g, g);
@@ -274,81 +274,6 @@ fn inverse_dct(quant: &[i16], coeff: &[i16]) -> Result<[i16; 64], Error> {
     }
 
     Ok(output)
-}
-
-/// Pack and saturate two i16x8 to u8x16
-pub fn pack_i16_to_u8(lhs: i16x8, rhs: i16x8) -> u8x16 {
-    cfg_if::cfg_if! {
-        if #[cfg(target_feature = "sse2")] {
-            use safe_arch::m128i;
-             u8x16::new(safe_arch::pack_i16_to_u8_m128i(m128i::from(lhs.to_array()), m128i::from(rhs.to_array())).into())
-        } else if #[cfg(target_feature = "simd128")] {
-            use core::mem::transmute;
-            use core::arch::wasm32::{i16x8, u8x16_narrow_i16x8};
-
-            let lhs = i16x8(
-                lhs.as_array_ref()[0],
-                lhs.as_array_ref()[1],
-                lhs.as_array_ref()[2],
-                lhs.as_array_ref()[3],
-                lhs.as_array_ref()[4],
-                lhs.as_array_ref()[5],
-                lhs.as_array_ref()[6],
-                lhs.as_array_ref()[7],
-            );
-
-            let rhs = i16x8(
-                rhs.as_array_ref()[0],
-                rhs.as_array_ref()[1],
-                rhs.as_array_ref()[2],
-                rhs.as_array_ref()[3],
-                rhs.as_array_ref()[4],
-                rhs.as_array_ref()[5],
-                rhs.as_array_ref()[6],
-                rhs.as_array_ref()[7],
-            );
-
-            let out: [u8; 16] = unsafe { transmute(u8x16_narrow_i16x8(lhs, rhs)) };
-            u8x16::new(out)
-        } else if #[cfg(all(target_feature = "neon", target_arch = "aarch64"))]  {
-            use core::mem::transmute;
-            use core::arch::aarch64::{vqmovun_s16, vcombine_u8};
-
-            let lhs = unsafe { vqmovun_s16(transmute(lhs)) };
-            let rhs = unsafe { vqmovun_s16(transmute(rhs)) };
-            let out: [u8; 16] = unsafe { transmute(vcombine_u8(lhs, rhs)) };
-            u8x16::new(out)
-        } else {
-            fn clamp(a: i16) -> u8 {
-                if a < u8::MIN as i16 {
-                    u8::MIN
-                } else if a > u8::MAX as i16 {
-                    u8::MAX
-                } else {
-                    a as u8
-                }
-            }
-
-            u8x16::from([
-                clamp(lhs.as_array_ref()[0]),
-                clamp(lhs.as_array_ref()[1]),
-                clamp(lhs.as_array_ref()[2]),
-                clamp(lhs.as_array_ref()[3]),
-                clamp(lhs.as_array_ref()[4]),
-                clamp(lhs.as_array_ref()[5]),
-                clamp(lhs.as_array_ref()[6]),
-                clamp(lhs.as_array_ref()[7]),
-                clamp(rhs.as_array_ref()[0]),
-                clamp(rhs.as_array_ref()[1]),
-                clamp(rhs.as_array_ref()[2]),
-                clamp(rhs.as_array_ref()[3]),
-                clamp(rhs.as_array_ref()[4]),
-                clamp(rhs.as_array_ref()[5]),
-                clamp(rhs.as_array_ref()[6]),
-                clamp(rhs.as_array_ref()[7]),
-            ])
-        }
-    }
 }
 
 /// Multiples two i16x8 and return the high part of intermediate i32x8
