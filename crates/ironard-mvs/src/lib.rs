@@ -86,8 +86,8 @@ impl MvsDecoder {
             });
         }
 
-        let tiles_per_row: usize = (width + 7) / MVS_TILE_SIZE;
-        let tiles_per_col: usize = (height + 7) / MVS_TILE_SIZE;
+        let tiles_per_row = (width + 7) / MVS_TILE_SIZE;
+        let tiles_per_col = (height + 7) / MVS_TILE_SIZE;
 
         Ok(MvsDecoder {
             cache: MvsCache::new(),
@@ -98,6 +98,25 @@ impl MvsDecoder {
             chrominance_multipliers: create_multiplier_table(&MVS_CHROMINANCE_QUANTIZATION),
             huff_derived_table: DerivedTable::new()?,
         })
+    }
+
+    pub fn reset(&mut self, width: usize, height: usize) -> Result<(), Error> {
+        if width == 0 || height == 0 {
+            return Err(Error::Other {
+                context: ErrorContext::new("invalid width or height")
+                    .with_reason(format!("width: {width}, height: {height}")),
+            });
+        }
+
+        let tiles_per_row = (width + 7) / MVS_TILE_SIZE;
+        let tiles_per_col = (height + 7) / MVS_TILE_SIZE;
+
+        self.tiles.clear();
+        self.tiles.resize(tiles_per_row * tiles_per_col, TileContext::new());
+
+        self.tiles_per_row = tiles_per_row;
+
+        Ok(())
     }
 
     pub fn luminance_multipliers(&self) -> &[i16] {

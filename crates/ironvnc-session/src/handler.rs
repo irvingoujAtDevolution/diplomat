@@ -13,7 +13,7 @@ pub trait MessageHandler {
     fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()>;
 }
 
-pub trait RectangleHandler {
+pub trait RectangleHandler: AsAny {
     fn interest(&self) -> EncodingId;
 
     fn handle(
@@ -263,7 +263,7 @@ mod helpers {
     // NOTE(@CBenoit): is it worth to keep the PixelsDecoder trait around? To consider.
     impl<T> RectangleHandler for (EncodingId, T)
     where
-        T: PixelsDecoder,
+        T: PixelsDecoder + 'static,
     {
         fn interest(&self) -> EncodingId {
             self.0
@@ -578,18 +578,21 @@ mod helpers {
     ///
     /// Note that when using a type implementing [`Encoding`] as a type marker, you must ensure that this
     /// type also implements [`Default`].
-    pub fn make_rectangle_handler<H, E, Marker1, Marker2>(handler: H) -> impl RectangleHandler
+    pub fn make_rectangle_handler<H: 'static, E: 'static, Marker1: 'static, Marker2: 'static>(
+        handler: H,
+    ) -> impl RectangleHandler
     where
-        H: StaticRectangleHandler<E, Marker1, Marker2>,
+        H: StaticRectangleHandler<E, Marker1, Marker2> + 'static,
     {
         struct Inner<InnerH, InnerE, InnerMarker1, InnerMarker2> {
             inner: InnerH,
             _action: core::marker::PhantomData<(InnerE, InnerMarker1, InnerMarker2)>,
         }
 
-        impl<InnerH, InnerE, InnerMarker1, InnerMarker2> RectangleHandler for Inner<InnerH, InnerE, InnerMarker1, InnerMarker2>
+        impl<InnerH: 'static, InnerE: 'static, InnerMarker1: 'static, InnerMarker2: 'static> RectangleHandler
+            for Inner<InnerH, InnerE, InnerMarker1, InnerMarker2>
         where
-            InnerH: StaticRectangleHandler<InnerE, InnerMarker1, InnerMarker2>,
+            InnerH: StaticRectangleHandler<InnerE, InnerMarker1, InnerMarker2> + 'static,
         {
             #[inline]
             fn interest(&self) -> EncodingId {

@@ -16,6 +16,8 @@ use ironvnc_session::{
     SessionResult,
 };
 
+pub type MvsRectangleHandler = (EncodingId, MvsDecoder);
+
 const ARD_GLOBAL_SCREEN_ID: u32 = 0;
 
 #[derive(Default, Clone, Debug)]
@@ -47,10 +49,10 @@ impl SessionPreset for ArdPreset {
             .ctx
             .event_queue
             .enqueue(SessionEvent::Callback(Box::new(|session, _| {
-                // FIXME(#189): handle framebuffer resizing (replace the MVS rectangle handler with a new one?)
                 let decoder = MvsDecoder::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height())
                     .context("MVS decoder initialization")?;
-                session.register_rectangle_handler((EncodingId::ARD_MVS, decoder));
+                let handler: MvsRectangleHandler = (EncodingId::ARD_MVS, decoder);
+                session.register_rectangle_handler(handler);
 
                 Ok(())
             })));
@@ -123,15 +125,34 @@ pub fn on_display_info_2(
         "Select ARD screen"
     );
 
+    let width_usize = usize::from(width);
+    let height_usize = usize::from(height);
+
     ctx.event_queue
         .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
     ctx.event_queue.enqueue(SessionEvent::FramebufferResized {
-        width: usize::from(width),
-        height: usize::from(height),
+        width: width_usize,
+        height: height_usize,
     });
 
-    ctx.framebuffer
-        .reset_with_color(usize::from(width), usize::from(height), COLOR_DARK);
+    if width_usize != ctx.framebuffer.width() || height_usize != ctx.framebuffer.height() {
+        ctx.event_queue
+            .enqueue(SessionEvent::Callback(Box::new(move |session, _| {
+                if let Some(mut handler) = session.unregister_rectangle_handler(EncodingId::ARD_MVS) {
+                    let decoder = handler
+                        .as_mut()
+                        .as_any_mut()
+                        .downcast_mut::<MvsRectangleHandler>()
+                        .expect("MvsDecoder is expected to be registered for EncodingId::ARD_MVS");
+                    decoder.1.reset(usize::from(width), usize::from(height))?;
+
+                    session.register_rectangle_handler(handler);
+                }
+                Ok(())
+            })));
+    }
+
+    ctx.framebuffer.reset_with_color(width_usize, height_usize, COLOR_DARK);
 
     ctx.display.scale_factor = 1.0 / scale_factor;
 
