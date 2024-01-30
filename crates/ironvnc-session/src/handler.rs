@@ -283,7 +283,7 @@ mod helpers {
                 height: usize::from(header.height),
             };
 
-            self.1.decode(payload, &mut ctx.framebuffer, region)?;
+            self.1.decode(payload, region, &mut ctx.framebuffer)?;
 
             ctx.event_queue.enqueue(SessionEvent::FramebufferUpdated {
                 top: header.y_position,

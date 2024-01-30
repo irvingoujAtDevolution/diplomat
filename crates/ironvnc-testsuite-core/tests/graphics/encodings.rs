@@ -19,7 +19,7 @@ fn raw_encoding_roundtrip() {
             height: rectangle.height(),
         };
 
-        decoder.decode(&encoded_pixels, &mut framebuffer, region).unwrap();
+        decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
 
         let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
 
@@ -45,7 +45,7 @@ fn zlib_encoding_roundtrip() {
             height: rectangle.height(),
         };
 
-        decoder.decode(&encoded_pixels, &mut framebuffer, region).unwrap();
+        decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
 
         let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
 

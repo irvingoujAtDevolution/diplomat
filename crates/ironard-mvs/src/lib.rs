@@ -808,7 +808,7 @@ fn mvs_partial_dct_read_new_coeff_one_bit(old_coeff: i8, reader: &mut BitReader)
 }
 
 impl PixelsDecoder for MvsDecoder {
-    fn decode(&mut self, raw_data: &[u8], framebuffer: &mut Framebuffer, region: Region) -> Result<(), Error> {
+    fn decode(&mut self, raw_data: &[u8], region: Region, framebuffer: &mut Framebuffer) -> Result<(), Error> {
         let check_if_region_is_valid = || -> Result<(), Error> {
             if framebuffer.width() < region.width.saturating_add(region.left)
                 || framebuffer.height() < region.height.saturating_add(region.top)

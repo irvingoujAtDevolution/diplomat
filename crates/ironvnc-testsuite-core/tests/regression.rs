@@ -12,6 +12,6 @@ pub fn check_mvs_regressions() {
             data,
         } = regression;
         let mut decoder = MvsDecoder::new(framebuffer.width(), framebuffer.height()).unwrap();
-        let _ = decoder.decode(&data, &mut framebuffer, region);
+        let _ = decoder.decode(&data, region, &mut framebuffer);
     }
 }

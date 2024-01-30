@@ -15,7 +15,7 @@ fn raw_encoding(context: &mut EncodingContext<'_>) {
     } = context;
 
     let mut decoder = RawDecoder::new(*pixel_format);
-    let _ = decoder.decode(data, framebuffer, *region);
+    let _ = decoder.decode(data, *region, framebuffer);
 }
 
 fn zlib_encoding(context: &mut EncodingContext<'_>) {
@@ -28,7 +28,7 @@ fn zlib_encoding(context: &mut EncodingContext<'_>) {
     } = context;
 
     let mut decoder = ZlibDecoder::new(RawDecoder::new(*pixel_format));
-    let _ = decoder.decode(data, framebuffer, *region);
+    let _ = decoder.decode(data, *region, framebuffer);
 }
 
 fn mvs_encoding(context: &mut EncodingContext<'_>) {
@@ -43,7 +43,7 @@ fn mvs_encoding(context: &mut EncodingContext<'_>) {
         return;
     };
 
-    let _ = decoder.decode(data, framebuffer, *region);
+    let _ = decoder.decode(data, *region, framebuffer);
 }
 
 pub fn oracle(mut context: EncodingContext<'_>) {

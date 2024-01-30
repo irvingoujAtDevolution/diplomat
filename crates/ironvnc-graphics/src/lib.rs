@@ -27,7 +27,7 @@ pub trait PixelsDecoder: Send + Sync {
     /// * `raw_data`: byte slice to the data to decode. `raw_data` is all encoded data for the given rectangle.
     /// * `rectangle`: destination rectangle for the pixels.
     /// * `framebuffer`: current framebuffer. Some encodings (like `RRE`) can require framebuffer data.
-    fn decode(&mut self, raw_data: &[u8], framebuffer: &mut Framebuffer, region: Region) -> Result<(), Error>;
+    fn decode(&mut self, raw_data: &[u8], region: Region, framebuffer: &mut Framebuffer) -> Result<(), Error>;
 }
 
 /// Encoding encoder trait

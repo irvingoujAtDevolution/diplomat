@@ -32,7 +32,7 @@ impl ZlibDecoder {
 }
 
 impl PixelsDecoder for ZlibDecoder {
-    fn decode(&mut self, mut raw_data: &[u8], framebuffer: &mut Framebuffer, region: Region) -> Result<(), Error> {
+    fn decode(&mut self, mut raw_data: &[u8], region: Region, framebuffer: &mut Framebuffer) -> Result<(), Error> {
         let mut decompressed_data = Vec::new();
         let mut buf = [0; 1024];
 
@@ -74,7 +74,7 @@ impl PixelsDecoder for ZlibDecoder {
             }
         }
 
-        self.raw_decoder.decode(&decompressed_data, framebuffer, region)
+        self.raw_decoder.decode(&decompressed_data, region, framebuffer)
     }
 }
 

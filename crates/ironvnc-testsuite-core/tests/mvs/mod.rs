@@ -37,7 +37,7 @@ fn mvs_primary_white_decode() {
     };
 
     let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
-    decoder.decode(&mvs_message_white, &mut framebuffer, region).unwrap();
+    decoder.decode(&mvs_message_white, region, &mut framebuffer).unwrap();
 
     assert!(framebuffer.buffer().pixels().all(|pixel| pixel == COLOR_WHITE));
 }
@@ -63,7 +63,7 @@ fn mvs_primary_black_white_decode() {
 
     let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
     decoder
-        .decode(&mvs_message_black_white, &mut framebuffer, region)
+        .decode(&mvs_message_black_white, region, &mut framebuffer)
         .unwrap();
 
     let line_size = 400;
@@ -97,7 +97,7 @@ fn mvs_primary_aqua_blue_decode() {
 
     let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
     decoder
-        .decode(&mvs_message_aqua_blue, &mut framebuffer, region)
+        .decode(&mvs_message_aqua_blue, region, &mut framebuffer)
         .unwrap();
     let expected = RGB8::new(0x45, 0x7A, 0xC0);
 
@@ -122,7 +122,7 @@ fn mvs_two_color_black_decode() {
     };
 
     let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
-    decoder.decode(&mvs_message_black, &mut framebuffer, region).unwrap();
+    decoder.decode(&mvs_message_black, region, &mut framebuffer).unwrap();
 
     let expected = RGB8::new(0x01, 0x01, 0x01);
 
@@ -160,10 +160,10 @@ fn mvs_primary_dct_decode() {
         0x31, 0x31, 0x31,
     ];
 
-    decoder.decode(&quantization, &mut framebuffer, region).unwrap();
+    decoder.decode(&quantization, region, &mut framebuffer).unwrap();
 
     decoder
-        .decode(&yellow_blue_diamonds_pattern, &mut framebuffer, region)
+        .decode(&yellow_blue_diamonds_pattern, region, &mut framebuffer)
         .unwrap();
 
     let expected_mvs_yellow_blue_decoded = include_bytes!("../../test_data/mvs/mvs_test_yellow_blue.bin");
@@ -209,7 +209,7 @@ fn mvs_quantization_decode() {
         704, 864, 1024, 1200,
     ];
 
-    decoder.decode(&quantization_message, &mut framebuffer, region).unwrap();
+    decoder.decode(&quantization_message, region, &mut framebuffer).unwrap();
 
     assert_eq!(decoder.luminance_multipliers(), expected_luminance_multipliers);
     assert_eq!(decoder.chrominance_multipliers(), expected_chrominance_multipliers);
@@ -820,7 +820,7 @@ fn mvs_test_desktop() {
         desktop_10, desktop_11, desktop_12,
     ];
     for desktop in desktops {
-        decoder.decode(&desktop.data, &mut framebuffer, desktop.region).unwrap();
+        decoder.decode(&desktop.data, desktop.region, &mut framebuffer).unwrap();
     }
 
     let expected_desktop_decoded = include_bytes!("../../test_data/mvs/mvs_test_desktop.bin");
