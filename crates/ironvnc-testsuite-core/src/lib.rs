@@ -5,6 +5,7 @@ use ironvnc_core::{
     define_encoding_set, FindLength, Pdu, PduDecode, PduDecodeOwned, PduEncode, ReadCursor, WriteCursor,
 };
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
+use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::encoding::Zlib;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
 use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
@@ -33,6 +34,7 @@ define_encoding_set! {
         ArdCursorPosition,
         DesktopSize,
         CopyRect,
+        DesktopName,
     }
 }
 

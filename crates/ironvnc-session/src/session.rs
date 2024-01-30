@@ -8,7 +8,7 @@ use std::collections::HashMap as Map;
 use anyhow::Context as _;
 use ironvnc_core::{
     cast_int, EncodingId, EncodingSet, FindLengthWithCtx as _, PduDecodeWithContext as _, PduEncode as _, PixelFormat,
-    TypeTag as _, WriteBuf,
+    TypeTag as _, VncString, WriteBuf,
 };
 use ironvnc_graphics::{Framebuffer, COLOR_DARK};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, MouseButtonMask};
@@ -70,6 +70,7 @@ pub struct SessionCtx {
     pub pointer: PointerCtx,
     pub event_queue: EventQueue,
     pub extensions: Extensions,
+    pub server_name: VncString,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -115,6 +116,7 @@ impl Session {
                 },
                 event_queue: EventQueue::default(),
                 extensions: Extensions::new(),
+                server_name: server_init.name.into_owned(),
             },
             message_handlers: Map::new(),
             rectangle_handlers: Map::new(),

@@ -5,6 +5,7 @@ use ironvnc_core::{
 };
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
+use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc_session::{
@@ -48,6 +49,8 @@ impl SessionPreset for RfbextPreset {
         // > A client which requests the DesktopSize pseudo-encoding is declaring that it is capable of
         // > coping with a change in the framebuffer width and/or height.
         session.register_rectangle_handler(make_rectangle_handler(on_desktop_size));
+
+        session.register_rectangle_handler(make_rectangle_handler((EncodingId::DESKTOP_NAME, on_desktop_name)));
 
         let raw_decoder = ironvnc_graphics::raw::RawDecoder::new(session.ctx.display.pixel_format);
         let zlib_decoder = ironvnc_graphics::zlib::ZlibDecoder::new(raw_decoder);
@@ -283,6 +286,23 @@ fn on_copy_rect(ctx: &mut SessionCtx, header: RectangleHeader, payload: &[u8]) -
         width: header.width,
         height: header.height,
     });
+
+    Ok(())
+}
+
+pub fn on_desktop_name(ctx: &mut SessionCtx, _: RectangleHeader, payload: &[u8]) -> SessionResult<()> {
+    // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#7712desktopname-pseudo-encoding
+    // > The pseudo-rectangle's x-position, y-position, width, and height must be zero.
+    // > After the rectangle header, a string with the new name follows.
+    let desktop_name = DesktopName::decode(payload)?;
+
+    info!(
+        old_name = ?ctx.server_name,
+        new_name = ?desktop_name.name,
+        "Desktop name was changed"
+    );
+
+    ctx.server_name = desktop_name.name.into_owned();
 
     Ok(())
 }

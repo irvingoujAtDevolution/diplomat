@@ -20,6 +20,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::EXTENDED_DESKTOP_SIZE),
         Just(EncodingId::DESKTOP_SIZE),
         Just(EncodingId::COPY_RECT),
+        Just(EncodingId::DESKTOP_NAME),
     ]
     .no_shrink()
 }
@@ -109,6 +110,15 @@ pub fn encoding_data(
                     let mut data = Vec::with_capacity(size_of_val(&src_x) + size_of_val(&src_y));
                     data.extend_from_slice(&src_x.to_be_bytes());
                     data.extend_from_slice(&src_y.to_be_bytes());
+                    Just(data)
+                }).prop_map_into().no_shrink().boxed()
+            }
+            EncodingId::DESKTOP_NAME => {
+                vec(any::<u8>(), len).prop_flat_map(move |name| {
+                    let mut data: Vec<u8> = Vec::with_capacity(std::mem::size_of::<u32>() + name.len());
+                    let name_length = u32::try_from(name.len()).unwrap();
+                    data.extend_from_slice(&name_length.to_be_bytes());
+                    data.extend_from_slice(&name);
                     Just(data)
                 }).prop_map_into().no_shrink().boxed()
             },

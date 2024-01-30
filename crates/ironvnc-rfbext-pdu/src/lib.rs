@@ -10,3 +10,4 @@ pub mod screen;
 pub mod fence;
 
 pub mod copy_rect;
+pub mod desktop_name;
