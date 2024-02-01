@@ -38,7 +38,11 @@ pub fn encoding_data(
                 .prop_map(VncVec::from)
                 .no_shrink()
                 .boxed(),
-            EncodingId::ZLIB => vec(any::<u8>(), len).prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat()).prop_map_into().no_shrink().boxed(),
+            EncodingId::ZLIB => vec(any::<u8>(), len)
+                .prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat())
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
             EncodingId::CURSOR => {
                 let width = usize::from(width);
                 let height = usize::from(height);
@@ -50,7 +54,11 @@ pub fn encoding_data(
 
                 vec(any::<u8>(), cursor_size).prop_map_into().no_shrink().boxed()
             }
-            EncodingId::ARD_MVS => vec(any::<u8>(), len).prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat()).prop_map_into().no_shrink().boxed(),
+            EncodingId::ARD_MVS => vec(any::<u8>(), len)
+                .prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat())
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
             EncodingId::ARD_DISPLAY_INFO => {
                 let n_displays = u16::try_from(len).unwrap(); // never panic because `len` max value is 32
                 any::<u32>()
@@ -73,9 +81,11 @@ pub fn encoding_data(
                     .no_shrink()
                     .boxed()
             }
-            EncodingId::ARD_DISPLAY_INFO_2 => {
-                vec(any::<u8>(), len).prop_map(move |payload| [(len as u16).to_be_bytes().as_slice(), payload.as_slice()].concat()).prop_map_into().no_shrink().boxed()
-            },
+            EncodingId::ARD_DISPLAY_INFO_2 => vec(any::<u8>(), len)
+                .prop_map(move |payload| [(len as u16).to_be_bytes().as_slice(), payload.as_slice()].concat())
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
             EncodingId::ARD_CURSOR_IMAGE_ALPHA => {
                 let cursor_length = u32::try_from(len).unwrap();
                 any::<u32>()
@@ -93,35 +103,43 @@ pub fn encoding_data(
             }
             EncodingId::ARD_CURSOR_POSITION => Just(VncVec::from(Vec::new())).boxed(),
             EncodingId::EXTENDED_DESKTOP_SIZE => {
-                (0..5u8).prop_flat_map(|screens_count|
-                (
-                    Just(vec![screens_count]),
-                    vec(any::<u8>(), 3 /* padding */ + Screen::FIXED_PART_SIZE * usize::try_from(screens_count).expect("Length is within 1..128 range. We shouldn't panic here")),
-                ))
+                (0..5u8)
+                    .prop_flat_map(|screens_count| {
+                        (
+                            Just(vec![screens_count]),
+                            vec(
+                                any::<u8>(),
+                                3 /* padding */ + Screen::FIXED_PART_SIZE * usize::from(screens_count),
+                            ),
+                        )
+                    })
                     .prop_map(|(screens_count, body)| [screens_count, body].concat())
                     .prop_map_into()
                     .no_shrink()
                     .boxed()
             }
             EncodingId::DESKTOP_SIZE => Just(VncVec::from(Vec::new())).boxed(),
-            EncodingId::COPY_RECT => {
-                any::<(u16, u16)>().prop_flat_map(|(src_x, src_y)| {
-
+            EncodingId::COPY_RECT => any::<(u16, u16)>()
+                .prop_flat_map(|(src_x, src_y)| {
                     let mut data = Vec::with_capacity(size_of_val(&src_x) + size_of_val(&src_y));
                     data.extend_from_slice(&src_x.to_be_bytes());
                     data.extend_from_slice(&src_y.to_be_bytes());
                     Just(data)
-                }).prop_map_into().no_shrink().boxed()
-            }
-            EncodingId::DESKTOP_NAME => {
-                vec(any::<u8>(), len).prop_flat_map(move |name| {
+                })
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
+            EncodingId::DESKTOP_NAME => vec(any::<u8>(), len)
+                .prop_flat_map(move |name| {
                     let mut data: Vec<u8> = Vec::with_capacity(std::mem::size_of::<u32>() + name.len());
                     let name_length = u32::try_from(name.len()).unwrap();
                     data.extend_from_slice(&name_length.to_be_bytes());
                     data.extend_from_slice(&name);
                     Just(data)
-                }).prop_map_into().no_shrink().boxed()
-            },
+                })
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()

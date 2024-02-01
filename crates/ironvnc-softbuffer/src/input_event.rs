@@ -1,12 +1,12 @@
 use ironvnc_input::TouchPhase;
-pub use ironvnc_input::{KeySym, MouseButton};
+pub use ironvnc_input::{Keysym, MouseButton};
 use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 
 #[derive(Debug)]
 pub enum InputEvent {
     Key {
         is_down: bool,
-        key: KeySym,
+        key: Keysym,
     },
     PointerMoved {
         x: u16,

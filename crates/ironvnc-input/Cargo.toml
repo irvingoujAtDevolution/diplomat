@@ -17,3 +17,6 @@ test = false
 
 [features]
 default = []
+
+[dependencies]
+"xkeysym" = "0.2"

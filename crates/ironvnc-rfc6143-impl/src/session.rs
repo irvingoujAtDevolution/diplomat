@@ -2,7 +2,7 @@ use ironvnc_core::{
     self, EncodingId, FindLength as _, PduDecode as _, PduEncode as _, ReadCursor, RectangleHeader, TypeTag as _,
     WriteBuf,
 };
-use ironvnc_input::{KeySym, MouseButton, TouchPhase};
+use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_pdu::client::{ClientCutText, KeyEvent, MouseButtonMask, PointerEvent};
 use ironvnc_rfc6143_pdu::clipboard::VncClipboard;
 use ironvnc_rfc6143_pdu::encoding;
@@ -87,7 +87,7 @@ pub fn on_cursor(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KeyAction {
     pub is_down: bool,
-    pub key: KeySym,
+    pub key: Keysym,
 }
 
 impl SessionAction for KeyAction {}
@@ -133,11 +133,11 @@ pub struct CutTextAction {
 impl SessionAction for CutTextAction {}
 
 pub fn on_key(KeyAction { is_down, key }: KeyAction, out: &mut WriteBuf) -> SessionResult<()> {
-    trace!(is_down, %key, "Key event");
+    trace!(is_down, ?key, "Key event");
 
     KeyEvent {
         down_flag: is_down,
-        key: key.as_u32(),
+        key: key.raw(),
     }
     .encode_buf(out)?;
 

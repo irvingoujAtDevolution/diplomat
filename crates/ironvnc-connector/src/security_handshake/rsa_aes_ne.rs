@@ -523,7 +523,7 @@ fn compute_hash(
 
     hasher.update(&second_key_raw);
 
-    Ok(hasher.finalize().try_into().unwrap())
+    Ok(hasher.finalize().into())
 }
 
 impl SecurityHandshake<SecurityType> for RsaAesNeSecurityHandshake {

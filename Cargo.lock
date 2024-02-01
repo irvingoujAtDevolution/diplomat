@@ -1623,6 +1623,9 @@ dependencies = [
 [[package]]
 name = "ironvnc-input"
 version = "0.1.0"
+dependencies = [
+ "xkeysym",
+]
 
 [[package]]
 name = "ironvnc-qemu-impl"
