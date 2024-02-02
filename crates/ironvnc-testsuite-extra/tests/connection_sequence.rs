@@ -1,5 +1,4 @@
 use std::pin::Pin;
-use std::task::{Context, Poll};
 use std::time::Duration;
 
 use bytes::BytesMut;
@@ -8,6 +7,7 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
+use ironvnc_async::framed::{FramedRead, FramedWrite, StreamWrapper};
 use ironvnc_connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc_connector::secret::Secret;
 use ironvnc_core::{BitsPerPixel, GetHint, PduEncode, PixelFormat, SecurityType, VncStr};
@@ -18,7 +18,6 @@ use ironvnc_rfc6143_pdu::initialisation::{OwnedServerInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge};
 use rand_core::OsRng;
 use rstest::rstest;
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 struct MockStream {
     idx: usize,
@@ -40,38 +39,62 @@ impl MockStream {
         self
     }
 }
+impl FramedRead for MockStream {
+    type ReadFut<'r> = Pin<Box<dyn std::future::Future<Output = std::io::Result<usize>> + Send + Sync + 'r>>
+        where Self: 'r;
 
-impl AsyncRead for MockStream {
-    fn poll_read(mut self: Pin<&mut Self>, _cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
+    fn read<'a>(&'a mut self, buf: &'a mut BytesMut) -> Self::ReadFut<'a> {
         let idx = self.idx;
 
-        if let Some(message) = self.msg_queue.get_mut(idx) {
+        let amount = if let Some(message) = self.msg_queue.get_mut(idx) {
             assert!(!message.is_empty());
 
-            let amount = std::cmp::min(buf.remaining(), message.len());
-            let to_copy = message.split_to(amount);
-            buf.put_slice(&to_copy);
+            let initial_buf_len = buf.len();
+            buf.resize(initial_buf_len + message.len(), 0);
 
-            if message.is_empty() {
-                self.idx += 1;
-            }
-        }
+            let dst = &mut buf[initial_buf_len..];
+            dst.copy_from_slice(message);
 
-        Poll::Ready(Ok(()))
+            self.idx += 1;
+
+            message.len()
+        } else {
+            0
+        };
+
+        Box::pin(async move { Ok(amount) })
     }
 }
 
-impl AsyncWrite for MockStream {
-    fn poll_write(self: Pin<&mut Self>, _: &mut Context<'_>, buf: &[u8]) -> Poll<Result<usize, std::io::Error>> {
-        Poll::Ready(Ok(buf.len()))
+impl FramedWrite for MockStream {
+    type WriteAllFut<'w> = Pin<Box<dyn std::future::Future<Output = std::io::Result<()>> + Send + Sync + 'w>>
+        where Self: Sized;
+
+    fn write_all<'a>(&'a mut self, _: &'a [u8]) -> Self::WriteAllFut<'a> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+impl StreamWrapper for MockStream {
+    type InnerStream = MockStream;
+
+    fn from_inner(stream: Self::InnerStream) -> Self {
+        Self {
+            idx: stream.idx,
+            msg_queue: stream.msg_queue.clone(),
+        }
     }
 
-    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), std::io::Error>> {
-        Poll::Ready(Ok(()))
+    fn into_inner(self) -> Self::InnerStream {
+        self
     }
 
-    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), std::io::Error>> {
-        Poll::Ready(Ok(()))
+    fn get_inner(&self) -> &Self::InnerStream {
+        self
+    }
+
+    fn get_inner_mut(&mut self) -> &mut Self::InnerStream {
+        self
     }
 }
 
@@ -617,20 +640,31 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
 #[case::v38_vencrypt_x509_vnc_security(v38_vencrypt_x509_vnc_security_case())]
 #[case::v38_vencrypt_x509_plain_security(v38_vencrypt_x509_plain_security_case())]
 #[tokio::test]
-async fn connect(#[case] mut test_case: TestCase) {
-    loop {
-        let result = ironvnc_async::connector::connect(&mut test_case.stream, &mut test_case.connector)
-            .await
-            .expect("connection result");
+async fn connect(#[case] test_case: TestCase) {
+    let TestCase {
+        stream,
+        mut connector,
+        result: expected_result,
+        ..
+    } = test_case;
 
+    let (mut stream, mut result) = ironvnc_async::connector::connect(stream, &mut connector)
+        .await
+        .expect("connection result");
+
+    loop {
         match result {
             ConnectionState::Connected(result) => {
-                assert_eq!(result, test_case.result);
+                assert_eq!(result, expected_result);
                 break;
             }
             ConnectionState::TransportUpgrade(_) => {
-                test_case.connector.mark_transport_as_upgraded();
+                connector.mark_transport_as_upgraded();
             }
         }
+
+        (stream, result) = ironvnc_async::connector::connect(stream, &mut connector)
+            .await
+            .expect("connection result");
     }
 }

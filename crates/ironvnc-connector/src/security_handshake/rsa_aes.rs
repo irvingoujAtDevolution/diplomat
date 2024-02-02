@@ -41,6 +41,10 @@ impl SecurityHandshake<SecurityType> for RsaAesSecurityHandshake {
     }
 
     fn transport_upgrade_type(&mut self) -> Option<TransportUpgradeType> {
-        Some(TransportUpgradeType::RA2(self.handshake.take_ra2_context()))
+        if self.handshake.state().is_terminal() {
+            Some(TransportUpgradeType::RA2(self.handshake.take_ra2_context()))
+        } else {
+            None
+        }
     }
 }

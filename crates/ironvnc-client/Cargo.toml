@@ -19,6 +19,7 @@ test = false
 
 [dependencies]
 ironvnc-async.workspace = true
+ironvnc-tokio.workspace = true
 ironvnc-softbuffer.workspace = true
 ironvnc-clipboard.workspace = true
 ironvnc = { workspace = true, features = ["full"] }
@@ -29,7 +30,7 @@ clap = { version = "4.4", features = ["derive"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 shadow-rs = "0.26"
 tap = "1.0"
-tokio = { version = "1.35", default-features = false, features = ["rt", "net", "time", "fs", "macros"] }
+tokio = { version = "1.35", default-features = false, features = ["rt", "net", "macros"] }
 tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "local-time"] }
 tracing.workspace = true
 smallvec = "1.13"

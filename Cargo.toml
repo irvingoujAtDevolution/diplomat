@@ -27,6 +27,8 @@ ironultravnc-pdu = { version = "0.1", path = "crates/ironultravnc-pdu" }
 ironvencrypt-impl = { version = "0.1", path = "crates/ironvencrypt-impl" }
 ironvencrypt-pdu = { version = "0.1", path = "crates/ironvencrypt-pdu" }
 ironvnc-async = { version = "0.1", path = "crates/ironvnc-async" }
+ironvnc-tokio = { version = "0.1", path = "crates/ironvnc-tokio" }
+ironvnc-futures = { version = "0.1", path = "crates/ironvnc-futures" }
 ironvnc-connector = { version = "0.1", path = "crates/ironvnc-connector" }
 ironvnc-core = { version = "0.1", path = "crates/ironvnc-core" }
 ironvnc-clipboard = { version = "0.1", path = "crates/ironvnc-clipboard" }

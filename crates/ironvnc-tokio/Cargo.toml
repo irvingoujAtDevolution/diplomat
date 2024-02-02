@@ -1,0 +1,23 @@
+[package]
+name = "ironvnc-tokio"
+version = "0.1.0"
+description = "ironvnc-async traits implementation above Tokio’s traits"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+doctest = false
+test = false
+
+[dependencies]
+ironvnc-core = { workspace = true, features = ["std", "bytes"] }
+ironvnc-async.workspace = true
+bytes = "1.5"
+tokio = { version = "1.35", default-features = false, features = ["io-util"] }
+tokio-util = { version = "0.7", features = ["codec"] }
+futures-util = { version = "0.3", features = ["sink"] }

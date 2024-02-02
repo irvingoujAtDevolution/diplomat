@@ -12,7 +12,7 @@ use ironrealvnc_pdu::rsa_aes::{
     ChallengeExchange, CredentialsRequirement, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage,
     HASH_SIZE,
 };
-use ironvnc_core::{cast_length, PduDecode, PduEncode, SecurityType, VncSlice, WriteBuf};
+use ironvnc_core::{cast_length, ErrorContext, PduDecode, PduEncode, SecurityType, VncSlice, WriteBuf};
 use num_bigint_dig::BigUint;
 use rsa::traits::PublicKeyParts;
 use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
@@ -560,7 +560,7 @@ impl Ra2Context {
         }
     }
 
-    pub fn decrypt(&mut self, message: RsaAesMessage) -> Result<Vec<u8>, Error> {
+    pub fn decrypt(&mut self, message: RsaAesMessage) -> Result<Vec<u8>, ironvnc_core::Error> {
         let msg_size: u16 = cast_length!(message.body_length(), "RsaAex decrypt", "message size")?;
         let payload = aead::Payload {
             msg: &message.encrypted_message,
@@ -570,7 +570,9 @@ impl Ra2Context {
         let decrypted = self
             .server_cipher
             .decrypt(self.server_nonce.as_ref().into(), payload)
-            .map_err(|err| Error::new("AES-EAX decryption failed").with_reason(err.to_string().into()))?;
+            .map_err(|err| ironvnc_core::Error::Other {
+                context: ErrorContext::new("AES-EAX encryption failed").with_reason(err.to_string()),
+            })?;
 
         for item in self.server_nonce.as_mut().iter_mut() {
             let (new_val, was_overflowed) = item.overflowing_add(1);
@@ -586,7 +588,7 @@ impl Ra2Context {
         Ok(decrypted)
     }
 
-    pub fn encrypt(&mut self, payload: &[u8]) -> Result<Vec<u8>, Error> {
+    pub fn encrypt(&mut self, payload: &[u8]) -> Result<Vec<u8>, ironvnc_core::Error> {
         let payload_length: u16 = cast_length!(payload.len(), "RA2Context encrypt", "payload length")?;
 
         let encrypted = self
@@ -598,7 +600,9 @@ impl Ra2Context {
                     aad: &payload_length.to_be_bytes(),
                 },
             )
-            .map_err(|err| Error::new("AES-EAX decryption failed").with_reason(err.to_string().into()))?;
+            .map_err(|err| ironvnc_core::Error::Other {
+                context: ErrorContext::new("AES-EAX encryption failed").with_reason(err.to_string()),
+            })?;
 
         for item in self.client_nonce.as_mut().iter_mut() {
             let (new_val, was_overflowed) = item.overflowing_add(1);

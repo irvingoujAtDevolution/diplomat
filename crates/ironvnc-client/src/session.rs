@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use ironvnc::ard_impl::ArdPreset;
-use ironvnc::connector::client::GenericAuthIdentity;
+use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc::connector::security_handshake::TransportUpgradeType;
 use ironvnc::core::{EncodingId, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion};
@@ -14,11 +14,12 @@ use ironvnc::rfc6143_impl::{
 use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{MustPoll, ReadyToProcess, Session, SessionEvent};
+use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_async::framed::Framed;
-use ironvnc_async::transport::{ErasedReadWrite, Ra2Stream};
+use ironvnc_async::framed::{Framed, StreamWrapper};
 use ironvnc_clipboard::ClientClipboardMessageSender;
 use ironvnc_softbuffer::{FrontendHandle, InputEvent, UiEvent};
+use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, LocalTokioStream, TokioRa2Stream};
 use smallvec::SmallVec;
 use tap::prelude::*;
 use tokio::net::TcpStream;
@@ -167,24 +168,28 @@ async fn connect(
     host: String,
     port: u16,
     auth_identity: GenericAuthIdentity,
-) -> anyhow::Result<(ConnectionResult, ErasedReadWrite)> {
-    let mut transport = TcpStream::connect((host.clone(), port))
-        .await
-        .context("couldn't connect to host using TCP")?
-        .pipe(Box::new) as ErasedReadWrite;
-    let mut connector = ironvnc::connector::client::ClientConnector::from_auth_identity(auth_identity);
+) -> anyhow::Result<(ConnectionResult, LocalTokioStream<ErasedReadWrite>)> {
+    let transport = LocalTokioStream::from_inner(
+        TcpStream::connect((host.clone(), port))
+            .await
+            .context("couldn't connect to host using TCP")?
+            .pipe(Box::new) as ErasedReadWrite,
+    );
+    let mut connector = ClientConnector::from_auth_identity(auth_identity);
 
     trace!("TCP connection established");
 
-    let result = loop {
-        let connection_state = ironvnc_async::connector::connect(&mut transport, &mut connector)
-            .await
-            .context("VNC connection sequence failed")?;
+    let (mut transport, mut connection_state) = ironvnc_async::connector::connect(transport, &mut connector)
+        .await
+        .context("VNC connection sequence failed")?;
 
-        match connection_state {
-            ConnectionState::Connected(result) => break result,
+    let (connection_result, transport) = loop {
+        transport = match connection_state {
+            ConnectionState::Connected(result) => break (result, transport),
             ConnectionState::TransportUpgrade(upgrade_type) => {
-                let new_transport = match upgrade_type {
+                let stream = transport.into_inner();
+
+                let upgraded_transport = match upgrade_type {
                     TransportUpgradeType::TLS => {
                         let mut config = tokio_rustls::rustls::client::ClientConfig::builder()
                             .with_safe_defaults()
@@ -196,35 +201,41 @@ async fn connect(
                         config.key_log = Arc::new(tokio_rustls::rustls::KeyLogFile::new());
 
                         let server_name = ServerName::try_from(host.as_str()).context("invalid subject name")?;
-
-                        tokio_rustls::TlsConnector::from(Arc::new(config))
-                            .connect(server_name, transport)
-                            .await
-                            .context("TLS handshake failed")?
-                            .pipe(Box::new) as ErasedReadWrite
+                        LocalTokioStream::from_inner(
+                            tokio_rustls::TlsConnector::from(Arc::new(config))
+                                .connect(server_name, stream)
+                                .await
+                                .context("TLS handshake failed")?
+                                .pipe(Box::new) as ErasedReadWrite,
+                        )
                     }
                     TransportUpgradeType::RA2(ref mut context) => {
                         let context = context
                             .take()
                             .context("RA2 context is missed. Can't do transport upgrade")?;
 
-                        Box::new(Ra2Stream::new(transport, context)) as ErasedReadWrite
+                        LocalTokioStream::from_inner(
+                            TokioRa2Stream::new(stream, Ra2Codec::new(context)).pipe(Box::new) as ErasedReadWrite
+                        )
                     }
                 };
 
                 debug!(?upgrade_type, "Upgraded transport");
                 connector.mark_transport_as_upgraded();
-
-                transport = new_transport;
+                upgraded_transport
             }
         };
+
+        (transport, connection_state) = ironvnc_async::connector::connect(transport, &mut connector)
+            .await
+            .context("VNC connection sequence failed")?;
     };
 
-    Ok((result, transport))
+    Ok((connection_result, transport))
 }
 
 async fn ignite_session(
-    framed: &mut Framed<ErasedReadWrite>,
+    framed: &mut LocalTokioFramed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
     connection_result: ConnectionResult,
     options: SessionOptions,
@@ -289,7 +300,7 @@ async fn ignite_session(
 
 #[instrument("session", skip_all)]
 async fn active_session(
-    mut framed: Framed<ErasedReadWrite>,
+    mut framed: LocalTokioFramed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
     mut input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
     mut session: Session,

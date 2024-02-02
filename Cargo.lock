@@ -1499,18 +1499,11 @@ dependencies = [
 name = "ironvnc-async"
 version = "0.1.0"
 dependencies = [
- "asynchronous-codec",
  "bytes",
- "futures-core",
- "futures-sink",
- "futures-util",
  "ironrealvnc-pdu",
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
- "tap",
- "tokio",
- "tokio-util",
  "tracing",
 ]
 
@@ -1526,6 +1519,7 @@ dependencies = [
  "ironvnc-async",
  "ironvnc-clipboard",
  "ironvnc-softbuffer",
+ "ironvnc-tokio",
  "rand_core",
  "shadow-rs",
  "smallvec",
@@ -1590,6 +1584,17 @@ dependencies = [
  "bitflags 2.4.2",
  "bstr",
  "bytes",
+]
+
+[[package]]
+name = "ironvnc-futures"
+version = "0.1.0"
+dependencies = [
+ "asynchronous-codec",
+ "bytes",
+ "futures-util",
+ "ironvnc-async",
+ "ironvnc-core",
 ]
 
 [[package]]
@@ -1757,6 +1762,18 @@ dependencies = [
  "rand_core",
  "rstest",
  "tokio",
+]
+
+[[package]]
+name = "ironvnc-tokio"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "futures-util",
+ "ironvnc-async",
+ "ironvnc-core",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]
