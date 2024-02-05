@@ -30,7 +30,7 @@ ironrdp-cliprdr-format = { git = "https://github.com/Devolutions/IronRDP.git", r
 
 anyhow = "1"
 flate2 = { version = "1.0", features = ["zlib"] }
-tokio = { version = "1.35", default-features = false, features = ["sync"] }
+tokio = { version = "1.36", default-features = false, features = ["sync"] }
 tracing.workspace = true
 
 [target.'cfg(windows)'.dependencies]
