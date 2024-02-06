@@ -9,8 +9,7 @@ use ironvencrypt_pdu::{
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::{FramedRead, FramedWrite, StreamWrapper};
 use ironvnc_connector::client::{ClientConnector, GenericAuthIdentity};
-use ironvnc_connector::secret::Secret;
-use ironvnc_core::{BitsPerPixel, GetHint, PduEncode, PixelFormat, SecurityType, VncStr};
+use ironvnc_core::{BitsPerPixel, GetHint, PduEncode, PixelFormat, Secret, SecurityType, VncStr};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };

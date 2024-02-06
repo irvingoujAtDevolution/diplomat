@@ -9,10 +9,9 @@ use core::fmt::Debug;
 use core::mem;
 
 use ironvencrypt_pdu::*;
-use ironvnc_core::{PduDecode, PduEncode, SecurityType, WriteBuf};
+use ironvnc_core::{PduDecode, PduEncode, Secret, SecurityType, WriteBuf};
 
 use crate::client::GenericAuthIdentity;
-use crate::secret::Secret;
 use crate::security_handshake::vencrypt::plain::VeNCryptPlainSecurityHandshake;
 use crate::security_handshake::vencrypt::x509::VeNCryptX509Handshake;
 use crate::security_handshake::{

@@ -48,3 +48,6 @@ pub use self::write_buf::*;
 mod arbitrary;
 #[cfg(feature = "arbitrary")]
 pub use self::arbitrary::*;
+
+mod secret;
+pub use self::secret::*;

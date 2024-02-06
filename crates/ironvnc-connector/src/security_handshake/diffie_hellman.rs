@@ -16,13 +16,12 @@ use aes::cipher::block_padding::NoPadding;
 use aes::cipher::{BlockEncryptMut, KeyInit};
 use aes::Aes128;
 use ecb::Encryptor as EcbEncryptor;
-use ironvnc_core::{PduDecode, PduEncode, SecurityType, WriteBuf, WriteCursor};
+use ironvnc_core::{PduDecode, PduEncode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
 use num_bigint_dig::BigUint;
 
 use crate::client::GenericAuthIdentity;
 use crate::rand::write_random_bytes;
-use crate::secret::Secret;
 use crate::security_handshake::{SecurityHandshake, VncRand};
 use crate::{ConnectorResult, Error, NextFrameInfo, Sequence, State};
 

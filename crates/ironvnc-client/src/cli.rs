@@ -2,8 +2,7 @@ use std::collections::HashSet;
 use std::str::FromStr;
 
 use clap::Parser;
-use ironvnc::connector::secret::Secret;
-use ironvnc::core::EncodingId;
+use ironvnc::core::{EncodingId, Secret};
 use shadow_rs::shadow;
 
 shadow!(build);

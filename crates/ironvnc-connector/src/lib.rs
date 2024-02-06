@@ -10,7 +10,6 @@ mod macros;
 
 pub mod client;
 pub mod rand;
-pub mod secret;
 pub mod security_handshake;
 
 use core::any::Any;

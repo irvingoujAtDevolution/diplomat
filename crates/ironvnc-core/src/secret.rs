@@ -2,15 +2,22 @@ use core::fmt;
 
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-// TODO(@CBenoit): move to ironvnc-core
-
-#[derive(Zeroize, ZeroizeOnDrop, Eq, PartialEq, Default, Clone)]
+#[derive(Eq, PartialEq, Default, Clone)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct Secret<T: Zeroize>(T);
 
 impl<T: Zeroize> Secret<T> {
     pub fn new(inner: T) -> Self {
         Self(inner)
+    }
+}
+
+impl<T> Zeroize for Secret<T>
+where
+    T: Zeroize,
+{
+    fn zeroize(&mut self) {
+        self.0.zeroize()
     }
 }
 
@@ -45,5 +52,13 @@ impl<T: Zeroize> AsMut<T> for Secret<T> {
 impl<T: Zeroize> From<T> for Secret<T> {
     fn from(inner: T) -> Self {
         Self(inner)
+    }
+}
+
+impl<T: Zeroize> ZeroizeOnDrop for Secret<T> {}
+
+impl<T: Zeroize> Drop for Secret<T> {
+    fn drop(&mut self) {
+        self.0.zeroize()
     }
 }

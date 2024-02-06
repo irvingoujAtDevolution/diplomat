@@ -2,14 +2,13 @@ use alloc::boxed::Box;
 use alloc::fmt::Debug;
 use alloc::string::String;
 
-use ironvnc_core::{IntoOwned as _, PduDecode as _, PduEncode as _, SecurityType, WriteBuf};
+use ironvnc_core::{IntoOwned as _, PduDecode as _, PduEncode as _, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
 use ironvnc_rfc6143_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use tap::prelude::*;
 
-use crate::secret::Secret;
 use crate::security_handshake::{
     AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, MsLogon2SecurityHandshake,
     NoSecurityHandshake, RsaAesNeSecurityHandshake, RsaAesSecurityHandshake, SecurityHandshake, TransportUpgradeType,

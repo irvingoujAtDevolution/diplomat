@@ -12,7 +12,7 @@ use ironrealvnc_pdu::rsa_aes::{
     ChallengeExchange, CredentialsRequirement, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage,
     HASH_SIZE,
 };
-use ironvnc_core::{cast_length, ErrorContext, PduDecode, PduEncode, SecurityType, VncSlice, WriteBuf};
+use ironvnc_core::{cast_length, ErrorContext, PduDecode, PduEncode, Secret, SecurityType, VncSlice, WriteBuf};
 use num_bigint_dig::BigUint;
 use rsa::traits::PublicKeyParts;
 use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
@@ -20,7 +20,6 @@ use sha1::{Digest, Sha1};
 
 use crate::alloc::string::ToString;
 use crate::client::GenericAuthIdentity;
-use crate::secret::Secret;
 use crate::security_handshake::{SecurityHandshake, VncRand};
 use crate::{Error, NextFrameInfo, Sequence, State};
 

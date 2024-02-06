@@ -14,11 +14,10 @@ use ironultravnc_pdu::mslogon2::{
     MsLogon2DhChallenge, MsLogon2Response, MSLOGON_DH_KEY_SIZE, MSLOGON_ENCRYPTED_PASSWORD_SIZE,
     MSLOGON_ENCRYPTED_USERNAME_SIZE,
 };
-use ironvnc_core::{PduDecode, PduEncode, SecurityType, WriteBuf, WriteCursor};
+use ironvnc_core::{PduDecode, PduEncode, Secret, SecurityType, WriteBuf, WriteCursor};
 
 use crate::client::GenericAuthIdentity;
 use crate::rand::write_random_bytes;
-use crate::secret::Secret;
 use crate::security_handshake::diffie_hellman::dh_authenticate;
 use crate::security_handshake::{SecurityHandshake, VncRand};
 use crate::{Error, NextFrameInfo, Sequence, State};
