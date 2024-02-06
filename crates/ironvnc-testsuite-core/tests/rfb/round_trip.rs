@@ -1,8 +1,9 @@
-use ironvnc_core::{FindLengthWithCtx as _, PduDecodeWithContext, PduEncode, ReadCursor};
+use ironvnc_core::{FindLengthWithCtx, PduDecodeWithContext, PduEncode, ReadCursor};
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::{CopyRect, CopyRectHint};
 use ironvnc_rfbext_pdu::desktop_name::{DesktopName, DesktopNameHint};
 use ironvnc_rfbext_pdu::fence::{Fence, FenceHint};
+use ironvnc_rfbext_pdu::last_rect::{LastRect, LastRectHint};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
     ClientCutText, ClientPduHint, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat,
@@ -30,6 +31,7 @@ fn framebuffer_update() {
         let ctx = MandatoryServerMessageContext { pixel_format, encoding_set: &TestEncodingSet };
 
         let buf = message.encode_vec().expect("message payload");
+
         let expected_length = FramebufferUpdate::find_frame_length_with_ctx(&buf, &ctx).expect("find_frame_length_with_ctx").expect("frame length");
         assert_eq!(buf.len(), expected_length, "expected length");
 
@@ -79,6 +81,7 @@ encode_decode_round_trip_tests! {
     fence;
     copy_rect;
     desktop_name;
+    last_rect;
 }
 
 #[test]
@@ -146,6 +149,8 @@ fn any_payload() {
               assert_decode_encode_round_trip_property::<CopyRect>(&payload);
         } else if ironvnc_core::hint_is::<DesktopNameHint>(hint) {
             assert_decode_encode_round_trip_property::<DesktopName>(&payload);
+        } else if ironvnc_core::hint_is::<LastRectHint>(hint) {
+            assert_decode_encode_round_trip_property::<LastRect>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }

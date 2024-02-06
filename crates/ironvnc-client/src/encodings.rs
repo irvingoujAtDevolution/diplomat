@@ -5,6 +5,7 @@ use ironvnc::rfbext_pdu::copy_rect::CopyRect;
 use ironvnc::rfbext_pdu::desktop_name::DesktopName;
 use ironvnc::rfbext_pdu::encoding::{ExtendedClipboard, Zlib};
 use ironvnc::rfbext_pdu::fence::Fence;
+use ironvnc::rfbext_pdu::last_rect::LastRect;
 use ironvnc::rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
 use ironvnc::rfc6143_pdu::encoding::{Cursor, Raw};
 
@@ -31,5 +32,6 @@ define_encoding_set! {
         ContinuousUpdates,
         Fence,
         DesktopName,
+        LastRect,
     }
 }

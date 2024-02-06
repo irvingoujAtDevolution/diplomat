@@ -1,8 +1,9 @@
-use ironvnc_core::{BitsPerPixel, Hint, PduEncode, PixelFormat, SecurityType, StaticHint as _, VncString};
+use ironvnc_core::{BitsPerPixel, EncodingId, Hint, PduEncode, PixelFormat, SecurityType, StaticHint as _, VncString};
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::{DesktopName, OwnedDesktopName};
 use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags, OwnedFence};
+use ironvnc_rfbext_pdu::last_rect::LastRect;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
     ClientCutText, FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask,
@@ -91,6 +92,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(fence()).prop_map(|(_, payload)| (Fence::HINT, payload)),
         payload(copy_rect()).prop_map(|(_, payload)| (CopyRect::HINT, payload)),
         payload(desktop_name()).prop_map(|(_, payload)| (DesktopName::HINT, payload)),
+        payload(last_rect()).prop_map(|(_, payload)| (LastRect::HINT, payload)),
     ]
     .no_shrink()
 }
@@ -337,7 +339,13 @@ prop_compose! {
         pixel_format in unsound_pixel_format(),
     )
     (
-        rectangles in vec(rectangle(pixel_format), number_of_rectangles),
+        rectangles in vec(rectangle(pixel_format), number_of_rectangles).prop_filter("LastRect should be the last rectangle in a message", |rect_vec| {
+            if let Some(idx) = rect_vec.iter().position(|rect| rect.header.encoding_type == EncodingId::LAST_RECT) {
+                rect_vec.len() - 1 == idx
+            } else {
+                true
+            }
+        }),
         pixel_format in Just(pixel_format),
     ) -> (PixelFormat, OwnedFramebufferUpdate) {
         // To decode the FramebufferUpdate message we need PixelFormat.
@@ -427,6 +435,10 @@ prop_compose! {
 
 pub fn desktop_size() -> impl Strategy<Value = DesktopSize> {
     Just(DesktopSize)
+}
+
+pub fn last_rect() -> impl Strategy<Value = LastRect> {
+    Just(LastRect)
 }
 
 prop_compose! {

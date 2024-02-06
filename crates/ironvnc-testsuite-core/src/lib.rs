@@ -7,6 +7,7 @@ use ironvnc_core::{
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::encoding::Zlib;
+use ironvnc_rfbext_pdu::last_rect::LastRect;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
 use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
 
@@ -35,6 +36,7 @@ define_encoding_set! {
         DesktopSize,
         CopyRect,
         DesktopName,
+        LastRect,
     }
 }
 

@@ -4,10 +4,9 @@
 extern crate alloc;
 
 pub mod continuous_updates;
-pub mod encoding;
-pub mod screen;
-
-pub mod fence;
-
 pub mod copy_rect;
 pub mod desktop_name;
+pub mod encoding;
+pub mod fence;
+pub mod last_rect;
+pub mod screen;

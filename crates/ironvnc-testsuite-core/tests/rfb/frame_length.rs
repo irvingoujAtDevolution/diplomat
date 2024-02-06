@@ -3,6 +3,7 @@ use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContin
 use ironvnc_rfbext_pdu::copy_rect::{CopyRect, CopyRectHint};
 use ironvnc_rfbext_pdu::desktop_name::{DesktopName, DesktopNameHint};
 use ironvnc_rfbext_pdu::fence::{Fence, FenceHint};
+use ironvnc_rfbext_pdu::last_rect::{LastRect, LastRectHint};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, ScreenHint, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
     ClientCutText, ClientPduHint, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat,
@@ -105,6 +106,8 @@ fn consume_as_much_as_advertised() {
             assert_consumed_equal_frame_length_property::<CopyRect>(&payload);
         } else if ironvnc_core::hint_is::<DesktopNameHint>(hint) {
             assert_consumed_equal_frame_length_property::<DesktopName>(&payload);
+        } else if ironvnc_core::hint_is::<LastRectHint>(hint) {
+            assert_consumed_equal_frame_length_property::<LastRect>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -136,4 +139,5 @@ frame_length_tests! {
     fence;
     copy_rect;
     desktop_name;
+    last_rect;
 }

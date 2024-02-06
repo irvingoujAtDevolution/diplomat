@@ -21,6 +21,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::DESKTOP_SIZE),
         Just(EncodingId::COPY_RECT),
         Just(EncodingId::DESKTOP_NAME),
+        Just(EncodingId::LAST_RECT),
     ]
     .no_shrink()
 }
@@ -140,6 +141,7 @@ pub fn encoding_data(
                 .prop_map_into()
                 .no_shrink()
                 .boxed(),
+            EncodingId::LAST_RECT => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()

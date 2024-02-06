@@ -14,9 +14,10 @@ use alloc::vec::Vec;
 use core::mem::size_of;
 
 use ironvnc_core::{
-    BodyFindLength, BodyFindLengthWithCtx, EncodingSet, Error, FindLength as _, FindLengthWithCtx, GetHint, Hint,
-    IntoOwned, NeedsContext, Padding, Pdu, PduDecode, PduDecodeWithContext, PduEncode, PixelFormat, ReadCursor,
-    Rectangle, ServerPdu, StaticHint, StaticName, TypeTag, TypedPduDecode, TypedPduEncode, VncStr, WriteCursor,
+    BodyFindLength, BodyFindLengthWithCtx, EncodingId, EncodingSet, Error, FindLength as _, FindLengthWithCtx, GetHint,
+    Hint, IntoOwned, NeedsContext, Padding, Pdu, PduDecode, PduDecodeWithContext, PduEncode, PixelFormat, ReadCursor,
+    Rectangle, RectangleHeader, ServerPdu, StaticHint, StaticName, TypeTag, TypedPduDecode, TypedPduEncode, VncStr,
+    WriteCursor,
 };
 
 use crate::clipboard::VncClipboard;
@@ -245,10 +246,28 @@ impl BodyFindLengthWithCtx for FramebufferUpdate<'_> {
             };
 
             size_for_all_rectangles += rectangle_size;
+
+            // Stop parsing after we receive LastRect
+            if is_last_rect(rectangle_size, src.remaining()) {
+                break;
+            }
+
             src.advance(rectangle_size);
         }
 
-        Ok(Some(Self::BODY_FIXED_PART_SIZE + size_for_all_rectangles))
+        return Ok(Some(Self::BODY_FIXED_PART_SIZE + size_for_all_rectangles));
+
+        fn is_last_rect(rectangle_size: usize, bytes: &[u8]) -> bool {
+            if rectangle_size != RectangleHeader::FIXED_PART_SIZE {
+                return false;
+            }
+
+            let mut src = ReadCursor::new(bytes);
+            // can't fail as we already did the same step in find_length
+            let header = RectangleHeader::read(&mut src).unwrap();
+
+            header.encoding_type == EncodingId::LAST_RECT
+        }
     }
 }
 
@@ -293,7 +312,16 @@ impl<'de> PduDecodeWithContext<'de> for FramebufferUpdate<'de> {
         let mut rectangles = Vec::with_capacity(number_of_rectangles);
 
         for _ in 0..number_of_rectangles {
-            rectangles.push(Rectangle::read(src, ctx.encoding_set, &ctx.pixel_format)?);
+            let rectangle = Rectangle::read(src, ctx.encoding_set, &ctx.pixel_format)?;
+
+            let is_last_rect = rectangle.header.encoding_type == EncodingId::LAST_RECT;
+
+            rectangles.push(rectangle);
+
+            if is_last_rect {
+                // Stop parsing after we receive LastRect
+                break;
+            }
         }
 
         Ok(Self { rectangles })

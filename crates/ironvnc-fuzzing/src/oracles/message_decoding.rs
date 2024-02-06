@@ -12,6 +12,7 @@ use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfConti
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::fence::Fence;
+use ironvnc_rfbext_pdu::last_rect::LastRect;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
 use ironvnc_rfc6143_pdu::handshake::{
@@ -64,6 +65,7 @@ pub fn oracle(data: &[u8]) {
     decode::<Fence>(data);
     decode::<CopyRect>(data);
     decode::<DesktopName>(data);
+    decode::<LastRect>(data);
 }
 
 fn decode<'de, M>(src: &'de [u8])
