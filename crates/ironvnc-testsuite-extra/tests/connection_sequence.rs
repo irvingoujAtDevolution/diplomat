@@ -1,4 +1,5 @@
 use std::pin::Pin;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use bytes::BytesMut;
@@ -7,7 +8,6 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_async::framed::{FramedRead, FramedWrite, StreamWrapper};
 use ironvnc_connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc_core::{BitsPerPixel, Encode, GetHint, PixelFormat, Secret, SecurityType, VncStr};
 use ironvnc_rfc6143_pdu::handshake::{
@@ -38,62 +38,38 @@ impl MockStream {
         self
     }
 }
-impl FramedRead for MockStream {
-    type ReadFut<'r> = Pin<Box<dyn std::future::Future<Output = std::io::Result<usize>> + Send + Sync + 'r>>
-        where Self: 'r;
 
-    fn read<'a>(&'a mut self, buf: &'a mut BytesMut) -> Self::ReadFut<'a> {
+impl AsyncRead for MockStream {
+    fn poll_read(mut self: Pin<&mut Self>, _cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
         let idx = self.idx;
 
-        let amount = if let Some(message) = self.msg_queue.get_mut(idx) {
+        if let Some(message) = self.msg_queue.get_mut(idx) {
             assert!(!message.is_empty());
 
-            let initial_buf_len = buf.len();
-            buf.resize(initial_buf_len + message.len(), 0);
+            let amount = std::cmp::min(buf.remaining(), message.len());
+            let to_copy = message.split_to(amount);
+            buf.put_slice(&to_copy);
 
-            let dst = &mut buf[initial_buf_len..];
-            dst.copy_from_slice(message);
-
-            self.idx += 1;
-
-            message.len()
-        } else {
-            0
-        };
-
-        Box::pin(async move { Ok(amount) })
-    }
-}
-
-impl FramedWrite for MockStream {
-    type WriteAllFut<'w> = Pin<Box<dyn std::future::Future<Output = std::io::Result<()>> + Send + Sync + 'w>>
-        where Self: Sized;
-
-    fn write_all<'a>(&'a mut self, _: &'a [u8]) -> Self::WriteAllFut<'a> {
-        Box::pin(async { Ok(()) })
-    }
-}
-
-impl StreamWrapper for MockStream {
-    type InnerStream = MockStream;
-
-    fn from_inner(stream: Self::InnerStream) -> Self {
-        Self {
-            idx: stream.idx,
-            msg_queue: stream.msg_queue.clone(),
+            if message.is_empty() {
+                self.idx += 1;
+            }
         }
+
+        Poll::Ready(Ok(()))
+    }
+}
+
+impl AsyncWrite for MockStream {
+    fn poll_write(self: Pin<&mut Self>, _: &mut Context<'_>, buf: &[u8]) -> Poll<Result<usize, std::io::Error>> {
+        Poll::Ready(Ok(buf.len()))
     }
 
-    fn into_inner(self) -> Self::InnerStream {
-        self
+    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), std::io::Error>> {
+        Poll::Ready(Ok(()))
     }
 
-    fn get_inner(&self) -> &Self::InnerStream {
-        self
-    }
-
-    fn get_inner_mut(&mut self) -> &mut Self::InnerStream {
-        self
+    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), std::io::Error>> {
+        Poll::Ready(Ok(()))
     }
 }
 
@@ -202,6 +178,7 @@ mod security_selectors {
 }
 
 use security_selectors::*;
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 fn server_init() -> OwnedServerInit {
     ServerInit {
@@ -647,7 +624,9 @@ async fn connect(#[case] test_case: TestCase) {
         ..
     } = test_case;
 
-    let (mut stream, mut result) = ironvnc_async::connector::connect(stream, &mut connector)
+    let mut framed = ironvnc_tokio::LocalTokioFramed::new(stream);
+
+    let mut result = ironvnc_async::connector::connect(&mut framed, &mut connector)
         .await
         .expect("connection result");
 
@@ -662,7 +641,7 @@ async fn connect(#[case] test_case: TestCase) {
             }
         }
 
-        (stream, result) = ironvnc_async::connector::connect(stream, &mut connector)
+        result = ironvnc_async::connector::connect(&mut framed, &mut connector)
             .await
             .expect("connection result");
     }

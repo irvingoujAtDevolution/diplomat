@@ -16,12 +16,10 @@ use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{MustPoll, ReadyToProcess, Session, SessionEvent};
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_async::framed::{Framed, StreamWrapper};
 use ironvnc_clipboard::ClientClipboardMessageSender;
 use ironvnc_softbuffer::{FrontendHandle, InputEvent, UiEvent};
-use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, LocalTokioStream, TokioRa2Stream};
+use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, TokioRa2Stream};
 use smallvec::SmallVec;
-use tap::prelude::*;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::ServerName;
@@ -115,7 +113,7 @@ impl VncSession {
 
         let connect_result = connect(host, port, auth_identity).await.context("connect");
 
-        let (connection_result, transport) = match connect_result {
+        let (connection_result, mut framed) = match connect_result {
             Ok(value) => value,
             Err(error) => {
                 frontend_handle.emit_connection_failure(error);
@@ -136,8 +134,6 @@ impl VncSession {
         );
 
         info!("Start active session");
-
-        let mut framed = Framed::new(transport);
 
         let run_session = || async {
             let (session, ready_to_process) = ignite_session(&mut framed, &frontend_handle, connection_result, options)
@@ -168,70 +164,79 @@ async fn connect(
     host: String,
     port: u16,
     auth_identity: GenericAuthIdentity,
-) -> anyhow::Result<(ConnectionResult, LocalTokioStream<ErasedReadWrite>)> {
-    let transport = LocalTokioStream::from_inner(
-        TcpStream::connect((host.clone(), port))
-            .await
-            .context("couldn't connect to host using TCP")?
-            .pipe(Box::new) as ErasedReadWrite,
-    );
-    let mut connector = ClientConnector::from_auth_identity(auth_identity);
+) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>)> {
+    let stream = TcpStream::connect((host.clone(), port))
+        .await
+        .context("couldn't connect to host using TCP")?;
+    let mut framed = LocalTokioFramed::new(stream);
 
     trace!("TCP connection established");
 
-    let (mut transport, mut connection_state) = ironvnc_async::connector::connect(transport, &mut connector)
+    let mut connector = ClientConnector::from_auth_identity(auth_identity);
+
+    let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)
         .await
         .context("VNC connection sequence failed")?;
 
-    let (connection_result, transport) = loop {
-        transport = match connection_state {
-            ConnectionState::Connected(result) => break (result, transport),
-            ConnectionState::TransportUpgrade(upgrade_type) => {
-                let stream = transport.into_inner();
+    let mut upgraded = match connection_state {
+        ConnectionState::Connected(result) => {
+            // No security upgrade required at the stream level, early exit.
 
-                let upgraded_transport = match upgrade_type {
-                    TransportUpgradeType::TLS => {
-                        let mut config = tokio_rustls::rustls::client::ClientConfig::builder()
-                            .with_safe_defaults()
-                            .with_custom_certificate_verifier(Arc::new(danger::NoCertificateVerification))
-                            .with_no_client_auth();
+            let stream = framed.into_inner_no_leftover();
+            let erased = LocalTokioFramed::new(Box::new(stream) as ErasedReadWrite);
+            return Ok((result, erased));
+        }
+        ConnectionState::TransportUpgrade(upgrade_type) => {
+            let stream = framed.into_inner_no_leftover();
 
-                        // https://wiki.wireshark.org/TLS#using-the-pre-master-secret
-                        // This adds support for the SSLKEYLOGFILE env variable.
-                        config.key_log = Arc::new(tokio_rustls::rustls::KeyLogFile::new());
+            let upgraded = match upgrade_type {
+                TransportUpgradeType::TLS => {
+                    let mut config = tokio_rustls::rustls::client::ClientConfig::builder()
+                        .with_safe_defaults()
+                        .with_custom_certificate_verifier(Arc::new(danger::NoCertificateVerification))
+                        .with_no_client_auth();
 
-                        let server_name = ServerName::try_from(host.as_str()).context("invalid subject name")?;
-                        LocalTokioStream::from_inner(
-                            tokio_rustls::TlsConnector::from(Arc::new(config))
-                                .connect(server_name, stream)
-                                .await
-                                .context("TLS handshake failed")?
-                                .pipe(Box::new) as ErasedReadWrite,
-                        )
-                    }
-                    TransportUpgradeType::RA2(ref mut context) => {
-                        let context = context
-                            .take()
-                            .context("RA2 context is missed. Can't do transport upgrade")?;
+                    // https://wiki.wireshark.org/TLS#using-the-pre-master-secret
+                    // This adds support for the SSLKEYLOGFILE env variable.
+                    config.key_log = Arc::new(tokio_rustls::rustls::KeyLogFile::new());
 
-                        LocalTokioStream::from_inner(
-                            TokioRa2Stream::new(stream, Ra2Codec::new(context)).pipe(Box::new) as ErasedReadWrite
-                        )
-                    }
-                };
+                    let server_name = ServerName::try_from(host.as_str()).context("invalid subject name")?;
 
-                debug!(?upgrade_type, "Upgraded transport");
-                connector.mark_transport_as_upgraded();
-                upgraded_transport
-            }
-        };
+                    let tls_stream = tokio_rustls::TlsConnector::from(Arc::new(config))
+                        .connect(server_name, stream)
+                        .await
+                        .context("TLS handshake failed")?;
 
-        (transport, connection_state) = ironvnc_async::connector::connect(transport, &mut connector)
-            .await
-            .context("VNC connection sequence failed")?;
+                    LocalTokioFramed::new(Box::new(tls_stream) as ErasedReadWrite)
+                }
+                TransportUpgradeType::RA2(ref mut context) => {
+                    let context = context
+                        .take()
+                        .context("RA2 context is missed. Can't do transport upgrade")?;
+
+                    let ra2_stream = TokioRa2Stream::new(stream, Ra2Codec::new(context));
+
+                    LocalTokioFramed::new(Box::new(ra2_stream) as ErasedReadWrite)
+                }
+            };
+
+            debug!(?upgrade_type, "Upgraded transport");
+            connector.mark_transport_as_upgraded();
+
+            upgraded
+        }
     };
 
-    Ok((connection_result, transport))
+    let connection_state = ironvnc_async::connector::connect(&mut upgraded, &mut connector)
+        .await
+        .context("VNC connection sequence failed")?;
+
+    match connection_state {
+        ConnectionState::Connected(result) => Ok((result, upgraded)),
+        ConnectionState::TransportUpgrade(_) => {
+            anyhow::bail!("double security upgrade attempted (this is a bug?)")
+        }
+    }
 }
 
 async fn ignite_session(

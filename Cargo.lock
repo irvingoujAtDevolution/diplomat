@@ -1760,6 +1760,7 @@ dependencies = [
  "ironvnc-core",
  "ironvnc-fuzzing",
  "ironvnc-rfc6143-pdu",
+ "ironvnc-tokio",
  "rand_core",
  "rstest",
  "tokio",

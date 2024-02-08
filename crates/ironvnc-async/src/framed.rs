@@ -40,20 +40,17 @@ impl<S> Framed<S> {
     pub fn peek(&self) -> &[u8] {
         &self.buf
     }
-
-    pub fn new(stream: S) -> Self {
-        Self {
-            stream,
-            buf: BytesMut::new(),
-        }
-    }
 }
 
 impl<S> Framed<S>
 where
     S: StreamWrapper,
 {
-    pub fn new_leftover(stream: S::InnerStream, leftover: BytesMut) -> Self {
+    pub fn new(stream: S::InnerStream) -> Self {
+        Self::new_with_leftover(stream, BytesMut::new())
+    }
+
+    pub fn new_with_leftover(stream: S::InnerStream, leftover: BytesMut) -> Self {
         Self {
             stream: S::from_inner(stream),
             buf: leftover,
@@ -98,7 +95,7 @@ where
 
 impl<S> Framed<S>
 where
-    S: Unpin + FramedRead,
+    S: FramedRead,
 {
     pub async fn read_frame<F>(&mut self, find_frame_length_fn: F) -> io::Result<Option<Bytes>>
     where
@@ -149,7 +146,7 @@ where
 
 impl<S> Framed<S>
 where
-    S: Unpin + FramedWrite,
+    S: FramedWrite,
 {
     pub async fn write_frame<T: Encode>(&mut self, message: &T) -> io::Result<()> {
         let mut buf = BytesMut::new();

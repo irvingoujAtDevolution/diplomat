@@ -9,7 +9,7 @@ use ironvnc_core::{SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc_rfc6143_pdu::initialisation::OwnedServerInit;
 
-use crate::framed::{Framed, FramedRead, FramedWrite, StreamWrapper};
+use crate::framed::{Framed, FramedRead, FramedWrite};
 
 #[derive(Debug, PartialEq)]
 pub struct ConnectionResult {
@@ -25,11 +25,13 @@ pub enum ConnectionState<'a> {
 }
 
 #[instrument(skip_all, fields(version))]
-pub async fn connect<'a, S>(stream: S, connector: &'a mut ClientConnector) -> io::Result<(S, ConnectionState<'a>)>
+pub async fn connect<'a, S>(
+    framed: &mut Framed<S>,
+    connector: &'a mut ClientConnector,
+) -> io::Result<ConnectionState<'a>>
 where
-    S: FramedRead + FramedWrite + StreamWrapper + Unpin,
+    S: FramedRead + FramedWrite,
 {
-    let mut framed = Framed::new(stream);
     let mut buf = WriteBuf::new();
 
     trace!("Begin connection procedure");
@@ -46,7 +48,7 @@ where
                 hint = ?next_frame_info.hint(),
                 "Wait for PDU"
             );
-            let pdu = read_next_frame(&mut framed, next_frame_info).await?;
+            let pdu = read_next_frame(framed, next_frame_info).await?;
 
             trace!(length = pdu.len(), "PDU received");
 
@@ -70,16 +72,13 @@ where
             ClientConnectorState::TransportUpgrade { .. } => {
                 info!("Transport upgrade is required");
 
-                // Ensure there are no leftovers.
-                let stream = framed.into_inner_no_leftover();
-
                 let ClientConnectorState::TransportUpgrade { upgrade_type, .. } = &mut connector.state else {
                     // NOTE: Borrow checker "problem case 3", will be addressed by Polonius
                     // https://github.com/rust-lang/rfcs/blob/master/text/2094-nll.md#problem-case-3-conditional-control-flow-across-functions
                     unreachable!("just (safely) working around borrow checker limitations")
                 };
 
-                return Ok((S::from_inner(stream), ConnectionState::TransportUpgrade(upgrade_type)));
+                return Ok(ConnectionState::TransportUpgrade(upgrade_type));
             }
             ClientConnectorState::Connected {
                 version,
@@ -88,27 +87,18 @@ where
             } => {
                 debug!(%version, %security, ?server_init, "Connected with success");
 
-                // Ensure there are no leftovers.
-                let stream = framed.into_inner_no_leftover();
-
-                return Ok((
-                    S::from_inner(stream),
-                    ConnectionState::Connected(ConnectionResult {
-                        version: *version,
-                        security: *security,
-                        server_init: server_init.clone(),
-                    }),
-                ));
+                return Ok(ConnectionState::Connected(ConnectionResult {
+                    version: *version,
+                    security: *security,
+                    server_init: server_init.clone(),
+                }));
             }
             _ => continue,
         }
     }
 }
 
-async fn read_next_frame<R: FramedRead + Unpin>(
-    framed: &mut Framed<R>,
-    framed_info: NextFrameInfo,
-) -> io::Result<Bytes> {
+async fn read_next_frame<R: FramedRead>(framed: &mut Framed<R>, framed_info: NextFrameInfo) -> io::Result<Bytes> {
     loop {
         match framed_info.frame_length(framed.peek()) {
             Ok(Some(length)) => {
