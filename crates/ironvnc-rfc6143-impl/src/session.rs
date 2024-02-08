@@ -1,6 +1,5 @@
 use ironvnc_core::{
-    self, EncodingId, FindLength as _, PduDecode as _, PduEncode as _, ReadCursor, RectangleHeader, TypeTag as _,
-    WriteBuf,
+    self, Decode as _, Encode as _, EncodingId, FindLength as _, ReadCursor, RectangleHeader, TypeTag as _, WriteBuf,
 };
 use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_pdu::client::{ClientCutText, KeyEvent, MouseButtonMask, PointerEvent};

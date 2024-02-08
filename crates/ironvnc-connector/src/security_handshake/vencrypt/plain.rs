@@ -1,7 +1,7 @@
 use core::any::Any;
 
 use ironvencrypt_pdu::{VeNCryptPlainCredentials, VeNCryptSecuritySubtype};
-use ironvnc_core::{PduEncode, WriteBuf};
+use ironvnc_core::{Encode, WriteBuf};
 
 use crate::security_handshake::{SecurityHandshake, VeNCryptAuthIdentity};
 use crate::{Error, NextFrameInfo, Sequence, State};

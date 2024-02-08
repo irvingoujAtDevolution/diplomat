@@ -2,8 +2,8 @@ use alloc::vec::Vec;
 use core::fmt::{Display, Formatter};
 
 use ironvnc_core::{
-    cast_length, check_fixed_part_size, check_size, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Encoding,
-    EncodingId, Error, FindLength, Hint, PduDecode, PduEncode, PixelFormat, ReadCursor, StaticHint, WriteCursor,
+    cast_length, check_fixed_part_size, check_size, ensure_fixed_part_size, ensure_size, impl_pdu_pod, Decode, Encode,
+    Encoding, EncodingId, Error, FindLength, Hint, PixelFormat, ReadCursor, StaticHint, WriteCursor,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -46,7 +46,7 @@ impl FindLength for ArdDisplay {
     }
 }
 
-impl<'de> PduDecode<'de> for ArdDisplay {
+impl<'de> Decode<'de> for ArdDisplay {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -57,7 +57,7 @@ impl<'de> PduDecode<'de> for ArdDisplay {
     }
 }
 
-impl PduEncode for ArdDisplay {
+impl Encode for ArdDisplay {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(name: "ArdDisplay encode", in: dst, size: self.frame_length());
         dst.write_u32(self.display_flags);
@@ -101,7 +101,7 @@ impl FindLength for ArdDisplayInfo {
     }
 }
 
-impl<'de> PduDecode<'de> for ArdDisplayInfo {
+impl<'de> Decode<'de> for ArdDisplayInfo {
     fn decode_cursor(src: &mut ReadCursor) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -124,7 +124,7 @@ impl<'de> PduDecode<'de> for ArdDisplayInfo {
     }
 }
 
-impl PduEncode for ArdDisplayInfo {
+impl Encode for ArdDisplayInfo {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(name: "ArdDisplayInfo encode", in: dst, size: self.frame_length());
 
@@ -202,7 +202,7 @@ impl FindLength for ArdDisplay2 {
     }
 }
 
-impl<'de> PduDecode<'de> for ArdDisplay2 {
+impl<'de> Decode<'de> for ArdDisplay2 {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -225,7 +225,7 @@ impl<'de> PduDecode<'de> for ArdDisplay2 {
     }
 }
 
-impl PduEncode for ArdDisplay2 {
+impl Encode for ArdDisplay2 {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(name: "ArdDisplay2 encode", in: dst, size: self.frame_length());
 
@@ -344,7 +344,7 @@ impl FindLength for ArdDisplayInfo2 {
     }
 }
 
-impl<'de> PduDecode<'de> for ArdDisplayInfo2 {
+impl<'de> Decode<'de> for ArdDisplayInfo2 {
     fn decode_cursor(src: &mut ReadCursor) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -377,7 +377,7 @@ impl<'de> PduDecode<'de> for ArdDisplayInfo2 {
     }
 }
 
-impl PduEncode for ArdDisplayInfo2 {
+impl Encode for ArdDisplayInfo2 {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(name: "ArdDisplayInfo2 encode", in: dst, size: self.frame_length());
 

@@ -11,8 +11,8 @@ mod scroll_wheel;
 mod set_display;
 
 use ironvnc_core::{
-    cast_length, check_fixed_part_size, check_size, ensure_size, impl_pdu_pod, ClientPdu, Encoding, EncodingId, Error,
-    FindLength, GetHint, Hint, PduDecode, PduEncode, PixelFormat, ReadCursor, TypeTag as _, WriteCursor,
+    cast_length, check_fixed_part_size, check_size, ensure_size, impl_pdu_pod, ClientPdu, Decode, Encode, Encoding,
+    EncodingId, Error, FindLength, GetHint, Hint, PixelFormat, ReadCursor, TypeTag as _, WriteCursor,
 };
 
 #[rustfmt::skip]
@@ -84,7 +84,7 @@ impl FindLength for ArdClientMessage {
     }
 }
 
-impl PduEncode for ArdClientMessage {
+impl Encode for ArdClientMessage {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             ArdClientMessage::ArdAutoFrameUpdate(ard_auto_frame_update) => ard_auto_frame_update.encode_cursor(dst),
@@ -102,7 +102,7 @@ impl PduEncode for ArdClientMessage {
     }
 }
 
-impl<'de> PduDecode<'de> for ArdClientMessage {
+impl<'de> Decode<'de> for ArdClientMessage {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,

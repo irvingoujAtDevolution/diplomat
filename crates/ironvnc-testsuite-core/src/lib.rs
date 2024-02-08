@@ -1,9 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
-use ironvnc_core::{
-    define_encoding_set, FindLength, Pdu, PduDecode, PduDecodeOwned, PduEncode, ReadCursor, WriteCursor,
-};
+use ironvnc_core::{define_encoding_set, Decode, DecodeOwned, Encode, FindLength, Pdu, ReadCursor, WriteCursor};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::encoding::Zlib;
@@ -42,7 +40,7 @@ define_encoding_set! {
 
 pub fn assert_amount_wrote_equal_frame_length_property<T>(message: T)
 where
-    T: core::fmt::Debug + PduEncode + PartialEq,
+    T: core::fmt::Debug + Encode + PartialEq,
 {
     let expected_frame_length = message.frame_length();
     let mut dst = vec![0; expected_frame_length];
@@ -54,7 +52,7 @@ where
 
 pub fn assert_consumed_equal_frame_length_property<'a, T>(src: &'a [u8])
 where
-    T: core::fmt::Debug + PduDecode<'a> + FindLength + PartialEq,
+    T: core::fmt::Debug + Decode<'a> + FindLength + PartialEq,
 {
     let frame_length = T::find_frame_length(src)
         .expect("find_frame_length failed")
@@ -73,7 +71,7 @@ where
 
 pub fn assert_decode_encode_round_trip_property<'a, T>(original_payload: &'a [u8])
 where
-    T: core::fmt::Debug + PduDecode<'a> + PduEncode + PartialEq,
+    T: core::fmt::Debug + Decode<'a> + Encode + PartialEq,
 {
     let decoded = T::decode(original_payload).expect("message");
     let round_tripped_payload = decoded.encode_vec().expect("message payload");
@@ -82,7 +80,7 @@ where
 
 pub fn assert_encode_decode_round_trip_property<T>(message: T)
 where
-    T: core::fmt::Debug + Pdu + PduEncode + PduDecodeOwned + FindLength + PartialEq,
+    T: core::fmt::Debug + Pdu + Encode + DecodeOwned + FindLength + PartialEq,
 {
     let buf = message.encode_vec().expect("message payload");
 

@@ -7,7 +7,7 @@ use std::collections::HashMap as Map;
 
 use anyhow::Context as _;
 use ironvnc_core::{
-    cast_int, EncodingId, EncodingSet, FindLengthWithCtx as _, PduDecodeWithContext as _, PduEncode as _, PixelFormat,
+    cast_int, DecodeWithContext as _, Encode as _, EncodingId, EncodingSet, FindLengthWithCtx as _, PixelFormat,
     TypeTag as _, VncString, WriteBuf,
 };
 use ironvnc_graphics::{Framebuffer, COLOR_DARK};

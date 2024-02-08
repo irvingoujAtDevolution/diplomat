@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    impl_pdu_pod, Encoding, EncodingId, Error, FindLength, Hint, PduDecode, PduEncode, PixelFormat, ReadCursor,
-    StaticHint, WriteCursor,
+    impl_pdu_pod, Decode, Encode, Encoding, EncodingId, Error, FindLength, Hint, PixelFormat, ReadCursor, StaticHint,
+    WriteCursor,
 };
 
 #[derive(Debug, Copy, Clone)]
@@ -39,13 +39,13 @@ impl FindLength for LastRect {
     }
 }
 
-impl<'de> PduDecode<'de> for LastRect {
+impl<'de> Decode<'de> for LastRect {
     fn decode_cursor(_: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self)
     }
 }
 
-impl PduEncode for LastRect {
+impl Encode for LastRect {
     fn encode_cursor(&self, _: &mut WriteCursor<'_>) -> Result<(), Error> {
         Ok(())
     }

@@ -1,7 +1,7 @@
 use ironvnc_core::{
     cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing,
-    BodyFindLength, Error, Hint, IntoOwned, Padding, ReadCursor, StaticHint, TypeTag, TypedPduDecode, TypedPduEncode,
-    VncSlice, WriteCursor,
+    BodyFindLength, DecodeBody, EncodeBody, Error, Hint, IntoOwned, Padding, ReadCursor, StaticHint, TypeTag, VncSlice,
+    WriteCursor,
 };
 
 #[derive(Debug)]
@@ -52,7 +52,7 @@ impl BodyFindLength for ArdServerDragEvent<'_> {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for ArdServerDragEvent<'de> {
+impl<'de> DecodeBody<'de> for ArdServerDragEvent<'de> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -76,7 +76,7 @@ impl<'de> TypedPduDecode<'de> for ArdServerDragEvent<'de> {
     }
 }
 
-impl TypedPduEncode for ArdServerDragEvent<'_> {
+impl EncodeBody for ArdServerDragEvent<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 

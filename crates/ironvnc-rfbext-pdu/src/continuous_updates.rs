@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, ClientPdu, Encoding, EncodingId, Error, Hint,
-    PixelFormat, ReadCursor, StaticHint, TypeTag, TypedPduDecode, TypedPduEncode, WriteCursor,
+    ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, ClientPdu, DecodeBody, EncodeBody, Encoding, EncodingId,
+    Error, Hint, PixelFormat, ReadCursor, StaticHint, TypeTag, WriteCursor,
 };
 
 /// A client which requests the [ContinuousUpdates] pseudo-encoding is declaring that it wishes to use
@@ -94,7 +94,7 @@ impl BodyFindLength for EnableContinuousUpdates {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for EnableContinuousUpdates {
+impl<'de> DecodeBody<'de> for EnableContinuousUpdates {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -108,7 +108,7 @@ impl<'de> TypedPduDecode<'de> for EnableContinuousUpdates {
     }
 }
 
-impl TypedPduEncode for EnableContinuousUpdates {
+impl EncodeBody for EnableContinuousUpdates {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_body_fixed_part_size!(in: dst);
 
@@ -153,13 +153,13 @@ impl BodyFindLength for EndOfContinuousUpdates {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for EndOfContinuousUpdates {
+impl<'de> DecodeBody<'de> for EndOfContinuousUpdates {
     fn decode_body_cursor(_: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(EndOfContinuousUpdates)
     }
 }
 
-impl TypedPduEncode for EndOfContinuousUpdates {
+impl EncodeBody for EndOfContinuousUpdates {
     fn encode_body_cursor(&self, _: &mut WriteCursor<'_>) -> Result<(), Error> {
         Ok(())
     }

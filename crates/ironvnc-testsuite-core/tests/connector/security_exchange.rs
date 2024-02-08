@@ -1,6 +1,6 @@
 use ironvnc_connector::client::ClientConnector;
 use ironvnc_connector::Sequence as _;
-use ironvnc_core::{Hint, PduDecode as _, SecurityType, StaticHint as _, WriteBuf};
+use ironvnc_core::{Decode as _, Hint, SecurityType, StaticHint as _, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37,
     SecurityListV37,

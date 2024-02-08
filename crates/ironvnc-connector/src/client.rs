@@ -2,7 +2,7 @@ use alloc::boxed::Box;
 use alloc::fmt::Debug;
 use alloc::string::String;
 
-use ironvnc_core::{IntoOwned as _, PduDecode as _, PduEncode as _, Secret, SecurityType, WriteBuf};
+use ironvnc_core::{Decode as _, Encode as _, IntoOwned as _, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };

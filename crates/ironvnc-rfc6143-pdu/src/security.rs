@@ -3,8 +3,8 @@
 use core::fmt;
 
 use ironvnc_core::{
-    Error, ErrorContext, FindLength, Hint, IntoOwned, PduDecode, PduEncode, ReadCursor, StaticHint, StaticName,
-    VncSlice, WriteCursor,
+    Decode, Encode, Error, ErrorContext, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName, VncSlice,
+    WriteCursor,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -51,7 +51,7 @@ impl FindLength for VncAuthenticationChallenge {
     }
 }
 
-impl PduEncode for VncAuthenticationChallenge {
+impl Encode for VncAuthenticationChallenge {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_array(&self.challenge);
 
@@ -63,7 +63,7 @@ impl PduEncode for VncAuthenticationChallenge {
     }
 }
 
-impl PduDecode<'_> for VncAuthenticationChallenge {
+impl Decode<'_> for VncAuthenticationChallenge {
     fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -96,7 +96,7 @@ impl FindLength for VncAuthenticationResponse {
     }
 }
 
-impl PduEncode for VncAuthenticationResponse {
+impl Encode for VncAuthenticationResponse {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_array(&self.response);
 
@@ -108,7 +108,7 @@ impl PduEncode for VncAuthenticationResponse {
     }
 }
 
-impl PduDecode<'_> for VncAuthenticationResponse {
+impl Decode<'_> for VncAuthenticationResponse {
     fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -177,7 +177,7 @@ impl<'a> FindLength for DhChallenge<'a> {
     }
 }
 
-impl<'a> PduEncode for DhChallenge<'a> {
+impl<'a> Encode for DhChallenge<'a> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u16(self.generator);
 
@@ -202,7 +202,7 @@ impl<'a> PduEncode for DhChallenge<'a> {
     }
 }
 
-impl<'a, 'de: 'a> PduDecode<'de> for DhChallenge<'a> {
+impl<'a, 'de: 'a> Decode<'de> for DhChallenge<'a> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -282,7 +282,7 @@ impl<'a> FindLength for DhResponse<'a> {
     }
 }
 
-impl<'a> PduEncode for DhResponse<'a> {
+impl<'a> Encode for DhResponse<'a> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         self.write(dst)
     }

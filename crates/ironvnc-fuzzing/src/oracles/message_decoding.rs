@@ -7,7 +7,7 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
 };
-use ironvnc_core::{FindLength, PduDecode, ReadCursor, StaticName};
+use ironvnc_core::{Decode, FindLength, ReadCursor, StaticName};
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::DesktopName;
@@ -70,7 +70,7 @@ pub fn oracle(data: &[u8]) {
 
 fn decode<'de, M>(src: &'de [u8])
 where
-    M: core::fmt::Debug + PduDecode<'de> + FindLength + StaticName + PartialEq,
+    M: core::fmt::Debug + Decode<'de> + FindLength + StaticName + PartialEq,
 {
     let frame_length_res = M::find_frame_length(src);
 

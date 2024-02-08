@@ -1,8 +1,8 @@
 use core::fmt::Debug;
 
 use ironvnc_core::{
-    ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, ClientPdu, Error, Hint, Padding, ReadCursor, StaticHint,
-    TypeTag, TypedPduDecode, TypedPduEncode, WriteCursor,
+    ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, ClientPdu, DecodeBody, EncodeBody, Error, Hint, Padding,
+    ReadCursor, StaticHint, TypeTag, WriteCursor,
 };
 
 use crate::ArdClientPduHint;
@@ -40,7 +40,7 @@ impl BodyFindLength for ArdAutoFrameUpdate {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for ArdAutoFrameUpdate {
+impl<'de> DecodeBody<'de> for ArdAutoFrameUpdate {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
         Padding::<1>::read(src);
@@ -56,7 +56,7 @@ impl<'de> TypedPduDecode<'de> for ArdAutoFrameUpdate {
     }
 }
 
-impl TypedPduEncode for ArdAutoFrameUpdate {
+impl EncodeBody for ArdAutoFrameUpdate {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         Padding::<1>::write(dst);
         dst.write_u16(u16::from(self.enabled));

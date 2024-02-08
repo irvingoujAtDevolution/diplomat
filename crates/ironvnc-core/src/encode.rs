@@ -2,12 +2,10 @@ use alloc::vec::Vec;
 
 use crate::{Error, TypeTag, WriteBuf, WriteCursor};
 
-// TODO(@CBenoit): rename `PduEncode` to `Encode` (rely on the `Pdu` trait marker for the PDU semantic)
-
 /// PDU that can be encoded into its binary form.
 ///
 /// This trait is object-safe and may be used in a dynamic context.
-pub trait PduEncode {
+pub trait Encode {
     /// Encodes this PDU in-place into the provided buffer and returns the number of bytes written.
     fn encode(&self, dst: &mut [u8]) -> Result<usize, Error> {
         let mut cursor = WriteCursor::new(dst);
@@ -41,8 +39,7 @@ pub trait PduEncode {
     fn frame_length(&self) -> usize;
 }
 
-// TODO(@CBenoit): rename to `EncodeBody`
-pub trait TypedPduEncode {
+pub trait EncodeBody {
     fn encode_body(&self, dst: &mut [u8]) -> Result<(), Error> {
         let mut cursor = WriteCursor::new(dst);
         self.encode_body_cursor(&mut cursor)
@@ -53,9 +50,9 @@ pub trait TypedPduEncode {
     fn body_length(&self) -> usize;
 }
 
-impl<T> PduEncode for T
+impl<T> Encode for T
 where
-    T: TypedPduEncode + TypeTag,
+    T: EncodeBody + TypeTag,
 {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(T::MESSAGE_TYPE);
@@ -69,7 +66,7 @@ where
 
 /// Encodes and appends the PDU to the provided buffer.
 #[cfg(feature = "bytes")]
-pub fn encode_frame<T: PduEncode>(item: &T, buf: &mut bytes::BytesMut) -> Result<(), Error> {
+pub fn encode_frame<T: Encode>(item: &T, buf: &mut bytes::BytesMut) -> Result<(), Error> {
     let initial_buf_len = buf.len();
     let frame_length = item.frame_length();
 

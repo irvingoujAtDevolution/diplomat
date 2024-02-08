@@ -16,8 +16,8 @@ use core::fmt;
 
 use bitflags::bitflags;
 use ironvnc_core::{
-    BodyFindLength, ClientPdu, EncodingId, Error, FindLength, GetHint, Hint, IntoOwned, Padding, PduDecode, PduEncode,
-    PixelFormat, ReadCursor, StaticHint, StaticName as _, TypeTag, TypedPduDecode, TypedPduEncode, VncStr, WriteCursor,
+    BodyFindLength, ClientPdu, Decode, DecodeBody, Encode, EncodeBody, EncodingId, Error, FindLength, GetHint, Hint,
+    IntoOwned, Padding, PixelFormat, ReadCursor, StaticHint, StaticName as _, TypeTag, VncStr, WriteCursor,
 };
 
 use crate::clipboard::VncClipboard;
@@ -102,7 +102,7 @@ impl FindLength for MandatoryClientMessage<'_> {
     }
 }
 
-impl PduEncode for MandatoryClientMessage<'_> {
+impl Encode for MandatoryClientMessage<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             Self::SetPixelFormat(message) => message.encode_cursor(dst),
@@ -126,7 +126,7 @@ impl PduEncode for MandatoryClientMessage<'_> {
     }
 }
 
-impl<'a, 'de: 'a> PduDecode<'de> for MandatoryClientMessage<'a> {
+impl<'a, 'de: 'a> Decode<'de> for MandatoryClientMessage<'a> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
@@ -212,7 +212,7 @@ impl BodyFindLength for SetPixelFormat {
     }
 }
 
-impl TypedPduEncode for SetPixelFormat {
+impl EncodeBody for SetPixelFormat {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         Padding::<3>::write(dst);
 
@@ -226,7 +226,7 @@ impl TypedPduEncode for SetPixelFormat {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for SetPixelFormat {
+impl<'de> DecodeBody<'de> for SetPixelFormat {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
@@ -283,7 +283,7 @@ impl BodyFindLength for SetEncodings {
     }
 }
 
-impl TypedPduEncode for SetEncodings {
+impl EncodeBody for SetEncodings {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
@@ -303,7 +303,7 @@ impl TypedPduEncode for SetEncodings {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for SetEncodings {
+impl<'de> DecodeBody<'de> for SetEncodings {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -367,7 +367,7 @@ impl BodyFindLength for FramebufferUpdateRequest {
     }
 }
 
-impl TypedPduEncode for FramebufferUpdateRequest {
+impl EncodeBody for FramebufferUpdateRequest {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(self.incremental as u8);
         dst.write_u16(self.x_position);
@@ -383,7 +383,7 @@ impl TypedPduEncode for FramebufferUpdateRequest {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for FramebufferUpdateRequest {
+impl<'de> DecodeBody<'de> for FramebufferUpdateRequest {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -438,7 +438,7 @@ impl BodyFindLength for KeyEvent {
     }
 }
 
-impl TypedPduEncode for KeyEvent {
+impl EncodeBody for KeyEvent {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(u8::from(self.down_flag));
         Padding::<2>::write(dst);
@@ -452,7 +452,7 @@ impl TypedPduEncode for KeyEvent {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for KeyEvent {
+impl<'de> DecodeBody<'de> for KeyEvent {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -527,7 +527,7 @@ impl BodyFindLength for PointerEvent {
     }
 }
 
-impl TypedPduEncode for PointerEvent {
+impl EncodeBody for PointerEvent {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
@@ -543,7 +543,7 @@ impl TypedPduEncode for PointerEvent {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for PointerEvent {
+impl<'de> DecodeBody<'de> for PointerEvent {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -594,7 +594,7 @@ impl BodyFindLength for ClientCutText<'_> {
     }
 }
 
-impl TypedPduEncode for ClientCutText<'_> {
+impl EncodeBody for ClientCutText<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         self.clipboard.encode(dst)?;
 
@@ -606,7 +606,7 @@ impl TypedPduEncode for ClientCutText<'_> {
     }
 }
 
-impl<'a, 'de: 'a> TypedPduDecode<'de> for ClientCutText<'a> {
+impl<'a, 'de: 'a> DecodeBody<'de> for ClientCutText<'a> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self {
             clipboard: VncClipboard::decode(src)?,

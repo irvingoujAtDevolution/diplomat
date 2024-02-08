@@ -12,7 +12,7 @@ use ironrealvnc_pdu::rsa_aes::{
     ChallengeExchange, CredentialsRequirement, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage,
     HASH_SIZE,
 };
-use ironvnc_core::{cast_length, ErrorContext, PduDecode, PduEncode, Secret, SecurityType, VncSlice, WriteBuf};
+use ironvnc_core::{cast_length, Decode, Encode, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf};
 use num_bigint_dig::BigUint;
 use rsa::traits::PublicKeyParts;
 use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};

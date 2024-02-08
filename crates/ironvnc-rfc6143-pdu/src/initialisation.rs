@@ -3,7 +3,7 @@
 use core::fmt;
 
 use ironvnc_core::{
-    Error, FindLength, Hint, IntoOwned, PduDecode, PduEncode, PixelFormat, ReadCursor, StaticHint, VncStr, WriteCursor,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint, VncStr, WriteCursor,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -51,7 +51,7 @@ impl FindLength for ClientInit {
     }
 }
 
-impl PduEncode for ClientInit {
+impl Encode for ClientInit {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(self.shared_flag.into());
 
@@ -63,7 +63,7 @@ impl PduEncode for ClientInit {
     }
 }
 
-impl<'de> PduDecode<'de> for ClientInit {
+impl<'de> Decode<'de> for ClientInit {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
@@ -122,7 +122,7 @@ impl FindLength for ServerInit<'_> {
     }
 }
 
-impl PduEncode for ServerInit<'_> {
+impl Encode for ServerInit<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u16(self.framebuffer_width);
         dst.write_u16(self.framebuffer_height);
@@ -139,7 +139,7 @@ impl PduEncode for ServerInit<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for ServerInit<'de> {
+impl<'de> Decode<'de> for ServerInit<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,

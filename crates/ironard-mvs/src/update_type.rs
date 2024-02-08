@@ -3,7 +3,7 @@ use core::fmt::{Debug, Formatter};
 
 use bitreader::BitReader;
 use ironvnc_core::{
-    cast_length, check_fixed_part_size, ensure_fixed_part_size, Error, ErrorContext, FindLength, Hint, PduDecode,
+    cast_length, check_fixed_part_size, ensure_fixed_part_size, Decode, Error, ErrorContext, FindLength, Hint,
     ReadCursor, StaticHint, StaticName, VncString,
 };
 
@@ -70,7 +70,7 @@ impl FindLength for MvsUpdateType<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for MvsUpdateType<'de> {
+impl<'de> Decode<'de> for MvsUpdateType<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -136,7 +136,7 @@ impl FindLength for MvsPrimaryHeader<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for MvsPrimaryHeader<'de> {
+impl<'de> Decode<'de> for MvsPrimaryHeader<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -245,7 +245,7 @@ impl FindLength for MvsPartialHeader {
     }
 }
 
-impl PduDecode<'_> for MvsPartialHeader {
+impl Decode<'_> for MvsPartialHeader {
     fn decode_cursor(src: &mut ReadCursor) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -309,7 +309,7 @@ impl FindLength for MvsQuantizationHeader<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for MvsQuantizationHeader<'de> {
+impl<'de> Decode<'de> for MvsQuantizationHeader<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 

@@ -1,7 +1,7 @@
 use bytes::BytesMut;
 use ironrealvnc_pdu::rsa_aes::{OwnedRsaAesMessage, RsaAesMessage};
 use ironvnc_connector::security_handshake::Ra2Context;
-use ironvnc_core::{FindLength, Pdu, PduDecodeOwned, PduEncode};
+use ironvnc_core::{DecodeOwned, Encode, FindLength, Pdu};
 
 /// VNC `Decoder` and `Encoder`.
 #[derive(Debug, Clone, Copy, Default)]
@@ -15,7 +15,7 @@ impl<T> VncCodec<T> {
 
 impl<T> VncCodec<T>
 where
-    T: PduDecodeOwned + FindLength + Pdu,
+    T: DecodeOwned + FindLength + Pdu,
 {
     pub fn decode(&mut self, src: &mut BytesMut) -> Result<Option<T>, ironvnc_core::Error> {
         let frame = ironvnc_core::decode_frame(src, |src| T::find_frame_length(src))?;
@@ -35,7 +35,7 @@ where
 
 impl<T> VncCodec<T>
 where
-    T: PduEncode,
+    T: Encode,
 {
     pub fn encode(&mut self, item: T, dst: &mut bytes::BytesMut) -> Result<(), ironvnc_core::Error> {
         ironvnc_core::encode_frame(&item, dst)?;

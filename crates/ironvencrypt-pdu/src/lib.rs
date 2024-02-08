@@ -9,8 +9,8 @@ use core::fmt::{Debug, Display, Formatter};
 use core::mem::size_of;
 
 use ironvnc_core::{
-    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error,
-    FindLength, Hint, IntoOwned, PduDecode, PduEncode, ReadCursor, SecurityType, StaticHint, StaticName as _, VncStr,
+    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Decode,
+    Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, SecurityType, StaticHint, StaticName as _, VncStr,
     WriteCursor,
 };
 
@@ -62,7 +62,7 @@ impl FindLength for VeNCryptProtocolVersion {
     }
 }
 
-impl PduEncode for VeNCryptProtocolVersion {
+impl Encode for VeNCryptProtocolVersion {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(self.major_version);
         dst.write_u8(self.minor_version);
@@ -75,7 +75,7 @@ impl PduEncode for VeNCryptProtocolVersion {
     }
 }
 
-impl PduDecode<'_> for VeNCryptProtocolVersion {
+impl Decode<'_> for VeNCryptProtocolVersion {
     fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -106,7 +106,7 @@ impl FindLength for VeNCryptAcknowledgment {
     }
 }
 
-impl PduEncode for VeNCryptAcknowledgment {
+impl Encode for VeNCryptAcknowledgment {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(self.ack);
 
@@ -118,7 +118,7 @@ impl PduEncode for VeNCryptAcknowledgment {
     }
 }
 
-impl PduDecode<'_> for VeNCryptAcknowledgment {
+impl Decode<'_> for VeNCryptAcknowledgment {
     fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -178,7 +178,7 @@ impl FindLength for VeNCryptSecuritySubtype {
     }
 }
 
-impl PduEncode for VeNCryptSecuritySubtype {
+impl Encode for VeNCryptSecuritySubtype {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u32((*self).into());
 
@@ -190,7 +190,7 @@ impl PduEncode for VeNCryptSecuritySubtype {
     }
 }
 
-impl PduDecode<'_> for VeNCryptSecuritySubtype {
+impl Decode<'_> for VeNCryptSecuritySubtype {
     fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -289,7 +289,7 @@ impl FindLength for VeNCryptSecuritySubtypeList {
     }
 }
 
-impl PduEncode for VeNCryptSecuritySubtypeList {
+impl Encode for VeNCryptSecuritySubtypeList {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(cast_length!(
             self.security_subtypes.len(),
@@ -309,7 +309,7 @@ impl PduEncode for VeNCryptSecuritySubtypeList {
     }
 }
 
-impl PduDecode<'_> for VeNCryptSecuritySubtypeList {
+impl Decode<'_> for VeNCryptSecuritySubtypeList {
     fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -362,7 +362,7 @@ impl FindLength for VeNCryptPlainCredentials<'_> {
     }
 }
 
-impl<'a> PduEncode for VeNCryptPlainCredentials<'a> {
+impl<'a> Encode for VeNCryptPlainCredentials<'a> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u32(cast_length!(self.username.len(), "VeNCryptPlain", "username-length")?);
         dst.write_u32(cast_length!(self.password.len(), "VeNCryptPlain", "password-length")?);
@@ -378,7 +378,7 @@ impl<'a> PduEncode for VeNCryptPlainCredentials<'a> {
     }
 }
 
-impl<'a> PduDecode<'a> for VeNCryptPlainCredentials<'a> {
+impl<'a> Decode<'a> for VeNCryptPlainCredentials<'a> {
     fn decode_cursor(src: &mut ReadCursor<'a>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 

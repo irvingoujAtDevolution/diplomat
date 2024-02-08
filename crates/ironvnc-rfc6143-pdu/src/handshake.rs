@@ -4,8 +4,8 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use ironvnc_core::{
-    Error, FindLength, Hint, IntoOwned, PduDecode, PduEncode, ReadCursor, SecurityType, StaticHint, StaticName as _,
-    VncStr, WriteCursor,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, SecurityType, StaticHint, StaticName as _, VncStr,
+    WriteCursor,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -106,7 +106,7 @@ impl FindLength for ProtocolVersion {
     }
 }
 
-impl PduEncode for ProtocolVersion {
+impl Encode for ProtocolVersion {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_slice(b"RFB ");
         dst.write_array(&self.0);
@@ -120,7 +120,7 @@ impl PduEncode for ProtocolVersion {
     }
 }
 
-impl<'de> PduDecode<'de> for ProtocolVersion {
+impl<'de> Decode<'de> for ProtocolVersion {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -192,7 +192,7 @@ impl FindLength for SecurityListV37<'_> {
     }
 }
 
-impl PduEncode for SecurityListV37<'_> {
+impl Encode for SecurityListV37<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             SecurityListV37::Success { security_types } => {
@@ -231,7 +231,7 @@ impl PduEncode for SecurityListV37<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for SecurityListV37<'de> {
+impl<'de> Decode<'de> for SecurityListV37<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -281,7 +281,7 @@ impl FindLength for SecurityChoiceV37 {
     }
 }
 
-impl PduEncode for SecurityChoiceV37 {
+impl Encode for SecurityChoiceV37 {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(u8::from(self.security_type));
 
@@ -293,7 +293,7 @@ impl PduEncode for SecurityChoiceV37 {
     }
 }
 
-impl<'de> PduDecode<'de> for SecurityChoiceV37 {
+impl<'de> Decode<'de> for SecurityChoiceV37 {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -347,7 +347,7 @@ impl FindLength for SecurityChoiceV33<'_> {
     }
 }
 
-impl PduEncode for SecurityChoiceV33<'_> {
+impl Encode for SecurityChoiceV33<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             SecurityChoiceV33::Success { security_type } => {
@@ -392,7 +392,7 @@ impl PduEncode for SecurityChoiceV33<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for SecurityChoiceV33<'de> {
+impl<'de> Decode<'de> for SecurityChoiceV33<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -473,7 +473,7 @@ impl FindLength for SecurityResultV38<'_> {
     }
 }
 
-impl PduEncode for SecurityResultV38<'_> {
+impl Encode for SecurityResultV38<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             Self::Ok => {
@@ -505,7 +505,7 @@ impl PduEncode for SecurityResultV38<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for SecurityResultV38<'de> {
+impl<'de> Decode<'de> for SecurityResultV38<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -555,7 +555,7 @@ impl FindLength for SecurityResultV33 {
     }
 }
 
-impl PduEncode for SecurityResultV33 {
+impl Encode for SecurityResultV33 {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             Self::Ok => {
@@ -577,7 +577,7 @@ impl PduEncode for SecurityResultV33 {
     }
 }
 
-impl<'de> PduDecode<'de> for SecurityResultV33 {
+impl<'de> Decode<'de> for SecurityResultV33 {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,

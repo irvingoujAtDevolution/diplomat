@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    cast_length, check_size, decode_string, encode_string, ensure_size, impl_pdu_borrowing, Encoding, EncodingId,
-    Error, FindLength, Hint, IntoOwned, PduDecode, PduEncode, PixelFormat, ReadCursor, StaticHint, VncStr, WriteCursor,
+    cast_length, check_size, decode_string, encode_string, ensure_size, impl_pdu_borrowing, Decode, Encode, Encoding,
+    EncodingId, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint, VncStr, WriteCursor,
 };
 
 #[derive(Debug, Copy, Clone)]
@@ -55,7 +55,7 @@ impl FindLength for DesktopName<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for DesktopName<'de> {
+impl<'de> Decode<'de> for DesktopName<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self {
             name: decode_string!(src, "name"),
@@ -63,7 +63,7 @@ impl<'de> PduDecode<'de> for DesktopName<'de> {
     }
 }
 
-impl<'a> PduEncode for DesktopName<'a> {
+impl<'a> Encode for DesktopName<'a> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 

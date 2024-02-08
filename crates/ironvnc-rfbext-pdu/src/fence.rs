@@ -1,8 +1,8 @@
 use bitflags::bitflags;
 use ironvnc_core::{
     cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing,
-    BodyFindLength, ClientPdu, Encoding, EncodingId, Error, Hint, IntoOwned, Padding, PixelFormat, ReadCursor,
-    StaticHint, TypeTag, TypedPduDecode, TypedPduEncode, VncSlice, WriteCursor,
+    BodyFindLength, ClientPdu, DecodeBody, EncodeBody, Encoding, EncodingId, Error, Hint, IntoOwned, Padding,
+    PixelFormat, ReadCursor, StaticHint, TypeTag, VncSlice, WriteCursor,
 };
 
 #[derive(Debug, Copy, Clone)]
@@ -110,7 +110,7 @@ impl BodyFindLength for Fence<'_> {
     }
 }
 
-impl<'a, 'de: 'a> TypedPduDecode<'de> for Fence<'a> {
+impl<'a, 'de: 'a> DecodeBody<'de> for Fence<'a> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -128,7 +128,7 @@ impl<'a, 'de: 'a> TypedPduDecode<'de> for Fence<'a> {
     }
 }
 
-impl TypedPduEncode for Fence<'_> {
+impl EncodeBody for Fence<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 

@@ -1,7 +1,7 @@
 use ironvnc_core::{
-    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod,
-    Encoding, EncodingId, Error, FindLength, Hint, IntoOwned, PduDecode, PduEncode, PixelFormat, ReadCursor,
-    StaticHint, VncSlice, WriteCursor,
+    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Decode,
+    Encode, Encoding, EncodingId, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint, VncSlice,
+    WriteCursor,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -45,7 +45,7 @@ impl FindLength for ArdCursorImageAlpha<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for ArdCursorImageAlpha<'de> {
+impl<'de> Decode<'de> for ArdCursorImageAlpha<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -72,7 +72,7 @@ impl IntoOwned for ArdCursorImageAlpha<'_> {
     }
 }
 
-impl<'a> PduEncode for ArdCursorImageAlpha<'a> {
+impl<'a> Encode for ArdCursorImageAlpha<'a> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(name: "ArdCursorImageAlpha encode", in: dst, size: self.frame_length());
 
@@ -125,13 +125,13 @@ impl FindLength for ArdCursorPosition {
     }
 }
 
-impl<'de> PduDecode<'de> for ArdCursorPosition {
+impl<'de> Decode<'de> for ArdCursorPosition {
     fn decode_cursor(_: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self)
     }
 }
 
-impl PduEncode for ArdCursorPosition {
+impl Encode for ArdCursorPosition {
     fn encode_cursor(&self, _: &mut WriteCursor<'_>) -> Result<(), Error> {
         Ok(())
     }

@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, ClientPdu, Error, Hint, ReadCursor, StaticHint, TypeTag,
-    TypedPduDecode, TypedPduEncode, WriteCursor,
+    ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, ClientPdu, DecodeBody, EncodeBody, Error, Hint,
+    ReadCursor, StaticHint, TypeTag, WriteCursor,
 };
 
 use crate::ArdClientPduHint;
@@ -33,7 +33,7 @@ impl BodyFindLength for ArdSetDisplay {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for ArdSetDisplay {
+impl<'de> DecodeBody<'de> for ArdSetDisplay {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -45,7 +45,7 @@ impl<'de> TypedPduDecode<'de> for ArdSetDisplay {
     }
 }
 
-impl TypedPduEncode for ArdSetDisplay {
+impl EncodeBody for ArdSetDisplay {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_body_fixed_part_size!(in: dst);
 

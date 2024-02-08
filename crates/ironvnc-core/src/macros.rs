@@ -163,9 +163,9 @@ macro_rules! impl_pdu_pod {
             }
         }
 
-        impl $crate::PduDecodeOwned for $pdu_ty {
+        impl $crate::DecodeOwned for $pdu_ty {
             fn decode_owned_cursor(src: &mut $crate::ReadCursor<'_>) -> Result<Self, $crate::Error> {
-                <Self as $crate::PduDecode>::decode_cursor(src)
+                <Self as $crate::Decode>::decode_cursor(src)
             }
         }
 
@@ -188,9 +188,9 @@ macro_rules! impl_pdu_borrowing {
 
         pub type $owned_ty = $pdu_ty<'static>;
 
-        impl $crate::PduDecodeOwned for $owned_ty {
+        impl $crate::DecodeOwned for $owned_ty {
             fn decode_owned_cursor(src: &mut $crate::ReadCursor<'_>) -> Result<Self, $crate::Error> {
-                let pdu = <$pdu_ty as $crate::PduDecode>::decode_cursor(src)?;
+                let pdu = <$pdu_ty as $crate::Decode>::decode_cursor(src)?;
                 Ok($crate::IntoOwned::into_owned(pdu))
             }
         }

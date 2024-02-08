@@ -1,9 +1,7 @@
 use crate::{Error, FindLength, NeedsContext, ReadCursor, StaticName, TypeTag};
 
-// TODO(@CBenoit): rename `PduDecode` to `Decode` (rely on the `Pdu` trait marker for the PDU semantic)
-
 /// PDU that can be decoded from a binary input.
-pub trait PduDecode<'de>: Sized {
+pub trait Decode<'de>: Sized {
     fn decode(src: &'de [u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_cursor(&mut cursor)
@@ -13,7 +11,7 @@ pub trait PduDecode<'de>: Sized {
 }
 
 /// Similar to `PduDecode` but unconditionally returns an owned type.
-pub trait PduDecodeOwned: Sized {
+pub trait DecodeOwned: Sized {
     fn decode_owned(src: &[u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_owned_cursor(&mut cursor)
@@ -22,8 +20,7 @@ pub trait PduDecodeOwned: Sized {
     fn decode_owned_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error>;
 }
 
-// TODO(@CBenoit): rename to `DecodeBody`
-pub trait TypedPduDecode<'de>: Sized {
+pub trait DecodeBody<'de>: Sized {
     fn decode_body(src: &'de [u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_body_cursor(&mut cursor)
@@ -32,9 +29,9 @@ pub trait TypedPduDecode<'de>: Sized {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>;
 }
 
-impl<'de, T> PduDecode<'de> for T
+impl<'de, T> Decode<'de> for T
 where
-    T: TypedPduDecode<'de> + TypeTag + FindLength + StaticName,
+    T: DecodeBody<'de> + TypeTag + FindLength + StaticName,
 {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
@@ -53,7 +50,7 @@ where
 }
 
 /// PDU that can be decoded from a binary input and provided context.
-pub trait PduDecodeWithContext<'de>: Sized + NeedsContext {
+pub trait DecodeWithContext<'de>: Sized + NeedsContext {
     fn decode_with_context<'ctx>(src: &'de [u8], ctx: Self::Context<'ctx>) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_cursor_with_context(&mut cursor, ctx)

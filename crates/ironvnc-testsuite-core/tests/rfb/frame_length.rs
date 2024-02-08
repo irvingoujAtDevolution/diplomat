@@ -1,4 +1,4 @@
-use ironvnc_core::{PduEncode, ReadCursor};
+use ironvnc_core::{Encode, ReadCursor};
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::{CopyRect, CopyRectHint};
 use ironvnc_rfbext_pdu::desktop_name::{DesktopName, DesktopNameHint};

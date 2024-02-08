@@ -6,8 +6,8 @@ use core::fmt::{Display, Formatter};
 
 use ironvnc_core::{
     cast_length, check_size, ensure_body_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_pod,
-    BodyFindLength, ClientPdu, Encoding, EncodingId, Error, ErrorContext, FindLength, Hint, Padding, PduDecode,
-    PduEncode, PixelFormat, ReadCursor, StaticHint, TypeTag, TypedPduDecode, TypedPduEncode, WriteCursor,
+    BodyFindLength, ClientPdu, Decode, DecodeBody, Encode, EncodeBody, Encoding, EncodingId, Error, ErrorContext,
+    FindLength, Hint, Padding, PixelFormat, ReadCursor, StaticHint, TypeTag, WriteCursor,
 };
 
 #[derive(Debug, Copy, Clone)]
@@ -85,7 +85,7 @@ impl FindLength for ExtendedDesktopSize {
     }
 }
 
-impl<'de> PduDecode<'de> for ExtendedDesktopSize {
+impl<'de> Decode<'de> for ExtendedDesktopSize {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -105,7 +105,7 @@ impl<'de> PduDecode<'de> for ExtendedDesktopSize {
     }
 }
 
-impl PduEncode for ExtendedDesktopSize {
+impl Encode for ExtendedDesktopSize {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 
@@ -228,7 +228,7 @@ impl BodyFindLength for SetDesktopSize {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for SetDesktopSize {
+impl<'de> DecodeBody<'de> for SetDesktopSize {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -249,7 +249,7 @@ impl<'de> TypedPduDecode<'de> for SetDesktopSize {
     }
 }
 
-impl TypedPduEncode for SetDesktopSize {
+impl EncodeBody for SetDesktopSize {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
@@ -310,7 +310,7 @@ impl FindLength for Screen {
     }
 }
 
-impl<'de> PduDecode<'de> for Screen {
+impl<'de> Decode<'de> for Screen {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -325,7 +325,7 @@ impl<'de> PduDecode<'de> for Screen {
     }
 }
 
-impl PduEncode for Screen {
+impl Encode for Screen {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_fixed_part_size!(in: dst);
 
@@ -370,13 +370,13 @@ impl FindLength for DesktopSize {
     }
 }
 
-impl<'de> PduDecode<'de> for DesktopSize {
+impl<'de> Decode<'de> for DesktopSize {
     fn decode_cursor(_: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self)
     }
 }
 
-impl PduEncode for DesktopSize {
+impl Encode for DesktopSize {
     fn encode_cursor(&self, _: &mut WriteCursor<'_>) -> Result<(), Error> {
         Ok(())
     }

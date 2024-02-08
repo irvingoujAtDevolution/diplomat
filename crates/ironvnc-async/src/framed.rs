@@ -1,7 +1,7 @@
 use std::io;
 
 use bytes::{Bytes, BytesMut};
-use ironvnc_core::PduEncode;
+use ironvnc_core::Encode;
 
 pub trait StreamWrapper: Sized {
     type InnerStream;
@@ -151,7 +151,7 @@ impl<S> Framed<S>
 where
     S: Unpin + FramedWrite,
 {
-    pub async fn write_frame<T: PduEncode>(&mut self, message: &T) -> io::Result<()> {
+    pub async fn write_frame<T: Encode>(&mut self, message: &T) -> io::Result<()> {
         let mut buf = BytesMut::new();
         ironvnc_core::encode_frame(message, &mut buf)?;
 

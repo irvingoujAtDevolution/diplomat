@@ -1,8 +1,8 @@
 use core::mem::size_of;
 
 use ironvnc_core::{
-    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Error,
-    FindLength, Hint, IntoOwned, PduDecode, PduEncode, ReadCursor, StaticHint, VncSlice, WriteCursor,
+    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Decode,
+    Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, VncSlice, WriteCursor,
 };
 
 pub const HASH_SIZE: usize = 20;
@@ -51,7 +51,7 @@ impl FindLength for PublicKeyExchange<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for PublicKeyExchange<'de> {
+impl<'de> Decode<'de> for PublicKeyExchange<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -72,7 +72,7 @@ impl<'de> PduDecode<'de> for PublicKeyExchange<'de> {
     }
 }
 
-impl PduEncode for PublicKeyExchange<'_> {
+impl Encode for PublicKeyExchange<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         let key_length = self.modulus.len();
         dst.write_u32(cast_length!(key_length * 8, "PublicKeyExchange", "server key length")?);
@@ -133,7 +133,7 @@ impl FindLength for ChallengeExchange<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for ChallengeExchange<'de> {
+impl<'de> Decode<'de> for ChallengeExchange<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -147,7 +147,7 @@ impl<'de> PduDecode<'de> for ChallengeExchange<'de> {
     }
 }
 
-impl<'a> PduEncode for ChallengeExchange<'a> {
+impl<'a> Encode for ChallengeExchange<'a> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u16(cast_length!(
             self.challenge.len(),
@@ -194,7 +194,7 @@ impl FindLength for HashExchange {
     }
 }
 
-impl<'de> PduDecode<'de> for HashExchange {
+impl<'de> Decode<'de> for HashExchange {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -202,7 +202,7 @@ impl<'de> PduDecode<'de> for HashExchange {
     }
 }
 
-impl PduEncode for HashExchange {
+impl Encode for HashExchange {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_array(&self.hash);
 
@@ -264,7 +264,7 @@ impl FindLength for CredentialsSubtype {
     }
 }
 
-impl<'de> PduDecode<'de> for CredentialsSubtype {
+impl<'de> Decode<'de> for CredentialsSubtype {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -274,7 +274,7 @@ impl<'de> PduDecode<'de> for CredentialsSubtype {
     }
 }
 
-impl PduEncode for CredentialsSubtype {
+impl Encode for CredentialsSubtype {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(self.subtype.as_u8());
 
@@ -332,7 +332,7 @@ impl FindLength for RsaAesMessage<'_> {
     }
 }
 
-impl<'de> PduDecode<'de> for RsaAesMessage<'de> {
+impl<'de> Decode<'de> for RsaAesMessage<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
         let encrypted_message_len = usize::from(src.read_u16());
@@ -345,7 +345,7 @@ impl<'de> PduDecode<'de> for RsaAesMessage<'de> {
     }
 }
 
-impl PduEncode for RsaAesMessage<'_> {
+impl Encode for RsaAesMessage<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         let size = self
             .encrypted_message

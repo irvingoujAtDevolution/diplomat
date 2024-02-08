@@ -1,8 +1,7 @@
 use core::fmt;
 
 use ironvnc_core::{
-    ensure_fixed_part_size, impl_pdu_pod, Error, FindLength, Hint, PduDecode, PduEncode, ReadCursor, StaticHint,
-    WriteCursor,
+    ensure_fixed_part_size, impl_pdu_pod, Decode, Encode, Error, FindLength, Hint, ReadCursor, StaticHint, WriteCursor,
 };
 
 pub const MSLOGON_DH_KEY_SIZE: usize = 8;
@@ -52,7 +51,7 @@ impl FindLength for MsLogon2DhChallenge {
     }
 }
 
-impl PduEncode for MsLogon2DhChallenge {
+impl Encode for MsLogon2DhChallenge {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_array(&self.generator);
         dst.write_array(&self.modulus);
@@ -66,7 +65,7 @@ impl PduEncode for MsLogon2DhChallenge {
     }
 }
 
-impl<'de> PduDecode<'de> for MsLogon2DhChallenge {
+impl<'de> Decode<'de> for MsLogon2DhChallenge {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -100,7 +99,7 @@ impl FindLength for MsLogon2Response {
     }
 }
 
-impl PduEncode for MsLogon2Response {
+impl Encode for MsLogon2Response {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_array(&self.public_value);
         dst.write_array(&self.encrypted_username);
@@ -114,7 +113,7 @@ impl PduEncode for MsLogon2Response {
     }
 }
 
-impl<'de> PduDecode<'de> for MsLogon2Response {
+impl<'de> Decode<'de> for MsLogon2Response {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 

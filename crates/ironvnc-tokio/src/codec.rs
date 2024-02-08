@@ -2,7 +2,7 @@ use std::io;
 
 use bytes::BytesMut;
 use ironvnc_async::codec::{Ra2Codec, VncCodec};
-use ironvnc_core::{FindLength, Pdu, PduDecodeOwned, PduEncode};
+use ironvnc_core::{DecodeOwned, Encode, FindLength, Pdu};
 use tokio_util::codec::{Decoder, Encoder};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -16,7 +16,7 @@ impl<T> TokioVncCodec<T> {
 
 impl<T> Decoder for TokioVncCodec<T>
 where
-    T: PduDecodeOwned + FindLength + Pdu,
+    T: DecodeOwned + FindLength + Pdu,
 {
     type Item = T;
 
@@ -27,7 +27,7 @@ where
     }
 }
 
-impl<T: PduEncode> Encoder<T> for TokioVncCodec<T> {
+impl<T: Encode> Encoder<T> for TokioVncCodec<T> {
     type Error = io::Error;
 
     fn encode(&mut self, item: T, dst: &mut BytesMut) -> Result<(), Self::Error> {

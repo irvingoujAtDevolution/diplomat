@@ -30,7 +30,7 @@ macro_rules! wrapper {
 
         impl $( < $lt > )? $name $( < $lt > )? {
             pub fn encode_cursor(&self, cursor: &mut ironvnc_core::WriteCursor<'_>) -> Result<&'static str, ironvnc_core::Error> {
-                use ironvnc_core::{StaticName as _, PduEncode as _};
+                use ironvnc_core::{StaticName as _, Encode as _};
 
                 let name = match self {
                     $(
@@ -45,7 +45,7 @@ macro_rules! wrapper {
             }
 
             pub fn frame_length(&self) -> usize {
-                use ironvnc_core::PduEncode as _;
+                use ironvnc_core::Encode as _;
 
                 match self {
                     $(
@@ -55,7 +55,7 @@ macro_rules! wrapper {
             }
 
             pub fn decode(name: &str, src: & $( $lt )? [u8]) -> Result<Self, ironvnc_core::Error> {
-                use ironvnc_core::{StaticName as _, PduDecode as _};
+                use ironvnc_core::{StaticName as _, Decode as _};
 
                 match name {
                     $(

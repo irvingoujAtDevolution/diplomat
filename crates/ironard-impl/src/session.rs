@@ -5,9 +5,7 @@ use ironard_pdu::{
     ArdServerDragEvent, ArdSetDisplay, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED,
     NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
-use ironvnc_core::{
-    EncodingId, Error, FindLength as _, PduDecode as _, PduEncode, RectangleHeader, TypeTag as _, WriteBuf,
-};
+use ironvnc_core::{Decode as _, Encode, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, WriteBuf};
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
 use ironvnc_rfc6143_impl::{MouseButtonAction, MouseWheelAction, TouchWheelAction};

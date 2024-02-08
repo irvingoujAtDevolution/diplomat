@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    cast_length, ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, Error, Hint, Padding, ReadCursor,
-    StaticHint, TypeTag, TypedPduDecode, TypedPduEncode, WriteCursor,
+    cast_length, ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, DecodeBody, EncodeBody, Error, Hint,
+    Padding, ReadCursor, StaticHint, TypeTag, WriteCursor,
 };
 
 use crate::ArdClientPduHint;
@@ -63,7 +63,7 @@ impl BodyFindLength for ArdScrollWheelEvent {
     }
 }
 
-impl TypedPduEncode for ArdScrollWheelEvent {
+impl EncodeBody for ArdScrollWheelEvent {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_body_fixed_part_size!(in: dst);
 
@@ -106,7 +106,7 @@ impl TypedPduEncode for ArdScrollWheelEvent {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for ArdScrollWheelEvent {
+impl<'de> DecodeBody<'de> for ArdScrollWheelEvent {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 

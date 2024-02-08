@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    ensure_fixed_part_size, ensure_size, impl_pdu_pod, Encoding, EncodingId, Error, FindLength, Hint, PduDecode,
-    PduEncode, PixelFormat, ReadCursor, StaticHint, WriteCursor,
+    ensure_fixed_part_size, ensure_size, impl_pdu_pod, Decode, Encode, Encoding, EncodingId, Error, FindLength, Hint,
+    PixelFormat, ReadCursor, StaticHint, WriteCursor,
 };
 
 #[derive(Debug, Copy, Clone)]
@@ -44,7 +44,7 @@ impl FindLength for CopyRect {
     }
 }
 
-impl<'de> PduDecode<'de> for CopyRect {
+impl<'de> Decode<'de> for CopyRect {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -55,7 +55,7 @@ impl<'de> PduDecode<'de> for CopyRect {
     }
 }
 
-impl PduEncode for CopyRect {
+impl Encode for CopyRect {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 

@@ -48,7 +48,7 @@ pub use self::helpers::{make_action_handler, make_message_handler, make_rectangl
 mod helpers {
     use alloc::boxed::Box;
 
-    use ironvnc_core::{Encoding, FindLength, PduDecode, TypeTag};
+    use ironvnc_core::{Decode, Encoding, FindLength, TypeTag};
     use ironvnc_graphics::{PixelsDecoder, Region};
 
     use super::*;
@@ -222,7 +222,7 @@ mod helpers {
     pub fn make_message_handler<H, T, Marker>(handler: H) -> impl MessageHandler
     where
         H: StaticMessageHandler<T, Marker>,
-        T: FindLength + TypeTag + for<'de> PduDecode<'de>,
+        T: FindLength + TypeTag + for<'de> Decode<'de>,
     {
         struct Inner<InnerH, InnerT, InnerMarker> {
             inner: InnerH,
@@ -232,7 +232,7 @@ mod helpers {
         impl<InnerH, InnerT, InnerMarker> MessageHandler for Inner<InnerH, InnerT, InnerMarker>
         where
             InnerH: StaticMessageHandler<InnerT, InnerMarker>,
-            InnerT: FindLength + TypeTag + for<'de> PduDecode<'de>,
+            InnerT: FindLength + TypeTag + for<'de> Decode<'de>,
         {
             #[inline]
             fn interest(&self) -> u8 {
@@ -401,7 +401,7 @@ mod helpers {
     impl<F, E> StaticRectangleHandler<E, ArgsCtxOut, PseudoEncoding> for F
     where
         F: FnMut(E, &mut SessionCtx, RectangleHeader, &mut WriteBuf) -> SessionResult<()>,
-        E: Encoding + for<'de> PduDecode<'de>,
+        E: Encoding + for<'de> Decode<'de>,
     {
         #[inline]
         fn interest(&self) -> EncodingId {
@@ -424,7 +424,7 @@ mod helpers {
     impl<F, E> StaticRectangleHandler<E, ArgsOut, PseudoEncoding> for F
     where
         F: FnMut(E, RectangleHeader, &mut WriteBuf) -> SessionResult<()>,
-        E: Encoding + for<'de> PduDecode<'de>,
+        E: Encoding + for<'de> Decode<'de>,
     {
         #[inline]
         fn interest(&self) -> EncodingId {
@@ -447,7 +447,7 @@ mod helpers {
     impl<F, E> StaticRectangleHandler<E, ArgsCtx, PseudoEncoding> for F
     where
         F: FnMut(E, &mut SessionCtx, RectangleHeader) -> SessionResult<()>,
-        E: Encoding + for<'de> PduDecode<'de>,
+        E: Encoding + for<'de> Decode<'de>,
     {
         #[inline]
         fn interest(&self) -> EncodingId {
@@ -470,7 +470,7 @@ mod helpers {
     impl<F, E> StaticRectangleHandler<E, ArgsNone, PseudoEncoding> for F
     where
         F: FnMut(E, RectangleHeader) -> SessionResult<()>,
-        E: Encoding + for<'de> PduDecode<'de>,
+        E: Encoding + for<'de> Decode<'de>,
     {
         #[inline]
         fn interest(&self) -> EncodingId {

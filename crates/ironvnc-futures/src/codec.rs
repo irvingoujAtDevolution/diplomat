@@ -3,7 +3,7 @@ use std::io;
 use asynchronous_codec::{Decoder, Encoder};
 use bytes::BytesMut;
 use ironvnc_async::codec::{Ra2Codec, VncCodec};
-use ironvnc_core::{FindLength, Pdu, PduDecodeOwned, PduEncode};
+use ironvnc_core::{DecodeOwned, Encode, FindLength, Pdu};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FuturesVncCodec<T>(VncCodec<T>);
@@ -16,7 +16,7 @@ impl<T> FuturesVncCodec<T> {
 
 impl<T> Decoder for FuturesVncCodec<T>
 where
-    T: PduDecodeOwned + Pdu + FindLength,
+    T: DecodeOwned + Pdu + FindLength,
 {
     type Item = T;
 
@@ -27,7 +27,7 @@ where
     }
 }
 
-impl<T: PduEncode> Encoder for FuturesVncCodec<T> {
+impl<T: Encode> Encoder for FuturesVncCodec<T> {
     type Item<'a> = T;
     type Error = io::Error;
 

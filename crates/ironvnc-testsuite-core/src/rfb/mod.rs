@@ -1,4 +1,4 @@
-use ironvnc_core::{BitsPerPixel, EncodingId, Hint, PduEncode, PixelFormat, SecurityType, StaticHint as _, VncString};
+use ironvnc_core::{BitsPerPixel, Encode, EncodingId, Hint, PixelFormat, SecurityType, StaticHint as _, VncString};
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::{DesktopName, OwnedDesktopName};
@@ -54,7 +54,7 @@ pub fn vnc_string() -> impl Strategy<Value = VncString> {
 pub fn payload<M>(message: M) -> impl Strategy<Value = (M::Value, Vec<u8>)>
 where
     M: Strategy,
-    M::Value: PduEncode,
+    M::Value: Encode,
 {
     message.prop_map(|message| {
         let buf = message.encode_vec().expect("message payload");

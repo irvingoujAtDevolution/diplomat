@@ -1,6 +1,6 @@
 use core::fmt;
 
-use ironvnc_core::{Error, FindLengthWithCtx, PduDecodeWithContext, PduEncode, WriteCursor};
+use ironvnc_core::{DecodeWithContext, Encode, Error, FindLengthWithCtx, WriteCursor};
 use ironvnc_rfc6143_pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
 
 use crate::encodings::FuzzEncodingSet;

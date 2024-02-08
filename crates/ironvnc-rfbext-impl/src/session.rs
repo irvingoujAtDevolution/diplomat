@@ -1,7 +1,6 @@
 use anyhow::Context as _;
 use ironvnc_core::{
-    cast_int, EncodingId, Error, FindLength as _, PduDecode as _, PduEncode as _, RectangleHeader, TypeTag as _,
-    WriteBuf,
+    cast_int, Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, WriteBuf,
 };
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;

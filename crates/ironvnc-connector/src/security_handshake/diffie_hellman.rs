@@ -16,7 +16,7 @@ use aes::cipher::block_padding::NoPadding;
 use aes::cipher::{BlockEncryptMut, KeyInit};
 use aes::Aes128;
 use ecb::Encryptor as EcbEncryptor;
-use ironvnc_core::{PduDecode, PduEncode, Secret, SecurityType, WriteBuf, WriteCursor};
+use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
 use num_bigint_dig::BigUint;
 

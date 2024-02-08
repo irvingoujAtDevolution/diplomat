@@ -14,9 +14,9 @@ use alloc::vec::Vec;
 use core::mem::size_of;
 
 use ironvnc_core::{
-    BodyFindLength, BodyFindLengthWithCtx, EncodingId, EncodingSet, Error, FindLength as _, FindLengthWithCtx, GetHint,
-    Hint, IntoOwned, NeedsContext, Padding, Pdu, PduDecode, PduDecodeWithContext, PduEncode, PixelFormat, ReadCursor,
-    Rectangle, RectangleHeader, ServerPdu, StaticHint, StaticName, TypeTag, TypedPduDecode, TypedPduEncode, VncStr,
+    BodyFindLength, BodyFindLengthWithCtx, Decode, DecodeBody, DecodeWithContext, Encode, EncodeBody, EncodingId,
+    EncodingSet, Error, FindLength as _, FindLengthWithCtx, GetHint, Hint, IntoOwned, NeedsContext, Padding, Pdu,
+    PixelFormat, ReadCursor, Rectangle, RectangleHeader, ServerPdu, StaticHint, StaticName, TypeTag, VncStr,
     WriteCursor,
 };
 
@@ -147,7 +147,7 @@ impl GetHint for MandatoryServerMessage<'_> {
     }
 }
 
-impl<'a> PduEncode for MandatoryServerMessage<'a> {
+impl<'a> Encode for MandatoryServerMessage<'a> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             MandatoryServerMessage::FramebufferUpdate(message) => message.encode_cursor(dst),
@@ -167,7 +167,7 @@ impl<'a> PduEncode for MandatoryServerMessage<'a> {
     }
 }
 
-impl<'de> PduDecodeWithContext<'de> for MandatoryServerMessage<'de> {
+impl<'de> DecodeWithContext<'de> for MandatoryServerMessage<'de> {
     fn decode_cursor_with_context<'ctx>(src: &mut ReadCursor<'de>, ctx: Self::Context<'ctx>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -271,7 +271,7 @@ impl BodyFindLengthWithCtx for FramebufferUpdate<'_> {
     }
 }
 
-impl<'a> TypedPduEncode for FramebufferUpdate<'a> {
+impl<'a> EncodeBody for FramebufferUpdate<'a> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
@@ -293,7 +293,7 @@ impl<'a> TypedPduEncode for FramebufferUpdate<'a> {
     }
 }
 
-impl<'de> PduDecodeWithContext<'de> for FramebufferUpdate<'de> {
+impl<'de> DecodeWithContext<'de> for FramebufferUpdate<'de> {
     fn decode_cursor_with_context<'ctx>(src: &mut ReadCursor<'de>, ctx: Self::Context<'ctx>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -423,7 +423,7 @@ impl BodyFindLength for SetColorMapEntries {
     }
 }
 
-impl TypedPduEncode for SetColorMapEntries {
+impl EncodeBody for SetColorMapEntries {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
@@ -441,7 +441,7 @@ impl TypedPduEncode for SetColorMapEntries {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for SetColorMapEntries {
+impl<'de> DecodeBody<'de> for SetColorMapEntries {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -490,7 +490,7 @@ impl BodyFindLength for Bell {
     }
 }
 
-impl TypedPduEncode for Bell {
+impl EncodeBody for Bell {
     fn encode_body_cursor(&self, _: &mut WriteCursor<'_>) -> Result<(), Error> {
         Ok(())
     }
@@ -500,7 +500,7 @@ impl TypedPduEncode for Bell {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for Bell {
+impl<'de> DecodeBody<'de> for Bell {
     fn decode_body_cursor(_: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self)
     }
@@ -555,7 +555,7 @@ impl BodyFindLength for ServerCutText<'_> {
     }
 }
 
-impl TypedPduEncode for ServerCutText<'_> {
+impl EncodeBody for ServerCutText<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         self.clipboard.encode(dst)?;
 
@@ -567,7 +567,7 @@ impl TypedPduEncode for ServerCutText<'_> {
     }
 }
 
-impl<'de> TypedPduDecode<'de> for ServerCutText<'de> {
+impl<'de> DecodeBody<'de> for ServerCutText<'de> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self {
             clipboard: VncClipboard::decode(src)?,

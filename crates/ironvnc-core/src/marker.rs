@@ -1,6 +1,6 @@
-use crate::{FindLength, GetHint, GetName, PduDecode, PduEncode};
+use crate::{Decode, Encode, FindLength, GetHint, GetName};
 
-/// Marker trait indicating that the implementation of [`PduEncode`] and [`PduDecode`] will produce,
+/// Marker trait indicating that the implementation of [`Encode`] and [`Decode`] will produce,
 /// respectively consume, a fully encoded PDU frame which may be sent to or received from the peer,
 /// as-is.
 ///
@@ -27,6 +27,6 @@ pub trait TypeTag {
 ///
 /// Most PDUs should implement this trait automatically to be considered well defined.
 /// Notable exceptions are PDUs requiring additional context.
-pub trait WellDefinedPdu<'de>: Pdu + PduDecode<'de> + PduEncode + FindLength + GetHint + GetName {}
+pub trait WellDefinedPdu<'de>: Pdu + Decode<'de> + Encode + FindLength + GetHint + GetName {}
 
-impl<'de, T> WellDefinedPdu<'de> for T where T: Pdu + PduDecode<'de> + PduEncode + FindLength + GetHint + GetName {}
+impl<'de, T> WellDefinedPdu<'de> for T where T: Pdu + Decode<'de> + Encode + FindLength + GetHint + GetName {}

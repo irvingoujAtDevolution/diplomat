@@ -34,7 +34,7 @@ use core::fmt::Debug;
 use bitreader::BitReader;
 use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
-use ironvnc_core::{cast_int, ensure_size, Error, ErrorContext, FindLength, PduDecode, ReadCursor};
+use ironvnc_core::{cast_int, ensure_size, Decode, Error, ErrorContext, FindLength, ReadCursor};
 use ironvnc_graphics::{Framebuffer, ImgRef, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
 
 use crate::cache::{MvsCache, MvsCacheEntry};

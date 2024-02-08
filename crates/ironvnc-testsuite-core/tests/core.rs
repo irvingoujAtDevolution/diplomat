@@ -1,4 +1,4 @@
-use ironvnc_core::{assert_obj_safe, EncodingSet, EncodingType, Hint, PduEncode, TypedPduEncode};
+use ironvnc_core::{assert_obj_safe, Encode, EncodeBody, EncodingSet, EncodingType, Hint};
 
 #[test]
 fn encoding_type_is_object_safe() {
@@ -17,10 +17,10 @@ fn hint_is_object_safe() {
 
 #[test]
 fn typed_pdu_encode_is_object_safe() {
-    assert_obj_safe!(TypedPduEncode);
+    assert_obj_safe!(EncodeBody);
 }
 
 #[test]
 fn pdu_encode_is_object_safe() {
-    assert_obj_safe!(PduEncode);
+    assert_obj_safe!(Encode);
 }
