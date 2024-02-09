@@ -1,7 +1,7 @@
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdClientPduHint, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
     ArdDisplayInfo, ArdDisplayInfo2, ArdScrollWheelEvent, ArdServerDragEvent, ArdServerDragEventPduHint, ArdSetDisplay,
-    CursorPduHint, DisplayInfoPduHint,
+    ArdSetServerScaling, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_decode_encode_round_trip_property, encode_decode_round_trip_tests};
 use proptest::proptest;
@@ -13,6 +13,7 @@ fn any_payload() {
                 ArdClientPduHint::ArdAutoFrameUpdate => assert_decode_encode_round_trip_property::<ArdAutoFrameUpdate>(&payload),
                 ArdClientPduHint::ArdSetDisplay => assert_decode_encode_round_trip_property::<ArdSetDisplay>(&payload),
                 ArdClientPduHint::ArdScrollWheelEvent => assert_decode_encode_round_trip_property::<ArdScrollWheelEvent>(&payload),
+                ArdClientPduHint::ArdSetServerScaling => assert_decode_encode_round_trip_property::<ArdSetServerScaling>(&payload),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<DisplayInfoPduHint>(hint).copied() {
             match hint {

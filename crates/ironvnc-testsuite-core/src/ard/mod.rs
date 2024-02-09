@@ -1,7 +1,7 @@
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, ArdScrollWheelEvent, ArdServerDragEvent, ArdSetDisplay, OwnedArdCursorImageAlpha,
-    OwnedArdServerDragEvent,
+    ArdDisplayInfo, ArdDisplayInfo2, ArdScrollWheelEvent, ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling,
+    OwnedArdCursorImageAlpha, OwnedArdServerDragEvent,
 };
 use ironvnc_core::{Hint, StaticHint as _};
 use proptest::collection::vec;
@@ -20,6 +20,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(ard_auto_frame_update()).prop_map(|(_, payload)| (ArdAutoFrameUpdate::HINT, payload)),
         payload(ard_set_display()).prop_map(|(_, payload)| (ArdSetDisplay::HINT, payload)),
         payload(ard_scroll_wheel_event()).prop_map(|(_, payload)| (ArdScrollWheelEvent::HINT, payload)),
+        payload(ard_set_server_scaling()).prop_map(|(_, payload)| (ArdSetServerScaling::HINT, payload)),
         payload(ard_display()).prop_map(|(_, payload)| (ArdDisplay::HINT, payload)),
         payload(ard_display_info()).prop_map(|(_, payload)| (ArdDisplayInfo::HINT, payload)),
         payload(ard_display2()).prop_map(|(_, payload)| (ArdDisplay2::HINT, payload)),
@@ -36,6 +37,7 @@ pub fn ard_client_message() -> impl Strategy<Value = ArdClientMessage> {
         ard_auto_frame_update().prop_map(ArdClientMessage::ArdAutoFrameUpdate),
         ard_set_display().prop_map(ArdClientMessage::ArdSetDisplay),
         ard_scroll_wheel_event().prop_map(ArdClientMessage::ArdScrollWheelEvent),
+        ard_set_server_scaling().prop_map(ArdClientMessage::ArdSetServerScaling),
     ]
 }
 
@@ -91,6 +93,17 @@ prop_compose! {
                 global,
                 reserved,
                 screen_id,
+            }
+        }
+}
+
+prop_compose! {
+    pub fn ard_set_server_scaling()
+        (
+            scaling_factor in prop::num::f64::POSITIVE
+        ) -> ArdSetServerScaling {
+            ArdSetServerScaling {
+                scaling_factor
             }
         }
 }

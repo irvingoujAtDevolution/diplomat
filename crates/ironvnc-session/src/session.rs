@@ -77,6 +77,7 @@ pub struct SessionCtx {
 pub struct DisplayCtx {
     pub pixel_format: PixelFormat,
     pub scale_factor: f64,
+    pub should_update_scale_factor: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -106,6 +107,7 @@ impl Session {
                 display: DisplayCtx {
                     scale_factor: 1.0,
                     pixel_format: server_init.pixel_format,
+                    should_update_scale_factor: true,
                 },
                 pointer: PointerCtx {
                     button_mask: MouseButtonMask::empty(),

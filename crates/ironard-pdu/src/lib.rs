@@ -9,6 +9,7 @@ mod display_info;
 mod drag_event;
 mod scroll_wheel;
 mod set_display;
+mod set_server_scaling;
 
 use ironvnc_core::{
     cast_length, check_fixed_part_size, check_size, ensure_size, impl_pdu_pod, ClientPdu, Decode, Encode, Encoding,
@@ -25,12 +26,14 @@ pub use scroll_wheel::{
     NSEVENT_PHASE_NONE,
 };
 pub use set_display::ArdSetDisplay;
+pub use set_server_scaling::ArdSetServerScaling;
 
 #[derive(Debug)]
 pub enum ArdClientPduHint {
     ArdAutoFrameUpdate,
     ArdSetDisplay,
     ArdScrollWheelEvent,
+    ArdSetServerScaling,
 }
 
 impl Hint for ArdClientPduHint {
@@ -39,17 +42,19 @@ impl Hint for ArdClientPduHint {
             ArdClientPduHint::ArdAutoFrameUpdate => "ArdAutoFrameUpdate",
             ArdClientPduHint::ArdSetDisplay => "ArdSetDisplay",
             ArdClientPduHint::ArdScrollWheelEvent => "ArdScrollWheelEvent",
+            ArdClientPduHint::ArdSetServerScaling => "ArdSetServerScaling",
         }
     }
 }
 
 // TODO(@CBenoit): consider removing this type
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum ArdClientMessage {
     ArdAutoFrameUpdate(ArdAutoFrameUpdate),
     ArdSetDisplay(ArdSetDisplay),
     ArdScrollWheelEvent(ArdScrollWheelEvent),
+    ArdSetServerScaling(ArdSetServerScaling),
 }
 
 impl_pdu_pod!(ArdClientMessage);
@@ -62,6 +67,7 @@ impl GetHint for ArdClientMessage {
             ArdClientMessage::ArdAutoFrameUpdate(_) => &ArdClientPduHint::ArdAutoFrameUpdate,
             ArdClientMessage::ArdSetDisplay(_) => &ArdClientPduHint::ArdSetDisplay,
             ArdClientMessage::ArdScrollWheelEvent(_) => &ArdClientPduHint::ArdScrollWheelEvent,
+            ArdClientMessage::ArdSetServerScaling(_) => &ArdClientPduHint::ArdSetServerScaling,
         }
     }
 }
@@ -76,6 +82,7 @@ impl FindLength for ArdClientMessage {
             ArdAutoFrameUpdate::MESSAGE_TYPE => ArdAutoFrameUpdate::find_frame_length(bytes),
             ArdSetDisplay::MESSAGE_TYPE => ArdSetDisplay::find_frame_length(bytes),
             ArdScrollWheelEvent::MESSAGE_TYPE => ArdScrollWheelEvent::find_frame_length(bytes),
+            ArdSetServerScaling::MESSAGE_TYPE => ArdSetServerScaling::find_frame_length(bytes),
             unexpected => Err(Error::UnexpectedMessageType {
                 name: "ArdClientMessage",
                 got: unexpected,
@@ -90,6 +97,7 @@ impl Encode for ArdClientMessage {
             ArdClientMessage::ArdAutoFrameUpdate(ard_auto_frame_update) => ard_auto_frame_update.encode_cursor(dst),
             ArdClientMessage::ArdSetDisplay(ard_set_display) => ard_set_display.encode_cursor(dst),
             ArdClientMessage::ArdScrollWheelEvent(ard_scroll_wheel_event) => ard_scroll_wheel_event.encode_cursor(dst),
+            ArdClientMessage::ArdSetServerScaling(ard_set_server_scaling) => ard_set_server_scaling.encode_cursor(dst),
         }
     }
 
@@ -98,6 +106,7 @@ impl Encode for ArdClientMessage {
             ArdClientMessage::ArdAutoFrameUpdate(ard_auto_frame_update) => ard_auto_frame_update.frame_length(),
             ArdClientMessage::ArdSetDisplay(ard_set_display) => ard_set_display.frame_length(),
             ArdClientMessage::ArdScrollWheelEvent(ard_scroll_wheel_event) => ard_scroll_wheel_event.frame_length(),
+            ArdClientMessage::ArdSetServerScaling(ard_set_server_scaling) => ard_set_server_scaling.frame_length(),
         }
     }
 }
@@ -116,6 +125,9 @@ impl<'de> Decode<'de> for ArdClientMessage {
             ArdSetDisplay::MESSAGE_TYPE => ArdClientMessage::ArdSetDisplay(ArdSetDisplay::decode_cursor(src)?),
             ArdScrollWheelEvent::MESSAGE_TYPE => {
                 ArdClientMessage::ArdScrollWheelEvent(ArdScrollWheelEvent::decode_cursor(src)?)
+            }
+            ArdSetServerScaling::MESSAGE_TYPE => {
+                ArdClientMessage::ArdSetServerScaling(ArdSetServerScaling::decode_cursor(src)?)
             }
             unexpected => {
                 return Err(Error::UnexpectedMessageType {

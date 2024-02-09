@@ -1,7 +1,7 @@
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdClientPduHint, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
     ArdDisplayInfo, ArdDisplayInfo2, ArdScrollWheelEvent, ArdServerDragEvent, ArdServerDragEventPduHint, ArdSetDisplay,
-    CursorPduHint, DisplayInfoPduHint,
+    ArdSetServerScaling, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_consumed_equal_frame_length_property, frame_length_tests};
 use proptest::proptest;
@@ -14,6 +14,7 @@ fn consume_as_much_as_advertised() {
                 ArdClientPduHint::ArdAutoFrameUpdate => assert_consumed_equal_frame_length_property::<ArdAutoFrameUpdate>(&payload),
                 ArdClientPduHint::ArdSetDisplay => assert_consumed_equal_frame_length_property::<ArdSetDisplay>(&payload),
                 ArdClientPduHint::ArdScrollWheelEvent => assert_consumed_equal_frame_length_property::<ArdScrollWheelEvent>(&payload),
+                ArdClientPduHint::ArdSetServerScaling => assert_consumed_equal_frame_length_property::<ArdSetServerScaling>(&payload),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<DisplayInfoPduHint>(hint).copied() {
             match hint {

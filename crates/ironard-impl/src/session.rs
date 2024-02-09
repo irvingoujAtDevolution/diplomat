@@ -2,8 +2,8 @@ use anyhow::Context as _;
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdScrollWheelEvent,
-    ArdServerDragEvent, ArdSetDisplay, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED,
-    NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
+    ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN,
+    NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
 use ironvnc_core::{Decode as _, Encode, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, WriteBuf};
 use ironvnc_graphics::COLOR_DARK;
@@ -152,14 +152,28 @@ pub fn on_display_info_2(
 
     ctx.framebuffer.reset_with_color(width_usize, height_usize, COLOR_DARK);
 
-    ctx.display.scale_factor = 1.0 / scale_factor;
-
     ArdSetDisplay {
         global: screen_id == ARD_GLOBAL_SCREEN_ID,
         reserved: 0,
         screen_id,
     }
     .encode_buf(out)?;
+
+    if ctx.display.should_update_scale_factor {
+        ctx.display.scale_factor = 1.0 / scale_factor;
+
+        debug!(new_scale_factor = ?ctx.display.scale_factor, "Sending SetServerScaling with updated scale factor");
+
+        ArdSetServerScaling {
+            scaling_factor: ctx.display.scale_factor,
+        }
+        .encode_buf(out)?;
+    }
+
+    // HACK: `DesktopInfo2` messages come in pairs: the first one is sent before updating the scale factor and contains the current scale_factor.
+    // The second one is sent after the update and contains the updated scale_factor.
+    // Thus, we should only change the scale factor every second message. Doing otherwise will result in an infinite cycle of such messages
+    ctx.display.should_update_scale_factor = !ctx.display.should_update_scale_factor;
 
     ArdAutoFrameUpdate {
         enabled: true,
