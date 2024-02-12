@@ -71,13 +71,19 @@ impl PixelsDecoder for RawDecoder {
     fn decode(&mut self, raw_data: &[u8], region: Region, framebuffer: &mut Framebuffer) -> Result<(), Error> {
         if region.width == 0 || region.height == 0 {
             return Err(Error::Other {
-                context: ErrorContext::new("Region is empty"),
+                context: ErrorContext::new("region is empty"),
             });
         }
 
         if region.width > MAX_REGION_WIDTH || region.height > MAX_REGION_HEIGHT {
             return Err(Error::Other {
-                context: ErrorContext::new("Region is too big"),
+                context: ErrorContext::new("region is too big"),
+            });
+        }
+
+        if region.left > MAX_REGION_WIDTH || region.top > MAX_REGION_HEIGHT {
+            return Err(Error::Other {
+                context: ErrorContext::new("region offset is too big"),
             });
         }
 
@@ -90,8 +96,8 @@ impl PixelsDecoder for RawDecoder {
 
         if framebuffer.width() < region.left + region.width {
             return Err(Error::Other {
-                context: ErrorContext::new("Region exceeded Framebuffer width").with_reason(alloc::format!(
-                    "Region slide: {}, Framebuffer width: {}",
+                context: ErrorContext::new("region exceeds framebuffer width").with_reason(alloc::format!(
+                    "region right: {}, framebuffer width: {}",
                     region.left + region.width,
                     framebuffer.width()
                 )),
@@ -100,8 +106,8 @@ impl PixelsDecoder for RawDecoder {
 
         if framebuffer.height() < region.top + region.height {
             return Err(Error::Other {
-                context: ErrorContext::new("Region exceeded Framebuffer height").with_reason(alloc::format!(
-                    "Region slide: {}, Framebuffer height: {}",
+                context: ErrorContext::new("region exceeds framebuffer height").with_reason(alloc::format!(
+                    "region right: {}, framebuffer height: {}",
                     region.top + region.height,
                     framebuffer.width()
                 )),
