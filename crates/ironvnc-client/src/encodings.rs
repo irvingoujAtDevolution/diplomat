@@ -10,7 +10,7 @@ use ironvnc::rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
 use ironvnc::rfc6143_pdu::encoding::{Cursor, Raw};
 
 define_encoding_set! {
-    /// Encoding set supported by IronVNC viewer
+    /// Encoding set supported by IronVNC native viewer
     pub struct IronEncodingSet => enum IronEncoding {
         // -- Encodings -- //
         // The order in which we specify them is used as a hint to the server for the client preference.

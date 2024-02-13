@@ -3,6 +3,7 @@ name = "ironvnc-web"
 version = "0.1.0"
 readme = "README.md"
 description = "WebAssembly high-level bindings targeting web browsers"
+publish = false
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true
@@ -10,33 +11,37 @@ repository.workspace = true
 authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
-publish = false
 
 [lib]
 doctest = false
 test = false
+crate-type = ["cdylib", "rlib"]
 
 [features]
 default = ["panic_hook"]
 panic_hook = ["dep:console_error_panic_hook"]
 
 [dependencies]
-
-# Protocols
-ironvnc.workspace = true
+ironvnc = { workspace = true, features = ["full"] }
+ironvnc-async.workspace = true
+ironvnc-futures.workspace = true
 
 # WASM
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement"] }
 js-sys = "0.3"
-gloo-net = "0.5"
+gloo-net = { version = "0.5", default-features = false, features = ["websocket", "http", "io-util"] }
+gloo-timers = { version = "0.3", default-features = false, features = ["futures"] }
 tracing-web = "0.1"
 
-# The `console_error_panic_hook` crate provides better debugging of panics by
-# logging them with `console.error`. This is great for development, but requires
-# all the `std::fmt` and `std::panicking` infrastructure, so isn't great for
-# code size when deploying.
-console_error_panic_hook = { version = "0.1", optional = true }
+# Rendering
+softbuffer = { version = "0.4", default-features = false }
+
+# Async
+futures-util = { version = "0.3", features = ["sink", "io"] }
+async-channel = "2.1" 
+futures-rustls = "0.25"
 
 # Logging
 tracing.workspace = true
@@ -44,3 +49,20 @@ tracing-subscriber = { version = "0.3", features = ["time"] }
 
 # Utils
 anyhow = "1"
+smallvec = "1.11"
+tap = "1"
+rand_core = { version = "0.6", features = ["getrandom"] }
+imgref = "1.10"
+bytes = "1.5"
+
+# Enable WebAssembly support for a few crates
+getrandom = { version = "0.2", features = ["js"] }
+chrono = { version = "0.4", features = ["wasmbind"] }
+time = { version = "0.3", features = ["wasm-bindgen"] }
+ring = { version = "0.17", features = ["wasm32_unknown_unknown_js"] }
+
+# The `console_error_panic_hook` crate provides better debugging of panics by
+# logging them with `console.error`. This is great for development, but requires
+# all the `std::fmt` and `std::panicking` infrastructure, so isn't great for
+# code size when deploying.
+console_error_panic_hook = { version = "0.1", optional = true }

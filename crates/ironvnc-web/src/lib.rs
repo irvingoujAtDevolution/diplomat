@@ -1,12 +1,20 @@
 #![doc = include_str!("../README.md")]
+#![allow(clippy::new_without_default)] // Default trait can’t be used by wasm consumer anyway
 
 #[macro_use]
 extern crate tracing;
 
 use wasm_bindgen::prelude::*;
 
+mod canvas;
+mod clipboard;
+mod encodings;
+mod error;
+mod input;
+mod session;
+
 #[wasm_bindgen]
-pub fn ironvnc_init(log_level: &str) {
+pub fn ironrdp_init(log_level: &str) {
     use tracing::Level;
     use tracing_subscriber::filter::LevelFilter;
     use tracing_subscriber::fmt::time::UtcTime;
@@ -32,6 +40,20 @@ pub fn ironvnc_init(log_level: &str) {
 
         tracing_subscriber::registry().with(fmt_layer).with(level_filter).init();
 
-        debug!("IronRDP is ready");
+        debug!("IronVNC is ready");
+    }
+}
+
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub struct DesktopSize {
+    pub width: u16,
+    pub height: u16,
+}
+
+#[wasm_bindgen]
+impl DesktopSize {
+    pub fn new(width: u16, height: u16) -> Self {
+        DesktopSize { width, height }
     }
 }
