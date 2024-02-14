@@ -43,7 +43,7 @@ where
         let bytes_to_copy = std::cmp::min(buf.len(), message.len());
 
         let (dst, _) = buf.split_at_mut(bytes_to_copy);
-        dst.copy_from_slice(&message);
+        dst.copy_from_slice(&message[..bytes_to_copy]);
 
         if message.len() > bytes_to_copy {
             message.drain(..bytes_to_copy);
