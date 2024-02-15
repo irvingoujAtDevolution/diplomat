@@ -17,7 +17,6 @@ use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc::connector::security_handshake::TransportUpgradeType;
 use ironvnc::core::{EncodingId, Secret, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
-use ironvnc::input::{Keysym, MouseButton, TouchPhase};
 use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
@@ -35,7 +34,7 @@ use web_sys::HtmlCanvasElement;
 use crate::canvas::Canvas;
 use crate::clipboard::ClipboardTransaction;
 use crate::error::{IronRdpError, IronRdpErrorKind};
-use crate::input::InputTransaction;
+use crate::input::{InputEvent, InputTransaction};
 use crate::DesktopSize;
 
 const DEFAULT_WIDTH: u16 = 1280;
@@ -299,31 +298,6 @@ impl SessionBuilder {
 }
 
 #[derive(Debug)]
-enum InputEvent {
-    Key {
-        is_down: bool,
-        key: Keysym,
-    },
-    PointerMoved {
-        x: u16,
-        y: u16,
-    },
-    MouseWheelLine {
-        delta_line_x: f32,
-        delta_line_y: f32,
-    },
-    MouseWheelPixel {
-        delta_pixel_x: f32,
-        delta_pixel_y: f32,
-        state: TouchPhase,
-    },
-    MouseButton {
-        is_down: bool,
-        button: MouseButton,
-    },
-}
-
-#[derive(Debug)]
 enum UiEvent {
     WindowResize { width: u16, height: u16 },
     Input(InputEvent),
@@ -412,7 +386,12 @@ impl Session {
     }
 
     pub fn apply_inputs(&self, transaction: InputTransaction) -> Result<(), IronRdpError> {
-        warn!("apply_inputs not yet implemented");
+        for input in transaction.0 {
+            self.input_event_tx
+                .try_send(UiEvent::Input(input))
+                .context("input events channel is full")?;
+        }
+
         Ok(())
     }
 
