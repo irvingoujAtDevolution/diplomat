@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc db110ff7550afac1bca4f84be75255f613d87f46436e26f6f832a368fb183f61 # shrinks to message = ArdServerDragEvent { reserved: 0, session_id: 0, reserved2: 0, data: VncByteSlice(0x) }
+cc e20633aaa22be2d8174f58ea7f6babc65f92ab8fdf06bc6e066e2ebaabdce26c # shrinks to message = ArdInputEvent { time_interval: 0, kind: Key(ArdKeyEvent { key_event: KeyEvent { down_flag: false, key: 1202404598 }, apple_keycode: 0 }) }

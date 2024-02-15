@@ -36,13 +36,23 @@ pub fn security_handshake_state() -> impl Strategy<Value = ClientConnectorState>
 }
 
 pub fn wait_for_security_result_state() -> impl Strategy<Value = ClientConnectorState> {
-    (protocol_version(), valid_security_type_v37())
-        .prop_map(|(version, security)| ClientConnectorState::WaitForSecurityResult { version, security })
+    (protocol_version(), valid_security_type_v37()).prop_map(|(version, security)| {
+        ClientConnectorState::WaitForSecurityResult {
+            version,
+            security,
+            authenticated_data: None,
+        }
+    })
 }
 
 pub fn wait_for_server_init_state() -> impl Strategy<Value = ClientConnectorState> {
-    (protocol_version(), valid_security_type_v37())
-        .prop_map(|(version, security)| ClientConnectorState::WaitForServerInit { version, security })
+    (protocol_version(), valid_security_type_v37()).prop_map(|(version, security)| {
+        ClientConnectorState::WaitForServerInit {
+            version,
+            security,
+            authenticated_data: None,
+        }
+    })
 }
 
 pub fn connected_state() -> impl Strategy<Value = ClientConnectorState> {
@@ -51,6 +61,7 @@ pub fn connected_state() -> impl Strategy<Value = ClientConnectorState> {
             version,
             security,
             server_init,
+            authenticated_data: None,
         }
     })
 }

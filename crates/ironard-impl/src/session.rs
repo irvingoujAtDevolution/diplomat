@@ -5,22 +5,28 @@ use ironard_pdu::{
     ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN,
     NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
-use ironvnc_core::{Decode as _, Encode, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, WriteBuf};
+use ironvnc_core::{
+    Decode as _, Encode, EncodingId, Error, FindLength as _, RectangleHeader, Secret, TypeTag as _, WriteBuf,
+};
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
-use ironvnc_rfc6143_impl::{MouseButtonAction, MouseWheelAction, TouchWheelAction};
+use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction};
 use ironvnc_session::{
     make_action_handler, make_rectangle_handler, MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset,
     SessionResult,
 };
 
+use crate::input_event::{ArdInputEncryptor, UnixTimeNowFn};
+use crate::AES128_KEY_LEN;
+
 pub type MvsRectangleHandler = (EncodingId, MvsDecoder);
 
 const ARD_GLOBAL_SCREEN_ID: u32 = 0;
 
-#[derive(Default, Clone, Debug)]
 pub struct ArdPreset {
     pub display_id: Option<u32>,
+    pub session_key: Secret<[u8; AES128_KEY_LEN]>,
+    pub unix_time_now_callback: UnixTimeNowFn,
 }
 
 // Internal extension
@@ -32,6 +38,12 @@ impl SessionPreset for ArdPreset {
         if let Some(id) = self.display_id.take() {
             session.ctx.extensions.insert(DisplayId(id));
         }
+
+        session.ctx.extensions.insert(ArdInputEncryptor {
+            session_key: self.session_key.clone(),
+            last_event_time: None,
+            unix_time_now_callback: self.unix_time_now_callback,
+        });
 
         session.register_rectangle_handler(make_rectangle_handler((
             EncodingId::ARD_CURSOR_IMAGE_ALPHA,
@@ -59,12 +71,15 @@ impl SessionPreset for ArdPreset {
     }
 
     fn post_apply(&mut self, session: &mut Session) {
-        // Override mouse button action handler.
+        // Override mouse action handlers.
         session.register_action_handler(make_action_handler(on_mouse_button));
+        session.register_action_handler(make_action_handler(on_mouse_move));
 
         // Override mouse and touch wheel action handlers.
         session.register_action_handler(make_action_handler(on_mouse_wheel));
         session.register_action_handler(make_action_handler(on_touch_wheel));
+
+        session.register_action_handler(make_action_handler(on_key));
 
         // When using ARD auto updates (continuous updates), sending an initial FramebufferUpdateRequest
         // results in incorrect frame updates. (Empirically observed.)
@@ -236,8 +251,42 @@ pub fn on_mouse_button(mut action: MouseButtonAction, ctx: &mut SessionCtx, out:
         _ => {}
     }
 
-    // Forward the modified action to the "base" handler implementing behavior described by RFC 6143.
-    ironvnc_rfc6143_impl::on_mouse_button(action, ctx, out)
+    let Some(pointer) = ironvnc_rfc6143_impl::make_pointer_event_from_mouse_action(action, ctx)? else {
+        return Ok(());
+    };
+
+    let ard_input_encryptor = ctx
+        .extensions
+        .get_mut::<ArdInputEncryptor>()
+        .context("cannot send mouse button since ArdInputEvent is not set")?;
+
+    ard_input_encryptor.new_pointer_event(pointer)?.encode_buf(out)?;
+
+    Ok(())
+}
+
+pub fn on_mouse_move(to: MovePointerAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let pointer = ironvnc_rfc6143_impl::make_pointer_event_from_pointer_move_action(to, ctx)?;
+
+    let ard_input_encryptor = ctx
+        .extensions
+        .get_mut::<ArdInputEncryptor>()
+        .context("cannot send mouse button since ArdInputEvent is not set")?;
+
+    ard_input_encryptor.new_pointer_event(pointer)?.encode_buf(out)?;
+
+    Ok(())
+}
+
+pub fn on_key(KeyAction { is_down, key }: KeyAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let ard_input_event = ctx
+        .extensions
+        .get_mut::<ArdInputEncryptor>()
+        .context("cannot send key since ArdInputEvent is not set")?;
+
+    ard_input_event.new_key_event(is_down, key)?.encode_buf(out)?;
+
+    Ok(())
 }
 
 struct ArdServerDragEventHandler;

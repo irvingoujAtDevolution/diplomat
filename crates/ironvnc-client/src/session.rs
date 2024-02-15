@@ -1,10 +1,11 @@
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::{Duration, UNIX_EPOCH};
 
-use anyhow::Context as _;
+use anyhow::{bail, Context as _};
 use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
-use ironvnc::connector::security_handshake::TransportUpgradeType;
+use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
 use ironvnc::core::{EncodingId, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
@@ -209,7 +210,7 @@ async fn connect(
 
                     LocalTokioFramed::new(Box::new(tls_stream) as ErasedReadWrite)
                 }
-                TransportUpgradeType::RA2(ref mut context) => {
+                TransportUpgradeType::RA2(context) => {
                     let context = context
                         .take()
                         .context("RA2 context is missed. Can't do transport upgrade")?;
@@ -246,7 +247,10 @@ async fn ignite_session(
     options: SessionOptions,
 ) -> anyhow::Result<(Session, ReadyToProcess)> {
     let ConnectionResult {
-        version, server_init, ..
+        version,
+        server_init,
+        authenticated_data,
+        ..
     } = connection_result;
 
     let mut builder = Session::builder(server_init)
@@ -281,8 +285,22 @@ async fn ignite_session(
         });
 
     if version == ProtocolVersion::V_ARD {
+        let session_key = if let Some(AuthenticatedData::ArdSessionKey(session_key)) = authenticated_data {
+            session_key
+        } else {
+            bail!("authenticated to ARD server, but session key is not set");
+        };
+
+        let unix_time_now_callback = || -> Duration {
+            std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("Oops...time went backward. We need time police.")
+        };
+
         builder.add_preset(ArdPreset {
             display_id: options.ard_display_id,
+            session_key,
+            unix_time_now_callback,
         });
     }
 

@@ -10,9 +10,10 @@ use ironvnc_rfc6143_pdu::initialisation::{ClientInit, OwnedServerInit, ServerIni
 use tap::prelude::*;
 
 use crate::security_handshake::{
-    AskToControlSecurityHandshake, AskToObserveSecurityHandshake, DhSecurityHandshake, MsLogon2SecurityHandshake,
-    NoSecurityHandshake, RsaAesNeSecurityHandshake, RsaAesSecurityHandshake, SecurityHandshake, TransportUpgradeType,
-    UltraSecurityHandshake, VeNCryptSecurityHandshake, VncAuthenticationHandshake, VncRand,
+    AskToControlSecurityHandshake, AskToObserveSecurityHandshake, AuthenticatedData, DhSecurityHandshake,
+    MsLogon2SecurityHandshake, NoSecurityHandshake, RsaAesNeSecurityHandshake, RsaAesSecurityHandshake,
+    SecurityHandshake, TransportUpgradeType, UltraSecurityHandshake, VeNCryptSecurityHandshake,
+    VncAuthenticationHandshake, VncRand,
 };
 use crate::{Error, NextFrameInfo, Sequence, State};
 
@@ -38,15 +39,18 @@ pub enum ClientConnectorState {
     WaitForSecurityResult {
         version: ProtocolVersion,
         security: SecurityType,
+        authenticated_data: Option<AuthenticatedData>,
     },
     WaitForServerInit {
         version: ProtocolVersion,
         security: SecurityType,
+        authenticated_data: Option<AuthenticatedData>,
     },
     Connected {
         version: ProtocolVersion,
         security: SecurityType,
         server_init: OwnedServerInit,
+        authenticated_data: Option<AuthenticatedData>,
     },
 }
 
@@ -115,14 +119,17 @@ impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for ClientConnectorState {
             4 => ClientConnectorState::WaitForSecurityResult {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 security: arbitrary::Arbitrary::arbitrary(u)?,
+                authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
             },
             5 => ClientConnectorState::WaitForServerInit {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 security: arbitrary::Arbitrary::arbitrary(u)?,
+                authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
             },
             6 => ClientConnectorState::Connected {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 security: arbitrary::Arbitrary::arbitrary(u)?,
+                authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
                 server_init: ServerInit::arbitrary(u)?.into_owned(), // <- this can’t be automatically derived
             },
             _ => unreachable!(),
@@ -257,7 +264,11 @@ impl ClientConnector {
                     handshake.mark_transport_as_upgraded();
                     ClientConnectorState::SecurityHandshake { version, handshake }
                 }
-                TransportUpgradeType::RA2(_) => ClientConnectorState::WaitForSecurityResult { version, security },
+                TransportUpgradeType::RA2(_) => ClientConnectorState::WaitForSecurityResult {
+                    version,
+                    security,
+                    authenticated_data: None,
+                },
             },
             other => other,
         };
@@ -392,6 +403,7 @@ impl Sequence for ClientConnector {
                     ClientConnectorState::WaitForSecurityResult {
                         version,
                         security: security_type,
+                        authenticated_data: None,
                     }
                 } else {
                     ClientConnectorState::SecurityHandshake { version, handshake }
@@ -411,7 +423,11 @@ impl Sequence for ClientConnector {
                         handshake,
                     }
                 } else if handshake.state().is_terminal() {
-                    ClientConnectorState::WaitForSecurityResult { version, security }
+                    ClientConnectorState::WaitForSecurityResult {
+                        version,
+                        security,
+                        authenticated_data: handshake.authenticated_data(),
+                    }
                 } else {
                     ClientConnectorState::SecurityHandshake { version, handshake }
                 };
@@ -421,7 +437,11 @@ impl Sequence for ClientConnector {
             ClientConnectorState::TransportUpgrade { .. } => {
                 return Err(Error::new("Authentication failed: transport hasn't been upgraded"))
             }
-            ClientConnectorState::WaitForSecurityResult { version, security } => {
+            ClientConnectorState::WaitForSecurityResult {
+                version,
+                security,
+                authenticated_data,
+            } => {
                 let mut encode_client_init = || -> Result<usize, Error> {
                     ClientInit { shared_flag: true }
                         .tap(|message| debug!(?message, "Send"))
@@ -433,7 +453,11 @@ impl Sequence for ClientConnector {
                     match SecurityResultV38::decode(input)?.tap(|message| debug!(?message, "Received")) {
                         SecurityResultV38::Ok => (
                             encode_client_init()?,
-                            ClientConnectorState::WaitForServerInit { version, security },
+                            ClientConnectorState::WaitForServerInit {
+                                version,
+                                security,
+                                authenticated_data,
+                            },
                         ),
                         SecurityResultV38::Failed { reason } => {
                             return Err(Error::new("security handshake failed").with_reason(reason))
@@ -448,7 +472,11 @@ impl Sequence for ClientConnector {
                     match SecurityResultV33::decode(input)?.tap(|message| debug!(?message, "Received")) {
                         SecurityResultV33::Ok => (
                             encode_client_init()?,
-                            ClientConnectorState::WaitForServerInit { version, security },
+                            ClientConnectorState::WaitForServerInit {
+                                version,
+                                security,
+                                authenticated_data,
+                            },
                         ),
                         SecurityResultV33::Failed => {
                             return Err(Error::new("security handshake failed"));
@@ -459,7 +487,11 @@ impl Sequence for ClientConnector {
                     }
                 }
             }
-            ClientConnectorState::WaitForServerInit { version, security } => {
+            ClientConnectorState::WaitForServerInit {
+                version,
+                security,
+                authenticated_data,
+            } => {
                 let server_init = ServerInit::decode(input)?.into_owned();
 
                 debug!(message = ?server_init, "Received");
@@ -496,6 +528,7 @@ impl Sequence for ClientConnector {
                         version,
                         security,
                         server_init,
+                        authenticated_data,
                     },
                 )
             }

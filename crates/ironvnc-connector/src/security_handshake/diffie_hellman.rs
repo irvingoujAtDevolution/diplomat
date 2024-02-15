@@ -22,7 +22,7 @@ use num_bigint_dig::BigUint;
 
 use crate::client::GenericAuthIdentity;
 use crate::rand::write_random_bytes;
-use crate::security_handshake::{SecurityHandshake, VncRand};
+use crate::security_handshake::{AuthenticatedData, SecurityHandshake, VncRand};
 use crate::{ConnectorResult, Error, NextFrameInfo, Sequence, State};
 
 // TODO(@CBenoit): move to ironvnc-rfbext-impl crate
@@ -176,6 +176,10 @@ impl DhSecurityHandshake {
             state: DhAuthenticationState::WaitForChallenge,
         }
     }
+
+    pub fn session_key(&self) -> Option<Secret<[u8; AES128_KEY_LEN]>> {
+        self.session_key.clone()
+    }
 }
 
 pub fn dh_authenticate(
@@ -276,5 +280,9 @@ impl Sequence for DhSecurityHandshake {
 impl SecurityHandshake<SecurityType> for DhSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::DIFFIE_HELLMAN_AUTHENTICATION
+    }
+
+    fn authenticated_data(&self) -> Option<AuthenticatedData> {
+        self.session_key.clone().map(AuthenticatedData::ArdSessionKey)
     }
 }

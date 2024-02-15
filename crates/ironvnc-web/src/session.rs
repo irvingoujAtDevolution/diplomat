@@ -1,12 +1,12 @@
 #![allow(dead_code)] // FIXME: Warnings because of stubbed functions and codepaths
 #![allow(unused_variables)] // FIXME: Warnings because of stubbed functions and codepaths
 
+use core::time::Duration;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
 
-use anyhow::Context as _;
+use anyhow::{bail, Context as _};
 use futures_rustls::pki_types::ServerName;
 use futures_util::io::{ReadHalf, WriteHalf};
 use futures_util::{select, FutureExt as _};
@@ -14,7 +14,7 @@ use gloo_net::websocket;
 use gloo_net::websocket::futures::WebSocket;
 use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
-use ironvnc::connector::security_handshake::TransportUpgradeType;
+use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
 use ironvnc::core::{EncodingId, Secret, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
 use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
@@ -526,7 +526,10 @@ async fn ignite_session(
     canvas: &mut Canvas,
 ) -> anyhow::Result<(ironvnc::session::Session, ReadyToProcess)> {
     let ConnectionResult {
-        version, server_init, ..
+        version,
+        server_init,
+        authenticated_data,
+        ..
     } = connection_result;
 
     let mut builder = ironvnc::session::Session::builder(server_init)
@@ -546,7 +549,20 @@ async fn ignite_session(
         });
 
     if version == ProtocolVersion::V_ARD {
-        builder.add_preset(ArdPreset { display_id: None });
+        let session_key = if let Some(AuthenticatedData::ArdSessionKey(session_key)) = authenticated_data {
+            session_key
+        } else {
+            bail!("authenticated to ARD server, but session key is not set");
+        };
+
+        let unix_time_now_callback =
+            || -> Duration { Duration::from_secs(time::OffsetDateTime::now_utc().unix_timestamp() as u64) };
+
+        builder.add_preset(ArdPreset {
+            display_id: None,
+            session_key,
+            unix_time_now_callback,
+        });
     }
 
     let (mut session, must_poll) = builder.build();

@@ -3,7 +3,7 @@ use std::io;
 
 use bytes::Bytes;
 use ironvnc_connector::client::{ClientConnector, ClientConnectorState};
-use ironvnc_connector::security_handshake::TransportUpgradeType;
+use ironvnc_connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
 use ironvnc_connector::{NextFrameInfo, Sequence as _, State};
 use ironvnc_core::{SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
@@ -16,6 +16,7 @@ pub struct ConnectionResult {
     pub version: ProtocolVersion,
     pub security: SecurityType,
     pub server_init: OwnedServerInit,
+    pub authenticated_data: Option<AuthenticatedData>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -84,6 +85,7 @@ where
                 version,
                 security,
                 server_init,
+                authenticated_data,
             } => {
                 debug!(%version, %security, ?server_init, "Connected with success");
 
@@ -91,6 +93,7 @@ where
                     version: *version,
                     security: *security,
                     server_init: server_init.clone(),
+                    authenticated_data: authenticated_data.clone(),
                 }));
             }
             _ => continue,

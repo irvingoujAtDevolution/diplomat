@@ -1,5 +1,6 @@
 use ironard_pdu::{
-    ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdServerDragEvent,
+    ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent,
+    ArdKeyEvent, ArdPointerEvent, ArdServerDragEvent,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
@@ -122,4 +123,7 @@ wrapper! {
         CopyRect,
         DesktopName<'a>,
         LastRect,
+        ArdEncryptedInputEvent,
+        ArdKeyEvent,
+        ArdPointerEvent,
 }

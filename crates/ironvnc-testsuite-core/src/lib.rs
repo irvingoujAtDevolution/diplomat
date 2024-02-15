@@ -1,7 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
-use ironvnc_core::{define_encoding_set, Decode, DecodeOwned, Encode, FindLength, Pdu, ReadCursor, WriteCursor};
+use ironvnc_core::{define_encoding_set, Decode, DecodeOwned, Encode, FindLength, ReadCursor, WriteCursor};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::encoding::Zlib;
@@ -80,7 +80,7 @@ where
 
 pub fn assert_encode_decode_round_trip_property<T>(message: T)
 where
-    T: core::fmt::Debug + Pdu + Encode + DecodeOwned + FindLength + PartialEq,
+    T: core::fmt::Debug + Encode + DecodeOwned + FindLength + PartialEq,
 {
     let buf = message.encode_vec().expect("message payload");
 

@@ -1,6 +1,6 @@
 use ironvnc_core::{SecurityType, WriteBuf};
 
-use super::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake, SecurityHandshake};
+use super::{AuthenticatedData, DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake, SecurityHandshake};
 use crate::{Error, NextFrameInfo, Sequence, State};
 
 // TODO(@CBenoit): move to `ironard-impl`
@@ -39,5 +39,9 @@ impl Sequence for AskToObserveSecurityHandshake {
 impl SecurityHandshake<SecurityType> for AskToObserveSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::ARD_ASK_TO_OBSERVE
+    }
+
+    fn authenticated_data(&self) -> Option<AuthenticatedData> {
+        self.dh.authenticated_data()
     }
 }

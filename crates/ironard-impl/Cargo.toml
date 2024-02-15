@@ -26,8 +26,12 @@ ironard-pdu.workspace = true
 ironvnc-core.workspace = true
 ironvnc-graphics.workspace = true
 ironvnc-input.workspace = true
+ironvnc-rfc6143-pdu.workspace = true
 ironvnc-rfc6143-impl.workspace = true
 ironvnc-session.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 anyhow = "1.0" # TODO(@CBenoit): use ironrdp_error
+
+aes = { version = "0.8", features = ["zeroize"] }
+ecb = "0.1"

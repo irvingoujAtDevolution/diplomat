@@ -1,14 +1,15 @@
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, ArdScrollWheelEvent, ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling,
-    OwnedArdCursorImageAlpha, OwnedArdServerDragEvent,
+    ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdScrollWheelEvent,
+    ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, OwnedArdCursorImageAlpha, OwnedArdServerDragEvent,
 };
 use ironvnc_core::{Hint, StaticHint as _};
+use proptest::array::uniform16;
 use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::{prop_compose, prop_oneof};
 
-use crate::rfb::payload;
+use crate::rfb::{payload, pointer_event};
 
 mod display_info;
 pub use self::display_info::{ard_display, ard_display2, ard_display_info, ard_display_info2};
@@ -28,6 +29,9 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(ard_cursor_image_alpha()).prop_map(|(_, payload)| (ArdCursorImageAlpha::HINT, payload)),
         payload(ard_cursor_position()).prop_map(|(_, payload)| (ArdCursorPosition::HINT, payload)),
         payload(ard_server_drag_event()).prop_map(|(_, payload)| (ArdServerDragEvent::HINT, payload)),
+        payload(ard_encrypted_input_event()).prop_map(|(_, payload)| (ArdEncryptedInputEvent::HINT, payload)),
+        payload(ard_key_event()).prop_map(|(_, payload)| (ArdKeyEvent::HINT, payload)),
+        payload(ard_pointer_event()).prop_map(|(_, payload)| (ArdPointerEvent::HINT, payload)),
     ]
     .no_shrink()
 }
@@ -167,4 +171,28 @@ prop_compose! {
                 y,
             }
         }
+}
+
+pub fn ard_encrypted_input_event() -> impl Strategy<Value = ArdEncryptedInputEvent> {
+    uniform16(prop::num::u8::ANY).prop_map(|encrypted_data| ArdEncryptedInputEvent { encrypted_data })
+}
+
+pub fn ard_key_event() -> impl Strategy<Value = ArdKeyEvent> {
+    (
+        prop::bool::ANY,
+        prop::num::u32::ANY,
+        prop::num::u16::ANY,
+        prop::num::u32::ANY,
+    )
+        .prop_map(|(is_down, key, apple_key, time_interval)| ArdKeyEvent {
+            is_down,
+            key,
+            apple_key,
+            time_interval,
+        })
+}
+
+pub fn ard_pointer_event() -> impl Strategy<Value = ArdPointerEvent> {
+    (pointer_event(), prop::num::u32::ANY)
+        .prop_map(|(pointer, time_interval)| ArdPointerEvent { pointer, time_interval })
 }

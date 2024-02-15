@@ -7,6 +7,7 @@ mod auto_frame_update;
 mod cursor;
 mod display_info;
 mod drag_event;
+mod input_events;
 mod scroll_wheel;
 mod set_display;
 mod set_server_scaling;
@@ -21,6 +22,7 @@ pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2,
 pub use auto_frame_update::ArdAutoFrameUpdate;
 pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
 pub use drag_event::{ArdServerDragEvent, ArdServerDragEventPduHint, OwnedArdServerDragEvent};
+pub use input_events::{ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent};
 pub use scroll_wheel::{
     ArdScrollWheelEvent, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,
     NSEVENT_PHASE_NONE,

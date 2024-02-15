@@ -143,7 +143,10 @@ pub fn on_key(KeyAction { is_down, key }: KeyAction, out: &mut WriteBuf) -> Sess
     Ok(())
 }
 
-pub fn on_pointer_move(to: MovePointerAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+pub fn make_pointer_event_from_pointer_move_action(
+    to: MovePointerAction,
+    ctx: &mut SessionCtx,
+) -> SessionResult<PointerEvent> {
     trace!(to.x, to.y, "Pointer moved");
     ctx.pointer.x = to.x;
     ctx.pointer.y = to.y;
@@ -151,26 +154,33 @@ pub fn on_pointer_move(to: MovePointerAction, ctx: &mut SessionCtx, out: &mut Wr
     let scaled_x_position = (ctx.pointer.x as f64 / ctx.display.scale_factor).round() as u16;
     let scaled_y_position = (ctx.pointer.y as f64 / ctx.display.scale_factor).round() as u16;
 
-    PointerEvent {
+    Ok(PointerEvent {
         button_mask: ctx.pointer.button_mask,
         x_position: scaled_x_position,
         y_position: scaled_y_position,
-    }
-    .encode_buf(out)?;
+    })
+}
+
+pub fn on_pointer_move(to: MovePointerAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    make_pointer_event_from_pointer_move_action(to, ctx)?.encode_buf(out)?;
 
     Ok(())
 }
 
-pub fn on_mouse_button(action: MouseButtonAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
-    let MouseButtonAction { is_down, button } = action;
-
+pub fn make_pointer_event_from_mouse_action(
+    MouseButtonAction { is_down, button }: MouseButtonAction,
+    ctx: &mut SessionCtx,
+) -> SessionResult<Option<PointerEvent>> {
     trace!(is_down, ?button, "Mouse button");
 
     let mask = match button {
         MouseButton::Left => MouseButtonMask::LEFT,
         MouseButton::Middle => MouseButtonMask::MIDDLE,
         MouseButton::Right => MouseButtonMask::RIGHT,
-        MouseButton::X1 | MouseButton::X2 => return Ok(()),
+        MouseButton::X1 | MouseButton::X2 => {
+            warn!("VNC doesn't have a way to express mouse back and forward buttons");
+            return Ok(None);
+        }
     };
 
     ctx.pointer.button_mask.set(mask, is_down);
@@ -178,12 +188,17 @@ pub fn on_mouse_button(action: MouseButtonAction, ctx: &mut SessionCtx, out: &mu
     let scaled_x_position = (ctx.pointer.x as f64 / ctx.display.scale_factor).round() as u16;
     let scaled_y_position = (ctx.pointer.y as f64 / ctx.display.scale_factor).round() as u16;
 
-    PointerEvent {
+    Ok(Some(PointerEvent {
         button_mask: ctx.pointer.button_mask,
         x_position: scaled_x_position,
         y_position: scaled_y_position,
-    }
-    .encode_buf(out)?;
+    }))
+}
+
+pub fn on_mouse_button(action: MouseButtonAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    if let Some(pointer_event) = make_pointer_event_from_mouse_action(action, ctx)? {
+        pointer_event.encode_buf(out)?;
+    };
 
     Ok(())
 }

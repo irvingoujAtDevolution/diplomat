@@ -328,6 +328,7 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "ironvnc-core",
+ "ironvnc-rfc6143-pdu",
 ]
 
 [[package]]

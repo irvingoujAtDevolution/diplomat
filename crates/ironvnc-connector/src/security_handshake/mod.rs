@@ -13,6 +13,7 @@ mod vnc_authentication;
 pub use ask_to_control::{AskToControlAuthIdentity, AskToControlSecurityHandshake, AskToControlState};
 pub use ask_to_observe::{AskToObserveAuthIdentity, AskToObserveSecurityHandshake, AskToObserveState};
 pub use diffie_hellman::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake};
+use ironvnc_core::Secret;
 pub use mslogon::{MsLogon2AuthIdentity, MsLogon2SecurityHandshake};
 pub use none::NoSecurityHandshake;
 pub use rsa_aes::RsaAesSecurityHandshake;
@@ -21,6 +22,7 @@ pub use ultra::UltraSecurityHandshake;
 pub use vencrypt::{VeNCryptAuthIdentity, VeNCryptSecurityHandshake};
 pub use vnc_authentication::{VncAuthenticationAuthIdentity, VncAuthenticationHandshake, VncAuthenticationState};
 
+use crate::security_handshake::diffie_hellman::AES128_KEY_LEN;
 use crate::Sequence;
 
 // Convenience trait: `CryptoRngCore + Send + Sync`
@@ -34,6 +36,12 @@ pub enum TransportUpgradeType {
     RA2(Option<Ra2Context>),
 }
 
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum AuthenticatedData {
+    ArdSessionKey(Secret<[u8; AES128_KEY_LEN]>),
+}
+
 // TODO(@CBenoit): move to ironvnc-core
 pub trait SecurityHandshake<T>: Sequence + core::fmt::Debug {
     fn security_type(&self) -> T;
@@ -42,6 +50,10 @@ pub trait SecurityHandshake<T>: Sequence + core::fmt::Debug {
     }
 
     fn mark_transport_as_upgraded(&mut self) {}
+
+    fn authenticated_data(&self) -> Option<AuthenticatedData> {
+        None
+    }
 }
 
 #[cfg(feature = "arbitrary")]

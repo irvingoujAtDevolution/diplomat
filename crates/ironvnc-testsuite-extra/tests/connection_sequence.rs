@@ -220,6 +220,7 @@ fn v38_no_security_case() -> TestCase {
             version: ProtocolVersion::V3_8,
             security: SecurityType::NONE,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -238,6 +239,7 @@ fn v33_no_security_case() -> TestCase {
             version: ProtocolVersion::V3_3,
             security: SecurityType::NONE,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -262,6 +264,7 @@ fn v33_vnc_authentication_security_case() -> TestCase {
             version: ProtocolVersion::V3_3,
             security: SecurityType::VNC_AUTHENTICATION,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -286,6 +289,7 @@ fn v38_vnc_authentication_security_case() -> TestCase {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VNC_AUTHENTICATION,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -337,6 +341,7 @@ fn v3_889_dh_security_case() -> TestCase {
             version: ProtocolVersion::V_ARD,
             security: SecurityType::DIFFIE_HELLMAN_AUTHENTICATION,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -369,6 +374,7 @@ fn v38_ultra_authentication() -> TestCase {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VNC_AUTHENTICATION,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -405,6 +411,7 @@ fn v38_mslogon2_security_case() -> TestCase {
             version: ProtocolVersion::V3_8,
             security: SecurityType::MSLOGONII_AUTHENTICATION,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -436,6 +443,7 @@ fn v38_vencrypt_none_security_case() -> TestCase {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -468,6 +476,7 @@ fn v38_vencrypt_vnc_security_case() -> TestCase {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -499,6 +508,7 @@ fn v38_vencrypt_plain_security_case() -> TestCase {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -531,6 +541,7 @@ fn v38_vencrypt_x509_none_security_case() -> TestCase {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -564,6 +575,7 @@ fn v38_vencrypt_x509_vnc_security_case() -> TestCase {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -596,6 +608,7 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
             server_init: server_init(),
+            authenticated_data: None,
         },
     }
 }
@@ -633,7 +646,10 @@ async fn connect(#[case] test_case: TestCase) {
     loop {
         match result {
             ConnectionState::Connected(result) => {
-                assert_eq!(result, expected_result);
+                // Don't compare AuthenticatedData since It's computed using random data and so is different every run.
+                assert_eq!(result.version, expected_result.version, "Version mismatch");
+                assert_eq!(result.security, expected_result.security, "SecurityType mismatch");
+                assert_eq!(result.server_init, expected_result.server_init, "ServerInit mismatch");
                 break;
             }
             ConnectionState::TransportUpgrade(_) => {
