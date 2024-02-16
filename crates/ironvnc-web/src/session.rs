@@ -3,6 +3,7 @@
 
 use core::time::Duration;
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -17,6 +18,7 @@ use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
 use ironvnc::core::{EncodingId, Secret, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
+use ironvnc::input::Keysym;
 use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
@@ -257,6 +259,7 @@ impl SessionBuilder {
             writer_tx,
             input_event_tx,
             render_canvas: ctx.render_canvas,
+            pressed_keys: RefCell::new(BTreeSet::new()),
             run_ctx: RefCell::new(Some(RunCtx {
                 input_event_rx,
                 connection_result,
@@ -319,6 +322,7 @@ pub struct Session {
     writer_tx: async_channel::Sender<Vec<u8>>,
     input_event_tx: async_channel::Sender<UiEvent>,
     render_canvas: HtmlCanvasElement,
+    pressed_keys: RefCell<BTreeSet<Keysym>>,
 
     // Consumed when `run` is called.
     run_ctx: RefCell<Option<RunCtx>>,
@@ -387,6 +391,14 @@ impl Session {
 
     pub fn apply_inputs(&self, transaction: InputTransaction) -> Result<(), IronRdpError> {
         for input in transaction.0 {
+            if let InputEvent::Key { is_down, key } = &input {
+                if *is_down {
+                    self.pressed_keys.borrow_mut().insert(*key);
+                } else {
+                    self.pressed_keys.borrow_mut().remove(key);
+                }
+            }
+
             self.input_event_tx
                 .try_send(UiEvent::Input(input))
                 .context("input events channel is full")?;
@@ -396,7 +408,16 @@ impl Session {
     }
 
     pub fn release_all_inputs(&self) -> Result<(), IronRdpError> {
-        warn!("release_all_inputs not yet implemented");
+        let mut pressed_keys = self.pressed_keys.borrow_mut();
+
+        for key in pressed_keys.iter().copied() {
+            self.input_event_tx
+                .try_send(UiEvent::Input(InputEvent::Key { is_down: false, key }))
+                .context("input events channel is full")?;
+        }
+
+        pressed_keys.clear();
+
         Ok(())
     }
 
