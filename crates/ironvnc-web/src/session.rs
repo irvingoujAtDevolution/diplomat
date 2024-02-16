@@ -420,6 +420,10 @@ impl Session {
         warn!("on_clipboard_paste not yet implemented");
         Ok(())
     }
+
+    pub fn supports_unicode_keyboard_shortcuts(&self) -> bool {
+        true
+    }
 }
 
 async fn writer_task(rx: async_channel::Receiver<Vec<u8>>, stream_writer: WriteHalf<ErasedReadWrite>) {
