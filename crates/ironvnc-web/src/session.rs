@@ -430,10 +430,10 @@ impl Session {
 async fn writer_task(rx: async_channel::Receiver<Vec<u8>>, stream_writer: WriteHalf<ErasedReadWrite>) {
     debug!("writer task started");
 
-    match inner(rx, stream_writer).await {
-        Ok(()) => debug!("writer task ended gracefully"),
-        Err(e) => error!("writer task ended unexpectedly: {e:#}"),
-    }
+    let _ = inner(rx, stream_writer)
+        .await
+        .inspect(|_| debug!("writer task ended gracefully"))
+        .inspect_err(|e| error!("writer task ended unexpectedly: {e:#}"));
 
     return;
 
