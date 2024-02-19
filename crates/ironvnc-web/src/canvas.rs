@@ -1,5 +1,6 @@
 use std::num::NonZeroU32;
 
+use anyhow::anyhow;
 use ironvnc::graphics::ImgRegion;
 use web_sys::HtmlCanvasElement;
 
@@ -7,6 +8,7 @@ type Surface = softbuffer::Surface<softbuffer::NoDisplayHandle, softbuffer::NoWi
 
 pub(crate) struct Canvas {
     width: u32,
+    is_resizable: bool,
     surface: Surface,
 }
 
@@ -34,7 +36,11 @@ impl Canvas {
             .resize(NonZeroU32::new(width).unwrap(), NonZeroU32::new(height).unwrap())
             .expect("surface resize");
 
-        Ok(Self { width, surface })
+        Ok(Self {
+            width,
+            surface,
+            is_resizable: false,
+        })
     }
 
     pub(crate) fn draw(&mut self, region: &ImgRegion) -> anyhow::Result<()> {
@@ -84,6 +90,21 @@ impl Canvas {
 
         // Present the buffer, actually drawing into the window
         dst.present_with_damage(&[damage_region]).expect("buffer present");
+
+        Ok(())
+    }
+
+    pub fn set_resizable(&mut self, enabled: bool) {
+        self.is_resizable = enabled;
+    }
+
+    pub fn resize(&mut self, width: NonZeroU32, height: NonZeroU32) -> anyhow::Result<()> {
+        if self.is_resizable {
+            self.surface
+                .resize(width, height)
+                .map_err(|err| anyhow!("canvas resize failed: {err}"))?;
+            self.width = width.get();
+        }
 
         Ok(())
     }

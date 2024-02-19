@@ -4,6 +4,7 @@
 use core::time::Duration;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -540,7 +541,7 @@ async fn connect(
     match connection_state {
         ConnectionState::Connected(result) => Ok((result, upgraded.into_inner_no_leftover())),
         ConnectionState::TransportUpgrade(_) => {
-            anyhow::bail!("double security upgrade attempted (this is a bug?)")
+            bail!("double security upgrade attempted (this is a bug?)")
         }
     }
 }
@@ -602,7 +603,7 @@ async fn ignite_session(
     writer_tx.send(out.into_inner()).await?;
 
     let SessionFlow::Continue(ready_to_process) = flow else {
-        anyhow::bail!("session terminated right away");
+        bail!("session terminated right away");
     };
 
     Ok((session, ready_to_process))
@@ -719,10 +720,13 @@ fn poll_session_events(
     while let Some(event) = session.pop_event(&must_poll) {
         match event {
             SessionEvent::FramebufferSetResizing { enabled } => {
-                warn!("FramebufferSetResizing not yet supported"); // TODO
+                canvas.set_resizable(enabled);
             }
             SessionEvent::FramebufferResized { width, height } => {
-                warn!("FramebufferResized not yet supported"); // TODO
+                canvas.resize(
+                    NonZeroU32::new(width.try_into()?).context("cannot resize to zero width")?,
+                    NonZeroU32::new(height.try_into()?).context("cannot resize to zero height")?,
+                )?;
             }
             SessionEvent::FramebufferUpdated {
                 top,
