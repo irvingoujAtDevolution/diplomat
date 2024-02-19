@@ -112,7 +112,7 @@ pub fn on_extended_desktop_size(
             .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
     }
 
-    resize_window(ctx, out, usize::from(header.height), usize::from(header.width))?;
+    resize_window(ctx, out, usize::from(header.width), usize::from(header.height))?;
 
     Ok(())
 }
