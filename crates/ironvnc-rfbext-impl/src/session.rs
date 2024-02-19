@@ -59,7 +59,6 @@ impl SessionPreset for RfbextPreset {
 
         session.register_action_handler(make_action_handler(on_set_desktop_size));
 
-        session.register_rectangle_handler(make_rectangle_handler(on_desktop_size));
         session.register_message_handler(make_message_handler(on_end_of_continuous_updates));
         session.register_message_handler(FenceHandler);
     }
@@ -77,6 +76,7 @@ pub fn on_extended_desktop_size(
     extended_desktop_size: ExtendedDesktopSize,
     ctx: &mut SessionCtx,
     header: RectangleHeader,
+    out: &mut WriteBuf,
 ) -> SessionResult<()> {
     // Note that we MUST NOT send a framebuffer update request message with incremental set to false
     // when receiving a ExtendedDesktopSize rectangle.
@@ -112,7 +112,7 @@ pub fn on_extended_desktop_size(
             .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
     }
 
-    resize_window(ctx, usize::from(header.width), usize::from(header.height));
+    resize_window(ctx, out, usize::from(header.height), usize::from(header.width))?;
 
     Ok(())
 }
@@ -167,14 +167,20 @@ pub fn on_set_desktop_size(
     Ok(())
 }
 
-pub fn on_desktop_size(_: DesktopSize, ctx: &mut SessionCtx, header: RectangleHeader) -> SessionResult<()> {
+pub fn on_desktop_size(
+    _: DesktopSize,
+    ctx: &mut SessionCtx,
+    header: RectangleHeader,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
     // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#774desktopsize-pseudo-encoding
     // > The pseudo-rectangle's x-position and y-position are ignored,
     // > and width and height indicate the new width and height of the framebuffer.
-    resize_window(ctx, usize::from(header.width), usize::from(header.height));
+    resize_window(ctx, out, usize::from(header.width), usize::from(header.height))?;
 
     Ok(())
 }
+
 pub fn on_end_of_continuous_updates(
     _: EndOfContinuousUpdates,
     ctx: &mut SessionCtx,
@@ -217,7 +223,7 @@ fn enable_continuous_updates(ctx: &mut SessionCtx, out: &mut WriteBuf) -> Sessio
     Ok(())
 }
 
-fn resize_window(ctx: &mut SessionCtx, width: usize, height: usize) {
+fn resize_window(ctx: &mut SessionCtx, out: &mut WriteBuf, width: usize, height: usize) -> SessionResult<()> {
     ctx.event_queue
         .enqueue(SessionEvent::FramebufferResized { width, height });
 
@@ -226,7 +232,14 @@ fn resize_window(ctx: &mut SessionCtx, width: usize, height: usize) {
     if ctx.framebuffer.width() != width || ctx.framebuffer.height() != height {
         ctx.framebuffer
             .reset_with_color(width, height, ironvnc_graphics::COLOR_DARK);
+
+        // Reenable continuous updates if it has been enabled
+        if ctx.continuous_updates {
+            enable_continuous_updates(ctx, out)?;
+        }
     }
+
+    Ok(())
 }
 pub struct FenceHandler;
 
