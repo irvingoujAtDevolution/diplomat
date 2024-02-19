@@ -9,4 +9,4 @@ mod session;
 pub use self::session::*;
 
 mod security_handshake;
-pub use self::security_handshake::*;
+// TODO: pub use self::security_handshake::*;
