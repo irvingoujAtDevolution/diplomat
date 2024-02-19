@@ -45,7 +45,7 @@ pub fn ironrdp_init(log_level: &str) {
 }
 
 #[wasm_bindgen]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct DesktopSize {
     pub width: u16,
     pub height: u16,

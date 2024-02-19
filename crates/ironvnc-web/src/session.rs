@@ -17,7 +17,7 @@ use gloo_net::websocket::futures::WebSocket;
 use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
-use ironvnc::core::{EncodingId, Secret, WriteBuf};
+use ironvnc::core::{Encode, EncodingId, Secret, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
 use ironvnc::input::Keysym;
 use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
@@ -40,48 +40,24 @@ use crate::error::{IronRdpError, IronRdpErrorKind};
 use crate::input::{InputEvent, InputTransaction};
 use crate::DesktopSize;
 
-const DEFAULT_WIDTH: u16 = 1280;
-const DEFAULT_HEIGHT: u16 = 720;
-
 #[wasm_bindgen]
 #[derive(Clone, Default)]
 pub struct SessionBuilder(Rc<RefCell<SessionBuilderInner>>);
 
+#[derive(Default)]
 struct SessionBuilderInner {
     username: Option<String>,
     destination: Option<String>,
     password: Option<String>,
     proxy_address: Option<String>,
     auth_token: Option<String>,
-    desktop_size: DesktopSize,
+    requested_desktop_size: Option<DesktopSize>,
     render_canvas: Option<HtmlCanvasElement>,
     set_cursor_style_callback: Option<js_sys::Function>,
     set_cursor_style_callback_context: Option<JsValue>,
     remote_clipboard_changed_callback: Option<js_sys::Function>,
     remote_received_format_list_callback: Option<js_sys::Function>,
     force_clipboard_update_callback: Option<js_sys::Function>,
-}
-
-impl Default for SessionBuilderInner {
-    fn default() -> Self {
-        Self {
-            username: None,
-            destination: None,
-            password: None,
-            proxy_address: None,
-            auth_token: None,
-            desktop_size: DesktopSize {
-                width: DEFAULT_WIDTH,
-                height: DEFAULT_HEIGHT,
-            },
-            render_canvas: None,
-            set_cursor_style_callback: None,
-            set_cursor_style_callback_context: None,
-            remote_clipboard_changed_callback: None,
-            remote_received_format_list_callback: None,
-            force_clipboard_update_callback: None,
-        }
-    }
 }
 
 #[wasm_bindgen]
@@ -141,8 +117,7 @@ impl SessionBuilder {
 
     /// Optional
     pub fn desktop_size(&self, desktop_size: DesktopSize) -> SessionBuilder {
-        warn!("desktop_size is ignored by IronVNC");
-        self.0.borrow_mut().desktop_size = desktop_size;
+        self.0.borrow_mut().requested_desktop_size = Some(desktop_size);
         self.clone()
     }
 
@@ -265,6 +240,7 @@ impl SessionBuilder {
                 input_event_rx,
                 connection_result,
                 stream_reader,
+                requested_desktop_size: ctx.requested_desktop_size,
             })),
         });
 
@@ -275,7 +251,7 @@ impl SessionBuilder {
             auth_token: Secret<String>,
             username: Option<String>,
             password: Option<Secret<String>>,
-            desktop_size: DesktopSize,
+            requested_desktop_size: Option<DesktopSize>,
             render_canvas: HtmlCanvasElement,
         }
 
@@ -291,7 +267,7 @@ impl SessionBuilder {
                         .context("auth_token missing")?,
                     username: inner.username.clone(),
                     password: inner.password.clone().map(Secret::new),
-                    desktop_size: inner.desktop_size,
+                    requested_desktop_size: inner.requested_desktop_size,
                     render_canvas: inner.render_canvas.clone().context("render_canvas missing")?,
                 };
 
@@ -333,6 +309,7 @@ struct RunCtx {
     input_event_rx: async_channel::Receiver<UiEvent>,
     connection_result: ConnectionResult,
     stream_reader: ReadHalf<ErasedReadWrite>,
+    requested_desktop_size: Option<DesktopSize>,
 }
 
 #[wasm_bindgen]
@@ -342,6 +319,7 @@ impl Session {
             input_event_rx,
             connection_result,
             stream_reader,
+            requested_desktop_size,
         } = self
             .run_ctx
             .borrow_mut()
@@ -363,9 +341,10 @@ impl Session {
 
         info!("Ignite session");
 
-        let (session, ready_to_process) = ignite_session(&self.writer_tx, connection_result, &mut canvas)
-            .await
-            .context("ignite session")?;
+        let (session, ready_to_process) =
+            ignite_session(&self.writer_tx, connection_result, &mut canvas, requested_desktop_size)
+                .await
+                .context("ignite session")?;
 
         info!("Start active session");
 
@@ -550,6 +529,7 @@ async fn ignite_session(
     writer_tx: &async_channel::Sender<Vec<u8>>,
     connection_result: ConnectionResult,
     canvas: &mut Canvas,
+    requested_desktop_size: Option<DesktopSize>,
 ) -> anyhow::Result<(ironvnc::session::Session, ReadyToProcess)> {
     let ConnectionResult {
         version,
@@ -605,6 +585,17 @@ async fn ignite_session(
     let SessionFlow::Continue(ready_to_process) = flow else {
         bail!("session terminated right away");
     };
+
+    if version != ProtocolVersion::V_ARD {
+        // Note: We don't want to send SetDesktopSize to ARD server since It uses a different message for requesting desktop size which isn't known.
+        // If send SetDesktopSize to ARD server, it will disconnect immediately.
+        if let Some(desktop_size) = requested_desktop_size {
+            request_desktop_size_configuration(desktop_size, writer_tx)
+                .await
+                .context("requesting initial scree configuration failed")?;
+            info!(resolution = ?desktop_size, "Requested remote screen configuration");
+        }
+    }
 
     Ok((session, ready_to_process))
 }
@@ -853,4 +844,33 @@ mod danger {
             ]
         }
     }
+}
+
+async fn request_desktop_size_configuration(
+    desktop_size: DesktopSize,
+    write_tx: &async_channel::Sender<Vec<u8>>,
+) -> anyhow::Result<()> {
+    use ironvnc::rfbext_pdu::screen::{Screen, SetDesktopSize};
+    let width = desktop_size.width;
+    let height = desktop_size.height;
+
+    let screen = Screen {
+        id: 0,
+        x_pos: 0,
+        y_pos: 0,
+        width,
+        height,
+        flags: 0,
+    };
+
+    let out = SetDesktopSize {
+        width,
+        height,
+        screens: vec![screen],
+    }
+    .encode_vec()?;
+
+    write_tx.send(out).await?;
+
+    Ok(())
 }
