@@ -1,6 +1,6 @@
-use ironvnc_graphics::raw::{RawDecoder, RawEncoder};
-use ironvnc_graphics::zlib::{ZlibDecoder, ZlibEncoder};
 use ironvnc_graphics::{PixelsDecoder, PixelsEncoder, Region};
+use ironvnc_rfbext_impl::zlib::{ZlibDecoder, ZlibEncoder};
+use ironvnc_rfc6143_impl::raw::{RawDecoder, RawEncoder};
 use ironvnc_testsuite_core::graphics::framebuffer_with_rectangle_and_pixel_format;
 use proptest::proptest;
 

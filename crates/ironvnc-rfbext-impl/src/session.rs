@@ -51,8 +51,8 @@ impl SessionPreset for RfbextPreset {
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::DESKTOP_NAME, on_desktop_name)));
 
-        let raw_decoder = ironvnc_graphics::raw::RawDecoder::new(session.ctx.display.pixel_format);
-        let zlib_decoder = ironvnc_graphics::zlib::ZlibDecoder::new(raw_decoder);
+        let raw_decoder = ironvnc_rfc6143_impl::raw::RawDecoder::new(session.ctx.display.pixel_format);
+        let zlib_decoder = crate::zlib::ZlibDecoder::new(raw_decoder);
         session.register_rectangle_handler((EncodingId::ZLIB, zlib_decoder));
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::COPY_RECT, on_copy_rect)));

@@ -3,6 +3,8 @@
 #[macro_use]
 extern crate tracing;
 
+pub mod raw;
+
 mod session;
 pub use self::session::*;
 

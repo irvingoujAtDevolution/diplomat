@@ -1691,7 +1691,9 @@ dependencies = [
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",
+ "ironvnc-rfbext-impl",
  "ironvnc-rfbext-pdu",
+ "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
 ]
 
@@ -1700,7 +1702,6 @@ name = "ironvnc-graphics"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "flate2",
  "imgref",
  "ironvnc-core",
  "rgb",
@@ -1736,12 +1737,16 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "arbitrary",
+ "flate2",
+ "imgref",
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",
  "ironvnc-rfbext-pdu",
+ "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
+ "rgb",
  "tracing",
 ]
 
@@ -1759,11 +1764,13 @@ name = "ironvnc-rfc6143-impl"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
+ "imgref",
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
+ "rgb",
  "tracing",
 ]
 
@@ -1817,7 +1824,9 @@ dependencies = [
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",
+ "ironvnc-rfbext-impl",
  "ironvnc-rfbext-pdu",
+ "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
  "proptest",

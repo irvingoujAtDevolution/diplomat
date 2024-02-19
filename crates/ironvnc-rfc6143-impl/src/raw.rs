@@ -1,13 +1,13 @@
+extern crate alloc;
+
 use alloc::vec;
 use alloc::vec::Vec;
 use core::ops::BitOrAssign;
 
 use imgref::{ImgRef, ImgRefMut};
 use ironvnc_core::{ensure_size, BitsPerPixel, Error, ErrorContext, PixelFormat, ReadCursor, WriteCursor};
+use ironvnc_graphics::{Framebuffer, PixelsDecoder, PixelsEncoder, Region};
 use rgb::RGB8;
-
-use crate::framebuffer::Region;
-use crate::{Framebuffer, PixelsDecoder, PixelsEncoder};
 
 const MAX_REGION_WIDTH: usize = 18000;
 const MAX_REGION_HEIGHT: usize = 18000;

@@ -4,8 +4,6 @@
 extern crate alloc;
 
 mod framebuffer;
-pub mod raw; // TODO(@CBenoit): move to ironvnc-rfc6143-impl
-pub mod zlib; // TODO(@CBenoit): move to ironvnc-rfbext-impl
 
 use alloc::vec::Vec;
 

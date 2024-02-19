@@ -15,7 +15,7 @@ pub fn rfc6143_preset(session: &mut Session) {
     session.register_message_handler(make_message_handler(on_bell));
     session.register_message_handler(ServerCutTextHandler);
 
-    let raw_decoder = ironvnc_graphics::raw::RawDecoder::new(session.ctx.display.pixel_format);
+    let raw_decoder = crate::raw::RawDecoder::new(session.ctx.display.pixel_format);
     session.register_rectangle_handler((EncodingId::RAW, raw_decoder));
     session.register_rectangle_handler(make_rectangle_handler(on_cursor));
 

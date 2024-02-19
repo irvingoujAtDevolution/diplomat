@@ -31,6 +31,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "anyhow"
+version = "1.0.80"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5ad32ce52e4161730f7098c077cd2ed6229b5804ccf99e5366be1ab72a98b4e1"
+
+[[package]]
 name = "arbitrary"
 version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -412,7 +418,9 @@ dependencies = [
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",
+ "ironvnc-rfbext-impl",
  "ironvnc-rfbext-pdu",
+ "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
 ]
 
@@ -421,10 +429,35 @@ name = "ironvnc-graphics"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "flate2",
  "imgref",
  "ironvnc-core",
  "rgb",
+]
+
+[[package]]
+name = "ironvnc-input"
+version = "0.1.0"
+dependencies = [
+ "xkeysym",
+]
+
+[[package]]
+name = "ironvnc-rfbext-impl"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "arbitrary",
+ "flate2",
+ "imgref",
+ "ironvnc-core",
+ "ironvnc-graphics",
+ "ironvnc-input",
+ "ironvnc-rfbext-pdu",
+ "ironvnc-rfc6143-impl",
+ "ironvnc-rfc6143-pdu",
+ "ironvnc-session",
+ "rgb",
+ "tracing",
 ]
 
 [[package]]
@@ -437,12 +470,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironvnc-rfc6143-impl"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "imgref",
+ "ironvnc-core",
+ "ironvnc-graphics",
+ "ironvnc-input",
+ "ironvnc-rfc6143-pdu",
+ "ironvnc-session",
+ "rgb",
+ "tracing",
+]
+
+[[package]]
 name = "ironvnc-rfc6143-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
  "bitflags",
  "ironvnc-core",
+]
+
+[[package]]
+name = "ironvnc-session"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ironvnc-core",
+ "ironvnc-graphics",
+ "ironvnc-rfc6143-pdu",
+ "tracing",
 ]
 
 [[package]]
@@ -824,6 +883,12 @@ dependencies = [
  "bytemuck",
  "safe_arch",
 ]
+
+[[package]]
+name = "xkeysym"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "054a8e68b76250b253f671d1268cb7f1ae089ec35e195b2efb2a4e9a836d0621"
 
 [[package]]
 name = "zeroize"

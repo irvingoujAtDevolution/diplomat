@@ -1,3 +1,5 @@
+extern crate alloc;
+
 use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -5,11 +7,9 @@ use alloc::vec::Vec;
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 use imgref::ImgRef;
 use ironvnc_core::{cast_length, Error, ErrorContext};
+use ironvnc_graphics::{Framebuffer, PixelsDecoder, PixelsEncoder, Region};
+use ironvnc_rfc6143_impl::raw::{RawDecoder, RawEncoder};
 use rgb::RGB8;
-
-use crate::framebuffer::Region;
-use crate::raw::{RawDecoder, RawEncoder};
-use crate::{Framebuffer, PixelsDecoder, PixelsEncoder};
 
 /// Zlib encoding decoder
 ///

@@ -3,6 +3,8 @@
 #[macro_use]
 extern crate tracing;
 
+pub mod zlib;
+
 mod session;
 pub use self::session::*;
 

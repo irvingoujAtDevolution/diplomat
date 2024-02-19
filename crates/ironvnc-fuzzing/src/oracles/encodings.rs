@@ -1,7 +1,7 @@
 use ironard_mvs::MvsDecoder;
-use ironvnc_graphics::raw::RawDecoder;
-use ironvnc_graphics::zlib::ZlibDecoder;
 use ironvnc_graphics::PixelsDecoder;
+use ironvnc_rfbext_impl::zlib::ZlibDecoder;
+use ironvnc_rfc6143_impl::raw::RawDecoder;
 
 use crate::generators::EncodingContext;
 
