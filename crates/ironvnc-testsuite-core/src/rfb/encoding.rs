@@ -7,10 +7,13 @@ use proptest::prelude::{any, prop};
 use proptest::prop_oneof;
 use proptest::strategy::{BoxedStrategy, Just, Strategy};
 
+use crate::rfb::hextile::hextile_encoding_data_strategy;
+
 pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
     prop_oneof![
         Just(EncodingId::RAW),
         Just(EncodingId::ZLIB),
+        Just(EncodingId::HEXTILE),
         Just(EncodingId::CURSOR),
         Just(EncodingId::ARD_MVS),
         Just(EncodingId::ARD_DISPLAY_INFO),
@@ -44,6 +47,12 @@ pub fn encoding_data(
                 .prop_map_into()
                 .no_shrink()
                 .boxed(),
+            EncodingId::HEXTILE => {
+                hextile_encoding_data_strategy(usize::from(width), usize::from(height), bytes_per_pixel)
+                    .prop_map_into()
+                    .no_shrink()
+                    .boxed()
+            }
             EncodingId::CURSOR => {
                 let width = usize::from(width);
                 let height = usize::from(height);
@@ -150,8 +159,8 @@ pub fn encoding_data(
 pub fn rectangle_header() -> impl Strategy<Value = RectangleHeader> {
     (
         // Big width and height values will cause high memory usage and time consuming generation of `Rectangle`s
-        (1..32_u16),
-        (1..32_u16),
+        1..32_u16,
+        1..32_u16,
         encoding_id(),
         prop::num::u16::ANY,
         prop::num::u16::ANY,

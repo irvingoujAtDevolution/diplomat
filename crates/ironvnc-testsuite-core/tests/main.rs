@@ -21,3 +21,5 @@ mod ultra;
 mod vencrypt;
 
 mod regression;
+
+mod hextile;

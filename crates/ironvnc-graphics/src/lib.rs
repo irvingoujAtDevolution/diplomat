@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 use ironvnc_core::Error;
 
 #[rustfmt::skip]
-pub use crate::framebuffer::{ImgRegion, Framebuffer, Region};
+pub use crate::framebuffer::{ImgRegion, Framebuffer, Region, validate_region};
 pub use imgref::{ImgRef, ImgRefMut, ImgVec};
 pub use rgb::RGB8;
 

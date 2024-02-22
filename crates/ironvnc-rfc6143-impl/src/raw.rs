@@ -6,11 +6,8 @@ use core::ops::BitOrAssign;
 
 use imgref::{ImgRef, ImgRefMut};
 use ironvnc_core::{ensure_size, BitsPerPixel, Error, ErrorContext, PixelFormat, ReadCursor, WriteCursor};
-use ironvnc_graphics::{Framebuffer, PixelsDecoder, PixelsEncoder, Region};
+use ironvnc_graphics::{validate_region, Framebuffer, PixelsDecoder, PixelsEncoder, Region};
 use rgb::RGB8;
-
-const MAX_REGION_WIDTH: usize = 18000;
-const MAX_REGION_HEIGHT: usize = 18000;
 
 /// [Raw encoding] decoder
 ///
@@ -30,10 +27,17 @@ impl RawDecoder {
 }
 
 impl RawDecoder {
-    fn decode_pixel<T>(&self, pixel_data: T) -> Result<RGB8, Error>
+    pub fn pixel_format(&self) -> &PixelFormat {
+        &self.pixel_format
+    }
+
+    // TODO: Move common pixel decode logic to ironvnc-graphics
+    pub fn decode_pixel<const N: usize, T, ByteOrder>(&self, cursor: &mut ReadCursor) -> RGB8
     where
-        T: Primitive,
+        T: FromBytes<N, ByteOrder> + Primitive,
     {
+        let pixel_data = T::from_bytes(cursor.read_array::<N>());
+
         // We assume the shifted values are ending up on the 8 least significant bits.
         // Rationale: to our knowledge, no VNC server will ever advertise `red-max > 255 (0xFF)`, `green-max > 255 (0xFF)` or `blue-max > 255 (0xFF)`.
         // Since the compiler has no way to prove this, we exceptionally use truncating casts.
@@ -47,45 +51,22 @@ impl RawDecoder {
         let blue_shifted = pixel_data.rshifted(self.pixel_format.blue_shift);
         let blue = blue_shifted.truncate_to_u8() & self.pixel_format.blue_max.truncate_to_u8();
 
-        Ok(RGB8::new(red, green, blue))
+        RGB8::new(red, green, blue)
     }
 
-    fn decode_pixels<const N: usize, T, ByteOrder>(
-        &self,
-        cursor: &mut ReadCursor,
-        mut pixels: ImgRefMut<RGB8>,
-    ) -> Result<(), Error>
+    fn decode_pixels<const N: usize, T, ByteOrder>(&self, cursor: &mut ReadCursor, mut pixels: ImgRefMut<RGB8>)
     where
         T: FromBytes<N, ByteOrder> + Primitive,
     {
         for pixel in pixels.pixels_mut() {
-            let pixel_data = T::from_bytes(cursor.read_array::<N>());
-            *pixel = self.decode_pixel(pixel_data)?;
+            *pixel = self.decode_pixel::<N, T, ByteOrder>(cursor);
         }
-
-        Ok(())
     }
 }
 
 impl PixelsDecoder for RawDecoder {
     fn decode(&mut self, raw_data: &[u8], region: Region, framebuffer: &mut Framebuffer) -> Result<(), Error> {
-        if region.width == 0 || region.height == 0 {
-            return Err(Error::Other {
-                context: ErrorContext::new("region is empty"),
-            });
-        }
-
-        if region.width > MAX_REGION_WIDTH || region.height > MAX_REGION_HEIGHT {
-            return Err(Error::Other {
-                context: ErrorContext::new("region is too big"),
-            });
-        }
-
-        if region.left > MAX_REGION_WIDTH || region.top > MAX_REGION_HEIGHT {
-            return Err(Error::Other {
-                context: ErrorContext::new("region offset is too big"),
-            });
-        }
+        validate_region(&region, framebuffer)?;
 
         ensure_size!(name: "RawDecoder",
             in: raw_data, size:
@@ -93,26 +74,6 @@ impl PixelsDecoder for RawDecoder {
                     * region.width
                     * region.height
         );
-
-        if framebuffer.width() < region.left + region.width {
-            return Err(Error::Other {
-                context: ErrorContext::new("region exceeds framebuffer width").with_reason(alloc::format!(
-                    "region right: {}, framebuffer width: {}",
-                    region.left + region.width,
-                    framebuffer.width()
-                )),
-            });
-        }
-
-        if framebuffer.height() < region.top + region.height {
-            return Err(Error::Other {
-                context: ErrorContext::new("region exceeds framebuffer height").with_reason(alloc::format!(
-                    "region right: {}, framebuffer height: {}",
-                    region.top + region.height,
-                    framebuffer.width()
-                )),
-            });
-        }
 
         let mut pixels = framebuffer.buffer_mut();
         let damaged = pixels.sub_image_mut(region.left, region.top, region.width, region.height);
@@ -127,16 +88,16 @@ impl PixelsDecoder for RawDecoder {
             }
             BitsPerPixel::Bpp16 => {
                 if self.pixel_format.big_endian {
-                    self.decode_pixels::<2, u16, BE>(&mut cursor, damaged)?;
+                    self.decode_pixels::<2, u16, BE>(&mut cursor, damaged);
                 } else {
-                    self.decode_pixels::<2, u16, LE>(&mut cursor, damaged)?;
+                    self.decode_pixels::<2, u16, LE>(&mut cursor, damaged);
                 }
             }
             BitsPerPixel::Bpp32 => {
                 if self.pixel_format.big_endian {
-                    self.decode_pixels::<4, u32, BE>(&mut cursor, damaged)?;
+                    self.decode_pixels::<4, u32, BE>(&mut cursor, damaged);
                 } else {
-                    self.decode_pixels::<4, u32, LE>(&mut cursor, damaged)?;
+                    self.decode_pixels::<4, u32, LE>(&mut cursor, damaged);
                 }
             }
         };
@@ -224,10 +185,10 @@ impl PixelsEncoder for RawEncoder {
     }
 }
 
-struct BE;
-struct LE;
+pub struct BE;
+pub struct LE;
 
-trait FromBytes<const N: usize, ByteOrder> {
+pub trait FromBytes<const N: usize, ByteOrder> {
     fn from_bytes(a: [u8; N]) -> Self;
 }
 
@@ -255,7 +216,7 @@ impl FromBytes<2, LE> for u16 {
     }
 }
 
-trait ToBytes<const N: usize, ByteOdered> {
+pub trait ToBytes<const N: usize, ByteOrder> {
     fn to_bytes(self) -> [u8; N];
 }
 
@@ -283,7 +244,7 @@ impl ToBytes<2, LE> for u16 {
     }
 }
 
-trait Primitive: From<u8> + BitOrAssign + Clone + Copy {
+pub trait Primitive: From<u8> + BitOrAssign + Clone + Copy {
     fn truncate_to_u8(&self) -> u8;
     fn lshifted(self, rhs: u8) -> Self;
     fn rshifted(self, rhs: u8) -> Self;

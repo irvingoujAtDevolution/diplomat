@@ -29,6 +29,7 @@ pub use security::{dh_challenge, dh_response, vnc_authentication_challenge, vnc_
 
 mod clipboard;
 mod encoding;
+mod hextile;
 mod security;
 
 // NOTE: shrinking is disabled for big ranges strategies because the shrinking step can become quite slow otherwise.

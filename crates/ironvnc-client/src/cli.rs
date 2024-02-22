@@ -72,6 +72,7 @@ pub enum GenuineEncoding {
     Raw,
     Zlib,
     Mvs,
+    Hextile,
 }
 
 impl std::fmt::Display for EnabledEncodings {
@@ -123,6 +124,7 @@ impl FromStr for GenuineEncoding {
         match s {
             "raw" => Ok(Self::Raw),
             "zlib" => Ok(Self::Zlib),
+            "hextile" => Ok(Self::Hextile),
             "mvs" => Ok(Self::Mvs),
             other => Err(anyhow::format_err!("unknown encoding name: {other}")),
         }
@@ -134,6 +136,7 @@ impl From<GenuineEncoding> for EncodingId {
         match value {
             GenuineEncoding::Raw => EncodingId::RAW,
             GenuineEncoding::Zlib => EncodingId::ZLIB,
+            GenuineEncoding::Hextile => EncodingId::HEXTILE,
             GenuineEncoding::Mvs => EncodingId::ARD_MVS,
         }
     }

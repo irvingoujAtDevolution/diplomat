@@ -4,7 +4,7 @@ use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDis
 use ironvnc_core::{define_encoding_set, Decode, DecodeOwned, Encode, FindLength, ReadCursor, WriteCursor};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::DesktopName;
-use ironvnc_rfbext_pdu::encoding::Zlib;
+use ironvnc_rfbext_pdu::encoding::{Hextile, Zlib};
 use ironvnc_rfbext_pdu::last_rect::LastRect;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
 use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
@@ -24,6 +24,7 @@ define_encoding_set! {
     pub struct TestEncodingSet => enum TestEncoding {
         Raw,
         Zlib,
+        Hextile,
         Cursor,
         ExtendedDesktopSize,
         ArdMvs,

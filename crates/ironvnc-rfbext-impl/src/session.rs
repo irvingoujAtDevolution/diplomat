@@ -12,6 +12,9 @@ use ironvnc_session::{
     SessionCtx, SessionEvent, SessionPreset, SessionResult,
 };
 
+use crate::graphics;
+use crate::graphics::HextileDecoder;
+
 #[derive(Default, Clone, Copy, Debug)]
 pub struct RfbextPreset;
 
@@ -52,8 +55,19 @@ impl SessionPreset for RfbextPreset {
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::DESKTOP_NAME, on_desktop_name)));
 
         let raw_decoder = ironvnc_rfc6143_impl::raw::RawDecoder::new(session.ctx.display.pixel_format);
-        let zlib_decoder = crate::zlib::ZlibDecoder::new(raw_decoder);
+        let zlib_decoder = graphics::ZlibDecoder::new(raw_decoder);
         session.register_rectangle_handler((EncodingId::ZLIB, zlib_decoder));
+
+        session
+            .ctx
+            .event_queue
+            .enqueue(SessionEvent::Callback(Box::new(|session, _| {
+                let decoder =
+                    HextileDecoder::new(session.ctx.display.pixel_format).context("Hextile decoder initialization")?;
+                session.register_rectangle_handler((EncodingId::HEXTILE, decoder));
+
+                Ok(())
+            })));
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::COPY_RECT, on_copy_rect)));
 

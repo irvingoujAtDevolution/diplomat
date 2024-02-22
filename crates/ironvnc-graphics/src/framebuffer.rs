@@ -1,8 +1,11 @@
 use alloc::vec;
 
 use imgref::{ImgRef, ImgRefMut, ImgVec};
-use ironvnc_core::Error;
+use ironvnc_core::{Error, ErrorContext};
 use rgb::RGB8;
+
+const MAX_REGION_WIDTH: usize = 1 << 16;
+const MAX_REGION_HEIGHT: usize = 1 << 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -11,6 +14,68 @@ pub struct Region {
     pub top: usize,
     pub width: usize,
     pub height: usize,
+}
+
+pub fn validate_region(region: &Region, framebuffer: &Framebuffer) -> Result<(), Error> {
+    if region.width == 0 || region.height == 0 {
+        return Err(Error::Other {
+            context: ErrorContext::new("region is empty"),
+        });
+    }
+
+    if region.left > MAX_REGION_WIDTH {
+        return Err(Error::Other {
+            context: ErrorContext::new("region offset is too big")
+                .with_reason(format!("region left: {}, region max: {MAX_REGION_WIDTH}", region.left)),
+        });
+    }
+
+    if region.top > MAX_REGION_HEIGHT {
+        return Err(Error::Other {
+            context: ErrorContext::new("region offset is too big")
+                .with_reason(format!("region top: {}, region max: {MAX_REGION_HEIGHT}", region.top)),
+        });
+    }
+
+    if region.width > MAX_REGION_WIDTH {
+        return Err(Error::Other {
+            context: ErrorContext::new("region is too big").with_reason(format!(
+                "region width: {}, region max: {MAX_REGION_WIDTH}",
+                region.width
+            )),
+        });
+    }
+
+    if region.height > MAX_REGION_HEIGHT {
+        return Err(Error::Other {
+            context: ErrorContext::new("region is too big").with_reason(format!(
+                "region height: {}, region max: {MAX_REGION_HEIGHT}",
+                region.height
+            )),
+        });
+    }
+
+    if framebuffer.width() < region.left + region.width {
+        return Err(Error::Other {
+            context: ErrorContext::new("region exceeds framebuffer width").with_reason(alloc::format!(
+                "region right: {}, framebuffer width: {}",
+                region.left + region.width,
+                framebuffer.width()
+            )),
+        });
+    }
+
+    if framebuffer.height() < region.top + region.height {
+        return Err(Error::Other {
+            context: ErrorContext::new("region exceeds framebuffer height").with_reason(alloc::format!(
+                "region right: {}, framebuffer height: {}",
+                region.top + region.height,
+                framebuffer.width()
+            )),
+        });
+    }
+
+    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

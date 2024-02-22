@@ -1,6 +1,6 @@
 use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
 use ironvnc_core::define_encoding_set;
-use ironvnc_rfbext_pdu::encoding::Zlib;
+use ironvnc_rfbext_pdu::encoding::{Hextile, Zlib};
 use ironvnc_rfbext_pdu::screen::ExtendedDesktopSize;
 use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
 
@@ -9,6 +9,7 @@ define_encoding_set! {
     pub struct FuzzEncodingSet => enum FuzzEncoding {
         Raw,
         Zlib,
+        Hextile,
         Cursor,
         ExtendedDesktopSize,
         ArdMvs,

@@ -1757,6 +1757,7 @@ dependencies = [
  "arbitrary",
  "bitflags 2.4.2",
  "ironvnc-core",
+ "ironvnc-rfc6143-pdu",
 ]
 
 [[package]]
