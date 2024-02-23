@@ -283,6 +283,7 @@ impl SessionBuilder {
 enum UiEvent {
     WindowResize { width: u16, height: u16 },
     Input(InputEvent),
+    Shutdown,
 }
 
 #[wasm_bindgen]
@@ -415,7 +416,10 @@ impl Session {
     }
 
     pub fn shutdown(&self) -> Result<(), IronRdpError> {
-        warn!("shutdown not yet implemented");
+        self.input_event_tx
+            .try_send(UiEvent::Shutdown)
+            .context("input events channel is full")?;
+
         Ok(())
     }
 
@@ -659,6 +663,9 @@ async fn active_session(
                             session
                                 .process_action(TouchWheelAction { delta_pixel_x: delta_pixel_x * wheel_speed_factor, delta_pixel_y: delta_pixel_y * wheel_speed_factor, state }, &mut out, ready_to_process)
                                 .context("process touch wheel action")?
+                        }
+                        UiEvent::Shutdown => {
+                            break 'main_loop;
                         }
                     };
 
