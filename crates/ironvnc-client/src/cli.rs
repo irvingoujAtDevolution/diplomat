@@ -61,6 +61,10 @@ pub struct Args {
     /// Note: It doesn't work for ARD.
     #[arg(long)]
     pub desktop_size: Option<DesktopSize>,
+
+    /// Connect to UltraVNC virtual display with resolution specified in `dekstop-size` argument.
+    #[arg(long, requires = "desktop_size")]
+    pub ultra_virtual_display: bool,
 }
 
 impl Args {

@@ -576,10 +576,13 @@ async fn ignite_session(
     }
 
     if let Some(desktop_size) = requested_desktop_size {
-        builder.set_desktop_size(ironvnc::session::DesktopSize {
-            width: desktop_size.width,
-            height: desktop_size.height,
-        })
+        builder.set_desktop_size(
+            ironvnc::session::DesktopSize {
+                width: desktop_size.width,
+                height: desktop_size.height,
+            },
+            0,
+        )
     }
 
     let (mut session, must_poll) = builder.build();
@@ -633,7 +636,7 @@ async fn active_session(
                     let must_poll = match input_event {
                         UiEvent::WindowResize { width, height } => {
                             session
-                                .process_action(SetDesktopSizeAction { width, height }, &mut out, ready_to_process)
+                                .process_action(SetDesktopSizeAction { width, height, flags: 0 }, &mut out, ready_to_process)
                                 .context("process set desktop size action")?
                         }
                         UiEvent::Input(InputEvent::Key { is_down, key }) => {

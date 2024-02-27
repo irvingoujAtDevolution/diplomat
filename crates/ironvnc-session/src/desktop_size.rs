@@ -8,6 +8,7 @@ use crate::SessionAction;
 pub struct SetDesktopSizeAction {
     pub width: u16,
     pub height: u16,
+    pub flags: u32,
 }
 
 impl SessionAction for SetDesktopSizeAction {}

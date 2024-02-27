@@ -28,6 +28,7 @@ fn main() -> anyhow::Result<()> {
             ard_display_id: args.ard_display_id,
             disable_clipboard: args.disable_clipboard,
             requested_desktop_size: args.desktop_size,
+            ultra_virtual_display: args.ultra_virtual_display,
         },
         args.wheel_speed_factor,
     );

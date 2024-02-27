@@ -19,7 +19,7 @@ pub struct SessionBuilder {
     rectangle_handlers: Vec<Box<dyn RectangleHandler>>,
     action_handlers: Vec<Box<dyn ActionHandler>>,
     presets: Vec<Box<dyn SessionPreset>>,
-    desktop_size: Option<DesktopSize>,
+    desktop_size: Option<(DesktopSize, u32)>,
     encoding_filter: EncodingFilterFn,
     must_poll: MustPoll,
 }
@@ -102,13 +102,13 @@ impl SessionBuilder {
         self.presets.push(Box::new(preset));
     }
 
-    pub fn with_desktop_size(mut self, desktop_size: DesktopSize) -> Self {
-        self.set_desktop_size(desktop_size);
+    pub fn with_desktop_size(mut self, desktop_size: DesktopSize, flags: u32) -> Self {
+        self.set_desktop_size(desktop_size, flags);
         self
     }
 
-    pub fn set_desktop_size(&mut self, desktop_size: DesktopSize) {
-        self.desktop_size = Some(desktop_size);
+    pub fn set_desktop_size(&mut self, desktop_size: DesktopSize, flags: u32) {
+        self.desktop_size = Some((desktop_size, flags));
     }
 
     /// Builds the session and return a frame lock token type
@@ -143,8 +143,8 @@ impl SessionBuilder {
             session.register_action_handler(handler);
         });
 
-        if let Some(desktop_size) = self.desktop_size {
-            defer_configuring_desktop_size(&mut session, desktop_size);
+        if let Some((desktop_size, flags)) = self.desktop_size {
+            defer_configuring_desktop_size(&mut session, desktop_size, flags);
         }
 
         (session, self.must_poll)
@@ -230,15 +230,16 @@ fn defer_request_initial_framebuffer_update(session: &mut Session) {
     )));
 }
 
-fn defer_configuring_desktop_size(session: &mut Session, desktop_size: DesktopSize) {
+fn defer_configuring_desktop_size(session: &mut Session, desktop_size: DesktopSize, flags: u32) {
     if let Some(original_handler) = session.unregister_rectangle_handler(EncodingId::EXTENDED_DESKTOP_SIZE) {
-        let decorator = make_on_extended_desktop_size_decorator(original_handler, desktop_size);
+        let decorator = make_on_extended_desktop_size_decorator(original_handler, desktop_size, flags);
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::EXTENDED_DESKTOP_SIZE, decorator)));
     }
 
     fn make_on_extended_desktop_size_decorator(
         original_handler: Box<dyn RectangleHandler>,
         DesktopSize { width, height }: DesktopSize,
+        flags: u32,
     ) -> impl FnMut(&mut SessionCtx, RectangleHeader, &[u8], &mut WriteBuf) -> SessionResult<()> {
         // Move the original handler into an "Option" memory slot so that we can transfer the ownership later.
         let mut original_handler_slot = Some(original_handler);
@@ -255,7 +256,7 @@ fn defer_configuring_desktop_size(session: &mut Session, desktop_size: DesktopSi
             ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
                 move |session: &mut Session, out: &mut WriteBuf| {
                     // Request a Preset to request desktop size configuration on the remote system.
-                    session.process_action_impl(SetDesktopSizeAction { width, height }, out)?;
+                    session.process_action_impl(SetDesktopSizeAction { width, height, flags }, out)?;
 
                     // We want to request desktop size only once. Set back the original handler.
                     session.register_rectangle_handler(original_handler);

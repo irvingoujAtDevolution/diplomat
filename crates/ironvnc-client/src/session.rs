@@ -15,6 +15,7 @@ use ironvnc::rfc6143_impl::{
 use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{DesktopSize, MustPoll, ReadyToProcess, Session, SessionEvent, SetDesktopSizeAction};
+use ironvnc::ultravnc_impl::UltraDisplayMode;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard::ClientClipboardMessageSender;
@@ -61,6 +62,7 @@ pub struct SessionOptions {
     pub ard_display_id: Option<u32>,
     pub disable_clipboard: bool,
     pub requested_desktop_size: Option<DesktopSize>,
+    pub ultra_virtual_display: bool,
 }
 
 pub struct VncSession {
@@ -306,7 +308,13 @@ async fn ignite_session(
     }
 
     if let Some(desktop_size) = options.requested_desktop_size {
-        builder.set_desktop_size(desktop_size);
+        let flags = if options.ultra_virtual_display {
+            UltraDisplayMode::Virtual.as_u32()
+        } else {
+            0
+        };
+
+        builder.set_desktop_size(desktop_size, flags);
     }
 
     let (mut session, must_poll) = builder.build();
@@ -359,7 +367,7 @@ async fn active_session(
                     let must_poll = match input_event {
                         UiEvent::WindowResize { width, height } => {
                             session
-                                .process_action(SetDesktopSizeAction { width, height }, &mut out, ready_to_process)
+                                .process_action(SetDesktopSizeAction { width, height, flags: 0 }, &mut out, ready_to_process)
                                 .context("process set desktop size action")?
                         }
                         UiEvent::WindowClosed => {

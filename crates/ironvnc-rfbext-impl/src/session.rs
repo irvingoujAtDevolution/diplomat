@@ -136,7 +136,7 @@ pub fn on_set_desktop_size(
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
-    let SetDesktopSizeAction { width, height } = action;
+    let SetDesktopSizeAction { width, height, flags } = action;
 
     // Early exit if the requested size is already set.
     if ctx.framebuffer.width() == usize::from(width) && ctx.framebuffer.height() == usize::from(height) {
@@ -144,6 +144,12 @@ pub fn on_set_desktop_size(
     }
 
     if let Some(screen_config) = ctx.extensions.get::<ScreenConfig>() {
+        // We preserve the flags from both `screen_config.flags` and `action.flags` using a bitwise inclusive OR operator.
+        // `screen_config.flags` may contain unknown flags set by the server and we should not unset them unknowingly.
+        // https://github.com/rfbproto/rfbproto/blob/513c651fff1b213188daa5069444145a63e71617/rfbproto.rst#L1912-L1916
+        // > The client should make every effort to preserve the fields it does not wish to modify, including any unknown flags bits.
+        let flags = screen_config.flags | flags;
+
         SetDesktopSize {
             width,
             height,
@@ -153,7 +159,7 @@ pub fn on_set_desktop_size(
                 y_pos: 0,
                 width,
                 height,
-                flags: screen_config.flags,
+                flags,
             }],
         }
         .encode_buf(out)?;
