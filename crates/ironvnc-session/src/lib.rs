@@ -6,6 +6,7 @@ extern crate alloc;
 extern crate tracing;
 
 mod builder;
+mod desktop_size;
 mod event;
 mod extensions;
 mod handler;
@@ -15,6 +16,7 @@ mod session;
 pub use anyhow::Result as SessionResult;
 
 pub use self::builder::*;
+pub use self::desktop_size::*;
 pub use self::event::*;
 pub use self::extensions::{Extension, Extensions};
 pub use self::handler::*;

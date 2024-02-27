@@ -8,8 +8,8 @@ use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc_session::{
-    make_action_handler, make_message_handler, make_rectangle_handler, MessageHandler, Session, SessionAction,
-    SessionCtx, SessionEvent, SessionPreset, SessionResult,
+    make_action_handler, make_message_handler, make_rectangle_handler, MessageHandler, Session, SessionCtx,
+    SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
 };
 
 use crate::graphics;
@@ -131,14 +131,6 @@ pub fn on_extended_desktop_size(
     Ok(())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SetDesktopSizeAction {
-    pub width: u16,
-    pub height: u16,
-}
-
-impl SessionAction for SetDesktopSizeAction {}
-
 pub fn on_set_desktop_size(
     action: SetDesktopSizeAction,
     ctx: &mut SessionCtx,
@@ -255,6 +247,7 @@ fn resize_window(ctx: &mut SessionCtx, out: &mut WriteBuf, width: usize, height:
 
     Ok(())
 }
+
 pub struct FenceHandler;
 
 impl MessageHandler for FenceHandler {

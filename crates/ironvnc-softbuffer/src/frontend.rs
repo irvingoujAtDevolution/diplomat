@@ -1,4 +1,5 @@
 use std::num::NonZeroU32;
+use std::ops::Deref;
 use std::rc::Rc;
 
 use anyhow::Context as _;
@@ -102,13 +103,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     let width: u16 = logical_size.width.try_into().unwrap();
                     let height: u16 = logical_size.height.try_into().unwrap();
 
-                    // Set the max and min window sizes so the user can resize within the range.
-                    // Otherwise even if `window.set_resizable(true)` has been called, the user wouldn't be able to resize
-                    // as `winit` have max_inner_size equal to min_inner_size by default (confirmed on Wayland), so the resize range is 0.
-                    if let Some(monitor) = window.current_monitor() {
-                        window.set_max_inner_size(Some(monitor.size()));
-                        window.set_min_inner_size(Some(LogicalSize::new(MIN_LOGICAL_WIDTH, MIN_LOGICAL_HEIGHT)));
-                    }
+                    reconfigure_window_min_max(window.deref());
 
                     input_callback.on_event(UiEvent::WindowResize { width, height });
                 }
@@ -331,13 +326,15 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                 let height = height.try_into().expect("height won't exceed u32::MAX (4294967295)");
                 let new_logical_size = LogicalSize::new(width, height);
 
-                // don't resize if we already have the needed size
+                // Do nothing if the current size is identical.
                 if new_logical_size != current_logical_size {
                     let _ = window.request_inner_size(new_logical_size);
 
                     surface
                         .resize(NonZeroU32::new(width).unwrap(), NonZeroU32::new(height).unwrap())
                         .unwrap();
+
+                    reconfigure_window_min_max(window.deref());
                 }
             }
             Event::UserEvent(RemoteEvent::Connected {
@@ -551,4 +548,14 @@ fn winit_named_key_to_x11_keysym_special_keys(
     };
 
     Some(keysym)
+}
+
+fn reconfigure_window_min_max(window: &Window) {
+    // Set the max and min window sizes so the user can resize within the range.
+    // Otherwise even if `window.set_resizable(true)` has been called, the user wouldn't be able to resize
+    // as `winit` have max_inner_size equal to min_inner_size by default (confirmed on Wayland), so the resize range is 0.
+    if let Some(monitor) = window.current_monitor() {
+        window.set_max_inner_size(Some(monitor.size()));
+        window.set_min_inner_size(Some(LogicalSize::new(MIN_LOGICAL_WIDTH, MIN_LOGICAL_HEIGHT)));
+    }
 }

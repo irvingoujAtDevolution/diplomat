@@ -294,10 +294,17 @@ impl Session {
 
     pub fn process_action<A>(
         &mut self,
-        mut action: A,
+        action: A,
         out: &mut WriteBuf,
         _token: ReadyToProcess,
     ) -> SessionResult<MustPoll>
+    where
+        A: SessionAction,
+    {
+        self.process_action_impl(action, out).map(|_| MustPoll { _priv: () })
+    }
+
+    pub(crate) fn process_action_impl<A>(&mut self, mut action: A, out: &mut WriteBuf) -> SessionResult<()>
     where
         A: SessionAction,
     {
@@ -309,7 +316,7 @@ impl Session {
             warn!("Received an action for which no handler is registered (probably a bug)");
         }
 
-        Ok(MustPoll { _priv: () })
+        Ok(())
     }
 
     /// Pops the next session event

@@ -3,6 +3,7 @@ use std::str::FromStr;
 
 use clap::Parser;
 use ironvnc::core::{EncodingId, Secret};
+use ironvnc::session::DesktopSize;
 use shadow_rs::shadow;
 
 shadow!(build);
@@ -53,6 +54,13 @@ pub struct Args {
     /// Specify wheel speed. Allows to adjust wheel speed for mouse or touchpad.
     #[arg(long, default_value = "1.0")]
     pub wheel_speed_factor: f32,
+
+    /// Set initial desktop size.
+    /// The remote screen is resized accordingly.
+    ///
+    /// Note: It doesn't work for ARD.
+    #[arg(long)]
+    pub desktop_size: Option<DesktopSize>,
 }
 
 impl Args {

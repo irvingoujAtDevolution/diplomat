@@ -17,17 +17,15 @@ use gloo_net::websocket::futures::WebSocket;
 use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
-use ironvnc::core::{Encode, EncodingId, RectangleHeader, Secret, WriteBuf};
+use ironvnc::core::{EncodingId, Secret, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
 use ironvnc::input::Keysym;
-use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
+use ironvnc::rfbext_impl::RfbextPreset;
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
-use ironvnc::session::{
-    make_rectangle_handler, MustPoll, ReadyToProcess, RectangleHandler, SessionCtx, SessionEvent, SessionResult,
-};
+use ironvnc::session::{MustPoll, ReadyToProcess, SessionEvent, SetDesktopSizeAction};
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
@@ -577,6 +575,13 @@ async fn ignite_session(
         });
     }
 
+    if let Some(desktop_size) = requested_desktop_size {
+        builder.set_desktop_size(ironvnc::session::DesktopSize {
+            width: desktop_size.width,
+            height: desktop_size.height,
+        })
+    }
+
     let (mut session, must_poll) = builder.build();
 
     let mut out = WriteBuf::new();
@@ -591,14 +596,6 @@ async fn ignite_session(
     let SessionFlow::Continue(ready_to_process) = flow else {
         bail!("session terminated right away");
     };
-
-    // If the extension is supported, set the desktop size to the user requested size.
-    if let Some(desktop_size) = requested_desktop_size {
-        if let Some(original_handler) = session.unregister_rectangle_handler(EncodingId::EXTENDED_DESKTOP_SIZE) {
-            let decorator = make_on_extended_desktop_size_decorator(original_handler, desktop_size);
-            session.register_rectangle_handler(make_rectangle_handler((EncodingId::EXTENDED_DESKTOP_SIZE, decorator)));
-        }
-    }
 
     Ok((session, ready_to_process))
 }
@@ -849,56 +846,5 @@ mod danger {
                 SignatureScheme::ED448,
             ]
         }
-    }
-}
-
-fn make_on_extended_desktop_size_decorator(
-    original_handler: Box<dyn RectangleHandler>,
-    requested_desktop_size: DesktopSize,
-) -> impl FnMut(&mut SessionCtx, RectangleHeader, &[u8], &mut WriteBuf) -> SessionResult<()> {
-    use ironvnc::rfbext_pdu::screen::{Screen, SetDesktopSize};
-
-    // Move the original handler into an "Option" memory slot so that we can transfer the ownership later.
-    let mut original_handler_slot = Some(original_handler);
-
-    move |ctx: &mut SessionCtx, header: RectangleHeader, payload: &[u8], out: &mut WriteBuf| -> SessionResult<()> {
-        // Take ownership of the the original handler.
-        let mut original_handler = original_handler_slot
-            .take()
-            .expect("ExtendedDesktopSize handler decorator called only once");
-
-        // Delegate to the original handler.
-        original_handler.handle(ctx, header, payload, out)?;
-
-        let width = requested_desktop_size.width;
-        let height = requested_desktop_size.height;
-
-        let screen = Screen {
-            id: 0,
-            x_pos: 0,
-            y_pos: 0,
-            width,
-            height,
-            flags: 0,
-        };
-
-        SetDesktopSize {
-            width,
-            height,
-            screens: vec![screen],
-        }
-        .encode_buf(out)?;
-
-        info!(resolution = ?requested_desktop_size, "Requested remote screen configuration");
-
-        // We want to request desktop size only once. Set back the the original handler.
-        ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
-            |session: &mut ironvnc::session::Session, _: &mut WriteBuf| {
-                session.register_rectangle_handler(original_handler);
-                Ok(())
-            },
-        )));
-
-        Ok(())
     }
 }

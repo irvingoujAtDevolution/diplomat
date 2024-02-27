@@ -27,6 +27,7 @@ fn main() -> anyhow::Result<()> {
             enabled_encodings: args.enabled_encodings.0,
             ard_display_id: args.ard_display_id,
             disable_clipboard: args.disable_clipboard,
+            requested_desktop_size: args.desktop_size,
         },
         args.wheel_speed_factor,
     );

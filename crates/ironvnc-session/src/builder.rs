@@ -1,11 +1,15 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use ironvnc_core::{cast_int, Encode as _, EncodingId, EncodingSet, WriteBuf};
+use ironvnc_core::{cast_int, Encode as _, EncodingId, EncodingSet, RectangleHeader, WriteBuf};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, SetEncodings};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
-use crate::{ActionHandler, MessageHandler, MustPoll, RectangleHandler, Session, SessionEvent};
+use crate::desktop_size::DesktopSize;
+use crate::{
+    make_rectangle_handler, ActionHandler, MessageHandler, MustPoll, RectangleHandler, Session, SessionCtx,
+    SessionEvent, SessionResult, SetDesktopSizeAction,
+};
 
 type EncodingFilterFn = Box<dyn FnMut(EncodingId) -> bool>;
 
@@ -15,6 +19,7 @@ pub struct SessionBuilder {
     rectangle_handlers: Vec<Box<dyn RectangleHandler>>,
     action_handlers: Vec<Box<dyn ActionHandler>>,
     presets: Vec<Box<dyn SessionPreset>>,
+    desktop_size: Option<DesktopSize>,
     encoding_filter: EncodingFilterFn,
     must_poll: MustPoll,
 }
@@ -30,6 +35,7 @@ impl SessionBuilder {
             rectangle_handlers: Vec::new(),
             action_handlers: Vec::new(),
             presets: Vec::new(),
+            desktop_size: None,
             encoding_filter: default_encoding_filter(),
             must_poll,
         }
@@ -96,6 +102,15 @@ impl SessionBuilder {
         self.presets.push(Box::new(preset));
     }
 
+    pub fn with_desktop_size(mut self, desktop_size: DesktopSize) -> Self {
+        self.set_desktop_size(desktop_size);
+        self
+    }
+
+    pub fn set_desktop_size(&mut self, desktop_size: DesktopSize) {
+        self.desktop_size = Some(desktop_size);
+    }
+
     /// Builds the session and return a frame lock token type
     ///
     /// The frame lock token type ensure that any event which may have been enqueued by the presets is pumped prior to
@@ -127,6 +142,10 @@ impl SessionBuilder {
         self.action_handlers.into_iter().for_each(|handler| {
             session.register_action_handler(handler);
         });
+
+        if let Some(desktop_size) = self.desktop_size {
+            defer_configuring_desktop_size(&mut session, desktop_size);
+        }
 
         (session, self.must_poll)
     }
@@ -209,4 +228,43 @@ fn defer_request_initial_framebuffer_update(session: &mut Session) {
             Ok(())
         },
     )));
+}
+
+fn defer_configuring_desktop_size(session: &mut Session, desktop_size: DesktopSize) {
+    if let Some(original_handler) = session.unregister_rectangle_handler(EncodingId::EXTENDED_DESKTOP_SIZE) {
+        let decorator = make_on_extended_desktop_size_decorator(original_handler, desktop_size);
+        session.register_rectangle_handler(make_rectangle_handler((EncodingId::EXTENDED_DESKTOP_SIZE, decorator)));
+    }
+
+    fn make_on_extended_desktop_size_decorator(
+        original_handler: Box<dyn RectangleHandler>,
+        DesktopSize { width, height }: DesktopSize,
+    ) -> impl FnMut(&mut SessionCtx, RectangleHeader, &[u8], &mut WriteBuf) -> SessionResult<()> {
+        // Move the original handler into an "Option" memory slot so that we can transfer the ownership later.
+        let mut original_handler_slot = Some(original_handler);
+
+        move |ctx: &mut SessionCtx, header: RectangleHeader, payload: &[u8], out: &mut WriteBuf| -> SessionResult<()> {
+            // Take ownership of the original handler.
+            let mut original_handler = original_handler_slot
+                .take()
+                .expect("ExtendedDesktopSize handler decorator called only once");
+
+            // Delegate to the original handler.
+            original_handler.handle(ctx, header, payload, out)?;
+
+            ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
+                move |session: &mut Session, out: &mut WriteBuf| {
+                    // Request a Preset to request desktop size configuration on the remote system.
+                    session.process_action_impl(SetDesktopSizeAction { width, height }, out)?;
+
+                    // We want to request desktop size only once. Set back the original handler.
+                    session.register_rectangle_handler(original_handler);
+
+                    Ok(())
+                },
+            )));
+
+            Ok(())
+        }
+    }
 }

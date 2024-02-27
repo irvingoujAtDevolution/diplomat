@@ -8,13 +8,13 @@ use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
 use ironvnc::core::{EncodingId, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion};
-use ironvnc::rfbext_impl::{RfbextPreset, SetDesktopSizeAction};
+use ironvnc::rfbext_impl::RfbextPreset;
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
 use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
-use ironvnc::session::{MustPoll, ReadyToProcess, Session, SessionEvent};
+use ironvnc::session::{DesktopSize, MustPoll, ReadyToProcess, Session, SessionEvent, SetDesktopSizeAction};
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard::ClientClipboardMessageSender;
@@ -60,6 +60,7 @@ pub struct SessionOptions {
     pub enabled_encodings: HashSet<EncodingId>,
     pub ard_display_id: Option<u32>,
     pub disable_clipboard: bool,
+    pub requested_desktop_size: Option<DesktopSize>,
 }
 
 pub struct VncSession {
@@ -235,7 +236,7 @@ async fn connect(
     match connection_state {
         ConnectionState::Connected(result) => Ok((result, upgraded)),
         ConnectionState::TransportUpgrade(_) => {
-            anyhow::bail!("double security upgrade attempted (this is a bug?)")
+            bail!("double security upgrade attempted (this is a bug?)")
         }
     }
 }
@@ -304,6 +305,10 @@ async fn ignite_session(
         });
     }
 
+    if let Some(desktop_size) = options.requested_desktop_size {
+        builder.set_desktop_size(desktop_size);
+    }
+
     let (mut session, must_poll) = builder.build();
 
     let mut out = WriteBuf::new();
@@ -316,7 +321,7 @@ async fn ignite_session(
     framed.write_all(out.filled()).await?;
 
     let SessionFlow::Continue(ready_to_process) = flow else {
-        anyhow::bail!("session terminated right away");
+        bail!("session terminated right away");
     };
 
     Ok((session, ready_to_process))
