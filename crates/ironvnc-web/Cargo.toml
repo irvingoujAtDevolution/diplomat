@@ -25,6 +25,7 @@ panic_hook = ["dep:console_error_panic_hook"]
 ironvnc = { workspace = true, features = ["full"] }
 ironvnc-async.workspace = true
 ironvnc-futures.workspace = true
+ironvnc-clipboard.workspace = true
 
 # WASM
 wasm-bindgen = "0.2"
@@ -40,7 +41,7 @@ softbuffer = { version = "0.4", default-features = false }
 
 # Async
 futures-util = { version = "0.3", features = ["sink", "io"] }
-async-channel = "2.2" 
+async-channel = "2.2"
 futures-rustls = "0.25"
 
 # Logging

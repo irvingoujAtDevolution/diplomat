@@ -5,6 +5,8 @@ use ironrdp_cliprdr::pdu::{
 };
 use ironvnc_rfc6143_pdu::clipboard::FormatsFlags;
 
+use crate::format::FormatKind;
+
 const FORMAT_WIN_HTML_ID: RdpFormatId = RdpFormatId(0xC001);
 const FORMAT_MIME_HTML_ID: RdpFormatId = RdpFormatId(0xC002);
 const FORMAT_PNG_ID: RdpFormatId = RdpFormatId(0xC003);
@@ -27,18 +29,6 @@ impl ClientFormat {
     fn new(kind: FormatKind, id: RdpFormatId) -> Self {
         Self { kind, id }
     }
-}
-
-/// Represents an actual format data representation in encoded CLIPRDR buffer.
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
-pub enum FormatKind {
-    TextUnicode,
-    ImageDib,
-    ImageDibV5,
-    ImagePng,
-    HtmlWin,
-    HtmlMime,
-    Rtf,
 }
 
 /// Provides mapping of the available client formats (Cliprdr formats) to their VNC counterparts.
@@ -66,7 +56,7 @@ impl ClientFormatsMapping {
                     register(
                         &mut mapping,
                         RdpFormatId::CF_UNICODETEXT,
-                        FormatKind::TextUnicode,
+                        FormatKind::TextUtf16,
                         FormatsFlags::TEXT,
                     );
                 }
@@ -200,7 +190,7 @@ impl ServerFormatsMapping {
                 register(
                     &mut mapping,
                     FormatsFlags::TEXT,
-                    FormatKind::TextUnicode,
+                    FormatKind::TextUtf16,
                     RdpFormatId::CF_UNICODETEXT,
                 );
             } else if format == FormatsFlags::DIB {
@@ -242,7 +232,7 @@ impl ServerFormatsMapping {
                     register(
                         &mut mapping,
                         FormatsFlags::HTML,
-                        FormatKind::TextUnicode,
+                        FormatKind::TextUtf16,
                         RdpFormatId::CF_UNICODETEXT,
                     );
                 }

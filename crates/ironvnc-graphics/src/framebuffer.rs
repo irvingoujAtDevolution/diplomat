@@ -1,4 +1,4 @@
-use alloc::vec;
+use alloc::{format, vec};
 
 use imgref::{ImgRef, ImgRefMut, ImgVec};
 use ironvnc_core::{Error, ErrorContext};

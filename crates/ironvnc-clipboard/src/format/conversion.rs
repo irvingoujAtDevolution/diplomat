@@ -2,12 +2,20 @@ use ironrdp_cliprdr_format::bitmap::{dib_to_png, dibv5_to_png, png_to_cf_dib, pn
 use ironrdp_cliprdr_format::html::{cf_html_to_plain_html, plain_html_to_cf_html};
 use ironvnc_rfc6143_pdu::clipboard::FormatsFlags;
 
-use crate::proxy::format_mapping::FormatKind;
+use crate::format::FormatKind;
 use crate::{utf16_to_utf8_lossy, utf8_to_utf16_lossy};
 
-pub fn convert_rdp_to_vnc(source_kind: FormatKind, data: &[u8]) -> anyhow::Result<Vec<u8>> {
+pub fn convert_to_vnc(source_kind: FormatKind, target_kind: FormatsFlags, data: &[u8]) -> anyhow::Result<Vec<u8>> {
     match source_kind {
-        FormatKind::TextUnicode => {
+        FormatKind::TextUtf8 => {
+            // NOTE: Extended clipboard text messages are always null-terminated.
+            let mut utf8 = data.to_vec();
+            if utf8.last() != Some(&0) {
+                utf8.push(0);
+            }
+            Ok(utf8)
+        }
+        FormatKind::TextUtf16 => {
             // NOTE: Extended clipboard text messages are always null-terminated.
             let utf8 = utf16_to_utf8_lossy(data, true)?;
             Ok(utf8)
@@ -23,8 +31,19 @@ pub fn convert_rdp_to_vnc(source_kind: FormatKind, data: &[u8]) -> anyhow::Resul
             let dibv5 = png_to_cf_dibv5(data)?;
             Ok(dibv5)
         }
-        FormatKind::HtmlWin => Ok(data.to_vec()),
+        FormatKind::HtmlWin => {
+            if target_kind == FormatsFlags::TEXT {
+                let text = cf_html_to_plain_html(data)?;
+                return convert_to_vnc(FormatKind::TextUtf8, target_kind, text.as_bytes());
+            }
+
+            Ok(data.to_vec())
+        }
         FormatKind::HtmlMime => {
+            if target_kind == FormatsFlags::TEXT {
+                return convert_to_vnc(FormatKind::TextUtf8, target_kind, data);
+            }
+
             let text = String::from_utf8_lossy(data);
             let html = plain_html_to_cf_html(&text);
             Ok(html.into_bytes())
@@ -33,13 +52,18 @@ pub fn convert_rdp_to_vnc(source_kind: FormatKind, data: &[u8]) -> anyhow::Resul
     }
 }
 
-pub fn convert_vnc_to_rdp(
-    source_format: FormatsFlags,
-    target_kind: FormatKind,
-    data: &[u8],
-) -> anyhow::Result<Vec<u8>> {
+pub fn convert_from_vnc(source_format: FormatsFlags, target_kind: FormatKind, data: &[u8]) -> anyhow::Result<Vec<u8>> {
     match target_kind {
-        FormatKind::TextUnicode => {
+        FormatKind::TextUtf8 => {
+            // Synthesize plain text from HTML.
+            if source_format == FormatsFlags::HTML {
+                let html = cf_html_to_plain_html(data)?;
+                return Ok(html.as_bytes().to_vec());
+            }
+
+            Ok(data.to_vec())
+        }
+        FormatKind::TextUtf16 => {
             // Synthesize plain text from HTML.
             if source_format == FormatsFlags::HTML {
                 let html = cf_html_to_plain_html(data)?;

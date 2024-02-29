@@ -1,10 +1,15 @@
+#[cfg(feature = "cliprdr-proxy")]
 mod proxy;
-#[cfg(windows)]
+#[cfg(all(windows, feature = "cliprdr-proxy"))]
 mod win_clipboard;
 
+pub mod format;
+
+#[cfg(feature = "cliprdr-proxy")]
 pub use ironrdp_cliprdr::backend::{ClipboardMessage as CliprdrMessage, ClipboardMessageProxy as CliprdrMessageSender};
+#[cfg(feature = "cliprdr-proxy")]
 pub use proxy::{cliprdr_proxy_channel, ClientClipboardMessageSender, CliprdrProxy, CliprdrProxyRx, CliprdrProxyTx};
-#[cfg(windows)]
+#[cfg(all(windows, feature = "cliprdr-proxy"))]
 pub use win_clipboard::{WinClipboard, WinClipboardGuard};
 
 pub(crate) fn utf16_to_utf8_lossy(mut data: &[u8], null_terminated: bool) -> anyhow::Result<Vec<u8>> {

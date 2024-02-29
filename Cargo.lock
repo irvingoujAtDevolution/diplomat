@@ -1902,6 +1902,7 @@ dependencies = [
  "imgref",
  "ironvnc",
  "ironvnc-async",
+ "ironvnc-clipboard",
  "ironvnc-futures",
  "js-sys",
  "rand_core",

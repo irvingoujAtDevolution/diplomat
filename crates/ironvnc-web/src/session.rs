@@ -22,8 +22,9 @@ use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
 use ironvnc::input::Keysym;
 use ironvnc::rfbext_impl::RfbextPreset;
 use ironvnc::rfc6143_impl::{
-    rfc6143_preset, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
+    rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
+use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{MustPoll, ReadyToProcess, SessionEvent, SetDesktopSizeAction};
 use ironvnc_async::codec::Ra2Codec;
@@ -35,7 +36,7 @@ use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlCanvasElement;
 
 use crate::canvas::Canvas;
-use crate::clipboard::ClipboardTransaction;
+use crate::clipboard::{ClipboardTransaction, JsClipboardCallbacks, VncWebClipboard};
 use crate::error::{IronRdpError, IronRdpErrorKind};
 use crate::input::{InputEvent, InputTransaction};
 use crate::DesktopSize;
@@ -227,6 +228,8 @@ impl SessionBuilder {
         let (writer_tx, writer_rx) = async_channel::bounded(10);
         spawn_local(writer_task(writer_rx, stream_writer));
 
+        let clipboard_backend = VncWebClipboard::new(ctx.clipboard_callbacks, input_event_tx.clone());
+
         return Ok(Session {
             desktop_size: DesktopSize {
                 width: connection_result.server_init.framebuffer_width,
@@ -241,6 +244,7 @@ impl SessionBuilder {
                 connection_result,
                 stream_reader,
                 requested_desktop_size: ctx.requested_desktop_size,
+                clipboard_backend,
             })),
         });
 
@@ -253,10 +257,23 @@ impl SessionBuilder {
             password: Option<Secret<String>>,
             requested_desktop_size: Option<DesktopSize>,
             render_canvas: HtmlCanvasElement,
+            clipboard_callbacks: JsClipboardCallbacks,
         }
 
         impl ConnectCtx {
             fn from_builder_inner(inner: &SessionBuilderInner) -> anyhow::Result<Self> {
+                let clipboard_callbacks = JsClipboardCallbacks {
+                    on_remote_clipboard_changed: inner
+                        .remote_clipboard_changed_callback
+                        .clone()
+                        .context("remote_clipboard_changed_callback missing")?,
+                    on_force_clipboard_update: inner
+                        .force_clipboard_update_callback
+                        .clone()
+                        .context("force_clipboard_update_callback missing")?,
+                    on_remote_received_format_list: inner.remote_received_format_list_callback.clone(),
+                };
+
                 let ctx = Self {
                     destination: inner.destination.clone().context("destination missing")?,
                     proxy_address: inner.proxy_address.clone().context("proxy_address missing")?,
@@ -269,6 +286,7 @@ impl SessionBuilder {
                     password: inner.password.clone().map(Secret::new),
                     requested_desktop_size: inner.requested_desktop_size,
                     render_canvas: inner.render_canvas.clone().context("render_canvas missing")?,
+                    clipboard_callbacks,
                 };
 
                 Ok(ctx)
@@ -278,8 +296,10 @@ impl SessionBuilder {
 }
 
 #[derive(Debug)]
-enum UiEvent {
+pub(crate) enum UiEvent {
     WindowResize { width: u16, height: u16 },
+    LocalClipboardChanged(ClipboardTransaction),
+    SendClipboardPdu(OwnedVncClipboard),
     Input(InputEvent),
     Shutdown,
 }
@@ -311,6 +331,7 @@ struct RunCtx {
     connection_result: ConnectionResult,
     stream_reader: ReadHalf<ErasedReadWrite>,
     requested_desktop_size: Option<DesktopSize>,
+    clipboard_backend: VncWebClipboard,
 }
 
 #[wasm_bindgen]
@@ -321,6 +342,7 @@ impl Session {
             connection_result,
             stream_reader,
             requested_desktop_size,
+            mut clipboard_backend,
         } = self
             .run_ctx
             .borrow_mut()
@@ -342,10 +364,15 @@ impl Session {
 
         info!("Ignite session");
 
-        let (session, ready_to_process) =
-            ignite_session(&self.writer_tx, connection_result, &mut canvas, requested_desktop_size)
-                .await
-                .context("ignite session")?;
+        let (session, ready_to_process) = ignite_session(
+            &self.writer_tx,
+            connection_result,
+            &mut canvas,
+            requested_desktop_size,
+            &mut clipboard_backend,
+        )
+        .await
+        .context("ignite session")?;
 
         info!("Start active session");
 
@@ -357,6 +384,7 @@ impl Session {
             session,
             ready_to_process,
             1.0,
+            clipboard_backend,
         )
         .await
         .context("active session")?;
@@ -421,8 +449,11 @@ impl Session {
         Ok(())
     }
 
-    pub async fn on_clipboard_paste(&self, _content: ClipboardTransaction) -> Result<(), IronRdpError> {
-        warn!("on_clipboard_paste not yet implemented");
+    pub async fn on_clipboard_paste(&self, content: ClipboardTransaction) -> Result<(), IronRdpError> {
+        self.input_event_tx
+            .try_send(UiEvent::LocalClipboardChanged(content))
+            .context("input events channel is full")?;
+
         Ok(())
     }
 
@@ -534,6 +565,7 @@ async fn ignite_session(
     connection_result: ConnectionResult,
     canvas: &mut Canvas,
     requested_desktop_size: Option<DesktopSize>,
+    clipboard_backend: &mut VncWebClipboard,
 ) -> anyhow::Result<(ironvnc::session::Session, ReadyToProcess)> {
     let ConnectionResult {
         version,
@@ -590,8 +622,8 @@ async fn ignite_session(
     let mut out = WriteBuf::new();
 
     // Initial handling of any session event which may be enqueued during session initialization.
-    let flow =
-        poll_session_events(&mut session, canvas, &[], &mut out, must_poll).context("handle initial session events")?;
+    let flow = poll_session_events(&mut session, canvas, clipboard_backend, &[], &mut out, must_poll)
+        .context("handle initial session events")?;
 
     // Send all the payload produced by events.
     writer_tx.send(out.into_inner()).await?;
@@ -604,6 +636,7 @@ async fn ignite_session(
 }
 
 #[instrument("session", skip_all)]
+#[allow(clippy::too_many_arguments)]
 async fn active_session(
     mut framed: LocalFuturesFramed<ReadHalf<ErasedReadWrite>>,
     mut canvas: Canvas,
@@ -612,6 +645,7 @@ async fn active_session(
     mut session: ironvnc::session::Session,
     mut ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
+    mut clipboard_backend: VncWebClipboard,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
@@ -664,6 +698,15 @@ async fn active_session(
                                 .process_action(TouchWheelAction { delta_pixel_x: delta_pixel_x * wheel_speed_factor, delta_pixel_y: delta_pixel_y * wheel_speed_factor, state }, &mut out, ready_to_process)
                                 .context("process touch wheel action")?
                         }
+                        UiEvent::LocalClipboardChanged(transaction) => {
+                            clipboard_backend.on_local_clipboard_changed(transaction)?;
+                            continue 'io_loop;
+                        }
+                        UiEvent::SendClipboardPdu(clipboard) => {
+                            session
+                                .process_action(CutTextAction { clipboard }, &mut out, ready_to_process)
+                                .context("process clipboard pdu")?
+                        }
                         UiEvent::Shutdown => {
                             break 'main_loop;
                         }
@@ -675,8 +718,15 @@ async fn active_session(
         };
 
         // Initial handling of any session event part enqueued during initialization.
-        let flow = poll_session_events(&mut session, &mut canvas, &frame, &mut out, must_poll)
-            .context("handle session events")?;
+        let flow = poll_session_events(
+            &mut session,
+            &mut canvas,
+            &mut clipboard_backend,
+            &frame,
+            &mut out,
+            must_poll,
+        )
+        .context("handle session events")?;
 
         // Send all the payload produced by the session handlers.
         writer_tx
@@ -708,6 +758,7 @@ enum SessionFlow {
 fn poll_session_events(
     session: &mut ironvnc::session::Session,
     canvas: &mut Canvas,
+    clipboard_backend: &mut VncWebClipboard,
     frame: &[u8],
     out: &mut WriteBuf,
     must_poll: MustPoll,
@@ -764,7 +815,7 @@ fn poll_session_events(
                 // Not applicable for web.
             }
             SessionEvent::Clipboard(clipboard) => {
-                warn!("Clipboard not yet supported"); // TODO
+                clipboard_backend.on_process_clipboard_pdu(clipboard)?;
             }
             SessionEvent::Callback(callback) => {
                 callback(session, out).context("callback failure")?;

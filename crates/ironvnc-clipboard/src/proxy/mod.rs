@@ -5,7 +5,6 @@ use ironvnc_rfc6143_pdu::clipboard::{OwnedVncClipboard, VncClipboard as VncClipb
 use tracing::error;
 
 mod extended;
-mod format_conversion;
 mod format_mapping;
 mod text_only;
 

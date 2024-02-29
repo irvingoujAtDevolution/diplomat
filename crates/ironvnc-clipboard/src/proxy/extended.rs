@@ -1,8 +1,7 @@
 use std::collections::{BTreeMap, VecDeque};
-use std::io::{Read, Write};
+use std::io::Write;
 
 use anyhow::Context;
-use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 use ironrdp_cliprdr::backend::{ClipboardMessage as CliprdrMessage, CliprdrBackend};
 use ironrdp_cliprdr::pdu::{ClipboardFormatId as RdpClipboardFormatId, FormatDataRequest, FormatDataResponse};
@@ -12,7 +11,8 @@ use ironvnc_rfc6143_pdu::clipboard::{
 };
 use tracing::{debug, error, info, warn};
 
-use crate::proxy::format_conversion::{convert_rdp_to_vnc, convert_vnc_to_rdp};
+use crate::format::conversion::{convert_from_vnc, convert_to_vnc};
+use crate::format::encoding::decode_formats;
 use crate::proxy::format_mapping::{ClientFormatsMapping, ServerFormatsMapping};
 use crate::proxy::ProxyImpl;
 
@@ -103,7 +103,7 @@ impl ProxyImpl for ExtendedProxyImpl {
                     response.data().len()
                 );
 
-                let converted = convert_rdp_to_vnc(mapped_format.kind, response.data())
+                let converted = convert_to_vnc(mapped_format.kind, pending_format, response.data())
                     .context("convert clipboard format from RDP to VNC")?;
 
                 let size_u32: u32 =
@@ -293,7 +293,7 @@ impl ProxyImpl for ExtendedProxyImpl {
                     }
                 };
 
-                let response = match convert_vnc_to_rdp(mapping.source_format, mapping.target_kind, decoded) {
+                let response = match convert_from_vnc(mapping.source_format, mapping.target_kind, decoded) {
                     Ok(data) => FormatDataResponse::new_data(data),
                     Err(error) => {
                         error!(error = %error, "Failed to convert clipboard format from VNC to RDP");
@@ -398,23 +398,4 @@ impl ClientRequestContext {
             pending_format: None,
         }
     }
-}
-
-/// Decodes zlib stream with VNC format data.
-fn decode_formats(format_flags: FormatsFlags, data: &[u8]) -> anyhow::Result<BTreeMap<FormatsFlags, Vec<u8>>> {
-    let mut formats = BTreeMap::new();
-    let mut decoder = ZlibDecoder::new(data);
-
-    for format_flag in format_flags.iter() {
-        let mut size_be = [0u8; 4];
-        decoder.read_exact(&mut size_be).context("failed to read format size")?;
-        let size = u32::from_be_bytes(size_be);
-
-        let mut buf = vec![0u8; cast_int!(size, "clipboard::decode_formats", "format size")?];
-        decoder.read_exact(&mut buf).context("failed to read format data")?;
-
-        formats.insert(format_flag, buf);
-    }
-
-    Ok(formats)
 }
