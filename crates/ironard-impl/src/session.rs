@@ -11,6 +11,7 @@ use ironvnc_core::{
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
 use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction};
+use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc_session::{
     make_action_handler, make_rectangle_handler, MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset,
     SessionResult,
@@ -167,6 +168,10 @@ pub fn on_display_info_2(
 
     ctx.framebuffer.reset_with_color(width_usize, height_usize, COLOR_DARK);
 
+    // Messages order is important when handling DisplayInfo2.
+    // `ArdSetDisplay` -> `ArdSetServerScaling` -> `FramebufferUpdateRequest` -> `ArdAutoFrameUpdate`.
+    // See FreeVNC source for reference: https://github.com/Devolutions/freevnc/blob/d646458241ad4bad7f83fe9c6b50461e58c82bbe/libfreevnc/client.c#L774-L850
+
     ArdSetDisplay {
         global: screen_id == ARD_GLOBAL_SCREEN_ID,
         reserved: 0,
@@ -189,6 +194,15 @@ pub fn on_display_info_2(
     // The second one is sent after the update and contains the updated scale_factor.
     // Thus, we should only change the scale factor every second message. Doing otherwise will result in an infinite cycle of such messages
     ctx.display.should_update_scale_factor = !ctx.display.should_update_scale_factor;
+
+    FramebufferUpdateRequest {
+        incremental: false,
+        x_position: 0,
+        y_position: 0,
+        width,
+        height,
+    }
+    .encode_buf(out)?;
 
     ArdAutoFrameUpdate {
         enabled: true,
