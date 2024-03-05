@@ -491,7 +491,7 @@ async fn connect(
     ws: WebSocket,
     destination: String,
     auth_identity: GenericAuthIdentity,
-) -> anyhow::Result<(ConnectionResult, ErasedReadWrite)> {
+) -> Result<(ConnectionResult, ErasedReadWrite), IronRdpError> {
     let mut framed = LocalFuturesFramed::new(ws);
 
     trace!("TCP connection established");
@@ -500,7 +500,8 @@ async fn connect(
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)
         .await
-        .context("VNC connection sequence failed")?;
+        .context("VNC connection sequence failed")
+        .map_err(apply_error_kind)?;
 
     let mut upgraded = match connection_state {
         ConnectionState::Connected(result) => {
@@ -553,9 +554,31 @@ async fn connect(
         .context("VNC connection sequence failed")?;
 
     match connection_state {
-        ConnectionState::Connected(result) => Ok((result, upgraded.into_inner_no_leftover())),
+        ConnectionState::Connected(result) => return Ok((result, upgraded.into_inner_no_leftover())),
         ConnectionState::TransportUpgrade(_) => {
-            bail!("double security upgrade attempted (this is a bug?)")
+            return Err(anyhow::anyhow!("double security upgrade attempted (this is a bug?)").into());
+        }
+    }
+
+    // This code is quite fragile.
+    // However, there is no standardized status codes in VNC, so we need to parse reason strings.
+    // This function is a best effort at this.
+    fn apply_error_kind(err: anyhow::Error) -> IronRdpError {
+        let err_msg = format!("{err:#}");
+        let err = IronRdpError::from(err);
+
+        if err_msg.contains("security handshake failed") {
+            if err_msg.contains("authentication rejected") {
+                return err.with_kind(IronRdpErrorKind::WrongPassword);
+            }
+
+            if err_msg.contains("connection has been rejected") {
+                return err.with_kind(IronRdpErrorKind::LogonFailure);
+            }
+
+            err.with_kind(IronRdpErrorKind::LogonFailure)
+        } else {
+            err
         }
     }
 }
