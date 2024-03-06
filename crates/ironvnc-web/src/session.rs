@@ -483,6 +483,8 @@ async fn writer_task(rx: async_channel::Receiver<Vec<u8>>, stream_writer: WriteH
             stream_writer.flush().await.context("couldn’t flush")?;
         }
 
+        stream_writer.close().await.context("failed to close stream")?;
+
         Ok(())
     }
 }
@@ -768,6 +770,9 @@ async fn active_session(
         .send(out.filled().to_vec())
         .await
         .context("couldn’t send bytes")?;
+
+    // Close the writer task.
+    writer_tx.close();
 
     Ok(())
 }
