@@ -8,6 +8,7 @@ use ironvnc_core::{
     StaticHint, WriteCursor,
 };
 
+pub mod file_transfer;
 pub mod mslogon2;
 
 const ULTRA_AUTH_REPEAT_ID: u32 = u32::MAX;

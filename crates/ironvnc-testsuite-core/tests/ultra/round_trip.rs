@@ -1,3 +1,4 @@
+use ironultravnc_pdu::file_transfer::{UltraFileTransfer, UltraFileTransferHint};
 use ironultravnc_pdu::mslogon2::{MsLogon2AuthenticationPduHint, MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::{UltraAuthRepeat, UltraAuthRepeatHint};
 use ironvnc_testsuite_core::{assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, ultra};
@@ -13,6 +14,8 @@ fn any_payload() {
             }
         } else if ironvnc_core::hint_is::<UltraAuthRepeatHint>(hint) {
             assert_decode_encode_round_trip_property::<UltraAuthRepeat>(&payload);
+        } else if ironvnc_core::hint_is::<UltraFileTransferHint>(hint){
+            assert_decode_encode_round_trip_property::<UltraFileTransfer>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -24,4 +27,5 @@ encode_decode_round_trip_tests! {
     mslogon2_dh_challenge;
     mslogon2_response;
     ultra_auth_repeat;
+    ultra_file_transfer;
 }

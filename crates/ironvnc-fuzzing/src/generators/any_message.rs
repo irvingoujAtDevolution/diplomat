@@ -3,6 +3,7 @@ use ironard_pdu::{
     ArdKeyEvent, ArdPointerEvent, ArdServerDragEvent,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
+use ironultravnc_pdu::file_transfer::UltraFileTransfer;
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvencrypt_pdu::{
@@ -128,4 +129,5 @@ wrapper! {
         ArdKeyEvent,
         ArdPointerEvent,
         UltraAuthRepeat,
+        UltraFileTransfer,
 }
