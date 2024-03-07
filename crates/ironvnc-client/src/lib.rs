@@ -5,4 +5,5 @@ extern crate tracing;
 
 pub mod cli;
 pub mod encodings;
+pub mod file_transfer;
 pub mod session;

@@ -26,6 +26,8 @@ pub use ironvencrypt_pdu as vencrypt_pdu;
 pub use ironvnc_connector as connector;
 #[cfg(feature = "core")]
 pub use ironvnc_core as core;
+#[cfg(feature = "file-transfer")]
+pub use ironvnc_file_transfer as file_transfer;
 #[cfg(feature = "graphics")]
 pub use ironvnc_graphics as graphics;
 #[cfg(feature = "input")]

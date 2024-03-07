@@ -1,0 +1,94 @@
+use std::fs::{self, File};
+use std::io::{ErrorKind, Read as _, Seek as _, SeekFrom, Write as _};
+use std::path::PathBuf;
+
+use anyhow::Context;
+use ironvnc::core::{cast_int, Error, ErrorContext};
+use ironvnc::file_transfer::{Storage, StorageFactory, StorageRead, StorageRename, StorageSeek, StorageWrite};
+
+/// A [`StorageFactory`] implementation.
+#[derive(Debug)]
+pub struct StorageFactoryImpl;
+
+impl StorageFactory for StorageFactoryImpl {
+    fn open_storage(&self, path: &str) -> Result<Box<dyn Storage>, Error> {
+        let path = PathBuf::from(path);
+
+        let file = File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(path.as_path())
+            .map_err(|e| Error::Other {
+                context: ErrorContext::new("can't open a file at the provided path").with_reason(e.to_string()),
+            })?;
+
+        Ok(Box::new(FileStorage { file, path }) as Box<dyn Storage>)
+    }
+}
+
+/// A file-based storage for file transfer. Uses [`File`] as inner buffer.
+#[derive(Debug)]
+pub struct FileStorage {
+    file: File,
+    path: PathBuf,
+}
+
+impl StorageRename for FileStorage {
+    /// Some file transfer protocols may like to rename the underlying file.
+    fn rename_file(&mut self, name: &str) -> anyhow::Result<()> {
+        let mut new_path = self.path.clone();
+        new_path.set_file_name(name);
+
+        fs::rename(self.path.as_path(), new_path.as_path()).context("rename file")?;
+
+        self.path = new_path;
+
+        Ok(())
+    }
+}
+
+impl StorageRead for FileStorage {
+    fn remaining_len(&mut self) -> anyhow::Result<usize> {
+        let current_position = self.file.stream_position().context("get current position in file")?;
+
+        let file_size = cast_int!(
+            self.file.metadata().context("fetch file's metadata")?.len() - current_position,
+            "FileTransfer",
+            "remaining file length"
+        )?;
+
+        Ok(file_size)
+    }
+
+    fn read(&mut self, dst: &mut [u8]) -> Result<usize, Error> {
+        self.file.read(dst).map_err(|e| match e.kind() {
+            ErrorKind::Interrupted => Error::Other {
+                context: ErrorContext::new("interrupted"),
+            },
+            _ => Error::Other {
+                context: ErrorContext::new("error while reading data from a file").with_reason(e.to_string()),
+            },
+        })
+    }
+}
+
+impl StorageWrite for FileStorage {
+    fn write_all(&mut self, src: &[u8]) -> anyhow::Result<()> {
+        self.file.write_all(src).context("write to file")
+    }
+}
+
+impl StorageSeek for FileStorage {
+    fn seek(&mut self, pos: usize) -> anyhow::Result<usize> {
+        let seek_pos = cast_int!(pos, "FileTransfer", "Seek: position")?;
+
+        let new_pos = cast_int!(
+            self.file.seek(SeekFrom::Start(seek_pos)).context("seek file")?,
+            "FileTransfer",
+            "Seek: new position"
+        )?;
+
+        Ok(new_pos)
+    }
+}

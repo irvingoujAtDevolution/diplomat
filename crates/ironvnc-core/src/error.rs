@@ -82,5 +82,9 @@ impl ErrorContext {
 
         self
     }
+
+    pub fn context(&self) -> &str {
+        self.context
+    }
 }
 // end-no-coverage //

@@ -1,0 +1,24 @@
+[package]
+name = "ironvnc-file-transfer"
+version = "0.1.0"
+readme = "README.md"
+description = "Provides various traits and structs for implementing file transfer"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+std = ["ironvnc-core/std", "anyhow/std"]
+
+[lib]
+doctest = false
+test = false
+
+[dependencies]
+ironvnc-core.workspace = true
+anyhow = "1.0"

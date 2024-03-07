@@ -1466,6 +1466,7 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "ironvnc-core",
+ "ironvnc-file-transfer",
  "tracing",
 ]
 
@@ -1512,6 +1513,7 @@ dependencies = [
  "ironvencrypt-pdu",
  "ironvnc-connector",
  "ironvnc-core",
+ "ironvnc-file-transfer",
  "ironvnc-graphics",
  "ironvnc-input",
  "ironvnc-qemu-impl",
@@ -1615,6 +1617,14 @@ dependencies = [
  "bstr",
  "bytes",
  "zeroize",
+]
+
+[[package]]
+name = "ironvnc-file-transfer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ironvnc-core",
 ]
 
 [[package]]
