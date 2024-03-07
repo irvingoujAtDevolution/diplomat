@@ -1,23 +1,22 @@
-use ironvnc_core::{
-    self, Decode as _, Encode as _, EncodingId, FindLength as _, ReadCursor, RectangleHeader, TypeTag as _, WriteBuf,
-};
+use ironvnc_core::{self, Decode as _, Encode as _, EncodingId, FindLength as _, TypeTag as _, WriteBuf};
 use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_pdu::client::{ClientCutText, KeyEvent, MouseButtonMask, PointerEvent};
 use ironvnc_rfc6143_pdu::clipboard::VncClipboard;
-use ironvnc_rfc6143_pdu::encoding;
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText};
 use ironvnc_session::{
-    make_action_handler, make_message_handler, make_rectangle_handler, DisplayCtx, MessageHandler, Session,
-    SessionAction, SessionCtx, SessionEvent, SessionResult,
+    make_action_handler, make_message_handler, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent,
+    SessionResult,
 };
+
+use crate::cursor::CursorImageDecoder;
 
 pub fn rfc6143_preset(session: &mut Session) {
     session.register_message_handler(make_message_handler(on_bell));
     session.register_message_handler(ServerCutTextHandler);
 
     let raw_decoder = crate::raw::RawDecoder::new(session.ctx.display.pixel_format);
-    session.register_rectangle_handler((EncodingId::RAW, raw_decoder));
-    session.register_rectangle_handler(make_rectangle_handler(on_cursor));
+    session.register_rectangle_handler((EncodingId::RAW, raw_decoder.clone()));
+    session.register_rectangle_handler(CursorImageDecoder::new(raw_decoder));
 
     session.register_action_handler(make_action_handler(on_key));
     session.register_action_handler(make_action_handler(on_pointer_move));
@@ -51,36 +50,6 @@ impl MessageHandler for ServerCutTextHandler {
 
         Ok(())
     }
-}
-
-pub fn on_cursor(
-    _: encoding::Cursor,
-    ctx: &mut SessionCtx,
-    header: RectangleHeader,
-    payload: &[u8],
-) -> SessionResult<()> {
-    let DisplayCtx { pixel_format, .. } = &ctx.display;
-
-    // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
-    // > The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
-    // > as part of an update.
-
-    let mut payload = ReadCursor::new(payload);
-    match encoding::CursorImage::decode(&mut payload, pixel_format, header.width, header.height) {
-        Ok(cursor_image) => {
-            // TODO(#118): actually render the cursor
-            trace!(
-                cursor_bitmask_len = cursor_image.bitmask().len(),
-                cursor_pixels_len = cursor_image.pixels().len(),
-                "Got a cursor image",
-            );
-        }
-        Err(error) => {
-            warn!(%error, "Got invalid cursor image");
-        }
-    }
-
-    Ok(())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

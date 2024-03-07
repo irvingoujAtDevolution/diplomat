@@ -8,6 +8,7 @@ use wasm_bindgen::prelude::*;
 
 mod canvas;
 mod clipboard;
+mod cursor;
 mod encodings;
 mod error;
 mod input;

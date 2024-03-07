@@ -37,6 +37,7 @@ use web_sys::HtmlCanvasElement;
 
 use crate::canvas::Canvas;
 use crate::clipboard::{ClipboardTransaction, JsClipboardCallbacks, VncWebClipboard};
+use crate::cursor::{encode_cursor, CursorStyle, JsSetCursorStyleCallback};
 use crate::error::{IronRdpError, IronRdpErrorKind};
 use crate::input::{InputEvent, InputTransaction};
 use crate::DesktopSize;
@@ -245,6 +246,7 @@ impl SessionBuilder {
                 stream_reader,
                 requested_desktop_size: ctx.requested_desktop_size,
                 clipboard_backend,
+                set_cursor_style_callback: ctx.set_cursor_style_callback,
             })),
         });
 
@@ -258,6 +260,7 @@ impl SessionBuilder {
             requested_desktop_size: Option<DesktopSize>,
             render_canvas: HtmlCanvasElement,
             clipboard_callbacks: JsClipboardCallbacks,
+            set_cursor_style_callback: JsSetCursorStyleCallback,
         }
 
         impl ConnectCtx {
@@ -274,6 +277,17 @@ impl SessionBuilder {
                     on_remote_received_format_list: inner.remote_received_format_list_callback.clone(),
                 };
 
+                let set_cursor_style_callback = JsSetCursorStyleCallback {
+                    set_cursor_style_callback: inner
+                        .set_cursor_style_callback
+                        .clone()
+                        .context("set_cursor_style_callback missing")?,
+                    set_cursor_style_callback_context: inner
+                        .set_cursor_style_callback_context
+                        .clone()
+                        .context("set_cursor_style_callback_context missing")?,
+                };
+
                 let ctx = Self {
                     destination: inner.destination.clone().context("destination missing")?,
                     proxy_address: inner.proxy_address.clone().context("proxy_address missing")?,
@@ -287,6 +301,7 @@ impl SessionBuilder {
                     requested_desktop_size: inner.requested_desktop_size,
                     render_canvas: inner.render_canvas.clone().context("render_canvas missing")?,
                     clipboard_callbacks,
+                    set_cursor_style_callback,
                 };
 
                 Ok(ctx)
@@ -332,6 +347,7 @@ struct RunCtx {
     stream_reader: ReadHalf<ErasedReadWrite>,
     requested_desktop_size: Option<DesktopSize>,
     clipboard_backend: VncWebClipboard,
+    set_cursor_style_callback: JsSetCursorStyleCallback,
 }
 
 #[wasm_bindgen]
@@ -343,6 +359,7 @@ impl Session {
             stream_reader,
             requested_desktop_size,
             mut clipboard_backend,
+            set_cursor_style_callback,
         } = self
             .run_ctx
             .borrow_mut()
@@ -370,6 +387,7 @@ impl Session {
             &mut canvas,
             requested_desktop_size,
             &mut clipboard_backend,
+            &set_cursor_style_callback,
         )
         .await
         .context("ignite session")?;
@@ -385,6 +403,7 @@ impl Session {
             ready_to_process,
             1.0,
             clipboard_backend,
+            set_cursor_style_callback,
         )
         .await
         .context("active session")?;
@@ -591,6 +610,7 @@ async fn ignite_session(
     canvas: &mut Canvas,
     requested_desktop_size: Option<DesktopSize>,
     clipboard_backend: &mut VncWebClipboard,
+    set_cursor_style_callback: &JsSetCursorStyleCallback,
 ) -> anyhow::Result<(ironvnc::session::Session, ReadyToProcess)> {
     let ConnectionResult {
         version,
@@ -647,8 +667,16 @@ async fn ignite_session(
     let mut out = WriteBuf::new();
 
     // Initial handling of any session event which may be enqueued during session initialization.
-    let flow = poll_session_events(&mut session, canvas, clipboard_backend, &[], &mut out, must_poll)
-        .context("handle initial session events")?;
+    let flow = poll_session_events(
+        &mut session,
+        canvas,
+        clipboard_backend,
+        set_cursor_style_callback,
+        &[],
+        &mut out,
+        must_poll,
+    )
+    .context("handle initial session events")?;
 
     // Send all the payload produced by events.
     writer_tx.send(out.into_inner()).await?;
@@ -671,6 +699,7 @@ async fn active_session(
     mut ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
     mut clipboard_backend: VncWebClipboard,
+    set_cursor_style_callback: JsSetCursorStyleCallback,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
@@ -747,6 +776,7 @@ async fn active_session(
             &mut session,
             &mut canvas,
             &mut clipboard_backend,
+            &set_cursor_style_callback,
             &frame,
             &mut out,
             must_poll,
@@ -787,6 +817,7 @@ fn poll_session_events(
     session: &mut ironvnc::session::Session,
     canvas: &mut Canvas,
     clipboard_backend: &mut VncWebClipboard,
+    set_cursor_style_callback: &JsSetCursorStyleCallback,
     frame: &[u8],
     out: &mut WriteBuf,
     must_poll: MustPoll,
@@ -829,15 +860,18 @@ fn poll_session_events(
                 canvas.draw(&region).context("canvas draw")?;
             }
             SessionEvent::PointerIconRestored => {
-                warn!("Custom pointer not yet supported"); // TODO
+                set_cursor_style_callback.call(CursorStyle::Default);
             }
             SessionEvent::PointerHidden => {
-                warn!("Custom pointer not yet supported"); // TODO
+                set_cursor_style_callback.call(CursorStyle::Hidden);
             }
-            SessionEvent::PointerIconChanged { data_span } => {
-                let cursor_data = &frame[data_span];
-                // TODO(#118): client-side cursor rendering
-                let _ = cursor_data;
+            SessionEvent::PointerIconChanged => {
+                if session.ctx.pointer_icon.is_valid() {
+                    match encode_cursor(&session.ctx.pointer_icon) {
+                        Ok(style) => set_cursor_style_callback.call(style),
+                        Err(err) => warn!("Failed to encode cursor: {err:#}"),
+                    }
+                }
             }
             SessionEvent::PointerMoved { .. } => {
                 // Not applicable for web.

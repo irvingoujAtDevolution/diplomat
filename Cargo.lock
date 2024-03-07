@@ -292,6 +292,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "base64"
+version = "0.21.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d297deb1925b89f2ccc13d7635fa0714f12c87adce1c75356b39ca9b7178567"
+
+[[package]]
 name = "base64ct"
 version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1764,6 +1770,7 @@ dependencies = [
 name = "ironvnc-rfc6143-impl"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "arbitrary",
  "imgref",
  "ironvnc-core",
@@ -1891,6 +1898,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-channel",
+ "base64",
  "bytes",
  "chrono",
  "console_error_panic_hook",
@@ -1905,7 +1913,10 @@ dependencies = [
  "ironvnc-clipboard",
  "ironvnc-futures",
  "js-sys",
+ "png",
  "rand_core",
+ "resize",
+ "rgb",
  "ring",
  "rustls-pki-types",
  "smallvec",
@@ -2672,10 +2683,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c707298afce11da2efef2f600116fa93ffa7a032b5d7b628aa17711ec81383ca"
 
 [[package]]
+name = "resize"
+version = "0.8.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3e29f584c07a8396c5e2eee0bd8d7aec5c8d9e0a3c2333806fd2ec1d2a5b080"
+dependencies = [
+ "rgb",
+]
+
+[[package]]
 name = "rgb"
 version = "0.8.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "05aaa8004b64fd573fc9d002f4e632d51ad4f026c2b5ba95fcb6c2f32c2c47d8"
+dependencies = [
+ "bytemuck",
+]
 
 [[package]]
 name = "ring"

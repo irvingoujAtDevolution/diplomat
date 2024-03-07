@@ -10,7 +10,7 @@ use ironvnc_core::{
     cast_int, DecodeWithContext as _, Encode as _, EncodingId, EncodingSet, FindLengthWithCtx as _, PixelFormat,
     TypeTag as _, VncString, WriteBuf,
 };
-use ironvnc_graphics::{Framebuffer, COLOR_DARK};
+use ironvnc_graphics::{Framebuffer, PointerIcon, COLOR_DARK};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, MouseButtonMask};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, MandatoryServerMessageContext};
@@ -68,6 +68,7 @@ pub struct SessionCtx {
     pub continuous_updates: bool,
     pub display: DisplayCtx,
     pub pointer: PointerCtx,
+    pub pointer_icon: PointerIcon,
     pub event_queue: EventQueue,
     pub extensions: Extensions,
     pub server_name: VncString,
@@ -116,6 +117,7 @@ impl Session {
                     wheel_delta_x_acc: 0.0,
                     wheel_delta_y_acc: 0.0,
                 },
+                pointer_icon: PointerIcon::new_empty(),
                 event_queue: EventQueue::default(),
                 extensions: Extensions::new(),
                 server_name: server_init.name.into_owned(),

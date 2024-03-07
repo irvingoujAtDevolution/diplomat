@@ -39,6 +39,13 @@ tracing-web = "0.1"
 # Rendering
 softbuffer = { version = "0.4", default-features = false }
 
+# Cursor handling
+base64 = "0.21"
+png = "0.17"
+resize = { version = "0.8", features = ["std"], default-features = false }
+rgb = "0.8"
+
+
 # Async
 futures-util = { version = "0.3", features = ["sink", "io"] }
 async-channel = "2.2"

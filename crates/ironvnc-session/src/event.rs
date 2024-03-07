@@ -1,6 +1,5 @@
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
-use core::ops::Range;
 
 use ironvnc_core::WriteBuf;
 use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
@@ -72,12 +71,8 @@ pub enum SessionEvent {
     PointerIconRestored,
     /// The cursor should be hidden
     PointerHidden,
-    /// The cursor icon should be updated with the provided image
-    PointerIconChanged {
-        // TODO(#118): Support for client-side cursor rendering
-        /// Span in the server frame where the icon data is to be found
-        data_span: Range<usize>,
-    },
+    /// The cursor framebuffer has changed
+    PointerIconChanged,
     /// The pointer has been moved by server
     PointerMoved { x: u16, y: u16 },
     /// Clipboard data received from the server.

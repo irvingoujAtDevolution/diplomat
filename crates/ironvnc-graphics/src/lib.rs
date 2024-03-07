@@ -4,6 +4,7 @@
 extern crate alloc;
 
 mod framebuffer;
+mod pointer;
 
 use alloc::vec::Vec;
 
@@ -11,8 +12,10 @@ use ironvnc_core::Error;
 
 #[rustfmt::skip]
 pub use crate::framebuffer::{ImgRegion, Framebuffer, Region, validate_region};
+pub use crate::pointer::PointerIcon;
+
 pub use imgref::{ImgRef, ImgRefMut, ImgVec};
-pub use rgb::RGB8;
+pub use rgb::{RGB8, RGBA8};
 
 pub const COLOR_DARK: RGB8 = RGB8::new(0, 0, 0);
 pub const COLOR_WHITE: RGB8 = RGB8::new(0xFF, 0xFF, 0xFF);

@@ -7,7 +7,7 @@ use ironvnc::rfbext_pdu::encoding::{ExtendedClipboard, Hextile, Zlib};
 use ironvnc::rfbext_pdu::fence::Fence;
 use ironvnc::rfbext_pdu::last_rect::LastRect;
 use ironvnc::rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
-use ironvnc::rfc6143_pdu::encoding::Raw;
+use ironvnc::rfc6143_pdu::encoding::{Cursor, Raw};
 
 define_encoding_set! {
     /// Encoding set supported by IronVNC web viewer
@@ -22,7 +22,7 @@ define_encoding_set! {
 
         // -- Pseudo-encodings -- //
         // The order doesn’t matter.
-        // Cursor,
+        Cursor,
         ExtendedDesktopSize,
         ExtendedClipboard,
         ArdDisplayInfo,

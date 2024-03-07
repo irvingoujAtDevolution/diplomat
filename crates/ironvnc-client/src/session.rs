@@ -447,7 +447,7 @@ enum SessionFlow {
 fn poll_session_events(
     session: &mut Session,
     frontend_handle: &FrontendHandle,
-    frame: &[u8],
+    _frame: &[u8],
     out: &mut WriteBuf,
     must_poll: MustPoll,
 ) -> anyhow::Result<SessionFlow> {
@@ -493,10 +493,8 @@ fn poll_session_events(
             SessionEvent::PointerHidden => {
                 frontend_handle.emit_pointer_hidden();
             }
-            SessionEvent::PointerIconChanged { data_span } => {
-                let cursor_data = &frame[data_span];
-                // TODO(#118): client-side cursor rendering
-                let _ = cursor_data;
+            SessionEvent::PointerIconChanged => {
+                // TODO(#348): Implement software cursor rendering
             }
             SessionEvent::PointerMoved { x, y } => {
                 frontend_handle.emit_pointer_position(x as f64, y as f64);
