@@ -22,6 +22,8 @@ arbitrary = ["std", "dep:arbitrary"]
 
 [dependencies]
 ironvnc-core.workspace = true
+ironultravnc-pdu.workspace = true
 ironvnc-file-transfer.workspace = true
+ironvnc-session.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }

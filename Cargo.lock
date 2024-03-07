@@ -1465,8 +1465,10 @@ name = "ironultravnc-impl"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
+ "ironultravnc-pdu",
  "ironvnc-core",
  "ironvnc-file-transfer",
+ "ironvnc-session",
  "tracing",
 ]
 

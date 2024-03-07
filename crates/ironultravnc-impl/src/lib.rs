@@ -3,11 +3,13 @@
 
 extern crate alloc;
 
-// #[macro_use]
-// extern crate tracing;
+#[macro_use]
+extern crate tracing;
 
 mod display;
 pub use display::*;
 
 mod file_transfer;
 pub use file_transfer::*;
+mod session;
+pub use session::*;

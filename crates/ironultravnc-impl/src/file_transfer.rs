@@ -1,17 +1,19 @@
 use ironvnc_core::VncString;
-use ironvnc_file_transfer::{Storage, StorageFactory};
+
+pub type StorageFactory = Box<dyn ironvnc_file_transfer::StorageFactory + Send + Sync + 'static>;
+pub type Storage = Box<dyn ironvnc_file_transfer::Storage + Send + Sync + 'static>;
 
 /// Stores file transfer-related information.
 #[derive(Debug)]
 pub struct FileTransferCtx {
     pub status: TransferStatus,
-    pub storage_factory: Box<dyn StorageFactory>,
+    pub storage_factory: StorageFactory,
     pub file_transfer_available: Option<bool>,
     pub directory_contents_reception: bool,
 }
 
 impl FileTransferCtx {
-    pub fn with_storage_factory(storage_factory: Box<dyn StorageFactory>) -> Self {
+    pub fn with_storage_factory(storage_factory: StorageFactory) -> Self {
         FileTransferCtx {
             status: Default::default(),
             storage_factory,
@@ -21,7 +23,7 @@ impl FileTransferCtx {
     }
 }
 
-/// Representes file transfer status.
+/// Represents file transfer status.
 #[derive(Default, Debug)]
 pub enum TransferStatus {
     #[default]
@@ -39,11 +41,11 @@ pub enum TransferStatus {
 pub struct FileTransfer {
     pub checksums: Option<Vec<u32>>,
     pub file_name: VncString,
-    pub storage: Box<dyn Storage>,
+    pub storage: Storage,
 }
 
 impl FileTransfer {
-    pub fn new(file_name: VncString, storage: Box<dyn Storage>) -> Self {
+    pub fn new(file_name: VncString, storage: Storage) -> Self {
         FileTransfer {
             checksums: Default::default(),
             file_name,
