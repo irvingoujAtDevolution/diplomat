@@ -1,4 +1,4 @@
-use anyhow::Context;
+use anyhow::{anyhow, Context};
 use ironvnc_core::{EncodingId, ReadCursor, RectangleHeader};
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, PointerIcon, Region};
 use ironvnc_rfc6143_pdu::encoding::{self, CursorImage};
@@ -32,6 +32,12 @@ impl RectangleHandler for CursorImageDecoder {
         _out: &mut ironvnc_core::WriteBuf,
     ) -> anyhow::Result<()> {
         let DisplayCtx { pixel_format, .. } = &ctx.display;
+
+        if header.width == 0 || header.height == 0 {
+            // Some servers (e.g. TightVNC) could sent empty cursor image PDU.
+            ctx.event_queue.enqueue(SessionEvent::PointerHidden);
+            return Ok(());
+        }
 
         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
         // > The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
@@ -84,6 +90,11 @@ impl CursorImageDecoder {
             EncodingId::CURSOR,
             "Unexpected encoding type in header"
         );
+
+        // This check is required because `Framebuffer::new` could panic with zeroed dimensions.
+        if width == 0 || height == 0 {
+            return Err(anyhow!("Cursor image has zero width or height"));
+        }
 
         let mut framebuffer = Framebuffer::new(width.into(), height.into(), RGB8::default());
 
