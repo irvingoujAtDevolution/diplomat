@@ -45,6 +45,9 @@ fn on_file_transfer_message(message: UltraFileTransfer, ctx: &mut SessionCtx, _:
             file_transfer_ctx.status = TransferStatus::SessionOpen;
             debug!("Opened a file transfer session");
         }
+        UltraFileTransfer::SessionEnd => {
+            warn!("Server sent SessionClosed message which is only expected to be sent by the client side");
+        }
     }
 
     Ok(())

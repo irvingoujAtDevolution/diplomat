@@ -8,16 +8,20 @@ struct ContentType(u8);
 
 impl ContentType {
     const SESSION_START: Self = Self(15);
+    const SESSION_END: Self = Self(16);
 }
 
 #[derive(Debug, Copy, Clone)]
 pub enum UltraFileTransferHint {
     SessionStart,
+    SessionEnd,
 }
+
 impl Hint for UltraFileTransferHint {
     fn as_str(&self) -> &'static str {
         match &self {
             UltraFileTransferHint::SessionStart => "SessionStart",
+            UltraFileTransferHint::SessionEnd => "SessionEnd",
         }
     }
 }
@@ -41,6 +45,8 @@ impl Hint for UltraFileTransferHint {
 pub enum UltraFileTransfer {
     /// Indicates a Client has the file transfer gui open.
     SessionStart,
+    /// Indicates a Client has closed the file transfer gui.
+    SessionEnd,
 }
 
 impl_pdu_pod!(UltraFileTransfer);
@@ -49,6 +55,7 @@ impl GetHint for UltraFileTransfer {
     fn hint(&self) -> &'static dyn Hint {
         match &self {
             UltraFileTransfer::SessionStart => &UltraFileTransferHint::SessionStart,
+            UltraFileTransfer::SessionEnd => &UltraFileTransferHint::SessionEnd,
         }
     }
 }
@@ -90,6 +97,7 @@ impl<'de> DecodeBody<'de> for UltraFileTransfer {
 
         match content_type {
             ContentType::SESSION_START => Ok(Self::SessionStart),
+            ContentType::SESSION_END => Ok(Self::SessionEnd),
             _ => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "content type",
@@ -100,19 +108,25 @@ impl<'de> DecodeBody<'de> for UltraFileTransfer {
 }
 
 impl EncodeBody for UltraFileTransfer {
+    #[allow(unused_assignments)]
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_body_fixed_part_size!(in: dst);
 
+        let mut content_type = ContentType(0);
         let content_param = 0;
         let size = 0;
         let length = 0;
 
         match &self {
             UltraFileTransfer::SessionStart => {
-                dst.write_u8(ContentType::SESSION_START.0);
+                content_type = ContentType::SESSION_START;
+            }
+            UltraFileTransfer::SessionEnd => {
+                content_type = ContentType::SESSION_END;
             }
         }
 
+        dst.write_u8(content_type.0);
         dst.write_u16(content_param);
         dst.write_u32(size);
         dst.write_u32(length);
