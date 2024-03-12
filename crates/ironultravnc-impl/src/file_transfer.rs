@@ -1,3 +1,4 @@
+use ironultravnc_pdu::file_transfer::UltraFileTransferVersion;
 use ironvnc_core::VncString;
 
 pub type StorageFactory = Box<dyn ironvnc_file_transfer::StorageFactory + Send + Sync + 'static>;
@@ -10,6 +11,7 @@ pub struct FileTransferCtx {
     pub storage_factory: StorageFactory,
     pub file_transfer_available: Option<bool>,
     pub directory_contents_reception: bool,
+    pub version: Option<UltraFileTransferVersion>,
 }
 
 impl FileTransferCtx {
@@ -19,6 +21,7 @@ impl FileTransferCtx {
             storage_factory,
             file_transfer_available: None,
             directory_contents_reception: false,
+            version: None,
         }
     }
 }
@@ -32,6 +35,15 @@ pub enum TransferStatus {
     SessionOpen,
     DownloadPending(FileTransfer),
     UploadPending(FileTransfer),
+}
+
+impl TransferStatus {
+    pub fn is_running(&self) -> bool {
+        matches!(
+            self,
+            TransferStatus::DownloadPending(_) | TransferStatus::UploadPending(_)
+        )
+    }
 }
 
 /// Represents an ongoing file transfer of a *single* file.

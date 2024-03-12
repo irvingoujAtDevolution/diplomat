@@ -3,16 +3,27 @@ use ironvnc_core::{
     EncodeBody, Error, GetHint, Hint, ReadCursor, StaticName, TypeTag, WriteCursor,
 };
 
+#[derive(Debug, Copy, Clone)]
+pub struct UltraFileTransferVersion(u8);
+
+impl UltraFileTransferVersion {
+    pub const OLD: Self = Self(1); // Servers with version lower 19.
+    pub const V2: Self = Self(2); // Base FR protocol version.
+    pub const V3: Self = Self(2); // New FT protocol session messages.
+}
+
 #[derive(PartialEq, Eq)]
 struct ContentType(u8);
 
 impl ContentType {
+    const ABORT: Self = Self(7);
     const SESSION_START: Self = Self(15);
     const SESSION_END: Self = Self(16);
 }
 
 #[derive(Debug, Copy, Clone)]
 pub enum UltraFileTransferHint {
+    Abort,
     SessionStart,
     SessionEnd,
 }
@@ -20,6 +31,7 @@ pub enum UltraFileTransferHint {
 impl Hint for UltraFileTransferHint {
     fn as_str(&self) -> &'static str {
         match &self {
+            UltraFileTransferHint::Abort => "Abort",
             UltraFileTransferHint::SessionStart => "SessionStart",
             UltraFileTransferHint::SessionEnd => "SessionEnd",
         }
@@ -43,6 +55,19 @@ impl Hint for UltraFileTransferHint {
 #[derive(Debug, Copy, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum UltraFileTransfer {
+    /// It's a session abort if there's ongoing file transfer.
+    ///
+    /// Otherwise, It's sent by an ancient server(<= 18) in response to permission request.
+    /// The permission value has the following meaning:
+    /// * u32::MAX - File transfer is not allowed.
+    /// * Other - File transfer is available.
+    ///
+    /// See: [UltraVNC source code][source].
+    ///
+    /// The version is set to  the file transfer version when sent from client and equal to 0 when sent from the server.
+    ///
+    /// [source]: https://github.com/ultravnc/UltraVNC/blob/29de68dbb015c5c1607125da785c8fd4218dd7ce/vncviewer/FileTransfer.cpp#L602-L620
+    Abort { permission: u32, version: u16 },
     /// Indicates a Client has the file transfer gui open.
     SessionStart,
     /// Indicates a Client has closed the file transfer gui.
@@ -54,6 +79,7 @@ impl_pdu_pod!(UltraFileTransfer);
 impl GetHint for UltraFileTransfer {
     fn hint(&self) -> &'static dyn Hint {
         match &self {
+            UltraFileTransfer::Abort { .. } => &UltraFileTransferHint::Abort,
             UltraFileTransfer::SessionStart => &UltraFileTransferHint::SessionStart,
             UltraFileTransfer::SessionEnd => &UltraFileTransferHint::SessionEnd,
         }
@@ -88,14 +114,18 @@ impl<'de> DecodeBody<'de> for UltraFileTransfer {
 
         let content_type = ContentType(src.read_u8());
 
-        let _content_param = src.read_u16();
-        let _size = src.read_u32();
+        let content_param = src.read_u16();
+        let size = src.read_u32();
         let length: usize = cast_int!(src.read_u32(), Self::NAME, "length")?;
 
         ensure_size!(in: src, size: length);
         let _data = src.read_slice(length);
 
         match content_type {
+            ContentType::ABORT => Ok(Self::Abort {
+                permission: size,
+                version: content_param,
+            }),
             ContentType::SESSION_START => Ok(Self::SessionStart),
             ContentType::SESSION_END => Ok(Self::SessionEnd),
             _ => Err(Error::InvalidMessage {
@@ -108,21 +138,29 @@ impl<'de> DecodeBody<'de> for UltraFileTransfer {
 }
 
 impl EncodeBody for UltraFileTransfer {
-    #[allow(unused_assignments)]
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_body_fixed_part_size!(in: dst);
 
-        let mut content_type = ContentType(0);
-        let content_param = 0;
-        let size = 0;
+        let content_type;
+        let content_param;
+        let size;
         let length = 0;
 
         match &self {
+            UltraFileTransfer::Abort { permission, version } => {
+                content_type = ContentType::ABORT;
+                content_param = *version;
+                size = *permission;
+            }
             UltraFileTransfer::SessionStart => {
                 content_type = ContentType::SESSION_START;
+                content_param = 0;
+                size = 0;
             }
             UltraFileTransfer::SessionEnd => {
                 content_type = ContentType::SESSION_END;
+                content_param = 0;
+                size = 0;
             }
         }
 
