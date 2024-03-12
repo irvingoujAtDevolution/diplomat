@@ -129,5 +129,5 @@ wrapper! {
         ArdKeyEvent,
         ArdPointerEvent,
         UltraAuthRepeat,
-        UltraFileTransfer,
+        UltraFileTransfer<'a>,
 }
