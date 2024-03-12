@@ -82,6 +82,9 @@ macro_rules! cast_int {
             reason: "out of range integral type conversion",
         })
     }};
+    ($len:expr, $field:expr) => {{
+        $crate::cast_int!($len, <Self as $crate::StaticName>::NAME, $field)
+    }};
 }
 
 /// Encodes a string length along its data. Useful helper when length and data are contiguous.
