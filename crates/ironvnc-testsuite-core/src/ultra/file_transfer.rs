@@ -1,6 +1,8 @@
-pub use ironultravnc_pdu::file_transfer::UltraFileTransfer;
-use ironultravnc_pdu::file_transfer::{LocationRequest, OwnedUltraFileTransfer};
-use proptest::prelude::{Just, Strategy};
+use ironultravnc_pdu::file_transfer::{
+    DirectoryPacket, Drive, DriveType, Drives, FileData, LocationRequest, OwnedUltraFileTransfer, UltraFileTransfer,
+};
+use proptest::collection::vec;
+use proptest::prelude::{prop, Just, Strategy};
 use proptest::prop_oneof;
 
 use crate::rfb::vnc_string;
@@ -10,8 +12,14 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
         Just(UltraFileTransfer::SessionStart),
         Just(UltraFileTransfer::SessionEnd),
         abort(),
-        location_request().prop_map(UltraFileTransfer::DirectoryContentRequest)
+        location_request().prop_map(UltraFileTransfer::DirectoryContentRequest),
+        directory_packet().prop_map(UltraFileTransfer::DirectoryPacket)
     ]
+}
+
+pub fn abort() -> impl Strategy<Value = OwnedUltraFileTransfer> {
+    (proptest::num::u32::ANY, proptest::num::u16::ANY)
+        .prop_map(|(permission, version)| UltraFileTransfer::Abort { permission, version })
 }
 
 fn location_request() -> impl Strategy<Value = LocationRequest<'static>> {
@@ -21,7 +29,49 @@ fn location_request() -> impl Strategy<Value = LocationRequest<'static>> {
     ]
 }
 
-pub fn abort() -> impl Strategy<Value = OwnedUltraFileTransfer> {
-    (proptest::num::u32::ANY, proptest::num::u16::ANY)
-        .prop_map(|(permission, version)| UltraFileTransfer::Abort { permission, version })
+fn directory_packet() -> impl Strategy<Value = DirectoryPacket<'static>> {
+    prop_oneof![
+        file_data().prop_map(DirectoryPacket::FileAttributes),
+        vnc_string().prop_map(DirectoryPacket::DirectoryName),
+        drives().prop_map(DirectoryPacket::DrivesResponse),
+        Just(DirectoryPacket::DirectoryEnd),
+    ]
+}
+
+fn file_data() -> impl Strategy<Value = FileData<'static>> {
+    (
+        prop::num::u32::ANY,
+        prop::num::u64::ANY,
+        prop::num::u64::ANY,
+        prop::num::u64::ANY,
+        prop::num::u64::ANY,
+        vnc_string(),
+    )
+        .prop_map(
+            |(attributes, creation_time, access_time, write_time, size, name)| FileData {
+                attributes,
+                creation_time,
+                access_time,
+                write_time,
+                size,
+                name,
+            },
+        )
+}
+
+fn drives() -> impl Strategy<Value = Drives> {
+    (0..5usize).prop_flat_map(|count| vec(drive(), count).prop_map(Drives))
+}
+
+fn drive() -> impl Strategy<Value = Drive> {
+    (
+        prop::char::range('A', 'z'),
+        prop_oneof![
+            Just(DriveType::Fixed),
+            Just(DriveType::Removable),
+            Just(DriveType::CdRom),
+            Just(DriveType::Remote),
+        ],
+    )
+        .prop_map(|(letter, drive_type)| Drive { letter, drive_type })
 }

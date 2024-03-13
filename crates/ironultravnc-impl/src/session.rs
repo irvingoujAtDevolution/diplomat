@@ -57,6 +57,9 @@ impl MessageHandler for UltraFileTransferHandler {
             UltraFileTransfer::DirectoryContentRequest(_) => {
                 warn!("Server sent DirectoryContentRequest that is only expected to be sent by client");
             }
+            UltraFileTransfer::DirectoryPacket(packet) => {
+                info!(?packet, "Server sent content response");
+            }
             UltraFileTransfer::Abort { permission, .. } => {
                 if file_transfer_ctx.status.is_running() {
                     debug!("Received file transfer abort...Closing session");

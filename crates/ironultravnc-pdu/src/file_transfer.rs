@@ -1,7 +1,9 @@
 use ironvnc_core::{
-    cast_int, cast_length, check_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing, BodyFindLength,
-    DecodeBody, EncodeBody, Error, GetHint, Hint, IntoOwned, ReadCursor, StaticName, TypeTag, VncStr, WriteCursor,
+    cast_int, cast_length, check_size, ensure_size, impl_pdu_borrowing, BodyFindLength, Decode, DecodeBody, Encode,
+    EncodeBody, Error, GetHint, Hint, IntoOwned, ReadCursor, StaticName, TypeTag, VncStr, WriteCursor,
 };
+
+pub use crate::directory_packet::{DirectoryPacket, Drive, DriveType, Drives, FileData};
 
 #[derive(Debug, Copy, Clone)]
 pub struct UltraFileTransferVersion(u8);
@@ -13,22 +15,28 @@ impl UltraFileTransferVersion {
 }
 
 #[derive(PartialEq, Eq)]
-struct ContentType(u8);
+pub(crate) struct ContentType(u8);
 
 impl ContentType {
-    const DIRECTORY_CONTENT_REQUEST: Self = Self(1);
-
-    const ABORT: Self = Self(7);
-    const SESSION_START: Self = Self(15);
-    const SESSION_END: Self = Self(16);
+    pub(crate) const DIRECTORY_CONTENT_REQUEST: Self = Self(1);
+    pub(crate) const DIRECTORY_PACKET: Self = Self(2);
+    pub(crate) const ABORT: Self = Self(7);
+    pub(crate) const SESSION_START: Self = Self(15);
+    pub(crate) const SESSION_END: Self = Self(16);
 }
 
 #[derive(PartialEq, Eq)]
-struct ContentParam(u16);
+pub(crate) struct ContentParam(pub(crate) u16);
 
 impl ContentParam {
-    const DIRECTORY_CONTENT_REQUEST: Self = Self(1);
-    const DRIVES_LIST_REQUEST: Self = Self(2);
+    // Client -> Server
+    pub(crate) const DIRECTORY_CONTENT_REQUEST: Self = Self(1);
+    pub(crate) const DRIVES_LIST_REQUEST: Self = Self(2);
+
+    // Client <- Server
+    pub(crate) const DIRECTORY_RESPONSE: Self = Self(1);
+    pub(crate) const FILE_RESPONSE: Self = Self(2);
+    pub(crate) const DRIVES_RESPONSE: Self = Self(3);
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -43,6 +51,7 @@ pub enum LocationRequest<'a> {
 #[derive(Debug, Copy, Clone)]
 pub enum UltraFileTransferHint {
     DirectoryRequest,
+    DirectoryPacket,
     Abort,
     SessionStart,
     SessionEnd,
@@ -52,6 +61,7 @@ impl Hint for UltraFileTransferHint {
     fn as_str(&self) -> &'static str {
         match &self {
             UltraFileTransferHint::DirectoryRequest => "DirectoryRequest",
+            UltraFileTransferHint::DirectoryPacket => "DirectoryPacket",
             UltraFileTransferHint::Abort => "Abort",
             UltraFileTransferHint::SessionStart => "SessionStart",
             UltraFileTransferHint::SessionEnd => "SessionEnd",
@@ -78,6 +88,8 @@ impl Hint for UltraFileTransferHint {
 pub enum UltraFileTransfer<'a> {
     /// Asks for the content of a given location at the server side.
     DirectoryContentRequest(LocationRequest<'a>),
+    /// Server responded with a file name, or directory name or list of drives depends on `tp` value.
+    DirectoryPacket(DirectoryPacket<'a>),
     /// It's a session abort if there's ongoing file transfer.
     ///
     /// Otherwise, It's sent by an ancient server(<= 18) in response to permission request.
@@ -97,6 +109,10 @@ pub enum UltraFileTransfer<'a> {
     SessionEnd,
 }
 
+impl UltraFileTransfer<'_> {
+    const ULTRA_MESSAGE_HEADER_SIZE: usize = Self::BODY_FIXED_PART_SIZE + 2 /* contentParam */ + 4 /* size */ + 4 /* length */;
+}
+
 impl TypeTag for UltraFileTransfer<'_> {
     const MESSAGE_TYPE: u8 = 7;
 }
@@ -105,6 +121,7 @@ impl GetHint for UltraFileTransfer<'_> {
     fn hint(&self) -> &'static dyn Hint {
         match &self {
             UltraFileTransfer::DirectoryContentRequest(_) => &UltraFileTransferHint::DirectoryRequest,
+            UltraFileTransfer::DirectoryPacket(_) => &UltraFileTransferHint::DirectoryPacket,
             UltraFileTransfer::Abort { .. } => &UltraFileTransferHint::Abort,
             UltraFileTransfer::SessionStart => &UltraFileTransferHint::SessionStart,
             UltraFileTransfer::SessionEnd => &UltraFileTransferHint::SessionEnd,
@@ -113,10 +130,10 @@ impl GetHint for UltraFileTransfer<'_> {
 }
 
 impl BodyFindLength for UltraFileTransfer<'_> {
-    const BODY_FIXED_PART_SIZE: usize = 1 /* contentType */ + 2 /* contentParam */ + 4 /* size */ + 4 /* length */;
+    const BODY_FIXED_PART_SIZE: usize = 1 /* contentType */;
 
     fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
-        check_size!(in: bytes, size: Self::BODY_FIXED_PART_SIZE);
+        check_size!(in: bytes, size: Self::ULTRA_MESSAGE_HEADER_SIZE);
 
         let mut src = ReadCursor::new(bytes);
 
@@ -126,41 +143,71 @@ impl BodyFindLength for UltraFileTransfer<'_> {
 
         let length: usize = cast_int!(src.read_u32(), Self::NAME, "length")?;
 
-        Ok(Some(Self::BODY_FIXED_PART_SIZE + length))
+        Ok(Some(Self::ULTRA_MESSAGE_HEADER_SIZE + length))
     }
 }
 
 impl<'a, 'de: 'a> DecodeBody<'de> for UltraFileTransfer<'a> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
-        ensure_body_fixed_part_size!(in: src);
+        ensure_size!(in: src, size: Self::ULTRA_MESSAGE_HEADER_SIZE);
 
         let content_type = ContentType(src.read_u8());
 
-        let content_param = ContentParam(src.read_u16());
-        let size = src.read_u32();
-        let length: usize = cast_int!(src.read_u32(), Self::NAME, "length")?;
-
-        ensure_size!(in: src, size: length);
-        let data = src.read_slice(length);
-
         match content_type {
-            ContentType::DIRECTORY_CONTENT_REQUEST => match content_param {
-                ContentParam::DIRECTORY_CONTENT_REQUEST => Ok(Self::DirectoryContentRequest(
-                    LocationRequest::DirectoryContent(VncStr::from_slice(data)),
-                )),
-                ContentParam::DRIVES_LIST_REQUEST => Ok(Self::DirectoryContentRequest(LocationRequest::DrivesList)),
-                _ => Err(Error::InvalidMessage {
-                    name: Self::NAME,
-                    field: "content param",
-                    reason: "unknown content param of directory content message",
-                }),
-            },
-            ContentType::ABORT => Ok(Self::Abort {
-                permission: size,
-                version: content_param.0,
-            }),
-            ContentType::SESSION_START => Ok(Self::SessionStart),
-            ContentType::SESSION_END => Ok(Self::SessionEnd),
+            ContentType::DIRECTORY_CONTENT_REQUEST => {
+                let content_param = ContentParam(src.read_u16());
+                let _size = src.read_u32();
+                let length: usize = cast_int!(src.read_u32(), Self::NAME, "length")?;
+
+                ensure_size!(in: src, size: length);
+                let data = src.read_slice(length);
+
+                match content_param {
+                    ContentParam::DIRECTORY_CONTENT_REQUEST => Ok(Self::DirectoryContentRequest(
+                        LocationRequest::DirectoryContent(VncStr::from_slice(data)),
+                    )),
+                    ContentParam::DRIVES_LIST_REQUEST => Ok(Self::DirectoryContentRequest(LocationRequest::DrivesList)),
+                    _ => Err(Error::InvalidMessage {
+                        name: Self::NAME,
+                        field: "content param",
+                        reason: "unknown content param of directory content message",
+                    }),
+                }
+            }
+            ContentType::DIRECTORY_PACKET => Ok(Self::DirectoryPacket(DirectoryPacket::decode_cursor(src)?)),
+            ContentType::ABORT => {
+                let content_param = ContentParam(src.read_u16());
+                let size = src.read_u32();
+                let length: usize = cast_length!(src.read_u32(), "length")?;
+
+                ensure_size!(in: src, size: length);
+                let _data = src.read_slice(length);
+
+                Ok(Self::Abort {
+                    permission: size,
+                    version: content_param.0,
+                })
+            }
+            ContentType::SESSION_START => {
+                let _content_param = ContentParam(src.read_u16());
+                let _size = src.read_u32();
+                let length: usize = cast_length!(src.read_u32(), "length")?;
+
+                ensure_size!(in: src, size: length);
+                let _data = src.read_slice(length);
+
+                Ok(Self::SessionStart)
+            }
+            ContentType::SESSION_END => {
+                let _content_param = ContentParam(src.read_u16());
+                let _size = src.read_u32();
+                let length: usize = cast_length!(src.read_u32(), "length")?;
+
+                ensure_size!(in: src, size: length);
+                let _data = src.read_slice(length);
+
+                Ok(Self::SessionEnd)
+            }
             _ => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "content type",
@@ -172,7 +219,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for UltraFileTransfer<'a> {
 
 impl EncodeBody for UltraFileTransfer<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        ensure_body_fixed_part_size!(in: dst);
+        ensure_size!(in: dst, size: Self::ULTRA_MESSAGE_HEADER_SIZE);
 
         let content_type;
         let content_param;
@@ -183,63 +230,86 @@ impl EncodeBody for UltraFileTransfer<'_> {
             UltraFileTransfer::DirectoryContentRequest(location_request) => {
                 content_type = ContentType::DIRECTORY_CONTENT_REQUEST;
                 size = 0;
-                match location_request {
+                let data = match location_request {
                     LocationRequest::DirectoryContent(path) => {
                         content_param = ContentParam::DIRECTORY_CONTENT_REQUEST;
                         length = cast_length!(path.len(), "directory path length")?;
+
+                        path.as_bytes()
                     }
                     LocationRequest::DrivesList => {
                         length = 0;
                         content_param = ContentParam::DRIVES_LIST_REQUEST;
+
+                        &[]
                     }
-                }
+                };
+
+                dst.write_u8(content_type.0);
+                dst.write_u16(content_param.0);
+                dst.write_u32(size);
+                dst.write_u32(length);
+                dst.write_slice(data);
+            }
+            UltraFileTransfer::DirectoryPacket(packet) => {
+                content_type = ContentType::DIRECTORY_PACKET;
+                dst.write_u8(content_type.0);
+                packet.encode_cursor(dst)?;
             }
             UltraFileTransfer::Abort { permission, version } => {
                 content_type = ContentType::ABORT;
                 content_param = ContentParam(*version);
                 size = *permission;
                 length = 0;
+
+                dst.write_u8(content_type.0);
+                dst.write_u16(content_param.0);
+                dst.write_u32(size);
+                dst.write_u32(length);
             }
             UltraFileTransfer::SessionStart => {
                 content_type = ContentType::SESSION_START;
                 content_param = ContentParam(0);
                 size = 0;
                 length = 0;
+
+                dst.write_u8(content_type.0);
+                dst.write_u16(content_param.0);
+                dst.write_u32(size);
+                dst.write_u32(length);
             }
             UltraFileTransfer::SessionEnd => {
                 content_type = ContentType::SESSION_END;
                 content_param = ContentParam(0);
                 size = 0;
                 length = 0;
+
+                dst.write_u8(content_type.0);
+                dst.write_u16(content_param.0);
+                dst.write_u32(size);
+                dst.write_u32(length);
             }
-        }
-
-        dst.write_u8(content_type.0);
-        dst.write_u16(content_param.0);
-        dst.write_u32(size);
-        dst.write_u32(length);
-
-        if let UltraFileTransfer::DirectoryContentRequest(LocationRequest::DirectoryContent(path)) = &self {
-            dst.write_slice(path.as_bytes());
         }
 
         Ok(())
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE
-            + match self {
-                UltraFileTransfer::DirectoryContentRequest(LocationRequest::DirectoryContent(path)) => path.len(),
-                UltraFileTransfer::DirectoryContentRequest(LocationRequest::DrivesList) => 0,
-                UltraFileTransfer::Abort { .. } => 0,
-                UltraFileTransfer::SessionStart => 0,
-                UltraFileTransfer::SessionEnd => 0,
+        match self {
+            UltraFileTransfer::DirectoryContentRequest(LocationRequest::DirectoryContent(path)) => {
+                Self::ULTRA_MESSAGE_HEADER_SIZE + path.len()
             }
+            UltraFileTransfer::DirectoryPacket(packet) => Self::BODY_FIXED_PART_SIZE + packet.frame_length(),
+            UltraFileTransfer::DirectoryContentRequest(LocationRequest::DrivesList) => Self::ULTRA_MESSAGE_HEADER_SIZE,
+            UltraFileTransfer::Abort { .. } => Self::ULTRA_MESSAGE_HEADER_SIZE,
+            UltraFileTransfer::SessionStart => Self::ULTRA_MESSAGE_HEADER_SIZE,
+            UltraFileTransfer::SessionEnd => Self::ULTRA_MESSAGE_HEADER_SIZE,
+        }
     }
 }
 
 impl IntoOwned for UltraFileTransfer<'_> {
-    type Owned = UltraFileTransfer<'static>;
+    type Owned = OwnedUltraFileTransfer;
 
     fn into_owned(self) -> Self::Owned {
         match self {
@@ -252,6 +322,7 @@ impl IntoOwned for UltraFileTransfer<'_> {
             UltraFileTransfer::DirectoryContentRequest(LocationRequest::DirectoryContent(path)) => {
                 UltraFileTransfer::DirectoryContentRequest(LocationRequest::DirectoryContent(path.into_owned()))
             }
+            UltraFileTransfer::DirectoryPacket(packet) => UltraFileTransfer::DirectoryPacket(packet.into_owned()),
         }
     }
 }

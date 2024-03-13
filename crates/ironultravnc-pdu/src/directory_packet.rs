@@ -1,0 +1,350 @@
+use alloc::vec::Vec;
+
+use ironvnc_core::Error::InvalidMessage;
+use ironvnc_core::{
+    cast_int, cast_length, ensure_fixed_part_size, ensure_size, Decode, Encode, Error, IntoOwned, Padding, ReadCursor,
+    StaticName, VncStr, WriteCursor,
+};
+
+use crate::file_transfer::ContentParam;
+
+/// The fields meanings are the same as for [_WIN32_FIND_DATAA_](WIN32_FIND_DATAA).
+///
+/// WIN32_FIND_DATAA: https://learn.microsoft.com/ru-ru/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataa
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct FileData<'a> {
+    pub attributes: u32,
+    pub creation_time: u64,
+    pub access_time: u64,
+    pub write_time: u64,
+    pub size: u64,
+    pub name: VncStr<'a>,
+}
+
+impl StaticName for FileData<'_> {
+    const NAME: &'static str = "FileData";
+}
+
+impl<'a> FileData<'a> {
+    const FIXED_PART_SIZE: usize = 4 /* attributes */ + 8 /* creation_time */ + 8 /* access_time */ +
+        8 /* write_time */ + 8 /* size */ + 4 /* dwReserved0 */ + 4 /* dwReserved1 */ + 4 /* dwFileType */
+         + 4 /* dwCreatorType */ + 1 /* wFinderFlags */;
+
+    // Can't implement Decode trait since we need to pass length to find out the file name size.
+    fn decode_cursor<'de: 'a>(src: &mut ReadCursor<'de>, length: usize) -> Result<Self, Error> {
+        ensure_size!(in: src, size: length);
+
+        let attributes = src.read_u32();
+        let creation_time = src.read_u64();
+        let access_time = src.read_u64();
+        let write_time = src.read_u64();
+
+        let size = u64::from(src.read_u32()) << u32::BITS | u64::from(src.read_u32());
+
+        // Skip dwReserved0 amd dwReserved1.
+        Padding::<8>::read(src);
+
+        let name = VncStr::from_slice(src.read_slice(length - FileData::FIXED_PART_SIZE));
+
+        // Skip _dwFileType_, _dwCreatorType_ and _wFinderFlags_ since they are always zero.
+        Padding::<9>::read(src);
+
+        Ok(FileData {
+            attributes,
+            creation_time,
+            access_time,
+            write_time,
+            size,
+            name,
+        })
+    }
+}
+
+impl Encode for FileData<'_> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.frame_length());
+
+        dst.write_u32(self.attributes);
+        dst.write_u64(self.creation_time);
+        dst.write_u64(self.access_time);
+        dst.write_u64(self.write_time);
+
+        let mask = u64::from(u32::MAX);
+        let size_high = cast_int!(
+            ((self.size & (mask << u32::BITS)) >> u32::BITS),
+            Self::NAME,
+            "size high"
+        )?;
+        let size_low = cast_int!((self.size & mask), Self::NAME, "size low")?;
+        dst.write_u32(size_high);
+        dst.write_u32(size_low);
+
+        // Write dwReserved0 and dwReserved1.
+        Padding::<8>::write(dst);
+
+        dst.write_slice(self.name.as_bytes());
+
+        // Write _dwFileType_, _dwCreatorType_ and _wFinderFlags_. They are always zero.
+        Padding::<9>::write(dst);
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        FileData::FIXED_PART_SIZE + self.name.len()
+    }
+}
+
+impl IntoOwned for FileData<'_> {
+    type Owned = FileData<'static>;
+
+    fn into_owned(self) -> Self::Owned {
+        FileData {
+            attributes: self.attributes,
+            creation_time: self.creation_time,
+            access_time: self.access_time,
+            write_time: self.write_time,
+            size: self.size,
+            name: self.name.into_owned(),
+        }
+    }
+}
+
+#[derive(Debug, Copy, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum DriveType {
+    Fixed,
+    Removable,
+    CdRom,
+    Remote,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct Drive {
+    pub letter: char,
+    pub drive_type: DriveType,
+}
+
+impl Drive {
+    const FIXED_PART_SIZE: usize = 1 /* letter */ + 1 /* colon */ + 1 /* drive type */ + 1 /* NULL */;
+
+    const DRIVE_FIXED: char = 'l';
+    const DRIVE_REMOVABLE: char = 'f';
+    const DRIVE_CDROM: char = 'c';
+    const DRIVE_REMOTE: char = 'n';
+}
+
+impl StaticName for Drive {
+    const NAME: &'static str = "Drive";
+}
+
+impl<'de> Decode<'de> for Drive {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        // Format is "C:t<NULL>" where
+        // 'C' - the drive letter
+        // 't' - the drive type char
+        ensure_fixed_part_size!(in: src);
+
+        let letter = char::from(src.read_u8());
+
+        let _colon = src.read_u8();
+
+        let drive_type = match char::from(src.read_u8()) {
+            Self::DRIVE_FIXED => DriveType::Fixed,
+            Self::DRIVE_REMOVABLE => DriveType::Removable,
+            Self::DRIVE_CDROM => DriveType::CdRom,
+            Self::DRIVE_REMOTE => DriveType::Remote,
+            _ => {
+                return Err(InvalidMessage {
+                    name: Self::NAME,
+                    field: "drive_type",
+                    reason: "unknown drive type",
+                })
+            }
+        };
+
+        // Read NULL symbol.
+        Padding::<1>::read(src);
+
+        Ok(Self { letter, drive_type })
+    }
+}
+
+impl Encode for Drive {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_fixed_part_size!(in: dst);
+
+        dst.write_u8(cast_int!(u32::from(self.letter), Self::NAME, "drive letter")?);
+        dst.write_u8(cast_int!(u32::from(':'), Self::NAME, "colon")?);
+
+        let drive_type = match self.drive_type {
+            DriveType::Fixed => Self::DRIVE_FIXED,
+            DriveType::Removable => Self::DRIVE_REMOVABLE,
+            DriveType::CdRom => Self::DRIVE_CDROM,
+            DriveType::Remote => Self::DRIVE_REMOTE,
+        };
+
+        dst.write_u8(cast_int!(u32::from(drive_type), Self::NAME, "drive_type")?);
+        dst.write_u8(0);
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        Self::FIXED_PART_SIZE
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct Drives(pub Vec<Drive>);
+
+impl Drives {
+    // Can't implement Decode trait since we need to pass length to find out the count of drives.
+    fn decode_cursor(src: &mut ReadCursor<'_>, mut length: usize) -> Result<Self, Error> {
+        ensure_size!(in: src, size: length);
+
+        let mut drives = Vec::with_capacity(length / Drive::FIXED_PART_SIZE);
+
+        while length >= Drive::FIXED_PART_SIZE {
+            drives.push(Drive::decode_cursor(src)?);
+
+            length -= Drive::FIXED_PART_SIZE;
+        }
+
+        // Drives list ends with a NULL.
+        Padding::<1>::read(src);
+
+        Ok(Self(drives))
+    }
+}
+
+impl StaticName for Drives {
+    const NAME: &'static str = "Drives";
+}
+
+impl Encode for Drives {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.frame_length());
+
+        for drive in &self.0 {
+            drive.encode_cursor(dst)?;
+        }
+
+        // Drives list ends with a NULL.
+        dst.write_u8(0);
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        self.0.len() * Drive::FIXED_PART_SIZE + 1 /* NULL */
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum DirectoryPacket<'a> {
+    /// Reception of a file name and attributes.
+    FileAttributes(FileData<'a>),
+    /// Reception of a directory name.
+    DirectoryName(VncStr<'a>),
+    /// Reception of a list of drives.
+    DrivesResponse(Drives),
+    /// Indicates that server has finished a directory traversing.
+    DirectoryEnd,
+}
+
+impl DirectoryPacket<'_> {
+    const FIXED_PART_SIZE: usize = 2 /* content param */ + 4 /* size */ + 4 /* length */;
+
+    fn content_param(&self) -> ContentParam {
+        match self {
+            DirectoryPacket::FileAttributes(_) => ContentParam::FILE_RESPONSE,
+            DirectoryPacket::DirectoryName(_) => ContentParam::DIRECTORY_RESPONSE,
+            DirectoryPacket::DrivesResponse(_) => ContentParam::DRIVES_RESPONSE,
+            DirectoryPacket::DirectoryEnd => ContentParam(0),
+        }
+    }
+}
+
+impl StaticName for DirectoryPacket<'_> {
+    const NAME: &'static str = "DirectoryPacket";
+}
+
+impl<'a, 'de: 'a> Decode<'de> for DirectoryPacket<'a> {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        let content_param = ContentParam(src.read_u16());
+        let _size = src.read_u32();
+        let length: usize = cast_length!(src.read_u32(), "length")?;
+
+        ensure_size!(in: src, size: length);
+
+        let packet = match content_param {
+            ContentParam::FILE_RESPONSE => DirectoryPacket::FileAttributes(FileData::decode_cursor(src, length)?),
+            ContentParam::DIRECTORY_RESPONSE => {
+                DirectoryPacket::DirectoryName(VncStr::from_slice(src.read_slice(length)))
+            }
+            ContentParam::DRIVES_RESPONSE => DirectoryPacket::DrivesResponse(Drives::decode_cursor(src, length)?),
+            // Any unknown content param is treated as end of a directory traversing on the remote system.
+            // See: https://github.com/ultravnc/UltraVNC/blob/b6ac407b06bcfd0e041c32125f2850504efc3dc7/vncviewer/FileTransfer.cpp#L532-L538.
+            _ => DirectoryPacket::DirectoryEnd,
+        };
+
+        Ok(packet)
+    }
+}
+
+impl Encode for DirectoryPacket<'_> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.frame_length());
+
+        let content_param = self.content_param();
+        let size = 0;
+        let length = cast_length!(self.frame_length() - Self::FIXED_PART_SIZE, "length")?;
+
+        dst.write_u16(content_param.0);
+        dst.write_u32(size);
+        dst.write_u32(length);
+
+        match &self {
+            DirectoryPacket::FileAttributes(file_data) => {
+                file_data.encode_cursor(dst)?;
+            }
+            DirectoryPacket::DirectoryName(name) => {
+                dst.write_slice(name.as_bytes());
+            }
+            DirectoryPacket::DrivesResponse(drives) => {
+                drives.encode_cursor(dst)?;
+            }
+            DirectoryPacket::DirectoryEnd => {}
+        }
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        Self::FIXED_PART_SIZE
+            + match &self {
+                DirectoryPacket::FileAttributes(file_data) => file_data.frame_length(),
+                DirectoryPacket::DirectoryName(name) => name.len(),
+                DirectoryPacket::DrivesResponse(drives) => drives.frame_length(),
+                DirectoryPacket::DirectoryEnd => 0,
+            }
+    }
+}
+
+impl IntoOwned for DirectoryPacket<'_> {
+    type Owned = DirectoryPacket<'static>;
+
+    fn into_owned(self) -> Self::Owned {
+        match self {
+            DirectoryPacket::FileAttributes(file_data) => DirectoryPacket::FileAttributes(file_data.into_owned()),
+            DirectoryPacket::DirectoryName(name) => DirectoryPacket::DirectoryName(name.into_owned()),
+            DirectoryPacket::DrivesResponse(drives) => DirectoryPacket::DrivesResponse(drives),
+            DirectoryPacket::DirectoryEnd => DirectoryPacket::DirectoryEnd,
+        }
+    }
+}
