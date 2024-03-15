@@ -6,10 +6,12 @@ use ironvnc_core::{
 
 mod directory_content;
 mod directory_packet;
+mod file_transfer_request;
 mod sub_header;
 
 pub use directory_content::{DirectoryContentRequest, LocationRequest};
 pub use directory_packet::{DirectoryPacket, Drive, DriveType, Drives, FileData};
+pub use file_transfer_request::FileTransferRequest;
 
 use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
 
@@ -28,6 +30,7 @@ pub(super) struct ContentType(pub u8);
 impl ContentType {
     pub const DIRECTORY_CONTENT_REQUEST: Self = Self(1);
     pub const DIRECTORY_PACKET: Self = Self(2);
+    pub const FILE_TRANSFER_REQUEST: Self = Self(3);
     pub const ABORT: Self = Self(7);
     pub const SESSION_START: Self = Self(15);
     pub const SESSION_END: Self = Self(16);
@@ -51,6 +54,7 @@ impl ContentParam {
 pub enum UltraFileTransferHint {
     DirectoryRequest,
     DirectoryPacket,
+    FileTransferRequest,
     Abort,
     SessionStart,
     SessionEnd,
@@ -61,6 +65,7 @@ impl Hint for UltraFileTransferHint {
         match &self {
             UltraFileTransferHint::DirectoryRequest => "DirectoryRequest",
             UltraFileTransferHint::DirectoryPacket => "DirectoryPacket",
+            UltraFileTransferHint::FileTransferRequest => "FileTransferRequest",
             UltraFileTransferHint::Abort => "Abort",
             UltraFileTransferHint::SessionStart => "SessionStart",
             UltraFileTransferHint::SessionEnd => "SessionEnd",
@@ -89,6 +94,8 @@ pub enum UltraFileTransfer<'a> {
     DirectoryContentRequest(DirectoryContentRequest<'a>),
     /// Server responded with a file name, or directory name or list of drives depends on `tp` value.
     DirectoryPacket(DirectoryPacket<'a>),
+    /// Asks the server for the transfer of a given file.
+    FileTransferRequest(FileTransferRequest<'a>),
     /// It's a session abort if there's ongoing file transfer.
     ///
     /// Otherwise, It's sent by an ancient server(<= 18) in response to permission request.
@@ -113,6 +120,7 @@ impl UltraFileTransfer<'_> {
         match &self {
             UltraFileTransfer::DirectoryContentRequest(_) => ContentType::DIRECTORY_CONTENT_REQUEST,
             UltraFileTransfer::DirectoryPacket(_) => ContentType::DIRECTORY_PACKET,
+            UltraFileTransfer::FileTransferRequest(_) => ContentType::FILE_TRANSFER_REQUEST,
             UltraFileTransfer::Abort { .. } => ContentType::ABORT,
             UltraFileTransfer::SessionStart => ContentType::SESSION_START,
             UltraFileTransfer::SessionEnd => ContentType::SESSION_END,
@@ -129,6 +137,7 @@ impl GetHint for UltraFileTransfer<'_> {
         match &self {
             UltraFileTransfer::DirectoryContentRequest(_) => &UltraFileTransferHint::DirectoryRequest,
             UltraFileTransfer::DirectoryPacket(_) => &UltraFileTransferHint::DirectoryPacket,
+            UltraFileTransfer::FileTransferRequest(_) => &UltraFileTransferHint::FileTransferRequest,
             UltraFileTransfer::Abort { .. } => &UltraFileTransferHint::Abort,
             UltraFileTransfer::SessionStart => &UltraFileTransferHint::SessionStart,
             UltraFileTransfer::SessionEnd => &UltraFileTransferHint::SessionEnd,
@@ -161,6 +170,9 @@ impl<'a, 'de: 'a> DecodeBody<'de> for UltraFileTransfer<'a> {
                 DirectoryContentRequest::decode_cursor(src)?,
             )),
             ContentType::DIRECTORY_PACKET => Ok(Self::DirectoryPacket(DirectoryPacket::decode_cursor(src)?)),
+            ContentType::FILE_TRANSFER_REQUEST => {
+                Ok(Self::FileTransferRequest(FileTransferRequest::decode_cursor(src)?))
+            }
             ContentType::ABORT => {
                 let UltraFileTransferSubHeader {
                     content_param,
@@ -211,6 +223,9 @@ impl EncodeBody for UltraFileTransfer<'_> {
             UltraFileTransfer::DirectoryPacket(packet) => {
                 packet.encode_cursor(dst)?;
             }
+            UltraFileTransfer::FileTransferRequest(file_transfer) => {
+                file_transfer.encode_cursor(dst)?;
+            }
             UltraFileTransfer::Abort { version, permission } => {
                 UltraFileTransferSubHeader {
                     content_param: ContentParam(*version),
@@ -241,6 +256,9 @@ impl EncodeBody for UltraFileTransfer<'_> {
             UltraFileTransfer::DirectoryPacket(packet) => {
                 Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + packet.frame_length()
             }
+            UltraFileTransfer::FileTransferRequest(file_transfer) => {
+                Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + file_transfer.frame_length()
+            }
             UltraFileTransfer::Abort { .. } => Self::BODY_FIXED_PART_SIZE,
             UltraFileTransfer::SessionStart => Self::BODY_FIXED_PART_SIZE,
             UltraFileTransfer::SessionEnd => Self::BODY_FIXED_PART_SIZE,
@@ -260,6 +278,9 @@ impl IntoOwned for UltraFileTransfer<'_> {
                 UltraFileTransfer::DirectoryContentRequest(content_requests.into_owned())
             }
             UltraFileTransfer::DirectoryPacket(packet) => UltraFileTransfer::DirectoryPacket(packet.into_owned()),
+            UltraFileTransfer::FileTransferRequest(file_transfer) => {
+                UltraFileTransfer::FileTransferRequest(file_transfer.into_owned())
+            }
         }
     }
 }
