@@ -1,5 +1,6 @@
 use ironultravnc_pdu::file_transfer::{
-    DirectoryPacket, Drive, DriveType, Drives, FileData, LocationRequest, OwnedUltraFileTransfer, UltraFileTransfer,
+    DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileData, LocationRequest,
+    OwnedUltraFileTransfer, UltraFileTransfer,
 };
 use proptest::collection::vec;
 use proptest::prelude::{prop, Just, Strategy};
@@ -12,7 +13,7 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
         Just(UltraFileTransfer::SessionStart),
         Just(UltraFileTransfer::SessionEnd),
         abort(),
-        location_request().prop_map(UltraFileTransfer::DirectoryContentRequest),
+        content_request().prop_map(UltraFileTransfer::DirectoryContentRequest),
         directory_packet().prop_map(UltraFileTransfer::DirectoryPacket)
     ]
 }
@@ -22,11 +23,12 @@ pub fn abort() -> impl Strategy<Value = OwnedUltraFileTransfer> {
         .prop_map(|(permission, version)| UltraFileTransfer::Abort { permission, version })
 }
 
-fn location_request() -> impl Strategy<Value = LocationRequest<'static>> {
+fn content_request() -> impl Strategy<Value = DirectoryContentRequest<'static>> {
     prop_oneof![
         Just(LocationRequest::DrivesList),
         vnc_string().prop_map(LocationRequest::DirectoryContent)
     ]
+    .prop_map(DirectoryContentRequest)
 }
 
 fn directory_packet() -> impl Strategy<Value = DirectoryPacket<'static>> {

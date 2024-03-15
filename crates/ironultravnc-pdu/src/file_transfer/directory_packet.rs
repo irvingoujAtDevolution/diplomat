@@ -1,12 +1,11 @@
 use alloc::vec::Vec;
 
-use ironvnc_core::Error::InvalidMessage;
 use ironvnc_core::{
-    cast_int, cast_length, ensure_fixed_part_size, ensure_size, Decode, Encode, Error, IntoOwned, Padding, ReadCursor,
-    StaticName, VncStr, WriteCursor,
+    cast_int, cast_length, ensure_fixed_part_size, ensure_size, Decode, Encode, Error, FindLength, IntoOwned, Padding,
+    ReadCursor, StaticName, VncStr, WriteCursor,
 };
 
-use crate::file_transfer::ContentParam;
+use super::{ContentParam, UltraFileTransferSubHeader};
 
 /// The fields meanings are the same as for [_WIN32_FIND_DATAA_](WIN32_FIND_DATAA).
 ///
@@ -71,12 +70,8 @@ impl Encode for FileData<'_> {
         dst.write_u64(self.write_time);
 
         let mask = u64::from(u32::MAX);
-        let size_high = cast_int!(
-            ((self.size & (mask << u32::BITS)) >> u32::BITS),
-            Self::NAME,
-            "size high"
-        )?;
-        let size_low = cast_int!((self.size & mask), Self::NAME, "size low")?;
+        let size_high = cast_int!(((self.size & (mask << u32::BITS)) >> u32::BITS), "size high")?;
+        let size_low = cast_int!((self.size & mask), "size low")?;
         dst.write_u32(size_high);
         dst.write_u32(size_low);
 
@@ -157,7 +152,7 @@ impl<'de> Decode<'de> for Drive {
             Self::DRIVE_CDROM => DriveType::CdRom,
             Self::DRIVE_REMOTE => DriveType::Remote,
             _ => {
-                return Err(InvalidMessage {
+                return Err(Error::InvalidMessage {
                     name: Self::NAME,
                     field: "drive_type",
                     reason: "unknown drive type",
@@ -176,8 +171,8 @@ impl Encode for Drive {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_fixed_part_size!(in: dst);
 
-        dst.write_u8(cast_int!(u32::from(self.letter), Self::NAME, "drive letter")?);
-        dst.write_u8(cast_int!(u32::from(':'), Self::NAME, "colon")?);
+        dst.write_u8(cast_int!(u32::from(self.letter), "drive letter")?);
+        dst.write_u8(cast_int!(u32::from(':'), "colon")?);
 
         let drive_type = match self.drive_type {
             DriveType::Fixed => Self::DRIVE_FIXED,
@@ -186,7 +181,7 @@ impl Encode for Drive {
             DriveType::Remote => Self::DRIVE_REMOTE,
         };
 
-        dst.write_u8(cast_int!(u32::from(drive_type), Self::NAME, "drive_type")?);
+        dst.write_u8(cast_int!(u32::from(drive_type), "drive_type")?);
         dst.write_u8(0);
 
         Ok(())
@@ -258,8 +253,6 @@ pub enum DirectoryPacket<'a> {
 }
 
 impl DirectoryPacket<'_> {
-    const FIXED_PART_SIZE: usize = 2 /* content param */ + 4 /* size */ + 4 /* length */;
-
     fn content_param(&self) -> ContentParam {
         match self {
             DirectoryPacket::FileAttributes(_) => ContentParam::FILE_RESPONSE,
@@ -276,9 +269,9 @@ impl StaticName for DirectoryPacket<'_> {
 
 impl<'a, 'de: 'a> Decode<'de> for DirectoryPacket<'a> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
-        let content_param = ContentParam(src.read_u16());
-        let _size = src.read_u32();
-        let length: usize = cast_length!(src.read_u32(), "length")?;
+        let UltraFileTransferSubHeader {
+            content_param, length, ..
+        } = UltraFileTransferSubHeader::decode_cursor(src)?;
 
         ensure_size!(in: src, size: length);
 
@@ -290,7 +283,10 @@ impl<'a, 'de: 'a> Decode<'de> for DirectoryPacket<'a> {
             ContentParam::DRIVES_RESPONSE => DirectoryPacket::DrivesResponse(Drives::decode_cursor(src, length)?),
             // Any unknown content param is treated as end of a directory traversing on the remote system.
             // See: https://github.com/ultravnc/UltraVNC/blob/b6ac407b06bcfd0e041c32125f2850504efc3dc7/vncviewer/FileTransfer.cpp#L532-L538.
-            _ => DirectoryPacket::DirectoryEnd,
+            _ => {
+                let _ = src.read_slice(length);
+                DirectoryPacket::DirectoryEnd
+            }
         };
 
         Ok(packet)
@@ -301,13 +297,17 @@ impl Encode for DirectoryPacket<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 
-        let content_param = self.content_param();
-        let size = 0;
-        let length = cast_length!(self.frame_length() - Self::FIXED_PART_SIZE, "length")?;
+        let length = cast_length!(
+            self.frame_length() - UltraFileTransferSubHeader::FIXED_PART_SIZE,
+            "length"
+        )?;
 
-        dst.write_u16(content_param.0);
-        dst.write_u32(size);
-        dst.write_u32(length);
+        UltraFileTransferSubHeader {
+            content_param: self.content_param(),
+            size: 0,
+            length,
+        }
+        .encode_cursor(dst)?;
 
         match &self {
             DirectoryPacket::FileAttributes(file_data) => {
@@ -326,7 +326,7 @@ impl Encode for DirectoryPacket<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE
+        UltraFileTransferSubHeader::FIXED_PART_SIZE
             + match &self {
                 DirectoryPacket::FileAttributes(file_data) => file_data.frame_length(),
                 DirectoryPacket::DirectoryName(name) => name.len(),

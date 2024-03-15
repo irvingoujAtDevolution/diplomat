@@ -1,0 +1,102 @@
+use ironvnc_core::{
+    cast_length, ensure_size, Decode, Encode, Error, FindLength, IntoOwned, ReadCursor, StaticName, VncStr, WriteCursor,
+};
+
+use super::{ContentParam, UltraFileTransferSubHeader};
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum LocationRequest<'a> {
+    /// Asks for the content of a given server directory.
+    DirectoryContent(VncStr<'a>),
+    /// Request the server's drives list.
+    DrivesList,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct DirectoryContentRequest<'a>(pub LocationRequest<'a>);
+
+impl StaticName for DirectoryContentRequest<'_> {
+    const NAME: &'static str = "DirectoryContentRequest";
+}
+
+impl<'a, 'de: 'a> Decode<'de> for DirectoryContentRequest<'a> {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        let UltraFileTransferSubHeader {
+            content_param, length, ..
+        } = UltraFileTransferSubHeader::decode_cursor(src)?;
+
+        ensure_size!(in: src, size: length);
+
+        let data = src.read_slice(length);
+
+        let location_request = match content_param {
+            ContentParam::DIRECTORY_CONTENT_REQUEST => LocationRequest::DirectoryContent(VncStr::from_slice(data)),
+            ContentParam::DRIVES_LIST_REQUEST => LocationRequest::DrivesList,
+            _ => {
+                return Err(Error::InvalidMessage {
+                    name: Self::NAME,
+                    field: "content param",
+                    reason: "unknown content param of directory content message",
+                })
+            }
+        };
+
+        Ok(Self(location_request))
+    }
+}
+
+impl Encode for DirectoryContentRequest<'_> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.frame_length());
+
+        let content_param;
+        let length;
+
+        let data = match &self.0 {
+            LocationRequest::DirectoryContent(path) => {
+                length = cast_length!(path.len(), "UltraFileTransfer", "directory path length")?;
+                content_param = ContentParam::DIRECTORY_CONTENT_REQUEST;
+                path.as_bytes()
+            }
+            LocationRequest::DrivesList => {
+                length = 0;
+                content_param = ContentParam::DRIVES_LIST_REQUEST;
+                &[]
+            }
+        };
+
+        UltraFileTransferSubHeader {
+            content_param,
+            size: 0,
+            length,
+        }
+        .encode_cursor(dst)?;
+
+        dst.write_slice(data);
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        UltraFileTransferSubHeader::FIXED_PART_SIZE
+            + match &self.0 {
+                LocationRequest::DrivesList => 0,
+                LocationRequest::DirectoryContent(path) => path.len(),
+            }
+    }
+}
+
+impl IntoOwned for DirectoryContentRequest<'_> {
+    type Owned = DirectoryContentRequest<'static>;
+
+    fn into_owned(self) -> Self::Owned {
+        match self.0 {
+            LocationRequest::DrivesList => DirectoryContentRequest(LocationRequest::DrivesList),
+            LocationRequest::DirectoryContent(path) => {
+                DirectoryContentRequest(LocationRequest::DirectoryContent(path.into_owned()))
+            }
+        }
+    }
+}
