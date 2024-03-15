@@ -32,7 +32,7 @@ impl<'a> FileData<'a> {
 
     // Can't implement Decode trait since we need to pass length to find out the file name size.
     fn decode_cursor<'de: 'a>(src: &mut ReadCursor<'de>, length: usize) -> Result<Self, Error> {
-        ensure_size!(in: src, size: length);
+        ensure_fixed_part_size!(in: src);
 
         let attributes = src.read_u32();
         let creation_time = src.read_u64();
@@ -44,7 +44,9 @@ impl<'a> FileData<'a> {
         // Skip dwReserved0 amd dwReserved1.
         Padding::<8>::read(src);
 
-        let name = VncStr::from_slice(src.read_slice(length - FileData::FIXED_PART_SIZE));
+        let name_length = length - FileData::FIXED_PART_SIZE;
+        ensure_size!(in: src, size: name_length);
+        let name = VncStr::from_slice(src.read_slice(name_length));
 
         // Skip _dwFileType_, _dwCreatorType_ and _wFinderFlags_ since they are always zero.
         Padding::<9>::read(src);
@@ -197,6 +199,10 @@ impl Encode for Drive {
 pub struct Drives(pub Vec<Drive>);
 
 impl Drives {
+    const FIXED_PART_SIZE: usize = 1 /* NULL */;
+}
+
+impl Drives {
     // Can't implement Decode trait since we need to pass length to find out the count of drives.
     fn decode_cursor(src: &mut ReadCursor<'_>, mut length: usize) -> Result<Self, Error> {
         ensure_size!(in: src, size: length);
@@ -235,7 +241,7 @@ impl Encode for Drives {
     }
 
     fn frame_length(&self) -> usize {
-        self.0.len() * Drive::FIXED_PART_SIZE + 1 /* NULL */
+        self.0.len() * Drive::FIXED_PART_SIZE + Self::FIXED_PART_SIZE
     }
 }
 

@@ -81,6 +81,14 @@ impl MessageHandler for UltraFileTransferHandler {
                     };
                 }
             }
+            UltraFileTransfer::FileChecksums(checksums) => {
+                debug!("Server sent file checksums");
+                if let TransferStatus::UploadPending(file_transfer) = &mut file_transfer_ctx.status {
+                    file_transfer.checksums = Some(checksums.0.to_vec());
+                } else {
+                    warn!("Server sent file checksums, but there isn't an ongoing upload");
+                }
+            }
             UltraFileTransfer::SessionStart => {
                 file_transfer_ctx.status = TransferStatus::SessionOpen;
                 debug!("Opened a file transfer session");

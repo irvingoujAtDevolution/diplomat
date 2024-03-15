@@ -1,6 +1,8 @@
+use std::borrow::Cow;
+
 use ironultravnc_pdu::file_transfer::{
-    DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileData, FileTransferRequest, LocationRequest,
-    OwnedUltraFileTransfer, UltraFileTransfer,
+    DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileChecksums, FileData, FileTransferRequest,
+    LocationRequest, OwnedFileChecksums, OwnedUltraFileTransfer, UltraFileTransfer,
 };
 use proptest::collection::vec;
 use proptest::prelude::{prop, Just, Strategy};
@@ -13,6 +15,7 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
         Just(UltraFileTransfer::SessionStart),
         Just(UltraFileTransfer::SessionEnd),
         abort(),
+        file_checksums().prop_map(UltraFileTransfer::FileChecksums),
         content_request().prop_map(UltraFileTransfer::DirectoryContentRequest),
         directory_packet().prop_map(UltraFileTransfer::DirectoryPacket),
         file_transfer_request().prop_map(UltraFileTransfer::FileTransferRequest),
@@ -81,4 +84,9 @@ fn drive() -> impl Strategy<Value = Drive> {
 
 fn file_transfer_request() -> impl Strategy<Value = FileTransferRequest<'static>> {
     (prop::bool::ANY, vnc_string()).prop_map(|(compression, path)| FileTransferRequest { compression, path })
+}
+fn file_checksums() -> impl Strategy<Value = OwnedFileChecksums> {
+    (0..5usize).prop_flat_map(|count| {
+        vec(prop::num::u32::ANY, count).prop_map(|checksums| FileChecksums(Cow::Owned(checksums)))
+    })
 }

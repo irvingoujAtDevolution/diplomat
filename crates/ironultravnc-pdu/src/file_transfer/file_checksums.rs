@@ -1,0 +1,91 @@
+use alloc::borrow::Cow;
+
+use ironvnc_core::{
+    ensure_size, impl_pdu_borrowing, Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint,
+    StaticName, WriteCursor,
+};
+
+use super::ContentParam;
+use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
+
+const CHECKSUM_SIZE: usize = 4;
+
+#[derive(Debug)]
+struct FileChecksumsHint;
+
+impl Hint for FileChecksumsHint {
+    fn as_str(&self) -> &'static str {
+        "FileChecksums"
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct FileChecksums<'a>(pub Cow<'a, [u32]>);
+
+impl StaticHint for FileChecksums<'_> {
+    const HINT: &'static dyn Hint = &FileChecksumsHint;
+}
+
+impl FindLength for FileChecksums<'_> {
+    const FIXED_PART_SIZE: usize = UltraFileTransferSubHeader::FIXED_PART_SIZE;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        let Some(length) = UltraFileTransferSubHeader::find_frame_length(bytes)? else {
+            return Ok(None);
+        };
+
+        Ok(Some(length))
+    }
+}
+
+impl_pdu_borrowing!(FileChecksums, OwnedFileChecksums);
+
+impl<'a, 'de: 'a> Decode<'de> for FileChecksums<'a> {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        let UltraFileTransferSubHeader { length, .. } = UltraFileTransferSubHeader::decode_cursor(src)?;
+
+        if length % CHECKSUM_SIZE != 0 {
+            return Err(Error::InvalidMessage {
+                name: FileChecksums::NAME,
+                field: "checksums",
+                reason: "server sent non-integral amount of checksums",
+            });
+        }
+
+        ensure_size!(in: src, size: length);
+
+        let checksums = bytemuck::cast_slice(src.read_slice(length));
+
+        Ok(Self(Cow::Borrowed(checksums)))
+    }
+}
+
+impl Encode for FileChecksums<'_> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.frame_length());
+
+        UltraFileTransferSubHeader {
+            content_param: ContentParam(0),
+            size: 0,
+            length: self.0.len() * CHECKSUM_SIZE,
+        }
+        .encode_cursor(dst)?;
+
+        dst.write_slice(bytemuck::cast_slice(self.0.as_ref()));
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        UltraFileTransferSubHeader::FIXED_PART_SIZE + self.0.len() * CHECKSUM_SIZE
+    }
+}
+
+impl IntoOwned for FileChecksums<'_> {
+    type Owned = FileChecksums<'static>;
+
+    fn into_owned(self) -> Self::Owned {
+        FileChecksums(Cow::Owned(self.0.into_owned()))
+    }
+}
