@@ -4,12 +4,9 @@ use std::str::FromStr;
 use clap::Parser;
 use ironvnc::core::{EncodingId, Secret};
 use ironvnc::session::DesktopSize;
-use shadow_rs::shadow;
-
-shadow!(build);
 
 #[derive(Parser, Debug)]
-#[command(author, version, about, long_version = build::CLAP_LONG_VERSION)]
+#[command(author, version, about)]
 pub struct Args {
     /// Host of the target VNC server
     pub host: String,
