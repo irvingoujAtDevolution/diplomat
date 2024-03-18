@@ -1,9 +1,7 @@
-use std::borrow::Cow;
-
 use ironultravnc_pdu::file_transfer::{
     DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileChecksums, FileData, FileHeader,
-    FileStatus, FileTransferRequest, LocationRequest, OwnedFileChecksums, OwnedFileHeader, OwnedUltraFileTransfer,
-    SystemTime, UltraFileTransfer,
+    FilePacket, FileStatus, FileTransferRequest, LocationRequest, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket,
+    OwnedUltraFileTransfer, SystemTime, UltraFileTransfer,
 };
 use ironvnc_core::VncString;
 use proptest::collection::vec;
@@ -21,7 +19,8 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
         content_request().prop_map(UltraFileTransfer::DirectoryContentRequest),
         directory_packet().prop_map(UltraFileTransfer::DirectoryPacket),
         file_transfer_request().prop_map(UltraFileTransfer::FileTransferRequest),
-        file_header().prop_map(UltraFileTransfer::FileHeader)
+        file_header().prop_map(UltraFileTransfer::FileHeader),
+        file_packet().prop_map(UltraFileTransfer::FilePacket),
     ]
 }
 
@@ -90,9 +89,7 @@ fn file_transfer_request() -> impl Strategy<Value = FileTransferRequest<'static>
 }
 
 fn file_checksums() -> impl Strategy<Value = OwnedFileChecksums> {
-    (0..5usize).prop_flat_map(|count| {
-        vec(prop::num::u32::ANY, count).prop_map(|checksums| FileChecksums(Cow::Owned(checksums)))
-    })
+    (0..5usize).prop_flat_map(|count| vec(prop::num::u32::ANY, count).prop_map_into().prop_map(FileChecksums))
 }
 
 fn file_header() -> impl Strategy<Value = OwnedFileHeader> {
@@ -102,7 +99,7 @@ fn file_header() -> impl Strategy<Value = OwnedFileHeader> {
 
 fn filename() -> impl Strategy<Value = VncString> {
     vec(prop::char::range('A', 'z').prop_map(|char| char as u8), 0..128)
-        .prop_map(VncString::from)
+        .prop_map_into()
         .no_shrink()
 }
 
@@ -137,4 +134,16 @@ fn system_time() -> impl Strategy<Value = SystemTime> {
                 milliseconds,
             },
         )
+}
+
+fn file_packet() -> impl Strategy<Value = OwnedFilePacket> {
+    prop_oneof![
+        (0..5usize).prop_flat_map(|count| vec(prop::num::u8::ANY, count)
+            .prop_map_into()
+            .prop_map(FilePacket::Plain)),
+        (0..5usize).prop_flat_map(|count| vec(prop::num::u8::ANY, count)
+            .prop_map_into()
+            .prop_map(FilePacket::Compressed)),
+        prop::num::u32::ANY.prop_map(FilePacket::Delta),
+    ]
 }

@@ -1,5 +1,7 @@
-use ironultravnc_pdu::file_transfer::{FileStatus, UltraFileTransfer, UltraFileTransferVersion};
-use ironvnc_core::{Decode, Error, FindLength, TypeTag, WriteBuf};
+use anyhow::{anyhow, Context};
+use flate2::Decompress as ZlibDecompressor;
+use ironultravnc_pdu::file_transfer::{FilePacket, FileStatus, UltraFileTransfer, UltraFileTransferVersion};
+use ironvnc_core::{cast_length, Decode, Error, ErrorContext, FindLength, TypeTag, WriteBuf};
 use ironvnc_session::{MessageHandler, Session, SessionCtx, SessionPreset, SessionResult};
 
 use crate::{FileTransfer, FileTransferCtx, StorageFactory, TransferStatus};
@@ -29,6 +31,7 @@ impl SessionPreset for UltraPreset {
             file_transfer_available: None,
             directory_contents_reception: false,
             version: None,
+            zlib_decompressor: ZlibDecompressor::new(true),
         });
 
         session.register_message_handler(UltraFileTransferHandler);
@@ -77,6 +80,37 @@ impl MessageHandler for UltraFileTransferHandler {
                 file_transfer_ctx.status =
                     TransferStatus::DownloadPending(FileTransfer::new(filename.to_string(), storage));
             }
+            UltraFileTransfer::FilePacket(file_packet) => {
+                let TransferStatus::DownloadPending(file_transfer) = &mut file_transfer_ctx.status else {
+                    return Err(anyhow!("Server sent FilePacket, but there isn't an ongoing download"));
+                };
+
+                trace!(%file_packet, "Server sent a file chunk");
+
+                match file_packet {
+                    FilePacket::Plain(data) => {
+                        file_transfer
+                            .storage
+                            .write_chunk(data.as_bytes())
+                            .context("FileStorage::write_chunk")?;
+                    }
+                    FilePacket::Compressed(compressed) => {
+                        let decompressed_data =
+                            decompress_data(&mut file_transfer_ctx.zlib_decompressor, compressed.as_bytes())
+                                .context("Zlib decompress file chunk")?;
+                        file_transfer_ctx.zlib_decompressor.reset(true);
+
+                        file_transfer
+                            .storage
+                            .write_chunk(&decompressed_data)
+                            .context("FileStorage::write_chunk with decompressed data")?;
+                    }
+                    FilePacket::Delta(length) => {
+                        let length = cast_length!(length, "FilePacket", "delta length")?;
+                        file_transfer.storage.seek(length).context("FileStorage::seek")?;
+                    }
+                }
+            }
             UltraFileTransfer::Abort { permission, .. } => {
                 if file_transfer_ctx.status.is_running() {
                     debug!("Received file transfer abort...Closing session");
@@ -114,4 +148,46 @@ impl MessageHandler for UltraFileTransferHandler {
 
         Ok(())
     }
+}
+
+pub fn decompress_data(decompressor: &mut ZlibDecompressor, mut raw_data: &[u8]) -> SessionResult<Vec<u8>> {
+    use flate2::{FlushDecompress, Status};
+
+    let mut decompressed_data = Vec::new();
+    let mut buf = [0; 1024];
+
+    loop {
+        let read_before: usize = cast_length!(decompressor.total_in(), "Zlib decompressor", "read bytes")?;
+        let written_before: usize = cast_length!(decompressor.total_out(), "Zlib decompressor", "written bytes")?;
+
+        let status = decompressor
+            .decompress(raw_data, &mut buf, FlushDecompress::Finish)
+            .map_err(|err| Error::Other {
+                context: ErrorContext::new("Zlib decompression failed").with_reason(err.to_string()),
+            })?;
+
+        let read_after: usize = cast_length!(decompressor.total_in(), "Zlib decompressor", "read bytes")?;
+        let written_after: usize = cast_length!(decompressor.total_out(), "Zlib decompressor", "written bytes")?;
+
+        let read_len = read_after - read_before;
+        let written_len = written_after - written_before;
+
+        decompressed_data.extend_from_slice(&buf[0..written_len]);
+        raw_data = &raw_data[read_len..];
+
+        match status {
+            Status::BufError => {
+                if written_len == 0 && read_len == 0 {
+                    break;
+                }
+                if written_len == 0 {
+                    return Err(anyhow!("decompression error: invalid input data"));
+                }
+            }
+            Status::StreamEnd => break,
+            Status::Ok => {}
+        }
+    }
+
+    Ok(decompressed_data)
 }

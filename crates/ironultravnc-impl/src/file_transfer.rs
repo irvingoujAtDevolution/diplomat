@@ -1,3 +1,4 @@
+use flate2::Decompress as ZlibDecompressor;
 use ironultravnc_pdu::file_transfer::UltraFileTransferVersion;
 use ironvnc_file_transfer::FileTransferStorage;
 
@@ -11,6 +12,7 @@ pub struct FileTransferCtx {
     pub file_transfer_available: Option<bool>,
     pub directory_contents_reception: bool,
     pub version: Option<UltraFileTransferVersion>,
+    pub zlib_decompressor: ZlibDecompressor,
 }
 
 impl FileTransferCtx {
@@ -21,6 +23,7 @@ impl FileTransferCtx {
             file_transfer_available: None,
             directory_contents_reception: false,
             version: None,
+            zlib_decompressor: ZlibDecompressor::new(true),
         }
     }
 }

@@ -1,0 +1,134 @@
+use core::fmt::{Display, Formatter};
+
+use ironvnc_core::{
+    cast_length, check_fixed_part_size, ensure_size, impl_pdu_borrowing, Decode, Encode, Error, FindLength, Hint,
+    IntoOwned, ReadCursor, StaticHint, VncSlice, WriteCursor,
+};
+
+use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
+use crate::file_transfer::ContentParam;
+
+const FILE_PACKET_MODE_DELTA: u32 = 2;
+const FILE_PACKET_MODE_COMPRESSED: u32 = 1;
+const FILE_PACKET_MODE_PLAIN: u32 = 0;
+
+#[derive(Debug)]
+pub struct FilePacketHint;
+
+impl Hint for FilePacketHint {
+    fn as_str(&self) -> &'static str {
+        "FilePacket"
+    }
+}
+
+/// A slice of the transferred file.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum FilePacket<'a> {
+    /// Data is sent uncompressed. The max length is 8K.
+    Plain(VncSlice<'a>),
+    /// Data is sent compressed. The max length is 9K.
+    Compressed(VncSlice<'a>),
+    /// Delta transfer. Skip the given amount of bytes from the current position.
+    Delta(u32),
+}
+
+impl StaticHint for FilePacket<'_> {
+    const HINT: &'static dyn Hint = &FilePacketHint;
+}
+
+impl_pdu_borrowing!(FilePacket, OwnedFilePacket);
+
+impl FindLength for FilePacket<'_> {
+    const FIXED_PART_SIZE: usize = UltraFileTransferSubHeader::FIXED_PART_SIZE;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
+
+        let UltraFileTransferSubHeader { size, length, .. } = UltraFileTransferSubHeader::decode(bytes)?;
+
+        if size == FILE_PACKET_MODE_DELTA {
+            Ok(Some(Self::FIXED_PART_SIZE))
+        } else {
+            Ok(Some(length + Self::FIXED_PART_SIZE))
+        }
+    }
+}
+
+impl<'a, 'de: 'a> Decode<'de> for FilePacket<'a> {
+    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        let UltraFileTransferSubHeader { length, size, .. } = UltraFileTransferSubHeader::decode_cursor(src)?;
+
+        if size == FILE_PACKET_MODE_DELTA {
+            return Ok(Self::Delta(cast_length!(length, "delta length")?));
+        }
+
+        ensure_size!(in: src, size: length);
+        let data = VncSlice::from_slice(src.read_slice(length));
+
+        if size == FILE_PACKET_MODE_PLAIN {
+            Ok(Self::Plain(data))
+        } else {
+            // Any other size is threaded as a compressed data, although there is FILE_PACKET_MODE_COMPRESSED constant.
+            Ok(Self::Compressed(data))
+        }
+    }
+}
+
+impl Encode for FilePacket<'_> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.frame_length());
+
+        let (size, length, payload) = match &self {
+            FilePacket::Plain(data) => (FILE_PACKET_MODE_PLAIN, data.len(), data.as_bytes()),
+            FilePacket::Compressed(data) => (FILE_PACKET_MODE_COMPRESSED, data.len(), data.as_bytes()),
+            FilePacket::Delta(length) => (
+                FILE_PACKET_MODE_DELTA,
+                cast_length!(*length, "delta length")?,
+                &[] as &[u8],
+            ),
+        };
+
+        UltraFileTransferSubHeader {
+            content_param: ContentParam(0),
+            size,
+            length,
+        }
+        .encode_cursor(dst)?;
+
+        dst.write_slice(payload);
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        UltraFileTransferSubHeader::FIXED_PART_SIZE
+            + match self {
+                FilePacket::Plain(data) => data.len(),
+                FilePacket::Compressed(data) => data.len(),
+                FilePacket::Delta(_) => 0,
+            }
+    }
+}
+
+impl IntoOwned for FilePacket<'_> {
+    type Owned = OwnedFilePacket;
+
+    fn into_owned(self) -> Self::Owned {
+        match self {
+            FilePacket::Plain(data) => FilePacket::Plain(data.into_owned()),
+            FilePacket::Compressed(data) => FilePacket::Compressed(data.into_owned()),
+            FilePacket::Delta(length) => FilePacket::Delta(length),
+        }
+    }
+}
+
+impl Display for FilePacket<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        match &self {
+            FilePacket::Plain(data) => write!(f, "FilePacket with {} of bytes", data.len()),
+            FilePacket::Compressed(data) => write!(f, "FilePacket with {} of compressed bytes", data.len()),
+            FilePacket::Delta(length) => write!(f, "FilePacket delta transfer of {} bytes", length),
+        }
+    }
+}

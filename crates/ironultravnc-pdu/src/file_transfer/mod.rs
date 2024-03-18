@@ -8,6 +8,7 @@ mod directory_content;
 mod directory_packet;
 mod file_checksums;
 mod file_header;
+mod file_packet;
 mod file_transfer_request;
 mod sub_header;
 
@@ -15,6 +16,7 @@ pub use directory_content::{DirectoryContentRequest, LocationRequest};
 pub use directory_packet::{DirectoryPacket, Drive, DriveType, Drives, FileData};
 pub use file_checksums::{FileChecksums, OwnedFileChecksums};
 pub use file_header::{FileHeader, FileStatus, OwnedFileHeader, SystemTime};
+pub use file_packet::{FilePacket, OwnedFilePacket};
 pub use file_transfer_request::FileTransferRequest;
 
 use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
@@ -36,6 +38,7 @@ impl ContentType {
     pub const DIRECTORY_PACKET: Self = Self(2);
     pub const FILE_TRANSFER_REQUEST: Self = Self(3);
     pub const FILE_HEADER: Self = Self(4);
+    pub const FILE_PACKET: Self = Self(5);
     pub const ABORT: Self = Self(7);
     pub const FILE_CHECKSUMS: Self = Self(12);
     pub const SESSION_START: Self = Self(15);
@@ -62,6 +65,7 @@ pub enum UltraFileTransferHint {
     DirectoryPacket,
     FileTransferRequest,
     FileHeader,
+    FilePacket,
     Abort,
     FileChecksums,
     SessionStart,
@@ -75,6 +79,7 @@ impl Hint for UltraFileTransferHint {
             UltraFileTransferHint::DirectoryPacket => "DirectoryPacket",
             UltraFileTransferHint::FileTransferRequest => "FileTransferRequest",
             UltraFileTransferHint::FileHeader => "FileHeader",
+            UltraFileTransferHint::FilePacket => "FilePacket",
             UltraFileTransferHint::Abort => "Abort",
             UltraFileTransferHint::FileChecksums => "FileChecksums",
             UltraFileTransferHint::SessionStart => "SessionStart",
@@ -108,6 +113,8 @@ pub enum UltraFileTransfer<'a> {
     FileTransferRequest(FileTransferRequest<'a>),
     /// First packet of a file transfer, containing file features.
     FileHeader(FileHeader<'a>),
+    /// One chunk of the file.
+    FilePacket(FilePacket<'a>),
     /// It's a session abort if there's ongoing file transfer.
     ///
     /// Otherwise, It's sent by an ancient server(<= 18) in response to permission request.
@@ -136,6 +143,7 @@ impl UltraFileTransfer<'_> {
             UltraFileTransfer::DirectoryPacket(_) => ContentType::DIRECTORY_PACKET,
             UltraFileTransfer::FileTransferRequest(_) => ContentType::FILE_TRANSFER_REQUEST,
             UltraFileTransfer::FileHeader(_) => ContentType::FILE_HEADER,
+            UltraFileTransfer::FilePacket(_) => ContentType::FILE_PACKET,
             UltraFileTransfer::Abort { .. } => ContentType::ABORT,
             UltraFileTransfer::FileChecksums(_) => ContentType::FILE_CHECKSUMS,
             UltraFileTransfer::SessionStart => ContentType::SESSION_START,
@@ -155,6 +163,7 @@ impl GetHint for UltraFileTransfer<'_> {
             UltraFileTransfer::DirectoryPacket(_) => &UltraFileTransferHint::DirectoryPacket,
             UltraFileTransfer::FileTransferRequest(_) => &UltraFileTransferHint::FileTransferRequest,
             UltraFileTransfer::FileHeader(_) => &UltraFileTransferHint::FileHeader,
+            UltraFileTransfer::FilePacket(_) => &UltraFileTransferHint::FilePacket,
             UltraFileTransfer::Abort { .. } => &UltraFileTransferHint::Abort,
             UltraFileTransfer::FileChecksums(_) => &UltraFileTransferHint::FileChecksums,
             UltraFileTransfer::SessionStart => &UltraFileTransferHint::SessionStart,
@@ -176,6 +185,12 @@ impl BodyFindLength for UltraFileTransfer<'_> {
                     return Ok(None);
                 };
                 file_header_size
+            }
+            ContentType::FILE_PACKET => {
+                let Some(file_packet_size) = FilePacket::find_frame_length(&bytes[1..])? else {
+                    return Ok(None);
+                };
+                file_packet_size
             }
             // TODO: Implement FindLength for other sub packets to be consistent.
             _ => {
@@ -205,6 +220,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for UltraFileTransfer<'a> {
                 Ok(Self::FileTransferRequest(FileTransferRequest::decode_cursor(src)?))
             }
             ContentType::FILE_HEADER => Ok(Self::FileHeader(FileHeader::decode_cursor(src)?)),
+            ContentType::FILE_PACKET => Ok(Self::FilePacket(FilePacket::decode_cursor(src)?)),
             ContentType::ABORT => {
                 let UltraFileTransferSubHeader {
                     content_param,
@@ -262,6 +278,7 @@ impl EncodeBody for UltraFileTransfer<'_> {
             UltraFileTransfer::FileHeader(file_header) => {
                 file_header.encode_cursor(dst)?;
             }
+            UltraFileTransfer::FilePacket(file_packet) => file_packet.encode_cursor(dst)?,
             UltraFileTransfer::Abort { version, permission } => {
                 UltraFileTransferSubHeader {
                     content_param: ContentParam(*version),
@@ -301,6 +318,9 @@ impl EncodeBody for UltraFileTransfer<'_> {
             UltraFileTransfer::FileHeader(file_header) => {
                 Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + file_header.frame_length()
             }
+            UltraFileTransfer::FilePacket(file_packet) => {
+                Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + file_packet.frame_length()
+            }
             UltraFileTransfer::Abort { .. } => Self::BODY_FIXED_PART_SIZE,
             UltraFileTransfer::FileChecksums(file_checksums) => {
                 Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + file_checksums.frame_length()
@@ -330,6 +350,7 @@ impl IntoOwned for UltraFileTransfer<'_> {
                 UltraFileTransfer::FileChecksums(file_checksums.into_owned())
             }
             UltraFileTransfer::FileHeader(file_header) => UltraFileTransfer::FileHeader(file_header.into_owned()),
+            UltraFileTransfer::FilePacket(file_packet) => UltraFileTransfer::FilePacket(file_packet.into_owned()),
         }
     }
 }
