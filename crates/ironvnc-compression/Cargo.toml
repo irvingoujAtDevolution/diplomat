@@ -1,0 +1,24 @@
+[package]
+name = "ironvnc-compression"
+version = "0.1.0"
+readme = "README.md"
+description = "Common compression algorithms for VNC protocol implementation"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+doctest = false
+test = false
+
+[features]
+default = []
+zlib = ["dep:flate2"]
+
+[dependencies]
+ironvnc-core.workspace = true
+flate2 = { version = "1.0", features = ["zlib"], optional = true }

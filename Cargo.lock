@@ -1322,12 +1322,15 @@ dependencies = [
  "ecb",
  "ironard-mvs",
  "ironard-pdu",
+ "ironvnc-compression",
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",
+ "ironvnc-rfbext-impl",
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
+ "rgb",
  "tracing",
 ]
 
@@ -1577,6 +1580,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironvnc-compression"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "ironvnc-core",
+]
+
+[[package]]
 name = "ironvnc-connector"
 version = "0.1.0"
 dependencies = [
@@ -1684,8 +1695,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "arbitrary",
- "flate2",
  "imgref",
+ "ironvnc-compression",
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",

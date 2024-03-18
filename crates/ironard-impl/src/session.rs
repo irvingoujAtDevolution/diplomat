@@ -10,6 +10,7 @@ use ironvnc_core::{
 };
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
+use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction};
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc_session::{
@@ -17,6 +18,7 @@ use ironvnc_session::{
     SessionResult,
 };
 
+use crate::cursor::ArdCursorImageDecoder;
 use crate::input_event::{ArdInputEncryptor, UnixTimeNowFn};
 use crate::AES128_KEY_LEN;
 
@@ -53,6 +55,9 @@ impl SessionPreset for ArdPreset {
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info_2));
+
+        let raw_decoder = RawDecoder::new(session.ctx.display.pixel_format);
+        session.register_rectangle_handler(ArdCursorImageDecoder::new(raw_decoder));
 
         // Initializing the MVS decoder is a fallible operation.
         // Defer creation of the MVS decoder, and handle the failure as part of the session event handling.

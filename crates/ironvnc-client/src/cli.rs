@@ -59,7 +59,7 @@ pub struct Args {
     #[arg(long)]
     pub desktop_size: Option<DesktopSize>,
 
-    /// Connect to UltraVNC virtual display with resolution specified in `dekstop-size` argument.
+    /// Connect to UltraVNC virtual display with resolution specified in `desktop-size` argument.
     #[arg(long, requires = "desktop_size")]
     pub ultra_virtual_display: bool,
 }

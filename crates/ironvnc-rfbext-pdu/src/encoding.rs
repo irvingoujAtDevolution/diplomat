@@ -119,7 +119,7 @@ bitflags! {
         /// | :---------------------- | :---------  | :------------------------ |
         /// | *bytesPerPixel*         |   ``PIXEL`` | *subrect-pixel-value*     |
         /// | 1                       |   ``U8``    | *x-and-y-position*        |
-        /// | 1                       |   ``U8``    | *width-and-heigh*         |
+        /// | 1                       |   ``U8``    | *width-and-height*         |
         ///
         /// If not set, all subrectangles are the same colour, the foreground colour;
         /// if the **ForegroundSpecified** bit wasn't set then the foreground is the same as the last tile.
@@ -128,7 +128,7 @@ bitflags! {
         /// | No. of bytes            |   Type      | Description               |
         /// | :---------------------- | :---------  | :------------------------ |
         /// | 1                       |   ``U8``    | *x-and-y-position*        |
-        /// | 1                       |   ``U8``    | *width-and-heigh*         |
+        /// | 1                       |   ``U8``    | *width-and-height*         |
         ///
         /// The position and size of each subrectangle is specified in two bytes, *x-and-y-position*
         /// and *width-and-height*. The most-significant four bits of *x-and-y-position* specify the X position,

@@ -73,9 +73,9 @@ fn hextile_subrects_strategy(width: u8, height: u8) -> (usize, BoxedStrategy<Vec
                 debug_assert!(y_subrect < 0x7F);
 
                 let position = x_subrect | (y_subrect << 4);
-                let dimentions = width | (height << 4);
+                let dimensions = width | (height << 4);
 
-                let subrect = [position, dimentions];
+                let subrect = [position, dimensions];
 
                 [subrects.as_slice(), &subrect[..]].concat()
             })

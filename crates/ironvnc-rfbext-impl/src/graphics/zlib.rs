@@ -1,12 +1,10 @@
 extern crate alloc;
 
-use alloc::string::ToString;
-use alloc::vec;
 use alloc::vec::Vec;
 
-use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 use imgref::ImgRef;
-use ironvnc_core::{cast_length, Error, ErrorContext};
+use ironvnc_compression::zlib;
+use ironvnc_core::{Error, WriteBuf};
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, PixelsEncoder, Region};
 use ironvnc_rfc6143_impl::raw::{RawDecoder, RawEncoder};
 use rgb::RGB8;
@@ -19,62 +17,23 @@ use rgb::RGB8;
 #[derive(Debug)]
 pub struct ZlibDecoder {
     raw_decoder: RawDecoder,
-    decompressor: Decompress,
+    zlib_decompressor: zlib::Decompressor,
 }
 
 impl ZlibDecoder {
     pub fn new(raw_decoder: RawDecoder) -> Self {
         Self {
             raw_decoder,
-            decompressor: Decompress::new(/* zlib header */ true),
+            zlib_decompressor: zlib::Decompressor::new(zlib::DecompressionConfig::default().with_header()),
         }
     }
 }
 
 impl PixelsDecoder for ZlibDecoder {
-    fn decode(&mut self, mut raw_data: &[u8], region: Region, framebuffer: &mut Framebuffer) -> Result<(), Error> {
-        let mut decompressed_data = Vec::new();
-        let mut buf = [0; 1024];
-
-        loop {
-            let read_before: usize = cast_length!(self.decompressor.total_in(), "Zlib decompressor", "read bytes")?;
-            let written_before: usize =
-                cast_length!(self.decompressor.total_out(), "Zlib decompressor", "written bytes")?;
-
-            let status = self
-                .decompressor
-                .decompress(raw_data, &mut buf, FlushDecompress::Finish)
-                .map_err(|err| Error::Other {
-                    context: ErrorContext::new("Zlib decompression failed").with_reason(err.to_string()),
-                })?;
-
-            let read_after: usize = cast_length!(self.decompressor.total_in(), "Zlib decompressor", "read bytes")?;
-            let written_after: usize =
-                cast_length!(self.decompressor.total_out(), "Zlib decompressor", "written bytes")?;
-
-            let read_len = read_after - read_before;
-            let written_len = written_after - written_before;
-
-            decompressed_data.extend_from_slice(&buf[0..written_len]);
-            raw_data = &raw_data[read_len..];
-
-            match status {
-                Status::BufError => {
-                    if written_len == 0 && read_len == 0 {
-                        break;
-                    }
-                    if written_len == 0 {
-                        return Err(Error::Other {
-                            context: ErrorContext::new("Decompression error").with_reason("Invalid input data"),
-                        });
-                    }
-                }
-                Status::StreamEnd => break,
-                Status::Ok => {}
-            }
-        }
-
-        self.raw_decoder.decode(&decompressed_data, region, framebuffer)
+    fn decode(&mut self, raw_data: &[u8], region: Region, framebuffer: &mut Framebuffer) -> Result<(), Error> {
+        let mut decompressed_data = WriteBuf::new();
+        self.zlib_decompressor.decompress(raw_data, &mut decompressed_data)?;
+        self.raw_decoder.decode(decompressed_data.filled(), region, framebuffer)
     }
 }
 
@@ -86,14 +45,14 @@ impl PixelsDecoder for ZlibDecoder {
 #[derive(Debug)]
 pub struct ZlibEncoder {
     raw_encoder: RawEncoder,
-    compressor: Compress,
+    zlib_compressor: zlib::Compressor,
 }
 
 impl ZlibEncoder {
     pub fn new(raw_encoder: RawEncoder) -> Self {
         Self {
             raw_encoder,
-            compressor: Compress::new(Compression::fast(), /* zlib header */ true),
+            zlib_compressor: zlib::Compressor::new(zlib::CompressionConfig::default().with_header()),
         }
     }
 }
@@ -108,45 +67,14 @@ impl PixelsEncoder for ZlibEncoder {
 
         let raw_buf = self.raw_encoder.encode(data)?;
 
-        let mut data_to_compress = raw_buf.as_slice();
-        let mut total_written = 0;
+        let mut compressed = WriteBuf::from_vec(Vec::with_capacity(raw_buf.len()));
 
-        let mut compressed_pixels = vec![0; raw_buf.len()];
+        self.zlib_compressor.compress(&raw_buf, &mut compressed)?;
 
-        loop {
-            let read_before: usize = cast_length!(self.compressor.total_in(), "Zlib compressor", "read bytes")?;
-            let written_before: usize = cast_length!(self.compressor.total_out(), "Zlib compressor", "written bytes")?;
+        let compressed_size = compressed.filled().len();
+        let mut compressed = compressed.into_inner();
+        compressed.truncate(compressed_size);
 
-            let status = self
-                .compressor
-                .compress(
-                    data_to_compress,
-                    &mut compressed_pixels[total_written..],
-                    FlushCompress::Finish,
-                )
-                .map_err(|err| Error::Other {
-                    context: ErrorContext::new("Zlib compression failed").with_reason(err.to_string()),
-                })?;
-
-            let read_after: usize = cast_length!(self.compressor.total_in(), "Zlib compressor", "read bytes")?;
-            let written_after: usize = cast_length!(self.compressor.total_out(), "Zlib compressor", "written bytes")?;
-
-            let read_len = read_after - read_before;
-            let written_len = written_after - written_before;
-
-            total_written += written_len;
-            data_to_compress = &data_to_compress[read_len..];
-
-            match status {
-                Status::BufError => {
-                    let len = compressed_pixels.len();
-                    compressed_pixels.resize(len * 2, 0);
-                }
-                Status::StreamEnd => break,
-                Status::Ok => {}
-            }
-        }
-
-        Ok(compressed_pixels[0..total_written].to_vec())
+        Ok(compressed)
     }
 }

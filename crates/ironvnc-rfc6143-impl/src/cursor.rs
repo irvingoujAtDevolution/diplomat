@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Context};
 use ironvnc_core::{EncodingId, ReadCursor, RectangleHeader};
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, PointerIcon, Region};
-use ironvnc_rfc6143_pdu::encoding::{self, CursorImage};
+use ironvnc_rfc6143_pdu::encoding::CursorImage;
 use ironvnc_session::{DisplayCtx, RectangleHandler, SessionEvent};
 use rgb::{RGB8, RGBA8};
 
@@ -44,7 +44,7 @@ impl RectangleHandler for CursorImageDecoder {
         // > as part of an update.
 
         let mut payload = ReadCursor::new(payload);
-        let pdu = match encoding::CursorImage::decode(&mut payload, pixel_format, header.width, header.height) {
+        let pdu = match CursorImage::decode(&mut payload, pixel_format, header.width, header.height) {
             Ok(cursor_image) => {
                 trace!(
                     cursor_bitmask_len = cursor_image.bitmask().len(),
