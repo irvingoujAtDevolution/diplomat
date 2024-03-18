@@ -1,8 +1,8 @@
-use ironultravnc_pdu::file_transfer::{UltraFileTransfer, UltraFileTransferVersion};
+use ironultravnc_pdu::file_transfer::{FileStatus, UltraFileTransfer, UltraFileTransferVersion};
 use ironvnc_core::{Decode, Error, FindLength, TypeTag, WriteBuf};
 use ironvnc_session::{MessageHandler, Session, SessionCtx, SessionPreset, SessionResult};
 
-use crate::{FileTransferCtx, StorageFactory, TransferStatus};
+use crate::{FileTransfer, FileTransferCtx, StorageFactory, TransferStatus};
 
 pub struct UltraPreset {
     storage_factory: Option<StorageFactory>,
@@ -62,6 +62,20 @@ impl MessageHandler for UltraFileTransferHandler {
             }
             UltraFileTransfer::FileTransferRequest(_) => {
                 warn!("Server sent FileTransferRequest that is only expected to be sent by client");
+            }
+            UltraFileTransfer::FileHeader(file_header) => {
+                let filename = String::from_utf8_lossy(file_header.name.as_bytes());
+
+                if file_header.status == FileStatus::Failed {
+                    error!(?filename, "Server failed to open the file");
+                    return Ok(());
+                }
+
+                let storage = file_transfer_ctx.storage_factory.open_storage(filename.as_ref())?;
+                debug!(?filename, "Server opened the file");
+
+                file_transfer_ctx.status =
+                    TransferStatus::DownloadPending(FileTransfer::new(filename.to_string(), storage));
             }
             UltraFileTransfer::Abort { permission, .. } => {
                 if file_transfer_ctx.status.is_running() {

@@ -1,9 +1,11 @@
 use std::borrow::Cow;
 
 use ironultravnc_pdu::file_transfer::{
-    DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileChecksums, FileData, FileTransferRequest,
-    LocationRequest, OwnedFileChecksums, OwnedUltraFileTransfer, UltraFileTransfer,
+    DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileChecksums, FileData, FileHeader,
+    FileStatus, FileTransferRequest, LocationRequest, OwnedFileChecksums, OwnedFileHeader, OwnedUltraFileTransfer,
+    SystemTime, UltraFileTransfer,
 };
+use ironvnc_core::VncString;
 use proptest::collection::vec;
 use proptest::prelude::{prop, Just, Strategy};
 use proptest::prop_oneof;
@@ -19,6 +21,7 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
         content_request().prop_map(UltraFileTransfer::DirectoryContentRequest),
         directory_packet().prop_map(UltraFileTransfer::DirectoryPacket),
         file_transfer_request().prop_map(UltraFileTransfer::FileTransferRequest),
+        file_header().prop_map(UltraFileTransfer::FileHeader)
     ]
 }
 
@@ -85,8 +88,53 @@ fn drive() -> impl Strategy<Value = Drive> {
 fn file_transfer_request() -> impl Strategy<Value = FileTransferRequest<'static>> {
     (prop::bool::ANY, vnc_string()).prop_map(|(compression, path)| FileTransferRequest { compression, path })
 }
+
 fn file_checksums() -> impl Strategy<Value = OwnedFileChecksums> {
     (0..5usize).prop_flat_map(|count| {
         vec(prop::num::u32::ANY, count).prop_map(|checksums| FileChecksums(Cow::Owned(checksums)))
     })
+}
+
+fn file_header() -> impl Strategy<Value = OwnedFileHeader> {
+    (filename(), prop_oneof![file_status_opened(), Just(FileStatus::Failed),])
+        .prop_map(|(name, status)| FileHeader { name, status })
+}
+
+fn filename() -> impl Strategy<Value = VncString> {
+    vec(prop::char::range('A', 'z').prop_map(|char| char as u8), 0..128)
+        .prop_map(VncString::from)
+        .no_shrink()
+}
+
+fn file_status_opened() -> impl Strategy<Value = FileStatus> {
+    (
+        prop::num::u64::ANY,
+        prop_oneof![system_time().prop_map(Some), Just(None),],
+    )
+        .prop_map(|(size, timestamp)| FileStatus::Opened { size, timestamp })
+}
+
+fn system_time() -> impl Strategy<Value = SystemTime> {
+    (
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+    )
+        .prop_map(
+            |(year, month, day_of_week, day, hour, minute, second, milliseconds)| SystemTime {
+                year,
+                month,
+                day_of_week,
+                day,
+                hour,
+                minute,
+                second,
+                milliseconds,
+            },
+        )
 }

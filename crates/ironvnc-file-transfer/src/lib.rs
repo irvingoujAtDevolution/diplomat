@@ -6,10 +6,12 @@ use core::fmt::Debug;
 use anyhow::anyhow;
 use ironvnc_core::Error;
 
+pub type FileTransferStorage = Box<dyn Storage + Send + Sync + 'static>;
+
 /// Allows clients to create their own [`Storage`] factories.
 pub trait StorageFactory: Debug {
     /// Returns a new boxed [`Storage`] that will store a file at `path`.
-    fn open_storage(&self, path: &str) -> Result<Box<dyn Storage>, Error>;
+    fn open_storage(&self, path: &str) -> Result<FileTransferStorage, Error>;
 }
 
 /// File storage interface.

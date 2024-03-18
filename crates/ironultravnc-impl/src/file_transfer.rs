@@ -1,8 +1,7 @@
 use ironultravnc_pdu::file_transfer::UltraFileTransferVersion;
-use ironvnc_core::VncString;
+use ironvnc_file_transfer::FileTransferStorage;
 
 pub type StorageFactory = Box<dyn ironvnc_file_transfer::StorageFactory + Send + Sync + 'static>;
-pub type Storage = Box<dyn ironvnc_file_transfer::Storage + Send + Sync + 'static>;
 
 /// Stores file transfer-related information.
 #[derive(Debug)]
@@ -52,12 +51,12 @@ impl TransferStatus {
 #[derive(Debug)]
 pub struct FileTransfer {
     pub checksums: Option<Vec<u32>>,
-    pub file_name: VncString,
-    pub storage: Storage,
+    pub file_name: String,
+    pub storage: FileTransferStorage,
 }
 
 impl FileTransfer {
-    pub fn new(file_name: VncString, storage: Storage) -> Self {
+    pub fn new(file_name: String, storage: FileTransferStorage) -> Self {
         FileTransfer {
             checksums: Default::default(),
             file_name,

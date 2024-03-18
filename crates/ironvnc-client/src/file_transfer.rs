@@ -4,14 +4,16 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 use ironvnc::core::{cast_int, Error, ErrorContext};
-use ironvnc::file_transfer::{Storage, StorageFactory, StorageRead, StorageRename, StorageSeek, StorageWrite};
+use ironvnc::file_transfer::{
+    FileTransferStorage, StorageFactory, StorageRead, StorageRename, StorageSeek, StorageWrite,
+};
 
 /// A [`StorageFactory`] implementation.
 #[derive(Debug)]
 pub struct StorageFactoryImpl;
 
 impl StorageFactory for StorageFactoryImpl {
-    fn open_storage(&self, path: &str) -> Result<Box<dyn Storage>, Error> {
+    fn open_storage(&self, path: &str) -> Result<FileTransferStorage, Error> {
         let path = PathBuf::from(path);
 
         let file = File::options()
@@ -23,7 +25,7 @@ impl StorageFactory for StorageFactoryImpl {
                 context: ErrorContext::new("can't open a file at the provided path").with_reason(e.to_string()),
             })?;
 
-        Ok(Box::new(FileStorage { file, path }) as Box<dyn Storage>)
+        Ok(Box::new(FileStorage { file, path }))
     }
 }
 

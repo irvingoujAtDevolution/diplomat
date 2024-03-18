@@ -34,6 +34,14 @@ impl<'a> FileData<'a> {
     fn decode_cursor<'de: 'a>(src: &mut ReadCursor<'de>, length: usize) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
+        if length < FileData::FIXED_PART_SIZE {
+            return Err(Error::InvalidMessage {
+                name: Self::NAME,
+                field: "data",
+                reason: "data length is less than is expected to parse FileData",
+            });
+        }
+
         let attributes = src.read_u32();
         let creation_time = src.read_u64();
         let access_time = src.read_u64();
