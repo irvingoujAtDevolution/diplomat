@@ -95,7 +95,7 @@ impl arbitrary::Arbitrary<'_> for FileStatus {
             0 => {
                 let size = u.arbitrary()?;
 
-                // Note: FileStatus::Opened with the u64::MAX is not possible since size u64::NAX identifies FileStatus::Failed case.
+                // Note: FileStatus::Opened with the u64::MAX is not possible since size u64::MAX identifies FileStatus::Failed case.
                 // We need to explicitly filter it out since it breaks encoding/decoding round trip in this case.
                 if size == u64::MAX {
                     return Err(arbitrary::Error::IncorrectFormat);
