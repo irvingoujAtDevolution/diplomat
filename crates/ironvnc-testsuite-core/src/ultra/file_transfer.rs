@@ -21,6 +21,7 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
         file_transfer_request().prop_map(UltraFileTransfer::FileTransferRequest),
         file_header().prop_map(UltraFileTransfer::FileHeader),
         file_packet().prop_map(UltraFileTransfer::FilePacket),
+        file_header().prop_map(UltraFileTransfer::FileTransferOffer)
     ]
 }
 

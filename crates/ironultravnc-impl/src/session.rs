@@ -134,6 +134,12 @@ impl MessageHandler for UltraFileTransferHandler {
                     };
                 }
             }
+            UltraFileTransfer::FileTransferOffer(offer) => {
+                warn!(
+                    ?offer,
+                    "Server sent FileTransferOffer that is only expected to be sent by client"
+                );
+            }
             UltraFileTransfer::FileChecksums(checksums) => {
                 debug!("Server sent file checksums");
                 if let TransferStatus::UploadPending(file_transfer) = &mut file_transfer_ctx.status {
