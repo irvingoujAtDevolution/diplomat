@@ -73,6 +73,10 @@ impl Decompressor {
 
         Ok(())
     }
+
+    pub fn reset(&mut self, zlib_header: bool) {
+        self.inner.reset(zlib_header)
+    }
 }
 
 fn decompression_error(reason: String) -> Error {

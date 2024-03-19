@@ -1466,8 +1466,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "arbitrary",
- "flate2",
  "ironultravnc-pdu",
+ "ironvnc-compression",
  "ironvnc-core",
  "ironvnc-file-transfer",
  "ironvnc-session",

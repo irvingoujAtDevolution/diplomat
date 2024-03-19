@@ -25,7 +25,7 @@ ironvnc-core.workspace = true
 ironultravnc-pdu.workspace = true
 ironvnc-file-transfer.workspace = true
 ironvnc-session.workspace = true
+ironvnc-compression = { workspace = true, features = ["zlib"] }
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 anyhow = "1.0"
-flate2 = {version = "1.0", features = ["zlib"]} # TODO: Use ironvnc-compression when https://github.com/Devolutions/IronVNC/pull/366 is merged
