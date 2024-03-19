@@ -21,12 +21,10 @@ std = ["ironvnc-core/std"]
 arbitrary = ["std", "dep:arbitrary", "ironvnc-core/arbitrary", "rand_core/getrandom"]
 
 [dependencies]
-ironard-mvs.workspace = true
 ironrealvnc-pdu.workspace = true
 ironultravnc-pdu.workspace = true
 ironvencrypt-pdu.workspace = true
 ironvnc-core.workspace = true
-ironvnc-graphics.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 tap = "1.0"
 tracing.workspace = true

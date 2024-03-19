@@ -379,12 +379,10 @@ dependencies = [
  "des",
  "eax",
  "ecb",
- "ironard-mvs",
  "ironrealvnc-pdu",
  "ironultravnc-pdu",
  "ironvencrypt-pdu",
  "ironvnc-core",
- "ironvnc-graphics",
  "ironvnc-rfc6143-pdu",
  "md5",
  "num-bigint-dig",
@@ -401,7 +399,6 @@ name = "ironvnc-core"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "bitflags",
  "zeroize",
 ]
 

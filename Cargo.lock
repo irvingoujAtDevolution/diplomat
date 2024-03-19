@@ -57,9 +57,9 @@ dependencies = [
 
 [[package]]
 name = "ahash"
-version = "0.8.6"
+version = "0.8.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "91429305e9f0a25f6205c5b8e0d2db09e0708a7a6df0f42212bb56c32c8ac97a"
+checksum = "e89da841a80418a9b391ebaea17f5c112ffaaa96f621d2c285b5174da76b9011"
 dependencies = [
  "cfg-if",
  "getrandom",
@@ -1326,7 +1326,6 @@ dependencies = [
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",
- "ironvnc-rfbext-impl",
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
@@ -1377,18 +1376,6 @@ dependencies = [
  "ironrdp-pdu",
  "png",
  "thiserror",
-]
-
-[[package]]
-name = "ironrdp-cliprdr-native"
-version = "0.1.0"
-source = "git+https://github.com/Devolutions/IronRDP.git?rev=7519d8c#7519d8cc8357549873ad604f4c80b462f7a490a5"
-dependencies = [
- "ironrdp-cliprdr",
- "ironrdp-svc",
- "thiserror",
- "tracing",
- "windows",
 ]
 
 [[package]]
@@ -1545,7 +1532,6 @@ dependencies = [
  "anyhow",
  "bytes",
  "clap",
- "flate2",
  "ironvnc",
  "ironvnc-async",
  "ironvnc-clipboard",
@@ -1553,7 +1539,6 @@ dependencies = [
  "ironvnc-tokio",
  "rand_core",
  "smallvec",
- "tap",
  "tokio",
  "tokio-rustls",
  "tracing",
@@ -1569,11 +1554,8 @@ dependencies = [
  "flate2",
  "ironrdp-cliprdr",
  "ironrdp-cliprdr-format",
- "ironrdp-cliprdr-native",
  "ironvnc-core",
- "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
- "ironvnc-session",
  "tokio",
  "tracing",
  "windows",
@@ -1597,12 +1579,10 @@ dependencies = [
  "des",
  "eax",
  "ecb",
- "ironard-mvs",
  "ironrealvnc-pdu",
  "ironultravnc-pdu",
  "ironvencrypt-pdu",
  "ironvnc-core",
- "ironvnc-graphics",
  "ironvnc-rfc6143-pdu",
  "md5",
  "num-bigint-dig",
@@ -1619,7 +1599,6 @@ name = "ironvnc-core"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "bitflags 2.4.2",
  "bstr",
  "bytes",
  "zeroize",
@@ -1873,7 +1852,6 @@ dependencies = [
  "rustls-pki-types",
  "smallvec",
  "softbuffer",
- "tap",
  "time",
  "tracing",
  "tracing-subscriber",
@@ -4029,18 +4007,18 @@ dependencies = [
 
 [[package]]
 name = "zerocopy"
-version = "0.7.30"
+version = "0.7.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "306dca4455518f1f31635ec308b6b3e4eb1b11758cefafc782827d0aa7acb5c7"
+checksum = "74d4d3961e53fa4c9a25a8637fc2bfaf2595b3d3ae34875568a5cf64787716be"
 dependencies = [
  "zerocopy-derive",
 ]
 
 [[package]]
 name = "zerocopy-derive"
-version = "0.7.30"
+version = "0.7.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be912bf68235a88fbefd1b73415cb218405958d1655b2ece9035a19920bdf6ba"
+checksum = "9ce1b18ccd8e73a9321186f97e46f9f04b778851177567b1975109d26a08d2a6"
 dependencies = [
  "proc-macro2",
  "quote",
