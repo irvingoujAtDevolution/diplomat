@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Context};
-use ironultravnc_pdu::file_transfer::{FilePacket, FileStatus, UltraFileTransfer, UltraFileTransferVersion};
+use ironultravnc_pdu::file_transfer::{Abort, FilePacket, FileStatus, UltraFileTransfer, UltraFileTransferVersion};
 use ironvnc_compression::zlib::{DecompressionConfig, Decompressor};
 use ironvnc_core::{cast_length, Decode, Error, FindLength, TypeTag, WriteBuf};
 use ironvnc_session::{MessageHandler, Session, SessionCtx, SessionPreset, SessionResult};
@@ -116,7 +116,7 @@ impl MessageHandler for UltraFileTransferHandler {
                     }
                 }
             }
-            UltraFileTransfer::Abort { permission, .. } => {
+            UltraFileTransfer::Abort(Abort { permission, .. }) => {
                 if file_transfer_ctx.status.is_running() {
                     debug!("Received file transfer abort...Closing session");
                     file_transfer_ctx.status = TransferStatus::SessionClosed;

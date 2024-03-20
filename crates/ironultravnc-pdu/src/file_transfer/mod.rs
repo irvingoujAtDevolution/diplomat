@@ -4,6 +4,7 @@ use ironvnc_core::{
     WriteCursor,
 };
 
+mod abort;
 mod directory_content;
 mod directory_packet;
 mod file_checksums;
@@ -12,6 +13,7 @@ mod file_packet;
 mod file_transfer_request;
 mod sub_header;
 
+pub use abort::Abort;
 pub use directory_content::{DirectoryContentRequest, LocationRequest};
 pub use directory_packet::{DirectoryPacket, Drive, DriveType, Drives, FileData};
 pub use file_checksums::{FileChecksums, OwnedFileChecksums};
@@ -118,19 +120,8 @@ pub enum UltraFileTransfer<'a> {
     FileHeader(FileHeader<'a>),
     /// One chunk of the file.
     FilePacket(FilePacket<'a>),
-    /// It's a session abort if there's ongoing file transfer.
-    ///
-    /// Otherwise, It's sent by an ancient server(<= 18) in response to permission request.
-    /// The permission value has the following meaning:
-    /// * u32::MAX - File transfer is not allowed.
-    /// * Other - File transfer is available.
-    ///
-    /// See: [UltraVNC source code][source].
-    ///
-    /// The version is set to  the file transfer version when sent from client and equal to 0 when sent from the server.
-    ///
-    /// [source]: https://github.com/ultravnc/UltraVNC/blob/29de68dbb015c5c1607125da785c8fd4218dd7ce/vncviewer/FileTransfer.cpp#L602-L620
-    Abort { permission: u32, version: u16 },
+    /// The file transfer must be aborted, whatever the state.
+    Abort(Abort),
     /// The client offers to send a file to the server.
     ///
     /// Note:
@@ -156,7 +147,7 @@ impl UltraFileTransfer<'_> {
             UltraFileTransfer::FileTransferRequest(_) => ContentType::FILE_TRANSFER_REQUEST,
             UltraFileTransfer::FileHeader(_) => ContentType::FILE_HEADER,
             UltraFileTransfer::FilePacket(_) => ContentType::FILE_PACKET,
-            UltraFileTransfer::Abort { .. } => ContentType::ABORT,
+            UltraFileTransfer::Abort(_) => ContentType::ABORT,
             UltraFileTransfer::FileTransferOffer(_) => ContentType::FILE_TRANSFER_OFFER,
             UltraFileTransfer::FileChecksums(_) => ContentType::FILE_CHECKSUMS,
             UltraFileTransfer::SessionStart => ContentType::SESSION_START,
@@ -177,7 +168,7 @@ impl GetHint for UltraFileTransfer<'_> {
             UltraFileTransfer::FileTransferRequest(_) => &UltraFileTransferHint::FileTransferRequest,
             UltraFileTransfer::FileHeader(_) => &UltraFileTransferHint::FileHeader,
             UltraFileTransfer::FilePacket(_) => &UltraFileTransferHint::FilePacket,
-            UltraFileTransfer::Abort { .. } => &UltraFileTransferHint::Abort,
+            UltraFileTransfer::Abort(_) => &UltraFileTransferHint::Abort,
             UltraFileTransfer::FileTransferOffer { .. } => &UltraFileTransferHint::FileTransferOffer,
             UltraFileTransfer::FileChecksums(_) => &UltraFileTransferHint::FileChecksums,
             UltraFileTransfer::SessionStart => &UltraFileTransferHint::SessionStart,
@@ -187,35 +178,35 @@ impl GetHint for UltraFileTransfer<'_> {
 }
 
 impl BodyFindLength for UltraFileTransfer<'_> {
-    const BODY_FIXED_PART_SIZE: usize = 1 /* content type */ + UltraFileTransferSubHeader::FIXED_PART_SIZE;
+    const BODY_FIXED_PART_SIZE: usize = 1 /* content type */;
 
     fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         check_body_fixed_part_size!(in: bytes);
 
         let content_type = ContentType(bytes[0]);
-        let sub_packet_length = match content_type {
-            ContentType::FILE_HEADER | ContentType::FILE_TRANSFER_OFFER => {
-                let Some(file_header_size) = FileHeader::find_frame_length(&bytes[1..])? else {
-                    return Ok(None);
-                };
-                file_header_size
-            }
-            ContentType::FILE_PACKET => {
-                let Some(file_packet_size) = FilePacket::find_frame_length(&bytes[1..])? else {
-                    return Ok(None);
-                };
-                file_packet_size
-            }
-            // TODO: Implement FindLength for other sub packets to be consistent.
+        let find_frame_length_fn = match content_type {
+            ContentType::DIRECTORY_CONTENT_REQUEST => DirectoryContentRequest::find_frame_length,
+            ContentType::DIRECTORY_PACKET => DirectoryPacket::find_frame_length,
+            ContentType::FILE_TRANSFER_REQUEST => FileTransferRequest::find_frame_length,
+            ContentType::FILE_HEADER => FileHeader::find_frame_length,
+            ContentType::FILE_PACKET => FilePacket::find_frame_length,
+            ContentType::ABORT => Abort::find_frame_length,
+            ContentType::FILE_TRANSFER_OFFER => FileHeader::find_frame_length,
+            ContentType::FILE_CHECKSUMS => FileChecksums::find_frame_length,
+            ContentType::SESSION_START | ContentType::SESSION_END => UltraFileTransferSubHeader::find_frame_length,
             _ => {
-                let Some(sub_header_length) = UltraFileTransferSubHeader::find_frame_length(&bytes[1..])? else {
-                    return Ok(None);
-                };
-                sub_header_length
+                return Err(Error::UnexpectedMessageType {
+                    name: "content_type",
+                    got: content_type.0,
+                })
             }
         };
 
-        Ok(Some(1 /* content type */ + sub_packet_length))
+        let Some(sub_packet_length) = find_frame_length_fn(&bytes[1..])? else {
+            return Ok(None);
+        };
+
+        Ok(Some(Self::BODY_FIXED_PART_SIZE + sub_packet_length))
     }
 }
 
@@ -235,21 +226,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for UltraFileTransfer<'a> {
             }
             ContentType::FILE_HEADER => Ok(Self::FileHeader(FileHeader::decode_cursor(src)?)),
             ContentType::FILE_PACKET => Ok(Self::FilePacket(FilePacket::decode_cursor(src)?)),
-            ContentType::ABORT => {
-                let UltraFileTransferSubHeader {
-                    content_param,
-                    length,
-                    size,
-                } = UltraFileTransferSubHeader::decode_cursor(src)?;
-
-                ensure_size!(in: src, size: length);
-                let _data = src.read_slice(length);
-
-                Ok(Self::Abort {
-                    permission: size,
-                    version: content_param.0,
-                })
-            }
+            ContentType::ABORT => Ok(Self::Abort(Abort::decode_cursor(src)?)),
             ContentType::FILE_TRANSFER_OFFER => Ok(Self::FileTransferOffer(FileHeader::decode_cursor(src)?)),
             ContentType::FILE_CHECKSUMS => Ok(Self::FileChecksums(FileChecksums::decode_cursor(src)?)),
             ContentType::SESSION_START | ContentType::SESSION_END => {
@@ -294,14 +271,7 @@ impl EncodeBody for UltraFileTransfer<'_> {
                 file_header.encode_cursor(dst)?;
             }
             UltraFileTransfer::FilePacket(file_packet) => file_packet.encode_cursor(dst)?,
-            UltraFileTransfer::Abort { version, permission } => {
-                UltraFileTransferSubHeader {
-                    content_param: ContentParam(*version),
-                    size: *permission,
-                    length: 0,
-                }
-                .encode_cursor(dst)?;
-            }
+            UltraFileTransfer::Abort(abort) => abort.encode_cursor(dst)?,
             UltraFileTransfer::FileTransferOffer(file_header) => file_header.encode_cursor(dst)?,
             UltraFileTransfer::FileChecksums(file_checksums) => {
                 file_checksums.encode_cursor(dst)?;
@@ -322,30 +292,23 @@ impl EncodeBody for UltraFileTransfer<'_> {
     fn body_length(&self) -> usize {
         match self {
             UltraFileTransfer::DirectoryContentRequest(content_request) => {
-                Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE
-                    + content_request.frame_length()
+                Self::BODY_FIXED_PART_SIZE + content_request.frame_length()
             }
-            UltraFileTransfer::DirectoryPacket(packet) => {
-                Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + packet.frame_length()
-            }
+            UltraFileTransfer::DirectoryPacket(packet) => Self::BODY_FIXED_PART_SIZE + packet.frame_length(),
             UltraFileTransfer::FileTransferRequest(file_transfer) => {
-                Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + file_transfer.frame_length()
+                Self::BODY_FIXED_PART_SIZE + file_transfer.frame_length()
             }
-            UltraFileTransfer::FileHeader(file_header) => {
-                Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + file_header.frame_length()
-            }
-            UltraFileTransfer::FilePacket(file_packet) => {
-                Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + file_packet.frame_length()
-            }
-            UltraFileTransfer::Abort { .. } => Self::BODY_FIXED_PART_SIZE,
+            UltraFileTransfer::FileHeader(file_header) => Self::BODY_FIXED_PART_SIZE + file_header.frame_length(),
+            UltraFileTransfer::FilePacket(file_packet) => Self::BODY_FIXED_PART_SIZE + file_packet.frame_length(),
+            UltraFileTransfer::Abort(abort) => Self::BODY_FIXED_PART_SIZE + abort.frame_length(),
             UltraFileTransfer::FileTransferOffer(file_header) => {
-                Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + file_header.frame_length()
+                Self::BODY_FIXED_PART_SIZE + file_header.frame_length()
             }
             UltraFileTransfer::FileChecksums(file_checksums) => {
-                Self::BODY_FIXED_PART_SIZE - UltraFileTransferSubHeader::FIXED_PART_SIZE + file_checksums.frame_length()
+                Self::BODY_FIXED_PART_SIZE + file_checksums.frame_length()
             }
-            UltraFileTransfer::SessionStart => Self::BODY_FIXED_PART_SIZE,
-            UltraFileTransfer::SessionEnd => Self::BODY_FIXED_PART_SIZE,
+            UltraFileTransfer::SessionStart => Self::BODY_FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE,
+            UltraFileTransfer::SessionEnd => Self::BODY_FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE,
         }
     }
 }
@@ -355,12 +318,6 @@ impl IntoOwned for UltraFileTransfer<'_> {
 
     fn into_owned(self) -> Self::Owned {
         match self {
-            UltraFileTransfer::SessionStart => UltraFileTransfer::SessionStart,
-            UltraFileTransfer::SessionEnd => UltraFileTransfer::SessionEnd,
-            UltraFileTransfer::Abort { version, permission } => UltraFileTransfer::Abort { version, permission },
-            UltraFileTransfer::FileTransferOffer(file_header) => {
-                UltraFileTransfer::FileTransferOffer(file_header.into_owned())
-            }
             UltraFileTransfer::DirectoryContentRequest(content_requests) => {
                 UltraFileTransfer::DirectoryContentRequest(content_requests.into_owned())
             }
@@ -368,11 +325,17 @@ impl IntoOwned for UltraFileTransfer<'_> {
             UltraFileTransfer::FileTransferRequest(file_transfer) => {
                 UltraFileTransfer::FileTransferRequest(file_transfer.into_owned())
             }
+            UltraFileTransfer::FileHeader(file_header) => UltraFileTransfer::FileHeader(file_header.into_owned()),
+            UltraFileTransfer::FilePacket(file_packet) => UltraFileTransfer::FilePacket(file_packet.into_owned()),
+            UltraFileTransfer::Abort(abort) => UltraFileTransfer::Abort(abort),
+            UltraFileTransfer::FileTransferOffer(file_header) => {
+                UltraFileTransfer::FileTransferOffer(file_header.into_owned())
+            }
             UltraFileTransfer::FileChecksums(file_checksums) => {
                 UltraFileTransfer::FileChecksums(file_checksums.into_owned())
             }
-            UltraFileTransfer::FileHeader(file_header) => UltraFileTransfer::FileHeader(file_header.into_owned()),
-            UltraFileTransfer::FilePacket(file_packet) => UltraFileTransfer::FilePacket(file_packet.into_owned()),
+            UltraFileTransfer::SessionStart => UltraFileTransfer::SessionStart,
+            UltraFileTransfer::SessionEnd => UltraFileTransfer::SessionEnd,
         }
     }
 }

@@ -21,6 +21,14 @@ impl StaticName for DirectoryContentRequest<'_> {
     const NAME: &'static str = "DirectoryContentRequest";
 }
 
+impl FindLength for DirectoryContentRequest<'_> {
+    const FIXED_PART_SIZE: usize = UltraFileTransferSubHeader::FIXED_PART_SIZE;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        UltraFileTransferSubHeader::find_frame_length(bytes)
+    }
+}
+
 impl<'a, 'de: 'a> Decode<'de> for DirectoryContentRequest<'a> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         let UltraFileTransferSubHeader {

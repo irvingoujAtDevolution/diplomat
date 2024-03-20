@@ -1,5 +1,5 @@
 use ironultravnc_pdu::file_transfer::{
-    DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileChecksums, FileData, FileHeader,
+    Abort, DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileChecksums, FileData, FileHeader,
     FilePacket, FileStatus, FileTransferRequest, LocationRequest, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket,
     OwnedUltraFileTransfer, SystemTime, UltraFileTransfer,
 };
@@ -12,22 +12,21 @@ use crate::rfb::vnc_string;
 
 pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
     prop_oneof![
-        Just(UltraFileTransfer::SessionStart),
-        Just(UltraFileTransfer::SessionEnd),
-        abort(),
-        file_checksums().prop_map(UltraFileTransfer::FileChecksums),
         content_request().prop_map(UltraFileTransfer::DirectoryContentRequest),
-        directory_packet().prop_map(UltraFileTransfer::DirectoryPacket),
+        file_packet().prop_map(UltraFileTransfer::FilePacket),
         file_transfer_request().prop_map(UltraFileTransfer::FileTransferRequest),
         file_header().prop_map(UltraFileTransfer::FileHeader),
-        file_packet().prop_map(UltraFileTransfer::FilePacket),
-        file_header().prop_map(UltraFileTransfer::FileTransferOffer)
+        directory_packet().prop_map(UltraFileTransfer::DirectoryPacket),
+        abort().prop_map(UltraFileTransfer::Abort),
+        file_header().prop_map(UltraFileTransfer::FileTransferOffer),
+        file_checksums().prop_map(UltraFileTransfer::FileChecksums),
+        Just(UltraFileTransfer::SessionStart),
+        Just(UltraFileTransfer::SessionEnd),
     ]
 }
 
-pub fn abort() -> impl Strategy<Value = OwnedUltraFileTransfer> {
-    (proptest::num::u32::ANY, proptest::num::u16::ANY)
-        .prop_map(|(permission, version)| UltraFileTransfer::Abort { permission, version })
+pub fn abort() -> impl Strategy<Value = Abort> {
+    (proptest::num::u32::ANY, proptest::num::u16::ANY).prop_map(|(permission, version)| Abort { permission, version })
 }
 
 fn content_request() -> impl Strategy<Value = DirectoryContentRequest<'static>> {
