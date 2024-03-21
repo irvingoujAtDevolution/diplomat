@@ -20,7 +20,7 @@ const FUZZ_TARGETS: &[&str] = &[
 const COV_IGNORE_REGEX: &str =
     "(xtask|crates/ironvnc-client|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing)";
 const TESTSUITE_PACKAGES_ARGS: &[&str] = &["-p", "ironvnc-testsuite-core", "-p", "ironvnc-testsuite-extra"];
-const NIGHTLY_TOOLCHAIN: &str = "nightly-2024-03-21";
+const NIGHTLY_TOOLCHAIN: &str = "nightly-2024-02-10";
 
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
