@@ -1,6 +1,7 @@
 use ironultravnc_pdu::file_transfer::{
-    Abort, DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileChecksums, FileData, FileHeader,
-    FilePacket, FileStatus, FileTransferRequest, LocationRequest, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket,
+    Abort, DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileAcceptHeader,
+    FileAcceptHeaderStatus, FileChecksums, FileData, FileHeader, FilePacket, FileStatus, FileTransferRequest,
+    LocationRequest, OwnedFileAcceptHeader, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket,
     OwnedUltraFileTransfer, SystemTime, UltraFileTransfer,
 };
 use ironvnc_core::VncString;
@@ -19,6 +20,7 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
         directory_packet().prop_map(UltraFileTransfer::DirectoryPacket),
         abort().prop_map(UltraFileTransfer::Abort),
         file_header().prop_map(UltraFileTransfer::FileTransferOffer),
+        file_accept_header().prop_map(UltraFileTransfer::FileAcceptHeader),
         file_checksums().prop_map(UltraFileTransfer::FileChecksums),
         Just(UltraFileTransfer::SessionStart),
         Just(UltraFileTransfer::SessionEnd),
@@ -146,4 +148,15 @@ fn file_packet() -> impl Strategy<Value = OwnedFilePacket> {
             .prop_map(FilePacket::Compressed)),
         prop::num::u32::ANY.prop_map(FilePacket::Delta),
     ]
+}
+
+fn file_accept_header() -> impl Strategy<Value = OwnedFileAcceptHeader> {
+    (
+        filename(),
+        prop_oneof![
+            Just(FileAcceptHeaderStatus::Failed),
+            Just(FileAcceptHeaderStatus::Successful)
+        ],
+    )
+        .prop_map(|(file_name, status)| FileAcceptHeader { file_name, status })
 }

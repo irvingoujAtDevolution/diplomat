@@ -1,5 +1,8 @@
 use anyhow::{anyhow, Context};
-use ironultravnc_pdu::file_transfer::{Abort, FilePacket, FileStatus, UltraFileTransfer, UltraFileTransferVersion};
+use ironultravnc_pdu::file_transfer::{
+    Abort, FileAcceptHeader, FileAcceptHeaderStatus, FilePacket, FileStatus, UltraFileTransfer,
+    UltraFileTransferVersion,
+};
 use ironvnc_compression::zlib::{DecompressionConfig, Decompressor};
 use ironvnc_core::{cast_length, Decode, Error, FindLength, TypeTag, WriteBuf};
 use ironvnc_session::{MessageHandler, Session, SessionCtx, SessionPreset, SessionResult};
@@ -139,6 +142,15 @@ impl MessageHandler for UltraFileTransferHandler {
                     ?offer,
                     "Server sent FileTransferOffer that is only expected to be sent by client"
                 );
+            }
+            UltraFileTransfer::FileAcceptHeader(FileAcceptHeader { file_name, status }) => {
+                let file_name = String::from_utf8_lossy(file_name.as_bytes());
+
+                if status == FileAcceptHeaderStatus::Failed {
+                    error!(?file_name, "Server couldn't create the file for some reason");
+                } else {
+                    info!(?file_name, "Server created the file");
+                }
             }
             UltraFileTransfer::FileChecksums(checksums) => {
                 debug!("Server sent file checksums");
