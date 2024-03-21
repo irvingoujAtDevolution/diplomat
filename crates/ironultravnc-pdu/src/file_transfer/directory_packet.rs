@@ -43,6 +43,9 @@ impl<'a> FileData<'a> {
         }
 
         let attributes = src.read_u32();
+
+        // FIXME: FILETIME parsing is incorrect. It's actually contains low and high parts.
+        // See https://learn.microsoft.com/ru-ru/windows/win32/api/minwinbase/ns-minwinbase-filetime.
         let creation_time = src.read_u64();
         let access_time = src.read_u64();
         let write_time = src.read_u64();

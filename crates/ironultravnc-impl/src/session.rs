@@ -4,10 +4,13 @@ use ironultravnc_pdu::file_transfer::{
     UltraFileTransferVersion,
 };
 use ironvnc_compression::zlib::{DecompressionConfig, Decompressor};
-use ironvnc_core::{cast_length, Decode, Error, FindLength, TypeTag, WriteBuf};
+use ironvnc_core::{cast_int, cast_length, Decode, Error, FindLength, TypeTag, WriteBuf};
+use ironvnc_file_transfer::{Date, FileTimes, Month, OffsetDateTime, Time};
 use ironvnc_session::{MessageHandler, Session, SessionCtx, SessionPreset, SessionResult};
 
 use crate::{FileTransfer, FileTransferCtx, StorageFactory, TransferStatus};
+
+const ULTRA_PARTIAL_FILE_SUFFIX: &str = "UVNCPFT-\0";
 
 pub struct UltraPreset {
     storage_factory: Option<StorageFactory>,
@@ -73,16 +76,64 @@ impl MessageHandler for UltraFileTransferHandler {
             UltraFileTransfer::FileHeader(file_header) => {
                 let filename = String::from_utf8_lossy(file_header.name.as_bytes());
 
-                if file_header.status == FileStatus::Failed {
-                    error!(?filename, "Server failed to open the file");
-                    return Ok(());
-                }
+                let (size, timestamp) = match file_header.status {
+                    FileStatus::Opened { size, timestamp } => {
+                        (cast_length!(size, "FileHeader", "file size")?, timestamp)
+                    }
+                    FileStatus::Failed => {
+                        error!(?filename, "Server failed to open the file");
+                        return Ok(());
+                    }
+                };
 
                 let storage = file_transfer_ctx.storage_factory.open_storage(filename.as_ref())?;
                 debug!(?filename, "Server opened the file");
 
                 file_transfer_ctx.status =
-                    TransferStatus::DownloadPending(FileTransfer::new(filename.to_string(), storage));
+                    TransferStatus::DownloadPending(FileTransfer::new(filename.to_string(), size, timestamp, storage));
+            }
+            UltraFileTransfer::Eof => {
+                let TransferStatus::DownloadPending(file_transfer) = &mut file_transfer_ctx.status else {
+                    return Err(anyhow!("Server sent EOF, but there isn't an ongoing download"));
+                };
+
+                if file_transfer.left_bytes != 0 {
+                    error!("Server sent EOF because an error happened");
+                    file_transfer_ctx.status = TransferStatus::SessionClosed;
+                } else {
+                    info!("File transfer finished. Server sent an EOF");
+
+                    if let Some(timestamp) = file_transfer.timestamp {
+                        let month: u8 = cast_int!(timestamp.month, "EndOfFile", "month")?;
+                        let day: u8 = cast_int!(timestamp.day, "EndOfFile", "day")?;
+
+                        let date = Date::from_calendar_date(i32::from(timestamp.year), Month::try_from(month)?, day)
+                            .context("Date::from_calendar_date")?;
+
+                        let hour: u8 = cast_int!(timestamp.hour, "EndOfFile", "hour")?;
+                        let minute: u8 = cast_int!(timestamp.minute, "EndOfFile", "minute")?;
+                        let second: u8 = cast_int!(timestamp.second, "EndOfFile", "second")?;
+
+                        let time = Time::from_hms(hour, minute, second).context("Time::from_hms")?;
+
+                        let date_time = OffsetDateTime::new_utc(date, time);
+
+                        file_transfer
+                            .storage
+                            .set_times(FileTimes::new().set_accessed(date_time).set_modified(date_time))?;
+                    }
+
+                    // Ultra adds a special suffix to unfinished files (directories aren't renamed).
+                    // We need to rename the file after the download completes.
+                    if let Some(filename) = file_transfer.file_name.strip_suffix(ULTRA_PARTIAL_FILE_SUFFIX) {
+                        file_transfer
+                            .storage
+                            .rename_file(filename)
+                            .context("Storage::rename_file")?;
+                    }
+
+                    file_transfer_ctx.status = TransferStatus::SessionClosed;
+                }
             }
             UltraFileTransfer::FilePacket(file_packet) => {
                 let TransferStatus::DownloadPending(file_transfer) = &mut file_transfer_ctx.status else {
@@ -91,12 +142,14 @@ impl MessageHandler for UltraFileTransferHandler {
 
                 trace!(%file_packet, "Server sent a file chunk");
 
-                match file_packet {
+                let read = match file_packet {
                     FilePacket::Plain(data) => {
                         file_transfer
                             .storage
                             .write_chunk(data.as_bytes())
                             .context("FileStorage::write_chunk")?;
+
+                        data.len()
                     }
                     FilePacket::Compressed(compressed) => {
                         file_transfer_ctx.buffer.clear();
@@ -112,12 +165,18 @@ impl MessageHandler for UltraFileTransferHandler {
                             .storage
                             .write_chunk(file_transfer_ctx.buffer.filled())
                             .context("FileStorage::write_chunk with decompressed data")?;
+
+                        file_transfer_ctx.buffer.filled().len()
                     }
                     FilePacket::Delta(length) => {
                         let length = cast_length!(length, "FilePacket", "delta length")?;
                         file_transfer.storage.seek(length).context("FileStorage::seek")?;
+
+                        length
                     }
-                }
+                };
+
+                file_transfer.left_bytes -= read;
             }
             UltraFileTransfer::Abort(Abort { permission, .. }) => {
                 if file_transfer_ctx.status.is_running() {

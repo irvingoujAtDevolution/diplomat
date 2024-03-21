@@ -1,11 +1,13 @@
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
 use ironvnc::core::{cast_int, Error, ErrorContext};
 use ironvnc::file_transfer::{
-    FileTransferStorage, StorageFactory, StorageRead, StorageRename, StorageSeek, StorageWrite,
+    FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageFactory, StorageRead, StorageRename, StorageSeek,
+    StorageWrite,
 };
 
 /// A [`StorageFactory`] implementation.
@@ -92,5 +94,29 @@ impl StorageSeek for FileStorage {
         )?;
 
         Ok(new_pos)
+    }
+}
+
+impl Storage for FileStorage {
+    fn set_times(&mut self, times: FileTimes) -> anyhow::Result<()> {
+        let offset_date_time_to_system_time = |time: OffsetDateTime| -> SystemTime {
+            SystemTime::UNIX_EPOCH + Duration::from_secs(time.unix_timestamp() as u64)
+        };
+
+        let mut std_times = fs::FileTimes::new();
+
+        std_times = if let Some(accessed) = times.accessed().map(offset_date_time_to_system_time) {
+            std_times.set_accessed(accessed)
+        } else {
+            std_times
+        };
+
+        std_times = if let Some(modified) = times.modified().map(offset_date_time_to_system_time) {
+            std_times.set_accessed(modified)
+        } else {
+            std_times
+        };
+
+        self.file.set_times(std_times).context("File::set_times")
     }
 }

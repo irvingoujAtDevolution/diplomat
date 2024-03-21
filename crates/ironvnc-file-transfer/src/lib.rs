@@ -5,6 +5,7 @@ use core::fmt::Debug;
 
 use anyhow::anyhow;
 use ironvnc_core::Error;
+pub use time::{Date, Month, OffsetDateTime, Time};
 
 pub type FileTransferStorage = Box<dyn Storage + Send + Sync + 'static>;
 
@@ -28,9 +29,10 @@ pub trait Storage: StorageRead + StorageWrite + StorageSeek + StorageRename + De
     fn read_chunk(&mut self, dst: &mut [u8]) -> anyhow::Result<()> {
         self.read_exact(dst)
     }
-}
 
-impl<T> Storage for T where T: StorageRead + StorageWrite + StorageSeek + StorageRename + Debug {}
+    /// Changes the timestamps of the underlying file.
+    fn set_times(&mut self, times: FileTimes) -> anyhow::Result<()>;
+}
 
 pub trait StorageRename {
     /// Renames the underlying storage file.
@@ -85,4 +87,37 @@ pub trait StorageSeek {
     ///
     /// `pos` is specified using an *absolute* value.
     fn seek(&mut self, pos: usize) -> anyhow::Result<usize>;
+}
+
+/// A `no_std` version of [_std::fs::FileTimes_](Source).
+///
+/// [Source]: https://doc.rust-lang.org/std/fs/struct.FileTimes.html
+#[derive(Debug, Default, Copy, Clone)]
+pub struct FileTimes {
+    accessed: Option<OffsetDateTime>,
+    modified: Option<OffsetDateTime>,
+}
+
+impl FileTimes {
+    pub fn new() -> Self {
+        Default::default()
+    }
+
+    pub fn set_accessed(mut self, accessed: OffsetDateTime) -> Self {
+        self.accessed = Some(accessed);
+        self
+    }
+
+    pub fn accessed(&self) -> Option<OffsetDateTime> {
+        self.accessed
+    }
+
+    pub fn set_modified(mut self, modified: OffsetDateTime) -> Self {
+        self.modified = Some(modified);
+        self
+    }
+
+    pub fn modified(&self) -> Option<OffsetDateTime> {
+        self.modified
+    }
 }

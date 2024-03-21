@@ -43,6 +43,7 @@ impl ContentType {
     pub const FILE_TRANSFER_REQUEST: Self = Self(3);
     pub const FILE_HEADER: Self = Self(4);
     pub const FILE_PACKET: Self = Self(5);
+    pub const EOF: Self = Self(6);
     pub const ABORT: Self = Self(7);
     pub const FILE_TRANSFER_OFFER: Self = Self(8);
     pub const FILE_ACCEPT_HEADER: Self = Self(9);
@@ -72,6 +73,7 @@ pub enum UltraFileTransferHint {
     FileTransferRequest,
     FileHeader,
     FilePacket,
+    Eof,
     Abort,
     FileTransferOffer,
     FileAcceptHeader,
@@ -88,6 +90,7 @@ impl Hint for UltraFileTransferHint {
             UltraFileTransferHint::FileTransferRequest => "FileTransferRequest",
             UltraFileTransferHint::FileHeader => "FileHeader",
             UltraFileTransferHint::FilePacket => "FilePacket",
+            UltraFileTransferHint::Eof => "Eof",
             UltraFileTransferHint::Abort => "Abort",
             UltraFileTransferHint::FileTransferOffer => "FileTransferOffer",
             UltraFileTransferHint::FileAcceptHeader => "FileAcceptHeader",
@@ -125,6 +128,7 @@ pub enum UltraFileTransfer<'a> {
     FileHeader(FileHeader<'a>),
     /// One chunk of the file.
     FilePacket(FilePacket<'a>),
+    Eof,
     /// The file transfer must be aborted, whatever the state.
     Abort(Abort),
     /// The client offers to send a file to the server.
@@ -154,6 +158,7 @@ impl UltraFileTransfer<'_> {
             UltraFileTransfer::FileTransferRequest(_) => ContentType::FILE_TRANSFER_REQUEST,
             UltraFileTransfer::FileHeader(_) => ContentType::FILE_HEADER,
             UltraFileTransfer::FilePacket(_) => ContentType::FILE_PACKET,
+            UltraFileTransfer::Eof => ContentType::EOF,
             UltraFileTransfer::Abort(_) => ContentType::ABORT,
             UltraFileTransfer::FileTransferOffer(_) => ContentType::FILE_TRANSFER_OFFER,
             UltraFileTransfer::FileAcceptHeader(_) => ContentType::FILE_ACCEPT_HEADER,
@@ -176,6 +181,7 @@ impl GetHint for UltraFileTransfer<'_> {
             UltraFileTransfer::FileTransferRequest(_) => &UltraFileTransferHint::FileTransferRequest,
             UltraFileTransfer::FileHeader(_) => &UltraFileTransferHint::FileHeader,
             UltraFileTransfer::FilePacket(_) => &UltraFileTransferHint::FilePacket,
+            UltraFileTransfer::Eof => &UltraFileTransferHint::Eof,
             UltraFileTransfer::Abort(_) => &UltraFileTransferHint::Abort,
             UltraFileTransfer::FileTransferOffer { .. } => &UltraFileTransferHint::FileTransferOffer,
             UltraFileTransfer::FileAcceptHeader(_) => &UltraFileTransferHint::FileAcceptHeader,
@@ -203,7 +209,9 @@ impl BodyFindLength for UltraFileTransfer<'_> {
             ContentType::FILE_TRANSFER_OFFER => FileHeader::find_frame_length,
             ContentType::FILE_ACCEPT_HEADER => FileAcceptHeader::find_frame_length,
             ContentType::FILE_CHECKSUMS => FileChecksums::find_frame_length,
-            ContentType::SESSION_START | ContentType::SESSION_END => UltraFileTransferSubHeader::find_frame_length,
+            ContentType::EOF | ContentType::SESSION_START | ContentType::SESSION_END => {
+                UltraFileTransferSubHeader::find_frame_length
+            }
             _ => {
                 return Err(Error::UnexpectedMessageType {
                     name: "content_type",
@@ -240,7 +248,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for UltraFileTransfer<'a> {
             ContentType::FILE_TRANSFER_OFFER => Ok(Self::FileTransferOffer(FileHeader::decode_cursor(src)?)),
             ContentType::FILE_ACCEPT_HEADER => Ok(Self::FileAcceptHeader(FileAcceptHeader::decode_cursor(src)?)),
             ContentType::FILE_CHECKSUMS => Ok(Self::FileChecksums(FileChecksums::decode_cursor(src)?)),
-            ContentType::SESSION_START | ContentType::SESSION_END => {
+            ContentType::SESSION_START | ContentType::SESSION_END | ContentType::EOF => {
                 let UltraFileTransferSubHeader { length, .. } = UltraFileTransferSubHeader::decode_cursor(src)?;
 
                 ensure_size!(in: src, size: length);
@@ -249,6 +257,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for UltraFileTransfer<'a> {
                 match content_type {
                     ContentType::SESSION_START => Ok(Self::SessionStart),
                     ContentType::SESSION_END => Ok(Self::SessionEnd),
+                    ContentType::EOF => Ok(Self::Eof),
                     _ => unreachable!(),
                 }
             }
@@ -288,7 +297,7 @@ impl EncodeBody for UltraFileTransfer<'_> {
             UltraFileTransfer::FileChecksums(file_checksums) => {
                 file_checksums.encode_cursor(dst)?;
             }
-            UltraFileTransfer::SessionStart | UltraFileTransfer::SessionEnd => {
+            UltraFileTransfer::SessionStart | UltraFileTransfer::SessionEnd | UltraFileTransfer::Eof => {
                 UltraFileTransferSubHeader {
                     content_param: ContentParam(0),
                     size: 0,
@@ -312,6 +321,7 @@ impl EncodeBody for UltraFileTransfer<'_> {
             }
             UltraFileTransfer::FileHeader(file_header) => Self::BODY_FIXED_PART_SIZE + file_header.frame_length(),
             UltraFileTransfer::FilePacket(file_packet) => Self::BODY_FIXED_PART_SIZE + file_packet.frame_length(),
+            UltraFileTransfer::Eof => Self::BODY_FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE,
             UltraFileTransfer::Abort(abort) => Self::BODY_FIXED_PART_SIZE + abort.frame_length(),
             UltraFileTransfer::FileTransferOffer(file_header) => {
                 Self::BODY_FIXED_PART_SIZE + file_header.frame_length()
@@ -340,6 +350,7 @@ impl IntoOwned for UltraFileTransfer<'_> {
             }
             UltraFileTransfer::FileHeader(file_header) => UltraFileTransfer::FileHeader(file_header.into_owned()),
             UltraFileTransfer::FilePacket(file_packet) => UltraFileTransfer::FilePacket(file_packet.into_owned()),
+            UltraFileTransfer::Eof => UltraFileTransfer::Eof,
             UltraFileTransfer::Abort(abort) => UltraFileTransfer::Abort(abort),
             UltraFileTransfer::FileTransferOffer(file_header) => {
                 UltraFileTransfer::FileTransferOffer(file_header.into_owned())

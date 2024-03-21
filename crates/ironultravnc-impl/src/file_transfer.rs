@@ -1,4 +1,4 @@
-use ironultravnc_pdu::file_transfer::UltraFileTransferVersion;
+use ironultravnc_pdu::file_transfer::{SystemTime, UltraFileTransferVersion};
 use ironvnc_compression::zlib::Decompressor;
 use ironvnc_core::WriteBuf;
 use ironvnc_file_transfer::FileTransferStorage;
@@ -44,14 +44,23 @@ pub struct FileTransfer {
     pub checksums: Option<Vec<u32>>,
     pub file_name: String,
     pub storage: FileTransferStorage,
+    pub left_bytes: usize,
+    pub timestamp: Option<SystemTime>,
 }
 
 impl FileTransfer {
-    pub fn new(file_name: String, storage: FileTransferStorage) -> Self {
+    pub fn new(
+        file_name: String,
+        left_bytes: usize,
+        timestamp: Option<SystemTime>,
+        storage: FileTransferStorage,
+    ) -> Self {
         FileTransfer {
             checksums: Default::default(),
             file_name,
             storage,
+            left_bytes,
+            timestamp,
         }
     }
 }
