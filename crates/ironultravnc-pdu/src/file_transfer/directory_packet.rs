@@ -44,13 +44,14 @@ impl<'a> FileData<'a> {
 
         let attributes = src.read_u32();
 
-        // FIXME: FILETIME parsing is incorrect. It's actually contains low and high parts.
+        // `creation_time`, `access_time` and `write_time` are `FILETIME`s structures.
+        // They come as pairs of low and high `u32`s.
         // See https://learn.microsoft.com/ru-ru/windows/win32/api/minwinbase/ns-minwinbase-filetime.
-        let creation_time = src.read_u64();
-        let access_time = src.read_u64();
-        let write_time = src.read_u64();
+        let creation_time = src.read_u64_low_high();
+        let access_time = src.read_u64_low_high();
+        let write_time = src.read_u64_low_high();
 
-        let size = u64::from(src.read_u32()) << u32::BITS | u64::from(src.read_u32());
+        let size = src.read_u64_high_low();
 
         // Skip dwReserved0 amd dwReserved1.
         Padding::<8>::read(src);
@@ -78,15 +79,11 @@ impl Encode for FileData<'_> {
         ensure_size!(in: dst, size: self.frame_length());
 
         dst.write_u32(self.attributes);
-        dst.write_u64(self.creation_time);
-        dst.write_u64(self.access_time);
-        dst.write_u64(self.write_time);
+        dst.write_u64_low_high(self.creation_time);
+        dst.write_u64_low_high(self.access_time);
+        dst.write_u64_low_high(self.write_time);
 
-        let mask = u64::from(u32::MAX);
-        let size_high = cast_int!(((self.size & (mask << u32::BITS)) >> u32::BITS), "size high")?;
-        let size_low = cast_int!((self.size & mask), "size low")?;
-        dst.write_u32(size_high);
-        dst.write_u32(size_low);
+        dst.write_u64_high_low(self.size);
 
         // Write dwReserved0 and dwReserved1.
         Padding::<8>::write(dst);
@@ -219,15 +216,16 @@ impl Drives {
         ensure_size!(in: src, size: length);
 
         let mut drives = Vec::with_capacity(length / Drive::FIXED_PART_SIZE);
+        if length > 0 {
+            while length >= Drive::FIXED_PART_SIZE {
+                drives.push(Drive::decode_cursor(src)?);
 
-        while length >= Drive::FIXED_PART_SIZE {
-            drives.push(Drive::decode_cursor(src)?);
+                length -= Drive::FIXED_PART_SIZE;
+            }
 
-            length -= Drive::FIXED_PART_SIZE;
+            // Drives list ends with a NULL.
+            Padding::<1>::read(src);
         }
-
-        // Drives list ends with a NULL.
-        Padding::<1>::read(src);
 
         Ok(Self(drives))
     }

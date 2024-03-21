@@ -89,7 +89,7 @@ pub trait StorageSeek {
     fn seek(&mut self, pos: usize) -> anyhow::Result<usize>;
 }
 
-/// A `no_std` version of [_std::fs::FileTimes_](Source).
+/// A `no_std` version of [`std::fs::FileTimes`](Source).
 ///
 /// [Source]: https://doc.rust-lang.org/std/fs/struct.FileTimes.html
 #[derive(Debug, Default, Copy, Clone)]
