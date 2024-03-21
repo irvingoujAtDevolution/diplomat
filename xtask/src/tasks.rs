@@ -8,7 +8,7 @@ use crate::section::Section;
 const CARGO: &str = env!("CARGO");
 const DUVET_VERSION: &str = "0.2.0";
 const WABT_VERSION: &str = "1.0.33";
-const CARGO_LLVM_COV_VERSION: &str = "0.5.33";
+const CARGO_LLVM_COV_VERSION: &str = "0.6.8";
 const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
 const FUZZ_TARGETS: &[&str] = &[
     "message_decoding",
@@ -20,7 +20,7 @@ const FUZZ_TARGETS: &[&str] = &[
 const COV_IGNORE_REGEX: &str =
     "(xtask|crates/ironvnc-client|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing)";
 const TESTSUITE_PACKAGES_ARGS: &[&str] = &["-p", "ironvnc-testsuite-core", "-p", "ironvnc-testsuite-extra"];
-const NIGHTLY_TOOLCHAIN: &str = "nightly-2023-11-08";
+const NIGHTLY_TOOLCHAIN: &str = "nightly-2024-03-21";
 
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
