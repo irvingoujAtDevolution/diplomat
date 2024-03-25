@@ -17,7 +17,7 @@ test = false
 [dependencies]
 ironvnc-core = { workspace = true, features = ["std", "bytes"] }
 ironvnc-async.workspace = true
-bytes = "1.5"
+bytes = "1.6"
 futures-util = { version = "0.3", features = ["io", "sink"] }
 # `futures-codec` has outdated dependencies (especially bytes "0.5"). `asynchronous-codec` is fork of `futures-codec` with  up-to-date dependencies
 asynchronous-codec = "0.7"
