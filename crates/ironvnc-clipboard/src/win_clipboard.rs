@@ -8,10 +8,11 @@ pub struct WinClipboard;
 
 /// Guard for [`WinClipboard`] instance.
 #[must_use]
+#[allow(dead_code)]
 pub struct WinClipboardGuard(ironrdp_cliprdr_native::WinClipboard);
 
 impl WinClipboard {
-    /// Initialize Windows clipboard bakcend.
+    /// Initialize Windows clipboard backend.
     ///
     /// # Safety
     /// - `handle` must be a valid window handle which should be valid for the lifetime of

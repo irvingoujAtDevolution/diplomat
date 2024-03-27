@@ -1379,6 +1379,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironrdp-cliprdr-native"
+version = "0.1.0"
+source = "git+https://github.com/Devolutions/IronRDP.git?rev=7519d8c#7519d8cc8357549873ad604f4c80b462f7a490a5"
+dependencies = [
+ "ironrdp-cliprdr",
+ "ironrdp-svc",
+ "thiserror",
+ "tracing",
+ "windows",
+]
+
+[[package]]
 name = "ironrdp-error"
 version = "0.1.0"
 source = "git+https://github.com/Devolutions/IronRDP.git?rev=7519d8c#7519d8cc8357549873ad604f4c80b462f7a490a5"
@@ -1554,6 +1566,7 @@ dependencies = [
  "flate2",
  "ironrdp-cliprdr",
  "ironrdp-cliprdr-format",
+ "ironrdp-cliprdr-native",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
  "tokio",

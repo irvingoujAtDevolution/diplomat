@@ -24,6 +24,7 @@ ironvnc-core.workspace = true
 
 ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP.git", rev = "7519d8c", optional = true }
 ironrdp-cliprdr-format = { git = "https://github.com/Devolutions/IronRDP.git", rev = "7519d8c" }
+ironrdp-cliprdr-native = { git = "https://github.com/Devolutions/IronRDP.git", rev = "7519d8c", optional = true }
 
 anyhow = "1"
 flate2 = { version = "1.0", features = ["zlib"] }
@@ -32,7 +33,7 @@ tracing.workspace = true
 
 [features]
 default = []
-cliprdr-proxy = ["dep:ironrdp-cliprdr"]
+cliprdr-proxy = ["dep:ironrdp-cliprdr", "dep:ironrdp-cliprdr-native"]
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.48", features = [
