@@ -429,10 +429,6 @@ pub enum SecurityResultV38<'a> {
     Ok,
     Failed { reason: VncStr<'a> },
     FailedTooManyAttempts { reason: VncStr<'a> },
-    // This security result doesn't have documentation. _UltraVNC_ client uses it to repeat authentication.
-    // Check if authentication type is `Ultra`, set the `rfbVncAuthContinue` flag (https://github.com/ultravnc/UltraVNC/blob/941c5b0828e742ed4d8d1a3f18c36ff8c1002bdb/winvnc/winvnc/vncclient.cpp#L1356)
-    // If `rfbVncAuthContinue` flag is set, reauthenticate again (https://github.com/ultravnc/UltraVNC/blob/941c5b0828e742ed4d8d1a3f18c36ff8c1002bdb/winvnc/winvnc/vncclient.cpp#L1417).
-    UltraAuthRepeat,
 }
 
 impl_pdu_borrowing!(SecurityResultV38, OwnedSecurityResultV38);
@@ -449,7 +445,6 @@ impl IntoOwned for SecurityResultV38<'_> {
             Self::FailedTooManyAttempts { reason } => SecurityResultV38::FailedTooManyAttempts {
                 reason: reason.into_owned(),
             },
-            Self::UltraAuthRepeat => SecurityResultV38::UltraAuthRepeat,
         }
     }
 }
@@ -487,7 +482,6 @@ impl Encode for SecurityResultV38<'_> {
                 dst.write_u32(2);
                 encode_string!(dst, reason, "reason");
             }
-            Self::UltraAuthRepeat => dst.write_u32(0xFFFFFFFF),
         }
 
         Ok(())
@@ -495,7 +489,7 @@ impl Encode for SecurityResultV38<'_> {
 
     fn frame_length(&self) -> usize {
         let additional_length = match self {
-            SecurityResultV38::Ok | SecurityResultV38::UltraAuthRepeat => 0,
+            SecurityResultV38::Ok => 0,
             SecurityResultV38::Failed { reason } | SecurityResultV38::FailedTooManyAttempts { reason } => {
                 reason.len() + 4
             }
@@ -519,7 +513,6 @@ impl<'de> Decode<'de> for SecurityResultV38<'de> {
             2 => Ok(Self::FailedTooManyAttempts {
                 reason: decode_string!(src, "reason"),
             }),
-            0xFFFFFFFF => Ok(Self::UltraAuthRepeat),
             3.. => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "status",

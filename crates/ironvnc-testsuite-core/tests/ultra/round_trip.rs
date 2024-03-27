@@ -1,4 +1,5 @@
 use ironultravnc_pdu::mslogon2::{MsLogon2AuthenticationPduHint, MsLogon2DhChallenge, MsLogon2Response};
+use ironultravnc_pdu::{UltraAuthRepeat, UltraAuthRepeatHint};
 use ironvnc_testsuite_core::{assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, ultra};
 use proptest::proptest;
 
@@ -10,6 +11,8 @@ fn any_payload() {
                 MsLogon2AuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<MsLogon2DhChallenge>(&payload),
                 MsLogon2AuthenticationPduHint::Response => assert_decode_encode_round_trip_property::<MsLogon2Response>(&payload),
             }
+        } else if ironvnc_core::hint_is::<UltraAuthRepeatHint>(hint) {
+            assert_decode_encode_round_trip_property::<UltraAuthRepeat>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -20,4 +23,5 @@ encode_decode_round_trip_tests! {
     generator_module: ultra,
     mslogon2_dh_challenge;
     mslogon2_response;
+    ultra_auth_repeat;
 }

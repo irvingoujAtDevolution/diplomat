@@ -1,32 +1,144 @@
-use ironvnc_core::{SecurityType, WriteBuf};
+use core::any::Any;
 
-use crate::client::GenericAuthIdentity;
+use ironultravnc_pdu::UltraAuthRepeat;
+use ironvnc_core::{Decode, SecurityType, WriteBuf};
+use ironvnc_rfc6143_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityListV37};
+
+use crate::client::{decode_security_types, encode_selected_security_type, GenericAuthIdentity, SecuritySelector};
 use crate::security_handshake::SecurityHandshake;
 use crate::{Error, NextFrameInfo, Sequence, State};
 
 // TODO(@CBenoit): move to `ironultravnc-impl`
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct UltraSecurityHandshake;
+pub struct UltraAuthIdentity(GenericAuthIdentity);
+
+impl TryFrom<&mut GenericAuthIdentity> for UltraAuthIdentity {
+    type Error = Error;
+
+    fn try_from(auth_identity: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
+        Ok(UltraAuthIdentity(GenericAuthIdentity {
+            password: auth_identity.password.take(),
+            username: auth_identity.username.take(),
+            rand: auth_identity.rand.take(),
+        }))
+    }
+}
+
+#[derive(Debug, Default)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum UltraSecurityHandshakeState {
+    #[default]
+    UltraAuthRepeat,
+    SecurityExchange,
+    SecurityHandshake {
+        handshake: Box<dyn SecurityHandshake<SecurityType>>,
+    },
+    Finished,
+}
+
+impl State for UltraSecurityHandshakeState {
+    fn name(&self) -> &'static str {
+        match &self {
+            UltraSecurityHandshakeState::UltraAuthRepeat => "AuthRepeat",
+            UltraSecurityHandshakeState::SecurityExchange => "SecurityExchange",
+            UltraSecurityHandshakeState::SecurityHandshake { .. } => "SecurityHandshake",
+            UltraSecurityHandshakeState::Finished => "Finished",
+        }
+    }
+
+    fn is_terminal(&self) -> bool {
+        matches!(self, UltraSecurityHandshakeState::Finished)
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+#[derive(Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct UltraSecurityHandshake {
+    security_selector: Box<dyn SecuritySelector>,
+    identity: UltraAuthIdentity,
+    version: ProtocolVersion,
+    state: UltraSecurityHandshakeState,
+}
 
 impl UltraSecurityHandshake {
-    pub fn new(_: GenericAuthIdentity) -> Self {
-        Self
+    pub fn new(
+        identity: UltraAuthIdentity,
+        security_selector: Box<dyn SecuritySelector>,
+        version: ProtocolVersion,
+    ) -> Self {
+        UltraSecurityHandshake {
+            identity,
+            security_selector,
+            state: Default::default(),
+            version,
+        }
     }
 }
 
 impl Sequence for UltraSecurityHandshake {
-    fn step(&mut self, _: &[u8], _: &mut WriteBuf) -> Result<usize, Error> {
-        Err(Error::new("Ultra security handshake doesn't authenticate"))
+    fn step(&mut self, input: &[u8], out: &mut WriteBuf) -> Result<usize, Error> {
+        match &mut self.state {
+            UltraSecurityHandshakeState::UltraAuthRepeat => {
+                let _ = UltraAuthRepeat::decode(input)?;
+
+                self.state = UltraSecurityHandshakeState::SecurityExchange;
+
+                Ok(0)
+            }
+            UltraSecurityHandshakeState::SecurityExchange => {
+                let security_types = decode_security_types(input, self.version)?;
+
+                let handshake = self
+                    .security_selector
+                    .select_security(&security_types, self.version, &mut self.identity.0)
+                    .ok_or(Error::new("Ultra server did not send any supported security type"))?;
+
+                let security_type = handshake.security_type();
+
+                debug!(%security_type, "Selected security type");
+
+                let written = encode_selected_security_type(out, security_type, self.version)?;
+
+                self.state = UltraSecurityHandshakeState::SecurityHandshake { handshake };
+
+                Ok(written)
+            }
+            UltraSecurityHandshakeState::SecurityHandshake { ref mut handshake } => {
+                let written = handshake.step(input, out)?;
+
+                if handshake.state().is_terminal() {
+                    self.state = UltraSecurityHandshakeState::Finished;
+                }
+
+                Ok(written)
+            }
+            UltraSecurityHandshakeState::Finished => Err(Error::new("Ultra authentication is finished")),
+        }
     }
 
     fn next_frame_info(&self) -> Option<NextFrameInfo> {
-        None
+        match &self.state {
+            UltraSecurityHandshakeState::UltraAuthRepeat => Some(expect_next_frame!(UltraAuthRepeat)),
+            UltraSecurityHandshakeState::SecurityExchange => {
+                if self.version >= ProtocolVersion::V3_7 {
+                    Some(expect_next_frame!(SecurityListV37))
+                } else {
+                    Some(expect_next_frame!(SecurityChoiceV33))
+                }
+            }
+            UltraSecurityHandshakeState::SecurityHandshake { ref handshake, .. } => handshake.next_frame_info(),
+            UltraSecurityHandshakeState::Finished => None,
+        }
     }
 
     fn state(&self) -> &dyn State {
-        &()
+        &self.state
     }
 }
 

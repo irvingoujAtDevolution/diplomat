@@ -4,6 +4,7 @@ use ironard_pdu::{
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
+use ironultravnc_pdu::UltraAuthRepeat;
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
@@ -126,4 +127,5 @@ wrapper! {
         ArdEncryptedInputEvent,
         ArdKeyEvent,
         ArdPointerEvent,
+        UltraAuthRepeat,
 }

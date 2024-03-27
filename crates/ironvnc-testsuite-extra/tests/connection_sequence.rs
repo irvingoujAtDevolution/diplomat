@@ -127,11 +127,15 @@ mod security_selectors {
         fn select_security(
             &self,
             types: &[SecurityType],
-            _: ProtocolVersion,
+            version: ProtocolVersion,
             auth_identity: &mut GenericAuthIdentity,
         ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
             if types.contains(&SecurityType::ULTRA) {
-                Some(Box::new(UltraSecurityHandshake))
+                Some(Box::new(UltraSecurityHandshake::new(
+                    auth_identity.try_into().ok()?,
+                    self.boxed_clone(),
+                    version,
+                )))
             } else if types.contains(&SecurityType::VNC_AUTHENTICATION) {
                 Some(Box::new(VncAuthenticationHandshake::new(
                     auth_identity.try_into().ok()?,
@@ -153,11 +157,15 @@ mod security_selectors {
         fn select_security(
             &self,
             types: &[SecurityType],
-            _: ProtocolVersion,
+            version: ProtocolVersion,
             auth_identity: &mut GenericAuthIdentity,
         ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
             if types.contains(&SecurityType::ULTRA) {
-                Some(Box::new(UltraSecurityHandshake))
+                Some(Box::new(UltraSecurityHandshake::new(
+                    auth_identity.try_into().ok()?,
+                    self.boxed_clone(),
+                    version,
+                )))
             } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
                 Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
             } else {
@@ -177,6 +185,7 @@ mod security_selectors {
     );
 }
 
+use ironultravnc_pdu::UltraAuthRepeat;
 use security_selectors::*;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
@@ -357,7 +366,7 @@ fn v38_ultra_authentication() -> TestCase {
                     SecurityType::VNC_AUTHENTICATION,
                 ],
             })
-            .with(SecurityResultV38::UltraAuthRepeat)
+            .with(UltraAuthRepeat)
             .with(SecurityListV37::Success {
                 security_types: vec![SecurityType::VNC_AUTHENTICATION],
             })
@@ -372,7 +381,7 @@ fn v38_ultra_authentication() -> TestCase {
         .with_security_selector(UltraSecuritySelector),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
-            security: SecurityType::VNC_AUTHENTICATION,
+            security: SecurityType::ULTRA,
             server_init: server_init(),
             authenticated_data: None,
         },
@@ -390,7 +399,7 @@ fn v38_mslogon2_security_case() -> TestCase {
                     SecurityType::VNC_AUTHENTICATION,
                 ],
             })
-            .with(SecurityResultV38::UltraAuthRepeat)
+            .with(UltraAuthRepeat)
             .with(SecurityListV37::Success {
                 security_types: vec![SecurityType::MSLOGONII_AUTHENTICATION],
             })
@@ -409,7 +418,7 @@ fn v38_mslogon2_security_case() -> TestCase {
         .with_security_selector(MsLogon2SecuritySelector),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
-            security: SecurityType::MSLOGONII_AUTHENTICATION,
+            security: SecurityType::ULTRA,
             server_init: server_init(),
             authenticated_data: None,
         },

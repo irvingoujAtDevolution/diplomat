@@ -360,21 +360,7 @@ impl Sequence for ClientConnector {
                 //# Once the protocol version has been decided, the server and client
                 //# must agree on the type of security to be used on the connection.
 
-                let security_types = if version >= ProtocolVersion::V3_7 {
-                    match SecurityListV37::decode(input)?.tap(|message| debug!(?message, "Received")) {
-                        SecurityListV37::Success { security_types } => security_types,
-                        SecurityListV37::Failure { reason } => {
-                            return Err(Error::new("connection failed").with_reason(reason));
-                        }
-                    }
-                } else {
-                    match SecurityChoiceV33::decode(input)?.tap(|message| debug!(?message, "Received")) {
-                        SecurityChoiceV33::Success { security_type } => alloc::vec![security_type],
-                        SecurityChoiceV33::Failure { reason } => {
-                            return Err(Error::new("connection failed").with_reason(reason));
-                        }
-                    }
-                };
+                let security_types = decode_security_types(input, version)?;
 
                 let Some(handshake) =
                     self.security_selector
@@ -387,19 +373,9 @@ impl Sequence for ClientConnector {
 
                 debug!(%security_type, "Selected security type");
 
-                let written = if version >= ProtocolVersion::V3_7 {
-                    //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
-                    //# If the server listed at least one valid security type supported by
-                    //# the client, the client sends back a single byte indicating which
-                    //# security type is to be used on the connection
-                    SecurityChoiceV37 { security_type }
-                        .tap(|message| debug!(?message, "Send"))
-                        .encode_buf(output)?
-                } else {
-                    0
-                };
+                let written = encode_selected_security_type(output, security_type, version)?;
 
-                let next_state = if handshakeless_security_types().contains(&security_type) {
+                let next_state = if security_type == SecurityType::NONE {
                     ClientConnectorState::WaitForSecurityResult {
                         version,
                         security: security_type,
@@ -466,7 +442,6 @@ impl Sequence for ClientConnector {
                             return Err(Error::new("security handshake failed because of too many attempts")
                                 .with_reason(reason))
                         }
-                        SecurityResultV38::UltraAuthRepeat => (0, ClientConnectorState::ExchangeSecurity { version }),
                     }
                 } else {
                     match SecurityResultV33::decode(input)?.tap(|message| debug!(?message, "Received")) {
@@ -601,7 +576,7 @@ impl SecuritySelector for DefaultSecuritySelector {
     fn select_security(
         &self,
         types: &[SecurityType],
-        _: ProtocolVersion,
+        version: ProtocolVersion,
         auth_identity: &mut GenericAuthIdentity,
     ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
         // QUESTION: Why shouldn't  we return an Result?
@@ -628,7 +603,11 @@ impl SecuritySelector for DefaultSecuritySelector {
                 auth_identity.try_into().ok()?,
             )))
         } else if types.contains(&SecurityType::ULTRA) {
-            Some(Box::new(UltraSecurityHandshake))
+            Some(Box::new(UltraSecurityHandshake::new(
+                auth_identity.try_into().ok()?,
+                self.boxed_clone(),
+                version,
+            )))
         } else if types.contains(&SecurityType::VNC_AUTHENTICATION) && auth_identity.password.is_some() {
             Some(Box::new(VncAuthenticationHandshake::new(
                 auth_identity.try_into().ok()?,
@@ -645,6 +624,42 @@ impl SecuritySelector for DefaultSecuritySelector {
     }
 }
 
-fn handshakeless_security_types() -> &'static [SecurityType] {
-    &[SecurityType::NONE, SecurityType::ULTRA]
+pub fn decode_security_types(input: &[u8], version: ProtocolVersion) -> Result<Vec<SecurityType>, Error> {
+    let security_types = if version >= ProtocolVersion::V3_7 {
+        match SecurityListV37::decode(input)?.tap(|message| debug!(?message, "Received")) {
+            SecurityListV37::Success { security_types } => security_types,
+            SecurityListV37::Failure { reason } => {
+                return Err(Error::new("connection failed").with_reason(reason));
+            }
+        }
+    } else {
+        match SecurityChoiceV33::decode(input)?.tap(|message| debug!(?message, "Received")) {
+            SecurityChoiceV33::Success { security_type } => alloc::vec![security_type],
+            SecurityChoiceV33::Failure { reason } => {
+                return Err(Error::new("connection failed").with_reason(reason));
+            }
+        }
+    };
+
+    Ok(security_types)
+}
+
+pub fn encode_selected_security_type(
+    output: &mut WriteBuf,
+    security_type: SecurityType,
+    version: ProtocolVersion,
+) -> Result<usize, Error> {
+    let written = if version >= ProtocolVersion::V3_7 {
+        //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
+        //# If the server listed at least one valid security type supported by
+        //# the client, the client sends back a single byte indicating which
+        //# security type is to be used on the connection
+        SecurityChoiceV37 { security_type }
+            .tap(|message| debug!(?message, "Send"))
+            .encode_buf(output)?
+    } else {
+        0
+    };
+
+    Ok(written)
 }
