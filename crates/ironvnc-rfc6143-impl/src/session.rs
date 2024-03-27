@@ -2,7 +2,7 @@ use ironvnc_core::{self, Decode as _, Encode as _, EncodingId, FindLength as _, 
 use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_pdu::client::{ClientCutText, KeyEvent, MouseButtonMask, PointerEvent};
 use ironvnc_rfc6143_pdu::clipboard::VncClipboard;
-use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText};
+use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 use ironvnc_session::{
     make_action_handler, make_message_handler, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent,
     SessionResult,
@@ -12,6 +12,7 @@ use crate::cursor::CursorImageDecoder;
 
 pub fn rfc6143_preset(session: &mut Session) {
     session.register_message_handler(make_message_handler(on_bell));
+    session.register_message_handler(make_message_handler(on_set_color_map_entries));
     session.register_message_handler(ServerCutTextHandler);
 
     let raw_decoder = crate::raw::RawDecoder::new(session.ctx.display.pixel_format);
@@ -28,6 +29,11 @@ pub fn rfc6143_preset(session: &mut Session) {
 
 pub fn on_bell(_: Bell) -> SessionResult<()> {
     debug!("Chime! Got a Bell message from the server");
+    Ok(())
+}
+
+pub fn on_set_color_map_entries(_: SetColorMapEntries) -> SessionResult<()> {
+    warn!("Server sent SetColorMapEntries. IronVNC ignores it");
     Ok(())
 }
 
