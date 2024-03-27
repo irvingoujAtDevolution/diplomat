@@ -18,7 +18,7 @@ env:
   RUSTUP_MAX_RETRIES: 10
   RUST_BACKTRACE: short
   CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
-  # Cache should never takes more than a few seconds to get downloaded.
+  # Cache should never take more than a few seconds to get downloaded.
   # If it does, let’s just rebuild from scratch instead of hanging "forever".
   SEGMENT_DOWNLOAD_TIMEOUT_MINS: 1
   # Disabling debug info so compilation is faster and ./target folder is smaller.
@@ -36,9 +36,18 @@ jobs:
         run: cargo xtask check fmt -v
   
   lints:
-    name: Lints
-    runs-on: ubuntu-20.04
+    name: Lints [${{ matrix.os }}]
+    runs-on: ${{ matrix.runner }}
     needs: formatting
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ windows, linux ]
+        include:
+          - os: windows
+            runner: windows-2019
+          - os: linux
+            runner: ubuntu-20.04
 
     steps:
       - uses: actions/checkout@v3
@@ -124,3 +133,18 @@ jobs:
 
       - name: Check lock files
         run: cargo xtask check locks -v
+
+  success:
+    name: Success
+    runs-on: ubuntu-latest
+    if: ${{ success() }}
+    needs:
+      - formatting
+      - lints
+      - tests
+      - fuzz
+      - wasm
+
+    steps:
+      - name: CI succeeded
+        run: exit 0
