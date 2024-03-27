@@ -1,4 +1,6 @@
-use ironvnc_core::{cast_int, BitsPerPixel, Encoding, Error, ErrorContext, PixelFormat, ReadCursor};
+use ironvnc_core::{
+    cast_int, ensure_size, BitsPerPixel, Encoding, Error, ErrorContext, PixelFormat, ReadCursor, StaticName,
+};
 use ironvnc_graphics::{validate_region, Framebuffer, ImgRefMut, PixelsDecoder, Region, COLOR_DARK, RGB8};
 use ironvnc_rfbext_pdu::encoding::{HextileTileType, HEXTILE_TILE_SIZE};
 use ironvnc_rfc6143_impl::raw::{RawDecoder, BE, LE};
@@ -10,6 +12,7 @@ type DecodePixelFn = fn(&RawDecoder, &mut ReadCursor) -> RGB8;
 pub struct HextileDecoder {
     raw_decoder: RawDecoder,
     decode_pixel_fn: DecodePixelFn,
+    bytes_per_pixel: usize,
 }
 
 impl HextileDecoder {
@@ -40,6 +43,7 @@ impl HextileDecoder {
         Ok(Self {
             raw_decoder: RawDecoder::new(pixel_format),
             decode_pixel_fn,
+            bytes_per_pixel: usize::from(pixel_format.bits_per_pixel.bytes_per_pixel()),
         })
     }
 
@@ -87,17 +91,20 @@ impl HextileDecoder {
         src: &mut ReadCursor,
         foreground_color: &mut RGB8,
         mut image: ImgRefMut<RGB8>,
-    ) {
+    ) -> Result<(), Error> {
+        ensure_size!(in: src, size: 1);
         let sub_rects_count = usize::from(src.read_u8());
 
         for _ in 0..sub_rects_count {
             if is_coloured {
+                ensure_size!(in: src, size: self.bytes_per_pixel);
                 *foreground_color = (self.decode_pixel_fn)(&self.raw_decoder, src);
             }
 
             let u8_low_part = |num: u8| -> u8 { num & 0x0F };
             let u8_high_part = |num: u8| -> u8 { (num >> 4) & 0x0F };
 
+            ensure_size!(in: src, size: 2);
             let position = src.read_u8();
             let dimensions = src.read_u8();
 
@@ -119,6 +126,8 @@ impl HextileDecoder {
                 .flat_map(|row| row.iter_mut())
                 .for_each(|pixel| *pixel = *foreground_color);
         }
+
+        Ok(())
     }
 }
 
@@ -140,11 +149,13 @@ impl PixelsDecoder for HextileDecoder {
             let tile_width = usize::min(HEXTILE_TILE_SIZE, max_width - x_tile);
             let tile_height = usize::min(HEXTILE_TILE_SIZE, max_height - y_tile);
 
+            ensure_size!(in: src, size: 1);
             let sub_encoding = HextileTileType::from_bits_retain(src.read_u8());
             if sub_encoding.contains(HextileTileType::RAW) {
                 self.decode_raw(x_tile, y_tile, tile_width, tile_height, &mut src, framebuffer)?;
             } else {
                 if sub_encoding.contains(HextileTileType::BACKGROUND_SPECIFIED) {
+                    ensure_size!(in: src, size: self.bytes_per_pixel);
                     background_color = (self.decode_pixel_fn)(&self.raw_decoder, &mut src);
                 }
 
@@ -156,12 +167,13 @@ impl PixelsDecoder for HextileDecoder {
                     .for_each(|pixel| *pixel = background_color);
 
                 if sub_encoding.contains(HextileTileType::FOREGROUND_SPECIFIED) {
+                    ensure_size!(in: src, size: self.bytes_per_pixel);
                     foreground_color = (self.decode_pixel_fn)(&self.raw_decoder, &mut src);
                 }
 
                 if sub_encoding.contains(HextileTileType::ANY_SUBRECTS) {
                     let is_coloured = sub_encoding.contains(HextileTileType::SUBRECTS_COLOURED);
-                    self.decode_subrects(x_tile, y_tile, is_coloured, &mut src, &mut foreground_color, image);
+                    self.decode_subrects(x_tile, y_tile, is_coloured, &mut src, &mut foreground_color, image)?;
                 }
             }
             x_tile += tile_width;
@@ -177,4 +189,8 @@ impl PixelsDecoder for HextileDecoder {
 
         Ok(())
     }
+}
+
+impl StaticName for HextileDecoder {
+    const NAME: &'static str = "HextileDecoder";
 }
