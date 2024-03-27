@@ -8,8 +8,9 @@ pub struct WinClipboard;
 
 /// Guard for [`WinClipboard`] instance.
 #[must_use]
-#[allow(dead_code)]
-pub struct WinClipboardGuard(ironrdp_cliprdr_native::WinClipboard);
+pub struct WinClipboardGuard {
+    _guard: ironrdp_cliprdr_native::WinClipboard,
+}
 
 impl WinClipboard {
     /// Initialize Windows clipboard backend.
@@ -29,6 +30,6 @@ impl WinClipboard {
         let cliprdr = ironrdp_cliprdr_native::WinClipboard::new(handle, cliprdr_event_sender)?;
         let backend_factory = cliprdr.backend_factory();
 
-        Ok((WinClipboardGuard(cliprdr), backend_factory))
+        Ok((WinClipboardGuard { _guard: cliprdr }, backend_factory))
     }
 }
