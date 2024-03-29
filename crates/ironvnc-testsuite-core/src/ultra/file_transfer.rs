@@ -2,7 +2,7 @@ use ironultravnc_pdu::file_transfer::{
     Abort, DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileAcceptHeader,
     FileAcceptHeaderStatus, FileChecksums, FileData, FileHeader, FilePacket, FileStatus, FileTransferRequest,
     LocationRequest, OwnedFileAcceptHeader, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket,
-    OwnedUltraFileTransfer, SystemTime, UltraFileTransfer,
+    OwnedUltraFileTransfer, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
 use ironvnc_core::VncString;
 use proptest::collection::vec;
@@ -29,7 +29,10 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
 }
 
 pub fn abort() -> impl Strategy<Value = Abort> {
-    (proptest::num::u32::ANY, proptest::num::u16::ANY).prop_map(|(permission, version)| Abort { permission, version })
+    (proptest::num::u32::ANY, proptest::num::u8::ANY).prop_map(|(permission, version)| Abort {
+        permission,
+        version: UltraFileTransferVersion(version),
+    })
 }
 
 fn content_request() -> impl Strategy<Value = DirectoryContentRequest<'static>> {
@@ -97,7 +100,7 @@ fn file_checksums() -> impl Strategy<Value = OwnedFileChecksums> {
 
 fn file_header() -> impl Strategy<Value = OwnedFileHeader> {
     (filename(), prop_oneof![file_status_opened(), Just(FileStatus::Failed),])
-        .prop_map(|(name, status)| FileHeader { name, status })
+        .prop_map(|(path, status)| FileHeader { path, status })
 }
 
 fn filename() -> impl Strategy<Value = VncString> {
@@ -115,28 +118,15 @@ fn file_status_opened() -> impl Strategy<Value = FileStatus> {
 }
 
 fn system_time() -> impl Strategy<Value = SystemTime> {
-    (
-        prop::num::u16::ANY,
-        prop::num::u16::ANY,
-        prop::num::u16::ANY,
-        prop::num::u16::ANY,
-        prop::num::u16::ANY,
-        prop::num::u16::ANY,
-        prop::num::u16::ANY,
-        prop::num::u16::ANY,
-    )
-        .prop_map(
-            |(year, month, day_of_week, day, hour, minute, second, milliseconds)| SystemTime {
-                year,
-                month,
-                day_of_week,
-                day,
-                hour,
-                minute,
-                second,
-                milliseconds,
-            },
-        )
+    ((1601..9999u16), (1..=12u8), (1..=31u8), (0..=23u8), (0..=59u8)).prop_map(|(year, month, day, hour, minute)| {
+        SystemTime {
+            year,
+            month,
+            day,
+            hour,
+            minute,
+        }
+    })
 }
 
 fn file_packet() -> impl Strategy<Value = OwnedFilePacket> {

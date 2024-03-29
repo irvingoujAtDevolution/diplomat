@@ -11,23 +11,32 @@ use ironvnc::file_transfer::{
 };
 
 /// A [`StorageFactory`] implementation.
-#[derive(Debug)]
-pub struct StorageFactoryImpl;
+#[derive(Debug, Clone)]
+pub struct FileStorageFactory {
+    pub save_to: PathBuf,
+}
 
-impl StorageFactory for StorageFactoryImpl {
+impl StorageFactory for FileStorageFactory {
     fn open_storage(&self, path: &str) -> Result<FileTransferStorage, Error> {
         let path = PathBuf::from(path);
 
+        let path = self.save_to.join(path.as_path());
         let file = File::options()
             .read(true)
-            .write(true)
             .create(true)
+            .append(true)
             .open(path.as_path())
             .map_err(|e| Error::Other {
                 context: ErrorContext::new("can't open a file at the provided path").with_reason(e.to_string()),
             })?;
 
+        debug!(?path, "Opened a file");
+
         Ok(Box::new(FileStorage { file, path }))
+    }
+
+    fn boxed_clone(&self) -> Box<dyn StorageFactory> {
+        Box::new(self.clone())
     }
 }
 
@@ -112,11 +121,21 @@ impl Storage for FileStorage {
         };
 
         std_times = if let Some(modified) = times.modified().map(offset_date_time_to_system_time) {
-            std_times.set_accessed(modified)
+            std_times.set_modified(modified)
         } else {
             std_times
         };
 
         self.file.set_times(std_times).context("File::set_times")
+    }
+
+    fn size(&self) -> anyhow::Result<usize> {
+        let file_size = cast_int!(
+            self.file.metadata().context("fetch file's metadata")?.len(),
+            "FileStorage",
+            "Storage::size"
+        )?;
+
+        Ok(file_size)
     }
 }

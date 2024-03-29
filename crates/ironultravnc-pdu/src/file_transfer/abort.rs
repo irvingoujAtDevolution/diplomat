@@ -1,9 +1,9 @@
 use ironvnc_core::{
-    ensure_size, impl_pdu_pod, Decode, Encode, Error, FindLength, Hint, ReadCursor, StaticHint, WriteCursor,
+    cast_int, ensure_size, impl_pdu_pod, Decode, Encode, Error, FindLength, Hint, ReadCursor, StaticHint, WriteCursor,
 };
 
 use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
-use crate::file_transfer::ContentParam;
+use crate::file_transfer::{ContentParam, UltraFileTransferVersion};
 
 #[derive(Debug)]
 struct AbortHint;
@@ -30,7 +30,7 @@ impl Hint for AbortHint {
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct Abort {
     pub permission: u32,
-    pub version: u16,
+    pub version: UltraFileTransferVersion,
 }
 
 impl StaticHint for Abort {
@@ -60,7 +60,7 @@ impl<'de> Decode<'de> for Abort {
 
         Ok(Abort {
             permission: size,
-            version: content_param.0,
+            version: UltraFileTransferVersion(cast_int!(content_param.0, "version")?),
         })
     }
 }
@@ -70,7 +70,7 @@ impl Encode for Abort {
         ensure_size!(in: dst, size: self.frame_length());
 
         UltraFileTransferSubHeader {
-            content_param: ContentParam(self.version),
+            content_param: ContentParam(u16::from(self.version.0)),
             size: self.permission,
             length: 0,
         }

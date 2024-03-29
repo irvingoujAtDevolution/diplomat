@@ -884,6 +884,9 @@ fn poll_session_events(
             }
             SessionEvent::Custom(_) => {}
             SessionEvent::Terminate => terminate = true,
+            SessionEvent::FileTransfer(_) => {
+                warn!("FileTransfer is not implemented for WEB");
+            }
         }
     }
 

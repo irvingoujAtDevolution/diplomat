@@ -66,7 +66,7 @@ impl<'de> Decode<'de> for UltraAuthRepeat {
         } else {
             Err(Error::Other {
                 context: ErrorContext::new("failed to decode UltraAuthRepeat")
-                    .with_reason(format!("expected UltraAuthRepeat, but got {val}")),
+                    .with_reason(alloc::format!("expected UltraAuthRepeat, but got {val}")),
             })
         }
     }

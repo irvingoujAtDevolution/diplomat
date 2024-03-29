@@ -72,6 +72,7 @@ pub struct SessionCtx {
     pub event_queue: EventQueue,
     pub extensions: Extensions,
     pub server_name: VncString,
+    pub file_transfer_ctx: Option<FileTransferCtx>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -88,6 +89,13 @@ pub struct PointerCtx {
     pub y: u16,
     pub wheel_delta_x_acc: f32,
     pub wheel_delta_y_acc: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileTransferCtx {
+    pub filename: alloc::string::String,
+    pub size: usize,
+    pub transferred_bytes: usize,
 }
 
 impl Session {
@@ -121,6 +129,7 @@ impl Session {
                 event_queue: EventQueue::default(),
                 extensions: Extensions::new(),
                 server_name: server_init.name.into_owned(),
+                file_transfer_ctx: None,
             },
             message_handlers: Map::new(),
             rectangle_handlers: Map::new(),

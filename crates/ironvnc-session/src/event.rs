@@ -90,6 +90,23 @@ pub enum SessionEvent {
     ///
     /// [TypeId]: core::any::TypeId
     Custom(Extension),
+    /// A file transfer event happened.
+    FileTransfer(FileTransferEvent),
     /// The session is terminated
     Terminate,
+}
+
+/// File transfer specific events.
+pub enum FileTransferEvent {
+    /// File transfer started.
+    FileTransferStarted {
+        filename: alloc::string::String,
+        size: usize,
+    },
+    /// Received or sent a file chunk.
+    TransferredChunk { size: usize },
+    /// File tranfer finished.
+    FileTransferFinished,
+    /// File transferred finished with an error.
+    FileTransferFailed { error: anyhow::Error },
 }

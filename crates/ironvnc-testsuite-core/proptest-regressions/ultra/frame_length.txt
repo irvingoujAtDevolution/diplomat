@@ -10,3 +10,4 @@ cc 0c2767e9c865fdbe32ce63a97fea86f85b95a0125f37e049997d78b68eb1a35e # shrinks to
 cc 1d7032288aa50d57ad52c12b7301d798824c54b41af47d6c19bbc415d2bff042 # shrinks to message = FileChecksums(FileChecksums([0]))
 cc 7597c352d645d580e9acf27c3d5fc7faa2007f741445d489009581aefa089be9 # shrinks to (hint, payload) = (FileChecksums, [7, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 202, 203, 176, 59])
 cc cf2f87398f6969c13c6682cb60aeedf823f5d4a33a6a89cbcffda60a76ec4b9d # shrinks to (hint, payload) = (FileHeader, [7, 4, 0, 0, 255, 255, 255, 255, 0, 0, 0, 7, 144, 38, 187, 183, 201, 70, 176, 255, 255, 255, 255])
+cc 17950fdec71df02cfcc75f371911c6da63b0d6366baef5e440be69b6bdfdea98 # shrinks to message = FileHeader(FileHeader { path: VncStr("_vhhiPjQonjPvnWEFduQWpMCkvSxrQKMC\\MsT\\vAkx\\vU`uz`hP`^ggsZV"), status: Opened { size: 0, timestamp: Some(SystemTime { year: 1601, month: 1, day: 0, hour: 0, minute: 0 }) } })

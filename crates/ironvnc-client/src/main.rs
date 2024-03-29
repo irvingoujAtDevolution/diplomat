@@ -1,7 +1,8 @@
 use anyhow::Context as _;
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc_client::cli;
-use ironvnc_client::session::{SessionOptions, VncSession};
+use ironvnc_client::cli::{Args, FileTransferArgs};
+use ironvnc_client::session::{FileTransferOptions, SessionOptions, VncSession};
 use ironvnc_softbuffer::Frontend;
 use rand_core::OsRng;
 
@@ -18,24 +19,26 @@ fn main() -> anyhow::Result<()> {
     #[allow(unused_mut)]
     let mut frontend = Frontend::init().context("frontend initialization")?;
 
+    let host = args.host.clone();
+    let port = args.port;
+
+    let username = args.username.clone();
+    let password = args.password.clone();
+    let wheel_speed_factor = args.wheel_speed_factor;
+
+    let enable_clipboard = !args.disable_clipboard;
+
     let vnc_session = VncSession::init(
-        args.host,
-        args.port,
-        GenericAuthIdentity::new(args.username, args.password, Some(Box::<OsRng>::default())),
-        SessionOptions {
-            disable_cursor: args.disable_cursor,
-            enabled_encodings: args.enabled_encodings.0,
-            ard_display_id: args.ard_display_id,
-            disable_clipboard: args.disable_clipboard,
-            requested_desktop_size: args.desktop_size,
-            ultra_virtual_display: args.ultra_virtual_display,
-        },
-        args.wheel_speed_factor,
+        host,
+        port,
+        GenericAuthIdentity::new(username, password, Some(Box::<OsRng>::default())),
+        args_to_session_options(args),
+        wheel_speed_factor,
     );
     let ui_event_handler = vnc_session.ui_event_handler();
 
     #[cfg(windows)]
-    let (_clipboard_guard, clipboard_proxy) = if !args.disable_clipboard {
+    let (_clipboard_guard, clipboard_proxy) = if enable_clipboard {
         let (clipboard_guard, clipboard_proxy) = init_clipboard_windows(&mut frontend, ui_event_handler.clone())?;
         (Some(clipboard_guard), Some(clipboard_proxy))
     } else {
@@ -70,7 +73,7 @@ fn main() -> anyhow::Result<()> {
             trace!("VNC session terminated");
         });
 
-        frontend.run(ui_event_handler, !args.disable_cursor)
+        frontend.run(ui_event_handler, enable_clipboard)
     })
 }
 
@@ -116,4 +119,33 @@ fn setup_logger() {
     panic::set_hook(Box::new(move |panic_info| {
         error!(%panic_info);
     }));
+}
+
+fn args_to_session_options(args: Args) -> SessionOptions {
+    let file_transfer_options = if let Some(file_transfer_args) = args.file_transfer {
+        match file_transfer_args {
+            FileTransferArgs::Download {
+                path: file_to_download,
+                save_to,
+                compression,
+            } => Some(FileTransferOptions::Download {
+                path: file_to_download,
+                save_to,
+                compression,
+            }),
+            FileTransferArgs::Upload { file_to_send } => Some(FileTransferOptions::Upload { file_to_send }),
+        }
+    } else {
+        None
+    };
+
+    SessionOptions {
+        disable_cursor: args.disable_cursor,
+        enabled_encodings: args.enabled_encodings.0,
+        ard_display_id: args.ard_display_id,
+        disable_clipboard: args.disable_clipboard,
+        requested_desktop_size: args.desktop_size,
+        ultra_virtual_display: args.ultra_virtual_display,
+        file_transfer_options,
+    }
 }

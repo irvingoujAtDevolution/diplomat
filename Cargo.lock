@@ -1471,6 +1471,7 @@ dependencies = [
  "ironvnc-core",
  "ironvnc-file-transfer",
  "ironvnc-session",
+ "simd-adler32",
  "tracing",
 ]
 

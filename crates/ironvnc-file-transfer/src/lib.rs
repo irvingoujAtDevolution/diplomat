@@ -10,9 +10,17 @@ pub use time::{Date, Month, OffsetDateTime, Time};
 pub type FileTransferStorage = Box<dyn Storage + Send + Sync + 'static>;
 
 /// Allows clients to create their own [`Storage`] factories.
-pub trait StorageFactory: Debug {
+pub trait StorageFactory: Send + Sync + Debug {
     /// Returns a new boxed [`Storage`] that will store a file at `path`.
     fn open_storage(&self, path: &str) -> Result<FileTransferStorage, Error>;
+
+    fn boxed_clone(&self) -> Box<dyn StorageFactory>;
+}
+
+impl Clone for Box<dyn StorageFactory> {
+    fn clone(&self) -> Self {
+        self.boxed_clone()
+    }
 }
 
 /// File storage interface.
@@ -32,6 +40,9 @@ pub trait Storage: StorageRead + StorageWrite + StorageSeek + StorageRename + De
 
     /// Changes the timestamps of the underlying file.
     fn set_times(&mut self, times: FileTimes) -> anyhow::Result<()>;
+
+    /// Returns file size.
+    fn size(&self) -> anyhow::Result<usize>;
 }
 
 pub trait StorageRename {

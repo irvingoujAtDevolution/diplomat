@@ -1,6 +1,8 @@
+use core::str::FromStr;
+
 use ironvnc_core::{
     cast_int, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, Decode, Encode, Error,
-    FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName, VncStr, WriteCursor,
+    ErrorContext, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName, VncStr, WriteCursor,
 };
 
 use super::sub_header::UltraFileTransferSubHeader;
@@ -23,19 +25,101 @@ impl Hint for FileHeaderHint {
 #[derive(Debug, Copy, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct SystemTime {
+    /// Available values range is different from [_SYSTEMTIME_](Source) and it's from 1601 to 9999.
+    ///
+    /// [Source]: https://learn.microsoft.com/ru-ru/windows/win32/api/minwinbase/ns-minwinbase-systemtime
     pub year: u16,
-    pub month: u16,
-    pub day_of_week: u16,
-    pub day: u16,
-    pub hour: u16,
-    pub minute: u16,
-    pub second: u16,
-    pub milliseconds: u16,
+    pub month: u8,
+    pub day: u8,
+    pub hour: u8,
+    pub minute: u8,
 }
 
 impl SystemTime {
-    const FIXED_PART_SIZE: usize = 2 /* year */ + 2 /* month */ + 2 /* day_of_week */ + 2 /* day */ +
-        2 /* hour */ + 2 /* minute */ + 2 /* second */ + 2 /* milliseconds */;
+    // Extracted from UltraVNC's sprintf formatting string: "%2.2d/%2.2d/%4.4d %2.2d:%2.2d"
+    // See https://github.com/ultravnc/UltraVNC/blob/7065ce4f39351b785a2a89f190fef09acc95bd81/vncviewer/FileTransfer.cpp#L2594-L2600.
+    const FIXED_PART_SIZE: usize = 2 /* month */ + 1 /* backslash */ + 2 /* day */ + 1 /* backslash */ + 4 /* year */
+        + 1 /* space */ + 2 /* hour */ + 1 /* colon */ + 2 /* minutte */;
+
+    fn validate_year(year: u16) -> Result<u16, Error> {
+        const YEAR_LOW_BOUND: u16 = 1601;
+        const YEAR_HIGH_BOUND: u16 = 9999;
+
+        if !(YEAR_LOW_BOUND..=YEAR_HIGH_BOUND).contains(&year) {
+            return Err(Error::Other {
+                context: ErrorContext::new("year is out of valid range").with_reason(alloc::format!(
+                    "Expected value within {YEAR_LOW_BOUND}..{YEAR_HIGH_BOUND} range but got {}",
+                    year
+                )),
+            });
+        }
+
+        Ok(year)
+    }
+
+    fn validate_month(month: u8) -> Result<u8, Error> {
+        const MONTH_LOW_BOUND: u8 = 1;
+        const MONTH_HIGH_BOUND: u8 = 12;
+
+        if !(MONTH_LOW_BOUND..=MONTH_HIGH_BOUND).contains(&month) {
+            return Err(Error::Other {
+                context: ErrorContext::new("month is out of valid range").with_reason(alloc::format!(
+                    "Expected value within {MONTH_LOW_BOUND}..{MONTH_HIGH_BOUND} range but got {}",
+                    month
+                )),
+            });
+        }
+
+        Ok(month)
+    }
+
+    fn validate_day(day: u8) -> Result<u8, Error> {
+        const DAY_LOW_BOUND: u8 = 1;
+        const DAY_HIGH_BOUND: u8 = 31;
+
+        if !(DAY_LOW_BOUND..=DAY_HIGH_BOUND).contains(&day) {
+            return Err(Error::Other {
+                context: ErrorContext::new("day is out of valid range").with_reason(alloc::format!(
+                    "Expected value within {DAY_LOW_BOUND}..{DAY_HIGH_BOUND} range but got {}",
+                    day
+                )),
+            });
+        }
+
+        Ok(day)
+    }
+
+    fn validate_hour(hour: u8) -> Result<u8, Error> {
+        const HOUR_LOW_BOUND: u8 = 0;
+        const HOUR_HIGH_BOUND: u8 = 23;
+
+        if !(HOUR_LOW_BOUND..=HOUR_HIGH_BOUND).contains(&hour) {
+            return Err(Error::Other {
+                context: ErrorContext::new("hour is out of valid range").with_reason(alloc::format!(
+                    "Expected value within {HOUR_LOW_BOUND}..{HOUR_HIGH_BOUND} range but got {}",
+                    hour
+                )),
+            });
+        }
+
+        Ok(hour)
+    }
+
+    fn validate_minute(minute: u8) -> Result<u8, Error> {
+        const MINUTE_LOW_BOUND: u8 = 0;
+        const MINUTE_HIGH_BOUND: u8 = 59;
+
+        if !(MINUTE_LOW_BOUND..=MINUTE_HIGH_BOUND).contains(&minute) {
+            return Err(Error::Other {
+                context: ErrorContext::new("minute is out of valid range").with_reason(alloc::format!(
+                    "Expected value within {MINUTE_LOW_BOUND}..{MINUTE_HIGH_BOUND} range but got {}",
+                    minute
+                )),
+            });
+        }
+
+        Ok(minute)
+    }
 }
 
 impl StaticName for SystemTime {
@@ -46,15 +130,73 @@ impl<'de> Decode<'de> for SystemTime {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
+        // The SystemTime is encoded as ASCII string without a null-terminator.
+        // The format is "{month:02}/{day:02}/{year:04} {hour:02}:{minute:02}".
+        // Ultra assumes it always takes 16 bytes.
+
+        let payload =
+            core::str::from_utf8(src.read_slice(Self::FIXED_PART_SIZE)).map_err(|_| Error::InvalidMessage {
+                name: Self::NAME,
+                field: "payload",
+                reason: "payload is not valid UTF8 string",
+            })?;
+
+        let mut payload_next_field = 0;
+
+        let month = u16::from_str(&payload[payload_next_field..2]).map_err(|_| Error::InvalidMessage {
+            name: Self::NAME,
+            field: "month",
+            reason: "invalid string",
+        })?;
+        let month = SystemTime::validate_month(cast_int!(month, "month")?)?;
+        payload_next_field += 2;
+
+        payload_next_field += 1; // Skip backslash.
+
+        let day = u16::from_str(&payload[payload_next_field..][..2]).map_err(|_| Error::InvalidMessage {
+            name: Self::NAME,
+            field: "day",
+            reason: "invalid string",
+        })?;
+        let day = SystemTime::validate_day(cast_int!(day, "day")?)?;
+
+        payload_next_field += 2;
+
+        payload_next_field += 1; // Skip backslash.
+
+        let year = u32::from_str(&payload[payload_next_field..][..4]).map_err(|_| Error::InvalidMessage {
+            name: Self::NAME,
+            field: "year",
+            reason: "invalid string",
+        })?;
+        let year = SystemTime::validate_year(cast_int!(year, "year")?)?;
+        payload_next_field += 4;
+
+        payload_next_field += 1; // Skip white space.
+
+        let hour = u16::from_str(&payload[payload_next_field..][..2]).map_err(|_| Error::InvalidMessage {
+            name: Self::NAME,
+            field: "month",
+            reason: "invalid string",
+        })?;
+        let hour = Self::validate_hour(cast_int!(hour, "hour")?)?;
+        payload_next_field += 2;
+
+        payload_next_field += 1; // Skip double dot.
+
+        let minute = u16::from_str(&payload[payload_next_field..][..2]).map_err(|_| Error::InvalidMessage {
+            name: Self::NAME,
+            field: "month",
+            reason: "invalid string",
+        })?;
+        let minute = Self::validate_minute(cast_int!(minute, "minute")?)?;
+
         Ok(Self {
-            year: src.read_u16(),
-            month: src.read_u16(),
-            day_of_week: src.read_u16(),
-            day: src.read_u16(),
-            hour: src.read_u16(),
-            minute: src.read_u16(),
-            second: src.read_u16(),
-            milliseconds: src.read_u16(),
+            year,
+            month,
+            day,
+            hour,
+            minute,
         })
     }
 }
@@ -63,14 +205,14 @@ impl Encode for SystemTime {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_fixed_part_size!(in: dst);
 
-        dst.write_u16(self.year);
-        dst.write_u16(self.month);
-        dst.write_u16(self.day_of_week);
-        dst.write_u16(self.day);
-        dst.write_u16(self.hour);
-        dst.write_u16(self.minute);
-        dst.write_u16(self.second);
-        dst.write_u16(self.milliseconds);
+        let year = Self::validate_year(self.year)?;
+        let month = Self::validate_month(self.month)?;
+        let day = Self::validate_day(self.day)?;
+        let hour = Self::validate_hour(self.hour)?;
+        let minute = Self::validate_minute(self.minute)?;
+
+        let format = alloc::format!("{month:02}/{day:02}/{year:04} {hour:02}:{minute:02}",);
+        dst.write_slice(format.as_bytes());
 
         Ok(())
     }
@@ -113,7 +255,7 @@ impl arbitrary::Arbitrary<'_> for FileStatus {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileHeader<'a> {
-    pub name: VncStr<'a>,
+    pub path: VncStr<'a>,
     pub status: FileStatus,
 }
 
@@ -152,7 +294,7 @@ impl<'a, 'de: 'a> Decode<'de> for FileHeader<'a> {
         let size = (u64::from(size_high) << u64::from(u32::BITS)) | u64::from(size_low);
         if size == u64::MAX {
             return Ok(Self {
-                name: VncStr::from_slice(data),
+                path: VncStr::from_slice(data),
                 status: FileStatus::Failed,
             });
         }
@@ -160,7 +302,7 @@ impl<'a, 'de: 'a> Decode<'de> for FileHeader<'a> {
         let timestamp_position = data.iter().position(|byte| *byte == COMMA_BYTE).unwrap_or(data.len());
         let (name, timestamp) = data.split_at(timestamp_position);
 
-        let name = VncStr::from_slice(name);
+        let path = VncStr::from_slice(name);
         let timestamp = if !timestamp.is_empty() {
             Some(SystemTime::decode(&timestamp[1..])?)
         } else {
@@ -168,7 +310,7 @@ impl<'a, 'de: 'a> Decode<'de> for FileHeader<'a> {
         };
 
         Ok(Self {
-            name,
+            path,
             status: FileStatus::Opened { size, timestamp },
         })
     }
@@ -196,11 +338,11 @@ impl Encode for FileHeader<'_> {
         UltraFileTransferSubHeader {
             content_param: ContentParam(0),
             size: size_low,
-            length: self.name.len() + additional_length,
+            length: self.path.len() + additional_length,
         }
         .encode_cursor(dst)?;
 
-        dst.write_slice(self.name.as_bytes());
+        dst.write_slice(self.path.as_bytes());
 
         if let FileStatus::Opened {
             timestamp: Some(timestamp),
@@ -218,7 +360,7 @@ impl Encode for FileHeader<'_> {
 
     fn frame_length(&self) -> usize {
         Self::FIXED_PART_SIZE
-            + self.name.len()
+            + self.path.len()
             + match &self.status {
                 FileStatus::Opened { timestamp: Some(_), .. } => {
                     SystemTime::FIXED_PART_SIZE + 1 /* coma */
@@ -233,7 +375,7 @@ impl IntoOwned for FileHeader<'_> {
 
     fn into_owned(self) -> Self::Owned {
         FileHeader {
-            name: self.name.into_owned(),
+            path: self.path.into_owned(),
             status: self.status,
         }
     }
@@ -242,16 +384,16 @@ impl IntoOwned for FileHeader<'_> {
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for FileHeader<'a> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        let name = u.arbitrary::<VncStr>()?;
+        let path = u.arbitrary::<VncStr>()?;
 
         // Note: Name shouldn't contain a coma byte as otherwise decoder has no way to determinate
         // where the file timestamp starts.
-        if name.as_bytes().contains(&COMMA_BYTE) {
+        if path.as_bytes().contains(&COMMA_BYTE) {
             return Err(arbitrary::Error::IncorrectFormat);
         }
 
         Ok(Self {
-            name,
+            path,
             status: u.arbitrary()?,
         })
     }

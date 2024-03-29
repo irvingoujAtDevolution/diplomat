@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -6,7 +7,7 @@ use anyhow::{bail, Context as _};
 use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
-use ironvnc::core::{EncodingId, WriteBuf};
+use ironvnc::core::{EncodingId, SecurityType, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::rfbext_impl::RfbextPreset;
 use ironvnc::rfc6143_impl::{
@@ -14,8 +15,11 @@ use ironvnc::rfc6143_impl::{
 };
 use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
-use ironvnc::session::{DesktopSize, MustPoll, ReadyToProcess, Session, SessionEvent, SetDesktopSizeAction};
-use ironvnc::ultravnc_impl::UltraDisplayMode;
+use ironvnc::session::{
+    DesktopSize, FileTransferCtx, FileTransferEvent, MustPoll, ReadyToProcess, Session, SessionEvent,
+    SetDesktopSizeAction,
+};
+use ironvnc::ultravnc_impl::{FileDownloadAction, UltraDisplayMode, UltraPreset};
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard::ClientClipboardMessageSender;
@@ -25,6 +29,8 @@ use smallvec::SmallVec;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
+
+use crate::file_transfer::FileStorageFactory;
 
 #[derive(Clone)]
 pub struct VncUiEventHandler {
@@ -56,6 +62,17 @@ impl From<VncUiEventHandler> for ironvnc_softbuffer::UiEventCallback {
     }
 }
 
+pub enum FileTransferOptions {
+    Download {
+        path: PathBuf,
+        save_to: PathBuf,
+        compression: bool,
+    },
+    Upload {
+        file_to_send: PathBuf,
+    },
+}
+
 pub struct SessionOptions {
     pub disable_cursor: bool,
     pub enabled_encodings: HashSet<EncodingId>,
@@ -63,6 +80,7 @@ pub struct SessionOptions {
     pub disable_clipboard: bool,
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
+    pub file_transfer_options: Option<FileTransferOptions>,
 }
 
 pub struct VncSession {
@@ -109,7 +127,7 @@ impl VncSession {
             host,
             port,
             auth_identity,
-            options,
+            mut options,
             wheel_speed_factor,
         } = self;
 
@@ -140,6 +158,7 @@ impl VncSession {
         info!("Start active session");
 
         let run_session = || async {
+            let file_transfer_options = options.file_transfer_options.take();
             let (session, ready_to_process) = ignite_session(&mut framed, &frontend_handle, connection_result, options)
                 .await
                 .context("ignite session")?;
@@ -151,6 +170,7 @@ impl VncSession {
                 session,
                 ready_to_process,
                 wheel_speed_factor,
+                file_transfer_options,
             )
             .await
             .context("active session")?;
@@ -253,6 +273,7 @@ async fn ignite_session(
         version,
         server_init,
         authenticated_data,
+        security,
         ..
     } = connection_result;
 
@@ -307,6 +328,10 @@ async fn ignite_session(
         });
     }
 
+    if security == SecurityType::ULTRA {
+        builder.add_preset(UltraPreset)
+    }
+
     if let Some(desktop_size) = options.requested_desktop_size {
         let flags = if options.ultra_virtual_display {
             UltraDisplayMode::Virtual.as_u32()
@@ -343,8 +368,47 @@ async fn active_session(
     mut session: Session,
     mut ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
+    file_transfer_options: Option<FileTransferOptions>,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
+
+    if let Some(file_transfer_options) = file_transfer_options {
+        let must_poll = match file_transfer_options {
+            FileTransferOptions::Download {
+                path,
+                save_to,
+                compression,
+            } => {
+                let path = path.to_string_lossy().to_string();
+                let storage_factory = Box::new(FileStorageFactory { save_to });
+
+                session
+                    .process_action(
+                        FileDownloadAction {
+                            path,
+                            compression,
+                            storage_factory,
+                        },
+                        &mut out,
+                        ready_to_process,
+                    )
+                    .context("process set desktop size action")?
+            }
+            FileTransferOptions::Upload { .. } => {
+                todo!()
+            }
+        };
+
+        let flow = poll_session_events(&mut session, frontend_handle, &[], &mut out, must_poll)
+            .context("handle session events")?;
+
+        framed.write_all(out.filled()).await?;
+
+        match flow {
+            SessionFlow::Continue(token) => ready_to_process = token,
+            SessionFlow::Terminate => bail!("session terminated after processing file transfer options"),
+        }
+    }
 
     'main_loop: loop {
         // Reset "filled" cursor prior to re-using the buffer.
@@ -507,6 +571,44 @@ fn poll_session_events(
             }
             SessionEvent::Custom(_) => {}
             SessionEvent::Terminate => terminate = true,
+            SessionEvent::FileTransfer(file_transfer_event) => match file_transfer_event {
+                FileTransferEvent::FileTransferStarted { filename, size } => {
+                    info!(filename=?filename,?size,"Started file transfer");
+                    session.ctx.file_transfer_ctx = Some(FileTransferCtx {
+                        filename,
+                        size,
+                        transferred_bytes: 0,
+                    });
+                }
+                FileTransferEvent::TransferredChunk { size } => {
+                    if let Some(file_transfer_ctx) = &mut session.ctx.file_transfer_ctx {
+                        file_transfer_ctx.transferred_bytes += size;
+
+                        let filename = file_transfer_ctx.filename.as_str();
+                        let completeness =
+                            (file_transfer_ctx.transferred_bytes as f32 / file_transfer_ctx.size as f32) * 100.0;
+
+                        info!("`{filename}` transfer progress: {completeness:.02}%",);
+                    }
+                }
+                FileTransferEvent::FileTransferFinished {} => {
+                    let file_transfer_ctx = session
+                        .ctx
+                        .file_transfer_ctx
+                        .as_ref()
+                        .context("FileTransferCtx should be present upon FileTransferFinished even")?;
+
+                    let filename = file_transfer_ctx.filename.as_str();
+                    info!(?filename, "File transfer finished");
+
+                    session.ctx.file_transfer_ctx = None;
+                }
+                FileTransferEvent::FileTransferFailed { error } => {
+                    error!(?error, "File transferred finished with error");
+
+                    session.ctx.file_transfer_ctx = None;
+                }
+            },
         }
     }
 

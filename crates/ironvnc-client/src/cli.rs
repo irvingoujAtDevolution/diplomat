@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use ironvnc::core::{EncodingId, Secret};
 use ironvnc::session::DesktopSize;
 
@@ -64,15 +64,30 @@ pub struct Args {
     #[arg(long, requires = "desktop_size")]
     pub ultra_virtual_display: bool,
 
-    /// Path to a file on the remote machine needs to be downloaded
-    ///
-    /// Note: It only works with UltraVNC servers for now
-    #[arg(long, requires = "save_to")]
-    pub file_to_download: Option<PathBuf>,
+    #[command(subcommand)]
+    pub file_transfer: Option<FileTransferArgs>,
+}
 
-    /// Where to save the file specified in the `file_to_download` argument
-    #[arg(long, requires = "file_to_download")]
-    pub save_to: Option<PathBuf>,
+#[derive(Debug, Subcommand)]
+pub enum FileTransferArgs {
+    /// File download options.
+    /// Note: Only works with UltraVNC servers for now.
+    Download {
+        /// Path to a file on the remote machine to be downloaded.
+        #[arg(long, requires = "save_to")]
+        path: PathBuf,
+
+        /// Where to save the file specified in the `file_to_download` argument.
+        #[arg(long, requires = "path")]
+        save_to: PathBuf,
+
+        /// Transfer the specified file compressed.
+        #[arg(long, requires = "path")]
+        compression: bool,
+    },
+    /// File upload options.
+    /// Note: Only works with UltraVNC servers for now.
+    Upload { file_to_send: PathBuf },
 }
 
 impl Args {

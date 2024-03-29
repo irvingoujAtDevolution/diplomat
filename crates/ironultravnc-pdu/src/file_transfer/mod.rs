@@ -25,13 +25,14 @@ pub use file_transfer_request::FileTransferRequest;
 pub use crate::file_transfer::file_accept_header::{FileAcceptHeader, FileAcceptHeaderStatus, OwnedFileAcceptHeader};
 use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
 
-#[derive(Debug, Copy, Clone)]
-pub struct UltraFileTransferVersion(u8);
+#[derive(Debug, Copy, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct UltraFileTransferVersion(pub u8);
 
 impl UltraFileTransferVersion {
     pub const OLD: Self = Self(1); // Servers with version lower 19.
     pub const V2: Self = Self(2); // Base FR protocol version.
-    pub const V3: Self = Self(2); // New FT protocol session messages.
+    pub const V3: Self = Self(3); // New FT protocol session messages.
 }
 
 #[derive(PartialEq, Eq)]
@@ -114,6 +115,21 @@ impl Hint for UltraFileTransferHint {
 /// } rfbFileTransferMsg;
 /// ```
 ///
+///  *Receive remote file*:
+///  1. Client --> File Request                             --> Server
+///  2. Client <-- File Header                              <-- Server
+///  3. Client --> Checksum (optional)                      --> Server
+///  4. Client --> FileHeader with Opened / Failed status   --> Server
+///  5. Client <-- File chunks                              <-- Server
+///  6. Client <-- EOF                                      <-- Server
+///
+///  *Send local file*:
+///  1. Client --> File Header                              --> Server
+///  2. Client <-- Checksum (optional)                      <-- Server
+///  3. Client <-- FileHeader with Opened / Failed status   <-- Server
+///  4. Client --> File chunks                              --> Server
+///  5. Client --> EOF                                      --> Server
+///
 /// [Source](https://github.com/ultravnc/UltraVNC/blob/b6ac407b06bcfd0e041c32125f2850504efc3dc7/rfb/rfbproto.h#L1109-L1117.)
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -140,7 +156,7 @@ pub enum UltraFileTransfer<'a> {
     /// [FileHeader::status]: file_header/struct.FileHeader.html
     /// [FileStatus::Fail]: file_header/enum.FileStatus.html
     FileTransferOffer(FileHeader<'a>),
-    /// The Server accepts or rejects the file,
+    /// Peer accepts or rejects the file,
     FileAcceptHeader(FileAcceptHeader<'a>),
     /// The checksums of the destination file (Delta Transfer).
     FileChecksums(FileChecksums<'a>),
@@ -166,6 +182,25 @@ impl UltraFileTransfer<'_> {
             UltraFileTransfer::SessionStart => ContentType::SESSION_START,
             UltraFileTransfer::SessionEnd => ContentType::SESSION_END,
         }
+    }
+
+    /// In response to FileHeader message from server, client has to send a special FileHeader message
+    /// which only contains the low part of the file size.
+    pub fn accept_remote_file(size_low: u32) -> [u8; 12] {
+        let mut bytes = [0; Self::FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE];
+        let mut dst = WriteCursor::new(&mut bytes);
+        dst.write_u8(UltraFileTransfer::MESSAGE_TYPE);
+        dst.write_u8(ContentType::FILE_HEADER.0);
+
+        UltraFileTransferSubHeader {
+            content_param: ContentParam(0),
+            size: size_low,
+            length: 0,
+        }
+        .encode_cursor(&mut dst)
+        .expect("Cannot panic since the buffer is created with proper length before");
+
+        bytes
     }
 }
 
