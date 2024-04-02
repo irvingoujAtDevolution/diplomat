@@ -1,4 +1,5 @@
 use alloc::borrow::Cow;
+use alloc::vec::Vec;
 
 use ironvnc_core::{
     ensure_size, impl_pdu_borrowing, Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint,
@@ -44,7 +45,6 @@ impl_pdu_borrowing!(FileChecksums, OwnedFileChecksums);
 impl<'a, 'de: 'a> Decode<'de> for FileChecksums<'a> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         let UltraFileTransferSubHeader { length, .. } = UltraFileTransferSubHeader::decode_cursor(src)?;
-
         if length % CHECKSUM_SIZE != 0 {
             return Err(Error::InvalidMessage {
                 name: FileChecksums::NAME,
@@ -54,10 +54,31 @@ impl<'a, 'de: 'a> Decode<'de> for FileChecksums<'a> {
         }
 
         ensure_size!(in: src, size: length);
+        let bytes = src.read_slice(length);
 
-        let checksums = bytemuck::cast_slice(src.read_slice(length));
+        let checksums = if !bytes.is_empty() {
+            // bytemuck::try_cast_slice can fail if bytes's address are not aligned to u32.
+            if let Ok(checksums) = bytemuck::try_cast_slice(bytes) {
+                Cow::Borrowed(checksums)
+            } else {
+                let mut checksums = Vec::with_capacity(bytes.len() / CHECKSUM_SIZE);
+                bytes
+                    .chunks_exact(CHECKSUM_SIZE)
+                    .map(TryFrom::<&[u8]>::try_from)
+                    // It's safe to unwrap here since the length is validated before.
+                    .map(Result::unwrap)
+                    .map(u32::from_le_bytes)
+                    .for_each(|checksum| {
+                        checksums.push(checksum);
+                    });
 
-        Ok(Self(Cow::Borrowed(checksums)))
+                Cow::Owned(checksums)
+            }
+        } else {
+            Cow::Borrowed(&[] as &[u32])
+        };
+
+        Ok(Self(checksums))
     }
 }
 
@@ -72,7 +93,15 @@ impl Encode for FileChecksums<'_> {
         }
         .encode_cursor(dst)?;
 
-        dst.write_slice(bytemuck::cast_slice(self.0.as_ref()));
+        if self.0.len() != 0 {
+            if let Ok(slice) = bytemuck::try_cast_slice(self.0.as_ref()) {
+                dst.write_slice(slice);
+            } else {
+                self.0.iter().copied().map(u32::to_le_bytes).for_each(|checksum| {
+                    dst.write_slice(&checksum);
+                });
+            }
+        }
 
         Ok(())
     }

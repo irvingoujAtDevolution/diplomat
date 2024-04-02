@@ -11,7 +11,11 @@ pub type FileTransferStorage = Box<dyn Storage + Send + Sync + 'static>;
 
 /// Allows clients to create their own [`Storage`] factories.
 pub trait StorageFactory: Send + Sync + Debug {
-    /// Returns a new boxed [`Storage`] that will store a file at `path`.
+    /// Returns [`Storage`] of created or opened (if it exists) file at the given `path`.
+    fn create_storage(&self, file_name: &str) -> Result<FileTransferStorage, Error>;
+
+    /// Returns [`Storage`] of opened file at the given `path`.
+    /// The file must exist, otherwise an error is expected.
     fn open_storage(&self, path: &str) -> Result<FileTransferStorage, Error>;
 
     fn boxed_clone(&self) -> Box<dyn StorageFactory>;
@@ -24,7 +28,7 @@ impl Clone for Box<dyn StorageFactory> {
 }
 
 /// File storage interface.
-pub trait Storage: StorageRead + StorageWrite + StorageSeek + StorageRename + Debug {
+pub trait Storage: StorageRead + StorageWrite + StorageAdvance + StorageRename + Debug {
     /// Writes a chunk of size `src.len()` to the underlying buffer.
     fn write_chunk(&mut self, src: &[u8]) -> anyhow::Result<()> {
         self.write_all(src)
@@ -41,6 +45,9 @@ pub trait Storage: StorageRead + StorageWrite + StorageSeek + StorageRename + De
     /// Changes the timestamps of the underlying file.
     fn set_times(&mut self, times: FileTimes) -> anyhow::Result<()>;
 
+    // Returns the last modification time.
+    fn modified(&self) -> anyhow::Result<OffsetDateTime>;
+
     /// Returns file size.
     fn size(&self) -> anyhow::Result<usize>;
 }
@@ -56,11 +63,6 @@ pub trait StorageRename {
 
 /// A `no_std`-friendly copy of the [`std::io::Read`] trait.
 pub trait StorageRead {
-    /// Returns the reamining length of the underlying buffer.
-    ///
-    /// This method can be used by the caller to determine the correct size of the `dst` argument to [`read_exact`](StorageRead::read_exact).
-    fn remaining_len(&mut self) -> anyhow::Result<usize>;
-
     /// A `no_std`-friendly copy of [`std::io::Read::read`]
     fn read(&mut self, dst: &mut [u8]) -> Result<usize, Error>;
 
@@ -92,12 +94,11 @@ pub trait StorageWrite {
     fn write_all(&mut self, src: &[u8]) -> anyhow::Result<()>;
 }
 
-/// A `no_std`-friendly copy of the [`std::io::Seek`] trait.
-pub trait StorageSeek {
-    /// A `no_std`-friendly copy of [`std::io::Seek::seek`].
-    ///
-    /// `pos` is specified using an *absolute* value.
-    fn seek(&mut self, pos: usize) -> anyhow::Result<usize>;
+/// A `no_std`-friendly trait to move the storage position.
+pub trait StorageAdvance {
+    /// Shift the current file position by `pos` forward.
+    /// Returns the new position.
+    fn advance(&mut self, pos: usize) -> anyhow::Result<usize>;
 }
 
 /// A `no_std` version of [`std::fs::FileTimes`](Source).

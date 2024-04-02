@@ -96,6 +96,13 @@ pub struct FileTransferCtx {
     pub filename: alloc::string::String,
     pub size: usize,
     pub transferred_bytes: usize,
+    pub kind: FileTransferKind,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum FileTransferKind {
+    Download,
+    Upload,
 }
 
 impl Session {

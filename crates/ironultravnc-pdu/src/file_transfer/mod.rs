@@ -1,8 +1,18 @@
+pub use abort::Abort;
+pub use directory_content::{DirectoryContentRequest, LocationRequest};
+pub use directory_packet::{DirectoryPacket, Drive, DriveType, Drives, FileData};
+pub use file_checksums::{FileChecksums, OwnedFileChecksums};
+pub use file_header::{FileHeader, FileStatus, OwnedFileHeader, SystemTime};
+pub use file_packet::{FilePacket, OwnedFilePacket};
+pub use file_transfer_request::FileTransferRequest;
 use ironvnc_core::{
     check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing, BodyFindLength, Decode,
     DecodeBody, Encode, EncodeBody, Error, FindLength, GetHint, Hint, IntoOwned, ReadCursor, StaticName, TypeTag,
     WriteCursor,
 };
+
+pub use crate::file_transfer::file_accept_header::{FileAcceptHeader, FileAcceptHeaderStatus, OwnedFileAcceptHeader};
+use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
 
 mod abort;
 mod directory_content;
@@ -13,17 +23,6 @@ mod file_header;
 mod file_packet;
 mod file_transfer_request;
 mod sub_header;
-
-pub use abort::Abort;
-pub use directory_content::{DirectoryContentRequest, LocationRequest};
-pub use directory_packet::{DirectoryPacket, Drive, DriveType, Drives, FileData};
-pub use file_checksums::{FileChecksums, OwnedFileChecksums};
-pub use file_header::{FileHeader, FileStatus, OwnedFileHeader, SystemTime};
-pub use file_packet::{FilePacket, OwnedFilePacket};
-pub use file_transfer_request::FileTransferRequest;
-
-pub use crate::file_transfer::file_accept_header::{FileAcceptHeader, FileAcceptHeaderStatus, OwnedFileAcceptHeader};
-use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
 
 #[derive(Debug, Copy, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -124,11 +123,12 @@ impl Hint for UltraFileTransferHint {
 ///  6. Client <-- EOF                                      <-- Server
 ///
 ///  *Send local file*:
-///  1. Client --> File Header                              --> Server
-///  2. Client <-- Checksum (optional)                      <-- Server
-///  3. Client <-- FileHeader with Opened / Failed status   <-- Server
-///  4. Client --> File chunks                              --> Server
-///  5. Client --> EOF                                      --> Server
+///  1. Client --> File transfer offset                     --> Server
+///  2. Client <-- File accept header                       <-- Server
+///  3. Client <-- Checksum (optional)                      <-- Server
+///  4. Client <-- FileHeader with Opened / Failed status   <-- Server
+///  5. Client --> File chunks                              --> Server
+///  6. Client --> EOF                                      --> Server
 ///
 /// [Source](https://github.com/ultravnc/UltraVNC/blob/b6ac407b06bcfd0e041c32125f2850504efc3dc7/rfb/rfbproto.h#L1109-L1117.)
 #[derive(Debug, Clone, PartialEq)]
@@ -156,7 +156,7 @@ pub enum UltraFileTransfer<'a> {
     /// [FileHeader::status]: file_header/struct.FileHeader.html
     /// [FileStatus::Fail]: file_header/enum.FileStatus.html
     FileTransferOffer(FileHeader<'a>),
-    /// Peer accepts or rejects the file,
+    /// Server accepts or rejects the file.
     FileAcceptHeader(FileAcceptHeader<'a>),
     /// The checksums of the destination file (Delta Transfer).
     FileChecksums(FileChecksums<'a>),

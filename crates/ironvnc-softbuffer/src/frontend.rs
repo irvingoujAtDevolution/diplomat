@@ -108,8 +108,8 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     input_callback.on_event(UiEvent::WindowResize { width, height });
                 }
                 WindowEvent::CloseRequested => elwt.exit(),
-                WindowEvent::DroppedFile(_) => {
-                    // TODO(#108): File upload
+                WindowEvent::DroppedFile(path) => {
+                    input_callback.on_event(UiEvent::FileDropped(path));
                 }
                 WindowEvent::KeyboardInput { event, .. } => {
                     let KeyEvent {

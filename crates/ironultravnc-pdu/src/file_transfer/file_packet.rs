@@ -1,8 +1,8 @@
 use core::fmt::{Display, Formatter};
 
 use ironvnc_core::{
-    cast_length, check_fixed_part_size, ensure_size, impl_pdu_borrowing, Decode, Encode, Error, FindLength, Hint,
-    IntoOwned, ReadCursor, StaticHint, VncSlice, WriteCursor,
+    cast_int, cast_length, check_fixed_part_size, ensure_size, impl_pdu_borrowing, Decode, Encode, Error, FindLength,
+    Hint, IntoOwned, ReadCursor, StaticHint, VncSlice, WriteCursor,
 };
 
 use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
@@ -31,6 +31,16 @@ pub enum FilePacket<'a> {
     Compressed(VncSlice<'a>),
     /// Delta transfer. Skip the given amount of bytes from the current position.
     Delta(u32),
+}
+
+impl FilePacket<'_> {
+    pub fn size(&self) -> Result<usize, Error> {
+        match &self {
+            FilePacket::Plain(slice) => Ok(slice.len()),
+            FilePacket::Compressed(compressed) => Ok(compressed.len()),
+            FilePacket::Delta(delta) => Ok(cast_int!(*delta, "delta value")?),
+        }
+    }
 }
 
 impl StaticHint for FilePacket<'_> {

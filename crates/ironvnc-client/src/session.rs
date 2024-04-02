@@ -3,23 +3,26 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
-use anyhow::{bail, Context as _};
+use anyhow::{anyhow, bail, Context as _};
 use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
-use ironvnc::core::{EncodingId, SecurityType, WriteBuf};
+use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::rfbext_impl::RfbextPreset;
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
+use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{
-    DesktopSize, FileTransferCtx, FileTransferEvent, MustPoll, ReadyToProcess, Session, SessionEvent,
+    DesktopSize, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll, ReadyToProcess, Session, SessionEvent,
     SetDesktopSizeAction,
 };
-use ironvnc::ultravnc_impl::{FileDownloadAction, UltraDisplayMode, UltraPreset};
+use ironvnc::ultravnc_impl::{
+    FileDownloadAction, FileTransferSendNextChunkAction, FileTransferUploadAction, UltraDisplayMode, UltraPreset,
+};
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard::ClientClipboardMessageSender;
@@ -69,7 +72,8 @@ pub enum FileTransferOptions {
         compression: bool,
     },
     Upload {
-        file_to_send: PathBuf,
+        dst_path: PathBuf,
+        compression: bool,
     },
 }
 
@@ -329,7 +333,13 @@ async fn ignite_session(
     }
 
     if security == SecurityType::ULTRA {
-        builder.add_preset(UltraPreset)
+        let save_to = match options.file_transfer_options {
+            Some(FileTransferOptions::Download { save_to, .. }) => save_to.clone(),
+            _ => PathBuf::from("."),
+        };
+
+        let storage_factory = Box::new(FileStorageFactory { save_to });
+        builder.add_preset(UltraPreset::new(storage_factory))
     }
 
     if let Some(desktop_size) = options.requested_desktop_size {
@@ -372,42 +382,38 @@ async fn active_session(
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
-    if let Some(file_transfer_options) = file_transfer_options {
-        let must_poll = match file_transfer_options {
-            FileTransferOptions::Download {
-                path,
-                save_to,
-                compression,
-            } => {
-                let path = path.to_string_lossy().to_string();
-                let storage_factory = Box::new(FileStorageFactory { save_to });
+    let mut file_upload_dst_path = None;
+    let mut file_upload_compression = false;
 
-                session
-                    .process_action(
-                        FileDownloadAction {
-                            path,
-                            compression,
-                            storage_factory,
-                        },
-                        &mut out,
-                        ready_to_process,
-                    )
-                    .context("process set desktop size action")?
+    if let Some(file_transfer_options) = file_transfer_options {
+        match file_transfer_options {
+            FileTransferOptions::Download { path, compression, .. } => {
+                let path = path.to_string_lossy().to_string();
+
+                let must_poll = session
+                    .process_action(FileDownloadAction { path, compression }, &mut out, ready_to_process)
+                    .context("process set desktop size action")?;
+
+                let flow = poll_session_events(&mut session, frontend_handle, &[], &mut out, must_poll)
+                    .context("handle session events")?;
+
+                framed.write_all(out.filled()).await?;
+
+                match flow {
+                    SessionFlow::Continue(token) => ready_to_process = token,
+                    SessionFlow::Terminate => bail!("session terminated after processing file transfer options"),
+                }
             }
-            FileTransferOptions::Upload { .. } => {
-                todo!()
+            FileTransferOptions::Upload { dst_path, compression } => {
+                file_upload_dst_path = Some(
+                    dst_path
+                        .to_str()
+                        .with_context(|| format!("{dst_path:?} is not valid UTF-8 string"))?
+                        .to_string(),
+                );
+                file_upload_compression = compression;
             }
         };
-
-        let flow = poll_session_events(&mut session, frontend_handle, &[], &mut out, must_poll)
-            .context("handle session events")?;
-
-        framed.write_all(out.filled()).await?;
-
-        match flow {
-            SessionFlow::Continue(token) => ready_to_process = token,
-            SessionFlow::Terminate => bail!("session terminated after processing file transfer options"),
-        }
     }
 
     'main_loop: loop {
@@ -471,7 +477,30 @@ async fn active_session(
                                 .process_action(CutTextAction { clipboard }, &mut out, ready_to_process)
                                 .context("process clipboard action")?
                         }
+                        UiEvent::FileDropped(path) => {
+                            let Some(dst_path) = file_upload_dst_path.clone() else {
+                                return Err(anyhow!("A file was dropped, but the destination path is missed"));
+                            };
+
+                            let file_name = path.file_name().with_context(|| format!("failed to get the name of {}", path.display()))?;
+                            let file_name = file_name.to_str().with_context(|| format!("{file_name:?} is not valid UTF-8"))?.to_string();
+                            let path = path.to_str().with_context(|| format!("{} is not valid UTF-8", path.display()))?.to_string();
+
+                            session.process_action(FileTransferUploadAction{
+                                path,
+                                dst_path,
+                                file_name,
+                                compression: file_upload_compression,
+                            }, &mut out, ready_to_process).context("process file transfer upload action")?
+                        }
                     };
+
+                    break 'io_loop (bytes::Bytes::new(), must_poll);
+                }
+                true = ft_need_to_send_file_chunk(&session) => {
+                    let must_poll = session
+                        .process_action(FileTransferSendNextChunkAction, &mut out, ready_to_process)
+                        .context("process set desktop size action")?;
 
                     break 'io_loop (bytes::Bytes::new(), must_poll);
                 }
@@ -572,12 +601,17 @@ fn poll_session_events(
             SessionEvent::Custom(_) => {}
             SessionEvent::Terminate => terminate = true,
             SessionEvent::FileTransfer(file_transfer_event) => match file_transfer_event {
-                FileTransferEvent::FileTransferStarted { filename, size } => {
-                    info!(filename=?filename,?size,"Started file transfer");
+                FileTransferEvent::FileTransferStarted {
+                    file_name: filename,
+                    size,
+                    kind,
+                } => {
+                    info!(filename=?filename, size = bytes_pretty_format(size),"Started file transfer");
                     session.ctx.file_transfer_ctx = Some(FileTransferCtx {
                         filename,
                         size,
                         transferred_bytes: 0,
+                        kind,
                     });
                 }
                 FileTransferEvent::TransferredChunk { size } => {
@@ -602,11 +636,17 @@ fn poll_session_events(
                     info!(?filename, "File transfer finished");
 
                     session.ctx.file_transfer_ctx = None;
+
+                    // After the file transfer ends, we need to send FramebufferUpdateRequest to the server,
+                    // so it continues to sends us graphical updates.
+                    request_framebuffer_incremental_update(session, out)?;
                 }
                 FileTransferEvent::FileTransferFailed { error } => {
                     error!(?error, "File transferred finished with error");
 
                     session.ctx.file_transfer_ctx = None;
+
+                    request_framebuffer_incremental_update(session, out)?;
                 }
             },
         }
@@ -632,6 +672,29 @@ fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &Frontend
     let image_region = ImgRegion::new(left, top, img);
 
     frontend_handle.emit_single_image_region_update(image_region);
+}
+
+// It's async only to be used inside the `select!` statement.
+async fn ft_need_to_send_file_chunk(session: &Session) -> bool {
+    session
+        .ctx
+        .file_transfer_ctx
+        .as_ref()
+        .is_some_and(|file_transfer_ctx| file_transfer_ctx.kind == FileTransferKind::Upload)
+}
+
+fn request_framebuffer_incremental_update(session: &mut Session, out: &mut WriteBuf) -> anyhow::Result<()> {
+    FramebufferUpdateRequest {
+        incremental: true,
+        x_position: 0,
+        y_position: 0,
+        width: cast_int!(session.ctx.framebuffer.width(), "FramebufferUpdateRequest", "width")?,
+        height: cast_int!(session.ctx.framebuffer.height(), "FramebufferUpdateRequest", "height")?,
+    }
+    .encode_buf(out)
+    .context("framebuffer update request")?;
+
+    Ok(())
 }
 
 mod danger {
@@ -689,4 +752,20 @@ mod danger {
             ]
         }
     }
+}
+
+fn bytes_pretty_format(bytes: usize) -> String {
+    let mut bytes = bytes as f64;
+
+    let mut out = String::new();
+    for unit in ["B", "kiB", "MiB", "GiB"] {
+        if bytes < 1024.0 {
+            out = format!("{bytes:.1} {unit}");
+            break;
+        }
+
+        bytes /= 1024.0;
+    }
+
+    out
 }

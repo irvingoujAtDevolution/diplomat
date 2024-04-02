@@ -4,10 +4,10 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
-use ironvnc::core::{cast_int, Error, ErrorContext};
+use ironvnc::core::{cast_int, Error, ErrorContext, StaticName};
 use ironvnc::file_transfer::{
-    FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageFactory, StorageRead, StorageRename, StorageSeek,
-    StorageWrite,
+    FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance, StorageFactory, StorageRead,
+    StorageRename, StorageWrite,
 };
 
 /// A [`StorageFactory`] implementation.
@@ -17,14 +17,29 @@ pub struct FileStorageFactory {
 }
 
 impl StorageFactory for FileStorageFactory {
-    fn open_storage(&self, path: &str) -> Result<FileTransferStorage, Error> {
-        let path = PathBuf::from(path);
+    fn create_storage(&self, name: &str) -> Result<FileTransferStorage, Error> {
+        let path = PathBuf::from(name);
 
         let path = self.save_to.join(path.as_path());
         let file = File::options()
             .read(true)
             .create(true)
             .append(true)
+            .open(path.as_path())
+            .map_err(|e| Error::Other {
+                context: ErrorContext::new("can't create a file at the provided path").with_reason(e.to_string()),
+            })?;
+
+        debug!(?path, "Created a file");
+
+        Ok(Box::new(FileStorage { file, path }))
+    }
+
+    fn open_storage(&self, path: &str) -> Result<FileTransferStorage, Error> {
+        let path = PathBuf::from(path);
+
+        let file = File::options()
+            .read(true)
             .open(path.as_path())
             .map_err(|e| Error::Other {
                 context: ErrorContext::new("can't open a file at the provided path").with_reason(e.to_string()),
@@ -47,6 +62,10 @@ pub struct FileStorage {
     path: PathBuf,
 }
 
+impl StaticName for FileStorage {
+    const NAME: &'static str = "FileStorage";
+}
+
 impl StorageRename for FileStorage {
     /// Some file transfer protocols may like to rename the underlying file.
     fn rename_file(&mut self, name: &str) -> anyhow::Result<()> {
@@ -62,18 +81,6 @@ impl StorageRename for FileStorage {
 }
 
 impl StorageRead for FileStorage {
-    fn remaining_len(&mut self) -> anyhow::Result<usize> {
-        let current_position = self.file.stream_position().context("get current position in file")?;
-
-        let file_size = cast_int!(
-            self.file.metadata().context("fetch file's metadata")?.len() - current_position,
-            "FileTransfer",
-            "remaining file length"
-        )?;
-
-        Ok(file_size)
-    }
-
     fn read(&mut self, dst: &mut [u8]) -> Result<usize, Error> {
         self.file.read(dst).map_err(|e| match e.kind() {
             ErrorKind::Interrupted => Error::Other {
@@ -92,14 +99,13 @@ impl StorageWrite for FileStorage {
     }
 }
 
-impl StorageSeek for FileStorage {
-    fn seek(&mut self, pos: usize) -> anyhow::Result<usize> {
-        let seek_pos = cast_int!(pos, "FileTransfer", "Seek: position")?;
+impl StorageAdvance for FileStorage {
+    fn advance(&mut self, pos: usize) -> anyhow::Result<usize> {
+        let seek_pos = cast_int!(pos, "Seek: position")?;
 
         let new_pos = cast_int!(
-            self.file.seek(SeekFrom::Start(seek_pos)).context("seek file")?,
-            "FileTransfer",
-            "Seek: new position"
+            self.file.seek(SeekFrom::Current(seek_pos)).context("seek file")?,
+            "new pos"
         )?;
 
         Ok(new_pos)
@@ -129,10 +135,17 @@ impl Storage for FileStorage {
         self.file.set_times(std_times).context("File::set_times")
     }
 
+    fn modified(&self) -> anyhow::Result<OffsetDateTime> {
+        let metadata = self.file.metadata().context("failed to access metadata")?;
+        let modified = metadata.modified().context("failed to get modified")?;
+        Ok(OffsetDateTime::from_unix_timestamp(
+            modified.duration_since(SystemTime::UNIX_EPOCH)?.as_secs() as i64,
+        )?)
+    }
+
     fn size(&self) -> anyhow::Result<usize> {
         let file_size = cast_int!(
             self.file.metadata().context("fetch file's metadata")?.len(),
-            "FileStorage",
             "Storage::size"
         )?;
 

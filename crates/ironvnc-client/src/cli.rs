@@ -87,7 +87,14 @@ pub enum FileTransferArgs {
     },
     /// File upload options.
     /// Note: Only works with UltraVNC servers for now.
-    Upload { file_to_send: PathBuf },
+    Upload {
+        /// Path where to save files on the target system.
+        #[arg(long)]
+        dst_path: PathBuf,
+        /// Transfer files compressed.
+        #[arg(long, requires = "dst_path")]
+        compression: bool,
+    },
 }
 
 impl Args {

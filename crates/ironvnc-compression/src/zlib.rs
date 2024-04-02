@@ -145,6 +145,10 @@ impl Compressor {
 
         Ok(())
     }
+
+    pub fn reset(&mut self) {
+        self.inner.reset()
+    }
 }
 
 fn compression_error(reason: String) -> Error {

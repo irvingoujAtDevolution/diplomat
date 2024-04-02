@@ -1,3 +1,6 @@
+#[macro_use]
+extern crate tracing;
+
 use anyhow::Context as _;
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc_client::cli;
@@ -5,9 +8,6 @@ use ironvnc_client::cli::{Args, FileTransferArgs};
 use ironvnc_client::session::{FileTransferOptions, SessionOptions, VncSession};
 use ironvnc_softbuffer::Frontend;
 use rand_core::OsRng;
-
-#[macro_use]
-extern crate tracing;
 
 fn main() -> anyhow::Result<()> {
     let args = cli::Args::parse();
@@ -133,7 +133,9 @@ fn args_to_session_options(args: Args) -> SessionOptions {
                 save_to,
                 compression,
             }),
-            FileTransferArgs::Upload { file_to_send } => Some(FileTransferOptions::Upload { file_to_send }),
+            FileTransferArgs::Upload { dst_path, compression } => {
+                Some(FileTransferOptions::Upload { dst_path, compression })
+            }
         }
     } else {
         None

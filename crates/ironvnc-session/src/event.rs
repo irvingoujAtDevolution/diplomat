@@ -4,7 +4,7 @@ use alloc::collections::VecDeque;
 use ironvnc_core::WriteBuf;
 use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 
-use crate::{Extension, Session, SessionResult};
+use crate::{Extension, FileTransferKind, Session, SessionResult};
 
 pub type SessionCallback = Box<dyn FnOnce(&mut Session, &mut WriteBuf) -> SessionResult<()>>;
 
@@ -100,8 +100,9 @@ pub enum SessionEvent {
 pub enum FileTransferEvent {
     /// File transfer started.
     FileTransferStarted {
-        filename: alloc::string::String,
+        file_name: alloc::string::String,
         size: usize,
+        kind: FileTransferKind,
     },
     /// Received or sent a file chunk.
     TransferredChunk { size: usize },

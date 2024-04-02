@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use ironvnc_input::TouchPhase;
 pub use ironvnc_input::{Keysym, MouseButton};
 use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
@@ -32,6 +34,7 @@ pub enum UiEvent {
     WindowResize { width: u16, height: u16 },
     WindowClosed,
     RedrawRequested,
+    FileDropped(PathBuf),
     Input(InputEvent),
     Clipboard(OwnedVncClipboard),
 }

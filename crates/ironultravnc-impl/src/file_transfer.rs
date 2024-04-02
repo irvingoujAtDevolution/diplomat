@@ -1,14 +1,16 @@
-use anyhow::{anyhow, Context};
+use alloc::vec::IntoIter;
+
+use anyhow::Context;
 use ironultravnc_pdu::file_transfer::{
-    FileChecksums, FilePacket, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
+    FileChecksums, FileHeader, FilePacket, FileStatus, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
-use ironvnc_compression::zlib::Decompressor;
-use ironvnc_core::{cast_int, cast_length, Encode, WriteBuf};
+use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
+use ironvnc_core::{cast_int, cast_length, Encode, VncSlice, VncStr, WriteBuf};
 use ironvnc_file_transfer::{Date, FileTimes, FileTransferStorage, Month, OffsetDateTime, StorageFactory, Time};
 use ironvnc_session::SessionResult;
 use simd_adler32::adler32;
 
-pub const ULTRA_PARTIAL_FILE_PREFIX: &str = "UVNCPFT-";
+const ULTRA_PARTIAL_FILE_PREFIX: &str = "UVNCPFT-";
 
 const ULTRA_FT_BLOCK_SIZE: usize = 8192;
 
@@ -19,19 +21,17 @@ pub struct UltraFileTransferCtx {
     pub file_transfer_available: Option<bool>,
     pub directory_contents_reception: bool,
     pub version: Option<UltraFileTransferVersion>,
-    pub zlib_decompressor: Decompressor,
-    pub buffer: WriteBuf,
 }
 
 /// Represents file transfer status.
-#[derive(Default, Debug)]
+#[derive(Default)]
 pub enum TransferStatus {
     #[default]
     SessionIdle,
     SessionClosed,
     SessionOpen,
-    DownloadPending(FileTransfer),
-    UploadPending(FileTransfer),
+    DownloadPending(FtDownloadContext),
+    UploadPending(FtUploadContext),
 }
 
 impl TransferStatus {
@@ -43,20 +43,18 @@ impl TransferStatus {
     }
 }
 
-/// Represents an ongoing file transfer of a *single* file.
-///
-/// `checksums` are present only when uploading a file and that file was already partially uploaded to the server.
-#[derive(Debug)]
-pub struct FileTransfer {
-    pub checksums: Option<Vec<u32>>,
-    pub file_name: String,
-    pub storage: FileTransferStorage,
-    pub left_bytes: usize,
-    pub timestamp: Option<SystemTime>,
+/// Represents an ongoing file download of a *single* file.
+pub struct FtDownloadContext {
+    file_name: String,
+    storage: FileTransferStorage,
+    remaining_bytes: usize,
+    timestamp: Option<SystemTime>,
+    zlib_decompressor: Decompressor,
+    zlib_buffer: WriteBuf,
 }
 
-impl FileTransfer {
-    pub fn start_download(
+impl FtDownloadContext {
+    pub fn start(
         storage_factory: &dyn StorageFactory,
         size: usize,
         file_name: &str,
@@ -64,7 +62,7 @@ impl FileTransfer {
         out: &mut WriteBuf,
     ) -> SessionResult<Self> {
         let file_name = ULTRA_PARTIAL_FILE_PREFIX.to_string() + file_name;
-        let mut storage = storage_factory.open_storage(file_name.as_ref())?;
+        let mut storage = storage_factory.create_storage(file_name.as_ref())?;
         debug!(?file_name, "Opened a temporary local file");
 
         // Detect if we need to do a delta file transfer.
@@ -80,13 +78,18 @@ impl FileTransfer {
 
         out.write_slice(UltraFileTransfer::accept_remote_file(size_low).as_slice());
 
-        Ok(FileTransfer {
-            checksums: None,
+        Ok(FtDownloadContext {
             file_name,
-            left_bytes: size,
+            remaining_bytes: size,
             timestamp,
             storage,
+            zlib_decompressor: Decompressor::new(DecompressionConfig::default().with_header()),
+            zlib_buffer: WriteBuf::new(),
         })
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.remaining_bytes == 0
     }
 
     pub fn finish_file_reception(&mut self, out: &mut WriteBuf) -> SessionResult<()> {
@@ -118,55 +121,35 @@ impl FileTransfer {
         Ok(())
     }
 
-    pub fn write_data(&mut self, data: &[u8]) -> SessionResult<()> {
-        self.storage.write_all(data)?;
-        self.left_bytes -= data.len();
+    pub fn write_file_chunk(&mut self, file_packet: FilePacket) -> SessionResult<usize> {
+        let read = match file_packet {
+            FilePacket::Plain(data) => {
+                self.storage.write_all(data.as_bytes())?;
+                data.len()
+            }
+            FilePacket::Compressed(compressed) => {
+                self.zlib_buffer.clear();
 
-        Ok(())
+                self.zlib_decompressor
+                    .decompress(compressed.as_bytes(), &mut self.zlib_buffer)
+                    .context("Zlib decompress file chunk")?;
+
+                self.zlib_decompressor.reset(true);
+
+                self.storage.write_all(self.zlib_buffer.filled())?;
+                self.zlib_buffer.filled().len()
+            }
+            FilePacket::Delta(length) => {
+                let length = cast_length!(length, "FilePacket", "delta length")?;
+                self.storage.advance(length)?;
+                length
+            }
+        };
+
+        self.remaining_bytes -= read;
+
+        Ok(read)
     }
-
-    pub fn skip_bytes(&mut self, length: usize) -> SessionResult<()> {
-        self.storage.seek(length)?;
-        self.left_bytes -= length;
-
-        Ok(())
-    }
-}
-
-pub fn process_file_packet(
-    file_transfer_ctx: &mut UltraFileTransferCtx,
-    file_packet: FilePacket,
-) -> SessionResult<usize> {
-    let TransferStatus::DownloadPending(file_transfer) = &mut file_transfer_ctx.status else {
-        return Err(anyhow!("Server sent FilePacket, but there isn't an ongoing download"));
-    };
-
-    let read = match file_packet {
-        FilePacket::Plain(data) => {
-            file_transfer.write_data(data.as_bytes())?;
-            data.len()
-        }
-        FilePacket::Compressed(compressed) => {
-            file_transfer_ctx.buffer.clear();
-
-            file_transfer_ctx
-                .zlib_decompressor
-                .decompress(compressed.as_bytes(), &mut file_transfer_ctx.buffer)
-                .context("Zlib decompress file chunk")?;
-
-            file_transfer_ctx.zlib_decompressor.reset(true);
-
-            file_transfer.write_data(file_transfer_ctx.buffer.filled())?;
-            file_transfer_ctx.buffer.filled().len()
-        }
-        FilePacket::Delta(length) => {
-            let length = cast_length!(length, "FilePacket", "delta length")?;
-            file_transfer.skip_bytes(length)?;
-            length
-        }
-    };
-
-    Ok(read)
 }
 
 fn compute_storage_checksums(storage: &mut FileTransferStorage, mut filesize: usize) -> SessionResult<Vec<u32>> {
@@ -184,4 +167,129 @@ fn compute_storage_checksums(storage: &mut FileTransferStorage, mut filesize: us
     }
 
     Ok(checksums)
+}
+
+/// Represents an ongoing file upload of a *single* file.
+pub struct FtUploadContext {
+    checksums: Option<IntoIter<u32>>,
+    file_name: String,
+    storage: FileTransferStorage,
+    remaining_bytes: usize,
+    read_buffer: Vec<u8>,
+    compression: bool,
+    zlib_compressor: Compressor,
+    zlib_buffer: WriteBuf,
+}
+
+impl FtUploadContext {
+    pub fn start(
+        storage_factory: &dyn StorageFactory,
+        path: &str,
+        dst_path: &str,
+        file_name: String,
+        out: &mut WriteBuf,
+        compression: bool,
+    ) -> SessionResult<Self> {
+        let storage = storage_factory.open_storage(path).context("failed to open file")?;
+        let size = storage.size()?;
+
+        let timestamp = storage
+            .modified()
+            .inspect_err(|err| warn!("failed to get modified time of {path}: {err}"))
+            .map(|modified| SystemTime {
+                year: modified.year() as u16,
+                month: u8::from(modified.month()),
+                day: modified.day(),
+                hour: modified.hour(),
+                minute: modified.minute(),
+            })
+            .ok();
+
+        let dst_file = dst_path.to_string() + &file_name;
+        UltraFileTransfer::FileTransferOffer(FileHeader {
+            path: VncStr::from_slice(dst_file.as_bytes()),
+            status: FileStatus::Opened {
+                size: cast_int!(size, "FileTransferOffer", "size")?,
+                timestamp,
+            },
+        })
+        .encode_buf(out)?;
+
+        Ok(FtUploadContext {
+            checksums: None,
+            file_name,
+            storage,
+            remaining_bytes: size,
+            read_buffer: vec![0; ULTRA_FT_BLOCK_SIZE],
+            compression,
+            zlib_compressor: Compressor::new(CompressionConfig::default().with_header()),
+            zlib_buffer: WriteBuf::new(),
+        })
+    }
+
+    pub fn file_name(&self) -> &str {
+        &self.file_name
+    }
+
+    pub fn remaining_bytes(&self) -> usize {
+        self.remaining_bytes
+    }
+
+    pub fn set_checksums(&mut self, checksums: Vec<u32>) {
+        self.checksums = Some(checksums.into_iter());
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.remaining_bytes == 0
+    }
+
+    pub fn read_file_chunk(&mut self) -> SessionResult<FilePacket<'_>> {
+        let size = usize::min(self.remaining_bytes, ULTRA_FT_BLOCK_SIZE);
+        if size > self.read_buffer.len() {
+            self.read_buffer.resize(size, 0);
+        }
+
+        let chunk = &mut self.read_buffer[0..size];
+        self.storage.read_exact(chunk)?;
+
+        self.remaining_bytes -= size;
+
+        let delta_packet = if let Some(checksums) = &mut self.checksums {
+            let expected = adler32(&&*chunk);
+            checksums.next().is_some_and(|checksum| checksum == expected)
+        } else {
+            false
+        };
+
+        let file_packet = if delta_packet {
+            FilePacket::Delta(cast_int!(chunk.len(), "FileTransfer", "delta size")?)
+        } else if self.compression {
+            self.zlib_buffer.clear();
+
+            self.zlib_compressor
+                .compress(chunk, &mut self.zlib_buffer)
+                .context("failed to compress a chunk")?;
+
+            self.zlib_compressor.reset();
+
+            // Note: Ultra server is not able to decompress compressed chunks larger than ULTRA_FT_BLOCK_SIZE (8192 bytes).
+            // This can happen only if the file is already compressed since we read chunks by ULTRA_FT_BLOCK_SIZE
+            // bytes and compression should make it even smaller.
+            if self.zlib_buffer.filled_len() > chunk.len() {
+                warn!(
+                    file = self.file_name,
+                    "File is already compressed. Disabling compression"
+                );
+
+                self.compression = false;
+                FilePacket::Plain(VncSlice::from_slice(chunk))
+            } else {
+                FilePacket::Compressed(VncSlice::from_slice(self.zlib_buffer.filled()))
+            }
+        } else {
+            FilePacket::Plain(VncSlice::from_slice(chunk))
+        };
+
+        Ok(file_packet)
+    }
 }
