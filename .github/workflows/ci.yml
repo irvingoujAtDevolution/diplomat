@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-20.04
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Check formatting
         run: cargo xtask check fmt -v
@@ -50,10 +50,10 @@ jobs:
             runner: ubuntu-20.04
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Rust cache
-        uses: Swatinem/rust-cache@v2.3.0
+        uses: Swatinem/rust-cache@v2.7.3
 
       - name: Check clippy
         run: cargo xtask check lints -v
@@ -67,10 +67,10 @@ jobs:
     needs: formatting
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Rust cache
-        uses: Swatinem/rust-cache@v2.3.0
+        uses: Swatinem/rust-cache@v2.7.3
 
       - name: Prepare runner
         run: sudo apt install wabt
@@ -93,10 +93,10 @@ jobs:
             runner: ubuntu-20.04
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Rust cache
-        uses: Swatinem/rust-cache@v2.3.0
+        uses: Swatinem/rust-cache@v2.7.3
 
       - name: Test [${{ matrix.os }}]
         run: cargo xtask check tests -v
@@ -110,15 +110,15 @@ jobs:
     needs: formatting
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Rust cache
-        uses: Swatinem/rust-cache@v2.3.0
+        uses: Swatinem/rust-cache@v2.7.3
         with:
           workspaces: fuzz -> target
 
       - name: Fuzz subcommand installation cache
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/cargo-fuzz
           key: ${{ runner.os }}-binary-cargo-fuzz
