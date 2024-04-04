@@ -1,3 +1,4 @@
+use ironvnc_core::PixelFormat;
 use ironvnc_session::Extensions;
 
 #[test]
@@ -29,7 +30,6 @@ fn decorate_action_handler() {
     use ironvnc_core::WriteBuf;
     use ironvnc_rfc6143_pdu::initialisation::ServerInit;
     use ironvnc_session::{make_action_handler, Session, SessionAction, SessionCtx};
-    use ironvnc_testsuite_core::rfb::DEFAULT_PIXEL_FORMAT;
 
     struct OracleExt {
         flags: u8,
@@ -43,7 +43,7 @@ fn decorate_action_handler() {
     let (mut session, must_poll) = Session::builder(ServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
-        pixel_format: DEFAULT_PIXEL_FORMAT,
+        pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
     })
     .with_action_handler(make_action_handler(|_: MyAction, ctx: &mut SessionCtx| {

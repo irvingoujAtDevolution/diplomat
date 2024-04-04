@@ -17,7 +17,7 @@ pub struct FileStorageFactory {
 }
 
 impl StorageFactory for FileStorageFactory {
-    fn create_storage(&self, name: &str) -> Result<FileTransferStorage, Error> {
+    fn create_storage(&self, name: &str) -> anyhow::Result<FileTransferStorage> {
         let path = PathBuf::from(name);
 
         let path = self.save_to.join(path.as_path());
@@ -26,24 +26,20 @@ impl StorageFactory for FileStorageFactory {
             .create(true)
             .append(true)
             .open(path.as_path())
-            .map_err(|e| Error::Other {
-                context: ErrorContext::new("can't create a file at the provided path").with_reason(e.to_string()),
-            })?;
+            .with_context(|| format!("couldn't create a file at {} path", path.display()))?;
 
         debug!(?path, "Created a file");
 
         Ok(Box::new(FileStorage { file, path }))
     }
 
-    fn open_storage(&self, path: &str) -> Result<FileTransferStorage, Error> {
+    fn open_storage(&self, path: &str) -> anyhow::Result<FileTransferStorage> {
         let path = PathBuf::from(path);
 
         let file = File::options()
             .read(true)
             .open(path.as_path())
-            .map_err(|e| Error::Other {
-                context: ErrorContext::new("can't open a file at the provided path").with_reason(e.to_string()),
-            })?;
+            .with_context(|| format!("couldn't open a file at {} path", path.display()))?;
 
         debug!(?path, "Opened a file");
 
@@ -109,6 +105,10 @@ impl StorageAdvance for FileStorage {
         )?;
 
         Ok(new_pos)
+    }
+
+    fn rewind(&mut self) -> anyhow::Result<()> {
+        self.file.rewind().map_err(|err| err.into())
     }
 }
 

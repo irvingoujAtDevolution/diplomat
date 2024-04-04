@@ -1808,17 +1808,23 @@ dependencies = [
 name = "ironvnc-testsuite-extra"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
  "bytes",
  "ironard-pdu",
  "ironrealvnc-pdu",
+ "ironultravnc-impl",
  "ironultravnc-pdu",
  "ironvencrypt-pdu",
  "ironvnc-async",
+ "ironvnc-compression",
  "ironvnc-connector",
  "ironvnc-core",
+ "ironvnc-file-transfer",
  "ironvnc-fuzzing",
  "ironvnc-rfc6143-pdu",
+ "ironvnc-session",
  "ironvnc-tokio",
+ "rand",
  "rand_core",
  "rstest",
  "tokio",

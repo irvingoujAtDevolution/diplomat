@@ -28,7 +28,7 @@ pub enum FileAcceptHeaderStatus {
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct FileAcceptHeader<'a> {
-    pub file_name: VncStr<'a>,
+    pub path: VncStr<'a>,
     pub status: FileAcceptHeaderStatus,
 }
 
@@ -59,7 +59,10 @@ impl<'a, 'de: 'a> Decode<'de> for FileAcceptHeader<'a> {
             FileAcceptHeaderStatus::Successful
         };
 
-        Ok(Self { file_name, status })
+        Ok(Self {
+            path: file_name,
+            status,
+        })
     }
 }
 
@@ -76,17 +79,17 @@ impl Encode for FileAcceptHeader<'_> {
         UltraFileTransferSubHeader {
             content_param: ContentParam(0),
             size,
-            length: self.file_name.len(),
+            length: self.path.len(),
         }
         .encode_cursor(dst)?;
 
-        dst.write_slice(self.file_name.as_bytes());
+        dst.write_slice(self.path.as_bytes());
 
         Ok(())
     }
 
     fn frame_length(&self) -> usize {
-        UltraFileTransferSubHeader::FIXED_PART_SIZE + self.file_name.len()
+        UltraFileTransferSubHeader::FIXED_PART_SIZE + self.path.len()
     }
 }
 
@@ -95,7 +98,7 @@ impl IntoOwned for FileAcceptHeader<'_> {
 
     fn into_owned(self) -> Self::Owned {
         FileAcceptHeader {
-            file_name: self.file_name.into_owned(),
+            path: self.path.into_owned(),
             status: self.status,
         }
     }

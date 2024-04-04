@@ -77,6 +77,19 @@ pub struct PixelFormat {
 impl PixelFormat {
     pub const SIZE: usize = 16;
 
+    pub const BPP32_COMMON: Self = PixelFormat {
+        bits_per_pixel: BitsPerPixel::Bpp32,
+        depth: 24,
+        big_endian: false,
+        true_color: true,
+        red_max: 255,
+        green_max: 255,
+        blue_max: 255,
+        red_shift: 16,
+        green_shift: 8,
+        blue_shift: 0,
+    };
+
     pub fn write(&self, dst: &mut WriteCursor<'_>) {
         self.bits_per_pixel.write(dst);
 

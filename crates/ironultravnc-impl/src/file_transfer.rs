@@ -1,8 +1,11 @@
-use alloc::vec::IntoIter;
+use alloc::boxed::Box;
+use alloc::string::{String, ToString};
+use alloc::vec;
+use alloc::vec::{IntoIter, Vec};
 
 use anyhow::Context;
 use ironultravnc_pdu::file_transfer::{
-    FileChecksums, FileHeader, FilePacket, FileStatus, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
+    Abort, FileChecksums, FileHeader, FilePacket, FileStatus, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
 use ironvnc_core::{cast_int, cast_length, Encode, VncSlice, VncStr, WriteBuf};
@@ -12,7 +15,7 @@ use simd_adler32::adler32;
 
 const ULTRA_PARTIAL_FILE_PREFIX: &str = "UVNCPFT-";
 
-const ULTRA_FT_BLOCK_SIZE: usize = 8192;
+pub const ULTRA_FT_BLOCK_SIZE: usize = 8192;
 
 /// Stores file transfer-related information.
 pub struct UltraFileTransferCtx {
@@ -21,6 +24,60 @@ pub struct UltraFileTransferCtx {
     pub file_transfer_available: Option<bool>,
     pub directory_contents_reception: bool,
     pub version: Option<UltraFileTransferVersion>,
+}
+
+impl UltraFileTransferCtx {
+    pub fn is_session_open(&self) -> bool {
+        !matches!(self.status, TransferStatus::SessionIdle)
+    }
+
+    pub fn is_session_running(&self) -> bool {
+        matches!(
+            self.status,
+            TransferStatus::DownloadPending(_) | TransferStatus::UploadPending(_)
+        )
+    }
+
+    pub fn session_open(&mut self, out: &mut WriteBuf) -> SessionResult<()> {
+        UltraFileTransfer::SessionStart.encode_buf(out)?;
+        self.status = TransferStatus::SessionOpen;
+        Ok(())
+    }
+
+    pub fn session_end(&mut self, out: &mut WriteBuf) -> SessionResult<()> {
+        UltraFileTransfer::SessionEnd.encode_buf(out)?;
+        self.status = TransferStatus::SessionClosed;
+        Ok(())
+    }
+
+    pub fn file_transfer_finish(&mut self) {
+        debug_assert!(matches!(
+            self.status,
+            TransferStatus::UploadPending(_) | TransferStatus::DownloadPending(_)
+        ));
+
+        self.status = TransferStatus::SessionOpen;
+    }
+
+    pub fn session_abort(&mut self, out: &mut WriteBuf) -> SessionResult<()> {
+        UltraFileTransfer::Abort(Abort {
+            permission: 0,
+            version: UltraFileTransferVersion::V3,
+        })
+        .encode_buf(out)?;
+
+        self.status = TransferStatus::SessionOpen;
+
+        Ok(())
+    }
+
+    pub fn storage(&self) -> Option<&FileTransferStorage> {
+        match &self.status {
+            TransferStatus::UploadPending(upload) => Some(&upload.storage),
+            TransferStatus::DownloadPending(download) => Some(&download.storage),
+            _ => None,
+        }
+    }
 }
 
 /// Represents file transfer status.
@@ -71,6 +128,10 @@ impl FtDownloadContext {
             let checksums = compute_storage_checksums(&mut storage, filesize).context("checksums compute")?;
             UltraFileTransfer::FileChecksums(FileChecksums(checksums.into())).encode_buf(out)?;
             debug!("Requested a delta file transfer");
+
+            storage
+                .rewind()
+                .context("failed to rewind storage after computing checksums")?;
         }
 
         let filesize: u64 = cast_int!(size, "start file download", "filesize")?;
@@ -86,6 +147,10 @@ impl FtDownloadContext {
             zlib_decompressor: Decompressor::new(DecompressionConfig::default().with_header()),
             zlib_buffer: WriteBuf::new(),
         })
+    }
+
+    pub fn file_name(&self) -> &str {
+        &self.file_name
     }
 
     pub fn is_finished(&self) -> bool {
@@ -137,7 +202,7 @@ impl FtDownloadContext {
                 self.zlib_decompressor.reset(true);
 
                 self.storage.write_all(self.zlib_buffer.filled())?;
-                self.zlib_buffer.filled().len()
+                self.zlib_buffer.filled_len()
             }
             FilePacket::Delta(length) => {
                 let length = cast_length!(length, "FilePacket", "delta length")?;
@@ -150,23 +215,6 @@ impl FtDownloadContext {
 
         Ok(read)
     }
-}
-
-fn compute_storage_checksums(storage: &mut FileTransferStorage, mut filesize: usize) -> SessionResult<Vec<u32>> {
-    let mut checksums = Vec::with_capacity(filesize / ULTRA_FT_BLOCK_SIZE);
-    let mut buffer = vec![0; ULTRA_FT_BLOCK_SIZE];
-
-    while filesize > 0 {
-        let available = usize::min(filesize, ULTRA_FT_BLOCK_SIZE);
-        storage.read_exact(&mut buffer[0..available]).expect("file read");
-
-        let hash = adler32(&&buffer[..available]);
-        checksums.push(hash);
-
-        filesize -= available;
-    }
-
-    Ok(checksums)
 }
 
 /// Represents an ongoing file upload of a *single* file.
@@ -187,8 +235,8 @@ impl FtUploadContext {
         path: &str,
         dst_path: &str,
         file_name: String,
-        out: &mut WriteBuf,
         compression: bool,
+        out: &mut WriteBuf,
     ) -> SessionResult<Self> {
         let storage = storage_factory.open_storage(path).context("failed to open file")?;
         let size = storage.size()?;
@@ -245,10 +293,9 @@ impl FtUploadContext {
 
     pub fn read_file_chunk(&mut self) -> SessionResult<FilePacket<'_>> {
         let size = usize::min(self.remaining_bytes, ULTRA_FT_BLOCK_SIZE);
-        if size > self.read_buffer.len() {
-            self.read_buffer.resize(size, 0);
-        }
 
+        // Note: we don't need to reallocate `read_buffer` because
+        // it's already allocated with the max size (`ULTRA_FT_BLOCK_SIZE`) in `FtUploadContext::start` above.
         let chunk = &mut self.read_buffer[0..size];
         self.storage.read_exact(chunk)?;
 
@@ -292,4 +339,27 @@ impl FtUploadContext {
 
         Ok(file_packet)
     }
+}
+
+pub fn ultra_file_transfer_chunk_checksum(chunk: &[u8]) -> u32 {
+    adler32(&chunk)
+}
+
+fn compute_storage_checksums(storage: &mut FileTransferStorage, mut filesize: usize) -> SessionResult<Vec<u32>> {
+    let mut checksums = Vec::with_capacity(filesize / ULTRA_FT_BLOCK_SIZE);
+    let mut buffer = vec![0; ULTRA_FT_BLOCK_SIZE];
+
+    while filesize > 0 {
+        let available = usize::min(filesize, ULTRA_FT_BLOCK_SIZE);
+        storage
+            .read_exact(&mut buffer[0..available])
+            .context("failed to read file to compute checksums")?;
+
+        let hash = ultra_file_transfer_chunk_checksum(&buffer[..available]);
+        checksums.push(hash);
+
+        filesize -= available;
+    }
+
+    Ok(checksums)
 }

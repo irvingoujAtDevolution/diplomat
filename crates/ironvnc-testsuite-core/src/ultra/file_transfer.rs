@@ -149,5 +149,5 @@ fn file_accept_header() -> impl Strategy<Value = OwnedFileAcceptHeader> {
             Just(FileAcceptHeaderStatus::Successful)
         ],
     )
-        .prop_map(|(file_name, status)| FileAcceptHeader { file_name, status })
+        .prop_map(|(path, status)| FileAcceptHeader { path, status })
 }

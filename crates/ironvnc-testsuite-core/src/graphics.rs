@@ -5,7 +5,7 @@ use proptest::prelude::prop;
 use proptest::prop_compose;
 use proptest::strategy::{Just, Strategy};
 
-use crate::rfb::{true_color_pixel_format, DEFAULT_PIXEL_FORMAT};
+use crate::rfb::true_color_pixel_format;
 
 pub fn color(pixel_format: &PixelFormat) -> impl Strategy<Value = RGB8> {
     (
@@ -57,7 +57,7 @@ prop_compose! {
 
 pub fn framebuffer() -> impl Strategy<Value = Framebuffer> {
     (4..32_usize, 4..32_usize)
-        .prop_flat_map(|(width, height)| pixels(&DEFAULT_PIXEL_FORMAT, width, height))
+        .prop_flat_map(|(width, height)| pixels(&PixelFormat::BPP32_COMMON, width, height))
         .prop_map(Framebuffer::from_pixels)
 }
 

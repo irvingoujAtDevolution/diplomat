@@ -34,20 +34,6 @@ mod security;
 
 // NOTE: shrinking is disabled for big ranges strategies because the shrinking step can become quite slow otherwise.
 
-// This PixelFormat instance can be used in tests where pixel format is not important.
-pub const DEFAULT_PIXEL_FORMAT: PixelFormat = PixelFormat {
-    bits_per_pixel: BitsPerPixel::Bpp32,
-    depth: 24,
-    big_endian: false,
-    true_color: true,
-    red_max: 255,
-    green_max: 255,
-    blue_max: 255,
-    red_shift: 16,
-    green_shift: 8,
-    blue_shift: 0,
-};
-
 pub fn vnc_string() -> impl Strategy<Value = VncString> {
     vec(any::<u8>(), 0..128).prop_map(VncString::from).no_shrink()
 }

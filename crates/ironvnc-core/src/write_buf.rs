@@ -16,6 +16,7 @@ const MAX_CAPACITY_WHEN_CLEARED: usize = 16384; // 16 kib
 /// [ filled | unfilled |               ]
 /// [    initialized    | uninitialized ]
 /// ```
+#[derive(Debug, Default, Clone)]
 pub struct WriteBuf {
     inner: Vec<u8>,
     filled: usize,

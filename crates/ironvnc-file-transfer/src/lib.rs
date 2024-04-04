@@ -1,10 +1,13 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
+extern crate alloc;
+
+use alloc::boxed::Box;
 use core::fmt::Debug;
 
 use anyhow::anyhow;
-use ironvnc_core::Error;
+use ironvnc_core::AsAny;
 pub use time::{Date, Month, OffsetDateTime, Time};
 
 pub type FileTransferStorage = Box<dyn Storage + Send + Sync + 'static>;
@@ -12,11 +15,11 @@ pub type FileTransferStorage = Box<dyn Storage + Send + Sync + 'static>;
 /// Allows clients to create their own [`Storage`] factories.
 pub trait StorageFactory: Send + Sync + Debug {
     /// Returns [`Storage`] of created or opened (if it exists) file at the given `path`.
-    fn create_storage(&self, file_name: &str) -> Result<FileTransferStorage, Error>;
+    fn create_storage(&self, file_name: &str) -> anyhow::Result<FileTransferStorage>;
 
     /// Returns [`Storage`] of opened file at the given `path`.
     /// The file must exist, otherwise an error is expected.
-    fn open_storage(&self, path: &str) -> Result<FileTransferStorage, Error>;
+    fn open_storage(&self, path: &str) -> anyhow::Result<FileTransferStorage>;
 
     fn boxed_clone(&self) -> Box<dyn StorageFactory>;
 }
@@ -28,7 +31,7 @@ impl Clone for Box<dyn StorageFactory> {
 }
 
 /// File storage interface.
-pub trait Storage: StorageRead + StorageWrite + StorageAdvance + StorageRename + Debug {
+pub trait Storage: StorageRead + StorageWrite + StorageAdvance + StorageRename + AsAny + Debug {
     /// Writes a chunk of size `src.len()` to the underlying buffer.
     fn write_chunk(&mut self, src: &[u8]) -> anyhow::Result<()> {
         self.write_all(src)
@@ -64,7 +67,7 @@ pub trait StorageRename {
 /// A `no_std`-friendly copy of the [`std::io::Read`] trait.
 pub trait StorageRead {
     /// A `no_std`-friendly copy of [`std::io::Read::read`]
-    fn read(&mut self, dst: &mut [u8]) -> Result<usize, Error>;
+    fn read(&mut self, dst: &mut [u8]) -> Result<usize, ironvnc_core::Error>;
 
     /// A `no_std`-friendly copy of [`std::io::Read::read_exact`]
     fn read_exact(&mut self, mut dst: &mut [u8]) -> anyhow::Result<()> {
@@ -75,7 +78,7 @@ pub trait StorageRead {
                     dst = &mut dst[n..];
                 }
                 Err(e) => match e {
-                    Error::Other { context } if context.context() == "interrupted" => {}
+                    ironvnc_core::Error::Other { context } if context.context() == "interrupted" => {}
                     _ => Err(e)?,
                 },
             }
@@ -99,6 +102,9 @@ pub trait StorageAdvance {
     /// Shift the current file position by `pos` forward.
     /// Returns the new position.
     fn advance(&mut self, pos: usize) -> anyhow::Result<usize>;
+
+    /// Set the current file position to the beginning.
+    fn rewind(&mut self) -> anyhow::Result<()>;
 }
 
 /// A `no_std` version of [`std::fs::FileTimes`](Source).

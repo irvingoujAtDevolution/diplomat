@@ -123,12 +123,11 @@ impl Hint for UltraFileTransferHint {
 ///  6. Client <-- EOF                                      <-- Server
 ///
 ///  *Send local file*:
-///  1. Client --> File transfer offset                     --> Server
+///  1. Client --> File transfer offer                     --> Server
 ///  2. Client <-- File accept header                       <-- Server
 ///  3. Client <-- Checksum (optional)                      <-- Server
-///  4. Client <-- FileHeader with Opened / Failed status   <-- Server
-///  5. Client --> File chunks                              --> Server
-///  6. Client --> EOF                                      --> Server
+///  4. Client --> File chunks                              --> Server
+///  5. Client --> EOF                                      --> Server
 ///
 /// [Source](https://github.com/ultravnc/UltraVNC/blob/b6ac407b06bcfd0e041c32125f2850504efc3dc7/rfb/rfbproto.h#L1109-L1117.)
 #[derive(Debug, Clone, PartialEq)]
