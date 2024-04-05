@@ -74,11 +74,11 @@ pub enum FileTransferArgs {
     /// Note: Only works with UltraVNC servers for now.
     Download {
         /// Path to a file on the remote machine to be downloaded.
-        #[arg(long, requires = "save_to")]
+        #[arg(long, requires = "save_to", value_name = "PATH")]
         path: PathBuf,
 
-        /// Where to save the file specified in the `file_to_download` argument.
-        #[arg(long, requires = "path")]
+        /// Where to save the file specified in the `path` argument.
+        #[arg(long, requires = "path", value_name = "PATH")]
         save_to: PathBuf,
 
         /// Transfer the specified file compressed.
@@ -89,7 +89,7 @@ pub enum FileTransferArgs {
     /// Note: Only works with UltraVNC servers for now.
     Upload {
         /// Path where to save files on the target system.
-        #[arg(long)]
+        #[arg(long, value_name = "PATH")]
         dst_path: PathBuf,
         /// Transfer files compressed.
         #[arg(long, requires = "dst_path")]
