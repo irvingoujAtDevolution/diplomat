@@ -22,8 +22,7 @@ pub struct UltraFileTransferCtx {
     pub status: TransferStatus,
     pub storage_factory: Box<dyn StorageFactory>,
     pub file_transfer_available: Option<bool>,
-    pub directory_contents_reception: bool,
-    pub version: Option<UltraFileTransferVersion>,
+    pub server_version: Option<UltraFileTransferVersion>,
 }
 
 impl UltraFileTransferCtx {
@@ -41,12 +40,14 @@ impl UltraFileTransferCtx {
     pub fn session_open(&mut self, out: &mut WriteBuf) -> SessionResult<()> {
         UltraFileTransfer::SessionStart.encode_buf(out)?;
         self.status = TransferStatus::SessionOpen;
+
         Ok(())
     }
 
     pub fn session_end(&mut self, out: &mut WriteBuf) -> SessionResult<()> {
         UltraFileTransfer::SessionEnd.encode_buf(out)?;
         self.status = TransferStatus::SessionClosed;
+
         Ok(())
     }
 

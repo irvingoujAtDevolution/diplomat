@@ -72,6 +72,7 @@ pub struct SessionCtx {
     pub event_queue: EventQueue,
     pub extensions: Extensions,
     pub server_name: VncString,
+    pub file_transfer_available: bool,
     pub file_transfer_ctx: Option<FileTransferCtx>,
 }
 
@@ -136,6 +137,7 @@ impl Session {
                 event_queue: EventQueue::default(),
                 extensions: Extensions::new(),
                 server_name: server_init.name.into_owned(),
+                file_transfer_available: false,
                 file_transfer_ctx: None,
             },
             message_handlers: Map::new(),

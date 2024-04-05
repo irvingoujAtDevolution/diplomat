@@ -15,34 +15,13 @@ use ironvnc_session::{
 
 use crate::{FtDownloadContext, FtUploadContext, TransferStatus, UltraFileTransferCtx};
 
-pub struct UltraPreset {
-    storage_factory: Option<Box<dyn StorageFactory>>,
-}
-
-impl UltraPreset {
-    pub fn new(storage_factory: Box<dyn StorageFactory>) -> Self {
-        Self {
-            storage_factory: Some(storage_factory),
-        }
-    }
-}
+pub struct UltraPreset;
 
 impl SessionPreset for UltraPreset {
     fn apply(&mut self, session: &mut Session) {
-        let storage_factory = self
-            .storage_factory
-            .take()
-            .expect("SessionPreset::apply is expected to be called only once");
-
-        session.ctx.extensions.insert(UltraFileTransferCtx {
-            status: TransferStatus::SessionIdle,
-            storage_factory,
-            file_transfer_available: None,
-            directory_contents_reception: false,
-            version: None,
-        });
-
         session.register_message_handler(UltraFileTransferHandler);
+        session.register_action_handler(make_action_handler(on_session_open));
+        session.register_action_handler(make_action_handler(on_session_end));
         session.register_action_handler(make_action_handler(on_file_download));
         session.register_action_handler(make_action_handler(on_file_transfer_upload));
         session.register_action_handler(make_action_handler(on_file_transfer_abort_action));
@@ -64,14 +43,8 @@ impl MessageHandler for UltraFileTransferHandler {
         let message = UltraFileTransfer::decode(frame)?;
 
         match message {
-            UltraFileTransfer::DirectoryContentRequest(_) => {
-                warn!("Server sent DirectoryContentRequest that is only expected to be sent by client");
-            }
             UltraFileTransfer::DirectoryPacket(packet) => {
                 info!(?packet, "Server sent content response");
-            }
-            UltraFileTransfer::FileTransferRequest(_) => {
-                warn!("Server sent FileTransferRequest that is only expected to be sent by client");
             }
             UltraFileTransfer::FileHeader(FileHeader { status, path }) => {
                 let file_transfer_ctx = ctx
@@ -179,20 +152,30 @@ impl MessageHandler for UltraFileTransferHandler {
                     // In this case, the value represents file transfer permission:
                     // * u32::MAX - File transfer is not allowed.
                     // * Other - File transfer is available.
-                    file_transfer_ctx.version = Some(UltraFileTransferVersion::OLD);
+                    file_transfer_ctx.server_version = Some(UltraFileTransferVersion::OLD);
 
                     file_transfer_ctx.file_transfer_available = if permission == u32::MAX {
                         Some(false)
                     } else {
                         Some(true)
                     };
+
+                    try_to_open_session(ctx, out)?;
                 }
             }
-            UltraFileTransfer::FileTransferOffer(offer) => {
-                warn!(
-                    ?offer,
-                    "Server sent FileTransferOffer that is only expected to be sent by client"
-                );
+            UltraFileTransfer::FileTransferAccess(file_transfer_access) => {
+                let file_transfer_ctx = ctx
+                    .extensions
+                    .get_mut::<UltraFileTransferCtx>()
+                    .context("FileTransferCtx must be present upon receiving FileTransferAccess message")?;
+
+                info!(allowed = ?file_transfer_access.allowed, "Server responded if file transfer allowed");
+                file_transfer_ctx.file_transfer_available = Some(file_transfer_access.allowed);
+
+                // Using FileTransferAccess means that the server supports at least the new V2 FT protocol.
+                file_transfer_ctx.server_version = Some(UltraFileTransferVersion::V2);
+
+                try_to_open_session(ctx, out)?;
             }
             UltraFileTransfer::FileAcceptHeader(FileAcceptHeader { path, status }) => {
                 let file_transfer_ctx = ctx
@@ -232,11 +215,15 @@ impl MessageHandler for UltraFileTransferHandler {
                     warn!("Server sent file checksums, but there isn't an ongoing upload");
                 }
             }
-            UltraFileTransfer::SessionStart => {
-                warn!("Server sent SessionStart message which is only expected to be sent by the client side");
-            }
-            UltraFileTransfer::SessionEnd => {
-                warn!("Server sent SessionEnd message which is only expected to be sent by the client side");
+            UltraFileTransfer::FileTransferOffer(_)
+            | UltraFileTransfer::DirectoryContentRequest(_)
+            | UltraFileTransfer::FileTransferRequest(_)
+            | UltraFileTransfer::SessionStart
+            | UltraFileTransfer::SessionEnd => {
+                warn!(
+                    ?message,
+                    "Server sent message which is only expected to be sent by the client side"
+                );
             }
         }
 
@@ -351,10 +338,7 @@ pub fn on_file_download(
         .context("FileTransferCtx must be present upon FileDownloadAction")?;
 
     if !file_transfer_ctx.is_session_open() {
-        // TODO: SessionStart and SessionEnd should be actions.
-        if let Err(err) = file_transfer_ctx.session_open(out) {
-            file_transfer_failed(ctx, anyhow!("failed to open session: {err}"), out)?;
-        }
+        bail!("can't download a file since session is not opened");
     }
 
     UltraFileTransfer::FileTransferRequest(FileTransferRequest {
@@ -392,10 +376,7 @@ fn on_file_transfer_upload(
         .context("FileTransferCtx must be present upon FileTransferUploadAction")?;
 
     if !file_transfer_ctx.is_session_open() {
-        if let Err(err) = file_transfer_ctx.session_open(out) {
-            file_transfer_failed(ctx, anyhow!("failed to open session: {err}"), out)?;
-            return Ok(());
-        }
+        bail!("can't upload a file since session is not opened");
     }
 
     match FtUploadContext::start(
@@ -439,7 +420,7 @@ fn on_send_next_file_chunk_impl(ctx: &mut SessionCtx, out: &mut WriteBuf) -> Ses
     let file_transfer_ctx = ctx
         .extensions
         .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present upon receiving UltraFileTransfer message")?;
+        .context("FileTransferCtx must be present upon sending the next file chunk")?;
 
     let TransferStatus::UploadPending(file_transfer) = &mut file_transfer_ctx.status else {
         bail!("SendNextFileChunkAction, but there isn't a ongoing file transfer");
@@ -463,7 +444,7 @@ fn on_send_next_file_chunk_impl(ctx: &mut SessionCtx, out: &mut WriteBuf) -> Ses
     Ok(())
 }
 
-#[derive(Clone)]
+#[derive(Copy, Clone)]
 pub struct FileTransferAbortAction;
 
 impl SessionAction for FileTransferAbortAction {}
@@ -476,6 +457,86 @@ fn on_file_transfer_abort_action(
     if let Err(err) = file_transfer_abort(ctx, out) {
         file_transfer_failed(ctx, anyhow!("failed to open session: {err}"), out)?;
     }
+
+    Ok(())
+}
+
+fn try_to_open_session(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let file_transfer_ctx = ctx
+        .extensions
+        .get_mut::<UltraFileTransferCtx>()
+        .context("FileTransferCtx must be present before session open action")?;
+
+    if file_transfer_ctx
+        .file_transfer_available
+        .is_some_and(|available| available)
+    {
+        file_transfer_ctx.session_open(out)?;
+
+        ctx.event_queue
+            .enqueue(SessionEvent::FileTransfer(FileTransferEvent::SessionOpened))
+    } else {
+        ctx.event_queue
+            .enqueue(SessionEvent::FileTransfer(FileTransferEvent::NotAvailable))
+    }
+
+    Ok(())
+}
+
+#[derive(Clone)]
+pub struct FileTransferSessionOpenAction {
+    pub storage_factory: Box<dyn StorageFactory>,
+}
+
+impl SessionAction for FileTransferSessionOpenAction {}
+
+fn on_session_open(
+    FileTransferSessionOpenAction { storage_factory }: FileTransferSessionOpenAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    // UltraVNC uses Abort message to request file transfer permission.
+    UltraFileTransfer::Abort(Abort {
+        permission: 0,
+        version: UltraFileTransferVersion::V3,
+    })
+    .encode_buf(out)
+    .context("failed to send permission request")?;
+
+    ctx.extensions.insert(UltraFileTransferCtx {
+        status: TransferStatus::SessionIdle,
+        storage_factory,
+        file_transfer_available: None,
+        server_version: None,
+    });
+
+    Ok(())
+}
+
+#[derive(Copy, Clone)]
+pub struct FileTransferSessionEndAction;
+
+impl SessionAction for FileTransferSessionEndAction {}
+
+fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let file_transfer_ctx = ctx
+        .extensions
+        .get_mut::<UltraFileTransferCtx>()
+        .context("FileTransferCtx must be present before session end action")?;
+
+    if file_transfer_ctx.is_session_running() {
+        file_transfer_finish(ctx)?;
+    }
+
+    let file_transfer_ctx = ctx
+        .extensions
+        .get_mut::<UltraFileTransferCtx>()
+        .context("FileTransferCtx must be present before session end action")?;
+
+    file_transfer_ctx.session_end(out)?;
+
+    ctx.event_queue
+        .enqueue(SessionEvent::FileTransfer(FileTransferEvent::SessionEnded));
 
     Ok(())
 }

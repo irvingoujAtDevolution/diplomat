@@ -1,7 +1,7 @@
 use ironultravnc_pdu::file_transfer::{
     Abort, DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileAcceptHeader,
-    FileAcceptHeaderStatus, FileChecksums, FileData, FileHeader, FilePacket, FileStatus, FileTransferRequest,
-    LocationRequest, OwnedFileAcceptHeader, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket,
+    FileAcceptHeaderStatus, FileChecksums, FileData, FileHeader, FilePacket, FileStatus, FileTransferAccess,
+    FileTransferRequest, LocationRequest, OwnedFileAcceptHeader, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket,
     OwnedUltraFileTransfer, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
 use ironvnc_core::VncString;
@@ -23,6 +23,7 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
         file_header().prop_map(UltraFileTransfer::FileTransferOffer),
         file_accept_header().prop_map(UltraFileTransfer::FileAcceptHeader),
         file_checksums().prop_map(UltraFileTransfer::FileChecksums),
+        file_transfer_access().prop_map(UltraFileTransfer::FileTransferAccess),
         Just(UltraFileTransfer::SessionStart),
         Just(UltraFileTransfer::SessionEnd),
     ]
@@ -96,6 +97,10 @@ fn file_transfer_request() -> impl Strategy<Value = FileTransferRequest<'static>
 
 fn file_checksums() -> impl Strategy<Value = OwnedFileChecksums> {
     (0..5usize).prop_flat_map(|count| vec(prop::num::u32::ANY, count).prop_map_into().prop_map(FileChecksums))
+}
+
+fn file_transfer_access() -> impl Strategy<Value = FileTransferAccess> {
+    prop::bool::ANY.prop_map(|allowed| FileTransferAccess { allowed })
 }
 
 fn file_header() -> impl Strategy<Value = OwnedFileHeader> {

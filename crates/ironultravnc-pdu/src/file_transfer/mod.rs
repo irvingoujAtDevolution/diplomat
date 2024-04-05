@@ -12,6 +12,7 @@ use ironvnc_core::{
 };
 
 pub use crate::file_transfer::file_accept_header::{FileAcceptHeader, FileAcceptHeaderStatus, OwnedFileAcceptHeader};
+pub use crate::file_transfer::file_transfer_access::FileTransferAccess;
 use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
 
 mod abort;
@@ -21,6 +22,7 @@ mod file_accept_header;
 mod file_checksums;
 mod file_header;
 mod file_packet;
+mod file_transfer_access;
 mod file_transfer_request;
 mod sub_header;
 
@@ -48,6 +50,7 @@ impl ContentType {
     pub const FILE_TRANSFER_OFFER: Self = Self(8);
     pub const FILE_ACCEPT_HEADER: Self = Self(9);
     pub const FILE_CHECKSUMS: Self = Self(12);
+    pub const FILE_TRANSFER_ACCESS: Self = Self(14);
     pub const SESSION_START: Self = Self(15);
     pub const SESSION_END: Self = Self(16);
 }
@@ -78,6 +81,7 @@ pub enum UltraFileTransferHint {
     FileTransferOffer,
     FileAcceptHeader,
     FileChecksums,
+    FileTransferAccess,
     SessionStart,
     SessionEnd,
 }
@@ -95,6 +99,7 @@ impl Hint for UltraFileTransferHint {
             UltraFileTransferHint::FileTransferOffer => "FileTransferOffer",
             UltraFileTransferHint::FileAcceptHeader => "FileAcceptHeader",
             UltraFileTransferHint::FileChecksums => "FileChecksums",
+            UltraFileTransferHint::FileTransferAccess => "FileTransferAccess",
             UltraFileTransferHint::SessionStart => "SessionStart",
             UltraFileTransferHint::SessionEnd => "SessionEnd",
         }
@@ -159,6 +164,8 @@ pub enum UltraFileTransfer<'a> {
     FileAcceptHeader(FileAcceptHeader<'a>),
     /// The checksums of the destination file (Delta Transfer).
     FileChecksums(FileChecksums<'a>),
+    /// Servers response to file transfer request.
+    FileTransferAccess(FileTransferAccess),
     /// Indicates a Client has the file transfer gui open.
     SessionStart,
     /// Indicates a Client has closed the file transfer gui.
@@ -178,6 +185,7 @@ impl UltraFileTransfer<'_> {
             UltraFileTransfer::FileTransferOffer(_) => ContentType::FILE_TRANSFER_OFFER,
             UltraFileTransfer::FileAcceptHeader(_) => ContentType::FILE_ACCEPT_HEADER,
             UltraFileTransfer::FileChecksums(_) => ContentType::FILE_CHECKSUMS,
+            UltraFileTransfer::FileTransferAccess(_) => ContentType::FILE_TRANSFER_ACCESS,
             UltraFileTransfer::SessionStart => ContentType::SESSION_START,
             UltraFileTransfer::SessionEnd => ContentType::SESSION_END,
         }
@@ -220,6 +228,7 @@ impl GetHint for UltraFileTransfer<'_> {
             UltraFileTransfer::FileTransferOffer { .. } => &UltraFileTransferHint::FileTransferOffer,
             UltraFileTransfer::FileAcceptHeader(_) => &UltraFileTransferHint::FileAcceptHeader,
             UltraFileTransfer::FileChecksums(_) => &UltraFileTransferHint::FileChecksums,
+            UltraFileTransfer::FileTransferAccess(_) => &UltraFileTransferHint::FileTransferAccess,
             UltraFileTransfer::SessionStart => &UltraFileTransferHint::SessionStart,
             UltraFileTransfer::SessionEnd => &UltraFileTransferHint::SessionEnd,
         }
@@ -243,6 +252,7 @@ impl BodyFindLength for UltraFileTransfer<'_> {
             ContentType::FILE_TRANSFER_OFFER => FileHeader::find_frame_length,
             ContentType::FILE_ACCEPT_HEADER => FileAcceptHeader::find_frame_length,
             ContentType::FILE_CHECKSUMS => FileChecksums::find_frame_length,
+            ContentType::FILE_TRANSFER_ACCESS => FileTransferAccess::find_frame_length,
             ContentType::EOF | ContentType::SESSION_START | ContentType::SESSION_END => {
                 UltraFileTransferSubHeader::find_frame_length
             }
@@ -282,6 +292,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for UltraFileTransfer<'a> {
             ContentType::FILE_TRANSFER_OFFER => Ok(Self::FileTransferOffer(FileHeader::decode_cursor(src)?)),
             ContentType::FILE_ACCEPT_HEADER => Ok(Self::FileAcceptHeader(FileAcceptHeader::decode_cursor(src)?)),
             ContentType::FILE_CHECKSUMS => Ok(Self::FileChecksums(FileChecksums::decode_cursor(src)?)),
+            ContentType::FILE_TRANSFER_ACCESS => Ok(Self::FileTransferAccess(FileTransferAccess::decode_cursor(src)?)),
             ContentType::SESSION_START | ContentType::SESSION_END | ContentType::EOF => {
                 let UltraFileTransferSubHeader { length, .. } = UltraFileTransferSubHeader::decode_cursor(src)?;
 
@@ -331,6 +342,9 @@ impl EncodeBody for UltraFileTransfer<'_> {
             UltraFileTransfer::FileChecksums(file_checksums) => {
                 file_checksums.encode_cursor(dst)?;
             }
+            UltraFileTransfer::FileTransferAccess(file_transfer_access) => {
+                file_transfer_access.encode_cursor(dst)?;
+            }
             UltraFileTransfer::SessionStart | UltraFileTransfer::SessionEnd | UltraFileTransfer::Eof => {
                 UltraFileTransferSubHeader {
                     content_param: ContentParam(0),
@@ -364,6 +378,9 @@ impl EncodeBody for UltraFileTransfer<'_> {
             UltraFileTransfer::FileChecksums(file_checksums) => {
                 Self::BODY_FIXED_PART_SIZE + file_checksums.frame_length()
             }
+            UltraFileTransfer::FileTransferAccess(file_transfer_access) => {
+                Self::BODY_FIXED_PART_SIZE + file_transfer_access.frame_length()
+            }
             UltraFileTransfer::SessionStart => Self::BODY_FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE,
             UltraFileTransfer::SessionEnd => Self::BODY_FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE,
         }
@@ -394,6 +411,9 @@ impl IntoOwned for UltraFileTransfer<'_> {
             }
             UltraFileTransfer::FileChecksums(file_checksums) => {
                 UltraFileTransfer::FileChecksums(file_checksums.into_owned())
+            }
+            UltraFileTransfer::FileTransferAccess(file_transfer_access) => {
+                UltraFileTransfer::FileTransferAccess(file_transfer_access)
             }
             UltraFileTransfer::SessionStart => UltraFileTransfer::SessionStart,
             UltraFileTransfer::SessionEnd => UltraFileTransfer::SessionEnd,

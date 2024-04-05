@@ -208,6 +208,12 @@ impl PartialEq for SessionEvent {
 
 /// File transfer specific events.
 pub enum FileTransferEvent {
+    /// File transfer session opened.
+    SessionOpened,
+    /// File transfer is not available.
+    NotAvailable,
+    /// File transfer session closed.
+    SessionEnded,
     /// File transfer started.
     FileTransferStarted {
         file_name: alloc::string::String,
@@ -225,6 +231,15 @@ pub enum FileTransferEvent {
 impl Debug for FileTransferEvent {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         match &self {
+            FileTransferEvent::SessionOpened => {
+                write!(f, "SessionOpened")
+            }
+            FileTransferEvent::NotAvailable => {
+                write!(f, "NotAvailable")
+            }
+            FileTransferEvent::SessionEnded => {
+                write!(f, "SessionClosed")
+            }
             FileTransferEvent::FileTransferStarted { file_name, size, kind } => {
                 write!(
                     f,
@@ -251,6 +266,12 @@ impl PartialEq for FileTransferEvent {
         use alloc::string::ToString;
 
         match (&self, other) {
+            (FileTransferEvent::SessionOpened, FileTransferEvent::SessionOpened) => true,
+            (FileTransferEvent::SessionOpened, _) => false,
+            (FileTransferEvent::NotAvailable, FileTransferEvent::NotAvailable) => true,
+            (FileTransferEvent::NotAvailable, _) => true,
+            (FileTransferEvent::SessionEnded, FileTransferEvent::SessionEnded) => true,
+            (FileTransferEvent::SessionEnded, _) => true,
             (
                 FileTransferEvent::FileTransferStarted {
                     file_name: lhs_filename,

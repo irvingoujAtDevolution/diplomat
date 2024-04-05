@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
-use anyhow::{anyhow, bail, Context as _};
+use anyhow::{bail, Context as _};
 use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
@@ -21,7 +21,8 @@ use ironvnc::session::{
     SetDesktopSizeAction,
 };
 use ironvnc::ultravnc_impl::{
-    FileDownloadAction, FileTransferSendNextChunkAction, FileTransferUploadAction, UltraDisplayMode, UltraPreset,
+    FileDownloadAction, FileTransferSendNextChunkAction, FileTransferSessionOpenAction, FileTransferUploadAction,
+    UltraDisplayMode, UltraPreset,
 };
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
@@ -333,13 +334,7 @@ async fn ignite_session(
     }
 
     if security == SecurityType::ULTRA {
-        let save_to = match options.file_transfer_options {
-            Some(FileTransferOptions::Download { save_to, .. }) => save_to.clone(),
-            _ => PathBuf::from("."),
-        };
-
-        let storage_factory = Box::new(FileStorageFactory { save_to });
-        builder.add_preset(UltraPreset::new(storage_factory))
+        builder.add_preset(UltraPreset);
     }
 
     if let Some(desktop_size) = options.requested_desktop_size {
@@ -378,42 +373,35 @@ async fn active_session(
     mut session: Session,
     mut ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
-    file_transfer_options: Option<FileTransferOptions>,
+    mut file_transfer_options: Option<FileTransferOptions>,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
-    let mut file_upload_dst_path = None;
-    let mut file_upload_compression = false;
-
-    if let Some(file_transfer_options) = file_transfer_options {
-        match file_transfer_options {
-            FileTransferOptions::Download { path, compression, .. } => {
-                let path = path.to_string_lossy().to_string();
-
-                let must_poll = session
-                    .process_action(FileDownloadAction { path, compression }, &mut out, ready_to_process)
-                    .context("process set desktop size action")?;
-
-                let flow = poll_session_events(&mut session, frontend_handle, &[], &mut out, must_poll)
-                    .context("handle session events")?;
-
-                framed.write_all(out.filled()).await?;
-
-                match flow {
-                    SessionFlow::Continue(token) => ready_to_process = token,
-                    SessionFlow::Terminate => bail!("session terminated after processing file transfer options"),
-                }
-            }
-            FileTransferOptions::Upload { dst_path, compression } => {
-                file_upload_dst_path = Some(
-                    dst_path
-                        .to_str()
-                        .with_context(|| format!("{dst_path:?} is not valid UTF-8 string"))?
-                        .to_string(),
-                );
-                file_upload_compression = compression;
-            }
+    if let Some(file_transfer_options) = &file_transfer_options {
+        let save_to = match file_transfer_options {
+            FileTransferOptions::Download { save_to, .. } => save_to.clone(),
+            FileTransferOptions::Upload { .. } => PathBuf::from("."),
         };
+
+        let must_poll = session
+            .process_action(
+                FileTransferSessionOpenAction {
+                    storage_factory: Box::new(FileStorageFactory { save_to }),
+                },
+                &mut out,
+                ready_to_process,
+            )
+            .context("process set desktop size action")?;
+
+        let flow = poll_session_events(&mut session, frontend_handle, &[], &mut out, must_poll)
+            .context("handle session events")?;
+
+        framed.write_all(out.filled()).await?;
+
+        match flow {
+            SessionFlow::Continue(token) => ready_to_process = token,
+            SessionFlow::Terminate => bail!("session terminated after processing file transfer options"),
+        }
     }
 
     'main_loop: loop {
@@ -478,9 +466,16 @@ async fn active_session(
                                 .context("process clipboard action")?
                         }
                         UiEvent::FileDropped(path) => {
-                            let Some(dst_path) = file_upload_dst_path.clone() else {
-                                return Err(anyhow!("A file was dropped, but the destination path is missed"));
+                            if !session.ctx.file_transfer_available {
+                                continue
+                            }
+
+                            let Some(FileTransferOptions::Upload { dst_path, compression }) = &file_transfer_options else {
+                                warn!(file=?path, "file was dropped, but the upload settings hadn't been specified");
+                                continue;
                             };
+
+                            let dst_path = dst_path.to_str().with_context(|| format!("{} is not valid UTF-8 string", dst_path.display()))?.to_string();
 
                             let file_name = path.file_name().with_context(|| format!("failed to get the name of {}", path.display()))?;
                             let file_name = file_name.to_str().with_context(|| format!("{file_name:?} is not valid UTF-8"))?.to_string();
@@ -490,7 +485,7 @@ async fn active_session(
                                 path,
                                 dst_path,
                                 file_name,
-                                compression: file_upload_compression,
+                                compression: *compression,
                             }, &mut out, ready_to_process).context("process file transfer upload action")?
                         }
                     };
@@ -501,6 +496,28 @@ async fn active_session(
                     let must_poll = session
                         .process_action(FileTransferSendNextChunkAction, &mut out, ready_to_process)
                         .context("process set desktop size action")?;
+
+                    break 'io_loop (bytes::Bytes::new(), must_poll);
+                }
+                Some(FileTransferOptions::Download { path, compression, .. }) = async {
+                    if session.ctx.file_transfer_available {
+                        file_transfer_options.as_ref()
+                    } else {
+                        None
+                    }
+                } => {
+                    if !session.ctx.file_transfer_available {
+                        continue
+                    }
+
+                    let path = path.to_str().with_context(|| format!("{} is not valid UTF-8 string", path.display()))?.to_string();
+                    let must_poll = session
+                            .process_action(FileDownloadAction { path, compression: *compression }, &mut out, ready_to_process)
+                            .context("process set desktop size action")?;
+
+                    // This way we ensure that a file is download only one time.
+                    // The async block above won't return Some(FileTransferOptions::Download {...}) next time.
+                    file_transfer_options = None;
 
                     break 'io_loop (bytes::Bytes::new(), must_poll);
                 }
@@ -601,6 +618,17 @@ fn poll_session_events(
             SessionEvent::Custom(_) => {}
             SessionEvent::Terminate => terminate = true,
             SessionEvent::FileTransfer(file_transfer_event) => match file_transfer_event {
+                FileTransferEvent::SessionOpened => {
+                    debug!("Opened file transfer session");
+                    session.ctx.file_transfer_available = true;
+                }
+                FileTransferEvent::NotAvailable => {
+                    info!("File transfer is not available");
+                    session.ctx.file_transfer_available = false;
+                }
+                FileTransferEvent::SessionEnded => {
+                    debug!("Ended file transfer session");
+                }
                 FileTransferEvent::FileTransferStarted {
                     file_name: filename,
                     size,
@@ -638,7 +666,7 @@ fn poll_session_events(
                     session.ctx.file_transfer_ctx = None;
 
                     // After the file transfer ends, we need to send FramebufferUpdateRequest to the server,
-                    // so it continues to sends us graphical updates.
+                    // so it continues to send  us graphical updates.
                     request_framebuffer_incremental_update(session, out)?;
                 }
                 FileTransferEvent::FileTransferFailed { error } => {

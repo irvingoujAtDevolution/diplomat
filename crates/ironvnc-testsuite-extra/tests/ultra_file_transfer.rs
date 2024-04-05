@@ -3,11 +3,13 @@ use std::fmt::Debug;
 
 use ironultravnc_impl::{
     ultra_file_transfer_chunk_checksum, FileDownloadAction, FileTransferAbortAction, FileTransferSendNextChunkAction,
-    FileTransferUploadAction, UltraFileTransferCtx, UltraPreset, ULTRA_FT_BLOCK_SIZE,
+    FileTransferSessionEndAction, FileTransferSessionOpenAction, FileTransferUploadAction, UltraFileTransferCtx,
+    UltraPreset, ULTRA_FT_BLOCK_SIZE,
 };
+use ironultravnc_pdu::file_transfer::UltraFileTransfer::SessionEnd;
 use ironultravnc_pdu::file_transfer::{
     Abort, FileAcceptHeader, FileAcceptHeaderStatus, FileChecksums, FileHeader, FilePacket, FileStatus,
-    FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
+    FileTransferAccess, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
 use ironvnc_core::{Decode, Encode, Error, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
@@ -267,10 +269,46 @@ fn session_bootstrap(storage_factory: impl StorageFactory + 'static) -> (Session
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
     })
-    .with_preset(UltraPreset::new(Box::new(storage_factory)))
+    .with_preset(UltraPreset)
     .build();
 
-    let ready_to_process = session.poll_end(must_poll);
+    let mut ready_to_process = session.poll_end(must_poll);
+    let session_events;
+
+    let mut out = WriteBuf::new();
+
+    (ready_to_process, _) = session_perform_action(
+        &mut session,
+        FileTransferSessionOpenAction {
+            storage_factory: Box::new(storage_factory),
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    file_transfer_assert_encoded_expected_message(
+        UltraFileTransfer::Abort(Abort {
+            permission: 0,
+            version: UltraFileTransferVersion::V3,
+        }),
+        &mut out,
+    );
+
+    (ready_to_process, session_events) = session_input_message(
+        &mut session,
+        UltraFileTransfer::FileTransferAccess(FileTransferAccess { allowed: true }),
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    file_transfer_assert_encoded_expected_message(UltraFileTransfer::SessionStart, &mut out);
+
+    assert_eq!(
+        session_events[0],
+        SessionEvent::FileTransfer(FileTransferEvent::SessionOpened)
+    );
 
     (session, ready_to_process)
 }
@@ -308,101 +346,6 @@ fn file_download(#[case] case: FileDownloadTestCase) {
         &mut out,
     )
     .unwrap();
-
-    {
-        let expected_message = UltraFileTransfer::SessionStart;
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
-    }
-
-    {
-        let expected_message = UltraFileTransfer::FileTransferRequest(FileTransferRequest {
-            compression,
-            path: VncStr::from_slice(path.as_bytes()),
-        });
-
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
-    }
-
-    let msg = UltraFileTransfer::FileHeader(FileHeader {
-        path: VncStr::from_slice(path.as_bytes()),
-        status: FileStatus::Opened {
-            size: payload_size.try_into().unwrap(),
-            timestamp: Some(SystemTime {
-                year: 2024,
-                month: 4,
-                day: 2,
-                hour: 10,
-                minute: 42,
-            }),
-        },
-    });
-
-    (ready_to_process, session_events) = session_input_message(&mut session, msg, ready_to_process, &mut out).unwrap();
-
-    {
-        if let Some(checksums) = checksums {
-            file_transfer_assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
-        }
-
-        let expected_message = UltraFileTransfer::accept_remote_file(payload_size.try_into().unwrap());
-        assert_eq!(out.filled(), expected_message);
-        out.clear();
-
-        let expected_event = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "UVNCPFT-test".to_string(),
-            size: payload_size,
-            kind: FileTransferKind::Download,
-        });
-
-        assert_eq!(expected_event, session_events[0],);
-    }
-
-    ready_to_process = input_file_packets(&file_packets, &mut session, ready_to_process).unwrap();
-
-    verify_written_data(&session, &expected_payload);
-
-    {
-        (_, session_events) =
-            session_input_message(&mut session, UltraFileTransfer::Eof, ready_to_process, &mut out).unwrap();
-        assert_eq!(
-            SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished),
-            session_events[0]
-        );
-    }
-}
-
-#[test]
-fn file_download_test() {
-    let FileDownloadTestCase {
-        storage_factory,
-        file_packets,
-        payload_size,
-        expected_payload,
-        checksums,
-    } = download_plain_small_file();
-
-    let (mut session, mut ready_to_process) = session_bootstrap(storage_factory);
-    let mut session_events;
-    let mut out = WriteBuf::new();
-
-    let path = r"C:\Users\user\Desktop\test";
-    let compression = false;
-
-    (ready_to_process, _) = session_perform_action(
-        &mut session,
-        FileDownloadAction {
-            path: String::from(path),
-            compression,
-        },
-        ready_to_process,
-        &mut out,
-    )
-    .unwrap();
-
-    {
-        let expected_message = UltraFileTransfer::SessionStart;
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
-    }
 
     {
         let expected_message = UltraFileTransfer::FileTransferRequest(FileTransferRequest {
@@ -666,10 +609,6 @@ fn file_upload(#[case] case: FileUploadTestCase) {
     )
     .unwrap();
 
-    {
-        file_transfer_assert_encoded_expected_message(UltraFileTransfer::SessionStart, &mut out);
-    }
-
     let full_dst_path = VncStr::from_bytes(format!("{dst_path}{file_name}").as_bytes().to_vec());
     {
         let expected_message = UltraFileTransfer::FileTransferOffer(FileHeader {
@@ -815,11 +754,6 @@ fn transfer_ends_after_abort_action() {
     .unwrap();
 
     {
-        let expected_message = UltraFileTransfer::SessionStart;
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
-    }
-
-    {
         let expected_message = UltraFileTransfer::FileTransferRequest(FileTransferRequest {
             compression,
             path: VncStr::from_slice(path.as_bytes()),
@@ -889,11 +823,6 @@ fn transfer_ends_after_server_sent_abort() {
     .unwrap();
 
     {
-        let expected_message = UltraFileTransfer::SessionStart;
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
-    }
-
-    {
         let expected_message = UltraFileTransfer::FileTransferRequest(FileTransferRequest {
             compression,
             path: VncStr::from_slice(path.as_bytes()),
@@ -958,11 +887,6 @@ fn download_ends_if_server_failed_to_open_the_file() {
     .unwrap();
 
     {
-        let expected_message = UltraFileTransfer::SessionStart;
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
-    }
-
-    {
         let expected_message = UltraFileTransfer::FileTransferRequest(FileTransferRequest {
             compression,
             path: VncStr::from_slice(path.as_bytes()),
@@ -1007,11 +931,6 @@ fn transfer_ends_if_client_fails_to_create_the_file() {
         &mut out,
     )
     .unwrap();
-
-    {
-        let expected_message = UltraFileTransfer::SessionStart;
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
-    }
 
     {
         let expected_message = UltraFileTransfer::FileTransferRequest(FileTransferRequest {
@@ -1069,10 +988,6 @@ fn upload_ends_if_server_failed_to_create_the_file() {
         &mut out,
     )
     .unwrap();
-
-    {
-        file_transfer_assert_encoded_expected_message(UltraFileTransfer::SessionStart, &mut out);
-    }
 
     let full_dst_path = VncStr::from_bytes(format!("{dst_path}{file_name}").as_bytes().to_vec());
     {
@@ -1160,4 +1075,179 @@ fn upload_ends_if_client_fails_to_open_the_file() {
 
     let ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
     assert!(!ctx.is_session_running());
+}
+
+fn start_session_with_not_available_file_transfer() -> (Session, ReadyToProcess) {
+    let (mut session, must_poll) = Session::builder(ServerInit {
+        framebuffer_width: 1,
+        framebuffer_height: 1,
+        pixel_format: PixelFormat::BPP32_COMMON,
+        name: "".into(),
+    })
+    .with_preset(UltraPreset)
+    .build();
+
+    let mut ready_to_process = session.poll_end(must_poll);
+    let session_events;
+
+    let mut out = WriteBuf::new();
+
+    (ready_to_process, _) = session_perform_action(
+        &mut session,
+        FileTransferSessionOpenAction {
+            storage_factory: Box::<InMemoryStorageFactory>::default(),
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    file_transfer_assert_encoded_expected_message(
+        UltraFileTransfer::Abort(Abort {
+            permission: 0,
+            version: UltraFileTransferVersion::V3,
+        }),
+        &mut out,
+    );
+
+    (ready_to_process, session_events) = session_input_message(
+        &mut session,
+        UltraFileTransfer::FileTransferAccess(FileTransferAccess { allowed: false }),
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    assert_eq!(
+        session_events[0],
+        SessionEvent::FileTransfer(FileTransferEvent::NotAvailable)
+    );
+
+    (session, ready_to_process)
+}
+
+#[test]
+fn cannot_start_file_download_if_not_available() {
+    let (mut session, ready_to_process) = start_session_with_not_available_file_transfer();
+
+    let mut out = WriteBuf::new();
+    let err = session_perform_action(
+        &mut session,
+        FileDownloadAction {
+            path: String::from("C:\\test.txt"),
+            compression: false,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .err()
+    .unwrap();
+
+    assert_eq!(&err.to_string(), "can't download a file since session is not opened")
+}
+
+#[test]
+fn cannot_start_file_upload_if_not_available() {
+    let (mut session, ready_to_process) = start_session_with_not_available_file_transfer();
+
+    let mut out = WriteBuf::new();
+    let err = session_perform_action(
+        &mut session,
+        FileTransferUploadAction {
+            path: String::from(r"D:\test"),
+            dst_path: String::from(r"D:\test"),
+            file_name: String::from(r"test"),
+            compression: false,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .err()
+    .unwrap();
+
+    assert_eq!(&err.to_string(), "can't upload a file since session is not opened")
+}
+
+#[test]
+fn session_end_stop_file_transfer() {
+    let FileDownloadTestCase {
+        storage_factory,
+        file_packets,
+        payload_size,
+        expected_payload,
+        checksums,
+    } = download_plain_small_file();
+
+    let (mut session, mut ready_to_process) = session_bootstrap(storage_factory);
+    let mut session_events;
+    let mut out = WriteBuf::new();
+
+    let path = r"C:\Users\user\Desktop\test";
+    let compression = false;
+
+    (ready_to_process, _) = session_perform_action(
+        &mut session,
+        FileDownloadAction {
+            path: String::from(path),
+            compression,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    {
+        let expected_message = UltraFileTransfer::FileTransferRequest(FileTransferRequest {
+            compression,
+            path: VncStr::from_slice(path.as_bytes()),
+        });
+
+        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+    }
+
+    let msg = UltraFileTransfer::FileHeader(FileHeader {
+        path: VncStr::from_slice(path.as_bytes()),
+        status: FileStatus::Opened {
+            size: payload_size.try_into().unwrap(),
+            timestamp: None,
+        },
+    });
+
+    (ready_to_process, session_events) = session_input_message(&mut session, msg, ready_to_process, &mut out).unwrap();
+
+    {
+        if let Some(checksums) = checksums {
+            file_transfer_assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
+        }
+
+        let expected_message = UltraFileTransfer::accept_remote_file(payload_size.try_into().unwrap());
+        assert_eq!(out.filled(), expected_message);
+        out.clear();
+
+        let expected_event = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
+            file_name: "UVNCPFT-test".to_string(),
+            size: payload_size,
+            kind: FileTransferKind::Download,
+        });
+
+        assert_eq!(expected_event, session_events[0],);
+    }
+
+    ready_to_process = input_file_packets(&file_packets, &mut session, ready_to_process).unwrap();
+
+    verify_written_data(&session, &expected_payload);
+
+    (_, session_events) =
+        session_perform_action(&mut session, FileTransferSessionEndAction, ready_to_process, &mut out).unwrap();
+
+    file_transfer_assert_encoded_expected_message(SessionEnd, &mut out);
+
+    assert_eq!(
+        session_events[0],
+        SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished)
+    );
+    assert_eq!(
+        session_events[1],
+        SessionEvent::FileTransfer(FileTransferEvent::SessionEnded)
+    );
 }
