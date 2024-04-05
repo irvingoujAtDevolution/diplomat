@@ -7,7 +7,7 @@ use anyhow::{bail, Context as _};
 use ironvnc::ard_impl::ArdPreset;
 use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
 use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
-use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, WriteBuf};
+use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::rfbext_impl::RfbextPreset;
 use ironvnc::rfc6143_impl::{
@@ -391,7 +391,7 @@ async fn active_session(
                 &mut out,
                 ready_to_process,
             )
-            .context("process set desktop size action")?;
+            .context("process a file transfer open action")?;
 
         let flow = poll_session_events(&mut session, frontend_handle, &[], &mut out, must_poll)
             .context("handle session events")?;
@@ -400,7 +400,7 @@ async fn active_session(
 
         match flow {
             SessionFlow::Continue(token) => ready_to_process = token,
-            SessionFlow::Terminate => bail!("session terminated after processing file transfer options"),
+            SessionFlow::Terminate => bail!("session terminated after trying to open a file transfer session"),
         }
     }
 
@@ -476,15 +476,11 @@ async fn active_session(
                             };
 
                             let dst_path = dst_path.to_str().with_context(|| format!("{} is not valid UTF-8 string", dst_path.display()))?.to_string();
-
-                            let file_name = path.file_name().with_context(|| format!("failed to get the name of {}", path.display()))?;
-                            let file_name = file_name.to_str().with_context(|| format!("{file_name:?} is not valid UTF-8"))?.to_string();
                             let path = path.to_str().with_context(|| format!("{} is not valid UTF-8", path.display()))?.to_string();
 
                             session.process_action(FileTransferUploadAction{
                                 path,
                                 dst_path,
-                                file_name,
                                 compression: *compression,
                             }, &mut out, ready_to_process).context("process file transfer upload action")?
                         }
@@ -495,7 +491,7 @@ async fn active_session(
                 true = ft_need_to_send_file_chunk(&session) => {
                     let must_poll = session
                         .process_action(FileTransferSendNextChunkAction, &mut out, ready_to_process)
-                        .context("process set desktop size action")?;
+                        .context("process send next file chunk action")?;
 
                     break 'io_loop (bytes::Bytes::new(), must_poll);
                 }
@@ -513,7 +509,7 @@ async fn active_session(
                     let path = path.to_str().with_context(|| format!("{} is not valid UTF-8 string", path.display()))?.to_string();
                     let must_poll = session
                             .process_action(FileDownloadAction { path, compression: *compression }, &mut out, ready_to_process)
-                            .context("process set desktop size action")?;
+                            .context("process file download action")?;
 
                     // This way we ensure that a file is download only one time.
                     // The async block above won't return Some(FileTransferOptions::Download {...}) next time.
@@ -623,7 +619,7 @@ fn poll_session_events(
                     session.ctx.file_transfer_available = true;
                 }
                 FileTransferEvent::NotAvailable => {
-                    info!("File transfer is not available");
+                    warn!("File transfer is not available");
                     session.ctx.file_transfer_available = false;
                 }
                 FileTransferEvent::SessionEnded => {
@@ -634,7 +630,7 @@ fn poll_session_events(
                     size,
                     kind,
                 } => {
-                    info!(filename=?filename, size = bytes_pretty_format(size),"Started file transfer");
+                    info!(filename=?filename, size = bytes_pretty_format(size), "Started file transfer");
                     session.ctx.file_transfer_ctx = Some(FileTransferCtx {
                         filename,
                         size,
@@ -658,7 +654,7 @@ fn poll_session_events(
                         .ctx
                         .file_transfer_ctx
                         .as_ref()
-                        .context("FileTransferCtx should be present upon FileTransferFinished even")?;
+                        .context("FileTransferCtx should be present before FileTransferFinished event")?;
 
                     let filename = file_transfer_ctx.filename.as_str();
                     info!(?filename, "File transfer finished");
@@ -666,15 +662,15 @@ fn poll_session_events(
                     session.ctx.file_transfer_ctx = None;
 
                     // After the file transfer ends, we need to send FramebufferUpdateRequest to the server,
-                    // so it continues to send  us graphical updates.
-                    request_framebuffer_incremental_update(session, out)?;
+                    // so it continues to send graphical updates.
+                    request_framebuffer_full_update(session, out)?;
                 }
                 FileTransferEvent::FileTransferFailed { error } => {
-                    error!(?error, "File transferred finished with error");
+                    error!(?error, "File transfer finished with an error");
 
                     session.ctx.file_transfer_ctx = None;
 
-                    request_framebuffer_incremental_update(session, out)?;
+                    request_framebuffer_full_update(session, out)?;
                 }
             },
         }
@@ -711,13 +707,17 @@ async fn ft_need_to_send_file_chunk(session: &Session) -> bool {
         .is_some_and(|file_transfer_ctx| file_transfer_ctx.kind == FileTransferKind::Upload)
 }
 
-fn request_framebuffer_incremental_update(session: &mut Session, out: &mut WriteBuf) -> anyhow::Result<()> {
+fn request_framebuffer_full_update(session: &mut Session, out: &mut WriteBuf) -> anyhow::Result<()> {
     FramebufferUpdateRequest {
-        incremental: true,
+        incremental: false,
         x_position: 0,
         y_position: 0,
-        width: cast_int!(session.ctx.framebuffer.width(), "FramebufferUpdateRequest", "width")?,
-        height: cast_int!(session.ctx.framebuffer.height(), "FramebufferUpdateRequest", "height")?,
+        width: cast_int!(session.ctx.framebuffer.width(), FramebufferUpdateRequest::NAME, "width")?,
+        height: cast_int!(
+            session.ctx.framebuffer.height(),
+            FramebufferUpdateRequest::NAME,
+            "height"
+        )?,
     }
     .encode_buf(out)
     .context("framebuffer update request")?;

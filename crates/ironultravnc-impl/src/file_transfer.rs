@@ -8,7 +8,7 @@ use ironultravnc_pdu::file_transfer::{
     Abort, FileChecksums, FileHeader, FilePacket, FileStatus, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
-use ironvnc_core::{cast_int, cast_length, Encode, VncSlice, VncStr, WriteBuf};
+use ironvnc_core::{cast_int, cast_length, Encode, StaticName, VncSlice, VncStr, WriteBuf};
 use ironvnc_file_transfer::{Date, FileTimes, FileTransferStorage, Month, OffsetDateTime, StorageFactory, Time};
 use ironvnc_session::SessionResult;
 use simd_adler32::adler32;
@@ -135,7 +135,7 @@ impl FtDownloadContext {
                 .context("failed to rewind storage after computing checksums")?;
         }
 
-        let filesize: u64 = cast_int!(size, "start file download", "filesize")?;
+        let filesize: u64 = cast_int!(size, "filesize")?;
         let size_low = (filesize & u64::from(u32::MAX)) as u32;
 
         out.write_slice(UltraFileTransfer::accept_remote_file(size_low).as_slice());
@@ -148,10 +148,6 @@ impl FtDownloadContext {
             zlib_decompressor: Decompressor::new(DecompressionConfig::default().with_header()),
             zlib_buffer: WriteBuf::new(),
         })
-    }
-
-    pub fn file_name(&self) -> &str {
-        &self.file_name
     }
 
     pub fn is_finished(&self) -> bool {
@@ -206,7 +202,7 @@ impl FtDownloadContext {
                 self.zlib_buffer.filled_len()
             }
             FilePacket::Delta(length) => {
-                let length = cast_length!(length, "FilePacket", "delta length")?;
+                let length = cast_length!(length, "delta length")?;
                 self.storage.advance(length)?;
                 length
             }
@@ -216,6 +212,10 @@ impl FtDownloadContext {
 
         Ok(read)
     }
+}
+
+impl StaticName for FtDownloadContext {
+    const NAME: &'static str = "FtDownloadContext";
 }
 
 /// Represents an ongoing file upload of a *single* file.
@@ -235,16 +235,19 @@ impl FtUploadContext {
         storage_factory: &dyn StorageFactory,
         path: &str,
         dst_path: &str,
-        file_name: String,
         compression: bool,
         out: &mut WriteBuf,
     ) -> SessionResult<Self> {
-        let storage = storage_factory.open_storage(path).context("failed to open file")?;
+        let file_name = file_name_from_path(path).with_context(|| format!("failed to get the name of `{path}`"))?;
+
+        let storage = storage_factory
+            .open_storage(path)
+            .with_context(|| format!("failed to open `{path}`"))?;
         let size = storage.size()?;
 
         let timestamp = storage
             .modified()
-            .inspect_err(|err| warn!("failed to get modified time of {path}: {err}"))
+            .inspect_err(|err| warn!("failed to get last modified time of `{path}`: {err}"))
             .map(|modified| SystemTime {
                 year: modified.year() as u16,
                 month: u8::from(modified.month()),
@@ -254,11 +257,11 @@ impl FtUploadContext {
             })
             .ok();
 
-        let dst_file = dst_path.to_string() + &file_name;
+        let dst_full_path = format!("{dst_path}{file_name}");
         UltraFileTransfer::FileTransferOffer(FileHeader {
-            path: VncStr::from_slice(dst_file.as_bytes()),
+            path: VncStr::from_slice(dst_full_path.as_bytes()),
             status: FileStatus::Opened {
-                size: cast_int!(size, "FileTransferOffer", "size")?,
+                size: cast_int!(size, "size")?,
                 timestamp,
             },
         })
@@ -310,7 +313,7 @@ impl FtUploadContext {
         };
 
         let file_packet = if delta_packet {
-            FilePacket::Delta(cast_int!(chunk.len(), "FileTransfer", "delta size")?)
+            FilePacket::Delta(cast_int!(chunk.len(), "delta size")?)
         } else if self.compression {
             self.zlib_buffer.clear();
 
@@ -342,6 +345,10 @@ impl FtUploadContext {
     }
 }
 
+impl StaticName for FtUploadContext {
+    const NAME: &'static str = "FtUploadContext";
+}
+
 pub fn ultra_file_transfer_chunk_checksum(chunk: &[u8]) -> u32 {
     adler32(&chunk)
 }
@@ -363,4 +370,23 @@ fn compute_storage_checksums(storage: &mut FileTransferStorage, mut filesize: us
     }
 
     Ok(checksums)
+}
+
+pub fn file_name_from_path(path: &str) -> Option<String> {
+    const WINDOWS_STYLE_SLASH: char = '\\';
+    const UNIX_STYLE_SLASH: char = '/';
+
+    let file_name = if path.contains(WINDOWS_STYLE_SLASH) {
+        path.rsplit(WINDOWS_STYLE_SLASH).next()?
+    } else if path.contains(UNIX_STYLE_SLASH) {
+        path.rsplit(UNIX_STYLE_SLASH).next()?
+    } else {
+        return None;
+    };
+
+    if file_name.is_empty() {
+        return None;
+    }
+
+    Some(file_name.to_string())
 }

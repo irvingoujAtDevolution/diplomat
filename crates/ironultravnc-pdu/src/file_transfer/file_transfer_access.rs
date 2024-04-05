@@ -39,6 +39,7 @@ impl<'de> Decode<'de> for FileTransferAccess {
         let UltraFileTransferSubHeader { size, length, .. } = UltraFileTransferSubHeader::decode_cursor(src)?;
 
         ensure_size!(in: src, size: length);
+        let _ = src.read_slice(length);
 
         let allowed = if size == u32::MAX {
             false

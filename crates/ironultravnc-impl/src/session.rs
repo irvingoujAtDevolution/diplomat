@@ -13,7 +13,7 @@ use ironvnc_session::{
     SessionEvent, SessionPreset, SessionResult,
 };
 
-use crate::{FtDownloadContext, FtUploadContext, TransferStatus, UltraFileTransferCtx};
+use crate::{file_name_from_path, FtDownloadContext, FtUploadContext, TransferStatus, UltraFileTransferCtx};
 
 pub struct UltraPreset;
 
@@ -47,11 +47,6 @@ impl MessageHandler for UltraFileTransferHandler {
                 info!(?packet, "Server sent content response");
             }
             UltraFileTransfer::FileHeader(FileHeader { status, path }) => {
-                let file_transfer_ctx = ctx
-                    .extensions
-                    .get_mut::<UltraFileTransferCtx>()
-                    .context("FileTransferCtx must be present upon file transfer start")?;
-
                 let path = String::from_utf8_lossy(path.as_bytes()).to_string();
                 debug!(?path, ?status, "Server sent file header");
 
@@ -63,34 +58,21 @@ impl MessageHandler for UltraFileTransferHandler {
                     }
                 };
 
-                match start_file_download(file_transfer_ctx.storage_factory.as_ref(), size, &path, timestamp, out) {
-                    Ok(download_ctx) => {
-                        let file_name = download_ctx.file_name().to_string();
-                        file_transfer_ctx.status = TransferStatus::DownloadPending(download_ctx);
+                if let Err(err) = start_file_download(ctx, size, &path, timestamp, out) {
+                    // Notify the server that file transfer failed to start.
+                    let error = if let Err(err) = UltraFileTransfer::FileHeader(FileHeader {
+                        path: VncStr::new(),
+                        status: FileStatus::Failed,
+                    })
+                    .encode_buf(out)
+                    .with_context(|| format!("Failed to inform server that file transfer couldn't start: {err}"))
+                    {
+                        err
+                    } else {
+                        anyhow!("Failed to start file transfer: {err}")
+                    };
 
-                        file_transfer_start(
-                            ctx,
-                            file_name,
-                            cast_int!(size, "file transfer start", "size")?,
-                            FileTransferKind::Download,
-                        );
-                    }
-                    Err(err) => {
-                        // Notify the server that file transfer failed to start.
-                        let error = if let Err(err) = UltraFileTransfer::FileHeader(FileHeader {
-                            path: VncStr::from_static(&[]),
-                            status: FileStatus::Failed,
-                        })
-                        .encode_buf(out)
-                        .context("Failed to inform server that file transfer couldn't start :{err}")
-                        {
-                            err
-                        } else {
-                            anyhow!("Failed to start file transfer: {err}")
-                        };
-
-                        file_transfer_failed(ctx, error, out)?;
-                    }
+                    file_transfer_failed(ctx, error, out)?;
                 }
             }
             UltraFileTransfer::Eof => {
@@ -191,7 +173,7 @@ impl MessageHandler for UltraFileTransferHandler {
                 if status == FileAcceptHeaderStatus::Failed {
                     file_transfer_failed(
                         ctx,
-                        anyhow!("server couldn't create the {file_name} for some reason"),
+                        anyhow!("server couldn't create the `{file_name}` for some reason"),
                         out,
                     )?;
                 } else {
@@ -208,8 +190,8 @@ impl MessageHandler for UltraFileTransferHandler {
                     .get_mut::<UltraFileTransferCtx>()
                     .context("FileTransferCtx must be present upon receiving FileChecksums message")?;
 
-                debug!("Server sent file checksums");
                 if let TransferStatus::UploadPending(ft_upload_ctx) = &mut file_transfer_ctx.status {
+                    debug!("Server sent file checksums");
                     ft_upload_ctx.set_checksums(checksums.0.to_vec());
                 } else {
                     warn!("Server sent file checksums, but there isn't an ongoing upload");
@@ -232,26 +214,34 @@ impl MessageHandler for UltraFileTransferHandler {
 }
 
 fn start_file_download(
-    storage_factory: &dyn StorageFactory,
+    ctx: &mut SessionCtx,
     size: u64,
-    filepath: &str,
+    path: &str,
     timestamp: Option<SystemTime>,
     out: &mut WriteBuf,
-) -> SessionResult<FtDownloadContext> {
-    let filename = filepath
-        .rsplit('\\')
-        .next()
-        .ok_or_else(|| anyhow!("{filepath} is not a valid path"))?;
+) -> SessionResult<()> {
+    let file_transfer_ctx = ctx
+        .extensions
+        .get_mut::<UltraFileTransferCtx>()
+        .context("FileTransferCtx must be present upon file transfer start")?;
 
-    if filename.is_empty() {
-        bail!("{filepath} is not a valid path");
-    }
+    let size: usize = cast_int!(size, "start file download", "size")?;
 
-    let size = cast_length!(size, "start file transfer", "size")?;
+    let file_name = file_name_from_path(path).with_context(|| anyhow!("`{path}` is not a valid path"))?;
 
-    let file_transfer = FtDownloadContext::start(storage_factory, size, filename, timestamp, out)?;
+    let size = cast_length!(size, "start file download", "size")?;
 
-    Ok(file_transfer)
+    file_transfer_ctx.status = TransferStatus::DownloadPending(FtDownloadContext::start(
+        file_transfer_ctx.storage_factory.as_ref(),
+        size,
+        file_name.as_str(),
+        timestamp,
+        out,
+    )?);
+
+    file_transfer_start(ctx, file_name, size, FileTransferKind::Download);
+
+    Ok(())
 }
 
 fn file_transfer_start(ctx: &mut SessionCtx, file_name: String, size: usize, kind: FileTransferKind) {
@@ -271,7 +261,7 @@ fn file_transfer_finish(ctx: &mut SessionCtx) -> SessionResult<()> {
     let file_transfer_ctx = ctx
         .extensions
         .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present upon receiving UltraFileTransfer message")?;
+        .context("FileTransferCtx must be present before a file transfer finish")?;
 
     file_transfer_ctx.file_transfer_finish();
 
@@ -288,7 +278,7 @@ fn file_transfer_abort(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResul
     let file_transfer_ctx = ctx
         .extensions
         .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present upon receiving UltraFileTransfer message")?;
+        .context("FileTransferCtx must be present upon to abort a file transfer session")?;
 
     file_transfer_ctx.session_abort(out)?;
 
@@ -313,15 +303,18 @@ fn file_transfer_failed(ctx: &mut SessionCtx, error: anyhow::Error, out: &mut Wr
     let file_transfer_ctx = ctx
         .extensions
         .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present upon receiving UltraFileTransfer message")?;
+        .context("FileTransferCtx must be present to before a file transfer fail")?;
     file_transfer_ctx.session_abort(out)?;
 
     Ok(())
 }
 
+/// An action to download a file from the server.
 #[derive(Debug, Clone)]
 pub struct FileDownloadAction {
+    /// A full path to the file on the server side.
     pub path: String,
+    /// /// Whether download file compressed.
     pub compression: bool,
 }
 
@@ -335,7 +328,7 @@ pub fn on_file_download(
     let file_transfer_ctx = ctx
         .extensions
         .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present upon FileDownloadAction")?;
+        .context("FileTransferCtx must be present before a file download")?;
 
     if !file_transfer_ctx.is_session_open() {
         bail!("can't download a file since session is not opened");
@@ -350,11 +343,16 @@ pub fn on_file_download(
     Ok(())
 }
 
+/// An action to start a file upload to the server
 #[derive(Debug, Clone)]
 pub struct FileTransferUploadAction {
+    /// Local path to the file.
     pub path: String,
+    /// A full path to the place on the server side where to transfer the file.
     pub dst_path: String,
-    pub file_name: String,
+    /// Whether send file compressed.
+    ///
+    /// Note: if fie is already compressed, it's send as is.
     pub compression: bool,
 }
 
@@ -364,7 +362,6 @@ fn on_file_transfer_upload(
     FileTransferUploadAction {
         path,
         dst_path,
-        file_name,
         compression,
     }: FileTransferUploadAction,
     ctx: &mut SessionCtx,
@@ -373,17 +370,16 @@ fn on_file_transfer_upload(
     let file_transfer_ctx = ctx
         .extensions
         .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present upon FileTransferUploadAction")?;
+        .context("FileTransferCtx must be present before a file upload action")?;
 
     if !file_transfer_ctx.is_session_open() {
-        bail!("can't upload a file since session is not opened");
+        bail!("can't upload `{path}` since session is not opened");
     }
 
     match FtUploadContext::start(
         file_transfer_ctx.storage_factory.as_ref(),
         &path,
         &dst_path,
-        file_name,
         compression,
         out,
     ) {
@@ -391,13 +387,15 @@ fn on_file_transfer_upload(
             file_transfer_ctx.status = TransferStatus::UploadPending(upload);
         }
         Err(err) => {
-            file_transfer_failed(ctx, anyhow!("failed to handle {} file upload :{err}", path), out)?;
+            file_transfer_failed(ctx, anyhow!("failed to handle `{path}` file upload: {err}"), out)?;
         }
     }
 
     Ok(())
 }
 
+/// An action to send next file chunk to the server.
+/// The caller side is responsible to drive file sending progress.
 #[derive(Clone)]
 pub struct FileTransferSendNextChunkAction;
 
@@ -409,7 +407,7 @@ fn on_send_next_file_chunk(
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
     if let Err(err) = on_send_next_file_chunk_impl(ctx, out) {
-        file_transfer_failed(ctx, anyhow!("failed to send next file chunk to the server:{err}"), out)?;
+        file_transfer_failed(ctx, anyhow!("failed to send next file chunk to the server: {err}"), out)?;
         return Ok(());
     }
 
@@ -423,7 +421,7 @@ fn on_send_next_file_chunk_impl(ctx: &mut SessionCtx, out: &mut WriteBuf) -> Ses
         .context("FileTransferCtx must be present upon sending the next file chunk")?;
 
     let TransferStatus::UploadPending(file_transfer) = &mut file_transfer_ctx.status else {
-        bail!("SendNextFileChunkAction, but there isn't a ongoing file transfer");
+        bail!("sending next file chunk, but there isn't a ongoing file transfer");
     };
 
     if file_transfer.is_finished() {
@@ -444,6 +442,7 @@ fn on_send_next_file_chunk_impl(ctx: &mut SessionCtx, out: &mut WriteBuf) -> Ses
     Ok(())
 }
 
+/// An action to abort an ongoing file transfer.
 #[derive(Copy, Clone)]
 pub struct FileTransferAbortAction;
 
@@ -455,7 +454,7 @@ fn on_file_transfer_abort_action(
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
     if let Err(err) = file_transfer_abort(ctx, out) {
-        file_transfer_failed(ctx, anyhow!("failed to open session: {err}"), out)?;
+        file_transfer_failed(ctx, anyhow!("failed to open a file transfer session: {err}"), out)?;
     }
 
     Ok(())
@@ -465,7 +464,7 @@ fn try_to_open_session(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResul
     let file_transfer_ctx = ctx
         .extensions
         .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present before session open action")?;
+        .context("FileTransferCtx must be present before a file transfer session open action")?;
 
     if file_transfer_ctx
         .file_transfer_available
@@ -483,6 +482,9 @@ fn try_to_open_session(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResul
     Ok(())
 }
 
+/// An action to open a file transfer session with UltraVNC server.
+/// During session open, server sends if file transfer is available. No transfer will be possible
+/// if it is not available. A file transfer session must be opened before any download/upload.
 #[derive(Clone)]
 pub struct FileTransferSessionOpenAction {
     pub storage_factory: Box<dyn StorageFactory>,
@@ -501,7 +503,7 @@ fn on_session_open(
         version: UltraFileTransferVersion::V3,
     })
     .encode_buf(out)
-    .context("failed to send permission request")?;
+    .context("failed to send a file transfer permission request to the server")?;
 
     ctx.extensions.insert(UltraFileTransferCtx {
         status: TransferStatus::SessionIdle,
@@ -513,6 +515,8 @@ fn on_session_open(
     Ok(())
 }
 
+/// An action to end file transfer session.
+/// If there's any file transfer ongoing at the time, it will be finished first.
 #[derive(Copy, Clone)]
 pub struct FileTransferSessionEndAction;
 
@@ -522,7 +526,7 @@ fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &m
     let file_transfer_ctx = ctx
         .extensions
         .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present before session end action")?;
+        .context("FileTransferCtx must be present before the session end action")?;
 
     if file_transfer_ctx.is_session_running() {
         file_transfer_finish(ctx)?;
@@ -531,7 +535,7 @@ fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &m
     let file_transfer_ctx = ctx
         .extensions
         .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present before session end action")?;
+        .context("FileTransferCtx must be present before the session end action")?;
 
     file_transfer_ctx.session_end(out)?;
 

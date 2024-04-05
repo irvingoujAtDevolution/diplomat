@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::fmt::Debug;
 
+use anyhow::bail;
 use ironultravnc_impl::{
     ultra_file_transfer_chunk_checksum, FileDownloadAction, FileTransferAbortAction, FileTransferSendNextChunkAction,
     FileTransferSessionEndAction, FileTransferSessionOpenAction, FileTransferUploadAction, UltraFileTransferCtx,
@@ -12,7 +13,7 @@ use ironultravnc_pdu::file_transfer::{
     FileTransferAccess, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
-use ironvnc_core::{Decode, Encode, Error, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
+use ironvnc_core::{Decode, Encode, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
 use ironvnc_file_transfer::{
     FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance, StorageFactory, StorageRead,
     StorageRename, StorageWrite,
@@ -59,12 +60,19 @@ impl InMemoryStorage {
 }
 
 impl StorageRead for InMemoryStorage {
-    fn read(&mut self, dst: &mut [u8]) -> Result<usize, Error> {
+    fn read_exact(&mut self, dst: &mut [u8]) -> anyhow::Result<()> {
         let available = usize::min(dst.len(), self.buffer.filled_len() - self.pos);
-        dst[..available].copy_from_slice(&self.buffer.filled()[self.pos..][..available]);
+        if available < dst.len() {
+            bail!(
+                "trying to read more bytes than available(available: {available}, buffer size: {})",
+                dst.len()
+            );
+        }
+
+        dst[..].copy_from_slice(&self.buffer.filled()[self.pos..][..available]);
         self.pos += available;
 
-        Ok(available)
+        Ok(())
     }
 }
 
@@ -382,7 +390,7 @@ fn file_download(#[case] case: FileDownloadTestCase) {
         out.clear();
 
         let expected_event = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "UVNCPFT-test".to_string(),
+            file_name: "test".to_string(),
             size: payload_size,
             kind: FileTransferKind::Download,
         });
@@ -601,7 +609,6 @@ fn file_upload(#[case] case: FileUploadTestCase) {
         FileTransferUploadAction {
             path: String::from(path),
             dst_path: dst_path.to_string(),
-            file_name: file_name.to_string(),
             compression: request_compression,
         },
         ready_to_process,
@@ -774,7 +781,7 @@ fn transfer_ends_after_abort_action() {
     out.clear();
     {
         let expected = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "UVNCPFT-test".to_string(),
+            file_name: "test".to_string(),
             size: 0,
             kind: FileTransferKind::Download,
         });
@@ -843,7 +850,7 @@ fn transfer_ends_after_server_sent_abort() {
     out.clear();
     {
         let expected = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "UVNCPFT-test".to_string(),
+            file_name: "test".to_string(),
             size: 0,
             kind: FileTransferKind::Download,
         });
@@ -952,7 +959,7 @@ fn transfer_ends_if_client_fails_to_create_the_file() {
     (_, session_events) = session_input_message(&mut session, msg, ready_to_process, &mut out).unwrap();
     {
         let expected_message = UltraFileTransfer::FileHeader(FileHeader {
-            path: VncStr::from_static(&[]),
+            path: VncStr::new(),
             status: FileStatus::Failed,
         });
 
@@ -981,7 +988,6 @@ fn upload_ends_if_server_failed_to_create_the_file() {
         FileTransferUploadAction {
             path: String::from(r"D:\test"),
             dst_path: dst_path.to_string(),
-            file_name: file_name.to_string(),
             compression: false,
         },
         ready_to_process,
@@ -1011,7 +1017,7 @@ fn upload_ends_if_server_failed_to_create_the_file() {
         (_, session_events) = session_input_message(
             &mut session,
             UltraFileTransfer::FileAcceptHeader(FileAcceptHeader {
-                path: VncStr::from_slice(&[]),
+                path: VncStr::new(),
                 status: FileAcceptHeaderStatus::Failed,
             }),
             ready_to_process,
@@ -1053,14 +1059,12 @@ fn upload_ends_if_client_fails_to_open_the_file() {
     let mut out = WriteBuf::new();
 
     let dst_path = r"C:\Users\user\Desktop\";
-    let file_name = "test";
 
     (_, session_events) = session_perform_action(
         &mut session,
         FileTransferUploadAction {
             path: String::from(r"D:\test"),
             dst_path: dst_path.to_string(),
-            file_name: file_name.to_string(),
             compression: false,
         },
         ready_to_process,
@@ -1156,7 +1160,6 @@ fn cannot_start_file_upload_if_not_available() {
         FileTransferUploadAction {
             path: String::from(r"D:\test"),
             dst_path: String::from(r"D:\test"),
-            file_name: String::from(r"test"),
             compression: false,
         },
         ready_to_process,
@@ -1165,7 +1168,7 @@ fn cannot_start_file_upload_if_not_available() {
     .err()
     .unwrap();
 
-    assert_eq!(&err.to_string(), "can't upload a file since session is not opened")
+    assert_eq!(&err.to_string(), "can't upload `D:\\test` since session is not opened");
 }
 
 #[test]
@@ -1225,7 +1228,7 @@ fn session_end_stop_file_transfer() {
         out.clear();
 
         let expected_event = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "UVNCPFT-test".to_string(),
+            file_name: "test".to_string(),
             size: payload_size,
             kind: FileTransferKind::Download,
         });

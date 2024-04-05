@@ -1,10 +1,10 @@
 use std::fs::{self, File};
-use std::io::{ErrorKind, Read as _, Seek as _, SeekFrom, Write as _};
+use std::io::{BufReader, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
-use ironvnc::core::{cast_int, Error, ErrorContext, StaticName};
+use ironvnc::core::{cast_int, StaticName};
 use ironvnc::file_transfer::{
     FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance, StorageFactory, StorageRead,
     StorageRename, StorageWrite,
@@ -26,11 +26,14 @@ impl StorageFactory for FileStorageFactory {
             .create(true)
             .append(true)
             .open(path.as_path())
-            .with_context(|| format!("couldn't create a file at {} path", path.display()))?;
+            .with_context(|| format!("couldn't create a file at `{}`", path.display()))?;
 
         debug!(?path, "Created a file");
 
-        Ok(Box::new(FileStorage { file, path }))
+        Ok(Box::new(FileStorage {
+            file: BufReader::new(file),
+            path,
+        }))
     }
 
     fn open_storage(&self, path: &str) -> anyhow::Result<FileTransferStorage> {
@@ -39,11 +42,14 @@ impl StorageFactory for FileStorageFactory {
         let file = File::options()
             .read(true)
             .open(path.as_path())
-            .with_context(|| format!("couldn't open a file at {} path", path.display()))?;
+            .with_context(|| format!("couldn't open a file at `{}`", path.display()))?;
 
         debug!(?path, "Opened a file");
 
-        Ok(Box::new(FileStorage { file, path }))
+        Ok(Box::new(FileStorage {
+            file: BufReader::new(file),
+            path,
+        }))
     }
 
     fn boxed_clone(&self) -> Box<dyn StorageFactory> {
@@ -54,7 +60,7 @@ impl StorageFactory for FileStorageFactory {
 /// A file-based storage for file transfer. Uses [`File`] as inner buffer.
 #[derive(Debug)]
 pub struct FileStorage {
-    file: File,
+    file: BufReader<File>,
     path: PathBuf,
 }
 
@@ -77,27 +83,20 @@ impl StorageRename for FileStorage {
 }
 
 impl StorageRead for FileStorage {
-    fn read(&mut self, dst: &mut [u8]) -> Result<usize, Error> {
-        self.file.read(dst).map_err(|e| match e.kind() {
-            ErrorKind::Interrupted => Error::Other {
-                context: ErrorContext::new("interrupted"),
-            },
-            _ => Error::Other {
-                context: ErrorContext::new("error while reading data from a file").with_reason(e.to_string()),
-            },
-        })
+    fn read_exact(&mut self, dst: &mut [u8]) -> anyhow::Result<()> {
+        self.file.read_exact(dst).map_err(|err| err.into())
     }
 }
 
 impl StorageWrite for FileStorage {
     fn write_all(&mut self, src: &[u8]) -> anyhow::Result<()> {
-        self.file.write_all(src).context("write to file")
+        self.file.get_mut().write_all(src).context("write to file")
     }
 }
 
 impl StorageAdvance for FileStorage {
     fn advance(&mut self, pos: usize) -> anyhow::Result<usize> {
-        let seek_pos = cast_int!(pos, "Seek: position")?;
+        let seek_pos = cast_int!(pos, "seek_pos")?;
 
         let new_pos = cast_int!(
             self.file.seek(SeekFrom::Current(seek_pos)).context("seek file")?,
@@ -132,11 +131,11 @@ impl Storage for FileStorage {
             std_times
         };
 
-        self.file.set_times(std_times).context("File::set_times")
+        self.file.get_mut().set_times(std_times).context("File::set_times")
     }
 
     fn modified(&self) -> anyhow::Result<OffsetDateTime> {
-        let metadata = self.file.metadata().context("failed to access metadata")?;
+        let metadata = self.file.get_ref().metadata().context("failed to access metadata")?;
         let modified = metadata.modified().context("failed to get modified")?;
         Ok(OffsetDateTime::from_unix_timestamp(
             modified.duration_since(SystemTime::UNIX_EPOCH)?.as_secs() as i64,
@@ -145,8 +144,8 @@ impl Storage for FileStorage {
 
     fn size(&self) -> anyhow::Result<usize> {
         let file_size = cast_int!(
-            self.file.metadata().context("fetch file's metadata")?.len(),
-            "Storage::size"
+            self.file.get_ref().metadata().context("fetch file's metadata")?.len(),
+            "file_size"
         )?;
 
         Ok(file_size)

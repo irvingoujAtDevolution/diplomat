@@ -48,6 +48,10 @@ impl VncString {
 }
 
 impl<'a> VncStr<'a> {
+    pub const fn new() -> Self {
+        VncStr::from_static(&[])
+    }
+
     pub fn from_slice(bytes: &'a [u8]) -> Self {
         Self(Cow::Borrowed(bytes))
     }
