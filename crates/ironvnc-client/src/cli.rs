@@ -71,21 +71,21 @@ pub struct Args {
 #[derive(Debug, Subcommand)]
 pub enum FileTransferArgs {
     /// File download options.
+    ///
     /// Note: Only works with UltraVNC servers for now.
     Download {
         /// Path to a file on the remote machine to be downloaded.
         #[arg(long, requires = "save_to", value_name = "PATH")]
         path: PathBuf,
-
         /// Where to save the file specified in the `path` argument.
         #[arg(long, requires = "path", value_name = "PATH")]
         save_to: PathBuf,
-
         /// Transfer the specified file compressed.
         #[arg(long, requires = "path")]
         compression: bool,
     },
     /// File upload options.
+    ///
     /// Note: Only works with UltraVNC servers for now.
     Upload {
         /// Path where to save files on the target system.

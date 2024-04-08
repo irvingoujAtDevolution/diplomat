@@ -646,7 +646,7 @@ fn poll_session_events(
                         let completeness =
                             (file_transfer_ctx.transferred_bytes as f32 / file_transfer_ctx.size as f32) * 100.0;
 
-                        info!("`{filename}` transfer progress: {completeness:.02}%",);
+                        debug!("`{filename}` transfer progress: {completeness:.02}%",);
                     }
                 }
                 FileTransferEvent::FileTransferFinished {} => {
