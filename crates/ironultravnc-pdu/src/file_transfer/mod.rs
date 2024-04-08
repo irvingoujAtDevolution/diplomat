@@ -120,7 +120,7 @@ impl Hint for UltraFileTransferHint {
 /// ```
 ///
 ///  *Receive remote file*:
-///  1. Client --> File Request                             --> Server
+///  1. Client --> File transfer request                    --> Server
 ///  2. Client <-- File Header                              <-- Server
 ///  3. Client --> Checksum (optional)                      --> Server
 ///  4. Client --> FileHeader with Opened / Failed status   --> Server
@@ -128,7 +128,7 @@ impl Hint for UltraFileTransferHint {
 ///  6. Client <-- EOF                                      <-- Server
 ///
 ///  *Send local file*:
-///  1. Client --> File transfer offer                     --> Server
+///  1. Client --> File transfer offer                      --> Server
 ///  2. Client <-- File accept header                       <-- Server
 ///  3. Client <-- Checksum (optional)                      <-- Server
 ///  4. Client --> File chunks                              --> Server
@@ -138,7 +138,7 @@ impl Hint for UltraFileTransferHint {
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum UltraFileTransfer<'a> {
-    /// Asks for the content of a given location at the server side.
+    /// Asks for the content of the given location on the server side.
     DirectoryContentRequest(DirectoryContentRequest<'a>),
     /// Server responded with a file name, or directory name or list of drives depends on `tp` value.
     DirectoryPacket(DirectoryPacket<'a>),
@@ -148,6 +148,7 @@ pub enum UltraFileTransfer<'a> {
     FileHeader(FileHeader<'a>),
     /// One chunk of the file.
     FilePacket(FilePacket<'a>),
+    /// End of the file transfer (the file has been received or an error happened).
     Eof,
     /// The file transfer must be aborted, whatever the state.
     Abort(Abort),

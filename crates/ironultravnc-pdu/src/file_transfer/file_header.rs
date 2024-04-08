@@ -39,7 +39,7 @@ impl SystemTime {
     // Extracted from UltraVNC's sprintf formatting string: "%2.2d/%2.2d/%4.4d %2.2d:%2.2d"
     // See https://github.com/ultravnc/UltraVNC/blob/7065ce4f39351b785a2a89f190fef09acc95bd81/vncviewer/FileTransfer.cpp#L2594-L2600.
     const FIXED_PART_SIZE: usize = 2 /* month */ + 1 /* backslash */ + 2 /* day */ + 1 /* backslash */ + 4 /* year */
-        + 1 /* space */ + 2 /* hour */ + 1 /* colon */ + 2 /* minutte */;
+        + 1 /* space */ + 2 /* hour */ + 1 /* colon */ + 2 /* minute */;
 
     fn validate_year(year: u16) -> Result<u16, Error> {
         const YEAR_LOW_BOUND: u16 = 1601;
@@ -224,7 +224,7 @@ impl Encode for SystemTime {
 
 #[derive(Debug, Copy, Clone, PartialEq)]
 pub enum FileStatus {
-    /// File opened on the remote machine. The file timestamp might be present with the date and time of last modification.
+    /// File opened on the remote machine. The file timestamp might be present with the date and time of the last modification.
     Opened { size: u64, timestamp: Option<SystemTime> },
     /// File could not be opened on the remote machine.
     Failed,
