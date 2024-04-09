@@ -133,68 +133,35 @@ impl<'de> Decode<'de> for SystemTime {
         // The SystemTime is encoded as ASCII string without a null-terminator.
         // The format is "{month:02}/{day:02}/{year:04} {hour:02}:{minute:02}".
         // Ultra assumes it always takes 16 bytes.
-
         let payload = src.read_slice(Self::FIXED_PART_SIZE);
 
         let mut payload_next_field = 0;
-
-        let month = u16::from_str(bytes_to_str(&payload[payload_next_field..2], "month")?).map_err(|_| {
-            Error::InvalidMessage {
-                name: Self::NAME,
-                field: "month",
-                reason: "invalid string",
-            }
-        })?;
-        let month = SystemTime::validate_month(cast_int!(month, "month")?)?;
+        let month = read_field::<u16, u8>(&payload[payload_next_field..2], "month", &SystemTime::validate_month)?;
         payload_next_field += 2;
 
         payload_next_field += 1; // Skip backslash.
 
-        let day = u16::from_str(bytes_to_str(&payload[payload_next_field..][..2], "day")?).map_err(|_| {
-            Error::InvalidMessage {
-                name: Self::NAME,
-                field: "day",
-                reason: "invalid string",
-            }
-        })?;
-        let day = SystemTime::validate_day(cast_int!(day, "day")?)?;
+        let day = read_field::<u16, u8>(&payload[payload_next_field..][..2], "day", &SystemTime::validate_day)?;
 
         payload_next_field += 2;
 
         payload_next_field += 1; // Skip backslash.
 
-        let year = u32::from_str(bytes_to_str(&payload[payload_next_field..][..4], "year")?).map_err(|_| {
-            Error::InvalidMessage {
-                name: Self::NAME,
-                field: "year",
-                reason: "invalid string",
-            }
-        })?;
-        let year = SystemTime::validate_year(cast_int!(year, "year")?)?;
+        let year = read_field::<u32, u16>(&payload[payload_next_field..][..4], "year", &SystemTime::validate_year)?;
         payload_next_field += 4;
 
         payload_next_field += 1; // Skip white space.
 
-        let hour = u16::from_str(bytes_to_str(&payload[payload_next_field..][..2], "hour")?).map_err(|_| {
-            Error::InvalidMessage {
-                name: Self::NAME,
-                field: "month",
-                reason: "invalid string",
-            }
-        })?;
-        let hour = Self::validate_hour(cast_int!(hour, "hour")?)?;
+        let hour = read_field::<u16, u8>(&payload[payload_next_field..][..2], "hour", &SystemTime::validate_hour)?;
         payload_next_field += 2;
 
         payload_next_field += 1; // Skip double dot.
 
-        let minute = u16::from_str(bytes_to_str(&payload[payload_next_field..][..2], "minute")?).map_err(|_| {
-            Error::InvalidMessage {
-                name: Self::NAME,
-                field: "month",
-                reason: "invalid string",
-            }
-        })?;
-        let minute = Self::validate_minute(cast_int!(minute, "minute")?)?;
+        let minute = read_field::<u16, u8>(
+            &payload[payload_next_field..][..2],
+            "minute",
+            &SystemTime::validate_minute,
+        )?;
 
         return Ok(Self {
             year,
@@ -204,12 +171,26 @@ impl<'de> Decode<'de> for SystemTime {
             minute,
         });
 
-        fn bytes_to_str<'a>(slice: &'a [u8], field: &'static str) -> Result<&'a str, Error> {
-            core::str::from_utf8(slice).map_err(|_| Error::InvalidMessage {
+        fn read_field<T: FromStr, B: TryFrom<T>>(
+            slice: &[u8],
+            field: &'static str,
+            field_validator: &dyn Fn(B) -> Result<B, Error>,
+        ) -> Result<B, Error> {
+            let value = T::from_str(bytes_to_str(slice, field)?).map_err(|_| Error::InvalidMessage {
                 name: SystemTime::NAME,
                 field,
-                reason: "the field is not valid UTF8 string",
-            })
+                reason: "invalid string",
+            })?;
+
+            return field_validator(cast_int!(value, SystemTime::NAME, field)?);
+
+            fn bytes_to_str<'a>(slice: &'a [u8], field: &'static str) -> Result<&'a str, Error> {
+                core::str::from_utf8(slice).map_err(|_| Error::InvalidMessage {
+                    name: SystemTime::NAME,
+                    field,
+                    reason: "the field is not valid UTF8 string",
+                })
+            }
         }
     }
 }
