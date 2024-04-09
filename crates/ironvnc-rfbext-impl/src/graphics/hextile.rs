@@ -116,12 +116,27 @@ impl HextileDecoder {
             let sub_rect_width = usize::from(1 + u8_high_part(dimensions));
             let sub_rect_height = usize::from(1 + u8_low_part(dimensions));
 
-            let mut sub_rect = image.sub_image_mut(
-                x_tile + sub_rect_left,
-                y_tile + sub_rect_top,
-                sub_rect_width,
-                sub_rect_height,
-            );
+            let left = x_tile + sub_rect_left;
+            if left + sub_rect_width > image.width() {
+                return Err(Error::Other {
+                    context: ErrorContext::new("invalid left offset").with_reason(format!(
+                        "can't decode Hextile tile as the left offset + tile width ({left} + {sub_rect_width}) is more than available {}",
+                        image.width()
+                    )),
+                });
+            }
+
+            let top = y_tile + sub_rect_top;
+            if top + sub_rect_height > image.height() {
+                return Err(Error::Other {
+                    context: ErrorContext::new("invalid top offset").with_reason(format!(
+                        "can't decode Hextile tile as the top offset + tile high ({top} + {sub_rect_height}) is more than available ({})",
+                        image.height()
+                    )),
+                });
+            }
+
+            let mut sub_rect = image.sub_image_mut(left, top, sub_rect_width, sub_rect_height);
 
             sub_rect
                 .rows_mut()
