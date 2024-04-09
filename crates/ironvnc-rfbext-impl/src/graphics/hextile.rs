@@ -70,6 +70,9 @@ impl HextileDecoder {
             });
         };
 
+        ensure_size!(in: src, size: raw_length);
+        let payload = src.read_slice(raw_length);
+
         let region = Region {
             left: x_tile,
             top: y_tile,
@@ -77,8 +80,7 @@ impl HextileDecoder {
             height: tile_height,
         };
 
-        self.raw_decoder
-            .decode(src.read_slice(raw_length), region, framebuffer)?;
+        self.raw_decoder.decode(payload, region, framebuffer)?;
 
         Ok(())
     }
