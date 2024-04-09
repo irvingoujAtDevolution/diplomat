@@ -32,3 +32,8 @@ pub fn check_round_trip() {
 pub fn check_encodings() {
     check!(encodings);
 }
+
+#[test]
+pub fn check_message_decoding() {
+    check!(message_decoding);
+}

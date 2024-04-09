@@ -134,29 +134,28 @@ impl<'de> Decode<'de> for SystemTime {
         // The format is "{month:02}/{day:02}/{year:04} {hour:02}:{minute:02}".
         // Ultra assumes it always takes 16 bytes.
 
-        let payload =
-            core::str::from_utf8(src.read_slice(Self::FIXED_PART_SIZE)).map_err(|_| Error::InvalidMessage {
-                name: Self::NAME,
-                field: "payload",
-                reason: "payload is not valid UTF8 string",
-            })?;
+        let payload = src.read_slice(Self::FIXED_PART_SIZE);
 
         let mut payload_next_field = 0;
 
-        let month = u16::from_str(&payload[payload_next_field..2]).map_err(|_| Error::InvalidMessage {
-            name: Self::NAME,
-            field: "month",
-            reason: "invalid string",
+        let month = u16::from_str(bytes_to_str(&payload[payload_next_field..2], "month")?).map_err(|_| {
+            Error::InvalidMessage {
+                name: Self::NAME,
+                field: "month",
+                reason: "invalid string",
+            }
         })?;
         let month = SystemTime::validate_month(cast_int!(month, "month")?)?;
         payload_next_field += 2;
 
         payload_next_field += 1; // Skip backslash.
 
-        let day = u16::from_str(&payload[payload_next_field..][..2]).map_err(|_| Error::InvalidMessage {
-            name: Self::NAME,
-            field: "day",
-            reason: "invalid string",
+        let day = u16::from_str(bytes_to_str(&payload[payload_next_field..][..2], "day")?).map_err(|_| {
+            Error::InvalidMessage {
+                name: Self::NAME,
+                field: "day",
+                reason: "invalid string",
+            }
         })?;
         let day = SystemTime::validate_day(cast_int!(day, "day")?)?;
 
@@ -164,40 +163,54 @@ impl<'de> Decode<'de> for SystemTime {
 
         payload_next_field += 1; // Skip backslash.
 
-        let year = u32::from_str(&payload[payload_next_field..][..4]).map_err(|_| Error::InvalidMessage {
-            name: Self::NAME,
-            field: "year",
-            reason: "invalid string",
+        let year = u32::from_str(bytes_to_str(&payload[payload_next_field..][..4], "year")?).map_err(|_| {
+            Error::InvalidMessage {
+                name: Self::NAME,
+                field: "year",
+                reason: "invalid string",
+            }
         })?;
         let year = SystemTime::validate_year(cast_int!(year, "year")?)?;
         payload_next_field += 4;
 
         payload_next_field += 1; // Skip white space.
 
-        let hour = u16::from_str(&payload[payload_next_field..][..2]).map_err(|_| Error::InvalidMessage {
-            name: Self::NAME,
-            field: "month",
-            reason: "invalid string",
+        let hour = u16::from_str(bytes_to_str(&payload[payload_next_field..][..2], "hour")?).map_err(|_| {
+            Error::InvalidMessage {
+                name: Self::NAME,
+                field: "month",
+                reason: "invalid string",
+            }
         })?;
         let hour = Self::validate_hour(cast_int!(hour, "hour")?)?;
         payload_next_field += 2;
 
         payload_next_field += 1; // Skip double dot.
 
-        let minute = u16::from_str(&payload[payload_next_field..][..2]).map_err(|_| Error::InvalidMessage {
-            name: Self::NAME,
-            field: "month",
-            reason: "invalid string",
+        let minute = u16::from_str(bytes_to_str(&payload[payload_next_field..][..2], "minute")?).map_err(|_| {
+            Error::InvalidMessage {
+                name: Self::NAME,
+                field: "month",
+                reason: "invalid string",
+            }
         })?;
         let minute = Self::validate_minute(cast_int!(minute, "minute")?)?;
 
-        Ok(Self {
+        return Ok(Self {
             year,
             month,
             day,
             hour,
             minute,
-        })
+        });
+
+        fn bytes_to_str<'a>(slice: &'a [u8], field: &'static str) -> Result<&'a str, Error> {
+            core::str::from_utf8(slice).map_err(|_| Error::InvalidMessage {
+                name: SystemTime::NAME,
+                field,
+                reason: "the field is not valid UTF8 string",
+            })
+        }
     }
 }
 
