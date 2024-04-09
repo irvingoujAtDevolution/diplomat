@@ -4,12 +4,14 @@ use std::{fs, io};
 extern crate ironard_mvs;
 extern crate ironvnc_core;
 extern crate ironvnc_graphics;
+extern crate ironvnc_rfbext_impl;
+extern crate ironvnc_rfc6143_impl;
 
 use ironard_mvs::MvsDecoder;
 use ironvnc_core::{BitsPerPixel, PixelFormat};
-use ironvnc_graphics::raw::RawDecoder;
-use ironvnc_graphics::zlib::ZlibDecoder;
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, COLOR_DARK};
+use ironvnc_rfbext_impl::ZlibDecoder;
+use ironvnc_rfc6143_impl::raw::RawDecoder;
 
 const MVS_CODEC_NAME: &str = "mvs";
 const ZLIB_CODEC_NAME: &str = "zlib";
@@ -127,6 +129,6 @@ fn decoder_routine(updates: Vec<Update>, mut decoder: impl PixelsDecoder, frameb
             height: usize::from(height),
         };
 
-        decoder.decode(&encoded, framebuffer, region).expect("decoding failed");
+        decoder.decode(&encoded, region, framebuffer).expect("decoding failed");
     }
 }

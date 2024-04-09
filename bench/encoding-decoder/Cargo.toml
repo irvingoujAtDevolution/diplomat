@@ -5,6 +5,8 @@ publish = false
 description = "Small binary for testing different encodings implementation"
 
 [dependencies]
+ironvnc-rfbext-impl = { path = "../../crates/ironvnc-rfbext-impl", features = ["std"] }
+ironvnc-rfc6143-impl = { path = "../../crates/ironvnc-rfc6143-impl", features = ["std"] }
 ironvnc-graphics = { path = "../../crates/ironvnc-graphics" }
 ironard-mvs = { path = "../../crates/ironard-mvs" }
 ironvnc-core = { path = "../../crates/ironvnc-core" }

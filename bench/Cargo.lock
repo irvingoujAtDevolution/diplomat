@@ -9,10 +9,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f26201604c87b1e01bd3d98f8d5d9a8fcbb815e8cedb41ffccbeb4bf593a35fe"
 
 [[package]]
-name = "bitflags"
-version = "2.4.1"
+name = "anyhow"
+version = "1.0.81"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "327762f6e5a765692301e5bb513e0d9fef63be86bbc14528052b1cd3e6f03e07"
+checksum = "0952808a6c2afd1aa8947271f3a60f1a6763c7b912d210184c5149b5cf147247"
+
+[[package]]
+name = "bitflags"
+version = "2.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf4b9d6a944f767f8e5e0db018570623c85f3d925ac718db4e06d0187adb21c1"
 
 [[package]]
 name = "bitreader"
@@ -31,12 +37,9 @@ checksum = "374d28ec25809ee0e23827c2ab573d729e293f281dfe393500e7ad618baa61c6"
 
 [[package]]
 name = "cc"
-version = "1.0.83"
+version = "1.0.92"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1174fb0b6ec23863f8b971027804a42614e347eafb0a95bf0b12cdae21fc4d0"
-dependencies = [
- "libc",
-]
+checksum = "2678b2e3449475e95b0aa6f9b506a28e61b3dc8996592b983695e8ebb58a8b41"
 
 [[package]]
 name = "cfg-if"
@@ -46,9 +49,9 @@ checksum = "baf1de4339761588bc0619e3cbc0120ee582ebb74b53b4efbf79117bd2da40fd"
 
 [[package]]
 name = "crc32fast"
-version = "1.3.2"
+version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b540bd8bc810d3885c6ea91e2018302f68baba2129ab3e88f32389ee9370880d"
+checksum = "b3855a8a784b474f333699ef2bbca9db2c4a1f6d9088a90a2d25b1eb53111eaa"
 dependencies = [
  "cfg-if",
 ]
@@ -60,6 +63,8 @@ dependencies = [
  "ironard-mvs",
  "ironvnc-core",
  "ironvnc-graphics",
+ "ironvnc-rfbext-impl",
+ "ironvnc-rfc6143-impl",
 ]
 
 [[package]]
@@ -93,33 +98,102 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironvnc-compression"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "ironvnc-core",
+]
+
+[[package]]
 name = "ironvnc-core"
 version = "0.1.0"
 dependencies = [
- "bitflags",
+ "zeroize",
 ]
 
 [[package]]
 name = "ironvnc-graphics"
 version = "0.1.0"
 dependencies = [
- "flate2",
  "imgref",
  "ironvnc-core",
  "rgb",
 ]
 
 [[package]]
-name = "libc"
-version = "0.2.152"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13e3bf6590cbc649f4d1a3eefc9d5d6eb746f5200ffb04e5e142700b8faa56e7"
+name = "ironvnc-input"
+version = "0.1.0"
+dependencies = [
+ "xkeysym",
+]
+
+[[package]]
+name = "ironvnc-rfbext-impl"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "imgref",
+ "ironvnc-compression",
+ "ironvnc-core",
+ "ironvnc-graphics",
+ "ironvnc-input",
+ "ironvnc-rfbext-pdu",
+ "ironvnc-rfc6143-impl",
+ "ironvnc-rfc6143-pdu",
+ "ironvnc-session",
+ "rgb",
+ "tracing",
+]
+
+[[package]]
+name = "ironvnc-rfbext-pdu"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "ironvnc-core",
+ "ironvnc-rfc6143-pdu",
+]
+
+[[package]]
+name = "ironvnc-rfc6143-impl"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "imgref",
+ "ironvnc-core",
+ "ironvnc-graphics",
+ "ironvnc-input",
+ "ironvnc-rfc6143-pdu",
+ "ironvnc-session",
+ "rgb",
+ "tracing",
+]
+
+[[package]]
+name = "ironvnc-rfc6143-pdu"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "ironvnc-core",
+]
+
+[[package]]
+name = "ironvnc-session"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ironvnc-core",
+ "ironvnc-graphics",
+ "ironvnc-rfc6143-pdu",
+ "tracing",
+]
 
 [[package]]
 name = "libz-sys"
-version = "1.1.14"
+version = "1.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "295c17e837573c8c821dbaeb3cceb3d745ad082f7572191409e69cbc1b3fd050"
+checksum = "5e143b5e666b2695d28f6bca6497720813f699c9602dd7f5cac91008b8ada7f9"
 dependencies = [
  "cc",
  "pkg-config",
@@ -128,9 +202,9 @@ dependencies = [
 
 [[package]]
 name = "miniz_oxide"
-version = "0.7.1"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7810e0be55b428ada41041c41f32c9f1a42817901b4ccf45fa3d4b6561e74c7"
+checksum = "9d811f3e15f28568be3407c8e7fdb6514c1cda3cb30683f15b6a1a1dc4ea14a7"
 dependencies = [
  "adler",
 ]
@@ -149,9 +223,9 @@ checksum = "8afb450f006bf6385ca15ef45d71d2288452bc3683ce2e2cacc0d18e4be60b58"
 
 [[package]]
 name = "pkg-config"
-version = "0.3.28"
+version = "0.3.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69d3587f8a9e599cc7ec2c00e331f71c4e69a5f9a4b8a6efd5b07466b9736f9a"
+checksum = "d231b230927b5e4ad203db57bbcbee2802f6bce620b1e4a9024a07d94e2907ec"
 
 [[package]]
 name = "proc-macro2"
@@ -249,3 +323,15 @@ dependencies = [
  "bytemuck",
  "safe_arch",
 ]
+
+[[package]]
+name = "xkeysym"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "054a8e68b76250b253f671d1268cb7f1ae089ec35e195b2efb2a4e9a836d0621"
+
+[[package]]
+name = "zeroize"
+version = "1.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "525b4ec142c6b68a2d10f01f7bbf6755599ca3f81ea53b8431b7dd348f5fdb2d"
