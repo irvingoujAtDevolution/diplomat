@@ -8,11 +8,12 @@ use std::vec;
 
 use bitreader::BitReader;
 use ironard_mvs::constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
-use ironard_mvs::misc::{Tile, MVS_TILE_SIZE};
+use ironard_mvs::misc::{i16x8_array_from_slice, Tile, MVS_TILE_SIZE};
 use ironard_mvs::update_type::{MvsPrimaryHeader, PrimaryTileType};
 use ironard_mvs::MvsDecoder;
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
 use rstest::rstest;
+use wide::i16x8;
 
 fn from_bytes_to_pixels(bytes: &[u8]) -> Vec<RGB8> {
     bytes
@@ -192,27 +193,31 @@ fn mvs_quantization_decode() {
 
     let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
 
-    let expected_chrominance_multipliers = vec![
-        19, 19, 24, 47, 76, 99, 99, 99, 19, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99, 47, 66, 99, 99,
-        99, 99, 99, 99, 76, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99,
-        99, 99, 99, 99, 99, 99, 99, 99, 304, 304, 384, 752, 1216, 1584, 1584, 1584, 304, 336, 416, 1056, 1584, 1584,
-        1584, 1584, 384, 416, 896, 1584, 1584, 1584, 1584, 1584, 752, 1056, 1584, 1584, 1584, 1584, 1584, 1584, 1216,
-        1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584,
-        1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584,
+    let expected_chrominance_multipliers = [
+        i16x8::new([304, 304, 384, 752, 1216, 1584, 1584, 1584]),
+        i16x8::new([304, 336, 416, 1056, 1584, 1584, 1584, 1584]),
+        i16x8::new([384, 416, 896, 1584, 1584, 1584, 1584, 1584]),
+        i16x8::new([752, 1056, 1584, 1584, 1584, 1584, 1584, 1584]),
+        i16x8::new([1216, 1584, 1584, 1584, 1584, 1584, 1584, 1584]),
+        i16x8::new([1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584]),
+        i16x8::new([1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584]),
+        i16x8::new([1584, 1584, 1584, 1584, 1584, 1584, 1584, 1584]),
     ];
-    let expected_luminance_multipliers = vec![
-        16, 11, 11, 14, 24, 22, 24, 33, 11, 12, 11, 11, 26, 18, 19, 23, 13, 13, 14, 24, 20, 21, 22, 28, 13, 17, 14, 21,
-        23, 25, 34, 34, 17, 22, 18, 25, 31, 32, 34, 44, 24, 20, 17, 27, 35, 40, 44, 54, 30, 35, 28, 30, 34, 44, 54, 64,
-        35, 30, 33, 38, 45, 55, 65, 75, 256, 176, 208, 208, 272, 384, 480, 560, 176, 192, 208, 272, 352, 320, 560, 480,
-        176, 176, 224, 224, 288, 272, 448, 528, 224, 176, 384, 336, 400, 432, 480, 608, 384, 416, 320, 368, 496, 560,
-        544, 720, 352, 288, 336, 400, 512, 640, 704, 880, 384, 304, 352, 544, 544, 704, 864, 1040, 528, 368, 448, 544,
-        704, 864, 1024, 1200,
+    let expected_luminance_multipliers = [
+        i16x8::new([256, 176, 208, 208, 272, 384, 480, 560]),
+        i16x8::new([176, 192, 208, 272, 352, 320, 560, 480]),
+        i16x8::new([176, 176, 224, 224, 288, 272, 448, 528]),
+        i16x8::new([224, 176, 384, 336, 400, 432, 480, 608]),
+        i16x8::new([384, 416, 320, 368, 496, 560, 544, 720]),
+        i16x8::new([352, 288, 336, 400, 512, 640, 704, 880]),
+        i16x8::new([384, 304, 352, 544, 544, 704, 864, 1040]),
+        i16x8::new([528, 368, 448, 544, 704, 864, 1024, 1200]),
     ];
 
     decoder.decode(&quantization_message, region, &mut framebuffer).unwrap();
 
-    assert_eq!(decoder.luminance_multipliers(), expected_luminance_multipliers);
-    assert_eq!(decoder.chrominance_multipliers(), expected_chrominance_multipliers);
+    assert_eq!(decoder.luminance_quant(), expected_luminance_multipliers);
+    assert_eq!(decoder.chrominance_quant(), expected_chrominance_multipliers);
 }
 
 #[rstest]

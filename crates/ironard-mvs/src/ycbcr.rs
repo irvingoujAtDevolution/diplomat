@@ -1,9 +1,9 @@
-use ironvnc_core::{cast_int, ensure_size, Error};
+use ironvnc_core::{cast_int, Error};
 use ironvnc_graphics::{Img, RGB8};
 use wide::{i16x8, u8x16};
 
 use crate::constants::{MVS_CB_B_TAB, MVS_CB_G_TAB, MVS_CR_G_TAB, MVS_CR_R_TAB, MVS_Y_CB_CR_RANGE};
-use crate::update_type::MVS_QUANTIZATION_SIZE;
+use crate::misc::i16x8_array_from_slice;
 use crate::MVS_TILE_SIZE;
 
 #[derive(Debug)]
@@ -152,16 +152,10 @@ impl YCbCr {
     #[inline(always)]
     pub fn inverse_dct(
         &self,
-        luminance_multipliers: &[i16],
-        chrominance_multipliers: &[i16],
+        luma_quant: &[i16x8; 8],
+        chroma_quant: &[i16x8; 8],
         constants: &SimdConstants,
     ) -> Result<YCbCr, Error> {
-        ensure_size!(name: "luminance multipliers", in: luminance_multipliers, size: MVS_QUANTIZATION_SIZE * 2);
-        ensure_size!(name: "chrominance multipliers", in: chrominance_multipliers, size: MVS_QUANTIZATION_SIZE * 2);
-
-        let luma_quant = luminance_multipliers.get(64..).unwrap();
-        let chroma_quant = chrominance_multipliers.get(64..).unwrap();
-
         Ok(YCbCr {
             y: inverse_dct(luma_quant, &self.y[..], constants)?,
             cb: inverse_dct(chroma_quant, &self.cb[..], constants)?,
@@ -177,20 +171,10 @@ impl Default for YCbCr {
 }
 
 #[inline(always)]
-fn inverse_dct(quant: &[i16], coeff: &[i16], constants: &SimdConstants) -> Result<[i16; 64], Error> {
+fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Result<[i16; 64], Error> {
     use wide::i16x8;
 
-    let i16x8_array_from_slice = |array: &[i16]| -> [i16x8; 8] {
-        let mut tmp = [i16x8::new([0; 8]); 8];
-        for (item, array) in tmp.iter_mut().zip(array.chunks(8)) {
-            *item = i16x8::from_slice_unaligned(array);
-        }
-
-        tmp
-    };
-
     let x = i16x8_array_from_slice(coeff);
-    let q = i16x8_array_from_slice(quant);
 
     let x0 = x[0] * q[0];
     let x1 = x[1] * q[1];

@@ -3,6 +3,7 @@ use alloc::vec::Vec;
 
 use ironvnc_core::{Error, ErrorContext};
 use ironvnc_graphics::{Framebuffer, Region};
+use wide::i16x8;
 
 pub const MVS_TILE_SIZE: usize = 8;
 
@@ -84,4 +85,13 @@ pub fn create_multiplier_table(quantization: &[u8]) -> Vec<i16> {
     }
 
     table
+}
+
+pub fn i16x8_array_from_slice(slice: &[i16]) -> [i16x8; 8] {
+    let mut tmp = [i16x8::new([0; 8]); 8];
+    for (item, array) in tmp.iter_mut().zip(slice.chunks(8)) {
+        *item = i16x8::from_slice_unaligned(array);
+    }
+
+    tmp
 }

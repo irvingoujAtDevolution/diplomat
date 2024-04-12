@@ -1,4 +1,4 @@
-use ironard_mvs::misc::create_multiplier_table;
+use ironard_mvs::misc::{create_multiplier_table, i16x8_array_from_slice};
 use ironard_mvs::ycbcr::{ycc2_67bit_to_rgb, SimdConstants, YCbCr};
 use ironvnc_graphics::RGB8;
 
@@ -113,8 +113,8 @@ fn invert_dct() {
         0x1b, 0x20, 0x11, 0x0f, 0x10, 0x13, 0x16, 0x1b, 0x20, 0x25,
     ];
 
-    let luminance_multipliers = create_multiplier_table(&luminance_quantization);
-    let chrominance_multipliers = create_multiplier_table(&chrominance_quantization);
+    let luminance_multipliers = i16x8_array_from_slice(&create_multiplier_table(&luminance_quantization)[64..]);
+    let chrominance_multipliers = i16x8_array_from_slice(&create_multiplier_table(&chrominance_quantization)[64..]);
 
     let simd_constants = SimdConstants::new();
     let actual = ycrcb

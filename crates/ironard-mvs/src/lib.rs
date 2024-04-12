@@ -36,11 +36,12 @@ use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
 use ironvnc_core::{cast_int, ensure_size, Decode, Error, ErrorContext, FindLength, ReadCursor};
 use ironvnc_graphics::{Framebuffer, ImgExt, Img, ImgRef, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
+use wide::i16x8;
 
 use crate::cache::{MvsCache, MvsCacheEntry};
 use crate::constants::MVS_JPEG_TRANSPOSE_ORDER;
 use crate::golomb_rice::{expand_ac_rice_high, expand_ac_rice_low, expand_ac_special, expand_dc_rice};
-use crate::misc::MVS_TILE_SIZE;
+use crate::misc::{i16x8_array_from_slice, MVS_TILE_SIZE};
 use crate::update_type::{
     MvsPartialHeader, MvsPrimaryHeader, MvsQuantizationHeader, MvsUpdateType, PartialTileType, PrimaryTileType,
 };
@@ -72,8 +73,8 @@ pub struct MvsDecoder {
     seq_id: usize,
     tiles: Vec<TileContext>,
     tiles_per_row: usize,
-    luminance_multipliers: Vec<i16>,
-    chrominance_multipliers: Vec<i16>,
+    luminance_quant: [i16x8; 8],
+    chrominance_quant: [i16x8; 8],
     huff_derived_table: DerivedTable,
     simd_constants: SimdConstants,
 }
@@ -90,13 +91,16 @@ impl MvsDecoder {
         let tiles_per_row = (width + 7) / MVS_TILE_SIZE;
         let tiles_per_col = (height + 7) / MVS_TILE_SIZE;
 
+        let luminance_quant = i16x8_array_from_slice(&create_multiplier_table(&MVS_LUMINANCE_QUANTIZATION)[64..]);
+        let chrominance_quant = i16x8_array_from_slice(&create_multiplier_table(&MVS_CHROMINANCE_QUANTIZATION)[64..]);
+
         Ok(MvsDecoder {
             cache: MvsCache::new(),
             seq_id: 0,
             tiles: vec![TileContext::new(); tiles_per_row * tiles_per_col],
             tiles_per_row,
-            luminance_multipliers: create_multiplier_table(&MVS_LUMINANCE_QUANTIZATION),
-            chrominance_multipliers: create_multiplier_table(&MVS_CHROMINANCE_QUANTIZATION),
+            luminance_quant,
+            chrominance_quant,
             huff_derived_table: DerivedTable::new()?,
             simd_constants: SimdConstants::new(),
         })
@@ -121,12 +125,14 @@ impl MvsDecoder {
         Ok(())
     }
 
-    pub fn luminance_multipliers(&self) -> &[i16] {
-        &self.luminance_multipliers
+    #[cfg(feature = "internal")]
+    pub fn luminance_quant(&self) -> [i16x8; 8] {
+        self.luminance_quant
     }
 
-    pub fn chrominance_multipliers(&self) -> &[i16] {
-        &self.chrominance_multipliers
+    #[cfg(feature = "internal")]
+    pub fn chrominance_quant(&self) -> [i16x8; 8] {
+        self.chrominance_quant
     }
 
     fn decode_primary(
@@ -395,11 +401,8 @@ impl MvsDecoder {
     }
 
     pub fn draw_dct_tile(&self, tile: Tile, coeffs: &YCbCr, framebuffer: &mut Framebuffer) -> Result<(), Error> {
-        let inverted_coeffs = coeffs.inverse_dct(
-            &self.luminance_multipliers,
-            &self.chrominance_multipliers,
-            &self.simd_constants,
-        )?;
+        let inverted_coeffs =
+            coeffs.inverse_dct(&self.luminance_quant, &self.chrominance_quant, &self.simd_constants)?;
 
         let pixels = inverted_coeffs.into_rgb(&self.simd_constants)?;
 
@@ -562,8 +565,10 @@ impl MvsDecoder {
     }
 
     fn handle_quantization(&mut self, quantization: MvsQuantizationHeader) -> Result<(), Error> {
-        self.luminance_multipliers = create_multiplier_table(quantization.luminance_quantization);
-        self.chrominance_multipliers = create_multiplier_table(quantization.chrominance_quantization);
+        self.luminance_quant =
+            i16x8_array_from_slice(&create_multiplier_table(quantization.luminance_quantization)[64..]);
+        self.chrominance_quant =
+            i16x8_array_from_slice(&create_multiplier_table(quantization.chrominance_quantization)[64..]);
 
         Ok(())
     }
