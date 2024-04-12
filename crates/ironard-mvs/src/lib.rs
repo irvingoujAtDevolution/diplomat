@@ -35,7 +35,7 @@ use bitreader::BitReader;
 use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
 use ironvnc_core::{cast_int, ensure_size, Decode, Error, ErrorContext, FindLength, ReadCursor};
-use ironvnc_graphics::{Framebuffer, ImgRef, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
+use ironvnc_graphics::{Framebuffer, Img, ImgRef, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
 
 use crate::cache::{MvsCache, MvsCacheEntry};
 use crate::constants::MVS_JPEG_TRANSPOSE_ORDER;
@@ -213,7 +213,7 @@ impl MvsDecoder {
 
                         self.copy_tile(tile, match_tile, framebuffer)?;
                         let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
-                            context: ErrorContext::new("MVS partial UpperMatch decode failed")
+                            context: ErrorContext::new("MVS primary UpperMatch decode failed")
                                 .with_reason(format!("There is not tile context at {tile_id} index")),
                         })?;
                         tile.match_id = Some(match_id);
@@ -345,7 +345,10 @@ impl MvsDecoder {
         tile: Tile,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
-        let mut pixels = Vec::with_capacity(tile.width * tile.height);
+        let mut pixels = [RGB8::default(); MVS_TILE_SIZE * MVS_TILE_SIZE];
+        let mut pixels_count = 0usize;
+        let mut pixels_iter = pixels.iter_mut();
+
         let mut row_bit = 0x80;
         let row_mask = check_bitreader!(reader.read_u8(8));
         for row in 0..MVS_TILE_SIZE {
@@ -366,14 +369,19 @@ impl MvsDecoder {
                         out
                     };
 
-                    pixels.push(target_pixel);
+                    pixels_count += 1;
+                    *pixels_iter.next().expect("pixels size is 8x8 and we can't exceed it") = target_pixel;
                 }
             }
 
             row_bit >>= 1;
         }
 
-        self.draw_tile(tile, ImgRef::new(&pixels, tile.width, tile.height), framebuffer)
+        self.draw_tile(
+            tile,
+            Img::new(&pixels[..pixels_count], tile.width, tile.height),
+            framebuffer,
+        )
     }
 
     fn copy_tile(&self, dst_tile: Tile, src_tile: Tile, framebuffer: &mut Framebuffer) -> Result<(), Error> {
