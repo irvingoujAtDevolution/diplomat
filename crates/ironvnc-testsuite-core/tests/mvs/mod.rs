@@ -8,7 +8,7 @@ use std::vec;
 
 use bitreader::BitReader;
 use ironard_mvs::constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
-use ironard_mvs::misc::{i16x8_array_from_slice, Tile, MVS_TILE_SIZE};
+use ironard_mvs::misc::{Tile, MVS_TILE_SIZE};
 use ironard_mvs::update_type::{MvsPrimaryHeader, PrimaryTileType};
 use ironard_mvs::MvsDecoder;
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};

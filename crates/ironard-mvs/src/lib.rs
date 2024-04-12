@@ -35,10 +35,10 @@ use bitreader::BitReader;
 use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
 use ironvnc_core::{cast_int, ensure_size, Decode, Error, ErrorContext, FindLength, ReadCursor};
-use ironvnc_graphics::{Framebuffer, ImgExt, Img, ImgRef, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
+use ironvnc_graphics::{Framebuffer, Img, ImgExt, ImgRef, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
 use wide::i16x8;
 
-use crate::cache::{MvsCache, MvsCacheEntry};
+use crate::cache::MvsCache;
 use crate::constants::MVS_JPEG_TRANSPOSE_ORDER;
 use crate::golomb_rice::{expand_ac_rice_high, expand_ac_rice_low, expand_ac_special, expand_dc_rice};
 use crate::misc::{i16x8_array_from_slice, MVS_TILE_SIZE};
@@ -179,7 +179,7 @@ impl MvsDecoder {
                 let tile = Tile::new(tile_id, self.tiles_per_row).normalize_tile_region(region)?;
                 match tp {
                     PrimaryTileType::White => {
-                        self.draw_tile(
+                        draw_tile(
                             tile,
                             ImgRef::new(
                                 &[COLOR_WHITE; MVS_TILE_SIZE * MVS_TILE_SIZE],
@@ -204,7 +204,7 @@ impl MvsDecoder {
 
                         let match_tile = Tile::new(match_id, self.tiles_per_row).normalize_tile_region(region)?;
 
-                        self.copy_tile(tile, match_tile, framebuffer)?;
+                        copy_tile(tile, match_tile, framebuffer)?;
                         let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
                             context: ErrorContext::new("MVS Primary LastMatch decode failed")
                                 .with_reason(format!("There is not tile context at {tile_id} index")),
@@ -219,7 +219,7 @@ impl MvsDecoder {
 
                         let match_tile = Tile::new(match_id, self.tiles_per_row).normalize_tile_region(region)?;
 
-                        self.copy_tile(tile, match_tile, framebuffer)?;
+                        copy_tile(tile, match_tile, framebuffer)?;
                         let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
                             context: ErrorContext::new("MVS primary UpperMatch decode failed")
                                 .with_reason(format!("There is not tile context at {tile_id} index")),
@@ -249,7 +249,7 @@ impl MvsDecoder {
                             }
 
                             let pixels = [color0; MVS_TILE_SIZE * MVS_TILE_SIZE];
-                            self.draw_tile(tile, ImgRef::new(&pixels, MVS_TILE_SIZE, MVS_TILE_SIZE), framebuffer)?;
+                            draw_tile(tile, ImgRef::new(&pixels, MVS_TILE_SIZE, MVS_TILE_SIZE), framebuffer)?;
                         } else {
                             if !saved_colors {
                                 let (y, cb, cr) = read_ycbcr_values(&mut body_reader)?;
@@ -317,12 +317,11 @@ impl MvsDecoder {
                             check_bitreader!(body_reader.read_u16(16), "BitReader failed to read cache index");
                         let cached = self.cache.get(usize::from(cached_index))?;
 
-                        self.draw_dct_tile(tile, &cached, framebuffer)?
+                        draw_tile(tile, Img::new(cached, MVS_TILE_SIZE, MVS_TILE_SIZE), framebuffer)?;
                     }
                     PrimaryTileType::LastCached => {
                         let cached = self.cache.last_accessed()?;
-
-                        self.draw_dct_tile(tile, &cached, framebuffer)?;
+                        draw_tile(tile, Img::new(cached, MVS_TILE_SIZE, MVS_TILE_SIZE), framebuffer)?;
                     }
                 }
 
@@ -385,19 +384,11 @@ impl MvsDecoder {
             row_bit >>= 1;
         }
 
-        self.draw_tile(
+        draw_tile(
             tile,
             Img::new(&pixels[..pixels_count], tile.width, tile.height),
             framebuffer,
         )
-    }
-
-    fn copy_tile(&self, dst_tile: Tile, src_tile: Tile, framebuffer: &mut Framebuffer) -> Result<(), Error> {
-        let row_max = cmp::min(src_tile.height, dst_tile.height);
-        let col_max = cmp::min(src_tile.width, dst_tile.width);
-
-        let copy_pixels = framebuffer.to_owned_sub_image(src_tile.left, src_tile.top, col_max, row_max);
-        self.draw_tile(dst_tile, copy_pixels.as_ref(), framebuffer)
     }
 
     pub fn draw_dct_tile(&self, tile: Tile, coeffs: &YCbCr, framebuffer: &mut Framebuffer) -> Result<(), Error> {
@@ -406,19 +397,7 @@ impl MvsDecoder {
 
         let pixels = inverted_coeffs.into_rgb(&self.simd_constants)?;
 
-        self.draw_tile(tile, pixels.as_ref(), framebuffer)
-    }
-
-    pub fn draw_tile(&self, tile: Tile, pixels: ImgRef<RGB8>, framebuffer: &mut Framebuffer) -> Result<(), Error> {
-        let mut framebuffer = framebuffer.buffer_mut();
-        let mut damaged = framebuffer.sub_image_mut(tile.left, tile.top, tile.width, tile.height);
-
-        for (damaged, new) in damaged.rows_mut().zip(pixels.rows()) {
-            let row_size = usize::min(damaged.len(), new.len());
-            damaged[..row_size].copy_from_slice(&new[..row_size]);
-        }
-
-        Ok(())
+        draw_tile(tile, pixels.as_ref(), framebuffer)
     }
 
     fn decode_partial(
@@ -453,49 +432,29 @@ impl MvsDecoder {
                             .with_reason(format!("There is not tile context at {tile_id} index")),
                     })?;
 
-                    let mut coeffs = YCbCr::default();
-                    let mut cache_entry = MvsCacheEntry::default();
+                    let y = mvs_partial_dct_calc_y_coeff(tile_context, &mut body_reader)?;
+                    let mut cr = [0; 64];
 
-                    /* Y coefficients */
-                    coeffs.y = mvs_partial_dct_calc_y_coeff(tile_context, &mut body_reader)?;
-
-                    for (cache_coeff, jpeg_index) in cache_entry.y.iter_mut().zip(MVS_JPEG_TRANSPOSE_ORDER.into_iter())
-                    {
-                        *cache_coeff = cast_int!(coeffs.y[jpeg_index], "MVS partial decode DCT", "cache coeff")?;
-                    }
-
-                    /* Cr coefficients */
-                    coeffs.cr[0] = mvs_partial_dct_read_new_coeff_one_bit(tile_context.cr, &mut body_reader)?;
+                    cr[0] = mvs_partial_dct_read_new_coeff_one_bit(tile_context.cr, &mut body_reader)?;
                     self.huff_derived_table
-                        .expand_huff(&mut body_reader, usize::from(cr_count), &mut coeffs.cr)?;
+                        .expand_huff(&mut body_reader, usize::from(cr_count), &mut cr)?;
 
-                    // We iterate over first 15 `cb` values of `cache_entry` values as it's in FreeVNC(see https://github.com/Devolutions/freevnc/blob/250d80173f3b7d01fa6c2ceb3f819983e8ef6741/libfreevnc/mvs.c#L2459)
-                    for (cache_coeff, jpeg_index) in cache_entry
-                        .cr
-                        .iter_mut()
-                        .take(15)
-                        .zip(MVS_JPEG_TRANSPOSE_ORDER.into_iter())
-                    {
-                        *cache_coeff = cast_int!(coeffs.cr[jpeg_index], "MVS partial decode DCT", "cache coeff")?;
-                    }
-
-                    /* Cb coefficients */
-                    coeffs.cb[0] = mvs_partial_dct_read_new_coeff_one_bit(tile_context.cb, &mut body_reader)?;
+                    let mut cb = [0; 64];
+                    cb[0] = mvs_partial_dct_read_new_coeff_one_bit(tile_context.cb, &mut body_reader)?;
                     self.huff_derived_table
-                        .expand_huff(&mut body_reader, usize::from(cb_count), &mut coeffs.cb)?;
+                        .expand_huff(&mut body_reader, usize::from(cb_count), &mut cb)?;
 
-                    // We iterate over first 20 `cb` values of `cache_entry` as it's in FreeVNC(see https://github.com/Devolutions/freevnc/blob/250d80173f3b7d01fa6c2ceb3f819983e8ef6741/libfreevnc/mvs.c#L2498)
-                    for (cache_coeff, jpeg_index) in cache_entry
-                        .cb
-                        .iter_mut()
-                        .take(20)
-                        .zip(MVS_JPEG_TRANSPOSE_ORDER.into_iter())
-                    {
-                        *cache_coeff = cast_int!(coeffs.cb[jpeg_index], "MVS partial decode DCT", "cache coeff")?;
-                    }
+                    let inverted_coeffs = YCbCr::new(y, cb, cr).inverse_dct(
+                        &self.luminance_quant,
+                        &self.chrominance_quant,
+                        &self.simd_constants,
+                    )?;
 
-                    self.draw_dct_tile(tile, &coeffs, framebuffer)?;
-                    self.cache.push(cache_entry);
+                    let pixels = inverted_coeffs.into_rgb(&self.simd_constants)?;
+
+                    draw_tile(tile, pixels.as_ref(), framebuffer)?;
+
+                    self.cache.push(pixels.into_buf());
                 }
                 PartialTileType::Match => {
                     let tile_context = self.tiles.get(tile_id).ok_or_else(|| Error::Other {
@@ -525,7 +484,7 @@ impl MvsDecoder {
                     if match_tile.seq_id == tile_context.seq_id {
                         let match_tile =
                             Tile::new(match_id, self.tiles_per_row).normalize_tile_framebuffer(framebuffer)?;
-                        self.copy_tile(tile, match_tile, framebuffer)?
+                        copy_tile(tile, match_tile, framebuffer)?
                     }
                 }
                 PartialTileType::Cached => {
@@ -536,7 +495,7 @@ impl MvsDecoder {
                             .get(usize::from(check_bitreader!(body_reader.read_u16(16))))?
                     };
 
-                    self.draw_dct_tile(tile, &cached, framebuffer)?
+                    draw_tile(tile, Img::new(cached, MVS_TILE_SIZE, MVS_TILE_SIZE), framebuffer)?;
                 }
             }
 
@@ -572,6 +531,26 @@ impl MvsDecoder {
 
         Ok(())
     }
+}
+
+fn draw_tile(tile: Tile, pixels: ImgRef<RGB8>, framebuffer: &mut Framebuffer) -> Result<(), Error> {
+    let mut framebuffer = framebuffer.buffer_mut();
+    let mut damaged = framebuffer.sub_image_mut(tile.left, tile.top, tile.width, tile.height);
+
+    for (damaged, new) in damaged.rows_mut().zip(pixels.rows()) {
+        let row_size = usize::min(damaged.len(), new.len());
+        damaged[..row_size].copy_from_slice(&new[..row_size]);
+    }
+
+    Ok(())
+}
+
+fn copy_tile(dst_tile: Tile, src_tile: Tile, framebuffer: &mut Framebuffer) -> Result<(), Error> {
+    let row_max = cmp::min(src_tile.height, dst_tile.height);
+    let col_max = cmp::min(src_tile.width, dst_tile.width);
+
+    let copy_pixels = framebuffer.to_owned_sub_image(src_tile.left, src_tile.top, col_max, row_max);
+    draw_tile(dst_tile, copy_pixels.as_ref(), framebuffer)
 }
 
 fn mvs_primary_decode_check_end_marker(
