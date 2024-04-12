@@ -32,7 +32,7 @@ fn main() -> anyhow::Result<()> {
         host,
         port,
         GenericAuthIdentity::new(username, password, Some(Box::<OsRng>::default())),
-        args_to_session_options(args),
+        args_to_session_options(args)?,
         wheel_speed_factor,
     );
     let ui_event_handler = vnc_session.ui_event_handler();
@@ -121,7 +121,15 @@ fn setup_logger() {
     }));
 }
 
-fn args_to_session_options(args: Args) -> SessionOptions {
+fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
+    if args.desktop_size.is_some_and(|desktop_size| desktop_size.width == 0) {
+        anyhow::bail!("desktop width can't be zero");
+    }
+
+    if args.desktop_size.is_some_and(|desktop_size| desktop_size.height == 0) {
+        anyhow::bail!("desktop height can't be zero");
+    }
+
     let file_transfer_options = if let Some(file_transfer_args) = args.file_transfer {
         match file_transfer_args {
             FileTransferArgs::Download {
@@ -141,7 +149,7 @@ fn args_to_session_options(args: Args) -> SessionOptions {
         None
     };
 
-    SessionOptions {
+    Ok(SessionOptions {
         disable_cursor: args.disable_cursor,
         enabled_encodings: args.enabled_encodings.0,
         ard_display_id: args.ard_display_id,
@@ -149,5 +157,5 @@ fn args_to_session_options(args: Args) -> SessionOptions {
         requested_desktop_size: args.desktop_size,
         ultra_virtual_display: args.ultra_virtual_display,
         file_transfer_options,
-    }
+    })
 }
