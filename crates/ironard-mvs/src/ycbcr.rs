@@ -1,7 +1,5 @@
-use alloc::vec::Vec;
-
 use ironvnc_core::{cast_int, ensure_size, Error};
-use ironvnc_graphics::{ImgVec, RGB8};
+use ironvnc_graphics::{Img, RGB8};
 use wide::{i16x8, u8x16};
 
 use crate::constants::{MVS_CB_B_TAB, MVS_CB_G_TAB, MVS_CR_G_TAB, MVS_CR_R_TAB, MVS_Y_CB_CR_RANGE};
@@ -80,10 +78,16 @@ impl YCbCr {
     }
 
     #[inline(always)]
-    pub fn into_rgb(self, constants: &SimdConstants) -> Result<ImgVec<RGB8>, Error> {
-        let mut pixels = Vec::with_capacity(self.y.len());
+    pub fn into_rgb(self, constants: &SimdConstants) -> Result<Img<[RGB8; 64]>, Error> {
+        let mut pixels = [RGB8::default(); 64];
 
-        for ((y, cb), cr) in self.y.chunks(16).zip(self.cb.chunks(16)).zip(self.cr.chunks(16)) {
+        for (((y, cb), cr), pixels_chunks) in self
+            .y
+            .chunks(16)
+            .zip(self.cb.chunks(16))
+            .zip(self.cr.chunks(16))
+            .zip(pixels.chunks_mut(16))
+        {
             let y1 = i16x8::from_slice_unaligned(&y[..8]);
             let y2 = i16x8::from_slice_unaligned(&y[8..]);
 
@@ -132,19 +136,17 @@ impl YCbCr {
             let l2 = u8x16::unpack_low(br2, g2);
             let h2 = u8x16::unpack_high(br2, g2);
 
-            for pack in [l1, h1, l2, h2] {
+            for (pack, pixels) in [l1, h1, l2, h2].iter().zip(pixels_chunks.chunks_mut(4)) {
                 let pack = pack.as_array_ref();
-                let new = [
-                    RGB8::new(pack[2], pack[1], pack[0]),
-                    RGB8::new(pack[6], pack[5], pack[4]),
-                    RGB8::new(pack[10], pack[9], pack[8]),
-                    RGB8::new(pack[14], pack[13], pack[12]),
-                ];
-                pixels.extend_from_slice(&new[..]);
+
+                pixels[0] = RGB8::new(pack[2], pack[1], pack[0]);
+                pixels[1] = RGB8::new(pack[6], pack[5], pack[4]);
+                pixels[2] = RGB8::new(pack[10], pack[9], pack[8]);
+                pixels[3] = RGB8::new(pack[14], pack[13], pack[12]);
             }
         }
 
-        Ok(ImgVec::new(pixels, MVS_TILE_SIZE, MVS_TILE_SIZE))
+        Ok(Img::new(pixels, MVS_TILE_SIZE, MVS_TILE_SIZE))
     }
 
     #[inline(always)]

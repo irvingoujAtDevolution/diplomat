@@ -35,7 +35,7 @@ use bitreader::BitReader;
 use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
 use ironvnc_core::{cast_int, ensure_size, Decode, Error, ErrorContext, FindLength, ReadCursor};
-use ironvnc_graphics::{Framebuffer, Img, ImgRef, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
+use ironvnc_graphics::{Framebuffer, ImgExt, Img, ImgRef, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
 
 use crate::cache::{MvsCache, MvsCacheEntry};
 use crate::constants::MVS_JPEG_TRANSPOSE_ORDER;
