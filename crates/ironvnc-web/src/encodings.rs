@@ -1,4 +1,4 @@
-use ironvnc::ard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
+use ironvnc::ard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
 use ironvnc::core::define_encoding_set;
 use ironvnc::rfbext_pdu::continuous_updates::ContinuousUpdates;
 use ironvnc::rfbext_pdu::copy_rect::CopyRect;
@@ -14,7 +14,7 @@ define_encoding_set! {
     pub struct WebEncodingSet => enum IronEncoding {
         // -- Encodings -- //
         // The order in which we specify them is used as a hint to the server for the client preference.
-        // ArdMvs, // FIXME(#338): MVS is too slow in the web.
+        ArdMvs,
         Zlib,
         Hextile,
         Raw,
