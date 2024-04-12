@@ -79,6 +79,7 @@ impl YCbCr {
         Self { y, cb, cr }
     }
 
+    #[inline(always)]
     pub fn into_rgb(self, constants: &SimdConstants) -> Result<ImgVec<RGB8>, Error> {
         let mut pixels = Vec::with_capacity(self.y.len());
 
@@ -146,6 +147,7 @@ impl YCbCr {
         Ok(ImgVec::new(pixels, MVS_TILE_SIZE, MVS_TILE_SIZE))
     }
 
+    #[inline(always)]
     pub fn inverse_dct(
         &self,
         luminance_multipliers: &[i16],
@@ -172,6 +174,7 @@ impl Default for YCbCr {
     }
 }
 
+#[inline(always)]
 fn inverse_dct(quant: &[i16], coeff: &[i16], constants: &SimdConstants) -> Result<[i16; 64], Error> {
     use wide::i16x8;
 
@@ -324,6 +327,7 @@ fn inverse_dct(quant: &[i16], coeff: &[i16], constants: &SimdConstants) -> Resul
 }
 
 /// Multiples two i16x8 and return the high part of intermediate i32x8
+#[inline(always)]
 pub fn mul_i16_keep_high(lhs: i16x8, rhs: i16x8) -> i16x8 {
     cfg_if::cfg_if! {
         if #[cfg(target_feature = "sse2")] {
@@ -340,6 +344,19 @@ pub fn mul_i16_keep_high(lhs: i16x8, rhs: i16x8) -> i16x8 {
             let rhs_high = unsafe { vget_high_s16(transmute(rhs)) };
             let high = unsafe { vmull_s16(lhs_high, rhs_high) };
             let out: [i16; 8] = unsafe { transmute(vuzpq_u16(transmute(low), transmute(high)).1) };
+            i16x8::new(out)
+        } else if #[cfg(target_feature = "simd128")] {
+            use core::mem::transmute;
+            use core::arch::wasm32::{v128, i32x4_extmul_low_i16x8, i32x4_extmul_high_i16x8, i16x8_shuffle};
+
+            let lhs: v128 = unsafe { transmute(lhs) };
+            let rhs: v128 = unsafe { transmute(rhs) };
+
+            let low =  i32x4_extmul_low_i16x8(lhs, rhs);
+            let high = i32x4_extmul_high_i16x8(lhs, rhs);
+
+            let out: [i16; 8] = unsafe { transmute(i16x8_shuffle::<1, 3, 5, 7, 9, 11, 13, 15>(low, high)) };
+
             i16x8::new(out)
         } else {
             i16x8::new([
