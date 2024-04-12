@@ -44,7 +44,7 @@ use crate::misc::MVS_TILE_SIZE;
 use crate::update_type::{
     MvsPartialHeader, MvsPrimaryHeader, MvsQuantizationHeader, MvsUpdateType, PartialTileType, PrimaryTileType,
 };
-use crate::ycbcr::{ycc2_67bit_to_rgb, YCbCr};
+use crate::ycbcr::{ycc2_67bit_to_rgb, SimdConstants, YCbCr};
 
 const MVS_PRIMARY_END_MARKER: u8 = 0x6D;
 const MVS_PARTIAL_END_MARKER: u32 = 0x6D7673;
@@ -75,6 +75,7 @@ pub struct MvsDecoder {
     luminance_multipliers: Vec<i16>,
     chrominance_multipliers: Vec<i16>,
     huff_derived_table: DerivedTable,
+    simd_constants: SimdConstants,
 }
 
 impl MvsDecoder {
@@ -97,6 +98,7 @@ impl MvsDecoder {
             luminance_multipliers: create_multiplier_table(&MVS_LUMINANCE_QUANTIZATION),
             chrominance_multipliers: create_multiplier_table(&MVS_CHROMINANCE_QUANTIZATION),
             huff_derived_table: DerivedTable::new()?,
+            simd_constants: SimdConstants::new(),
         })
     }
 
@@ -393,9 +395,13 @@ impl MvsDecoder {
     }
 
     pub fn draw_dct_tile(&self, tile: Tile, coeffs: &YCbCr, framebuffer: &mut Framebuffer) -> Result<(), Error> {
-        let inverted_coeffs = coeffs.inverse_dct(&self.luminance_multipliers, &self.chrominance_multipliers)?;
+        let inverted_coeffs = coeffs.inverse_dct(
+            &self.luminance_multipliers,
+            &self.chrominance_multipliers,
+            &self.simd_constants,
+        )?;
 
-        let pixels = inverted_coeffs.into_rgb()?;
+        let pixels = inverted_coeffs.into_rgb(&self.simd_constants)?;
 
         self.draw_tile(tile, pixels.as_ref(), framebuffer)
     }

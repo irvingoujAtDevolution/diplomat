@@ -1,5 +1,5 @@
 use ironard_mvs::misc::create_multiplier_table;
-use ironard_mvs::ycbcr::{ycc2_67bit_to_rgb, YCbCr};
+use ironard_mvs::ycbcr::{ycc2_67bit_to_rgb, SimdConstants, YCbCr};
 use ironvnc_graphics::RGB8;
 
 #[test]
@@ -55,7 +55,8 @@ fn ycc_to_rgb_convert() {
     })
     .collect::<Vec<RGB8>>();
 
-    let actual = ycbcr.into_rgb().unwrap();
+    let simd_constants = SimdConstants::new();
+    let actual = ycbcr.into_rgb(&simd_constants).unwrap();
     assert_eq!(&expected, actual.buf());
 }
 
@@ -115,8 +116,9 @@ fn invert_dct() {
     let luminance_multipliers = create_multiplier_table(&luminance_quantization);
     let chrominance_multipliers = create_multiplier_table(&chrominance_quantization);
 
+    let simd_constants = SimdConstants::new();
     let actual = ycrcb
-        .inverse_dct(&luminance_multipliers, &chrominance_multipliers)
+        .inverse_dct(&luminance_multipliers, &chrominance_multipliers, &simd_constants)
         .unwrap();
     assert_eq!(expected, actual);
 }
