@@ -104,24 +104,26 @@ impl YCbCr {
 
             // R = (Cr * 0.40200) + Cr + Y'
             // R = (((Cr * F_0_402) >> 16) + Cr + Yp + 32) >> 6;
-            let r1 = mul_i16_keep_high(cr1, constants.simd_26345) + cr1 + yp1;
-            let r2 = mul_i16_keep_high(cr2, constants.simd_26345) + cr2 + yp2;
+            let r1 = i16x8::mul_keep_high(cr1, constants.simd_26345) + cr1 + yp1;
+            let r2 = i16x8::mul_keep_high(cr2, constants.simd_26345) + cr2 + yp2;
             let shift = (r1 + constants.simd_32) >> 6;
             let r = u8x16::narrow_i16x8(shift, (r2 + constants.simd_32) >> 6);
 
             // G = (0.28586 * Cr) - Cr + (Cb * 0.34414) + Y'
             // G = ((((F_0_285 * Cr) >> 16) - Cr) + ((Cb * -F_0_344) >> 16) + Yp + 32) >> 6;
-            let g1 =
-                mul_i16_keep_high(cr1, constants.simd_18734) - cr1 + mul_i16_keep_high(cb1, constants.simd_22554) + yp1;
-            let g2 =
-                mul_i16_keep_high(cr2, constants.simd_18734) - cr2 + mul_i16_keep_high(cb2, constants.simd_22554) + yp2;
+            let g1 = i16x8::mul_keep_high(cr1, constants.simd_18734) - cr1
+                + i16x8::mul_keep_high(cb1, constants.simd_22554)
+                + yp1;
+            let g2 = i16x8::mul_keep_high(cr2, constants.simd_18734) - cr2
+                + i16x8::mul_keep_high(cb2, constants.simd_22554)
+                + yp2;
             let shift = (g1 + constants.simd_32) >> 6;
             let g = u8x16::narrow_i16x8(shift, (g2 + constants.simd_32) >> 6);
 
             // B = (0.22800 * Cb) + Cb + Cb + Y'
             // B = (((-F_0_228 * Cb) >> 16) + Cb + Cb + Yp + 32) >> 6;
-            let b1 = mul_i16_keep_high(constants.simd_14942, cb1) + cb1 + cb1 + yp1;
-            let b2 = mul_i16_keep_high(constants.simd_14942, cb2) + cb2 + cb2 + yp2;
+            let b1 = i16x8::mul_keep_high(constants.simd_14942, cb1) + cb1 + cb1 + yp1;
+            let b2 = i16x8::mul_keep_high(constants.simd_14942, cb2) + cb2 + cb2 + yp2;
             let b = u8x16::narrow_i16x8((b1 + constants.simd_32) >> 6, (b2 + constants.simd_32) >> 6);
 
             let g1 = u8x16::unpack_low(g, g);
@@ -187,8 +189,8 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Resu
 
     let mut a2 = x3 - x5; /* a2 = x3 - x5; */
     let mut a1 = x3 + x5; /* a1 = x3 + x5; */
-    a1 = mul_i16_keep_high(a1, constants.cos4) + a1; /* a1 *= cos4; */
-    a2 = mul_i16_keep_high(a2, constants.cos4) + a2; /* a2 *= cos4; */
+    a1 = i16x8::mul_keep_high(a1, constants.cos4) + a1; /* a1 *= cos4; */
+    a2 = i16x8::mul_keep_high(a2, constants.cos4) + a2; /* a2 *= cos4; */
 
     /* stage 2 */
 
@@ -200,14 +202,14 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Resu
     /* stage 3 */
 
     /* c0 = (b3 * cos1) - (b0 * sin1); */
-    let c0 = (mul_i16_keep_high(b3, constants.cos1) + b3) - mul_i16_keep_high(b0, constants.sin1);
+    let c0 = (i16x8::mul_keep_high(b3, constants.cos1) + b3) - i16x8::mul_keep_high(b0, constants.sin1);
     /* c3 = (b0 * cos1) + (b3 * sin1); */
-    let c3 = (mul_i16_keep_high(b0, constants.cos1) + b0) + mul_i16_keep_high(b3, constants.sin1);
+    let c3 = (i16x8::mul_keep_high(b0, constants.cos1) + b0) + i16x8::mul_keep_high(b3, constants.sin1);
 
     /* c1 = (b1 * sin5) - (b2 * cos5); */
-    let c1 = (mul_i16_keep_high(b1, constants.sin5) + b1) - (mul_i16_keep_high(b2, constants.cos5) + b2);
+    let c1 = (i16x8::mul_keep_high(b1, constants.sin5) + b1) - (i16x8::mul_keep_high(b2, constants.cos5) + b2);
     /* c2 = (b2 * sin5) + (b1 * cos5); */
-    let c2 = (mul_i16_keep_high(b2, constants.sin5) + b2) + (mul_i16_keep_high(b1, constants.cos5) + b1);
+    let c2 = (i16x8::mul_keep_high(b2, constants.sin5) + b2) + (i16x8::mul_keep_high(b1, constants.cos5) + b1);
 
     /* reverse even part */
 
@@ -216,13 +218,13 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Resu
     let a0 = x0 + x4; /* a0 = x0 + x4; */
     a1 = x0 - x4; /* a1 = x0 - x4; */
 
-    let a0 = mul_i16_keep_high(a0, constants.cos4) + a0; /* a0 *= cos4; */
-    a1 = mul_i16_keep_high(a1, constants.cos4) + a1; /* a1 *= cos4; */
+    let a0 = i16x8::mul_keep_high(a0, constants.cos4) + a0; /* a0 *= cos4; */
+    a1 = i16x8::mul_keep_high(a1, constants.cos4) + a1; /* a1 *= cos4; */
 
     /* a2 = (x6 * cos2) - (x2 * sin2); */
-    a2 = (mul_i16_keep_high(x6, constants.cos2) + x6) - mul_i16_keep_high(x2, constants.sin2);
+    a2 = (i16x8::mul_keep_high(x6, constants.cos2) + x6) - i16x8::mul_keep_high(x2, constants.sin2);
     /* a3 = (x6 * sin2) + (x2 * cos2); */
-    let a3 = mul_i16_keep_high(x6, constants.sin2) + (mul_i16_keep_high(x2, constants.cos2) + x2);
+    let a3 = i16x8::mul_keep_high(x6, constants.sin2) + (i16x8::mul_keep_high(x2, constants.cos2) + x2);
 
     /* stage 3 */
 
@@ -250,8 +252,8 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Resu
 
     let mut a1 = x3 + x5; /* a1 = x3 + x5; */
     let mut a2 = x3 - x5; /* a2 = x3 - x5; */
-    a1 = mul_i16_keep_high(a1, constants.cos4) + a1; /* a1 *= cos4; */
-    a2 = mul_i16_keep_high(a2, constants.cos4) + a2; /* a2 *= cos4; */
+    a1 = i16x8::mul_keep_high(a1, constants.cos4) + a1; /* a1 *= cos4; */
+    a2 = i16x8::mul_keep_high(a2, constants.cos4) + a2; /* a2 *= cos4; */
 
     /* stage 2 */
 
@@ -263,14 +265,14 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Resu
     /* stage 3 */
 
     /* c0 = (b3 * cos1) - (b0 * sin1); */
-    let c0 = (mul_i16_keep_high(b3, constants.cos1) + b3) - mul_i16_keep_high(b0, constants.sin1);
+    let c0 = (i16x8::mul_keep_high(b3, constants.cos1) + b3) - i16x8::mul_keep_high(b0, constants.sin1);
     /* c3 = (b0 * cos1) + (b3 * sin1); */
-    let c3 = (mul_i16_keep_high(b0, constants.cos1) + b0) + mul_i16_keep_high(b3, constants.sin1);
+    let c3 = (i16x8::mul_keep_high(b0, constants.cos1) + b0) + i16x8::mul_keep_high(b3, constants.sin1);
 
     /* c1 = (b1 * sin5) - (b2 * cos5); */
-    let c1 = (mul_i16_keep_high(b1, constants.sin5) + b1) - (mul_i16_keep_high(b2, constants.cos5) + b2);
+    let c1 = (i16x8::mul_keep_high(b1, constants.sin5) + b1) - (i16x8::mul_keep_high(b2, constants.cos5) + b2);
     /* c2 = (b2 * sin5) + (b1 * cos5); */
-    let c2 = (mul_i16_keep_high(b2, constants.sin5) + b2) + (mul_i16_keep_high(b1, constants.cos5) + b1);
+    let c2 = (i16x8::mul_keep_high(b2, constants.sin5) + b2) + (i16x8::mul_keep_high(b1, constants.cos5) + b1);
 
     /* reverse even part */
 
@@ -278,13 +280,13 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Resu
 
     let mut a0 = x0 + x4; /* a0 = x0 + x4; */
     a1 = x0 - x4; /* a1 = x0 - x4; */
-    a0 = mul_i16_keep_high(a0, constants.cos4) + a0; /* a0 *= cos4; */
-    a1 = mul_i16_keep_high(a1, constants.cos4) + a1; /* a1 *= cos4; */
+    a0 = i16x8::mul_keep_high(a0, constants.cos4) + a0; /* a0 *= cos4; */
+    a1 = i16x8::mul_keep_high(a1, constants.cos4) + a1; /* a1 *= cos4; */
 
     /* a2 = (x6 * cos2) - (x2 * sin2); */
-    a2 = (mul_i16_keep_high(x6, constants.cos2) + x6) - mul_i16_keep_high(x2, constants.sin2);
+    a2 = (i16x8::mul_keep_high(x6, constants.cos2) + x6) - i16x8::mul_keep_high(x2, constants.sin2);
     /* a3 = (x6 * sin2) + (x2 * cos2); */
-    let a3 = mul_i16_keep_high(x6, constants.sin2) + (mul_i16_keep_high(x2, constants.cos2) + x2);
+    let a3 = i16x8::mul_keep_high(x6, constants.sin2) + (i16x8::mul_keep_high(x2, constants.cos2) + x2);
 
     /* stage 3 */
 
@@ -310,53 +312,6 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Resu
     }
 
     Ok(output)
-}
-
-/// Multiples two i16x8 and return the high part of intermediate i32x8
-#[inline(always)]
-pub fn mul_i16_keep_high(lhs: i16x8, rhs: i16x8) -> i16x8 {
-    cfg_if::cfg_if! {
-        if #[cfg(target_feature = "sse2")] {
-            use safe_arch::m128i;
-            i16x8::new(safe_arch::mul_i16_keep_high_m128i(m128i::from(lhs.to_array()), m128i::from(rhs.to_array())).into())
-        } else if #[cfg(all(target_feature = "neon", target_arch = "aarch64"))] {
-            use core::arch::aarch64::{vget_low_s16, vget_high_s16, vuzpq_u16, vmull_s16};
-            use core::mem::transmute;
-
-            let lhs_low = unsafe { vget_low_s16(transmute(lhs)) };
-            let rhs_low = unsafe { vget_low_s16(transmute(rhs)) };
-            let low = unsafe { vmull_s16(lhs_low, rhs_low) };
-            let lhs_high = unsafe { vget_high_s16(transmute(lhs)) };
-            let rhs_high = unsafe { vget_high_s16(transmute(rhs)) };
-            let high = unsafe { vmull_s16(lhs_high, rhs_high) };
-            let out: [i16; 8] = unsafe { transmute(vuzpq_u16(transmute(low), transmute(high)).1) };
-            i16x8::new(out)
-        } else if #[cfg(target_feature = "simd128")] {
-            use core::mem::transmute;
-            use core::arch::wasm32::{v128, i32x4_extmul_low_i16x8, i32x4_extmul_high_i16x8, i16x8_shuffle};
-
-            let lhs: v128 = unsafe { transmute(lhs) };
-            let rhs: v128 = unsafe { transmute(rhs) };
-
-            let low =  i32x4_extmul_low_i16x8(lhs, rhs);
-            let high = i32x4_extmul_high_i16x8(lhs, rhs);
-
-            let out: [i16; 8] = unsafe { transmute(i16x8_shuffle::<1, 3, 5, 7, 9, 11, 13, 15>(low, high)) };
-
-            i16x8::new(out)
-        } else {
-            i16x8::new([
-                ((i32::from(rhs.as_array_ref()[0]) * i32::from(lhs.as_array_ref()[0])) >> 16) as i16,
-                ((i32::from(rhs.as_array_ref()[1]) * i32::from(lhs.as_array_ref()[1])) >> 16) as i16,
-                ((i32::from(rhs.as_array_ref()[2]) * i32::from(lhs.as_array_ref()[2])) >> 16) as i16,
-                ((i32::from(rhs.as_array_ref()[3]) * i32::from(lhs.as_array_ref()[3])) >> 16) as i16,
-                ((i32::from(rhs.as_array_ref()[4]) * i32::from(lhs.as_array_ref()[4])) >> 16) as i16,
-                ((i32::from(rhs.as_array_ref()[5]) * i32::from(lhs.as_array_ref()[5])) >> 16) as i16,
-                ((i32::from(rhs.as_array_ref()[6]) * i32::from(lhs.as_array_ref()[6])) >> 16) as i16,
-                ((i32::from(rhs.as_array_ref()[7]) * i32::from(lhs.as_array_ref()[7])) >> 16) as i16,
-            ])
-        }
-    }
 }
 
 pub fn ycc2_67bit_to_rgb(y: usize, cb: usize, cr: usize) -> Result<RGB8, Error> {
