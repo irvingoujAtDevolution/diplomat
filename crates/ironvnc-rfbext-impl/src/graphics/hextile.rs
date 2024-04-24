@@ -1,7 +1,7 @@
 use ironvnc_core::{
     cast_int, ensure_size, BitsPerPixel, Encoding, Error, ErrorContext, PixelFormat, ReadCursor, StaticName,
 };
-use ironvnc_graphics::{validate_region, Framebuffer, ImgRefMut, PixelsDecoder, Region, COLOR_DARK, RGB8};
+use ironvnc_graphics::{validate_region, Framebuffer, PixelsDecoder, Region, COLOR_DARK, RGB8};
 use ironvnc_rfbext_pdu::encoding::{HextileTileType, HEXTILE_TILE_SIZE};
 use ironvnc_rfc6143_impl::raw::{RawDecoder, BE, LE};
 use ironvnc_rfc6143_pdu::encoding::Raw;
@@ -92,7 +92,7 @@ impl HextileDecoder {
         is_coloured: bool,
         src: &mut ReadCursor,
         foreground_color: &mut RGB8,
-        mut image: ImgRefMut<RGB8>,
+        framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
         ensure_size!(in: src, size: 1);
         let sub_rects_count = usize::from(src.read_u8());
@@ -117,31 +117,34 @@ impl HextileDecoder {
             let sub_rect_height = usize::from(1 + u8_low_part(dimensions));
 
             let left = x_tile + sub_rect_left;
-            if left + sub_rect_width > image.width() {
+            if left + sub_rect_width > framebuffer.width() {
                 return Err(Error::Other {
                     context: ErrorContext::new("invalid left offset").with_reason(format!(
                         "can't decode Hextile tile as the left offset + tile width ({left} + {sub_rect_width}) is more than available {}",
-                        image.width()
+                        framebuffer.width()
                     )),
                 });
             }
 
             let top = y_tile + sub_rect_top;
-            if top + sub_rect_height > image.height() {
+            if top + sub_rect_height > framebuffer.height() {
                 return Err(Error::Other {
                     context: ErrorContext::new("invalid top offset").with_reason(format!(
                         "can't decode Hextile tile as the top offset + tile high ({top} + {sub_rect_height}) is more than available ({})",
-                        image.height()
+                        framebuffer.height()
                     )),
                 });
             }
 
-            let mut sub_rect = image.sub_image_mut(left, top, sub_rect_width, sub_rect_height);
-
-            sub_rect
-                .rows_mut()
-                .flat_map(|row| row.iter_mut())
-                .for_each(|pixel| *pixel = *foreground_color);
+            framebuffer.fill_region_with_pixel(
+                *foreground_color,
+                Region {
+                    left,
+                    top,
+                    width: sub_rect_width,
+                    height: sub_rect_height,
+                },
+            )
         }
 
         Ok(())
@@ -176,12 +179,15 @@ impl PixelsDecoder for HextileDecoder {
                     background_color = (self.decode_pixel_fn)(&self.raw_decoder, &mut src);
                 }
 
-                let mut image = framebuffer.buffer_mut();
-                let mut background = image.sub_image_mut(x_tile, y_tile, tile_width, tile_height);
-                background
-                    .rows_mut()
-                    .flat_map(|row| row.iter_mut())
-                    .for_each(|pixel| *pixel = background_color);
+                framebuffer.fill_region_with_pixel(
+                    background_color,
+                    Region {
+                        left: x_tile,
+                        top: y_tile,
+                        width: tile_width,
+                        height: tile_height,
+                    },
+                );
 
                 if sub_encoding.contains(HextileTileType::FOREGROUND_SPECIFIED) {
                     ensure_size!(in: src, size: self.bytes_per_pixel);
@@ -190,7 +196,14 @@ impl PixelsDecoder for HextileDecoder {
 
                 if sub_encoding.contains(HextileTileType::ANY_SUBRECTS) {
                     let is_coloured = sub_encoding.contains(HextileTileType::SUBRECTS_COLOURED);
-                    self.decode_subrects(x_tile, y_tile, is_coloured, &mut src, &mut foreground_color, image)?;
+                    self.decode_subrects(
+                        x_tile,
+                        y_tile,
+                        is_coloured,
+                        &mut src,
+                        &mut foreground_color,
+                        framebuffer,
+                    )?;
                 }
             }
             x_tile += tile_width;

@@ -209,6 +209,25 @@ impl Framebuffer {
 
         self.0 = ImgVec::new(buf, width, height);
     }
+
+    pub fn fill_region_with_pixels(&mut self, pixels: ImgRef<RGB8>, region: Region) {
+        let mut destination = self
+            .0
+            .sub_image_mut(region.left, region.top, region.width, region.height);
+        for (dst, src) in destination.rows_mut().zip(pixels.rows()) {
+            dst.copy_from_slice(src);
+        }
+    }
+
+    pub fn fill_region_with_pixel(&mut self, pixel: RGB8, region: Region) {
+        let mut destination = self
+            .0
+            .sub_image_mut(region.left, region.top, region.width, region.height);
+        destination
+            .rows_mut()
+            .flat_map(|row| row.iter_mut())
+            .for_each(|dst_pixel| *dst_pixel = pixel);
+    }
 }
 
 #[cfg(feature = "arbitrary")]

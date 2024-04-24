@@ -2,6 +2,7 @@ use anyhow::Context as _;
 use ironvnc_core::{
     cast_int, Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, WriteBuf,
 };
+use ironvnc_graphics::Region;
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::DesktopName;
@@ -293,17 +294,15 @@ fn on_copy_rect(ctx: &mut SessionCtx, header: RectangleHeader, payload: &[u8]) -
         usize::from(header.height),
     );
 
-    let mut pixels = ctx.framebuffer.buffer_mut();
-    let mut dst = pixels.sub_image_mut(
-        usize::from(header.x_position),
-        usize::from(header.y_position),
-        usize::from(header.width),
-        usize::from(header.height),
+    ctx.framebuffer.fill_region_with_pixels(
+        src.as_ref(),
+        Region {
+            left: usize::from(header.x_position),
+            top: usize::from(header.y_position),
+            width: usize::from(header.width),
+            height: usize::from(header.height),
+        },
     );
-
-    for (update_part, copy_from) in dst.rows_mut().zip(src.rows()) {
-        update_part.copy_from_slice(copy_from);
-    }
 
     ctx.event_queue.enqueue(SessionEvent::FramebufferUpdated {
         top: header.y_position,
