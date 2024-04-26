@@ -42,7 +42,7 @@ A collection of Rust crates providing an implementation of the Virtual Network C
 - `ironvnc-vmware-impl`: VMware VNC session preset and authentication methods implementation.
 - `ironvnc-async`: Provides `Future`s wrapping the connector state machines conveniently.
 - `ironvnc-softbuffer`: `softbuffer`-based frontend for IronVNC viewer.
-- `ironvnc-client`: Portable VNC viewer without GPU acceleration.
+- `ironvnc-viewer`: Portable VNC viewer without GPU acceleration.
 - `ironvnc-web`: WebAssembly high-level bindings targeting web browsers.
 - `ironvnc-testsuite-core`: IronVNC test suite for core tier.
 - `ironvnc-testsuite-extra`: IronVNC test suite for extra tier.
@@ -103,7 +103,7 @@ flowchart RL
 		ironvnc-softbuffer --> ironvnc-input
 	end
 
-	ironvnc-client --> ironvnc-async & ironvnc-softbuffer & Impls
+	ironvnc-viewer --> ironvnc-async & ironvnc-softbuffer & Impls
 ```
 
 This approach results in a highly decoupled, parallel-compilable code and healthy compile times.

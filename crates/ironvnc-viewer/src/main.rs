@@ -3,10 +3,10 @@ extern crate tracing;
 
 use anyhow::Context as _;
 use ironvnc::connector::client::GenericAuthIdentity;
-use ironvnc_client::cli;
-use ironvnc_client::cli::{Args, FileTransferArgs};
-use ironvnc_client::session::{FileTransferOptions, SessionOptions, VncSession};
 use ironvnc_softbuffer::Frontend;
+use ironvnc_viewer::cli;
+use ironvnc_viewer::cli::{Args, FileTransferArgs};
+use ironvnc_viewer::session::{FileTransferOptions, SessionOptions, VncSession};
 use rand_core::OsRng;
 
 fn main() -> anyhow::Result<()> {
@@ -80,7 +80,7 @@ fn main() -> anyhow::Result<()> {
 #[cfg(windows)]
 fn init_clipboard_windows(
     frontend: &mut Frontend,
-    vnc_ui_event_handler: ironvnc_client::session::VncUiEventHandler,
+    vnc_ui_event_handler: ironvnc_viewer::session::VncUiEventHandler,
 ) -> anyhow::Result<(ironvnc_clipboard::WinClipboardGuard, ironvnc_clipboard::CliprdrProxy)> {
     let (cliprdr_proxy_tx, cliprdr_proxy_rx) = ironvnc_clipboard::cliprdr_proxy_channel();
 
@@ -111,7 +111,7 @@ fn setup_logger() {
     use tracing_subscriber::{fmt, EnvFilter};
 
     let filter = EnvFilter::try_from_env("IRONVNC_LOG").unwrap_or(EnvFilter::new(
-        "info,ironvnc_clipboard=debug,ironvnc_client=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",
+        "info,ironvnc_clipboard=debug,ironvnc_viewer=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",
     ));
 
     fmt().with_env_filter(filter).compact().init();

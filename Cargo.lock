@@ -1546,27 +1546,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ironvnc-client"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "bytes",
- "clap",
- "ironvnc",
- "ironvnc-async",
- "ironvnc-clipboard",
- "ironvnc-softbuffer",
- "ironvnc-tokio",
- "rand_core",
- "smallvec",
- "tokio",
- "tokio-rustls",
- "tracing",
- "tracing-subscriber",
- "windows",
-]
-
-[[package]]
 name = "ironvnc-clipboard"
 version = "0.1.0"
 dependencies = [
@@ -1840,6 +1819,27 @@ dependencies = [
  "ironvnc-core",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "ironvnc-viewer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytes",
+ "clap",
+ "ironvnc",
+ "ironvnc-async",
+ "ironvnc-clipboard",
+ "ironvnc-softbuffer",
+ "ironvnc-tokio",
+ "rand_core",
+ "smallvec",
+ "tokio",
+ "tokio-rustls",
+ "tracing",
+ "tracing-subscriber",
+ "windows",
 ]
 
 [[package]]

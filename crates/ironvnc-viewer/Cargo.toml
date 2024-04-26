@@ -1,5 +1,5 @@
 [package]
-name = "ironvnc-client"
+name = "ironvnc-viewer"
 version = "0.1.0"
 readme = "README.md"
 description = "Portable VNC viewer without GPU acceleration"
@@ -10,7 +10,7 @@ repository.workspace = true
 authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
-default-run = "ironvnc-client"
+default-run = "ironvnc-viewer"
 
 [lib]
 doctest = false

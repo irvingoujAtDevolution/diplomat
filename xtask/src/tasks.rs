@@ -18,7 +18,7 @@ const FUZZ_TARGETS: &[&str] = &[
     "encodings",
 ];
 const COV_IGNORE_REGEX: &str =
-    "(xtask|crates/ironvnc-client|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing)";
+    "(xtask|crates/ironvnc-viewer|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing)";
 const TESTSUITE_PACKAGES_ARGS: &[&str] = &["-p", "ironvnc-testsuite-core", "-p", "ironvnc-testsuite-extra"];
 const NIGHTLY_TOOLCHAIN: &str = "nightly-2024-02-10";
 
@@ -537,7 +537,7 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
         --branch
         --ignore-not-existing
         --ignore xtask/*
-        --ignore crates/ironvnc-client/*
+        --ignore crates/ironvnc-viewer/*
         --ignore crates/ironvnc-softbuffer/*
         --ignore crates/ironvnc-web/*
         --ignore crates/ironvnc-async/*
