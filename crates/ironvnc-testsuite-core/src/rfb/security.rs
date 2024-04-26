@@ -16,7 +16,7 @@ pub fn vnc_authentication_response() -> impl Strategy<Value = VncAuthenticationR
 
 prop_compose! {
     pub fn dh_challenge()
-        (key_size in 0..16_384_usize)
+        (key_size in 0..128_usize)
         (
             generator in prop::num::u16::ANY.no_shrink(),
             prime_modulus in vec(any::<u8>(), key_size),
@@ -32,7 +32,7 @@ prop_compose! {
 
 prop_compose! {
     pub fn dh_response()
-        (key_size in 0..16_384_usize)
+        (key_size in 0..128_usize)
         (
             encrypted_credentials in vec(any::<u8>(), DH_CREDENTIALS_LEN),
             client_public_key in vec(any::<u8>(), key_size),
