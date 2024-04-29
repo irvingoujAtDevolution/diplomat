@@ -10,12 +10,16 @@ extern crate ironvnc_rfc6143_impl;
 use ironard_mvs::MvsDecoder;
 use ironvnc_core::{BitsPerPixel, PixelFormat};
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, COLOR_DARK};
-use ironvnc_rfbext_impl::ZlibDecoder;
+use ironvnc_rfbext_impl::{TightDecoder, ZlibDecoder};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 
 const MVS_CODEC_NAME: &str = "mvs";
 const ZLIB_CODEC_NAME: &str = "zlib";
+const TIGHT_CODEC_NAME: &str = "tight";
 
+const ALLOWED_CODECS: [&str; 3] = [ZLIB_CODEC_NAME, MVS_CODEC_NAME, TIGHT_CODEC_NAME];
+
+// TODO: Width and height should be configure through CLI. 
 const WIDTH: usize = 1280;
 const HEIGHT: usize = 720;
 
@@ -31,38 +35,36 @@ fn main() {
     let mut args = args().skip(1);
 
     let codec = args.next().expect("codec name must be specified");
-    if codec != MVS_CODEC_NAME && codec != ZLIB_CODEC_NAME {
-        panic!(
-            "Incorrect codec name: {}. Expected {MVS_CODEC_NAME} or {MVS_CODEC_NAME}",
-            codec
-        );
+    if !ALLOWED_CODECS.contains(&codec.as_str()) {
+        panic!("Unknown codec: {}. Expected any of {ALLOWED_CODECS:?}", codec);
     }
 
     let updates_folder = args.next().expect("a folder with updates must specified");
     let updates = load_updates_from_dir(&updates_folder).expect("failed to load updates from the specified folder");
 
+    let pixel_format = PixelFormat {
+        bits_per_pixel: BitsPerPixel::Bpp32,
+        depth: 24,
+        big_endian: false,
+        true_color: true,
+        red_max: 255,
+        green_max: 255,
+        blue_max: 255,
+        red_shift: 16,
+        green_shift: 8,
+        blue_shift: 0,
+    };
+
     let mut framebuffer = Framebuffer::new(WIDTH, HEIGHT, COLOR_DARK);
-    if codec == MVS_CODEC_NAME {
-        let decoder = MvsDecoder::new(WIDTH, HEIGHT).unwrap();
-
-        decoder_routine(updates, decoder, &mut framebuffer);
+    let decoder: Box<dyn PixelsDecoder> = if codec == MVS_CODEC_NAME {
+        Box::new(MvsDecoder::new(WIDTH, HEIGHT).unwrap())
+    } else if codec == TIGHT_CODEC_NAME {
+        Box::new(TightDecoder::new(pixel_format).unwrap())
     } else {
-        let pixel_format = PixelFormat {
-            bits_per_pixel: BitsPerPixel::Bpp32,
-            depth: 24,
-            big_endian: false,
-            true_color: true,
-            red_max: 255,
-            green_max: 255,
-            blue_max: 255,
-            red_shift: 16,
-            green_shift: 8,
-            blue_shift: 0,
-        };
-        let decoder = ZlibDecoder::new(RawDecoder::new(pixel_format));
+        Box::new(ZlibDecoder::new(RawDecoder::new(pixel_format)))
+    };
 
-        decoder_routine(updates, decoder, &mut framebuffer);
-    }
+    decoder_routine(updates, decoder, &mut framebuffer);
 }
 
 // Naming format - <frame-id>-<x>-<y>-<width>-<height>.bin
@@ -112,7 +114,7 @@ fn load_updates_from_dir(path: &str) -> io::Result<Vec<Update>> {
     Ok(updates)
 }
 
-fn decoder_routine(updates: Vec<Update>, mut decoder: impl PixelsDecoder, framebuffer: &mut Framebuffer) {
+fn decoder_routine(updates: Vec<Update>, mut decoder: Box<dyn PixelsDecoder>, framebuffer: &mut Framebuffer) {
     for update in updates.into_iter() {
         let Update {
             encoded,
