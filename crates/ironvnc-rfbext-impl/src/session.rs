@@ -13,8 +13,8 @@ use ironvnc_session::{
     SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
 };
 
-use crate::graphics;
 use crate::graphics::HextileDecoder;
+use crate::{graphics, TightDecoder};
 
 #[derive(Default, Clone, Copy, Debug)]
 pub struct RfbextPreset;
@@ -66,6 +66,22 @@ impl SessionPreset for RfbextPreset {
                 let decoder =
                     HextileDecoder::new(session.ctx.display.pixel_format).context("Hextile decoder initialization")?;
                 session.register_rectangle_handler((EncodingId::HEXTILE, decoder));
+
+                Ok(())
+            })));
+
+        session
+            .ctx
+            .event_queue
+            .enqueue(SessionEvent::Callback(Box::new(|session, _| {
+                let decoder =
+                    TightDecoder::new(session.ctx.display.pixel_format).context("Tight decoder initialization")?;
+                session.register_rectangle_handler((EncodingId::TIGHT, decoder));
+
+                // For TightDecoder is responsible for decoding TIGHT_PNG encoding as well.
+                let decoder =
+                    TightDecoder::new(session.ctx.display.pixel_format).context("TightPNG decoder initialization")?;
+                session.register_rectangle_handler((EncodingId::TIGHT_PNG, decoder));
 
                 Ok(())
             })));

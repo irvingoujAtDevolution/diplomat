@@ -47,11 +47,14 @@ impl EncodingId {
     pub const OPEN_H264: Self = Self(50);
     /// Tight PNG Encoding
     pub const TIGHT_PNG: Self = Self(-260);
-    /// Apple Inc. ARD MVS Encoding (reversed by us)
+    /// Tight PNG Encoding
     pub const ARD_MVS: Self = Self(1011);
 
     // -- Pseudo-encodings (for additional capabilities) -- //
-
+    /// JPEG high quality encoding
+    pub const JPEG_HIGH: Self = Self(-23);
+    /// JPEG low quality encoding
+    pub const JPEG_LOW: Self = Self(-32);
     /// DesktopSize Pseudo-encoding
     pub const DESKTOP_SIZE: Self = Self(-223);
     /// LastRect Pseudo-encoding
@@ -193,6 +196,8 @@ impl EncodingId {
             Self::OPEN_H264 => Some("OPEN_H264"),
             Self::TIGHT_PNG => Some("TIGHT_PNG"),
             Self::ARD_MVS => Some("ARD_MVS"),
+            Self::JPEG_HIGH => Some("JPEG_HIGH"),
+            Self::JPEG_LOW => Some("JPEG_LOW"),
             Self::DESKTOP_SIZE => Some("DESKTOP_SIZE"),
             Self::LAST_RECT => Some("LAST_RECT"),
             Self::CURSOR => Some("CURSOR"),

@@ -8,12 +8,15 @@ use proptest::prop_oneof;
 use proptest::strategy::{BoxedStrategy, Just, Strategy};
 
 use crate::rfb::hextile::hextile_encoding_data_strategy;
+use crate::rfb::tight::tight_encoding;
 
 pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
     prop_oneof![
         Just(EncodingId::RAW),
         Just(EncodingId::ZLIB),
         Just(EncodingId::HEXTILE),
+        Just(EncodingId::TIGHT),
+        Just(EncodingId::TIGHT_PNG),
         Just(EncodingId::CURSOR),
         Just(EncodingId::ARD_MVS),
         Just(EncodingId::ARD_DISPLAY_INFO),
@@ -25,6 +28,8 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::COPY_RECT),
         Just(EncodingId::DESKTOP_NAME),
         Just(EncodingId::LAST_RECT),
+        Just(EncodingId::JPEG_HIGH),
+        Just(EncodingId::JPEG_LOW),
     ]
     .no_shrink()
 }
@@ -33,9 +38,11 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
 pub fn encoding_data(
     width: u16,
     height: u16,
-    bytes_per_pixel: usize,
+    pixel_format: PixelFormat,
     encoding_id: EncodingId,
 ) -> BoxedStrategy<VncVec> {
+    let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
+
     (1..32_usize)
         .prop_flat_map(move |len| match encoding_id {
             EncodingId::RAW => vec(any::<u8>(), usize::from(width) * usize::from(height) * bytes_per_pixel)
@@ -53,6 +60,14 @@ pub fn encoding_data(
                     .no_shrink()
                     .boxed()
             }
+            EncodingId::TIGHT => tight_encoding(usize::from(width), usize::from(height), pixel_format)
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
+            EncodingId::TIGHT_PNG => tight_encoding(usize::from(width), usize::from(height), pixel_format)
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
             EncodingId::CURSOR => {
                 let width = usize::from(width);
                 let height = usize::from(height);
@@ -151,6 +166,8 @@ pub fn encoding_data(
                 .no_shrink()
                 .boxed(),
             EncodingId::LAST_RECT => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
+            EncodingId::JPEG_HIGH => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
+            EncodingId::JPEG_LOW => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()
@@ -180,12 +197,7 @@ pub fn rectangle(pixel_format: PixelFormat) -> impl Strategy<Value = OwnedRectan
     rectangle_header()
         .prop_flat_map(move |header| {
             (
-                encoding_data(
-                    header.width,
-                    header.height,
-                    usize::from(pixel_format.bits_per_pixel.bytes_per_pixel()),
-                    header.encoding_type,
-                ),
+                encoding_data(header.width, header.height, pixel_format, header.encoding_type),
                 Just(header),
             )
         })

@@ -1,6 +1,7 @@
 use bitflags::bitflags;
 use ironvnc_core::{
-    cast_int, cast_length, check_size, Encoding, EncodingId, Error, PixelFormat, ReadCursor, WriteCursor,
+    cast_int, cast_length, check_size, ensure_size, Encoding, EncodingId, Error, ErrorContext, PixelFormat, ReadCursor,
+    StaticName, WriteCursor,
 };
 use ironvnc_rfc6143_pdu::encoding::Raw;
 
@@ -245,4 +246,312 @@ impl Encoding for Hextile {
 
         Ok(Some(size))
     }
+}
+
+// TODO: Add an impl macro to reduce boilerplate when implementing the simplest pseudo encoding (like the 2 below).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct JpegHigh;
+
+impl Encoding for JpegHigh {
+    const ID: EncodingId = EncodingId::JPEG_HIGH;
+    const IS_PSEUDO: bool = false;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+
+        Ok(())
+    }
+
+    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        Ok(Some(0))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct JpegLow;
+
+impl Encoding for JpegLow {
+    const ID: EncodingId = EncodingId::JPEG_LOW;
+    const IS_PSEUDO: bool = false;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+
+        Ok(())
+    }
+
+    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        Ok(Some(0))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TightPng;
+
+impl Encoding for TightPng {
+    const ID: EncodingId = EncodingId::TIGHT_PNG;
+    const IS_PSEUDO: bool = false;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+
+        Ok(())
+    }
+
+    fn find_data_length(
+        bytes: &[u8],
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<Option<usize>, Error> {
+        Tight::find_data_length(bytes, pixel_format, rect_width, rect_height)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TightFilter {
+    Copy,
+    Palette,
+    Gradient,
+}
+
+impl TryFrom<u8> for TightFilter {
+    type Error = Error;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            Tight::COPY_FILTER_MARKER => Ok(Self::Copy),
+            Tight::PALETTE_FILTER_MARKER => Ok(Self::Palette),
+            Tight::GRADIENT_FILTER_MARKER => Ok(Self::Gradient),
+            _ => Err(Error::Other {
+                context: ErrorContext::new("unknown filter value")
+                    .with_reason(alloc::format!("{value} is unknown filter value")),
+            }),
+        }
+    }
+}
+
+impl From<TightFilter> for u8 {
+    fn from(value: TightFilter) -> Self {
+        match value {
+            TightFilter::Copy => Tight::COPY_FILTER_MARKER,
+            TightFilter::Palette => Tight::PALETTE_FILTER_MARKER,
+            TightFilter::Gradient => Tight::GRADIENT_FILTER_MARKER,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TightCompressionMethod {
+    Fill,
+    Jpeg,
+    Png,
+    Basic,
+}
+
+impl TryFrom<u8> for TightCompressionMethod {
+    type Error = Error;
+
+    fn try_from(compression_control: u8) -> Result<Self, Self::Error> {
+        let value = (compression_control >> 4) & 0x0F;
+        match value {
+            Tight::FILL_COMPRESSION_MARKER => Ok(Self::Fill),
+            Tight::JPEG_COMPRESSION_MARKER => Ok(Self::Jpeg),
+            Tight::PNG_COMPRESSION_MARKER => Ok(Self::Png),
+            value if (value & Tight::BASIC_COMPRESSION_MASK) == 0 => Ok(Self::Basic),
+            _ => Err(Error::Other {
+                context: ErrorContext::new("unknown tight compression method")
+                    .with_reason(alloc::format!("{value} is unknown tight compression method")),
+            }),
+        }
+    }
+}
+
+impl From<TightCompressionMethod> for u8 {
+    fn from(value: TightCompressionMethod) -> Self {
+        match value {
+            TightCompressionMethod::Fill => Tight::FILL_COMPRESSION_MARKER << 4,
+            TightCompressionMethod::Jpeg => Tight::JPEG_COMPRESSION_MARKER << 4,
+            TightCompressionMethod::Png => Tight::PNG_COMPRESSION_MARKER << 4,
+            TightCompressionMethod::Basic => 0,
+        }
+    }
+}
+
+/// [Tight encoding provides efficient compression for pixel data][Source].
+///
+/// [Source]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Tight;
+
+impl Tight {
+    // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
+    // > The Tight encoding makes use of a new type TPIXEL (Tight pixel). This is the same as a PIXEL for the agreed pixel format,
+    // > except where true-colour-flag is non-zero, bits-per-pixel is 32, depth is 24 and all of the bits making up the red, green and
+    // > blue intensities are exactly 8 bits wide.
+    const TPIXEL_SIZE: usize = 3;
+    pub const FILTER_ID_MASK: u8 = 0x40;
+    pub const MIN_COMPRESSED_SIZE: usize = 12;
+
+    const FILL_COMPRESSION_MARKER: u8 = 0x08;
+    const JPEG_COMPRESSION_MARKER: u8 = 0x09;
+    const PNG_COMPRESSION_MARKER: u8 = 0x0A;
+    const BASIC_COMPRESSION_MASK: u8 = 0x08;
+
+    const COPY_FILTER_MARKER: u8 = 0;
+    const PALETTE_FILTER_MARKER: u8 = 0x01;
+    const GRADIENT_FILTER_MARKER: u8 = 0x02;
+
+    /// Read size of compressed Tight data.
+    pub fn read_size(src: &mut ReadCursor) -> Result<usize, Error> {
+        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
+        // > length is compactly represented in one, two or three bytes, according to the following scheme:
+        // > Value 	                        Description
+        // > 0xxxxxxx 	                    for values 0..127
+        // > 1xxxxxxx 0yyyyyyy 	            for values 128..16383
+        // > 1xxxxxxx 1yyyyyyy zzzzzzzz 	for values 16384..4194303
+        // >
+        // > Here each character denotes one bit, xxxxxxx are the least significant 7 bits of the value (bits 0-6),
+        // > yyyyyyy are bits 7-13, and zzzzzzzz are the most significant 8 bits (bits 14-21). For example,
+        // > decimal value 10000 should be represented as two bytes: binary 10010000 01001110, or hexadecimal 90 4E.
+        ensure_size!(in: src, size: 1);
+        let byte = src.read_u8();
+        let mut size = usize::from(byte) & 0x7F;
+
+        if byte & 0x80 != 0 {
+            ensure_size!(in: src, size: 1);
+            let byte = usize::from(src.read_u8());
+            size |= (byte & 0x7F) << 7;
+
+            if byte & 0x80 != 0 {
+                ensure_size!(in: src, size: 1);
+                size += usize::from(src.read_u8()) << 14;
+            }
+        }
+
+        Ok(size)
+    }
+
+    // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
+    // > The Tight encoding makes use of a new type TPIXEL (Tight pixel). This is the same as a PIXEL for the agreed pixel format,
+    // > except where true-colour-flag is non-zero, bits-per-pixel is 32, depth is 24 and all of the bits making up the red, green and
+    // > blue intensities are exactly 8 bits wide.
+    pub fn bytes_per_pixel(pixel_format: &PixelFormat) -> usize {
+        if pixel_format.depth == 24
+            && pixel_format.red_max == 255
+            && pixel_format.green_max == 255
+            && pixel_format.blue_max == 255
+        {
+            Tight::TPIXEL_SIZE
+        } else {
+            usize::from(pixel_format.bits_per_pixel.bytes_per_pixel())
+        }
+    }
+}
+
+impl Encoding for Tight {
+    const ID: EncodingId = EncodingId::TIGHT;
+    const IS_PSEUDO: bool = false;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn find_data_length(
+        bytes: &[u8],
+        pixel_format: &PixelFormat,
+        rect_width: u16,
+        rect_height: u16,
+    ) -> Result<Option<usize>, Error> {
+        let mut src = ReadCursor::new(bytes);
+        let start_pos = src.pos();
+
+        check_size!(in: src, size: 1);
+
+        let compression_control = src.read_u8();
+        let compression_type = TightCompressionMethod::try_from(compression_control)?;
+
+        let bpp = Tight::bytes_per_pixel(pixel_format);
+
+        let size = match compression_type {
+            TightCompressionMethod::Fill => bpp,
+            TightCompressionMethod::Jpeg | TightCompressionMethod::Png => match Tight::read_size(&mut src) {
+                Ok(size) => size,
+                Err(Error::NotEnoughBytes { .. }) => return Ok(None),
+                Err(err) => return Err(err),
+            },
+            TightCompressionMethod::Basic => {
+                // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
+                // > If the compression type is BasicCompression and bit 6 (the read-filter-id bit) of
+                // > the compression-control byte was set to 1, then the next (second) byte specifies filter-id which
+                // > tells the decoder what filter type was used by the encoder to pre-process pixel data before the compression.
+                // > If bit 6 of the compression-control byte is set to 0 (no filter-id byte), then the CopyFilter is used.
+                let filter = if (compression_control & Tight::FILTER_ID_MASK) != 0 {
+                    check_size!(in: src, size: 1);
+                    TightFilter::try_from(src.read_u8())?
+                } else {
+                    TightFilter::Copy
+                };
+
+                let read_compressed_data_size =
+                    |src: &mut ReadCursor, expected_data_length: usize| -> Result<Option<usize>, Error> {
+                        if expected_data_length < Tight::MIN_COMPRESSED_SIZE {
+                            Ok(Some(expected_data_length))
+                        } else {
+                            match Tight::read_size(src) {
+                                Ok(size) => Ok(Some(size)),
+                                Err(Error::NotEnoughBytes { .. }) => Ok(None),
+                                Err(err) => Err(err),
+                            }
+                        }
+                    };
+
+                match filter {
+                    TightFilter::Copy | TightFilter::Gradient => {
+                        let expected_data_length = usize::from(rect_height) * usize::from(rect_width) * bpp;
+                        let Some(size) = read_compressed_data_size(&mut src, expected_data_length)? else {
+                            return Ok(None);
+                        };
+                        size
+                    }
+                    TightFilter::Palette => {
+                        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
+                        // > The palette begins with an unsigned byte which value is the number of colors
+                        // > in the palette minus 1 (i.e. 1 means 2 colors, 255 means 256 colors in the palette).
+                        check_size!(in: src, size: 1);
+                        let palette_size = usize::from(src.read_u8() + 1);
+
+                        check_size!(in: src, size: palette_size * bpp);
+                        let _palette = src.read_slice(palette_size * bpp);
+
+                        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
+                        // > If the number of colors is 2, then each pixel is encoded in 1 bit, otherwise 8 bits are used to encode one pixel.
+                        let indexes_length = if palette_size == 2 {
+                            ((rect_width + 7) / 8) * rect_height
+                        } else {
+                            rect_width * rect_height
+                        };
+
+                        let Some(size) = read_compressed_data_size(&mut src, usize::from(indexes_length))? else {
+                            return Ok(None);
+                        };
+                        size
+                    }
+                }
+            }
+        };
+
+        let additional = src.pos() - start_pos;
+
+        Ok(Some(size + additional))
+    }
+}
+
+impl StaticName for Tight {
+    const NAME: &'static str = "Tight";
 }

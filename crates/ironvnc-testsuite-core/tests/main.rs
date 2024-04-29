@@ -23,3 +23,5 @@ mod vencrypt;
 mod regression;
 
 mod hextile;
+
+mod tight;

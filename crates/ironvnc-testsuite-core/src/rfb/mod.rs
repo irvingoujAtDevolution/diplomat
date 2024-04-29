@@ -31,6 +31,7 @@ mod clipboard;
 mod encoding;
 mod hextile;
 mod security;
+mod tight;
 
 // NOTE: shrinking is disabled for big ranges strategies because the shrinking step can become quite slow otherwise.
 

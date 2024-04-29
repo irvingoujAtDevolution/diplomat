@@ -1,6 +1,6 @@
 use ironard_mvs::MvsDecoder;
 use ironvnc_graphics::PixelsDecoder;
-use ironvnc_rfbext_impl::{HextileDecoder, ZlibDecoder};
+use ironvnc_rfbext_impl::{HextileDecoder, TightDecoder, ZlibDecoder};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 
 use crate::generators::EncodingContext;
@@ -62,9 +62,25 @@ fn hextile_encoding(context: &mut EncodingContext<'_>) {
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
+fn tight_encoding(context: &mut EncodingContext<'_>) {
+    let EncodingContext {
+        region,
+        framebuffer,
+        data,
+        pixel_format,
+        ..
+    } = context;
+
+    let Ok(mut decoder) = TightDecoder::new(*pixel_format) else {
+        return;
+    };
+    let _ = decoder.decode(data, *region, framebuffer);
+}
+
 pub fn oracle(mut context: EncodingContext<'_>) {
     raw_encoding(&mut context);
     zlib_encoding(&mut context);
     mvs_encoding(&mut context);
     hextile_encoding(&mut context);
+    tight_encoding(&mut context);
 }

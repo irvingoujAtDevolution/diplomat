@@ -36,22 +36,7 @@ impl RawDecoder {
     where
         T: FromBytes<N, ByteOrder> + Primitive,
     {
-        let pixel_data = T::from_bytes(cursor.read_array::<N>());
-
-        // We assume the shifted values are ending up on the 8 least significant bits.
-        // Rationale: to our knowledge, no VNC server will ever advertise `red-max > 255 (0xFF)`, `green-max > 255 (0xFF)` or `blue-max > 255 (0xFF)`.
-        // Since the compiler has no way to prove this, we exceptionally use truncating casts.
-
-        let red_shifted = pixel_data.rshifted(self.pixel_format.red_shift);
-        let red = red_shifted.truncate_to_u8() & self.pixel_format.red_max.truncate_to_u8();
-
-        let green_shifted = pixel_data.rshifted(self.pixel_format.green_shift);
-        let green = green_shifted.truncate_to_u8() & self.pixel_format.green_max.truncate_to_u8();
-
-        let blue_shifted = pixel_data.rshifted(self.pixel_format.blue_shift);
-        let blue = blue_shifted.truncate_to_u8() & self.pixel_format.blue_max.truncate_to_u8();
-
-        RGB8::new(red, green, blue)
+        decode_pixel_from_reader::<N, T, ByteOrder>(&self.pixel_format, cursor)
     }
 
     fn decode_pixels<const N: usize, T, ByteOrder>(&self, cursor: &mut ReadCursor, mut pixels: ImgRefMut<RGB8>)
@@ -276,4 +261,33 @@ impl Primitive for u32 {
     fn rshifted(self, rhs: u8) -> Self {
         self.overflowing_shr(u32::from(rhs)).0
     }
+}
+
+pub fn decode_pixel_from_reader<const N: usize, T, ByteOrder>(pixel_format: &PixelFormat, src: &mut ReadCursor) -> RGB8
+where
+    T: FromBytes<N, ByteOrder> + Primitive,
+{
+    decode_pixel_from_bytes::<N, T, ByteOrder>(pixel_format, src.read_array::<N>())
+}
+
+pub fn decode_pixel_from_bytes<const N: usize, T, ByteOrder>(pixel_format: &PixelFormat, bytes: [u8; N]) -> RGB8
+where
+    T: FromBytes<N, ByteOrder> + Primitive,
+{
+    let pixel_data = T::from_bytes(bytes);
+
+    // We assume the shifted values are ending up on the 8 least significant bits.
+    // Rationale: to our knowledge, no VNC server will ever advertise `red-max > 255 (0xFF)`, `green-max > 255 (0xFF)` or `blue-max > 255 (0xFF)`.
+    // Since the compiler has no way to prove this, we exceptionally use truncating casts.
+
+    let red_shifted = pixel_data.rshifted(pixel_format.red_shift);
+    let red = red_shifted.truncate_to_u8() & pixel_format.red_max.truncate_to_u8();
+
+    let green_shifted = pixel_data.rshifted(pixel_format.green_shift);
+    let green = green_shifted.truncate_to_u8() & pixel_format.green_max.truncate_to_u8();
+
+    let blue_shifted = pixel_data.rshifted(pixel_format.blue_shift);
+    let blue = blue_shifted.truncate_to_u8() & pixel_format.blue_max.truncate_to_u8();
+
+    RGB8::new(red, green, blue)
 }

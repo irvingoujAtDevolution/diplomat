@@ -1,3 +1,4 @@
+use alloc::boxed::Box;
 use core::any::Any;
 
 use ironultravnc_pdu::UltraAuthRepeat;

@@ -26,7 +26,7 @@ ironvnc-core.workspace = true
 ironvnc-graphics.workspace = true
 ironvnc-rfbext-pdu.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
-ironvnc-session.workspace = true
+ironvnc-session = { workspace = true, features = ["std"] }
 ironvnc-rfc6143-impl.workspace = true
 ironvnc-rfbext-impl.workspace = true
 proptest = "1.4"
@@ -34,7 +34,7 @@ rand_core = "0.6"
 
 [dev-dependencies]
 ironard-mvs = { workspace = true, features = ["internal"] } # NOTE: avoid feature unification for "internal" gate
-ironvnc-rfbext-impl.workspace = true
+ironvnc-rfbext-impl = { workspace = true, features = ["std"] }
 rstest = "0.19"
 bitreader = "0.3"
 wide = "0.7"

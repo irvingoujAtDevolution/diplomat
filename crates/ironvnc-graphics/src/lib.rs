@@ -13,7 +13,7 @@ use ironvnc_core::Error;
 #[rustfmt::skip]
 pub use crate::framebuffer::{ImgRegion, Framebuffer, Region, validate_region};
 pub use imgref::{Img, ImgExt, ImgRef, ImgRefMut, ImgVec};
-pub use rgb::{RGB8, RGBA8};
+pub use rgb::{FromSlice, RGB, RGB8, RGBA8};
 
 pub use crate::pointer::PointerIcon;
 

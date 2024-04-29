@@ -115,6 +115,10 @@ pub enum GenuineEncoding {
     Zlib,
     Mvs,
     Hextile,
+    Tight,
+    JpegLow,
+    JpegHigh,
+    TightPng,
 }
 
 impl std::fmt::Display for EnabledEncodings {
@@ -168,6 +172,10 @@ impl FromStr for GenuineEncoding {
             "zlib" => Ok(Self::Zlib),
             "hextile" => Ok(Self::Hextile),
             "mvs" => Ok(Self::Mvs),
+            "tight" => Ok(Self::Tight),
+            "jpeg-low" => Ok(Self::JpegLow),
+            "jpeg-high" => Ok(Self::JpegHigh),
+            "tight-png" => Ok(Self::TightPng),
             other => Err(anyhow::format_err!("unknown encoding name: {other}")),
         }
     }
@@ -180,6 +188,10 @@ impl From<GenuineEncoding> for EncodingId {
             GenuineEncoding::Zlib => EncodingId::ZLIB,
             GenuineEncoding::Hextile => EncodingId::HEXTILE,
             GenuineEncoding::Mvs => EncodingId::ARD_MVS,
+            GenuineEncoding::Tight => EncodingId::TIGHT,
+            GenuineEncoding::JpegHigh => EncodingId::JPEG_HIGH,
+            GenuineEncoding::JpegLow => EncodingId::JPEG_LOW,
+            GenuineEncoding::TightPng => EncodingId::TIGHT_PNG,
         }
     }
 }

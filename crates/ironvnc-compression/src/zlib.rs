@@ -9,7 +9,7 @@ use ironvnc_core::{cast_length, Error, ErrorContext, WriteBuf};
 const CHUNK_SIZE: usize = 1024;
 
 /// Zlib decompression configuration.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
 pub struct DecompressionConfig {
     header_included: bool,
 }
