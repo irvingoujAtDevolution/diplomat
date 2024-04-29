@@ -83,6 +83,3 @@ lto = true
 inherits = "release"
 opt-level = "s"
 lto = true
-
-[patch.crates-io]
-rustls-pki-types = { git = "https://github.com/Devolutions/pki-types.git", rev = "f82ee768aa535d40d15ed2bfb573b52fa9a94bd5" }
