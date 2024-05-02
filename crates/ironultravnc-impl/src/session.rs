@@ -2,6 +2,7 @@ use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 
 use anyhow::{anyhow, bail, Context};
+use ironultravnc_pdu::chat::{UltraChatCommand, UltraChatMessage};
 use ironultravnc_pdu::file_transfer::{
     Abort, FileAcceptHeader, FileAcceptHeaderStatus, FileHeader, FileStatus, FileTransferRequest, SystemTime,
     UltraFileTransfer, UltraFileTransferVersion,
@@ -9,8 +10,8 @@ use ironultravnc_pdu::file_transfer::{
 use ironvnc_core::{cast_int, cast_length, Decode, Encode, Error, FindLength, TypeTag, VncStr, WriteBuf};
 use ironvnc_file_transfer::StorageFactory;
 use ironvnc_session::{
-    make_action_handler, FileTransferEvent, FileTransferKind, MessageHandler, Session, SessionAction, SessionCtx,
-    SessionEvent, SessionPreset, SessionResult,
+    make_action_handler, ChatEvent, FileTransferEvent, FileTransferKind, MessageHandler, Session, SessionAction,
+    SessionCtx, SessionEvent, SessionPreset, SessionResult,
 };
 
 use crate::{file_name_from_path, FtDownloadContext, FtUploadContext, TransferStatus, UltraFileTransferCtx};
@@ -26,6 +27,9 @@ impl SessionPreset for UltraPreset {
         session.register_action_handler(make_action_handler(on_file_transfer_upload));
         session.register_action_handler(make_action_handler(on_file_transfer_abort_action));
         session.register_action_handler(make_action_handler(on_send_next_file_chunk));
+
+        session.register_action_handler(make_action_handler(on_client_chat_action));
+        session.register_message_handler(UltraChatMessageHandler);
     }
 }
 
@@ -543,4 +547,58 @@ fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &m
         .enqueue(SessionEvent::FileTransfer(FileTransferEvent::SessionEnded));
 
     Ok(())
+}
+
+#[derive(Clone)]
+pub enum UltraChatAction {
+    Message(String),
+    Open,
+    Close,
+}
+
+impl SessionAction for UltraChatAction {}
+
+pub fn on_client_chat_action(action: UltraChatAction, out: &mut WriteBuf) -> SessionResult<()> {
+    let message = match &action {
+        UltraChatAction::Message(message) => UltraChatMessage::Text(VncStr::from_slice(message.as_bytes())),
+        UltraChatAction::Open => UltraChatMessage::Command(UltraChatCommand::Open),
+        UltraChatAction::Close => UltraChatMessage::Command(UltraChatCommand::Close),
+    };
+
+    message.encode_buf(out)?;
+
+    Ok(())
+}
+
+struct UltraChatMessageHandler;
+
+impl MessageHandler for UltraChatMessageHandler {
+    fn interest(&self) -> u8 {
+        UltraChatMessage::MESSAGE_TYPE
+    }
+
+    fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
+        UltraChatMessage::find_frame_length(bytes)
+    }
+
+    fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
+        let message = UltraChatMessage::decode(frame)?;
+
+        match message {
+            UltraChatMessage::Text(text) => {
+                let text = String::from_utf8_lossy(text.as_bytes()).to_uppercase();
+                ctx.event_queue.enqueue(SessionEvent::Chat(ChatEvent::Message(text)))
+            }
+            UltraChatMessage::Command(command) => match command {
+                UltraChatCommand::Open | UltraChatCommand::Close => {
+                    return Err(anyhow!(
+                        "server sent {command:?} command which is expected to be send only by client"
+                    ))
+                }
+                UltraChatCommand::Finish => ctx.event_queue.enqueue(SessionEvent::Chat(ChatEvent::Finish)),
+            },
+        }
+
+        Ok(())
+    }
 }

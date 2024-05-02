@@ -1,6 +1,7 @@
 mod file_transfer;
 mod mslogon2;
 
+use ironultravnc_pdu::chat::{OwnedUltraChatMessage, UltraChatCommand};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvnc_core::{GetHint, Hint, StaticHint as _};
@@ -8,7 +9,7 @@ use proptest::prelude::Strategy;
 use proptest::prop_oneof;
 use proptest::strategy::Just;
 
-use crate::rfb::payload;
+use crate::rfb::{payload, vnc_string};
 
 #[rustfmt::skip]
 pub use mslogon2::{mslogon2_dh_challenge, mslogon2_response};
@@ -20,10 +21,23 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(mslogon2_response()).prop_map(|(_, payload)| (MsLogon2Response::HINT, payload)),
         payload(ultra_auth_repeat()).prop_map(|(_, payload)| (UltraAuthRepeat::HINT, payload)),
         payload(ultra_file_transfer()).prop_map(|(message, payload)| (message.hint(), payload)),
+        payload(chat()).prop_map(|(message, payload)| (message.hint(), payload)),
     ]
     .no_shrink()
 }
 
 pub fn ultra_auth_repeat() -> impl Strategy<Value = UltraAuthRepeat> {
     Just(UltraAuthRepeat)
+}
+
+pub fn chat() -> impl Strategy<Value = OwnedUltraChatMessage> {
+    prop_oneof![
+        vnc_string().prop_map(OwnedUltraChatMessage::Text),
+        prop_oneof![
+            Just(UltraChatCommand::Open),
+            Just(UltraChatCommand::Close),
+            Just(UltraChatCommand::Finish),
+        ]
+        .prop_map(OwnedUltraChatMessage::Command)
+    ]
 }

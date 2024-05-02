@@ -93,6 +93,8 @@ pub enum SessionEvent {
     Custom(Extension),
     /// A file transfer event happened.
     FileTransfer(FileTransferEvent),
+    /// Chat event happened.
+    Chat(ChatEvent),
     /// The session is terminated
     Terminate,
 }
@@ -140,6 +142,9 @@ impl Debug for SessionEvent {
             }
             SessionEvent::FileTransfer(file_transfer) => {
                 write!(f, "FileTransfer({file_transfer:?})")
+            }
+            SessionEvent::Chat(chat) => {
+                write!(f, "Chat({chat:?})")
             }
             SessionEvent::Terminate => {
                 write!(f, "Terminate")
@@ -200,6 +205,8 @@ impl PartialEq for SessionEvent {
             (SessionEvent::Custom(_), _) => false,
             (SessionEvent::FileTransfer(lhs), SessionEvent::FileTransfer(rhs)) => lhs == rhs,
             (SessionEvent::FileTransfer(_), _) => false,
+            (SessionEvent::Chat(lhs), SessionEvent::Chat(rhs)) => lhs == rhs,
+            (SessionEvent::Chat(_), _) => false,
             (SessionEvent::Terminate, SessionEvent::Terminate) => true,
             (SessionEvent::Terminate, _) => false,
         }
@@ -299,4 +306,13 @@ impl PartialEq for FileTransferEvent {
             (FileTransferEvent::FileTransferFailed { .. }, _) => false,
         }
     }
+}
+
+#[derive(Debug, PartialEq)]
+
+pub enum ChatEvent {
+    /// Server sent a chat message.
+    Message(alloc::string::String),
+    /// Server finished chat.
+    Finish,
 }

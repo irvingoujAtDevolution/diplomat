@@ -8,6 +8,7 @@ use ironvnc_core::{
     StaticHint, WriteCursor,
 };
 
+pub mod chat;
 pub mod file_transfer;
 pub mod mslogon2;
 

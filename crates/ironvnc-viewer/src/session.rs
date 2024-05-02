@@ -673,6 +673,9 @@ fn poll_session_events(
                     request_framebuffer_full_update(session, out)?;
                 }
             },
+            SessionEvent::Chat(_) => {
+                warn!("Chat is not implemented");
+            }
         }
     }
 

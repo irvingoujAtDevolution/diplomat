@@ -887,6 +887,9 @@ fn poll_session_events(
             SessionEvent::FileTransfer(_) => {
                 warn!("FileTransfer is not implemented for WEB");
             }
+            SessionEvent::Chat(_) => {
+                warn!("Chat is not implemented for WEB");
+            }
         }
     }
 
