@@ -578,7 +578,7 @@ mod helpers {
     ///
     /// Note that when using a type implementing [`Encoding`] as a type marker, you must ensure that this
     /// type also implements [`Default`].
-    pub fn make_rectangle_handler<H: 'static, E: 'static, Marker1: 'static, Marker2: 'static>(
+    pub fn make_rectangle_handler<H, E: 'static, Marker1: 'static, Marker2: 'static>(
         handler: H,
     ) -> impl RectangleHandler
     where

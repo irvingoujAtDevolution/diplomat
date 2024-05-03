@@ -156,3 +156,9 @@ impl<'a> arbitrary::Arbitrary<'a> for VncStr<'a> {
         Ok(Self::from(bytes))
     }
 }
+
+impl<'a> Default for VncStr<'a> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
