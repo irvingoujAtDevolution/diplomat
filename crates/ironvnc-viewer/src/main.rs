@@ -4,6 +4,7 @@ extern crate tracing;
 use anyhow::Context as _;
 use ironvnc::connector::client::GenericAuthIdentity;
 use ironvnc_softbuffer::Frontend;
+use ironvnc_viewer::chat::NativeChatFactory;
 use ironvnc_viewer::cli;
 use ironvnc_viewer::cli::{Args, FileTransferArgs};
 use ironvnc_viewer::session::{FileTransferOptions, SessionOptions, VncSession};
@@ -52,6 +53,8 @@ fn main() -> anyhow::Result<()> {
     // TX channel side for the clipboard proxy) therefore frontend handle should be obtained only
     // after the clipboard was initialized.
     let frontend_handle = frontend.handle();
+
+    frontend.set_chat_factory(Box::new(NativeChatFactory::new(ui_event_handler.clone())));
 
     trace!("Start VNC session");
 

@@ -311,6 +311,8 @@ impl PartialEq for FileTransferEvent {
 #[derive(Debug, PartialEq)]
 
 pub enum ChatEvent {
+    /// Server requested a chat open.
+    Open,
     /// Server sent a chat message.
     Message(alloc::string::String),
     /// Server finished chat.

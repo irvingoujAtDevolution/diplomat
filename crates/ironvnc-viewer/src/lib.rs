@@ -3,6 +3,7 @@
 #[macro_use]
 extern crate tracing;
 
+pub mod chat;
 pub mod cli;
 pub mod encodings;
 pub mod file_transfer;

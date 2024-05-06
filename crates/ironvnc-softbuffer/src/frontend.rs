@@ -7,23 +7,28 @@ use ironvnc_clipboard::CliprdrProxyTx;
 use ironvnc_input::{Keysym, NO_SYMBOL};
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event::{self, Event, KeyEvent, TouchPhase, WindowEvent};
-use winit::event_loop::{ControlFlow, EventLoop, EventLoopBuilder};
+use winit::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopWindowTarget};
 use winit::keyboard::{Key, NativeKey};
 pub use winit::raw_window_handle::RawWindowHandle;
 use winit::window::{Window, WindowBuilder};
 
 use crate::handle::{FrontendHandle, RemoteEvent};
 use crate::input_event::{UiEvent, UiEventCallback};
-use crate::InputEvent;
+use crate::window::{spawn_child_window, ChatFactory};
+use crate::{Chat, ChatRemoteEvent, ChatUiEvent, InputEvent};
 
 const MIN_LOGICAL_WIDTH: u32 = 128;
 const MIN_LOGICAL_HEIGHT: u32 = 128;
+
+const CHAT_WINDOW_WIDTH: u16 = 800;
+const CHAT_WINDOW_HEIGHT: u16 = 600;
 
 pub struct Frontend {
     window: Rc<Window>,
     context: softbuffer::Context<Rc<Window>>,
     event_loop: EventLoop<RemoteEvent>,
     cliprdr_proxy_tx: Option<CliprdrProxyTx>,
+    chat_factory: Option<Box<dyn ChatFactory>>,
 }
 
 impl Frontend {
@@ -47,6 +52,7 @@ impl Frontend {
             event_loop,
             context,
             cliprdr_proxy_tx: None,
+            chat_factory: None,
         })
     }
 
@@ -56,6 +62,10 @@ impl Frontend {
 
     pub fn set_cliprdr_proxy_tx(&mut self, proxy: CliprdrProxyTx) {
         self.cliprdr_proxy_tx = Some(proxy);
+    }
+
+    pub fn set_chat_factory(&mut self, chat_factory: Box<dyn ChatFactory>) {
+        self.chat_factory = Some(chat_factory);
     }
 
     pub fn raw_window_handle(&self) -> anyhow::Result<RawWindowHandle> {
@@ -80,9 +90,12 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
         event_loop,
         context,
         cliprdr_proxy_tx,
+        chat_factory,
     } = frontend;
 
     let mut surface = softbuffer::Surface::new(&context, window.clone()).expect("surface");
+
+    let mut chat = None;
 
     window.set_cursor_visible(cursor_visible);
     window.set_resizable(false);
@@ -124,7 +137,22 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                         Key::Named(named) => {
                             if let Some(key) = winit_named_key_to_x11_keysym_special_keys(named, location) {
                                 debug!(is_down, ?named, ?key, "Received a special key event");
-                                input_callback.on_event(InputEvent::Key { is_down, key });
+                                // Open chat hotkey
+                                if key == Keysym::F1 && chat.is_none() {
+                                    if let Some(chat_factory) = chat_factory.as_ref() {
+                                        match spawn_chat_window(&window, elwt, chat_factory.as_ref()) {
+                                            Ok(spawned_chat) => {
+                                                chat = Some(spawned_chat);
+                                                input_callback.on_event(ChatUiEvent::Open);
+                                            }
+                                            Err(err) => {
+                                                *exit_result_ref = Err(err);
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    input_callback.on_event(InputEvent::Key { is_down, key });
+                                }
                             } else {
                                 debug!("Cannot map {named:?} special key to X11 one");
                             }
@@ -225,6 +253,26 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                 }
                 _ => {}
             },
+            Event::WindowEvent { window_id, event }
+                if chat.as_ref().is_some_and(|chat| window_id == chat.window_id()) =>
+            {
+                let chat_app = chat
+                    .as_mut()
+                    .expect("should be safe to unwrap() since we checked that chat isn't None above ");
+
+                let resl = if event == WindowEvent::CloseRequested {
+                    let resl = chat_app.process_window_event(event);
+                    input_callback.on_event(ChatUiEvent::Close);
+                    chat = None;
+                    resl
+                } else {
+                    chat_app.process_window_event(event)
+                };
+
+                if let Err(err) = resl {
+                    *exit_result_ref = Err(err);
+                }
+            }
             Event::UserEvent(RemoteEvent::FramebufferUpdate(regions)) => {
                 let logical_size = get_window_logical_size(&window);
 
@@ -343,6 +391,18 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
             }) => {
                 let _ = window.request_inner_size(LogicalSize::new(framebuffer_width, framebuffer_height));
             }
+            Event::UserEvent(RemoteEvent::Chat(event)) => {
+                if let Err(err) = handle_chat_event(
+                    &mut chat,
+                    event,
+                    chat_factory.as_deref(),
+                    &mut input_callback,
+                    window.deref(),
+                    elwt,
+                ) {
+                    *exit_result_ref = Err(err);
+                }
+            }
             Event::LoopExiting => {
                 if let Some(cliprdr_proxy) = &cliprdr_proxy_tx {
                     cliprdr_proxy.send_terminate();
@@ -350,6 +410,12 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                 input_callback.on_event(UiEvent::WindowClosed);
             }
             _ => {}
+        }
+
+        if let Some(chat) = chat.as_mut() {
+            if let Err(err) = chat.poll_events() {
+                *exit_result_ref = Err(err);
+            }
         }
 
         if input_callback.is_closed() {
@@ -558,4 +624,47 @@ fn reconfigure_window_min_max(window: &Window) {
         window.set_max_inner_size(Some(monitor.size()));
         window.set_min_inner_size(Some(LogicalSize::new(MIN_LOGICAL_WIDTH, MIN_LOGICAL_HEIGHT)));
     }
+}
+
+fn spawn_chat_window(
+    parent: &Window,
+    elwt: &EventLoopWindowTarget<RemoteEvent>,
+    chat_factory: &dyn ChatFactory,
+) -> anyhow::Result<Box<dyn Chat>> {
+    let chat_window = spawn_child_window(parent, CHAT_WINDOW_WIDTH, CHAT_WINDOW_HEIGHT, elwt, "IronVNC Chat")
+        .context("failed to spawn a chat window")?;
+
+    chat_factory.create(chat_window).context("failed to create a chat")
+}
+
+fn handle_chat_event(
+    mut chat: &mut Option<Box<dyn Chat>>,
+    event: ChatRemoteEvent,
+    chat_factory: Option<&dyn ChatFactory>,
+    input_callback: &mut UiEventCallback,
+    window: &Window,
+    elwt: &EventLoopWindowTarget<RemoteEvent>,
+) -> anyhow::Result<()> {
+    match event {
+        ChatRemoteEvent::Open => {
+            if let Some(chat_factory) = chat_factory {
+                *chat = Some(spawn_chat_window(window, elwt, chat_factory)?);
+                input_callback.on_event(ChatUiEvent::Open);
+            }
+        }
+        ChatRemoteEvent::Message(message) => {
+            if let Some(chat) = &mut chat {
+                chat.update(message)?
+            }
+        }
+        ChatRemoteEvent::Finish => {
+            if let Some(chat) = &mut chat {
+                chat.process_window_event(WindowEvent::CloseRequested)?;
+            };
+
+            *chat = None;
+        }
+    }
+
+    Ok(())
 }

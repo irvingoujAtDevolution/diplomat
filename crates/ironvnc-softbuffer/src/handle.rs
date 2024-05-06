@@ -55,6 +55,7 @@ pub(crate) enum RemoteEvent {
         height: usize,
     },
     WindowResizable(bool),
+    Chat(ChatRemoteEvent),
     Terminated(anyhow::Result<()>),
 }
 
@@ -135,6 +136,18 @@ impl FrontendHandle {
         self.send_event_impl(RemoteEvent::Terminated(result))
     }
 
+    pub fn emit_chat_open(&self) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::Chat(ChatRemoteEvent::Open))
+    }
+
+    pub fn emit_chat_finish(&self) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::Chat(ChatRemoteEvent::Finish))
+    }
+
+    pub fn emit_chat_message(&self, message: String) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::Chat(ChatRemoteEvent::Message(message)))
+    }
+
     fn send_event_impl(&self, event: RemoteEvent) -> FrontendStatus {
         match self.proxy.send_event(event) {
             Ok(()) => FrontendStatus::Running,
@@ -144,4 +157,11 @@ impl FrontendHandle {
             }
         }
     }
+}
+
+#[derive(PartialEq)]
+pub enum ChatRemoteEvent {
+    Open,
+    Finish,
+    Message(String),
 }

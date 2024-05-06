@@ -20,6 +20,7 @@ test = false
 ironvnc-async.workspace = true
 ironvnc-tokio.workspace = true
 ironvnc-softbuffer.workspace = true
+ironvnc-iced.workspace = true
 ironvnc-clipboard = { workspace = true, features = ["cliprdr-proxy"] }
 ironvnc = { workspace = true, features = ["full"] }
 

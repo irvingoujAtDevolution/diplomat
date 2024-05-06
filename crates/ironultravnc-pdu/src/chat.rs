@@ -134,11 +134,12 @@ impl IntoOwned for UltraChatMessage<'_> {
 #[derive(Debug, Copy, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum UltraChatCommand {
-    /// Client wants to open the chat session.
+    /// Peer wants to open the chat session.
+    /// When sent by server, the client needs to send `UltraChatCommand::Open` to open chat on the server side.
     Open,
-    /// Client wants to close chat session.
+    /// Peer wants to close chat session.
     Close,
-    /// Server wants to close the chat session.
+    /// The same as `Close`.
     Finish,
 }
 

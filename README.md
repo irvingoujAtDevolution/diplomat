@@ -49,6 +49,7 @@ A collection of Rust crates providing an implementation of the Virtual Network C
 - `ironvnc-fuzzing`: Provides test case generators and oracles for use with fuzzing.
 - `ironvnc-fuzz` (`fuzz` folder): Fuzz targets (or harnesses).
 - `ironvnc-file-transfer`: Provides file transfer-related traits.
+- `ironvnc-ui`: UI elements implemented via [iced-rs](https://github.com/iced-rs/iced).
 
 ## Bird’s eye view
 

@@ -37,11 +37,18 @@ pub enum UiEvent {
     FileDropped(PathBuf),
     Input(InputEvent),
     Clipboard(OwnedVncClipboard),
+    Chat(ChatUiEvent),
 }
 
 impl From<InputEvent> for UiEvent {
     fn from(value: InputEvent) -> Self {
         Self::Input(value)
+    }
+}
+
+impl From<ChatUiEvent> for UiEvent {
+    fn from(value: ChatUiEvent) -> Self {
+        Self::Chat(value)
     }
 }
 
@@ -73,4 +80,11 @@ impl From<Box<dyn UiEventHandler>> for UiEventCallback {
     fn from(value: Box<dyn UiEventHandler>) -> Self {
         Self { inner: value }
     }
+}
+
+#[derive(Debug)]
+pub enum ChatUiEvent {
+    Open,
+    Close,
+    Message(String),
 }

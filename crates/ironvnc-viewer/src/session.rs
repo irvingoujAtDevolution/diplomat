@@ -17,17 +17,18 @@ use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{
-    DesktopSize, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll, ReadyToProcess, Session, SessionEvent,
-    SetDesktopSizeAction,
+    ChatEvent, DesktopSize, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll, ReadyToProcess, Session,
+    SessionEvent, SetDesktopSizeAction,
 };
 use ironvnc::ultravnc_impl::{
     FileDownloadAction, FileTransferSendNextChunkAction, FileTransferSessionOpenAction, FileTransferUploadAction,
-    UltraDisplayMode, UltraPreset,
+    UltraChatAction, UltraDisplayMode, UltraPreset,
 };
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard::ClientClipboardMessageSender;
-use ironvnc_softbuffer::{FrontendHandle, InputEvent, UiEvent};
+use ironvnc_iced::ClientChatMessageSender;
+use ironvnc_softbuffer::{ChatUiEvent, FrontendHandle, InputEvent, UiEvent};
 use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, TokioRa2Stream};
 use smallvec::SmallVec;
 use tokio::net::TcpStream;
@@ -57,6 +58,15 @@ impl ClientClipboardMessageSender for VncUiEventHandler {
             Ok(()) => {}
             Err(error) => error!(error = %error, "Error while sending VNC clipboard message to the session"),
         }
+    }
+}
+
+impl ClientChatMessageSender for VncUiEventHandler {
+    fn send_client_message(&mut self, message: String) {
+        let _ = self
+            .tx
+            .send(UiEvent::Chat(ChatUiEvent::Message(message)))
+            .inspect_err(|error| error!(error = %error, "Error while sending chat message to the session"));
     }
 }
 
@@ -484,6 +494,23 @@ async fn active_session(
                                 compression: *compression,
                             }, &mut out, ready_to_process).context("process file transfer upload action")?
                         }
+                        UiEvent::Chat(chat_event) => {
+                            let action = match chat_event {
+                                ChatUiEvent::Open => {
+                                    UltraChatAction::Open
+                                }
+                                ChatUiEvent::Close => {
+                                    UltraChatAction::Close
+                                }
+                                ChatUiEvent::Message(message) => {
+                                    UltraChatAction::Message(message)
+                                }
+                            };
+
+                            session
+                                .process_action(action, &mut out, ready_to_process)
+                                .context("process chat action")?
+                        }
                     };
 
                     break 'io_loop (bytes::Bytes::new(), must_poll);
@@ -673,9 +700,17 @@ fn poll_session_events(
                     request_framebuffer_full_update(session, out)?;
                 }
             },
-            SessionEvent::Chat(_) => {
-                warn!("Chat is not implemented");
-            }
+            SessionEvent::Chat(chat_event) => match chat_event {
+                ChatEvent::Open => {
+                    frontend_handle.emit_chat_open();
+                }
+                ChatEvent::Message(message) => {
+                    frontend_handle.emit_chat_message(message);
+                }
+                ChatEvent::Finish => {
+                    frontend_handle.emit_chat_finish();
+                }
+            },
         }
     }
 

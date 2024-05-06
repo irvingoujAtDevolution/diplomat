@@ -559,8 +559,13 @@ pub enum UltraChatAction {
 impl SessionAction for UltraChatAction {}
 
 pub fn on_client_chat_action(action: UltraChatAction, out: &mut WriteBuf) -> SessionResult<()> {
-    let message = match &action {
-        UltraChatAction::Message(message) => UltraChatMessage::Text(VncStr::from_slice(message.as_bytes())),
+    let message = match action {
+        UltraChatAction::Message(mut message) => {
+            // UltraVNC expects each incoming messages to take a single line otherwise the messages end up
+            // be wrapped into a single line. We need to add a Windows new line to each message.
+            message.push_str("\r\n");
+            UltraChatMessage::Text(VncStr::from_bytes(message.into_bytes()))
+        }
         UltraChatAction::Open => UltraChatMessage::Command(UltraChatCommand::Open),
         UltraChatAction::Close => UltraChatMessage::Command(UltraChatCommand::Close),
     };
@@ -581,21 +586,24 @@ impl MessageHandler for UltraChatMessageHandler {
         UltraChatMessage::find_frame_length(bytes)
     }
 
-    fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
+    fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {
         let message = UltraChatMessage::decode(frame)?;
-
         match message {
             UltraChatMessage::Text(text) => {
-                let text = String::from_utf8_lossy(text.as_bytes()).to_uppercase();
+                // UltraVNC sends messages with Windows style newlines ("\r\n") present.
+                // We want the messages to be without newlines, so it's why they're removed here.
+                let text = String::from_utf8_lossy(text.as_bytes()).replace(['\r', '\n'], "");
+
                 ctx.event_queue.enqueue(SessionEvent::Chat(ChatEvent::Message(text)))
             }
             UltraChatMessage::Command(command) => match command {
-                UltraChatCommand::Open | UltraChatCommand::Close => {
-                    return Err(anyhow!(
-                        "server sent {command:?} command which is expected to be send only by client"
-                    ))
+                UltraChatCommand::Open => {
+                    ctx.event_queue.enqueue(SessionEvent::Chat(ChatEvent::Open));
+                    UltraChatMessage::Command(UltraChatCommand::Open).encode_buf(out)?;
                 }
-                UltraChatCommand::Finish => ctx.event_queue.enqueue(SessionEvent::Chat(ChatEvent::Finish)),
+                UltraChatCommand::Finish | UltraChatCommand::Close => {
+                    ctx.event_queue.enqueue(SessionEvent::Chat(ChatEvent::Finish))
+                }
             },
         }
 
