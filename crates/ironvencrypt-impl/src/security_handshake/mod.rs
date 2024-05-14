@@ -9,18 +9,15 @@ use core::fmt::Debug;
 use core::mem;
 
 use ironvencrypt_pdu::*;
-use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
-
-use crate::client::GenericAuthIdentity;
-use crate::security_handshake::vencrypt::plain::VeNCryptPlainSecurityHandshake;
-use crate::security_handshake::vencrypt::x509::VeNCryptX509Handshake;
-use crate::security_handshake::{
-    NoSecurityHandshake, SecurityHandshake, TransportUpgradeType, VncAuthenticationAuthIdentity,
-    VncAuthenticationHandshake,
+use ironvnc_connector::{
+    expect_next_frame, ConnectorResult, Error, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence, State,
+    TransportUpgrade,
 };
-use crate::{Error, NextFrameInfo, Sequence, State};
+use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
+use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
 
-// TODO(@CBenoit): move to `ironvencrypt-impl`
+pub use self::plain::VeNCryptPlainSecurityHandshake;
+pub use self::x509::VeNCryptX509Handshake;
 
 const VENCRYPT_SUPPORTED_MAJOR_VERSION: u8 = 0;
 const VENCRYPT_SUPPORTED_MINOR_VERSION: u8 = 2;
@@ -59,8 +56,16 @@ impl From<VeNCryptAuthIdentity> for VncAuthenticationAuthIdentity {
     }
 }
 
+#[derive(Debug)]
+pub struct TlsTransportUpgradeType;
+
+impl TransportUpgrade for TlsTransportUpgradeType {
+    fn security_type(&self) -> SecurityType {
+        SecurityType::VENCRYPT
+    }
+}
+
 #[derive(Default, Debug)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 enum VeNCryptAuthState {
     #[default]
     VersionExchange,
@@ -73,8 +78,7 @@ enum VeNCryptAuthState {
     },
     SecuritySubtypeList,
     TransportUpgrade {
-        #[cfg_attr(feature = "arbitrary", arbitrary(value = Some(TransportUpgradeType::TLS)))]
-        upgrade_type: Option<TransportUpgradeType>,
+        upgrade_type: Option<Box<dyn TransportUpgrade>>,
         handshake: VeNCryptSecuritySubtypeHandshake,
     },
     Final,
@@ -98,6 +102,42 @@ impl State for VeNCryptAuthState {
 
     fn as_any(&self) -> &dyn Any {
         self
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for VeNCryptAuthState {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let arbitrary_handshake =
+            |u: &mut arbitrary::Unstructured<'a>| -> arbitrary::Result<VeNCryptSecuritySubtypeHandshake> {
+                match u.choose_index(4)? {
+                    0 => Ok(Box::new(VeNCryptNoSecurityHandshake::new())),
+                    1 => Ok(Box::new(VeNCryptVncAuthenticationHandshake::new(
+                        VncAuthenticationHandshake::arbitrary(u)?,
+                    ))),
+                    2 => Ok(Box::new(VeNCryptPlainSecurityHandshake::arbitrary(u)?)),
+                    3 => Ok(Box::new(VeNCryptX509Handshake::arbitrary(u)?)),
+                    _ => unreachable!(),
+                }
+            };
+
+        Ok(match u.int_in_range(0..=5)? {
+            0 => VeNCryptAuthState::VersionExchange,
+            1 => VeNCryptAuthState::Ack {
+                next_state: Box::new(VeNCryptAuthState::arbitrary(u)?),
+                expected_ack: arbitrary::Arbitrary::arbitrary(u)?,
+            },
+            2 => VeNCryptAuthState::SecurityHandshake {
+                handshake: arbitrary_handshake(u)?,
+            },
+            3 => VeNCryptAuthState::SecuritySubtypeList,
+            4 => VeNCryptAuthState::TransportUpgrade {
+                upgrade_type: Some(Box::new(TlsTransportUpgradeType)),
+                handshake: arbitrary_handshake(u)?,
+            },
+            5 => VeNCryptAuthState::Final,
+            _ => unreachable!(),
+        })
     }
 }
 
@@ -253,7 +293,7 @@ impl SecurityHandshake<SecurityType> for VeNCryptSecurityHandshake {
         SecurityType::VENCRYPT
     }
 
-    fn transport_upgrade_type(&mut self) -> Option<TransportUpgradeType> {
+    fn transport_upgrade_type(&mut self) -> Option<Box<dyn TransportUpgrade>> {
         if let VeNCryptAuthState::TransportUpgrade {
             upgrade_type,
             handshake: _,
@@ -281,28 +321,61 @@ impl SecurityHandshake<SecurityType> for VeNCryptSecurityHandshake {
     }
 }
 
-impl SecurityHandshake<VeNCryptSecuritySubtype> for NoSecurityHandshake {
+#[derive(Debug)]
+struct VeNCryptNoSecurityHandshake(NoSecurityHandshake);
+
+impl VeNCryptNoSecurityHandshake {
+    pub fn new() -> Self {
+        Self(NoSecurityHandshake)
+    }
+}
+
+impl Sequence for VeNCryptNoSecurityHandshake {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
+        self.0.step(input, output)
+    }
+
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
+        self.0.next_frame_info()
+    }
+
+    fn state(&self) -> &dyn State {
+        self.0.state()
+    }
+}
+
+impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptNoSecurityHandshake {
     fn security_type(&self) -> VeNCryptSecuritySubtype {
         VeNCryptSecuritySubtype::None
     }
 }
 
-impl SecurityHandshake<VeNCryptSecuritySubtype> for VncAuthenticationHandshake {
-    fn security_type(&self) -> VeNCryptSecuritySubtype {
-        VeNCryptSecuritySubtype::Vnc
+#[derive(Debug)]
+struct VeNCryptVncAuthenticationHandshake(VncAuthenticationHandshake);
+
+impl VeNCryptVncAuthenticationHandshake {
+    pub fn new(vnc: VncAuthenticationHandshake) -> Self {
+        Self(vnc)
     }
 }
 
-#[cfg(feature = "arbitrary")]
-impl<'a> arbitrary::Arbitrary<'a> for VeNCryptSecuritySubtypeHandshake {
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        match u.choose_index(4)? {
-            0 => Ok(Box::new(NoSecurityHandshake)),
-            1 => Ok(Box::new(VncAuthenticationHandshake::arbitrary(u)?)),
-            2 => Ok(Box::new(VeNCryptPlainSecurityHandshake::arbitrary(u)?)),
-            3 => Ok(Box::new(VeNCryptX509Handshake::arbitrary(u)?)),
-            _ => unreachable!(),
-        }
+impl Sequence for VeNCryptVncAuthenticationHandshake {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
+        self.0.step(input, output)
+    }
+
+    fn next_frame_info(&self) -> Option<NextFrameInfo> {
+        self.0.next_frame_info()
+    }
+
+    fn state(&self) -> &dyn State {
+        self.0.state()
+    }
+}
+
+impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptVncAuthenticationHandshake {
+    fn security_type(&self) -> VeNCryptSecuritySubtype {
+        VeNCryptSecuritySubtype::Vnc
     }
 }
 
@@ -345,8 +418,10 @@ fn vencrypt_security_select(
         VeNCryptSecuritySubtype::X509Plain => Some(Box::new(VeNCryptX509Handshake::plain(
             VeNCryptPlainSecurityHandshake::new(identity),
         )) as VeNCryptSecuritySubtypeHandshake),
-        VeNCryptSecuritySubtype::Vnc => Some(Box::new(VncAuthenticationHandshake::new(identity.into()))),
-        VeNCryptSecuritySubtype::None => Some(Box::new(NoSecurityHandshake)),
+        VeNCryptSecuritySubtype::Vnc => Some(Box::new(VeNCryptVncAuthenticationHandshake::new(
+            VncAuthenticationHandshake::new(identity.into()),
+        ))),
+        VeNCryptSecuritySubtype::None => Some(Box::new(VeNCryptNoSecurityHandshake::new())),
         VeNCryptSecuritySubtype::TlsNone | VeNCryptSecuritySubtype::TlsVnc | VeNCryptSecuritySubtype::TlsPlain => {
             warn!("Anonymous TLS is no supported");
             None

@@ -22,6 +22,8 @@ arbitrary = ["std", "dep:arbitrary"]
 
 [dependencies]
 ironvnc-core.workspace = true
+ironvnc-rfc6143-impl.workspace = true
 ironvencrypt-pdu.workspace = true
+ironvnc-connector.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }

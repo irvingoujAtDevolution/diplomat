@@ -18,7 +18,7 @@ test = false
 [features]
 default = []
 std = ["ironvnc-core/std", "zune-jpeg/default"]
-arbitrary = ["std", "dep:arbitrary"]
+arbitrary = ["std", "dep:arbitrary", "dep:rand_core"]
 
 [dependencies]
 ironvnc-core.workspace = true
@@ -28,6 +28,7 @@ ironvnc-input.workspace = true
 ironvnc-rfbext-pdu.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 ironvnc-rfc6143-impl.workspace = true
+ironvnc-connector.workspace = true
 ironvnc-session.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
@@ -39,3 +40,9 @@ imgref = "1.10"
 zune-jpeg = "0.4"
 png = "0.17"
 bitreader = "0.3"
+# for the Diffie-Hellman (Ard) authentication security type
+rand_core = { version = "0.6", optional = true }
+aes = { version = "0.8", features = ["zeroize"] }
+md5 = { version = "0.7", default-features = false }
+num-bigint-dig = { version = "0.8", default-features = false }
+ecb = "0.1"

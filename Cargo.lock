@@ -1630,9 +1630,11 @@ dependencies = [
  "ironard-mvs",
  "ironard-pdu",
  "ironvnc-compression",
+ "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",
+ "ironvnc-rfbext-impl",
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
@@ -1737,8 +1739,16 @@ dependencies = [
 name = "ironrealvnc-impl"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "arbitrary",
+ "eax",
+ "ironrealvnc-pdu",
+ "ironvnc-connector",
  "ironvnc-core",
+ "num-bigint-dig",
+ "rand_core",
+ "rsa",
+ "sha1",
  "tracing",
 ]
 
@@ -1771,13 +1781,20 @@ dependencies = [
 name = "ironultravnc-impl"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "anyhow",
  "arbitrary",
+ "cbc",
+ "des",
  "ironultravnc-pdu",
  "ironvnc-compression",
+ "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-file-transfer",
+ "ironvnc-rfbext-impl",
+ "ironvnc-rfc6143-pdu",
  "ironvnc-session",
+ "rand_core",
  "simd-adler32",
  "tracing",
 ]
@@ -1797,7 +1814,9 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "ironvencrypt-pdu",
+ "ironvnc-connector",
  "ironvnc-core",
+ "ironvnc-rfc6143-impl",
  "tracing",
 ]
 
@@ -1845,6 +1864,7 @@ name = "ironvnc-async"
 version = "0.1.0"
 dependencies = [
  "bytes",
+ "ironrealvnc-impl",
  "ironrealvnc-pdu",
  "ironvnc-connector",
  "ironvnc-core",
@@ -1880,25 +1900,15 @@ dependencies = [
 name = "ironvnc-connector"
 version = "0.1.0"
 dependencies = [
- "aes",
  "arbitrary",
- "cbc",
- "des",
- "eax",
- "ecb",
  "ironrealvnc-pdu",
  "ironultravnc-pdu",
  "ironvencrypt-pdu",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
- "md5",
- "num-bigint-dig",
  "rand_core",
- "rsa",
- "sha1",
  "tap",
  "tracing",
- "zeroize",
 ]
 
 [[package]]
@@ -1936,10 +1946,14 @@ name = "ironvnc-fuzzing"
 version = "0.0.0"
 dependencies = [
  "arbitrary",
+ "ironard-impl",
  "ironard-mvs",
  "ironard-pdu",
+ "ironrealvnc-impl",
  "ironrealvnc-pdu",
+ "ironultravnc-impl",
  "ironultravnc-pdu",
+ "ironvencrypt-impl",
  "ironvencrypt-pdu",
  "ironvnc-connector",
  "ironvnc-core",
@@ -2001,11 +2015,14 @@ dependencies = [
 name = "ironvnc-rfbext-impl"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "anyhow",
  "arbitrary",
  "bitreader",
+ "ecb",
  "imgref",
  "ironvnc-compression",
+ "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",
@@ -2013,7 +2030,10 @@ dependencies = [
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
+ "md5",
+ "num-bigint-dig",
  "png",
+ "rand_core",
  "rgb",
  "tracing",
  "zune-jpeg",
@@ -2035,7 +2055,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "arbitrary",
+ "des",
+ "ecb",
  "imgref",
+ "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",
@@ -2087,10 +2110,14 @@ name = "ironvnc-testsuite-core"
 version = "0.0.0"
 dependencies = [
  "bitreader",
+ "ironard-impl",
  "ironard-mvs",
  "ironard-pdu",
+ "ironrealvnc-impl",
  "ironrealvnc-pdu",
+ "ironultravnc-impl",
  "ironultravnc-pdu",
+ "ironvencrypt-impl",
  "ironvencrypt-pdu",
  "ironvnc-connector",
  "ironvnc-core",
@@ -2112,10 +2139,13 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "bytes",
+ "ironard-impl",
  "ironard-pdu",
+ "ironrealvnc-impl",
  "ironrealvnc-pdu",
  "ironultravnc-impl",
  "ironultravnc-pdu",
+ "ironvencrypt-impl",
  "ironvencrypt-pdu",
  "ironvnc-async",
  "ironvnc-compression",
@@ -2123,6 +2153,8 @@ dependencies = [
  "ironvnc-core",
  "ironvnc-file-transfer",
  "ironvnc-fuzzing",
+ "ironvnc-rfbext-impl",
+ "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
  "ironvnc-tokio",

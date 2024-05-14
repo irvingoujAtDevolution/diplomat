@@ -12,6 +12,10 @@ use ironrealvnc_pdu::rsa_aes::{
     ChallengeExchange, CredentialsRequirement, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage,
     HASH_SIZE,
 };
+use ironvnc_connector::{
+    expect_next_frame, Error, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence, State,
+    TransportUpgradeTypeContext, VncRand,
+};
 use ironvnc_core::{cast_length, Decode, Encode, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf};
 use num_bigint_dig::BigUint;
 use rsa::traits::PublicKeyParts;
@@ -19,11 +23,6 @@ use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
 use sha1::{Digest, Sha1};
 
 use crate::alloc::string::ToString;
-use crate::client::GenericAuthIdentity;
-use crate::security_handshake::{SecurityHandshake, VncRand};
-use crate::{Error, NextFrameInfo, Sequence, State};
-
-// TODO(@CBenoit): move to ironrealvnc-impl
 
 const RSA_KEY_SIZE: usize = 2048;
 const RANDOM_SIZE: usize = 16;
@@ -541,6 +540,8 @@ pub struct Ra2Context {
     server_cipher: Eax<Aes128>,
     server_nonce: Secret<[u8; 16]>,
 }
+
+impl TransportUpgradeTypeContext for Ra2Context {}
 
 #[cfg(feature = "arbitrary")]
 fn arbitrary_cipher(u: &mut arbitrary::Unstructured) -> arbitrary::Result<Eax<Aes128>> {

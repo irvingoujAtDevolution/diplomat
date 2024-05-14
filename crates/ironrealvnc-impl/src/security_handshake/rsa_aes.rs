@@ -1,16 +1,32 @@
+use ironvnc_connector::{
+    Error, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade, TransportUpgradeTypeContext,
+};
 use ironvnc_core::{SecurityType, WriteBuf};
 
-use crate::security_handshake::{
-    RsaAesNeAuthIdentity, RsaAesNeSecurityHandshake, SecurityHandshake, TransportUpgradeType,
-};
-use crate::{Error, NextFrameInfo, Sequence, State};
+use super::Ra2Context;
+use crate::security_handshake::{RsaAesNeAuthIdentity, RsaAesNeSecurityHandshake};
 
-// TODO(@CBenoit): move to ironrealvnc-impl
+#[derive(Debug)]
+pub struct Ra2TransportUpgradeType {
+    ra2_context: Option<Ra2Context>,
+}
+
+impl TransportUpgrade for Ra2TransportUpgradeType {
+    fn security_type(&self) -> SecurityType {
+        SecurityType::RSA_AES
+    }
+
+    fn context(&self) -> Option<Box<dyn TransportUpgradeTypeContext>> {
+        self.ra2_context
+            .as_ref()
+            .map(|context| Box::new(context.clone()) as Box<dyn TransportUpgradeTypeContext>)
+    }
+}
 
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct RsaAesSecurityHandshake {
-    handshake: RsaAesNeSecurityHandshake,
+    pub handshake: RsaAesNeSecurityHandshake,
 }
 
 impl RsaAesSecurityHandshake {
@@ -40,9 +56,11 @@ impl SecurityHandshake<SecurityType> for RsaAesSecurityHandshake {
         SecurityType::RSA_AES
     }
 
-    fn transport_upgrade_type(&mut self) -> Option<TransportUpgradeType> {
+    fn transport_upgrade_type(&mut self) -> Option<Box<dyn TransportUpgrade>> {
         if self.handshake.state().is_terminal() {
-            Some(TransportUpgradeType::RA2(self.handshake.take_ra2_context()))
+            Some(Box::new(Ra2TransportUpgradeType {
+                ra2_context: self.handshake.take_ra2_context(),
+            }))
         } else {
             None
         }

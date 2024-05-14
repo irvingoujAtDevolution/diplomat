@@ -13,3 +13,5 @@ mod file_transfer;
 pub use file_transfer::*;
 mod session;
 pub use session::*;
+mod security_handshake;
+pub use security_handshake::*;

@@ -1,10 +1,10 @@
 use core::any::Any;
 
 use ironvencrypt_pdu::{VeNCryptPlainCredentials, VeNCryptSecuritySubtype};
+use ironvnc_connector::{Error, NextFrameInfo, SecurityHandshake, Sequence, State};
 use ironvnc_core::{Encode, WriteBuf};
 
-use crate::security_handshake::{SecurityHandshake, VeNCryptAuthIdentity};
-use crate::{Error, NextFrameInfo, Sequence, State};
+use crate::security_handshake::VeNCryptAuthIdentity;
 
 #[derive(Debug, Default)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]

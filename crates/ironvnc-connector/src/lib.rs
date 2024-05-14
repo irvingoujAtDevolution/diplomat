@@ -8,15 +8,19 @@ extern crate alloc;
 #[macro_use]
 mod macros;
 
-pub mod client;
-pub mod rand;
-pub mod security_handshake;
+mod client;
+pub use client::*;
 
+mod security_handshake;
+pub use security_handshake::*;
+
+mod rand;
 use core::any::Any;
 use core::fmt;
 use core::fmt::Debug;
 
 use ironvnc_core::{Hint, VncStr, VncString, WriteBuf};
+pub use rand::*;
 
 pub trait State: Send + Sync + Debug {
     fn name(&self) -> &'static str;

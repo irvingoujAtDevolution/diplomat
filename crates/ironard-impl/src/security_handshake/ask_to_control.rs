@@ -1,8 +1,6 @@
+use ironvnc_connector::{AuthenticatedData, Error, NextFrameInfo, SecurityHandshake, Sequence, State};
 use ironvnc_core::{SecurityType, WriteBuf};
-
-// TODO(@CBenoit): move to `ironard-impl`
-use super::{AuthenticatedData, DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake, SecurityHandshake};
-use crate::{Error, NextFrameInfo, Sequence, State};
+use ironvnc_rfbext_impl::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake};
 
 pub type AskToControlState = DhAuthenticationState;
 pub type AskToControlAuthIdentity = DhAuthIdentity;

@@ -9,7 +9,6 @@ pub use self::session::*;
 mod input_event;
 pub use self::input_event::*;
 
-mod security_handshake;
-// TODO: pub use self::security_handshake::*;
-
 mod cursor;
+mod security_handshake;
+pub use self::security_handshake::*;

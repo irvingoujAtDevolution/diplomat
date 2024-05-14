@@ -18,9 +18,19 @@ test = false
 [features]
 default = []
 std = ["ironvnc-core/std"]
-arbitrary = ["std", "dep:arbitrary"]
+arbitrary = ["std", "dep:arbitrary", "dep:rand_core"]
 
 [dependencies]
 ironvnc-core.workspace = true
+ironvnc-connector.workspace = true
+ironrealvnc-pdu.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
+
+# for the RSA-AES authentication security type
+rand_core = { version = "0.6", optional = true, features = ["getrandom"] }
+rsa = { version = "0.9", default-features = false }
+eax = { version = "0.5", default-features = false, features = ["alloc"] }
+sha1 = { version = "0.10", default-features = false }
+num-bigint-dig = { version = "0.8", default-features = false }
+aes = { version = "0.8", features = ["zeroize"] }

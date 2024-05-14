@@ -5,10 +5,10 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{bail, Context as _};
 use ironvnc::ard_impl::ArdPreset;
-use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
-use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
+use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion};
+use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::RfbextPreset;
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
@@ -36,6 +36,7 @@ use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
 
 use crate::file_transfer::FileStorageFactory;
+use crate::security_selector::IronSecuritySelector;
 
 #[derive(Clone)]
 pub struct VncUiEventHandler {
@@ -211,7 +212,7 @@ async fn connect(
 
     trace!("TCP connection established");
 
-    let mut connector = ClientConnector::from_auth_identity(auth_identity);
+    let mut connector = ClientConnector::new(auth_identity, Box::new(IronSecuritySelector));
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)
         .await
@@ -228,8 +229,8 @@ async fn connect(
         ConnectionState::TransportUpgrade(upgrade_type) => {
             let stream = framed.into_inner_no_leftover();
 
-            let upgraded = match upgrade_type {
-                TransportUpgradeType::TLS => {
+            let upgraded = match upgrade_type.security_type() {
+                SecurityType::VENCRYPT => {
                     let mut config = tokio_rustls::rustls::client::ClientConfig::builder()
                         .dangerous()
                         .with_custom_certificate_verifier(Arc::new(danger::NoCertificateVerification))
@@ -248,15 +249,21 @@ async fn connect(
 
                     LocalTokioFramed::new(Box::new(tls_stream) as ErasedReadWrite)
                 }
-                TransportUpgradeType::RA2(context) => {
-                    let context = context
+                SecurityType::RSA_AES => {
+                    let context = upgrade_type
+                        .context()
                         .take()
                         .context("RA2 context is missed. Can't do transport upgrade")?;
+
+                    let Ok(context) = context.into_any().downcast::<Ra2Context>() else {
+                        bail!("Ra2Context downcast failed");
+                    };
 
                     let ra2_stream = TokioRa2Stream::new(stream, Ra2Codec::new(context));
 
                     LocalTokioFramed::new(Box::new(ra2_stream) as ErasedReadWrite)
                 }
+                other => bail!("transport upgrade is not implemented for {other} security type"),
             };
 
             debug!(?upgrade_type, "Upgraded transport");

@@ -1,6 +1,6 @@
 use bytes::BytesMut;
+use ironrealvnc_impl::Ra2Context;
 use ironrealvnc_pdu::rsa_aes::{OwnedRsaAesMessage, RsaAesMessage};
-use ironvnc_connector::security_handshake::Ra2Context;
 use ironvnc_core::{DecodeOwned, Encode, FindLength, Pdu};
 
 /// VNC `Decoder` and `Encoder`.
@@ -44,12 +44,12 @@ where
 }
 
 pub struct Ra2Codec {
-    ra2_context: Ra2Context,
+    ra2_context: Box<Ra2Context>,
     vnc_codec: VncCodec<OwnedRsaAesMessage>,
 }
 
 impl Ra2Codec {
-    pub fn new(ra2_context: Ra2Context) -> Self {
+    pub fn new(ra2_context: Box<Ra2Context>) -> Self {
         Self {
             ra2_context,
             vnc_codec: VncCodec::new(),

@@ -2,14 +2,16 @@ use alloc::boxed::Box;
 use core::any::Any;
 
 use ironultravnc_pdu::UltraAuthRepeat;
+use ironvnc_connector::{
+    decode_security_types, encode_selected_security_type, expect_next_frame, Error, GenericAuthIdentity, NextFrameInfo,
+    SecurityHandshake, SecuritySelector, Sequence, State,
+};
 use ironvnc_core::{Decode, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityListV37};
 
-use crate::client::{decode_security_types, encode_selected_security_type, GenericAuthIdentity, SecuritySelector};
-use crate::security_handshake::SecurityHandshake;
-use crate::{Error, NextFrameInfo, Sequence, State};
-
-// TODO(@CBenoit): move to `ironultravnc-impl`
+#[rustfmt::skip]
+#[cfg(feature = "arbitrary")]
+pub use arbitrary_impl::*;
 
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -28,7 +30,6 @@ impl TryFrom<&mut GenericAuthIdentity> for UltraAuthIdentity {
 }
 
 #[derive(Debug, Default)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum UltraSecurityHandshakeState {
     #[default]
     UltraAuthRepeat,
@@ -59,7 +60,6 @@ impl State for UltraSecurityHandshakeState {
 }
 
 #[derive(Debug)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct UltraSecurityHandshake {
     security_selector: Box<dyn SecuritySelector>,
     identity: UltraAuthIdentity,
@@ -146,5 +146,47 @@ impl Sequence for UltraSecurityHandshake {
 impl SecurityHandshake<SecurityType> for UltraSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::ULTRA
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+mod arbitrary_impl {
+    use arbitrary::{Result, Unstructured};
+
+    use super::*;
+
+    #[cfg(feature = "arbitrary")]
+    impl<'a> UltraSecurityHandshake {
+        pub fn arbitrary<H: UltraArbitraryHandshake>(
+            u: &mut Unstructured<'a>,
+            security_selector: Box<dyn SecuritySelector>,
+        ) -> Result<Self> {
+            Ok(Self {
+                security_selector,
+                identity: u.arbitrary()?,
+                version: u.arbitrary()?,
+                state: UltraSecurityHandshakeState::arbitrary::<H>(u)?,
+            })
+        }
+    }
+
+    #[cfg(feature = "arbitrary")]
+    pub trait UltraArbitraryHandshake {
+        fn arbitrary_handshake(u: &mut Unstructured) -> Result<Box<dyn SecurityHandshake<SecurityType>>>;
+    }
+
+    #[cfg(feature = "arbitrary")]
+    impl UltraSecurityHandshakeState {
+        fn arbitrary<H: UltraArbitraryHandshake>(u: &mut Unstructured) -> Result<Self> {
+            match u.choose_index(3)? {
+                0 => Ok(UltraSecurityHandshakeState::UltraAuthRepeat),
+                1 => Ok(UltraSecurityHandshakeState::SecurityExchange),
+                2 => Ok(UltraSecurityHandshakeState::SecurityHandshake {
+                    handshake: H::arbitrary_handshake(u)?,
+                }),
+                3 => Ok(UltraSecurityHandshakeState::Finished),
+                _ => unreachable!(),
+            }
+        }
     }
 }

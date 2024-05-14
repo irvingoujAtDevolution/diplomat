@@ -2,9 +2,9 @@ use std::fmt::Debug;
 use std::io;
 
 use bytes::Bytes;
-use ironvnc_connector::client::{ClientConnector, ClientConnectorState};
-use ironvnc_connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
-use ironvnc_connector::{NextFrameInfo, Sequence as _, State};
+use ironvnc_connector::{
+    AuthenticatedData, ClientConnector, ClientConnectorState, NextFrameInfo, Sequence, State, TransportUpgrade,
+};
 use ironvnc_core::{SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc_rfc6143_pdu::initialisation::OwnedServerInit;
@@ -19,10 +19,10 @@ pub struct ConnectionResult {
     pub authenticated_data: Option<AuthenticatedData>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 pub enum ConnectionState<'a> {
     Connected(ConnectionResult),
-    TransportUpgrade(&'a mut TransportUpgradeType),
+    TransportUpgrade(&'a mut Box<dyn TransportUpgrade>),
 }
 
 #[instrument(skip_all, fields(version))]

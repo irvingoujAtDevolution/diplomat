@@ -2,6 +2,7 @@
 
 #[macro_use]
 extern crate tracing;
+extern crate alloc;
 
 pub mod raw;
 
@@ -10,4 +11,4 @@ pub use self::session::*;
 
 mod cursor;
 mod security_handshake;
-// TODO: pub use self::security_handshake::*;
+pub use security_handshake::*;

@@ -14,16 +14,12 @@ use ironultravnc_pdu::mslogon2::{
     MsLogon2DhChallenge, MsLogon2Response, MSLOGON_DH_KEY_SIZE, MSLOGON_ENCRYPTED_PASSWORD_SIZE,
     MSLOGON_ENCRYPTED_USERNAME_SIZE,
 };
+use ironvnc_connector::{
+    expect_next_frame, write_random_bytes, Error, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence,
+    State, VncRand,
+};
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
-
-use crate::client::GenericAuthIdentity;
-use crate::rand::write_random_bytes;
-use crate::security_handshake::diffie_hellman::dh_authenticate;
-use crate::security_handshake::{SecurityHandshake, VncRand};
-use crate::{Error, NextFrameInfo, Sequence, State};
-
-// TODO(@CBenoit): move to ironultravnc-impl
-// TODO(@CBenoit): rename the module to mslogon2 for consistency
+use ironvnc_rfbext_impl::dh_authenticate;
 
 type DesCbcEncryptor = CbcEncryptor<Des>;
 

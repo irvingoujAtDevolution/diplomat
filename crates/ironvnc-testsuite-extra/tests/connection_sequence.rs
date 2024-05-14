@@ -8,7 +8,7 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_connector::client::{ClientConnector, GenericAuthIdentity};
+use ironvnc_connector::{ClientConnector, GenericAuthIdentity};
 use ironvnc_core::{BitsPerPixel, Encode, GetHint, PixelFormat, Secret, SecurityType, VncStr};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38,
@@ -74,12 +74,12 @@ impl AsyncWrite for MockStream {
 }
 
 mod security_selectors {
-    use ironvnc_connector::client::{GenericAuthIdentity, SecuritySelector};
-    use ironvnc_connector::security_handshake::{
-        DhSecurityHandshake, MsLogon2SecurityHandshake, NoSecurityHandshake, SecurityHandshake, UltraSecurityHandshake,
-        VeNCryptSecurityHandshake, VncAuthenticationHandshake,
-    };
+    use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
+    use ironvencrypt_impl::VeNCryptSecurityHandshake;
+    use ironvnc_connector::{GenericAuthIdentity, SecurityHandshake, SecuritySelector};
     use ironvnc_core::SecurityType;
+    use ironvnc_rfbext_impl::DhSecurityHandshake;
+    use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
     use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 
     macro_rules! create_security_selector {
@@ -224,7 +224,7 @@ fn v38_no_security_case() -> TestCase {
             })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
-        connector: ClientConnector::new().with_security_selector(NoSecuritySelector),
+        connector: ClientConnector::new(Default::default(), Box::new(NoSecuritySelector)),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::NONE,
@@ -243,7 +243,7 @@ fn v33_no_security_case() -> TestCase {
             })
             .with(SecurityResultV33::Ok)
             .with(server_init()),
-        connector: ClientConnector::new().with_security_selector(NoSecuritySelector),
+        connector: ClientConnector::new(Default::default(), Box::new(NoSecuritySelector)),
         result: ConnectionResult {
             version: ProtocolVersion::V3_3,
             security: SecurityType::NONE,
@@ -263,12 +263,14 @@ fn v33_vnc_authentication_security_case() -> TestCase {
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV33::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: None,
-            password: Some(Secret::new("password".into())),
-            rand: None,
-        })
-        .with_security_selector(VncAuthenticationSecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(VncAuthenticationSecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_3,
             security: SecurityType::VNC_AUTHENTICATION,
@@ -288,12 +290,14 @@ fn v38_vnc_authentication_security_case() -> TestCase {
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: None,
-            password: Some(Secret::new("password".into())),
-            rand: None,
-        })
-        .with_security_selector(VncAuthenticationSecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(VncAuthenticationSecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VNC_AUTHENTICATION,
@@ -340,12 +344,14 @@ fn v3_889_dh_security_case() -> TestCase {
             })
             .with(SecurityResultV33::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: Some("username".into()),
-            password: Some(Secret::new("password".into())),
-            rand: Some(Box::<OsRng>::default()),
-        })
-        .with_security_selector(DhSecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(DhSecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V_ARD,
             security: SecurityType::DIFFIE_HELLMAN_AUTHENTICATION,
@@ -373,12 +379,14 @@ fn v38_ultra_authentication() -> TestCase {
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: None,
-            password: Some(Secret::new("password".into())),
-            rand: Some(Box::<OsRng>::default()),
-        })
-        .with_security_selector(UltraSecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(UltraSecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::ULTRA,
@@ -410,12 +418,14 @@ fn v38_mslogon2_security_case() -> TestCase {
             })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: Some("username".into()),
-            password: Some(Secret::new("password".into())),
-            rand: Some(Box::<OsRng>::default()),
-        })
-        .with_security_selector(MsLogon2SecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(MsLogon2SecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::ULTRA,
@@ -442,12 +452,14 @@ fn v38_vencrypt_none_security_case() -> TestCase {
             })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: Some("username".into()),
-            password: Some(Secret::new("password".into())),
-            rand: Some(Box::<OsRng>::default()),
-        })
-        .with_security_selector(VeNCryptSecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
@@ -475,12 +487,14 @@ fn v38_vencrypt_vnc_security_case() -> TestCase {
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: Some("username".into()),
-            password: Some(Secret::new("password".into())),
-            rand: Some(Box::<OsRng>::default()),
-        })
-        .with_security_selector(VeNCryptSecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
@@ -507,12 +521,14 @@ fn v38_vencrypt_plain_security_case() -> TestCase {
             })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: Some("username".into()),
-            password: Some(Secret::new("password".into())),
-            rand: Some(Box::<OsRng>::default()),
-        })
-        .with_security_selector(VeNCryptSecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
@@ -540,12 +556,14 @@ fn v38_vencrypt_x509_none_security_case() -> TestCase {
             .with(VeNCryptAcknowledgment { ack: 1 })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: Some("username".into()),
-            password: Some(Secret::new("password".into())),
-            rand: Some(Box::<OsRng>::default()),
-        })
-        .with_security_selector(VeNCryptSecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
@@ -574,12 +592,14 @@ fn v38_vencrypt_x509_vnc_security_case() -> TestCase {
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: Some("username".into()),
-            password: Some(Secret::new("password".into())),
-            rand: Some(Box::<OsRng>::default()),
-        })
-        .with_security_selector(VeNCryptSecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
@@ -607,12 +627,14 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
             .with(VeNCryptAcknowledgment { ack: 1 })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
-        connector: ClientConnector::from_auth_identity(GenericAuthIdentity {
-            username: Some("username".into()),
-            password: Some(Secret::new("password".into())),
-            rand: Some(Box::<OsRng>::default()),
-        })
-        .with_security_selector(VeNCryptSecuritySelector),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,

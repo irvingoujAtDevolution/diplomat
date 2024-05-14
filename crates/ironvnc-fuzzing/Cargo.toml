@@ -15,10 +15,14 @@ ironvnc-core = { workspace = true, features = ["arbitrary"] }
 ironvnc-rfc6143-pdu = { workspace = true, features = ["arbitrary"] }
 ironvnc-rfbext-pdu = { workspace = true, features = ["arbitrary"] }
 ironard-pdu = { workspace = true, features = ["arbitrary"] }
+ironard-impl = { workspace = true, features = ["arbitrary"] }
 ironrealvnc-pdu = { workspace = true, features = ["arbitrary"] }
+ironrealvnc-impl = { workspace = true, features = ["arbitrary"] }
 ironvencrypt-pdu = { workspace = true, features = ["arbitrary"] }
+ironvencrypt-impl = { workspace = true, features = ["arbitrary"] }
 ironultravnc-pdu = { workspace = true, features = ["arbitrary"] }
-ironvnc-connector = { workspace = true, features = ["arbitrary"] }
+ironultravnc-impl = { workspace = true, features = ["arbitrary"] }
+ironvnc-connector.workspace = true
 ironvnc-graphics = { workspace = true, features = ["arbitrary"] }
 ironard-mvs = { workspace = true, features = ["arbitrary"] }
 ironvnc-rfc6143-impl = { workspace = true, features = ["arbitrary"] }

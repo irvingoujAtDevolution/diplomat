@@ -18,11 +18,14 @@ test = false
 [features]
 default = []
 std = ["ironvnc-core/std", "simd-adler32/std", "ironvnc-file-transfer/std"]
-arbitrary = ["std", "dep:arbitrary"]
+arbitrary = ["std", "dep:arbitrary", "dep:rand_core", "ironvnc-connector/arbitrary"]
 
 [dependencies]
 ironvnc-core.workspace = true
+ironvnc-rfc6143-pdu.workspace = true
+ironvnc-rfbext-impl.workspace = true
 ironultravnc-pdu.workspace = true
+ironvnc-connector.workspace = true
 ironvnc-file-transfer.workspace = true
 ironvnc-session.workspace = true
 ironvnc-compression = { workspace = true, features = ["zlib"] }
@@ -30,3 +33,9 @@ tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 anyhow = "1.0"
 simd-adler32 = { version = "0.3", default-features = false }
+
+# for the MSLogon2 authentication security type
+rand_core = { version = "0.6", optional = true }
+cbc = { version = "0.1", default-features = false }
+aes = { version = "0.8", features = ["zeroize"] }
+des = "0.8"

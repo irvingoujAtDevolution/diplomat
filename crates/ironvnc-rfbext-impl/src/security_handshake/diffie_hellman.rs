@@ -16,16 +16,13 @@ use aes::cipher::block_padding::NoPadding;
 use aes::cipher::{BlockEncryptMut, KeyInit};
 use aes::Aes128;
 use ecb::Encryptor as EcbEncryptor;
+use ironvnc_connector::{
+    expect_next_frame, write_random_bytes, AuthenticatedData, ConnectorResult, Error, GenericAuthIdentity,
+    NextFrameInfo, SecurityHandshake, Sequence, State, VncRand,
+};
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
 use num_bigint_dig::BigUint;
-
-use crate::client::GenericAuthIdentity;
-use crate::rand::write_random_bytes;
-use crate::security_handshake::{AuthenticatedData, SecurityHandshake, VncRand};
-use crate::{ConnectorResult, Error, NextFrameInfo, Sequence, State};
-
-// TODO(@CBenoit): move to ironvnc-rfbext-impl crate
 
 // Credentials are packed in plaintext into a 128-byte structure: { char[64] username, char[64] password }
 // Each field is null-terminated, and thus the username or password will be 63 bytes long at most.

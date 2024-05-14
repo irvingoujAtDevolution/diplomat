@@ -1,5 +1,5 @@
-use ironvnc_connector::security_handshake::{VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
-use ironvnc_connector::Sequence;
+use ironvnc_connector::Sequence as _;
+use ironvnc_rfc6143_impl::{VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
 
 macro_rules! vnc_authentication_step {
     ($($name:ident, pass: $passwd:expr, challenge: $challenge:expr, response: $expected_response:expr;)+) => {

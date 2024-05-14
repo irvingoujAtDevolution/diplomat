@@ -4,6 +4,7 @@
 extern crate alloc;
 #[macro_use]
 extern crate ironvnc_core;
+extern crate core;
 
 pub mod client;
 pub mod clipboard;

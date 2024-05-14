@@ -8,18 +8,18 @@ use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use anyhow::{bail, Context as _};
+use anyhow::{anyhow, bail, Context as _};
 use futures_rustls::pki_types::ServerName;
 use futures_util::io::{ReadHalf, WriteHalf};
 use futures_util::{select, FutureExt as _};
 use gloo_net::websocket;
 use gloo_net::websocket::futures::WebSocket;
 use ironvnc::ard_impl::ArdPreset;
-use ironvnc::connector::client::{ClientConnector, GenericAuthIdentity};
-use ironvnc::connector::security_handshake::{AuthenticatedData, TransportUpgradeType};
-use ironvnc::core::{EncodingId, Secret, WriteBuf};
+use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
+use ironvnc::core::{EncodingId, Secret, SecurityType, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
 use ironvnc::input::Keysym;
+use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::RfbextPreset;
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
@@ -40,6 +40,7 @@ use crate::clipboard::{ClipboardTransaction, JsClipboardCallbacks, VncWebClipboa
 use crate::cursor::{encode_cursor, CursorStyle, JsSetCursorStyleCallback};
 use crate::error::{IronRdpError, IronRdpErrorKind};
 use crate::input::{InputEvent, InputTransaction};
+use crate::security_selector::WebSecuritySelector;
 use crate::DesktopSize;
 
 #[wasm_bindgen]
@@ -517,7 +518,7 @@ async fn connect(
 
     trace!("TCP connection established");
 
-    let mut connector = ClientConnector::from_auth_identity(auth_identity);
+    let mut connector = ClientConnector::new(auth_identity, Box::new(WebSecuritySelector));
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)
         .await
@@ -534,8 +535,8 @@ async fn connect(
         ConnectionState::TransportUpgrade(upgrade_type) => {
             let stream = framed.into_inner_no_leftover();
 
-            let upgraded = match upgrade_type {
-                TransportUpgradeType::TLS => {
+            let upgraded = match upgrade_type.security_type() {
+                SecurityType::VENCRYPT => {
                     // TODO(@CBenoit): VNC clean path
 
                     let config = futures_rustls::rustls::client::ClientConfig::builder()
@@ -552,15 +553,21 @@ async fn connect(
 
                     LocalFuturesFramed::new(Box::new(tls_stream) as ErasedReadWrite)
                 }
-                TransportUpgradeType::RA2(ref mut context) => {
-                    let context = context
+                SecurityType::RSA_AES => {
+                    let context = upgrade_type
+                        .context()
                         .take()
                         .context("RA2 context is missed. Can't do transport upgrade")?;
+
+                    let Ok(context) = context.into_any().downcast::<Ra2Context>() else {
+                        return Err(anyhow!("failed to downcast to Ra2Context").into());
+                    };
 
                     let ra2_stream = FuturesRa2Stream::new(stream, Ra2Codec::new(context));
 
                     LocalFuturesFramed::new(Box::new(ra2_stream) as ErasedReadWrite)
                 }
+                other => return Err(anyhow!("transport upgrade is not implemented for {other} security type").into()),
             };
 
             debug!(?upgrade_type, "Upgraded transport");
@@ -577,7 +584,7 @@ async fn connect(
     match connection_state {
         ConnectionState::Connected(result) => return Ok((result, upgraded.into_inner_no_leftover())),
         ConnectionState::TransportUpgrade(_) => {
-            return Err(anyhow::anyhow!("double security upgrade attempted (this is a bug?)").into());
+            return Err(anyhow!("double security upgrade attempted (this is a bug?)").into());
         }
     }
 

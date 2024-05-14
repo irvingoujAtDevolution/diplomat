@@ -1,22 +1,15 @@
 use alloc::boxed::Box;
 use alloc::fmt::Debug;
-use alloc::string::String;
 use alloc::vec::Vec;
 
-use ironvnc_core::{Decode as _, Encode as _, IntoOwned as _, Secret, SecurityType, WriteBuf};
+use ironvnc_core::{Decode, Encode, IntoOwned, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
 use ironvnc_rfc6143_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use tap::prelude::*;
 
-use crate::security_handshake::{
-    AskToControlSecurityHandshake, AskToObserveSecurityHandshake, AuthenticatedData, DhSecurityHandshake,
-    MsLogon2SecurityHandshake, NoSecurityHandshake, RsaAesNeSecurityHandshake, RsaAesSecurityHandshake,
-    SecurityHandshake, TransportUpgradeType, UltraSecurityHandshake, VeNCryptSecurityHandshake,
-    VncAuthenticationHandshake, VncRand,
-};
-use crate::{Error, NextFrameInfo, Sequence, State};
+use crate::{AuthenticatedData, Error, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade, VncRand};
 
 #[derive(Default, Debug)]
 pub enum ClientConnectorState {
@@ -34,7 +27,7 @@ pub enum ClientConnectorState {
     TransportUpgrade {
         version: ProtocolVersion,
         security: SecurityType,
-        upgrade_type: TransportUpgradeType,
+        upgrade_type: Box<dyn TransportUpgrade>,
         handshake: Box<dyn SecurityHandshake<SecurityType>>,
     },
     WaitForSecurityResult {
@@ -104,42 +97,6 @@ impl State for ClientConnectorState {
     }
 }
 
-#[cfg(feature = "arbitrary")]
-impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for ClientConnectorState {
-    fn arbitrary(u: &mut arbitrary::Unstructured<'arbitrary>) -> arbitrary::Result<Self> {
-        let state = match u.int_in_range(0..=6)? {
-            0 => ClientConnectorState::Failed,
-            1 => ClientConnectorState::ExchangeVersion,
-            2 => ClientConnectorState::ExchangeSecurity {
-                version: arbitrary::Arbitrary::arbitrary(u)?,
-            },
-            3 => ClientConnectorState::SecurityHandshake {
-                version: arbitrary::Arbitrary::arbitrary(u)?,
-                handshake: arbitrary::Arbitrary::arbitrary(u)?,
-            },
-            4 => ClientConnectorState::WaitForSecurityResult {
-                version: arbitrary::Arbitrary::arbitrary(u)?,
-                security: arbitrary::Arbitrary::arbitrary(u)?,
-                authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
-            },
-            5 => ClientConnectorState::WaitForServerInit {
-                version: arbitrary::Arbitrary::arbitrary(u)?,
-                security: arbitrary::Arbitrary::arbitrary(u)?,
-                authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
-            },
-            6 => ClientConnectorState::Connected {
-                version: arbitrary::Arbitrary::arbitrary(u)?,
-                security: arbitrary::Arbitrary::arbitrary(u)?,
-                authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
-                server_init: ServerInit::arbitrary(u)?.into_owned(), // <- this can’t be automatically derived
-            },
-            _ => unreachable!(),
-        };
-
-        Ok(state)
-    }
-}
-
 #[derive(Default)]
 pub struct GenericAuthIdentity {
     pub password: Option<Secret<String>>,
@@ -178,7 +135,6 @@ impl Debug for GenericAuthIdentity {
 }
 
 #[derive(Debug)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ClientConnector {
     pub state: ClientConnectorState,
     pub security_selector: Box<dyn SecuritySelector>,
@@ -186,24 +142,12 @@ pub struct ClientConnector {
 }
 
 impl ClientConnector {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn from_auth_identity(auth_identity: GenericAuthIdentity) -> Self {
+    pub fn new(auth_identity: GenericAuthIdentity, security_selector: Box<dyn SecuritySelector>) -> Self {
         Self {
             state: ClientConnectorState::ExchangeVersion,
-            security_selector: Box::new(DefaultSecuritySelector),
+            security_selector,
             auth_identity,
         }
-    }
-
-    pub fn with_security_selector<T>(mut self, selector: T) -> Self
-    where
-        T: SecuritySelector + 'static,
-    {
-        self.security_selector = Box::new(selector);
-        self
     }
 
     pub fn version(&self) -> Option<ProtocolVersion> {
@@ -240,7 +184,7 @@ impl ClientConnector {
         }
     }
 
-    pub fn transport_upgrade_type(&mut self) -> Option<&mut TransportUpgradeType> {
+    pub fn transport_upgrade_type(&mut self) -> Option<&mut Box<dyn TransportUpgrade>> {
         if let ClientConnectorState::TransportUpgrade { upgrade_type, .. } = &mut self.state {
             Some(upgrade_type)
         } else {
@@ -260,16 +204,20 @@ impl ClientConnector {
                 version,
                 security,
                 mut handshake,
-            } => match upgrade_type {
-                TransportUpgradeType::TLS => {
+            } => match upgrade_type.security_type() {
+                SecurityType::VENCRYPT => {
                     handshake.mark_transport_as_upgraded();
                     ClientConnectorState::SecurityHandshake { version, handshake }
                 }
-                TransportUpgradeType::RA2(_) => ClientConnectorState::WaitForSecurityResult {
+                SecurityType::RSA_AES => ClientConnectorState::WaitForSecurityResult {
                     version,
                     security,
                     authenticated_data: None,
                 },
+                other => {
+                    warn!("can't upgrade transport for {other} authentication method");
+                    ClientConnectorState::Failed
+                }
             },
             other => other,
         };
@@ -279,16 +227,6 @@ impl ClientConnector {
 
     pub fn step_no_input(&mut self, out: &mut WriteBuf) -> Result<usize, Error> {
         self.step(&[], out)
-    }
-}
-
-impl Default for ClientConnector {
-    fn default() -> Self {
-        Self {
-            state: ClientConnectorState::ExchangeVersion,
-            security_selector: Box::new(DefaultSecuritySelector),
-            auth_identity: Default::default(),
-        }
     }
 }
 
@@ -546,85 +484,6 @@ impl Sequence for ClientConnector {
     }
 }
 
-pub trait SecuritySelector: Send + Sync + Debug {
-    fn select_security(
-        &self,
-        types: &[SecurityType],
-        version: ProtocolVersion,
-        auth_identity: &mut GenericAuthIdentity,
-    ) -> Option<Box<dyn SecurityHandshake<SecurityType>>>;
-
-    fn boxed_clone(&self) -> Box<dyn SecuritySelector>;
-}
-
-impl Clone for Box<dyn SecuritySelector> {
-    fn clone(&self) -> Self {
-        self.boxed_clone()
-    }
-}
-
-#[cfg(feature = "arbitrary")]
-impl<'a> arbitrary::Arbitrary<'a> for Box<dyn SecuritySelector> {
-    fn arbitrary(_: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        Ok(Box::new(DefaultSecuritySelector))
-    }
-}
-
-#[derive(Copy, Clone, Debug)]
-pub struct DefaultSecuritySelector;
-
-impl SecuritySelector for DefaultSecuritySelector {
-    fn select_security(
-        &self,
-        types: &[SecurityType],
-        version: ProtocolVersion,
-        auth_identity: &mut GenericAuthIdentity,
-    ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
-        // QUESTION: Why shouldn't  we return an Result?
-        if types.contains(&SecurityType::VENCRYPT) {
-            Some(Box::new(VeNCryptSecurityHandshake::new(auth_identity.try_into().ok()?)))
-        } else if types.contains(&SecurityType::RSA_AES) {
-            Some(Box::new(
-                RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
-            ))
-        } else if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
-            Some(Box::new(
-                RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
-            ))
-        } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
-            Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
-        } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
-            Some(Box::new(DhSecurityHandshake::new(auth_identity.try_into().ok()?)))
-        } else if types.contains(&SecurityType::ARD_ASK_TO_OBSERVE) && auth_identity.username.is_some() {
-            Some(Box::new(AskToObserveSecurityHandshake::new(
-                auth_identity.try_into().ok()?,
-            )))
-        } else if types.contains(&SecurityType::ARD_ASK_TO_CONTROL) && auth_identity.username.is_some() {
-            Some(Box::new(AskToControlSecurityHandshake::new(
-                auth_identity.try_into().ok()?,
-            )))
-        } else if types.contains(&SecurityType::ULTRA) {
-            Some(Box::new(UltraSecurityHandshake::new(
-                auth_identity.try_into().ok()?,
-                self.boxed_clone(),
-                version,
-            )))
-        } else if types.contains(&SecurityType::VNC_AUTHENTICATION) && auth_identity.password.is_some() {
-            Some(Box::new(VncAuthenticationHandshake::new(
-                auth_identity.try_into().ok()?,
-            )))
-        } else if types.contains(&SecurityType::NONE) {
-            Some(Box::new(NoSecurityHandshake))
-        } else {
-            None
-        }
-    }
-
-    fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
-        Box::new(Self)
-    }
-}
-
 pub fn decode_security_types(input: &[u8], version: ProtocolVersion) -> Result<Vec<SecurityType>, Error> {
     let security_types = if version >= ProtocolVersion::V3_7 {
         match SecurityListV37::decode(input)?.tap(|message| debug!(?message, "Received")) {
@@ -663,4 +522,21 @@ pub fn encode_selected_security_type(
     };
 
     Ok(written)
+}
+
+pub trait SecuritySelector: Send + Sync + Debug {
+    fn select_security(
+        &self,
+        types: &[SecurityType],
+        version: ProtocolVersion,
+        auth_identity: &mut GenericAuthIdentity,
+    ) -> Option<Box<dyn SecurityHandshake<SecurityType>>>; // QUESTION: Why shouldn't  we return an Result?
+
+    fn boxed_clone(&self) -> Box<dyn SecuritySelector>;
+}
+
+impl Clone for Box<dyn SecuritySelector> {
+    fn clone(&self) -> Self {
+        self.boxed_clone()
+    }
 }

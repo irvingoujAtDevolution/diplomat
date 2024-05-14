@@ -1,4 +1,4 @@
-use ironvnc_connector::Sequence as _;
+use ironvnc_connector::Sequence;
 use ironvnc_core::WriteBuf;
 
 use crate::generators::client_connector::Input;

@@ -1,13 +1,23 @@
 #![doc = include_str!("../README.md")]
 
+use ironard_impl::{AskToControlSecurityHandshake, AskToObserveSecurityHandshake};
 use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
-use ironvnc_core::{define_encoding_set, Decode, DecodeOwned, Encode, FindLength, ReadCursor, WriteCursor};
+use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
+use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
+use ironvencrypt_impl::VeNCryptSecurityHandshake;
+use ironvnc_connector::{GenericAuthIdentity, SecurityHandshake, SecuritySelector};
+use ironvnc_core::{
+    define_encoding_set, Decode, DecodeOwned, Encode, FindLength, ReadCursor, SecurityType, WriteCursor,
+};
+use ironvnc_rfbext_impl::DhSecurityHandshake;
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::encoding::{Hextile, JpegHigh, JpegLow, Tight, TightPng, Zlib};
 use ironvnc_rfbext_pdu::last_rect::LastRect;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
+use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
 use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
+use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 
 pub mod ard;
 pub mod connector;
@@ -40,6 +50,60 @@ define_encoding_set! {
         LastRect,
         JpegHigh,
         JpegLow,
+    }
+}
+
+#[derive(Copy, Clone, Debug)]
+pub struct TestCoreSecuritySelector;
+
+impl SecuritySelector for TestCoreSecuritySelector {
+    fn select_security(
+        &self,
+        types: &[SecurityType],
+        version: ProtocolVersion,
+        auth_identity: &mut GenericAuthIdentity,
+    ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
+        if types.contains(&SecurityType::VENCRYPT) {
+            Some(Box::new(VeNCryptSecurityHandshake::new(auth_identity.try_into().ok()?)))
+        } else if types.contains(&SecurityType::RSA_AES) {
+            Some(Box::new(
+                RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
+            ))
+        } else if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
+            Some(Box::new(
+                RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
+            ))
+        } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
+            Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
+        } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
+            Some(Box::new(DhSecurityHandshake::new(auth_identity.try_into().ok()?)))
+        } else if types.contains(&SecurityType::ARD_ASK_TO_OBSERVE) && auth_identity.username.is_some() {
+            Some(Box::new(AskToObserveSecurityHandshake::new(
+                auth_identity.try_into().ok()?,
+            )))
+        } else if types.contains(&SecurityType::ARD_ASK_TO_CONTROL) && auth_identity.username.is_some() {
+            Some(Box::new(AskToControlSecurityHandshake::new(
+                auth_identity.try_into().ok()?,
+            )))
+        } else if types.contains(&SecurityType::ULTRA) {
+            Some(Box::new(UltraSecurityHandshake::new(
+                auth_identity.try_into().ok()?,
+                self.boxed_clone(),
+                version,
+            )))
+        } else if types.contains(&SecurityType::VNC_AUTHENTICATION) && auth_identity.password.is_some() {
+            Some(Box::new(VncAuthenticationHandshake::new(
+                auth_identity.try_into().ok()?,
+            )))
+        } else if types.contains(&SecurityType::NONE) {
+            Some(Box::new(NoSecurityHandshake))
+        } else {
+            None
+        }
+    }
+
+    fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+        Box::new(Self)
     }
 }
 

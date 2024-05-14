@@ -1,13 +1,12 @@
 use core::any::Any;
 
 use ironvencrypt_pdu::VeNCryptSecuritySubtype;
+use ironvnc_connector::{Error, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade};
 use ironvnc_core::WriteBuf;
+use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
 
-use crate::security_handshake::vencrypt::plain::VeNCryptPlainSecurityHandshake;
-use crate::security_handshake::{
-    NoSecurityHandshake, SecurityHandshake, TransportUpgradeType, VncAuthenticationHandshake,
-};
-use crate::{Error, NextFrameInfo, Sequence, State};
+use super::TlsTransportUpgradeType;
+use crate::VeNCryptPlainSecurityHandshake;
 
 #[derive(Debug, Default, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -133,9 +132,10 @@ impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptX509Handshake {
             VeNCryptX509HandshakeImpl::Plain(..) => VeNCryptSecuritySubtype::X509Plain,
         }
     }
-    fn transport_upgrade_type(&mut self) -> Option<TransportUpgradeType> {
+
+    fn transport_upgrade_type(&mut self) -> Option<Box<dyn TransportUpgrade>> {
         if let VeNCryptX509State::TransportUpgrade = self.state {
-            Some(TransportUpgradeType::TLS)
+            Some(Box::new(TlsTransportUpgradeType))
         } else {
             None
         }
@@ -155,11 +155,9 @@ impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptX509Handshake {
 impl<'a> arbitrary::Arbitrary<'a> for VeNCryptX509Handshake {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         Ok(match u.choose_index(3)? {
-            0 => VeNCryptX509Handshake::none(crate::security_handshake::NoSecurityHandshake),
-            1 => VeNCryptX509Handshake::vnc(crate::security_handshake::VncAuthenticationHandshake::arbitrary(u)?),
-            2 => VeNCryptX509Handshake::plain(
-                crate::security_handshake::vencrypt::plain::VeNCryptPlainSecurityHandshake::arbitrary(u)?,
-            ),
+            0 => VeNCryptX509Handshake::none(NoSecurityHandshake),
+            1 => VeNCryptX509Handshake::vnc(VncAuthenticationHandshake::arbitrary(u)?),
+            2 => VeNCryptX509Handshake::plain(VeNCryptPlainSecurityHandshake::arbitrary(u)?),
             _ => unreachable!(),
         })
     }

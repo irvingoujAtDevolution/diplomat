@@ -12,6 +12,7 @@ mod cursor;
 mod encodings;
 mod error;
 mod input;
+mod security_selector;
 mod session;
 
 #[wasm_bindgen]

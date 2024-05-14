@@ -2,7 +2,7 @@
 extern crate tracing;
 
 use anyhow::Context as _;
-use ironvnc::connector::client::GenericAuthIdentity;
+use ironvnc::connector::GenericAuthIdentity;
 use ironvnc_softbuffer::Frontend;
 use ironvnc_viewer::chat::NativeChatFactory;
 use ironvnc_viewer::cli;
