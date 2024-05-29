@@ -1,8 +1,10 @@
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdClientPduHint, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientPduHint, ArdClipboardData, ArdClipboardFlavor, ArdClipboardHint,
+    ArdClipboardItem, ArdCommandSupportHint, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
     ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent,
-    ArdScrollWheelEvent, ArdServerDragEvent, ArdServerDragEventPduHint, ArdSetDisplay, ArdSetServerScaling,
-    CursorPduHint, DisplayInfoPduHint,
+    ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent,
+    ArdServerDragEventPduHint, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo, CursorPduHint,
+    DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_decode_encode_round_trip_property, encode_decode_round_trip_tests};
 use proptest::proptest;
@@ -36,6 +38,21 @@ fn any_payload() {
                 ArdInputEventHint::ArdKeyEvent => assert_decode_encode_round_trip_property::<ArdKeyEvent>(&payload),
                 ArdInputEventHint::ArdPointerEvent => assert_decode_encode_round_trip_property::<ArdPointerEvent>(&payload),
             }
+        }  else if let Some(hint) = ironvnc_core::hint_downcast::<ArdClipboardHint>(hint).copied() {
+            match hint {
+                ArdClipboardHint::SendClipboard => {assert_decode_encode_round_trip_property::<ArdSendClipboard>(&payload)}
+                ArdClipboardHint::Flavor => assert_decode_encode_round_trip_property::<ArdClipboardFlavor>(&payload),
+                ArdClipboardHint::Item => assert_decode_encode_round_trip_property::<ArdClipboardItem>(&payload),
+                ArdClipboardHint::Data => assert_decode_encode_round_trip_property::<ArdClipboardData>(&payload),
+                ArdClipboardHint::ServerResponse => assert_decode_encode_round_trip_property::<ArdServerClipboardResponse>(&payload),
+                ArdClipboardHint::RequestClipboard => assert_decode_encode_round_trip_property::<ArdRequestClipboard>(&payload),
+                ArdClipboardHint::AutoPasteboard => assert_decode_encode_round_trip_property::<ArdAutoPasteboard>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ArdCommandSupportHint>(hint).copied() {
+            match hint {
+                ArdCommandSupportHint::ViewerInfo => assert_decode_encode_round_trip_property::<ArdViewerInfo>(&payload),
+                ArdCommandSupportHint::StateChange => assert_decode_encode_round_trip_property::<ArdStateChange>(&payload),
+            }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -55,4 +72,12 @@ encode_decode_round_trip_tests! {
     ard_encrypted_input_event;
     ard_key_event;
     ard_pointer_event;
+    ard_send_clipboard;
+    ard_clipboard_flavor;
+    ard_clipboard_item;
+    ard_server_clipboard_response;
+    ard_request_clipboard;
+    ard_viewer_info;
+    ard_state_change;
+    ard_auto_pasteboard;
 }

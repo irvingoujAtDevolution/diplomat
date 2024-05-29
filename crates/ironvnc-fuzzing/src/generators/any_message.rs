@@ -1,6 +1,8 @@
 use ironard_pdu::{
-    ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent,
-    ArdKeyEvent, ArdPointerEvent, ArdServerDragEvent,
+    ArdAutoPasteboard, ArdClientMessage, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha,
+    ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent,
+    ArdRequestClipboard, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdStateChange,
+    ArdViewerInfo,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::chat::UltraChatMessage;
@@ -132,4 +134,13 @@ wrapper! {
         UltraAuthRepeat,
         UltraFileTransfer<'a>,
         UltraChatMessage<'a>,
+        ArdSendClipboard<'a>,
+        ArdClipboardFlavor<'a>,
+        ArdClipboardItem<'a>,
+        ArdClipboardData<'a>,
+        ArdServerClipboardResponse<'a>,
+        ArdRequestClipboard,
+        ArdViewerInfo,
+        ArdStateChange<'a>,
+        ArdAutoPasteboard,
 }

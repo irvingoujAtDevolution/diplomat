@@ -1,8 +1,10 @@
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdClientPduHint, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientPduHint, ArdClipboardData, ArdClipboardFlavor, ArdClipboardHint,
+    ArdClipboardItem, ArdCommandSupportHint, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
     ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent,
-    ArdScrollWheelEvent, ArdServerDragEvent, ArdServerDragEventPduHint, ArdSetDisplay, ArdSetServerScaling,
-    CursorPduHint, DisplayInfoPduHint,
+    ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent,
+    ArdServerDragEventPduHint, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo, CursorPduHint,
+    DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_consumed_equal_frame_length_property, frame_length_tests};
 use proptest::proptest;
@@ -37,6 +39,21 @@ fn consume_as_much_as_advertised() {
                 ArdInputEventHint::ArdKeyEvent => assert_consumed_equal_frame_length_property::<ArdKeyEvent>(&payload),
                 ArdInputEventHint::ArdPointerEvent => assert_consumed_equal_frame_length_property::<ArdPointerEvent>(&payload),
             }
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ArdClipboardHint>(hint).copied() {
+            match hint {
+                ArdClipboardHint::SendClipboard => assert_consumed_equal_frame_length_property::<ArdSendClipboard>(&payload),
+                ArdClipboardHint::Flavor => assert_consumed_equal_frame_length_property::<ArdClipboardFlavor>(&payload),
+                ArdClipboardHint::Item => assert_consumed_equal_frame_length_property::<ArdClipboardItem>(&payload),
+                ArdClipboardHint::Data => assert_consumed_equal_frame_length_property::<ArdClipboardData>(&payload),
+                ArdClipboardHint::ServerResponse => assert_consumed_equal_frame_length_property::<ArdServerClipboardResponse>(&payload),
+                ArdClipboardHint::RequestClipboard => assert_consumed_equal_frame_length_property::<ArdRequestClipboard>(&payload),
+                ArdClipboardHint::AutoPasteboard => assert_consumed_equal_frame_length_property::<ArdAutoPasteboard>(&payload),
+            }
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ArdCommandSupportHint>(hint).copied() {
+            match hint {
+                ArdCommandSupportHint::ViewerInfo => assert_consumed_equal_frame_length_property::<ArdViewerInfo>(&payload),
+                ArdCommandSupportHint::StateChange => assert_consumed_equal_frame_length_property::<ArdStateChange>(&payload),
+            }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -56,4 +73,12 @@ frame_length_tests! {
     ard_encrypted_input_event;
     ard_key_event;
     ard_pointer_event;
+    ard_send_clipboard;
+    ard_clipboard_flavor;
+    ard_clipboard_item;
+    ard_server_clipboard_response;
+    ard_request_clipboard;
+    ard_viewer_info;
+    ard_state_change;
+    ard_auto_pasteboard;
 }

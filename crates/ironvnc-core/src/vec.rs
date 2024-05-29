@@ -21,6 +21,12 @@ impl VncVec {
     }
 }
 
+impl Default for VncVec {
+    fn default() -> Self {
+        Self(Cow::Owned(Vec::new()))
+    }
+}
+
 impl<'a> VncSlice<'a> {
     pub fn from_slice(bytes: &'a [u8]) -> Self {
         Self(Cow::Borrowed(bytes))

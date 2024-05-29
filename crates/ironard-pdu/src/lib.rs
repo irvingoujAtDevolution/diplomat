@@ -3,7 +3,9 @@
 
 extern crate alloc;
 
+mod ard_viewer_info;
 mod auto_frame_update;
+mod clipboard;
 mod cursor;
 mod display_info;
 mod drag_event;
@@ -19,7 +21,16 @@ use ironvnc_core::{
 
 #[rustfmt::skip]
 pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, DisplayInfoPduHint};
+pub use ard_viewer_info::{
+    ArdCommandSupportHint, ArdStateChange, ArdViewerInfo, OwnedArdStateChange, ARD_MSG_STATE_CHANGE_ID,
+    ARD_STATE_CHANGE_SERVER_PASTEBOARD_UPDATED,
+};
 pub use auto_frame_update::ArdAutoFrameUpdate;
+pub use clipboard::{
+    ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardHint, ArdClipboardItem,
+    ArdRequestClipboard, ArdSendClipboard, ArdServerClipboardResponse, OwnedArdClipboard, OwnedArdClipboardData,
+    OwnedArdClipboardFlavor, OwnedArdClipboardItem, OwnedArdServerClipboardResponse,
+};
 pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
 pub use drag_event::{ArdServerDragEvent, ArdServerDragEventPduHint, OwnedArdServerDragEvent};
 pub use input_events::{ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent};

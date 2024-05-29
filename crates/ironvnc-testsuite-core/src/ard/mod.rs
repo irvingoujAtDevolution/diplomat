@@ -1,15 +1,19 @@
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdScrollWheelEvent,
-    ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, OwnedArdCursorImageAlpha, OwnedArdServerDragEvent,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClientMessage, ArdClipboardData,
+    ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
+    ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard,
+    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay,
+    ArdSetServerScaling, ArdStateChange, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData,
+    OwnedArdClipboardFlavor, OwnedArdClipboardItem, OwnedArdCursorImageAlpha, OwnedArdServerClipboardResponse,
+    OwnedArdServerDragEvent, OwnedArdStateChange,
 };
-use ironvnc_core::{Hint, StaticHint as _};
-use proptest::array::uniform16;
+use ironvnc_core::{Hint, StaticHint as _, VncSlice};
+use proptest::array::{uniform16, uniform32};
 use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::{prop_compose, prop_oneof};
 
-use crate::rfb::{payload, pointer_event};
+use crate::rfb::{payload, pointer_event, vnc_string};
 
 mod display_info;
 pub use self::display_info::{ard_display, ard_display2, ard_display_info, ard_display_info2};
@@ -32,6 +36,11 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(ard_encrypted_input_event()).prop_map(|(_, payload)| (ArdEncryptedInputEvent::HINT, payload)),
         payload(ard_key_event()).prop_map(|(_, payload)| (ArdKeyEvent::HINT, payload)),
         payload(ard_pointer_event()).prop_map(|(_, payload)| (ArdPointerEvent::HINT, payload)),
+        payload(ard_send_clipboard()).prop_map(|(_, payload)| (ArdSendClipboard::HINT, payload)),
+        payload(ard_clipboard_flavor()).prop_map(|(_, payload)| (ArdClipboardFlavor::HINT, payload)),
+        payload(ard_clipboard_item()).prop_map(|(_, payload)| (ArdClipboardItem::HINT, payload)),
+        payload(ard_clipboard_data()).prop_map(|(_, payload)| (ArdClipboardData::HINT, payload)),
+        payload(ard_server_clipboard_response()).prop_map(|(_, payload)| (ArdServerClipboardResponse::HINT, payload)),
     ]
     .no_shrink()
 }
@@ -195,4 +204,138 @@ pub fn ard_key_event() -> impl Strategy<Value = ArdKeyEvent> {
 pub fn ard_pointer_event() -> impl Strategy<Value = ArdPointerEvent> {
     (pointer_event(), prop::num::u32::ANY)
         .prop_map(|(pointer, time_interval)| ArdPointerEvent { pointer, time_interval })
+}
+
+pub fn ard_send_clipboard() -> impl Strategy<Value = OwnedArdClipboard> {
+    (0..32usize)
+        .prop_flat_map(|compressed_size| {
+            (
+                prop::bool::ANY,
+                prop::num::u32::ANY,
+                vec(prop::num::u8::ANY, compressed_size).prop_map(VncSlice::from_bytes),
+            )
+        })
+        .prop_map(|(promised, uncompressed_size, compressed_data)| OwnedArdClipboard {
+            promised,
+            uncompressed_size,
+            compressed_data,
+        })
+}
+
+pub fn ard_clipboard_flavor() -> impl Strategy<Value = OwnedArdClipboardFlavor> {
+    (vnc_string(), vnc_string()).prop_map(|(tag_class, tag_type)| OwnedArdClipboardFlavor { tag_class, tag_type })
+}
+
+pub fn ard_clipboard_item() -> impl Strategy<Value = OwnedArdClipboardItem> {
+    (0..5usize, 0..32usize)
+        .prop_flat_map(|(flavors_count, flavor_data_size)| {
+            (
+                vnc_string(),
+                prop::num::u32::ANY,
+                vec(ard_clipboard_flavor(), flavors_count),
+                vec(prop::num::u8::ANY, flavor_data_size).prop_map(VncSlice::from_bytes),
+            )
+        })
+        .prop_map(
+            |(identifier, flavor_flags, flavors, flavor_data)| OwnedArdClipboardItem {
+                identifier,
+                flavor_flags,
+                flavors,
+                flavor_data,
+            },
+        )
+}
+
+pub fn ard_clipboard_data() -> impl Strategy<Value = OwnedArdClipboardData> {
+    (0..5usize)
+        .prop_flat_map(|items_count| vec(ard_clipboard_item(), items_count))
+        .prop_map(|items| OwnedArdClipboardData { items })
+}
+
+pub fn ard_server_clipboard_response() -> impl Strategy<Value = OwnedArdServerClipboardResponse> {
+    (0..32usize)
+        .prop_flat_map(|compressed_size| {
+            (
+                prop::bool::ANY,
+                prop::num::u32::ANY,
+                prop::num::u32::ANY,
+                vec(prop::num::u8::ANY, compressed_size).prop_map(VncSlice::from_bytes),
+            )
+        })
+        .prop_map(
+            |(promised, session_id, uncompressed_size, compressed_data)| OwnedArdServerClipboardResponse {
+                promised,
+                session_id,
+                uncompressed_size,
+                compressed_data,
+            },
+        )
+}
+
+pub fn ard_request_clipboard() -> impl Strategy<Value = ArdRequestClipboard> {
+    (prop::bool::ANY, prop::num::u32::ANY)
+        .prop_map(|(promised, session_id)| ArdRequestClipboard { promised, session_id })
+}
+
+pub fn ard_viewer_info() -> impl Strategy<Value = ArdViewerInfo> {
+    (
+        prop::num::u16::ANY,
+        prop::num::u32::ANY,
+        prop::num::u32::ANY,
+        prop::num::u32::ANY,
+        prop::num::u32::ANY,
+        prop::num::u32::ANY,
+        prop::num::u32::ANY,
+        prop::num::u32::ANY,
+        uniform32(prop::num::u8::ANY),
+    )
+        .prop_map(
+            |(
+                version,
+                viewer_app_id,
+                viewer_app_major_version,
+                viewer_app_minor_version,
+                viewer_app_patch_version,
+                osx_major_version,
+                osx_minor_version,
+                osx_patch_version,
+                viewer_command,
+            )| ArdViewerInfo {
+                version,
+                viewer_app_id,
+                viewer_app_major_version,
+                viewer_app_minor_version,
+                viewer_app_patch_version,
+                osx_major_version,
+                osx_minor_version,
+                osx_patch_version,
+                viewer_command,
+            },
+        )
+}
+
+pub fn ard_state_change() -> impl Strategy<Value = ArdStateChange<'static>> {
+    (0..16usize)
+        .prop_flat_map(|data_size| {
+            (
+                prop::num::u16::ANY,
+                prop::num::u16::ANY,
+                vec(prop::num::u8::ANY, data_size).prop_map(VncSlice::from_bytes),
+            )
+        })
+        .prop_map(|(flags, message_type, data)| OwnedArdStateChange {
+            flags,
+            message_type,
+            data,
+        })
+}
+
+pub fn ard_auto_pasteboard() -> impl Strategy<Value = ArdAutoPasteboard> {
+    let mode = prop_oneof![Just(ArdAutoPasteboardMode::Sync), Just(ArdAutoPasteboardMode::Manual)];
+
+    (mode, prop::num::u16::ANY, prop::num::u16::ANY).prop_map(|(mode, reserved1, reserved2)| ArdAutoPasteboard {
+        mode,
+        reserved1,
+        reserved2,
+    })
 }

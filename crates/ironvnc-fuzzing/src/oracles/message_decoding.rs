@@ -1,6 +1,7 @@
 use ironard_pdu::{
-    ArdClientMessage, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent,
-    ArdKeyEvent, ArdPointerEvent, ArdServerDragEvent,
+    ArdAutoPasteboard, ArdClientMessage, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha,
+    ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent,
+    ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdStateChange, ArdViewerInfo,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::chat::UltraChatMessage;
@@ -76,6 +77,14 @@ pub fn oracle(data: &[u8]) {
     decode::<UltraAuthRepeat>(data);
     decode::<UltraFileTransfer>(data);
     decode::<UltraChatMessage>(data);
+    decode::<ArdSendClipboard>(data);
+    decode::<ArdClipboardFlavor>(data);
+    decode::<ArdClipboardItem>(data);
+    decode::<ArdClipboardData>(data);
+    decode::<ArdServerClipboardResponse>(data);
+    decode::<ArdViewerInfo>(data);
+    decode::<ArdStateChange>(data);
+    decode::<ArdAutoPasteboard>(data);
 }
 
 fn decode<'de, M>(src: &'de [u8])

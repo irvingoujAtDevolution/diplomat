@@ -102,6 +102,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
 
     let mut exit_result = Ok(());
     let exit_result_ref = &mut exit_result;
+
     event_loop.run(move |event, elwt| {
         elwt.set_control_flow(ControlFlow::Wait);
 

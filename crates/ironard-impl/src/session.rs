@@ -1,21 +1,29 @@
 use anyhow::Context as _;
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdScrollWheelEvent,
-    ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN,
-    NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor,
+    ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdRequestClipboard,
+    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay,
+    ArdSetServerScaling, ArdStateChange, ArdViewerInfo, ARD_MSG_STATE_CHANGE_ID, ARD_SCROLL_WHEEL_EVENT_ID,
+    ARD_STATE_CHANGE_SERVER_PASTEBOARD_UPDATED, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,
+    NSEVENT_PHASE_NONE,
 };
+use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor, FlushCompress};
 use ironvnc_core::{
-    Decode as _, Encode, EncodingId, Error, FindLength as _, RectangleHeader, Secret, TypeTag as _, WriteBuf,
+    cast_length, Decode as _, Encode, EncodingId, Error, FindLength as _, RectangleHeader, Secret, TypeTag as _,
+    VncSlice, VncStr, WriteBuf,
 };
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
-use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction};
+use ironvnc_rfc6143_impl::{
+    CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
+};
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
+use ironvnc_rfc6143_pdu::clipboard::VncClipboard;
 use ironvnc_session::{
-    make_action_handler, make_rectangle_handler, MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset,
-    SessionResult,
+    make_action_handler, make_rectangle_handler, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent,
+    SessionPreset, SessionResult,
 };
 
 use crate::cursor::ArdCursorImageDecoder;
@@ -55,6 +63,8 @@ impl SessionPreset for ArdPreset {
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info_2));
+        session.register_action_handler(make_action_handler(on_viewer_info));
+        session.register_action_handler(make_action_handler(on_set_clipboard_sync));
 
         let raw_decoder = RawDecoder::new(session.ctx.display.pixel_format);
         session.register_rectangle_handler(ArdCursorImageDecoder::new(raw_decoder));
@@ -74,6 +84,8 @@ impl SessionPreset for ArdPreset {
             })));
 
         session.register_message_handler(ArdServerDragEventHandler);
+        session.register_message_handler(ArdServerClipboardResponseHandler);
+        session.register_message_handler(ArdStateChangeHandler);
     }
 
     fn post_apply(&mut self, session: &mut Session) {
@@ -87,6 +99,8 @@ impl SessionPreset for ArdPreset {
 
         session.register_action_handler(make_action_handler(on_key));
 
+        // Override clipboard actions handlers.
+        session.register_action_handler(make_action_handler(on_cut_text));
         // When using ARD auto updates (continuous updates), sending an initial FramebufferUpdateRequest
         // results in incorrect frame updates. (Empirically observed.)
         // For this reason, we disable the initial FramebufferUpdateRequest by setting continuous_updates to true
@@ -382,7 +396,7 @@ pub fn on_wheel(
     if ctx.pointer.wheel_delta_y_acc.abs() >= 1.
         || ctx.pointer.wheel_delta_x_acc.abs() >= 1.
         // Send ArdScrollWheelEvent explicitly to notify the server that the movement ended.
-        // Although it doesn't seems to make difference.
+        // Although it doesn't seem to make difference.
         || momentum_phase == NSEVENT_PHASE_ENDED
         || momentum_phase == NSEVENT_PHASE_CANCELLED
     {
@@ -416,6 +430,191 @@ pub fn on_wheel(
         ctx.pointer.wheel_delta_x_acc -= f32::from(delta_x);
         ctx.pointer.wheel_delta_y_acc -= f32::from(delta_y);
     }
+
+    Ok(())
+}
+
+pub fn on_cut_text(CutTextAction { clipboard }: CutTextAction, out: &mut WriteBuf) -> SessionResult<()> {
+    let VncClipboard::Text(text) = clipboard else {
+        error!("ExtendedClipboard is not supported by ARD");
+        return Ok(());
+    };
+
+    let flavor1 = ArdClipboardFlavor {
+        tag_class: VncStr::from_slice("com.apple.ostype".as_bytes()),
+        tag_type: VncStr::from_slice("utf8".as_bytes()),
+    };
+
+    let flavor2 = ArdClipboardFlavor {
+        tag_class: VncStr::from_slice("com.apple.nspboard-type".as_bytes()),
+        tag_type: VncStr::from_slice("NSStringPboardType".as_bytes()),
+    };
+
+    let data = ArdClipboardData {
+        items: vec![ArdClipboardItem {
+            identifier: VncStr::from_slice("public.utf8-plain-text".as_bytes()),
+            flavor_flags: 0,
+            flavors: vec![flavor1, flavor2],
+            flavor_data: VncSlice::from_slice(text.as_bytes()),
+        }],
+    }
+    .encode_vec()?;
+
+    let mut compressed_data = WriteBuf::new();
+    let mut compressor = Compressor::new(
+        CompressionConfig::default()
+            .with_header()
+            // ARD requires all pending output to be flushed to the output buffer and output to be byte-boundary-aligned.
+            // Because of it `Sync`, `Partial` and `Full` modes are suitable options.
+            // Messages with `None` and `Finish` flushing ARD refuses to process.
+            // ARD clipboard uses ZLib compression with `Sync` flushing mode. We use the same.
+            // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/zlib.c#L76-L104.
+            .with_flush(FlushCompress::Sync),
+    );
+
+    compressor.compress(&data, &mut compressed_data)?;
+
+    ArdSendClipboard {
+        promised: false,
+        uncompressed_size: cast_length!(data.len(), "ARD clipboard", "uncompressed data length")?,
+        compressed_data: VncSlice::from_slice(compressed_data.filled()),
+    }
+    .encode_buf(out)?;
+
+    Ok(())
+}
+
+struct ArdServerClipboardResponseHandler;
+
+impl MessageHandler for ArdServerClipboardResponseHandler {
+    fn interest(&self) -> u8 {
+        ArdServerClipboardResponse::MESSAGE_TYPE
+    }
+
+    fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
+        ArdServerClipboardResponse::find_frame_length(bytes)
+    }
+
+    fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
+        let response = ArdServerClipboardResponse::decode(frame)?;
+
+        if response.uncompressed_size == 0 {
+            return Ok(());
+        }
+
+        let mut uncompressed_data = WriteBuf::from_vec(Vec::with_capacity(cast_length!(
+            response.uncompressed_size,
+            "ARD Server Clipboard Response",
+            "uncompressed data length"
+        )?));
+        let mut decompressor = Decompressor::new(DecompressionConfig::default().with_header());
+
+        decompressor.decompress(&response.compressed_data, &mut uncompressed_data)?;
+
+        let data = ArdClipboardData::decode(uncompressed_data.filled())?;
+
+        let item = data
+            .items
+            .iter()
+            .find(|item| item.identifier == VncStr::from("public.utf8-plain-text"));
+
+        if let Some(item) = item {
+            ctx.event_queue.enqueue(SessionEvent::Clipboard(
+                VncClipboard::Text(VncStr::from_slice(&item.flavor_data)).into_owned(),
+            ));
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct SetViewerInfoAction;
+
+impl SessionAction for SetViewerInfoAction {}
+
+pub fn on_viewer_info(_: SetViewerInfoAction, out: &mut WriteBuf) -> SessionResult<()> {
+    // FreeVNC use these values unconditionally. We do the same.
+    // FreeVNC reference -  https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/vnc.c#L1769-L1810
+    ArdViewerInfo {
+        version: 1,
+        viewer_app_id: 1,
+        viewer_app_major_version: 3,
+        viewer_app_minor_version: 8,
+        viewer_app_patch_version: 0,
+        osx_major_version: 10,
+        osx_minor_version: 15,
+        osx_patch_version: 5,
+        viewer_command: [0; 32],
+    }
+    .set_viewer_command_support(ARD_MSG_STATE_CHANGE_ID, true)?
+    .encode_buf(out)?;
+
+    Ok(())
+}
+
+struct ArdStateChangeHandler;
+
+impl MessageHandler for ArdStateChangeHandler {
+    fn interest(&self) -> u8 {
+        ArdStateChange::MESSAGE_TYPE
+    }
+
+    fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
+        ArdStateChange::find_frame_length(bytes)
+    }
+
+    fn handle(&mut self, _: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {
+        let response = ArdStateChange::decode(frame)?;
+
+        if response.message_type == ARD_STATE_CHANGE_SERVER_PASTEBOARD_UPDATED {
+            ArdRequestClipboard {
+                promised: false,
+                // FreeVNC uses 1234 as the session id unconditionally. We do the same.
+                // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/client/X11/client.c#L430.
+                session_id: 1234,
+            }
+            .encode_buf(out)?;
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ArdAutoPasteboardAction {
+    pub mode: ArdAutoPasteboardMode,
+    pub reserved1: u16,
+    pub reserved2: u16,
+}
+
+impl ArdAutoPasteboardAction {
+    pub fn sync() -> Self {
+        Self {
+            mode: ArdAutoPasteboardMode::Sync,
+            reserved1: 0,
+            reserved2: 0,
+        }
+    }
+
+    pub fn manual() -> Self {
+        Self {
+            mode: ArdAutoPasteboardMode::Manual,
+            reserved1: 0,
+            reserved2: 0,
+        }
+    }
+}
+
+impl SessionAction for ArdAutoPasteboardAction {}
+
+pub fn on_set_clipboard_sync(sync_clipboard: ArdAutoPasteboardAction, out: &mut WriteBuf) -> SessionResult<()> {
+    ArdAutoPasteboard {
+        mode: sync_clipboard.mode,
+        reserved1: sync_clipboard.reserved1,
+        reserved2: sync_clipboard.reserved2,
+    }
+    .encode_buf(out)?;
 
     Ok(())
 }

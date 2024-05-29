@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{bail, Context as _};
-use ironvnc::ard_impl::ArdPreset;
+use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, SetViewerInfoAction};
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion};
@@ -348,6 +348,9 @@ async fn ignite_session(
             session_key,
             unix_time_now_callback,
         });
+
+        builder.add_setup_action(SetViewerInfoAction);
+        builder.add_setup_action(ArdAutoPasteboardAction::sync());
     }
 
     if security == SecurityType::ULTRA {

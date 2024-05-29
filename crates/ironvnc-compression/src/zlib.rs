@@ -3,7 +3,8 @@
 //! NOTE: current implementation is based on `flate2` library, which is not `no_std` compatible.
 //! However, it is possible to change the backend later down the line (current module API is `no_std`-ready)
 
-use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
+pub use flate2::FlushCompress;
+use flate2::{Compress, Compression, Decompress, FlushDecompress, Status};
 use ironvnc_core::{cast_length, Error, ErrorContext, WriteBuf};
 
 const CHUNK_SIZE: usize = 1024;
@@ -86,9 +87,19 @@ fn decompression_error(reason: String) -> Error {
 }
 
 /// Zlib compression configuration.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompressionConfig {
     header_included: bool,
+    flush_compress: FlushCompress,
+}
+
+impl Default for CompressionConfig {
+    fn default() -> Self {
+        Self {
+            header_included: false,
+            flush_compress: FlushCompress::Finish,
+        }
+    }
 }
 
 impl CompressionConfig {
@@ -97,18 +108,25 @@ impl CompressionConfig {
         self.header_included = true;
         self
     }
+
+    pub fn with_flush(mut self, flush_compress: FlushCompress) -> Self {
+        self.flush_compress = flush_compress;
+        self
+    }
 }
 
 /// Zlib compressor.
 #[derive(Debug)]
 pub struct Compressor {
     inner: Compress,
+    flush_compress: FlushCompress,
 }
 
 impl Compressor {
     pub fn new(config: CompressionConfig) -> Self {
         Self {
             inner: Compress::new(Compression::fast(), config.header_included),
+            flush_compress: config.flush_compress,
         }
     }
 
@@ -122,7 +140,7 @@ impl Compressor {
 
             let status = self
                 .inner
-                .compress(input, output.unfilled_mut(), FlushCompress::Finish)
+                .compress(input, output.unfilled_mut(), self.flush_compress)
                 .map_err(|err| compression_error(err.to_string()))?;
 
             let read_after: usize = cast_length!(self.inner.total_in(), "Zlib compressor", "read bytes")?;
@@ -139,7 +157,18 @@ impl Compressor {
                     output.initialize(CHUNK_SIZE);
                 }
                 Status::StreamEnd => break,
-                Status::Ok => {}
+                Status::Ok => {
+                    // Zlib has a few flush compression mods:
+                    // `Sync`, `Full` and `Partial`: pending output is flushed to the output buffer and the output is aligned on a byte boundary.
+                    // `None`: the underlying stream to decide how much data to accumulate before producing output.
+                    // `Finish`: indicates that the pending input is processed and pending output is flushed.
+                    // This way we have to exit on any mode differ from `Finish` as otherwise we have an infinitive loop here.
+                    if let FlushCompress::Finish = self.flush_compress {
+                        continue;
+                    }
+
+                    break;
+                }
             }
         }
 

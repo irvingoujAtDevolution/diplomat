@@ -314,24 +314,27 @@ impl Session {
 
     pub fn process_action<A>(
         &mut self,
-        action: A,
+        mut action: A,
         out: &mut WriteBuf,
         _token: ReadyToProcess,
     ) -> SessionResult<MustPoll>
     where
         A: SessionAction,
     {
-        self.process_action_impl(action, out).map(|_| MustPoll { _priv: () })
+        // Non-generic in a generic function pattern.
+        // Reference: https://www.possiblerust.com/pattern/non-generic-inner-functions
+        self.process_action_impl(&mut action, out)
+            .map(|_| MustPoll { _priv: () })
     }
 
-    pub(crate) fn process_action_impl<A>(&mut self, mut action: A, out: &mut WriteBuf) -> SessionResult<()>
-    where
-        A: SessionAction,
-    {
-        let type_id = A::type_id();
-
+    pub(crate) fn process_action_impl(
+        &mut self,
+        action: &mut dyn SessionAction,
+        out: &mut WriteBuf,
+    ) -> SessionResult<()> {
+        let type_id = action.as_any().type_id();
         if let Some(handler) = self.action_handlers.get_mut(&type_id) {
-            handler.handle(&mut self.ctx, &mut action, out)?;
+            handler.handle(&mut self.ctx, action, out)?;
         } else {
             warn!("Received an action for which no handler is registered (probably a bug)");
         }

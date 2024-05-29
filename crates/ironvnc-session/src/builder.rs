@@ -7,8 +7,8 @@ use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
 use crate::desktop_size::DesktopSize;
 use crate::{
-    make_rectangle_handler, ActionHandler, MessageHandler, MustPoll, RectangleHandler, Session, SessionCtx,
-    SessionEvent, SessionResult, SetDesktopSizeAction,
+    make_rectangle_handler, ActionHandler, MessageHandler, MustPoll, RectangleHandler, Session, SessionAction,
+    SessionCtx, SessionEvent, SessionResult, SetDesktopSizeAction,
 };
 
 type EncodingFilterFn = Box<dyn FnMut(EncodingId) -> bool>;
@@ -18,6 +18,7 @@ pub struct SessionBuilder {
     message_handlers: Vec<Box<dyn MessageHandler>>,
     rectangle_handlers: Vec<Box<dyn RectangleHandler>>,
     action_handlers: Vec<Box<dyn ActionHandler>>,
+    setup_actions: Vec<Box<dyn SessionAction>>,
     presets: Vec<Box<dyn SessionPreset>>,
     desktop_size: Option<(DesktopSize, u32)>,
     encoding_filter: EncodingFilterFn,
@@ -34,6 +35,7 @@ impl SessionBuilder {
             message_handlers: Vec::new(),
             rectangle_handlers: Vec::new(),
             action_handlers: Vec::new(),
+            setup_actions: Vec::new(),
             presets: Vec::new(),
             desktop_size: None,
             encoding_filter: default_encoding_filter(),
@@ -111,6 +113,15 @@ impl SessionBuilder {
         self.desktop_size = Some((desktop_size, flags));
     }
 
+    pub fn add_setup_action<T: SessionAction + 'static>(&mut self, action: T) {
+        self.setup_actions.push(Box::new(action));
+    }
+
+    pub fn with_setup_action<T: SessionAction + 'static>(mut self, action: T) -> Self {
+        self.add_setup_action(action);
+        self
+    }
+
     /// Builds the session and return a frame lock token type
     ///
     /// The frame lock token type ensure that any event which may have been enqueued by the presets is pumped prior to
@@ -146,6 +157,10 @@ impl SessionBuilder {
         if let Some((desktop_size, flags)) = self.desktop_size {
             defer_configuring_desktop_size(&mut session, desktop_size, flags);
         }
+
+        self.setup_actions
+            .into_iter()
+            .for_each(|action| process_setup_action(&mut session, action));
 
         (session, self.must_poll)
     }
@@ -256,7 +271,7 @@ fn defer_configuring_desktop_size(session: &mut Session, desktop_size: DesktopSi
             ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
                 move |session: &mut Session, out: &mut WriteBuf| {
                     // Request a Preset to request desktop size configuration on the remote system.
-                    session.process_action_impl(SetDesktopSizeAction { width, height, flags }, out)?;
+                    session.process_action_impl(&mut SetDesktopSizeAction { width, height, flags }, out)?;
 
                     // We want to request desktop size only once. Set back the original handler.
                     session.register_rectangle_handler(original_handler);
@@ -268,4 +283,14 @@ fn defer_configuring_desktop_size(session: &mut Session, desktop_size: DesktopSi
             Ok(())
         }
     }
+}
+
+fn process_setup_action(session: &mut Session, mut action: Box<dyn SessionAction>) {
+    session.ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
+        move |session: &mut Session, out: &mut WriteBuf| {
+            session.process_action_impl(action.as_mut(), out)?;
+
+            Ok(())
+        },
+    )));
 }
