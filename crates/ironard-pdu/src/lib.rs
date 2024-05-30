@@ -3,6 +3,7 @@
 
 extern crate alloc;
 
+mod ard_state_change;
 mod ard_viewer_info;
 mod auto_frame_update;
 mod clipboard;
@@ -21,10 +22,8 @@ use ironvnc_core::{
 
 #[rustfmt::skip]
 pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, DisplayInfoPduHint};
-pub use ard_viewer_info::{
-    ArdCommandSupportHint, ArdStateChange, ArdViewerInfo, OwnedArdStateChange, ARD_MSG_STATE_CHANGE_ID,
-    ARD_STATE_CHANGE_SERVER_PASTEBOARD_UPDATED,
-};
+pub use ard_state_change::{ArdStateChange, ArdStateChangeEvent, ArdStateChangeHint, OwnedArdStateChange};
+pub use ard_viewer_info::{ArdViewerInfo, ArdViewerInfoHint};
 pub use auto_frame_update::ArdAutoFrameUpdate;
 pub use clipboard::{
     ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardHint, ArdClipboardItem,

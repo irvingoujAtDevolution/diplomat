@@ -1,9 +1,9 @@
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientPduHint, ArdClipboardData, ArdClipboardFlavor, ArdClipboardHint,
-    ArdClipboardItem, ArdCommandSupportHint, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent,
-    ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent,
-    ArdServerDragEventPduHint, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo, CursorPduHint,
+    ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2,
+    ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent,
+    ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint, ArdSetDisplay,
+    ArdSetServerScaling, ArdStateChange, ArdStateChangeHint, ArdViewerInfo, ArdViewerInfoHint, CursorPduHint,
     DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_consumed_equal_frame_length_property, frame_length_tests};
@@ -49,11 +49,10 @@ fn consume_as_much_as_advertised() {
                 ArdClipboardHint::RequestClipboard => assert_consumed_equal_frame_length_property::<ArdRequestClipboard>(&payload),
                 ArdClipboardHint::AutoPasteboard => assert_consumed_equal_frame_length_property::<ArdAutoPasteboard>(&payload),
             }
-        } else if let Some(hint) = ironvnc_core::hint_downcast::<ArdCommandSupportHint>(hint).copied() {
-            match hint {
-                ArdCommandSupportHint::ViewerInfo => assert_consumed_equal_frame_length_property::<ArdViewerInfo>(&payload),
-                ArdCommandSupportHint::StateChange => assert_consumed_equal_frame_length_property::<ArdStateChange>(&payload),
-            }
+        } else if ironvnc_core::hint_is::<ArdViewerInfoHint>(hint) {
+            assert_consumed_equal_frame_length_property::<ArdViewerInfo>(&payload);
+        } else if ironvnc_core::hint_is::<ArdStateChangeHint>(hint) {
+            assert_consumed_equal_frame_length_property::<ArdStateChange>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }

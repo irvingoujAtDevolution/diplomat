@@ -4,9 +4,8 @@ use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor,
     ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdRequestClipboard,
     ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay,
-    ArdSetServerScaling, ArdStateChange, ArdViewerInfo, ARD_MSG_STATE_CHANGE_ID, ARD_SCROLL_WHEEL_EVENT_ID,
-    ARD_STATE_CHANGE_SERVER_PASTEBOARD_UPDATED, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,
-    NSEVENT_PHASE_NONE,
+    ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, ARD_SCROLL_WHEEL_EVENT_ID,
+    NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor, FlushCompress};
 use ironvnc_core::{
@@ -547,7 +546,7 @@ pub fn on_viewer_info(_: SetViewerInfoAction, out: &mut WriteBuf) -> SessionResu
         osx_patch_version: 5,
         viewer_command: [0; 32],
     }
-    .set_viewer_command_support(ARD_MSG_STATE_CHANGE_ID, true)?
+    .set_viewer_command_support(ArdStateChange::MESSAGE_TYPE, true)?
     .encode_buf(out)?;
 
     Ok(())
@@ -565,9 +564,10 @@ impl MessageHandler for ArdStateChangeHandler {
     }
 
     fn handle(&mut self, _: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {
-        let response = ArdStateChange::decode(frame)?;
+        let state = ArdStateChange::decode(frame)?;
+        debug!(event=?state.event_type, "Server sent ArdStateChange");
 
-        if response.message_type == ARD_STATE_CHANGE_SERVER_PASTEBOARD_UPDATED {
+        if state.event_type == ArdStateChangeEvent::SERVER_PASTEBOARD_UPDATED {
             ArdRequestClipboard {
                 promised: false,
                 // FreeVNC uses 1234 as the session id unconditionally. We do the same.

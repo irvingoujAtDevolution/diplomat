@@ -3,7 +3,7 @@ use ironard_pdu::{
     ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
     ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard,
     ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay,
-    ArdSetServerScaling, ArdStateChange, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData,
+    ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData,
     OwnedArdClipboardFlavor, OwnedArdClipboardItem, OwnedArdCursorImageAlpha, OwnedArdServerClipboardResponse,
     OwnedArdServerDragEvent, OwnedArdStateChange,
 };
@@ -41,6 +41,10 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(ard_clipboard_item()).prop_map(|(_, payload)| (ArdClipboardItem::HINT, payload)),
         payload(ard_clipboard_data()).prop_map(|(_, payload)| (ArdClipboardData::HINT, payload)),
         payload(ard_server_clipboard_response()).prop_map(|(_, payload)| (ArdServerClipboardResponse::HINT, payload)),
+        payload(ard_request_clipboard()).prop_map(|(_, payload)| (ArdRequestClipboard::HINT, payload)),
+        payload(ard_viewer_info()).prop_map(|(_, payload)| (ArdViewerInfo::HINT, payload)),
+        payload(ard_state_change()).prop_map(|(_, payload)| (ArdStateChange::HINT, payload)),
+        payload(ard_auto_pasteboard()).prop_map(|(_, payload)| (ArdAutoPasteboard::HINT, payload)),
     ]
     .no_shrink()
 }
@@ -319,13 +323,13 @@ pub fn ard_state_change() -> impl Strategy<Value = ArdStateChange<'static>> {
         .prop_flat_map(|data_size| {
             (
                 prop::num::u16::ANY,
-                prop::num::u16::ANY,
+                prop::num::u16::ANY.prop_map(ArdStateChangeEvent),
                 vec(prop::num::u8::ANY, data_size).prop_map(VncSlice::from_bytes),
             )
         })
-        .prop_map(|(flags, message_type, data)| OwnedArdStateChange {
+        .prop_map(|(flags, event_type, data)| OwnedArdStateChange {
             flags,
-            message_type,
+            event_type,
             data,
         })
 }
