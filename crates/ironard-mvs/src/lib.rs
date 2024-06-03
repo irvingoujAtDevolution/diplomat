@@ -77,6 +77,7 @@ pub struct MvsDecoder {
     chrominance_quant: [i16x8; 8],
     huff_derived_table: DerivedTable,
     simd_constants: SimdConstants,
+    pending_resize: Option<(usize, usize)>,
 }
 
 impl MvsDecoder {
@@ -103,6 +104,7 @@ impl MvsDecoder {
             chrominance_quant,
             huff_derived_table: DerivedTable::new()?,
             simd_constants: SimdConstants::new(),
+            pending_resize: None,
         })
     }
 
@@ -119,10 +121,26 @@ impl MvsDecoder {
 
         self.tiles.clear();
         self.tiles.resize(tiles_per_row * tiles_per_col, TileContext::new());
-
+        self.cache.reset_next_index();
         self.tiles_per_row = tiles_per_row;
 
         Ok(())
+    }
+
+    pub fn pending_resize(&mut self, width: usize, height: usize) -> Result<(), Error> {
+        self.pending_resize = Some((width, height));
+
+        // We need
+        // to remember the current cache index
+        // as it's going to be the new start index after resetting the decoder.
+        // Otherwise, we're going to end up with a lot of visual artifacts.
+        self.cache.use_current_index_after_reset();
+
+        Ok(())
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.seq_id != 0
     }
 
     #[cfg(feature = "internal")]
@@ -534,13 +552,15 @@ impl MvsDecoder {
 }
 
 fn draw_tile(tile: Tile, pixels: ImgRef<RGB8>, framebuffer: &mut Framebuffer) -> Result<(), Error> {
-    let mut framebuffer = framebuffer.buffer_mut();
-    let mut damaged = framebuffer.sub_image_mut(tile.left, tile.top, tile.width, tile.height);
-
-    for (damaged, new) in damaged.rows_mut().zip(pixels.rows()) {
-        let row_size = usize::min(damaged.len(), new.len());
-        damaged[..row_size].copy_from_slice(&new[..row_size]);
-    }
+    framebuffer.fill_region_with_pixels(
+        pixels,
+        Region {
+            left: tile.left,
+            top: tile.top,
+            width: tile.width,
+            height: tile.height,
+        },
+    );
 
     Ok(())
 }
@@ -807,7 +827,7 @@ fn mvs_partial_dct_read_new_coeff_one_bit(old_coeff: i8, reader: &mut BitReader)
 
 impl PixelsDecoder for MvsDecoder {
     fn decode(&mut self, raw_data: &[u8], region: Region, framebuffer: &mut Framebuffer) -> Result<(), Error> {
-        let check_if_region_is_valid = || -> Result<(), Error> {
+        let check_if_region_is_valid = |framebuffer: &mut Framebuffer, region: Region| -> Result<(), Error> {
             if framebuffer.width() < region.width.saturating_add(region.left)
                 || framebuffer.height() < region.height.saturating_add(region.top)
             {
@@ -834,12 +854,30 @@ impl PixelsDecoder for MvsDecoder {
 
         match update_type {
             MvsUpdateType::Primary(header) => {
-                check_if_region_is_valid()?;
+                // After a resize on the server,
+                // the ARD server sends a primary message
+                // with a full screen repaint.
+                // It's the most reliable way to detect a resize
+                // because even after receiving DisplayInfo2 with the new desktop resolution,
+                //  there still can be a few in-flight updates
+                // that we need to process before resetting the decoder.
+                if let Some((new_width, new_height)) = self.pending_resize {
+                    let is_whole_screen_repainted =
+                        region.width == new_width && region.height == new_height && region.top == 0 && region.left == 0;
+
+                    if is_whole_screen_repainted {
+                        self.pending_resize = None;
+                        self.reset(new_width, new_height)?;
+                        framebuffer.reset_with_color(new_width, new_height, COLOR_DARK);
+                    }
+                }
+
+                check_if_region_is_valid(framebuffer, region)?;
 
                 self.decode_primary(header, &mut cursor, region, framebuffer)?;
             }
             MvsUpdateType::Partial(header) => {
-                check_if_region_is_valid()?;
+                check_if_region_is_valid(framebuffer, region)?;
 
                 self.decode_partial(header, &mut cursor, region, framebuffer)?;
             }

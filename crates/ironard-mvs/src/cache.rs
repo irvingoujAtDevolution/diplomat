@@ -12,11 +12,20 @@ pub struct MvsCache {
     // INVARIANT: next_cache_index < 65000 (MVS_CACHE_MAX_SIZE)
     next_cache_index: usize,
     last_accessed_index: usize,
+    next_index_after_reset: usize,
 }
 
 impl MvsCache {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn reset_next_index(&mut self) {
+        self.next_cache_index = self.next_index_after_reset;
+    }
+
+    pub fn use_current_index_after_reset(&mut self) {
+        self.next_index_after_reset = self.next_cache_index;
     }
 
     pub fn push(&mut self, cache: [RGB8; 64]) {
@@ -54,6 +63,7 @@ impl Default for MvsCache {
             cached: vec![[RGB8::default(); 64]; MVS_CACHE_MAX_SIZE],
             next_cache_index: 1,
             last_accessed_index: 0,
+            next_index_after_reset: 0,
         }
     }
 }

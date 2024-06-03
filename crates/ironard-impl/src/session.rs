@@ -176,7 +176,8 @@ pub fn on_display_info_2(
                         .as_any_mut()
                         .downcast_mut::<MvsRectangleHandler>()
                         .expect("MvsDecoder is expected to be registered for EncodingId::ARD_MVS");
-                    decoder.1.reset(usize::from(width), usize::from(height))?;
+
+                    decoder.1.pending_resize(width_usize, height_usize)?;
 
                     session.register_rectangle_handler(handler);
                 }
@@ -190,6 +191,7 @@ pub fn on_display_info_2(
     // `ArdSetDisplay` -> `ArdSetServerScaling` -> `FramebufferUpdateRequest` -> `ArdAutoFrameUpdate`.
     // See FreeVNC source for reference: https://github.com/Devolutions/freevnc/blob/d646458241ad4bad7f83fe9c6b50461e58c82bbe/libfreevnc/client.c#L774-L850
 
+    // TODO: Move ArdSetDisplay logic out of DisplayInfo2 handling.
     ArdSetDisplay {
         global: screen_id == ARD_GLOBAL_SCREEN_ID,
         reserved: 0,
