@@ -29,4 +29,3 @@ tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 bitreader = "0.3"
 wide = "0.7"
-safe_arch = "0.7"
