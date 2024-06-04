@@ -259,6 +259,7 @@ fn resize_window(ctx: &mut SessionCtx, out: &mut WriteBuf, width: usize, height:
     // Reset framebuffer width and height when server sent a new width or height
     // because server may reject SetDesktopSize message and fallback to the old width and high.
     if ctx.framebuffer.width() != width || ctx.framebuffer.height() != height {
+        // FIXME: use the framebuffer operation queue
         ctx.framebuffer
             .reset_with_color(width, height, ironvnc_graphics::COLOR_DARK);
 

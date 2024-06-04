@@ -21,8 +21,8 @@ use ironvnc_rfc6143_impl::{
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc_rfc6143_pdu::clipboard::VncClipboard;
 use ironvnc_session::{
-    make_action_handler, make_rectangle_handler, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent,
-    SessionPreset, SessionResult,
+    make_action_handler, make_rectangle_handler, FramebufferOp, MessageHandler, Session, SessionAction, SessionCtx,
+    SessionEvent, SessionPreset, SessionResult,
 };
 
 use crate::cursor::ArdCursorImageDecoder;
@@ -41,12 +41,12 @@ pub struct ArdPreset {
 
 // Internal extension
 #[derive(Clone, Copy)]
-struct DisplayId(u32);
+struct SelectedDisplayId(u32);
 
 impl SessionPreset for ArdPreset {
     fn apply(&mut self, session: &mut Session) {
         if let Some(id) = self.display_id.take() {
-            session.ctx.extensions.insert(DisplayId(id));
+            session.ctx.extensions.insert(SelectedDisplayId(id));
         }
 
         session.ctx.extensions.insert(ArdInputEncryptor {
@@ -100,11 +100,6 @@ impl SessionPreset for ArdPreset {
 
         // Override clipboard actions handlers.
         session.register_action_handler(make_action_handler(on_cut_text));
-        // When using ARD auto updates (continuous updates), sending an initial FramebufferUpdateRequest
-        // results in incorrect frame updates. (Empirically observed.)
-        // For this reason, we disable the initial FramebufferUpdateRequest by setting continuous_updates to true
-        // immediately.
-        session.ctx.continuous_updates = true;
     }
 }
 
@@ -140,14 +135,14 @@ pub fn on_display_info_2(
 ) -> SessionResult<()> {
     debug!(%display_info2);
 
-    let display_id = ctx.extensions.get::<DisplayId>().copied();
+    let selected_display_id = ctx.extensions.get::<SelectedDisplayId>().copied();
 
     let ArdDisplaySelected {
         screen_id,
         width,
         height,
         scale_factor,
-    } = select_ard_display(display_info2, display_id);
+    } = select_ard_display(display_info2, selected_display_id);
 
     info!(
         screen_id,
@@ -157,35 +152,8 @@ pub fn on_display_info_2(
         "Select ARD screen"
     );
 
-    let width_usize = usize::from(width);
-    let height_usize = usize::from(height);
-
     ctx.event_queue
         .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
-    ctx.event_queue.enqueue(SessionEvent::FramebufferResized {
-        width: width_usize,
-        height: height_usize,
-    });
-
-    if width_usize != ctx.framebuffer.width() || height_usize != ctx.framebuffer.height() {
-        ctx.event_queue
-            .enqueue(SessionEvent::Callback(Box::new(move |session, _| {
-                if let Some(mut handler) = session.unregister_rectangle_handler(EncodingId::ARD_MVS) {
-                    let decoder = handler
-                        .as_mut()
-                        .as_any_mut()
-                        .downcast_mut::<MvsRectangleHandler>()
-                        .expect("MvsDecoder is expected to be registered for EncodingId::ARD_MVS");
-
-                    decoder.1.pending_resize(width_usize, height_usize)?;
-
-                    session.register_rectangle_handler(handler);
-                }
-                Ok(())
-            })));
-    }
-
-    ctx.framebuffer.reset_with_color(width_usize, height_usize, COLOR_DARK);
 
     // Messages order is important when handling DisplayInfo2.
     // `ArdSetDisplay` -> `ArdSetServerScaling` -> `FramebufferUpdateRequest` -> `ArdAutoFrameUpdate`.
@@ -224,6 +192,48 @@ pub fn on_display_info_2(
     }
     .encode_buf(out)?;
 
+    ctx.framebuffer_ops.enqueue(FramebufferOp::Callback(Box::new(
+        move |session: &mut Session, _: &mut WriteBuf| {
+            let width = usize::from(width);
+            let height = usize::from(height);
+
+            session
+                .ctx
+                .event_queue
+                .enqueue(SessionEvent::FramebufferResized { width, height });
+
+            // There still can be few in-flight updates when MVS is used.
+            // If MVS is used,
+            // we don't need
+            // to reset Framebuffer this way the decoding still is able to process
+            // the leftover updates,
+            // and MvsDecoder will itself reset the Framebuffer update when needed.
+            let mut is_mvs_used = false;
+            if width != session.ctx.framebuffer.width() || height != session.ctx.framebuffer.height() {
+                if let Some(mut handler) = session.unregister_rectangle_handler(EncodingId::ARD_MVS) {
+                    let decoder = handler
+                        .as_mut()
+                        .as_any_mut()
+                        .downcast_mut::<MvsRectangleHandler>()
+                        .expect("MvsDecoder is expected to be registered for EncodingId::ARD_MVS");
+
+                    if decoder.1.is_active() {
+                        is_mvs_used = true;
+                        decoder.1.pending_resize(width, height)?;
+                    }
+
+                    session.register_rectangle_handler(handler);
+                }
+            }
+
+            if !is_mvs_used {
+                session.ctx.framebuffer.reset_with_color(width, height, COLOR_DARK);
+            }
+
+            Ok(())
+        },
+    )));
+
     ArdAutoFrameUpdate {
         enabled: true,
         interval: 0,
@@ -246,9 +256,12 @@ struct ArdDisplaySelected {
     scale_factor: f64,
 }
 
-fn select_ard_display(display_info2: ArdDisplayInfo2, display_id: Option<DisplayId>) -> ArdDisplaySelected {
-    if let Some(display) =
-        display_id.and_then(|display_id| display_info2.displays.iter().find(|display| display.id == display_id.0))
+fn select_ard_display(
+    display_info2: ArdDisplayInfo2,
+    selected_display_id: Option<SelectedDisplayId>,
+) -> ArdDisplaySelected {
+    if let Some(display) = selected_display_id
+        .and_then(|display_id| display_info2.displays.iter().find(|display| display.id == display_id.0))
     {
         ArdDisplaySelected {
             screen_id: display.id,

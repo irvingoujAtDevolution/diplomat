@@ -16,8 +16,8 @@ use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, MandatoryServerMessageContext};
 
 use crate::{
-    ActionHandler, EventQueue, Extensions, IntoBox, MessageHandler, RectangleHandler, SessionAction, SessionBuilder,
-    SessionEvent, SessionResult,
+    ActionHandler, EventQueue, Extensions, FramebufferOp, FramebufferOpQueue, IntoBox, MessageHandler,
+    RectangleHandler, SessionAction, SessionBuilder, SessionEvent, SessionResult,
 };
 
 /// A generic, sans-IO framework for a VNC (or RFB) session
@@ -70,6 +70,7 @@ pub struct SessionCtx {
     pub pointer: PointerCtx,
     pub pointer_icon: PointerIcon,
     pub event_queue: EventQueue,
+    pub framebuffer_ops: FramebufferOpQueue,
     pub extensions: Extensions,
     pub server_name: VncString,
     pub file_transfer_available: bool,
@@ -135,6 +136,7 @@ impl Session {
                 },
                 pointer_icon: PointerIcon::new_empty(),
                 event_queue: EventQueue::default(),
+                framebuffer_ops: FramebufferOpQueue::default(),
                 extensions: Extensions::new(),
                 server_name: server_init.name.into_owned(),
                 file_transfer_available: false,
@@ -255,6 +257,19 @@ impl Session {
             // We save one pointer indirection and a map lookup by handling it this way.
             // We explicitly do not allow overriding it, and instead rectangle handlers should be registered.
 
+            // Pump one framebuffer operation from the queue and apply it.
+            if let Some(op) = self.ctx.framebuffer_ops.inner.pop_front() {
+                match op {
+                    FramebufferOp::Nop => {}
+                    FramebufferOp::ResizeFramebuffer {
+                        width,
+                        height,
+                        background_color,
+                    } => self.ctx.framebuffer.reset_with_color(width, height, background_color),
+                    FramebufferOp::Callback(callback) => callback(self, out)?,
+                }
+            }
+
             let message_ctx = MandatoryServerMessageContext {
                 pixel_format: self.ctx.display.pixel_format,
                 encoding_set: self.ctx.encoding_set.as_ref(),
@@ -288,19 +303,21 @@ impl Session {
                         .handle(&mut self.ctx, header, payload, out)
                         .context("message handler")?;
                 }
+            }
 
-                // Request next frame immediately unless continuous update mode is enabled.
-                if !self.ctx.continuous_updates {
-                    FramebufferUpdateRequest {
-                        incremental: true,
-                        x_position: 0,
-                        y_position: 0,
-                        width: cast_int!(self.ctx.framebuffer.width(), "FramebufferUpdateRequest", "width")?,
-                        height: cast_int!(self.ctx.framebuffer.height(), "FramebufferUpdateRequest", "height")?,
-                    }
-                    .encode_buf(out)
-                    .context("framebuffer update request")?;
+            // Request next frame immediately unless continuous update mode is enabled.
+            if !self.ctx.continuous_updates {
+                FramebufferUpdateRequest {
+                    incremental: true,
+                    x_position: 0,
+                    y_position: 0,
+                    width: cast_int!(self.ctx.framebuffer.width(), "FramebufferUpdateRequest", "width")?,
+                    height: cast_int!(self.ctx.framebuffer.height(), "FramebufferUpdateRequest", "height")?,
                 }
+                .encode_buf(out)
+                .context("framebuffer update request")?;
+
+                self.ctx.framebuffer_ops.enqueue(FramebufferOp::Nop);
             }
         } else if let Some(handler) = self.message_handlers.get_mut(&message_type) {
             handler.handle(&mut self.ctx, frame, out).context("message handler")?;

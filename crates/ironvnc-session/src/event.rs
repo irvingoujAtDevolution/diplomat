@@ -318,3 +318,39 @@ pub enum ChatEvent {
     /// Server finished chat.
     Finish,
 }
+
+#[derive(Default)]
+pub struct FramebufferOpQueue {
+    pub(crate) inner: VecDeque<FramebufferOp>,
+}
+
+impl FramebufferOpQueue {
+    /// Returns the number of enqueued events
+    pub fn len(&self) -> usize {
+        self.inner.len()
+    }
+
+    /// Returns `true` if the queue is empty.
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+
+    /// Enqueues a new framebuffer operation
+    pub fn enqueue(&mut self, op: FramebufferOp) {
+        self.inner.push_back(op);
+    }
+}
+
+/// Framebuffer operation to execute when receiving a framebuffer update
+pub enum FramebufferOp {
+    /// Do nothing
+    Nop,
+    /// Clears the buffer, resizes it to new size with a new background color
+    ResizeFramebuffer {
+        width: usize,
+        height: usize,
+        background_color: ironvnc_graphics::RGB8,
+    },
+    /// Arbitrary operation to execute
+    Callback(SessionCallback),
+}

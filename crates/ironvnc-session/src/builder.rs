@@ -7,8 +7,8 @@ use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
 use crate::desktop_size::DesktopSize;
 use crate::{
-    make_rectangle_handler, ActionHandler, MessageHandler, MustPoll, RectangleHandler, Session, SessionAction,
-    SessionCtx, SessionEvent, SessionResult, SetDesktopSizeAction,
+    make_rectangle_handler, ActionHandler, FramebufferOp, MessageHandler, MustPoll, RectangleHandler, Session,
+    SessionAction, SessionCtx, SessionEvent, SessionResult, SetDesktopSizeAction,
 };
 
 type EncodingFilterFn = Box<dyn FnMut(EncodingId) -> bool>;
@@ -229,16 +229,17 @@ fn defer_request_initial_framebuffer_update(session: &mut Session) {
     session.ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
         |session: &mut Session, out: &mut WriteBuf| {
             // Send the initial framebuffer update request with incremental set to false.
-            if !session.ctx.continuous_updates {
-                FramebufferUpdateRequest {
-                    incremental: false,
-                    x_position: 0,
-                    y_position: 0,
-                    width: cast_int!(session.ctx.framebuffer.width(), "Framebuffer", "width")?,
-                    height: cast_int!(session.ctx.framebuffer.height(), "Framebuffer", "height")?,
-                }
-                .encode_buf(out)?;
+            FramebufferUpdateRequest {
+                incremental: false,
+                x_position: 0,
+                y_position: 0,
+                width: cast_int!(session.ctx.framebuffer.width(), "Framebuffer", "width")?,
+                height: cast_int!(session.ctx.framebuffer.height(), "Framebuffer", "height")?,
             }
+            .encode_buf(out)?;
+
+            // Ensure the framebuffer doesn’t get resized on the next framebuffer update message.
+            session.ctx.framebuffer_ops.enqueue(FramebufferOp::Nop);
 
             Ok(())
         },
