@@ -85,7 +85,7 @@ impl RectangleHandler for ArdCursorImageDecoder {
             .remove(&cursor_image.cursor_id)
             .unwrap_or_else(PointerIcon::new_empty);
 
-        let bytes_per_pixel = usize::from(ctx.display.pixel_format.bits_per_pixel.bytes_per_pixel());
+        let bytes_per_pixel = usize::from(ctx.current_display().pixel_format.bits_per_pixel.bytes_per_pixel());
 
         let color_buffer_size = usize::from(header.width) * usize::from(header.height) * bytes_per_pixel;
         let alpha_buffer_size = usize::from(header.width) * usize::from(header.height);

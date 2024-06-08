@@ -1,13 +1,9 @@
 use alloc::boxed::Box;
-#[cfg(not(feature = "std"))]
-use alloc::collections::BTreeMap as Map;
 use core::any::TypeId;
-#[cfg(feature = "std")]
-use std::collections::HashMap as Map;
 
 use anyhow::Context as _;
 use ironvnc_core::{
-    cast_int, DecodeWithContext as _, Encode as _, EncodingId, EncodingSet, FindLengthWithCtx as _, PixelFormat,
+    cast_int, DecodeWithContext as _, Encode as _, EncodingId, EncodingSet, FindLengthWithCtx as _, Map, PixelFormat,
     TypeTag as _, VncString, WriteBuf,
 };
 use ironvnc_graphics::{Framebuffer, PointerIcon, COLOR_DARK};
@@ -19,6 +15,8 @@ use crate::{
     ActionHandler, EventQueue, Extensions, FramebufferOp, FramebufferOpQueue, IntoBox, MessageHandler,
     RectangleHandler, SessionAction, SessionBuilder, SessionEvent, SessionResult,
 };
+
+pub const MAIN_SCREEN_ID: u32 = 0;
 
 /// A generic, sans-IO framework for a VNC (or RFB) session
 ///
@@ -66,7 +64,6 @@ pub struct SessionCtx {
     pub encoding_set: Box<dyn EncodingSet>,
     /// Whether `FramebufferUpdate` messages are sent continuously or not
     pub continuous_updates: bool,
-    pub display: DisplayCtx,
     pub pointer: PointerCtx,
     pub pointer_icon: PointerIcon,
     pub event_queue: EventQueue,
@@ -75,10 +72,28 @@ pub struct SessionCtx {
     pub server_name: VncString,
     pub file_transfer_available: bool,
     pub file_transfer_ctx: Option<FileTransferCtx>,
+    pub displays: Map<u32, DisplayCtx>,
+    pub current_display_id: u32,
+}
+
+impl SessionCtx {
+    pub fn current_display(&self) -> &DisplayCtx {
+        self.displays
+            .get(&self.current_display_id)
+            .expect("current display is always set")
+    }
+
+    pub fn current_display_mut(&mut self) -> &mut DisplayCtx {
+        self.displays
+            .get_mut(&self.current_display_id)
+            .expect("current display is always set")
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DisplayCtx {
+    pub width: usize,
+    pub height: usize,
     pub pixel_format: PixelFormat,
     pub scale_factor: f64,
     pub should_update_scale_factor: bool,
@@ -122,11 +137,6 @@ impl Session {
                 ),
                 encoding_set,
                 continuous_updates: false,
-                display: DisplayCtx {
-                    scale_factor: 1.0,
-                    pixel_format: server_init.pixel_format,
-                    should_update_scale_factor: true,
-                },
                 pointer: PointerCtx {
                     button_mask: MouseButtonMask::empty(),
                     x: 0,
@@ -141,6 +151,21 @@ impl Session {
                 server_name: server_init.name.into_owned(),
                 file_transfer_available: false,
                 file_transfer_ctx: None,
+                displays: {
+                    let mut map = Map::new();
+                    map.insert(
+                        MAIN_SCREEN_ID,
+                        DisplayCtx {
+                            scale_factor: 1.0,
+                            pixel_format: server_init.pixel_format,
+                            should_update_scale_factor: false,
+                            width: usize::from(server_init.framebuffer_width),
+                            height: usize::from(server_init.framebuffer_height),
+                        },
+                    );
+                    map
+                },
+                current_display_id: MAIN_SCREEN_ID,
             },
             message_handlers: Map::new(),
             rectangle_handlers: Map::new(),
@@ -217,8 +242,9 @@ impl Session {
         let message_type = bytes[0];
 
         let length = if message_type == FramebufferUpdate::MESSAGE_TYPE {
+            let current_display = self.ctx.current_display();
             let ctx = MandatoryServerMessageContext {
-                pixel_format: self.ctx.display.pixel_format,
+                pixel_format: current_display.pixel_format,
                 encoding_set: self.ctx.encoding_set.as_ref(),
             };
 
@@ -270,8 +296,10 @@ impl Session {
                 }
             }
 
+            let pixel_format = self.ctx.current_display().pixel_format;
+
             let message_ctx = MandatoryServerMessageContext {
-                pixel_format: self.ctx.display.pixel_format,
+                pixel_format,
                 encoding_set: self.ctx.encoding_set.as_ref(),
             };
 
@@ -293,7 +321,7 @@ impl Session {
                 let payload = self.ctx.encoding_set.unpack_payload(
                     header.encoding_type,
                     &rectangle.encoding_data,
-                    &self.ctx.display.pixel_format,
+                    &pixel_format,
                     header.width,
                     header.height,
                 )?;

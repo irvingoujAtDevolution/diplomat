@@ -653,7 +653,6 @@ async fn ignite_session(
             || -> Duration { Duration::from_secs(time::OffsetDateTime::now_utc().unix_timestamp() as u64) };
 
         builder.add_preset(ArdPreset {
-            display_id: None,
             session_key,
             unix_time_now_callback,
         });
@@ -896,6 +895,9 @@ fn poll_session_events(
             }
             SessionEvent::Chat(_) => {
                 warn!("Chat is not implemented for WEB");
+            }
+            SessionEvent::AvailableDisplays(_) => {
+                warn!("Selecting a display is not implemented for WEB");
             }
         }
     }

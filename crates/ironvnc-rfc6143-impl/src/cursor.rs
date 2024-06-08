@@ -31,7 +31,7 @@ impl RectangleHandler for CursorImageDecoder {
         payload: &[u8],
         _out: &mut ironvnc_core::WriteBuf,
     ) -> anyhow::Result<()> {
-        let DisplayCtx { pixel_format, .. } = &ctx.display;
+        let DisplayCtx { pixel_format, .. } = &ctx.current_display();
 
         if header.width == 0 || header.height == 0 {
             // Some servers (e.g. TightVNC) could sent empty cursor image PDU.

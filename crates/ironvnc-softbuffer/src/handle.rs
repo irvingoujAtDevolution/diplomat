@@ -56,6 +56,7 @@ pub(crate) enum RemoteEvent {
     },
     WindowResizable(bool),
     Chat(ChatRemoteEvent),
+    SelectDisplay(Vec<(u32, RemoteDisplay)>),
     Terminated(anyhow::Result<()>),
 }
 
@@ -148,6 +149,10 @@ impl FrontendHandle {
         self.send_event_impl(RemoteEvent::Chat(ChatRemoteEvent::Message(message)))
     }
 
+    pub fn emit_select_display(&self, available_displays: Vec<(u32, RemoteDisplay)>) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::SelectDisplay(available_displays))
+    }
+
     fn send_event_impl(&self, event: RemoteEvent) -> FrontendStatus {
         match self.proxy.send_event(event) {
             Ok(()) => FrontendStatus::Running,
@@ -164,4 +169,11 @@ pub enum ChatRemoteEvent {
     Open,
     Finish,
     Message(String),
+}
+
+#[derive(Debug)]
+pub struct RemoteDisplay {
+    pub width: usize,
+    pub height: usize,
+    pub scale_factor: f64,
 }

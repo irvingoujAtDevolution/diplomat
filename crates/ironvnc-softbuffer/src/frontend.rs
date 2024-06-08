@@ -404,6 +404,10 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     *exit_result_ref = Err(err);
                 }
             }
+            Event::UserEvent(RemoteEvent::SelectDisplay(available_displays)) => {
+                // TODO(#290): we need the user to choose the right display here:
+                input_callback.on_event(UiEvent::SelectDisplay(available_displays));
+            }
             Event::LoopExiting => {
                 if let Some(cliprdr_proxy) = &cliprdr_proxy_tx {
                     cliprdr_proxy.send_terminate();

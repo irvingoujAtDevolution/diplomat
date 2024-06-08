@@ -55,7 +55,8 @@ impl SessionPreset for RfbextPreset {
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::DESKTOP_NAME, on_desktop_name)));
 
-        let raw_decoder = ironvnc_rfc6143_impl::raw::RawDecoder::new(session.ctx.display.pixel_format);
+        let pixel_format = session.ctx.current_display().pixel_format;
+        let raw_decoder = ironvnc_rfc6143_impl::raw::RawDecoder::new(pixel_format);
         let zlib_decoder = graphics::ZlibDecoder::new(raw_decoder);
         session.register_rectangle_handler((EncodingId::ZLIB, zlib_decoder));
 
@@ -63,8 +64,8 @@ impl SessionPreset for RfbextPreset {
             .ctx
             .event_queue
             .enqueue(SessionEvent::Callback(Box::new(|session, _| {
-                let decoder =
-                    HextileDecoder::new(session.ctx.display.pixel_format).context("Hextile decoder initialization")?;
+                let pixel_format = session.ctx.current_display().pixel_format;
+                let decoder = HextileDecoder::new(pixel_format).context("Hextile decoder initialization")?;
                 session.register_rectangle_handler((EncodingId::HEXTILE, decoder));
 
                 Ok(())
@@ -74,13 +75,12 @@ impl SessionPreset for RfbextPreset {
             .ctx
             .event_queue
             .enqueue(SessionEvent::Callback(Box::new(|session, _| {
-                let decoder =
-                    TightDecoder::new(session.ctx.display.pixel_format).context("Tight decoder initialization")?;
+                let pixel_format = session.ctx.current_display().pixel_format;
+                let decoder = TightDecoder::new(pixel_format).context("Tight decoder initialization")?;
                 session.register_rectangle_handler((EncodingId::TIGHT, decoder));
 
                 // For TightDecoder is responsible for decoding TIGHT_PNG encoding as well.
-                let decoder =
-                    TightDecoder::new(session.ctx.display.pixel_format).context("TightPNG decoder initialization")?;
+                let decoder = TightDecoder::new(pixel_format).context("TightPNG decoder initialization")?;
                 session.register_rectangle_handler((EncodingId::TIGHT_PNG, decoder));
 
                 Ok(())

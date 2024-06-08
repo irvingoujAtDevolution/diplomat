@@ -1,16 +1,16 @@
-use anyhow::Context as _;
+use anyhow::{anyhow, Context as _};
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor,
-    ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdRequestClipboard,
-    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay,
-    ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, ARD_SCROLL_WHEEL_EVENT_ID,
-    NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
+    ArdClipboardItem, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdRequestClipboard, ArdScrollWheelEvent,
+    ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling,
+    ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN,
+    NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor, FlushCompress};
 use ironvnc_core::{
-    cast_length, Decode as _, Encode, EncodingId, Error, FindLength as _, RectangleHeader, Secret, TypeTag as _,
-    VncSlice, VncStr, WriteBuf,
+    cast_int, cast_length, Decode as _, Encode, EncodingId, Error, FindLength as _, Map, RectangleHeader, Secret,
+    StaticName, TypeTag as _, VncSlice, VncStr, WriteBuf,
 };
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
@@ -21,8 +21,8 @@ use ironvnc_rfc6143_impl::{
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc_rfc6143_pdu::clipboard::VncClipboard;
 use ironvnc_session::{
-    make_action_handler, make_rectangle_handler, FramebufferOp, MessageHandler, Session, SessionAction, SessionCtx,
-    SessionEvent, SessionPreset, SessionResult,
+    make_action_handler, make_rectangle_handler, DisplayCtx, FramebufferOp, MessageHandler, Session, SessionAction,
+    SessionCtx, SessionEvent, SessionPreset, SessionResult, MAIN_SCREEN_ID,
 };
 
 use crate::cursor::ArdCursorImageDecoder;
@@ -31,41 +31,34 @@ use crate::AES128_KEY_LEN;
 
 pub type MvsRectangleHandler = (EncodingId, MvsDecoder);
 
-const ARD_GLOBAL_SCREEN_ID: u32 = 0;
-
 pub struct ArdPreset {
-    pub display_id: Option<u32>,
     pub session_key: Secret<[u8; AES128_KEY_LEN]>,
-    pub unix_time_now_callback: UnixTimeNowFn,
+    pub unix_time_now_callback: UnixTimeNowFn, // TODO: just use time crate instead
 }
-
-// Internal extension
-#[derive(Clone, Copy)]
-struct SelectedDisplayId(u32);
 
 impl SessionPreset for ArdPreset {
     fn apply(&mut self, session: &mut Session) {
-        if let Some(id) = self.display_id.take() {
-            session.ctx.extensions.insert(SelectedDisplayId(id));
-        }
-
         session.ctx.extensions.insert(ArdInputEncryptor {
             session_key: self.session_key.clone(),
             last_event_time: None,
             unix_time_now_callback: self.unix_time_now_callback,
         });
 
-        session.register_rectangle_handler(make_rectangle_handler((
-            EncodingId::ARD_CURSOR_IMAGE_ALPHA,
-            on_cursor_image_alpha,
-        )));
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info_2));
         session.register_action_handler(make_action_handler(on_viewer_info));
         session.register_action_handler(make_action_handler(on_set_clipboard_sync));
+        session.register_action_handler(make_action_handler(on_ard_set_display_action));
 
-        let raw_decoder = RawDecoder::new(session.ctx.display.pixel_format);
+        let pixel_format = session
+            .ctx
+            .displays
+            .get(&session.ctx.current_display_id)
+            .expect("current display must be present")
+            .pixel_format;
+
+        let raw_decoder = RawDecoder::new(pixel_format);
         session.register_rectangle_handler(ArdCursorImageDecoder::new(raw_decoder));
 
         // Initializing the MVS decoder is a fallible operation.
@@ -103,14 +96,6 @@ impl SessionPreset for ArdPreset {
     }
 }
 
-// We use the "externally-tagged" approach, because ArdCursorImageAlpha<'_> is not 'static.
-pub fn on_cursor_image_alpha(_: RectangleHeader, payload: &[u8]) -> SessionResult<()> {
-    let cursor_image_alpha = ArdCursorImageAlpha::decode(payload)?;
-    // TODO(#191): support for ARD cursors
-    debug!(cursor_id = ?cursor_image_alpha.cursor_id, "Received ArdCursorImageAlpha");
-    Ok(())
-}
-
 pub fn on_cursor_position(_: ArdCursorPosition, ctx: &mut SessionCtx, header: RectangleHeader) -> SessionResult<()> {
     let x = header.x_position;
     let y = header.y_position;
@@ -135,53 +120,67 @@ pub fn on_display_info_2(
 ) -> SessionResult<()> {
     debug!(%display_info2);
 
-    let selected_display_id = ctx.extensions.get::<SelectedDisplayId>().copied();
+    let pixel_format = ctx.current_display().pixel_format;
 
-    let ArdDisplaySelected {
-        screen_id,
-        width,
-        height,
-        scale_factor,
-    } = select_ard_display(display_info2, selected_display_id);
+    let global_display = DisplayCtx {
+        width: usize::from(display_info2.global_display_width),
+        height: usize::from(display_info2.global_display_height),
+        pixel_format,
+        // This scale factor determination is the same
+        // used in FreeVNC
+        // https://github.com/Devolutions/freevnc/blob/996306be260ae6bbd59156d2ac2a17fc05613cea/libfreevnc/update.c#L2013
+        scale_factor: if display_info2.global_backing_width > display_info2.global_display_width {
+            2.0
+        } else {
+            1.0
+        },
+        should_update_scale_factor: false,
+    };
 
-    info!(
-        screen_id,
-        width,
-        height,
-        scale_factor = format!("{scale_factor:.2}"),
-        "Select ARD screen"
-    );
+    let mut displays = Map::new();
+    displays.insert(MAIN_SCREEN_ID, global_display);
 
-    ctx.event_queue
-        .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
+    for display_info in display_info2.displays.iter() {
+        let display = DisplayCtx {
+            width: usize::from(display_info.backing_right - display_info.backing_left),
+            height: usize::from(display_info.backing_bottom - display_info.backing_top),
+            pixel_format,
+            scale_factor: display_info.backing_scale_factor,
+            should_update_scale_factor: false,
+        };
+
+        displays.insert(display_info.id, display);
+    }
+
+    let mut width = ctx.framebuffer.width();
+    let mut height = ctx.framebuffer.height();
+
+    // First check if the server sent DisplayInfo2
+    // because the current screen got updated on the remote system.
+    if displays
+        .get(&ctx.current_display_id)
+        .is_some_and(|remote_current_display| {
+            remote_current_display.width != width || remote_current_display.height != height
+        })
+    {
+        let remote_current_display = displays
+            .get(&ctx.current_display_id)
+            .expect("checked that value is present in the if above");
+
+        width = remote_current_display.width;
+        height = remote_current_display.height;
+
+        ard_resize(width, height, remote_current_display.scale_factor, ctx);
+    } else {
+        // It's the first server sent us DisplayInfo2.
+        ctx.event_queue.enqueue(SessionEvent::AvailableDisplays(displays));
+    }
 
     // Messages order is important when handling DisplayInfo2.
-    // `ArdSetDisplay` -> `ArdSetServerScaling` -> `FramebufferUpdateRequest` -> `ArdAutoFrameUpdate`.
+    // `FramebufferUpdateRequest` -> `ArdAutoFrameUpdate`.
     // See FreeVNC source for reference: https://github.com/Devolutions/freevnc/blob/d646458241ad4bad7f83fe9c6b50461e58c82bbe/libfreevnc/client.c#L774-L850
-
-    // TODO: Move ArdSetDisplay logic out of DisplayInfo2 handling.
-    ArdSetDisplay {
-        global: screen_id == ARD_GLOBAL_SCREEN_ID,
-        reserved: 0,
-        screen_id,
-    }
-    .encode_buf(out)?;
-
-    if ctx.display.should_update_scale_factor {
-        ctx.display.scale_factor = 1.0 / scale_factor;
-
-        debug!(new_scale_factor = ?ctx.display.scale_factor, "Sending SetServerScaling with updated scale factor");
-
-        ArdSetServerScaling {
-            scaling_factor: ctx.display.scale_factor,
-        }
-        .encode_buf(out)?;
-    }
-
-    // HACK: `DesktopInfo2` messages come in pairs: the first one is sent before updating the scale factor and contains the current scale_factor.
-    // The second one is sent after the update and contains the updated scale_factor.
-    // Thus, we should only change the scale factor every second message. Doing otherwise will result in an infinite cycle of such messages
-    ctx.display.should_update_scale_factor = !ctx.display.should_update_scale_factor;
+    let width = cast_int!(width, "DisplayInfo2 handling", "width")?;
+    let height = cast_int!(height, "DisplayInfo2 handling", "height")?;
 
     FramebufferUpdateRequest {
         incremental: false,
@@ -192,11 +191,27 @@ pub fn on_display_info_2(
     }
     .encode_buf(out)?;
 
+    ArdAutoFrameUpdate {
+        enabled: true,
+        interval: 0,
+        x_pos: 0,
+        y_pos: 0,
+        width,
+        height,
+    }
+    .encode_buf(out)?;
+
+    ctx.continuous_updates = true;
+
+    Ok(())
+}
+
+fn ard_resize(width: usize, height: usize, scale_factor: f64, ctx: &mut SessionCtx) {
+    ctx.event_queue
+        .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
+
     ctx.framebuffer_ops.enqueue(FramebufferOp::Callback(Box::new(
         move |session: &mut Session, _: &mut WriteBuf| {
-            let width = usize::from(width);
-            let height = usize::from(height);
-
             session
                 .ctx
                 .event_queue
@@ -230,63 +245,77 @@ pub fn on_display_info_2(
                 session.ctx.framebuffer.reset_with_color(width, height, COLOR_DARK);
             }
 
+            let current_display = session.ctx.current_display_mut();
+            current_display.width = width;
+            current_display.height = height;
+            current_display.scale_factor = scale_factor;
+
             Ok(())
         },
     )));
+}
 
-    ArdAutoFrameUpdate {
-        enabled: true,
-        interval: 0,
-        x_pos: 0,
-        y_pos: 0,
-        width,
-        height,
+#[derive(Clone)]
+pub struct ArdSetDisplayAction {
+    pub display_id: u32,
+}
+
+impl SessionAction for ArdSetDisplayAction {}
+
+fn on_ard_set_display_action(
+    ArdSetDisplayAction { display_id }: ArdSetDisplayAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let screen = ctx
+        .displays
+        .get_mut(&display_id)
+        .ok_or(anyhow!("there isn't a display with {display_id}"))?;
+
+    debug!(
+        display_id,
+        width = screen.width,
+        height = screen.height,
+        scale_factor = format!("{:.2}", screen.scale_factor),
+        "Selected an ARD screen"
+    );
+
+    let global = display_id == MAIN_SCREEN_ID;
+    ArdSetDisplay {
+        global,
+        reserved: 0,
+        screen_id: if global { u32::MAX } else { display_id },
     }
     .encode_buf(out)?;
 
-    ctx.continuous_updates = true;
+    FramebufferUpdateRequest {
+        incremental: false,
+        x_position: 0,
+        y_position: 0,
+        width: cast_int!(screen.width, FramebufferUpdateRequest::NAME, "width")?,
+        height: cast_int!(screen.height, FramebufferUpdateRequest::NAME, "width")?,
+    }
+    .encode_buf(out)?;
+
+    ctx.current_display_id = display_id;
+
+    if screen.should_update_scale_factor {
+        screen.scale_factor = 1.0 / screen.scale_factor;
+
+        debug!(new_scale_factor=?screen.scale_factor, "Sending SetServerScaling with updated scale factor");
+
+        ArdSetServerScaling {
+            scaling_factor: screen.scale_factor,
+        }
+        .encode_buf(out)?;
+    }
+
+    // HACK: `DesktopInfo2` messages come in pairs: the first one is sent before updating the scale factor and contains the current scale_factor.
+    // The second one is sent after the update and contains the updated scale_factor.
+    // Thus, we should only change the scale factor every second message. Doing otherwise will result in an infinite cycle of such messages
+    screen.should_update_scale_factor = !screen.should_update_scale_factor;
 
     Ok(())
-}
-
-struct ArdDisplaySelected {
-    screen_id: u32,
-    width: u16,
-    height: u16,
-    scale_factor: f64,
-}
-
-fn select_ard_display(
-    display_info2: ArdDisplayInfo2,
-    selected_display_id: Option<SelectedDisplayId>,
-) -> ArdDisplaySelected {
-    if let Some(display) = selected_display_id
-        .and_then(|display_id| display_info2.displays.iter().find(|display| display.id == display_id.0))
-    {
-        ArdDisplaySelected {
-            screen_id: display.id,
-            width: display.backing_right - display.backing_left,
-            height: display.backing_bottom - display.backing_top,
-            scale_factor: display.backing_scale_factor,
-        }
-    } else {
-        // Fallback to the global screen.
-
-        // This scale factor determination is the same that is used in FreeVNC
-        // https://github.com/Devolutions/freevnc/blob/996306be260ae6bbd59156d2ac2a17fc05613cea/libfreevnc/update.c#L2013
-        let scale_factor = if display_info2.global_backing_width > display_info2.global_display_width {
-            2.0
-        } else {
-            1.0
-        };
-
-        ArdDisplaySelected {
-            screen_id: ARD_GLOBAL_SCREEN_ID,
-            width: display_info2.global_backing_width,
-            height: display_info2.global_backing_height,
-            scale_factor,
-        }
-    }
 }
 
 pub fn on_mouse_button(mut action: MouseButtonAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
@@ -404,6 +433,8 @@ pub fn on_wheel(
         momentum_phase,
     );
 
+    let scale_factor = ctx.current_display().scale_factor;
+
     ctx.pointer.wheel_delta_x_acc += delta_x;
     ctx.pointer.wheel_delta_y_acc += delta_y;
 
@@ -417,8 +448,8 @@ pub fn on_wheel(
         let delta_x = ctx.pointer.wheel_delta_x_acc.trunc() as i16;
         let delta_y = ctx.pointer.wheel_delta_y_acc.trunc() as i16;
 
-        let scaled_x_position = (ctx.pointer.x as f64 / ctx.display.scale_factor).round() as u16;
-        let scaled_y_position = (ctx.pointer.y as f64 / ctx.display.scale_factor).round() as u16;
+        let scaled_x_position = (ctx.pointer.x as f64 / scale_factor).round() as u16;
+        let scaled_y_position = (ctx.pointer.y as f64 / scale_factor).round() as u16;
 
         ArdScrollWheelEvent {
             version: 1,

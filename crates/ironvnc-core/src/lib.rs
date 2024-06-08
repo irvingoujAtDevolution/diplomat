@@ -6,6 +6,11 @@
 
 extern crate alloc;
 
+#[cfg(not(feature = "std"))]
+pub use alloc::collections::BTreeMap as Map;
+#[cfg(feature = "std")]
+pub use std::collections::HashMap as Map;
+
 #[macro_use]
 mod macros;
 

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{bail, Context as _};
-use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, SetViewerInfoAction};
+use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion};
@@ -17,8 +17,8 @@ use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{
-    ChatEvent, DesktopSize, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll, ReadyToProcess, Session,
-    SessionEvent, SetDesktopSizeAction,
+    ChatEvent, DesktopSize, DisplayCtx, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll, ReadyToProcess,
+    Session, SessionEvent, SetDesktopSizeAction,
 };
 use ironvnc::ultravnc_impl::{
     FileDownloadAction, FileTransferSendNextChunkAction, FileTransferSessionOpenAction, FileTransferUploadAction,
@@ -28,7 +28,7 @@ use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard::ClientClipboardMessageSender;
 use ironvnc_iced::ClientChatMessageSender;
-use ironvnc_softbuffer::{ChatUiEvent, FrontendHandle, InputEvent, UiEvent};
+use ironvnc_softbuffer::{ChatUiEvent, FrontendHandle, InputEvent, RemoteDisplay, UiEvent};
 use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, TokioRa2Stream};
 use smallvec::SmallVec;
 use tokio::net::TcpStream;
@@ -175,6 +175,7 @@ impl VncSession {
 
         let run_session = || async {
             let file_transfer_options = options.file_transfer_options.take();
+            let preferred_display_id = options.ard_display_id;
             let (session, ready_to_process) = ignite_session(&mut framed, &frontend_handle, connection_result, options)
                 .await
                 .context("ignite session")?;
@@ -187,6 +188,7 @@ impl VncSession {
                 ready_to_process,
                 wheel_speed_factor,
                 file_transfer_options,
+                preferred_display_id,
             )
             .await
             .context("active session")?;
@@ -344,7 +346,6 @@ async fn ignite_session(
         };
 
         builder.add_preset(ArdPreset {
-            display_id: options.ard_display_id,
             session_key,
             unix_time_now_callback,
         });
@@ -385,6 +386,7 @@ async fn ignite_session(
     Ok((session, ready_to_process))
 }
 
+#[allow(clippy::too_many_arguments)]
 #[instrument("session", skip_all)]
 async fn active_session(
     mut framed: LocalTokioFramed<ErasedReadWrite>,
@@ -394,6 +396,7 @@ async fn active_session(
     mut ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
     mut file_transfer_options: Option<FileTransferOptions>,
+    preferred_display_id: Option<u32>,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
@@ -427,7 +430,6 @@ async fn active_session(
     'main_loop: loop {
         // Reset "filled" cursor prior to re-using the buffer.
         out.clear();
-
         let (frame, must_poll) = 'io_loop: loop {
             tokio::select! {
                 result = framed.read_frame(|src| session.find_frame_length(src, &ready_to_process))=> {
@@ -520,6 +522,23 @@ async fn active_session(
                             session
                                 .process_action(action, &mut out, ready_to_process)
                                 .context("process chat action")?
+                        }
+                        UiEvent::SelectDisplay(mut available_displays) => {
+                            // Sort by the display's id,
+                            // this way one with the smallest id is selected by default.
+                             available_displays.sort_by(|first, second| first.0.cmp(&second.0));
+
+                            let display_id =  if preferred_display_id.is_some_and(|preferred_display_id| available_displays.iter().any(|(id, _)| *id == preferred_display_id)) {
+                                preferred_display_id.expect("shouldn't panic since it checked in the if statements")
+                            } else {
+                                let Some(display) = available_displays.first() else {
+                                    continue
+                                };
+                                display.0
+                            };
+
+                            session
+                                .process_action(ArdSetDisplayAction{ display_id }, &mut out, ready_to_process).context("process chat action")?
                         }
                     };
 
@@ -644,6 +663,44 @@ fn poll_session_events(
             }
             SessionEvent::Clipboard(clipboard) => {
                 frontend_handle.emit_clipboard_update(clipboard);
+            }
+            SessionEvent::AvailableDisplays(new_displays) => {
+                {
+                    let mut displays = new_displays
+                        .iter()
+                        .map(|(k, v)| (*k, *v))
+                        .collect::<Vec<(u32, DisplayCtx)>>();
+
+                    displays.sort_by(|first, second| first.0.cmp(&second.0));
+                    let mut current_displays = session
+                        .ctx
+                        .displays
+                        .iter()
+                        .map(|(k, v)| (*k, *v))
+                        .collect::<Vec<(u32, DisplayCtx)>>();
+
+                    current_displays.sort_by(|first, second| first.0.cmp(&second.0));
+
+                    // Do nothing if there isn't new information about displays.
+                    if displays != current_displays {
+                        let available_displays = displays
+                            .iter()
+                            .map(|(k, v)| {
+                                (
+                                    *k,
+                                    RemoteDisplay {
+                                        width: v.width,
+                                        height: v.height,
+                                        scale_factor: v.scale_factor,
+                                    },
+                                )
+                            })
+                            .collect::<Vec<(u32, RemoteDisplay)>>();
+                        session.ctx.displays = new_displays;
+
+                        frontend_handle.emit_select_display(available_displays);
+                    }
+                }
             }
             SessionEvent::Callback(callback) => {
                 callback(session, out).context("callback failure")?;

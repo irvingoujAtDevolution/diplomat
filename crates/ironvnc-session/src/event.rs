@@ -2,10 +2,10 @@ use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use core::fmt::{Debug, Formatter};
 
-use ironvnc_core::WriteBuf;
+use ironvnc_core::{Map, WriteBuf};
 use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 
-use crate::{Extension, FileTransferKind, Session, SessionResult};
+use crate::{DisplayCtx, Extension, FileTransferKind, Session, SessionResult};
 
 pub type SessionCallback = Box<dyn FnOnce(&mut Session, &mut WriteBuf) -> SessionResult<()>>;
 
@@ -60,7 +60,10 @@ pub enum SessionEvent {
         enabled: bool,
     },
     /// The framebuffer has been resized by server
-    FramebufferResized { width: usize, height: usize },
+    FramebufferResized {
+        width: usize,
+        height: usize,
+    },
     /// The framebuffer has been updated at the specified region
     FramebufferUpdated {
         top: u16,
@@ -75,7 +78,10 @@ pub enum SessionEvent {
     /// The cursor framebuffer has changed
     PointerIconChanged,
     /// The pointer has been moved by server
-    PointerMoved { x: u16, y: u16 },
+    PointerMoved {
+        x: u16,
+        y: u16,
+    },
     /// Clipboard data received from the server.
     Clipboard(OwnedVncClipboard),
     /// A [`FnOnce`] which must be called on the [`Session`] which emitted it
@@ -93,6 +99,7 @@ pub enum SessionEvent {
     Custom(Extension),
     /// A file transfer event happened.
     FileTransfer(FileTransferEvent),
+    AvailableDisplays(Map<u32, DisplayCtx>),
     /// Chat event happened.
     Chat(ChatEvent),
     /// The session is terminated
@@ -145,6 +152,9 @@ impl Debug for SessionEvent {
             }
             SessionEvent::Chat(chat) => {
                 write!(f, "Chat({chat:?})")
+            }
+            SessionEvent::AvailableDisplays(displays) => {
+                write!(f, "AvailableDisplays({displays:?})")
             }
             SessionEvent::Terminate => {
                 write!(f, "Terminate")
@@ -207,6 +217,8 @@ impl PartialEq for SessionEvent {
             (SessionEvent::FileTransfer(_), _) => false,
             (SessionEvent::Chat(lhs), SessionEvent::Chat(rhs)) => lhs == rhs,
             (SessionEvent::Chat(_), _) => false,
+            (SessionEvent::AvailableDisplays(lhs), SessionEvent::AvailableDisplays(rhs)) => lhs == rhs,
+            (SessionEvent::AvailableDisplays(_), _) => false,
             (SessionEvent::Terminate, SessionEvent::Terminate) => true,
             (SessionEvent::Terminate, _) => false,
         }

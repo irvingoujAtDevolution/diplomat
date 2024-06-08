@@ -15,7 +15,7 @@ pub fn rfc6143_preset(session: &mut Session) {
     session.register_message_handler(make_message_handler(on_set_color_map_entries));
     session.register_message_handler(ServerCutTextHandler);
 
-    let raw_decoder = crate::raw::RawDecoder::new(session.ctx.display.pixel_format);
+    let raw_decoder = crate::raw::RawDecoder::new(session.ctx.current_display().pixel_format);
     session.register_rectangle_handler((EncodingId::RAW, raw_decoder.clone()));
     session.register_rectangle_handler(CursorImageDecoder::new(raw_decoder));
 
@@ -126,8 +126,9 @@ pub fn make_pointer_event_from_pointer_move_action(
     ctx.pointer.x = to.x;
     ctx.pointer.y = to.y;
 
-    let scaled_x_position = (ctx.pointer.x as f64 / ctx.display.scale_factor).round() as u16;
-    let scaled_y_position = (ctx.pointer.y as f64 / ctx.display.scale_factor).round() as u16;
+    let display = ctx.current_display();
+    let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u16;
+    let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u16;
 
     Ok(PointerEvent {
         button_mask: ctx.pointer.button_mask,
@@ -160,8 +161,9 @@ pub fn make_pointer_event_from_mouse_action(
 
     ctx.pointer.button_mask.set(mask, is_down);
 
-    let scaled_x_position = (ctx.pointer.x as f64 / ctx.display.scale_factor).round() as u16;
-    let scaled_y_position = (ctx.pointer.y as f64 / ctx.display.scale_factor).round() as u16;
+    let display = ctx.current_display();
+    let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u16;
+    let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u16;
 
     Ok(Some(PointerEvent {
         button_mask: ctx.pointer.button_mask,
@@ -242,8 +244,9 @@ pub fn on_wheel(delta_line_x: f32, delta_line_y: f32, ctx: &mut SessionCtx, out:
             ctx.pointer.wheel_delta_y_acc += 1.0;
         }
 
-        let scaled_x_position = (ctx.pointer.x as f64 / ctx.display.scale_factor).round() as u16;
-        let scaled_y_position = (ctx.pointer.y as f64 / ctx.display.scale_factor).round() as u16;
+        let display = ctx.current_display();
+        let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u16;
+        let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u16;
 
         // Scroll one line by pressing the "wheel scroll buttons".
         PointerEvent {
