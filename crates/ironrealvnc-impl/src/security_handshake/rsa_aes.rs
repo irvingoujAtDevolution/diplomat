@@ -1,3 +1,5 @@
+use alloc::boxed::Box;
+
 use ironvnc_connector::{
     Error, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade, TransportUpgradeTypeContext,
 };

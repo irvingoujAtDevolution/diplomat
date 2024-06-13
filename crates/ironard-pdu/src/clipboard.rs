@@ -1,3 +1,6 @@
+use alloc::format;
+use alloc::vec::Vec;
+
 use ironvnc_core::{
     cast_length, check_body_fixed_part_size, check_fixed_part_size, check_size, ensure_body_fixed_part_size,
     ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, BodyFindLength, Decode, DecodeBody, Encode,

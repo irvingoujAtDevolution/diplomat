@@ -31,7 +31,7 @@ ironvnc-rfbext-pdu.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 ironvnc-session = { workspace = true, features = ["std"] }
 ironvnc-rfc6143-impl.workspace = true
-ironultravnc-impl.workspace = true
+ironultravnc-impl = { workspace = true, features = ["std"] }
 ironvnc-rfbext-impl.workspace = true
 proptest = "1.4"
 rand_core = "0.6"

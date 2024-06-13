@@ -1,5 +1,6 @@
 use alloc::boxed::Box;
 use alloc::fmt::Debug;
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use ironvnc_core::{Decode, Encode, IntoOwned, Secret, SecurityType, WriteBuf};

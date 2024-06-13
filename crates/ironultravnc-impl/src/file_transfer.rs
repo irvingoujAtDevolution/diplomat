@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
-use alloc::vec;
 use alloc::vec::{IntoIter, Vec};
+use alloc::{format, vec};
 
 use anyhow::Context;
 use ironultravnc_pdu::file_transfer::{
