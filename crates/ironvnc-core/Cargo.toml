@@ -26,4 +26,4 @@ bstr = ["dep:bstr"]
 bytes = { version = "1.6", optional = true }
 bstr = { version = "1.9", optional = true }
 arbitrary = { version = "1", features = ["derive"], optional = true }
-zeroize = "1.7"
+zeroize = "1.8"
