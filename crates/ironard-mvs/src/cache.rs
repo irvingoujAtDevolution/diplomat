@@ -12,7 +12,6 @@ pub struct MvsCache {
     // INVARIANT: next_cache_index < 65000 (MVS_CACHE_MAX_SIZE)
     next_cache_index: usize,
     last_accessed_index: usize,
-    next_index_after_reset: usize,
 }
 
 impl MvsCache {
@@ -20,12 +19,45 @@ impl MvsCache {
         Self::default()
     }
 
-    pub fn reset_next_index(&mut self) {
-        self.next_cache_index = self.next_index_after_reset;
+    pub fn set_next_cache_index(&mut self, new_next_index: usize) {
+        self.next_cache_index = new_next_index;
     }
 
-    pub fn use_current_index_after_reset(&mut self) {
-        self.next_index_after_reset = self.next_cache_index;
+    pub fn next_cache_index(&mut self) -> usize {
+        self.next_cache_index
+    }
+
+    pub fn shift_cache_entries(&mut self, dst_index: usize, from_index: usize) -> Result<(), Error> {
+        if from_index < dst_index {
+            return Err(Error::Other {
+                context: ErrorContext::new("invalid index to shift cast entries")
+                    .with_reason(format!("dst_index ({dst_index}) is past the from_index ({from_index})")),
+            });
+        }
+
+        if from_index >= self.next_cache_index {
+            return Err(Error::Other {
+                context: ErrorContext::new("invalid index to shift cast entries").with_reason(format!(
+                    "from_index ({from_index}) is higher that current cache end ({})",
+                    self.next_cache_index
+                )),
+            });
+        }
+
+        let entries_count = self.next_cache_index - from_index;
+        let max_available = self.cached.len() - dst_index;
+        if entries_count > self.cached.len() - dst_index {
+            return Err(Error::Other {
+                context: ErrorContext::new("invalid index to shift cast entries").with_reason(format!(
+                    "trying to shift {entries_count} where only possible to shift {max_available}"
+                )),
+            });
+        }
+
+        self.cached.copy_within(from_index..self.next_cache_index, dst_index);
+        self.next_cache_index = dst_index + entries_count;
+
+        Ok(())
     }
 
     pub fn push(&mut self, cache: [RGB8; 64]) {
@@ -63,7 +95,6 @@ impl Default for MvsCache {
             cached: vec![[RGB8::default(); 64]; MVS_CACHE_MAX_SIZE],
             next_cache_index: 1,
             last_accessed_index: 0,
-            next_index_after_reset: 0,
         }
     }
 }

@@ -70,6 +70,8 @@ use crate::misc::{create_multiplier_table, Tile};
 #[derive(Debug)]
 pub struct MvsDecoder {
     cache: MvsCache,
+    watch_for_cache_entries_shift: bool,
+    next_cache_index_before_reset: usize,
     seq_id: usize,
     tiles: Vec<TileContext>,
     tiles_per_row: usize,
@@ -97,6 +99,8 @@ impl MvsDecoder {
 
         Ok(MvsDecoder {
             cache: MvsCache::new(),
+            watch_for_cache_entries_shift: false,
+            next_cache_index_before_reset: 0,
             seq_id: 0,
             tiles: vec![TileContext::new(); tiles_per_row * tiles_per_col],
             tiles_per_row,
@@ -121,8 +125,10 @@ impl MvsDecoder {
 
         self.tiles.clear();
         self.tiles.resize(tiles_per_row * tiles_per_col, TileContext::new());
-        self.cache.reset_next_index();
         self.tiles_per_row = tiles_per_row;
+
+        self.cache.set_next_cache_index(self.next_cache_index_before_reset);
+        self.watch_for_cache_entries_shift = true;
 
         Ok(())
     }
@@ -134,7 +140,7 @@ impl MvsDecoder {
         // to remember the current cache index
         // as it's going to be the new start index after resetting the decoder.
         // Otherwise, we're going to end up with a lot of visual artifacts.
-        self.cache.use_current_index_after_reset();
+        self.next_cache_index_before_reset = self.cache.next_cache_index();
 
         Ok(())
     }
@@ -509,8 +515,37 @@ impl MvsDecoder {
                     let cached = if check_bitreader!(body_reader.read_bool()) {
                         self.cache.last_accessed()?
                     } else {
-                        self.cache
-                            .get(usize::from(check_bitreader!(body_reader.read_u16(16))))?
+                        let index = usize::from(check_bitreader!(body_reader.read_u16(16)));
+
+                        // After a remote screen resizes,
+                        // sometimes it happens that the decoded index points to a cache entry
+                        // that was inserted before the resize.
+                        // It was practically checked that
+                        // using the cache entry leads to visual artifacts.
+                        // Instead,
+                        // we need
+                        // to move all cache entries
+                        // that took place after the last resize
+                        //  to start from the decoded index.
+                        if self.watch_for_cache_entries_shift {
+                            // We shouldn't shift the entries to the decoded index all the time,
+                            // but only when the index is smaller,
+                            // then the last used before a resize,
+                            // because such an unusual index doesn't come after every resize,
+                            // and it's a workaround and not a rule of thumb on how MVS decode should handle screen resizes.
+                            if index < self.next_cache_index_before_reset {
+                                self.cache
+                                    .shift_cache_entries(index, self.next_cache_index_before_reset)?;
+                                self.next_cache_index_before_reset = 0;
+                            }
+
+                            // If such a weird index happens,
+                            // it comes from the first Cached update,
+                            // so it's enough to check only the first Cache partial update after a resize
+                            self.watch_for_cache_entries_shift = false;
+                        }
+
+                        self.cache.get(index)?
                     };
 
                     draw_tile(tile, Img::new(cached, MVS_TILE_SIZE, MVS_TILE_SIZE), framebuffer)?;
