@@ -215,7 +215,8 @@ impl Framebuffer {
             .0
             .sub_image_mut(region.left, region.top, region.width, region.height);
         for (dst, src) in destination.rows_mut().zip(pixels.rows()) {
-            dst.copy_from_slice(src);
+            let row_size = usize::min(dst.len(), src.len());
+            dst[..row_size].copy_from_slice(&src[..row_size]);
         }
     }
 
