@@ -428,25 +428,9 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
         }
     })?;
 
-    // NOTE: the 11 lines below could be written as 3 lines:
-    // ```
-    // result
-    //     .inspect(|()| info!("Terminated gracefully"))
-    //     .inspect_err(|error| error!(error = format!("{error:#}")))
-    // ```
-    // Just waiting for https://github.com/rust-lang/rust/issues/91345
-
-    // Log the result
-    match &exit_result {
-        Ok(()) => {
-            info!("Terminated gracefully");
-        }
-        Err(error) => {
-            error!(error = format!("{error:#}"));
-        }
-    };
-
     exit_result
+        .inspect(|()| info!("Terminated gracefully"))
+        .inspect_err(|error| error!(error = format!("{error:#}")))
 }
 
 /// Converts named keys to X11 keysym.
