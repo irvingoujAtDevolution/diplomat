@@ -449,10 +449,9 @@ impl Encoding for ArdDisplayInfo2 {
     fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
         check_size!(in: bytes, size: Self::TAG_LENGTH);
 
-        // TODO(@CBenoit): use `split_array_ref` when stabilized (https://github.com/rust-lang/rust/issues/90091)
-        let tag: [u8; Self::TAG_LENGTH] = bytes[..Self::TAG_LENGTH].try_into().unwrap();
+        let (tag, _) = bytes.split_first_chunk::<{ Self::TAG_LENGTH }>().unwrap();
 
-        let len = usize::from(u16::from_be_bytes(tag));
+        let len = usize::from(u16::from_be_bytes(*tag));
 
         Ok(Some(Self::TAG_LENGTH + len))
     }

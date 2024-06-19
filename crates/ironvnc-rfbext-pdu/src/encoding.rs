@@ -31,12 +31,10 @@ impl Encoding for Zlib {
     fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
         check_size!(in: bytes, size: Self::TAG_LENGTH);
 
-        // TODO(@CBenoit): use `split_array_ref` when stabilized: https://github.com/rust-lang/rust/issues/90091
-        // Alternatively, `split_first_chunk`: https://github.com/rust-lang/rust/pull/117561
-        let tag: [u8; Self::TAG_LENGTH] = bytes[..Self::TAG_LENGTH].try_into().unwrap();
+        let (tag, _) = bytes.split_first_chunk::<{ Self::TAG_LENGTH }>().unwrap();
 
         // The tag only contains the length of the payload.
-        let len: usize = cast_length!(u32::from_be_bytes(tag), "Zlib encoding", "length")?;
+        let len: usize = cast_length!(u32::from_be_bytes(*tag), "Zlib encoding", "length")?;
 
         Ok(Some(Self::TAG_LENGTH + len))
     }
