@@ -67,6 +67,13 @@ pub(crate) use check_bitreader;
 
 use crate::misc::{create_multiplier_table, Tile};
 
+#[derive(Debug, Copy, Clone)]
+struct PendingResizeCtx {
+    width: usize,
+    height: usize,
+    is_global_screen: bool,
+}
+
 #[derive(Debug)]
 pub struct MvsDecoder {
     cache: MvsCache,
@@ -79,7 +86,7 @@ pub struct MvsDecoder {
     chrominance_quant: [i16x8; 8],
     huff_derived_table: DerivedTable,
     simd_constants: SimdConstants,
-    pending_resize: Option<(usize, usize)>,
+    pending_resize: Option<PendingResizeCtx>,
 }
 
 impl MvsDecoder {
@@ -133,9 +140,13 @@ impl MvsDecoder {
         Ok(())
     }
 
-    pub fn pending_resize(&mut self, width: usize, height: usize) -> Result<(), Error> {
-        self.pending_resize = Some((width, height));
-
+    pub fn pending_resize(&mut self, width: usize, height: usize, is_global_screen: bool) -> Result<(), Error> {
+        self.pending_resize = Some(PendingResizeCtx {
+            width,
+            height,
+            is_global_screen,
+        });
+        debug!(?width, ?height, ?is_global_screen, "Expecting a resize");
         // We need
         // to remember the current cache index
         // as it's going to be the new start index after resetting the decoder.
@@ -896,14 +907,34 @@ impl PixelsDecoder for MvsDecoder {
                 // because even after receiving DisplayInfo2 with the new desktop resolution,
                 //  there still can be a few in-flight updates
                 // that we need to process before resetting the decoder.
-                if let Some((new_width, new_height)) = self.pending_resize {
-                    let is_whole_screen_repainted =
-                        region.width == new_width && region.height == new_height && region.top == 0 && region.left == 0;
+                if let Some(resize_ctx) = self.pending_resize {
+                    let is_whole_new_screen_repainted = region.width == resize_ctx.width
+                        && region.height == resize_ctx.height
+                        && region.top == 0
+                        && region.left == 0;
 
-                    if is_whole_screen_repainted {
+                    // Say, we have updates from a screen with 1920x1080 resolution.
+                    // We switch to global screen
+                    // which consists of two screens both 1920x1080.
+                    // The server doesn't send one 3840x1080 update with width=3840 and height=1080 with both screen pixels,
+                    // instead it sends updates for each screen separately.
+
+                    // So after switching to global screen, ARD server sends two primary updates (in case of two screens), for example:
+                    // * width=1920 height=1080 x_position=0 y_position=0
+                    // * width=1920 height=1080 x_position=1920 y_position=0
+                    // Knowing the screen was changed to the global screen,
+                    // and we get a full update of the part of the global screen should be a good hint that we need to do a reset.
+                    let part_of_global_screen_repainted = resize_ctx.is_global_screen
+                        && region.width <= resize_ctx.width
+                        && region.height <= resize_ctx.height
+                        && region.top == 0
+                        && region.left == 0;
+
+                    if is_whole_new_screen_repainted || part_of_global_screen_repainted {
                         self.pending_resize = None;
-                        self.reset(new_width, new_height)?;
-                        framebuffer.reset_with_color(new_width, new_height, COLOR_DARK);
+                        self.reset(resize_ctx.width, resize_ctx.height)?;
+                        framebuffer.reset_with_color(resize_ctx.width, resize_ctx.height, COLOR_DARK);
+                        debug!("MVS codec reset");
                     }
                 }
 
