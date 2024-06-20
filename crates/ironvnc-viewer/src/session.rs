@@ -26,7 +26,7 @@ use ironvnc::ultravnc_impl::{
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard::ClientClipboardMessageSender;
-use ironvnc_iced::ClientChatMessageSender;
+use ironvnc_iced::{ClientChatMessageSender, DisplaySelector};
 use ironvnc_softbuffer::{ChatUiEvent, FrontendHandle, InputEvent, RemoteDisplay, UiEvent};
 use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, TokioRa2Stream};
 use smallvec::SmallVec;
@@ -70,6 +70,15 @@ impl ClientChatMessageSender for VncUiEventHandler {
     }
 }
 
+impl DisplaySelector for VncUiEventHandler {
+    fn select_display(&mut self, display_id: u32) {
+        let _ = self
+            .tx
+            .send(UiEvent::SetDisplay(display_id))
+            .inspect_err(|error| error!(error = %error, "Error while setting the display"));
+    }
+}
+
 impl From<VncUiEventHandler> for ironvnc_softbuffer::UiEventCallback {
     fn from(value: VncUiEventHandler) -> Self {
         Self::new(value)
@@ -91,7 +100,6 @@ pub enum FileTransferOptions {
 pub struct SessionOptions {
     pub disable_cursor: bool,
     pub enabled_encodings: HashSet<EncodingId>,
-    pub ard_display_id: Option<u32>,
     pub disable_clipboard: bool,
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
@@ -174,7 +182,6 @@ impl VncSession {
 
         let run_session = || async {
             let file_transfer_options = options.file_transfer_options.take();
-            let preferred_display_id = options.ard_display_id;
             let (session, ready_to_process) = ignite_session(&mut framed, &frontend_handle, connection_result, options)
                 .await
                 .context("ignite session")?;
@@ -187,7 +194,6 @@ impl VncSession {
                 ready_to_process,
                 wheel_speed_factor,
                 file_transfer_options,
-                preferred_display_id,
             )
             .await
             .context("active session")?;
@@ -376,7 +382,6 @@ async fn ignite_session(
     Ok((session, ready_to_process))
 }
 
-#[allow(clippy::too_many_arguments)]
 #[instrument("session", skip_all)]
 async fn active_session(
     mut framed: LocalTokioFramed<ErasedReadWrite>,
@@ -386,7 +391,6 @@ async fn active_session(
     mut ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
     mut file_transfer_options: Option<FileTransferOptions>,
-    preferred_display_id: Option<u32>,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
@@ -513,22 +517,36 @@ async fn active_session(
                                 .process_action(action, &mut out, ready_to_process)
                                 .context("process chat action")?
                         }
-                        UiEvent::SelectDisplay(mut available_displays) => {
-                            // Sort by the display's id,
-                            // this way one with the smallest id is selected by default.
-                             available_displays.sort_by(|first, second| first.0.cmp(&second.0));
-
-                            let display_id =  if preferred_display_id.is_some_and(|preferred_display_id| available_displays.iter().any(|(id, _)| *id == preferred_display_id)) {
-                                preferred_display_id.expect("shouldn't panic since it checked in the if statements")
+                        UiEvent::SetDisplay(display_id) => {
+                            frontend_handle.emit_display_select_finish();
+                            if session.ctx.current_display_id != display_id {
+                                session
+                                .process_action(ArdSetDisplayAction{ display_id }, &mut out, ready_to_process).context("process display setting action")?
                             } else {
-                                let Some(display) = available_displays.first() else {
-                                    continue
-                                };
-                                display.0
-                            };
+                                continue;
+                            }
+                        }
+                        UiEvent::SelectDisplaysRequested => {
+                            let mut available_displays = session
+                            .ctx
+                            .displays
+                            .iter()
+                            .map(|(k, v)| {
+                                (
+                                    *k,
+                                    RemoteDisplay {
+                                        width: v.width,
+                                        height: v.height,
+                                        scale_factor: v.scale_factor,
+                                    },
+                                )
+                            })
+                            .collect::<Vec<(u32, RemoteDisplay)>>();
 
-                            session
-                                .process_action(ArdSetDisplayAction{ display_id }, &mut out, ready_to_process).context("process chat action")?
+                            available_displays.sort_by(|first, second| first.0.cmp(&second.0));
+
+                            frontend_handle.emit_select_display(available_displays);
+                            continue;
                         }
                     };
 
@@ -655,41 +673,39 @@ fn poll_session_events(
                 frontend_handle.emit_clipboard_update(clipboard);
             }
             SessionEvent::AvailableDisplays(new_displays) => {
-                {
-                    let mut displays = new_displays
+                let mut displays = new_displays
+                    .iter()
+                    .map(|(k, v)| (*k, *v))
+                    .collect::<Vec<(u32, DisplayCtx)>>();
+
+                displays.sort_by(|first, second| first.0.cmp(&second.0));
+                let mut current_displays = session
+                    .ctx
+                    .displays
+                    .iter()
+                    .map(|(k, v)| (*k, *v))
+                    .collect::<Vec<(u32, DisplayCtx)>>();
+
+                current_displays.sort_by(|first, second| first.0.cmp(&second.0));
+
+                // Do nothing if there isn't new information about displays.
+                if !displays_equal(&displays, &current_displays) {
+                    let available_displays = displays
                         .iter()
-                        .map(|(k, v)| (*k, *v))
-                        .collect::<Vec<(u32, DisplayCtx)>>();
+                        .map(|(k, v)| {
+                            (
+                                *k,
+                                RemoteDisplay {
+                                    width: v.width,
+                                    height: v.height,
+                                    scale_factor: v.scale_factor,
+                                },
+                            )
+                        })
+                        .collect::<Vec<(u32, RemoteDisplay)>>();
+                    session.ctx.displays = new_displays;
 
-                    displays.sort_by(|first, second| first.0.cmp(&second.0));
-                    let mut current_displays = session
-                        .ctx
-                        .displays
-                        .iter()
-                        .map(|(k, v)| (*k, *v))
-                        .collect::<Vec<(u32, DisplayCtx)>>();
-
-                    current_displays.sort_by(|first, second| first.0.cmp(&second.0));
-
-                    // Do nothing if there isn't new information about displays.
-                    if displays != current_displays {
-                        let available_displays = displays
-                            .iter()
-                            .map(|(k, v)| {
-                                (
-                                    *k,
-                                    RemoteDisplay {
-                                        width: v.width,
-                                        height: v.height,
-                                        scale_factor: v.scale_factor,
-                                    },
-                                )
-                            })
-                            .collect::<Vec<(u32, RemoteDisplay)>>();
-                        session.ctx.displays = new_displays;
-
-                        frontend_handle.emit_select_display(available_displays);
-                    }
+                    frontend_handle.emit_select_display(available_displays);
                 }
             }
             SessionEvent::Callback(callback) => {
@@ -891,4 +907,16 @@ fn bytes_pretty_format(bytes: usize) -> String {
     }
 
     out
+}
+
+// should_update_scale_factor should not affect whether displays are different
+fn displays_equal(lhs: &[(u32, DisplayCtx)], rhs: &[(u32, DisplayCtx)]) -> bool {
+    lhs.len() == rhs.len()
+        && lhs.iter().zip(rhs).all(|(l, r)| {
+            l.0 == r.0
+                && l.1.width == r.1.width
+                && l.1.height == r.1.height
+                && l.1.pixel_format == r.1.pixel_format
+                && l.1.scale_factor == r.1.scale_factor
+        })
 }

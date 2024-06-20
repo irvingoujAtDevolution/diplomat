@@ -8,6 +8,7 @@ pub use winit::event::WindowEvent;
 pub use winit::window::{Window, WindowId};
 
 use crate::handle::RemoteEvent;
+use crate::RemoteDisplay;
 
 pub trait ChildWindow {
     fn process_window_event(&mut self, event: WindowEvent) -> anyhow::Result<()>;
@@ -21,6 +22,12 @@ pub trait Chat: ChildWindow {
 
 pub trait ChatFactory {
     fn create(&self, window: Window) -> anyhow::Result<Box<dyn Chat>>;
+}
+
+pub trait SelectDisplay: ChildWindow {}
+
+pub trait SelectDisplayFactory {
+    fn create(&self, window: Window, displays: Vec<(u32, RemoteDisplay)>) -> anyhow::Result<Box<dyn SelectDisplay>>;
 }
 
 pub(crate) fn spawn_child_window(

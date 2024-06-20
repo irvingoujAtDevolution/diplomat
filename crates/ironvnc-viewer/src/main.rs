@@ -7,6 +7,7 @@ use ironvnc_softbuffer::Frontend;
 use ironvnc_viewer::chat::NativeChatFactory;
 use ironvnc_viewer::cli;
 use ironvnc_viewer::cli::{Args, FileTransferArgs};
+use ironvnc_viewer::select_display::NativeDisplaySelectFactory;
 use ironvnc_viewer::session::{FileTransferOptions, SessionOptions, VncSession};
 use rand_core::OsRng;
 
@@ -55,6 +56,7 @@ fn main() -> anyhow::Result<()> {
     let frontend_handle = frontend.handle();
 
     frontend.set_chat_factory(Box::new(NativeChatFactory::new(ui_event_handler.clone())));
+    frontend.set_select_display_factory(Box::new(NativeDisplaySelectFactory::new(ui_event_handler.clone())));
 
     trace!("Start VNC session");
 
@@ -155,7 +157,6 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
     Ok(SessionOptions {
         disable_cursor: args.disable_cursor,
         enabled_encodings: args.enabled_encodings.0,
-        ard_display_id: args.ard_display_id,
         disable_clipboard: args.disable_clipboard,
         requested_desktop_size: args.desktop_size,
         ultra_virtual_display: args.ultra_virtual_display,

@@ -153,8 +153,8 @@ impl Debug for SessionEvent {
             SessionEvent::Chat(chat) => {
                 write!(f, "Chat({chat:?})")
             }
-            SessionEvent::AvailableDisplays(displays) => {
-                write!(f, "AvailableDisplays({displays:?})")
+            SessionEvent::AvailableDisplays(displays_event) => {
+                write!(f, "AvailableDisplays({displays_event:?})")
             }
             SessionEvent::Terminate => {
                 write!(f, "Terminate")
@@ -321,7 +321,6 @@ impl PartialEq for FileTransferEvent {
 }
 
 #[derive(Debug, PartialEq)]
-
 pub enum ChatEvent {
     /// Server requested a chat open.
     Open,

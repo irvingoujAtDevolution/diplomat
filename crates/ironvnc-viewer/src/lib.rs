@@ -8,4 +8,5 @@ pub mod cli;
 pub mod encodings;
 pub mod file_transfer;
 pub mod security_selector;
+pub mod select_display;
 pub mod session;

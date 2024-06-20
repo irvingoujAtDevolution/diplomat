@@ -4,8 +4,6 @@ use ironvnc_input::TouchPhase;
 pub use ironvnc_input::{Keysym, MouseButton};
 use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 
-use crate::RemoteDisplay;
-
 #[derive(Debug)]
 pub enum InputEvent {
     Key {
@@ -40,7 +38,8 @@ pub enum UiEvent {
     Input(InputEvent),
     Clipboard(OwnedVncClipboard),
     Chat(ChatUiEvent),
-    SelectDisplay(Vec<(u32, RemoteDisplay)>),
+    SetDisplay(u32),
+    SelectDisplaysRequested,
 }
 
 impl From<InputEvent> for UiEvent {

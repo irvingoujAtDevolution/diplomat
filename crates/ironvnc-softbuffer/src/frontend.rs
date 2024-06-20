@@ -15,13 +15,18 @@ use winit::window::{Window, WindowBuilder};
 use crate::handle::{FrontendHandle, RemoteEvent};
 use crate::input_event::{UiEvent, UiEventCallback};
 use crate::window::{spawn_child_window, ChatFactory};
-use crate::{Chat, ChatRemoteEvent, ChatUiEvent, InputEvent};
+use crate::{
+    Chat, ChatRemoteEvent, ChatUiEvent, InputEvent, RemoteDisplay, SelectDisplay, SelectDisplayFactory,
+    SelectRemoteDisplayEvent,
+};
 
 const MIN_LOGICAL_WIDTH: u32 = 128;
 const MIN_LOGICAL_HEIGHT: u32 = 128;
 
 const CHAT_WINDOW_WIDTH: u16 = 800;
 const CHAT_WINDOW_HEIGHT: u16 = 600;
+const SELECT_DISPLAY_WINDOW_WIDTH: u16 = 350;
+const SELECT_DISPLAY_WINDOW_HEIGHT: u16 = 300;
 
 pub struct Frontend {
     window: Rc<Window>,
@@ -29,6 +34,7 @@ pub struct Frontend {
     event_loop: EventLoop<RemoteEvent>,
     cliprdr_proxy_tx: Option<CliprdrProxyTx>,
     chat_factory: Option<Box<dyn ChatFactory>>,
+    select_display_factory: Option<Box<dyn SelectDisplayFactory>>,
 }
 
 impl Frontend {
@@ -53,6 +59,7 @@ impl Frontend {
             context,
             cliprdr_proxy_tx: None,
             chat_factory: None,
+            select_display_factory: None,
         })
     }
 
@@ -66,6 +73,10 @@ impl Frontend {
 
     pub fn set_chat_factory(&mut self, chat_factory: Box<dyn ChatFactory>) {
         self.chat_factory = Some(chat_factory);
+    }
+
+    pub fn set_select_display_factory(&mut self, select_display_factory: Box<dyn SelectDisplayFactory>) {
+        self.select_display_factory = Some(select_display_factory);
     }
 
     pub fn raw_window_handle(&self) -> anyhow::Result<RawWindowHandle> {
@@ -91,11 +102,13 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
         context,
         cliprdr_proxy_tx,
         chat_factory,
+        select_display_factory,
     } = frontend;
 
     let mut surface = softbuffer::Surface::new(&context, window.clone()).expect("surface");
 
     let mut chat = None;
+    let mut select_display: Option<Box<dyn SelectDisplay>> = None;
 
     window.set_cursor_visible(cursor_visible);
     window.set_resizable(false);
@@ -151,6 +164,8 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                                             }
                                         }
                                     }
+                                } else if key == Keysym::F2 && select_display.is_none() {
+                                    input_callback.on_event(UiEvent::SelectDisplaysRequested);
                                 } else {
                                     input_callback.on_event(InputEvent::Key { is_down, key });
                                 }
@@ -259,7 +274,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
             {
                 let chat_app = chat
                     .as_mut()
-                    .expect("should be safe to unwrap() since we checked that chat isn't None above ");
+                    .expect("should be safe to unwrap() since we checked that chat isn't None above");
 
                 let resl = if event == WindowEvent::CloseRequested {
                     let resl = chat_app.process_window_event(event);
@@ -268,6 +283,27 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     resl
                 } else {
                     chat_app.process_window_event(event)
+                };
+
+                if let Err(err) = resl {
+                    *exit_result_ref = Err(err);
+                }
+            }
+            Event::WindowEvent { window_id, event }
+                if select_display
+                    .as_ref()
+                    .is_some_and(|select_display| window_id == select_display.window_id()) =>
+            {
+                let select_display_app = select_display
+                    .as_mut()
+                    .expect("should be safe to unwrap() since we checked that chat isn't None above");
+
+                let resl = if event == WindowEvent::CloseRequested {
+                    let resl = select_display_app.process_window_event(event);
+                    select_display = None;
+                    resl
+                } else {
+                    select_display_app.process_window_event(event)
                 };
 
                 if let Err(err) = resl {
@@ -404,9 +440,16 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     *exit_result_ref = Err(err);
                 }
             }
-            Event::UserEvent(RemoteEvent::SelectDisplay(available_displays)) => {
-                // TODO(#290): we need the user to choose the right display here:
-                input_callback.on_event(UiEvent::SelectDisplay(available_displays));
+            Event::UserEvent(RemoteEvent::SelectDisplay(event)) => {
+                if let Err(err) = handle_select_display_event(
+                    &mut select_display,
+                    select_display_factory.as_deref(),
+                    window.deref(),
+                    event,
+                    elwt,
+                ) {
+                    *exit_result_ref = Err(err);
+                }
             }
             Event::LoopExiting => {
                 if let Some(cliprdr_proxy) = &cliprdr_proxy_tx {
@@ -419,6 +462,12 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
 
         if let Some(chat) = chat.as_mut() {
             if let Err(err) = chat.poll_events() {
+                *exit_result_ref = Err(err);
+            }
+        }
+
+        if let Some(select_display) = select_display.as_mut() {
+            if let Err(err) = select_display.poll_events() {
                 *exit_result_ref = Err(err);
             }
         }
@@ -652,6 +701,62 @@ fn handle_chat_event(
             };
 
             *chat = None;
+        }
+    }
+
+    Ok(())
+}
+
+fn spawn_select_display_window(
+    parent: &Window,
+    elwt: &EventLoopWindowTarget<RemoteEvent>,
+    select_display_factory: &dyn SelectDisplayFactory,
+    displays: Vec<(u32, RemoteDisplay)>,
+) -> anyhow::Result<Box<dyn SelectDisplay>> {
+    let display_select_window = spawn_child_window(
+        parent,
+        SELECT_DISPLAY_WINDOW_WIDTH,
+        SELECT_DISPLAY_WINDOW_HEIGHT,
+        elwt,
+        "IronVNC Select Display",
+    )
+    .context("failed to spawn a display selection window")?;
+
+    select_display_factory
+        .create(display_select_window, displays)
+        .context("failed to create a display selection window")
+}
+
+fn handle_select_display_event(
+    mut select_display: &mut Option<Box<dyn SelectDisplay>>,
+    select_display_factory: Option<&dyn SelectDisplayFactory>,
+    window: &Window,
+    event: SelectRemoteDisplayEvent,
+    elwt: &EventLoopWindowTarget<RemoteEvent>,
+) -> anyhow::Result<()> {
+    match event {
+        SelectRemoteDisplayEvent::Open(displays) => {
+            // First display is always a global one, second one is an actual display.
+            // In this context, they are the same, and we don't need to store them both
+            // Neither we need to bother user on startup.
+            if displays.len() != 2 {
+                if let Some(select_display_factory) = select_display_factory {
+                    *select_display = Some(spawn_select_display_window(
+                        window,
+                        elwt,
+                        select_display_factory,
+                        displays,
+                    )?);
+                }
+            } else {
+                info!("No displays to select from");
+            }
+        }
+        SelectRemoteDisplayEvent::Close => {
+            if let Some(select_display) = &mut select_display {
+                select_display.process_window_event(WindowEvent::CloseRequested)?;
+            };
+            *select_display = None;
         }
     }
 
