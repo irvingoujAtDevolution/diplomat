@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, UNIX_EPOCH};
 
 use anyhow::{bail, Context as _};
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
@@ -339,16 +338,7 @@ async fn ignite_session(
             bail!("authenticated to ARD server, but session key is not set");
         };
 
-        let unix_time_now_callback = || -> Duration {
-            std::time::SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .expect("Oops...time went backward. We need time police.")
-        };
-
-        builder.add_preset(ArdPreset {
-            session_key,
-            unix_time_now_callback,
-        });
+        builder.add_preset(ArdPreset { session_key });
 
         builder.add_setup_action(SetViewerInfoAction);
         builder.add_setup_action(ArdAutoPasteboardAction::sync());

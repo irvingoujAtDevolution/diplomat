@@ -40,3 +40,5 @@ aes = { version = "0.8", features = ["zeroize"] }
 ecb = "0.1"
 
 rgb = { version = "0.8", default-features = false }
+
+time = { version = "0.3", default-features = false }

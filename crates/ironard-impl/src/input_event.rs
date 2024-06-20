@@ -1,26 +1,23 @@
-use core::time::Duration;
-
 use ironard_pdu::{ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent};
 use ironvnc_core::{Encode, FindLength, Secret, WriteCursor};
 use ironvnc_input::Keysym;
 use ironvnc_rfc6143_pdu::client::PointerEvent;
 use ironvnc_session::SessionResult;
+use time::{Duration, OffsetDateTime};
 
 pub const AES128_KEY_LEN: usize = 128 / 8;
-pub type UnixTimeNowFn = fn() -> Duration;
 
 pub(crate) struct ArdInputEncryptor {
     pub session_key: Secret<[u8; AES128_KEY_LEN]>,
     pub last_event_time: Option<Duration>,
-    pub unix_time_now_callback: UnixTimeNowFn,
 }
 
 impl ArdInputEncryptor {
     pub fn new_pointer_event(&mut self, pointer: PointerEvent) -> SessionResult<ArdEncryptedInputEvent> {
-        let current_time = (self.unix_time_now_callback)();
+        let current_time = Duration::seconds(OffsetDateTime::now_utc().unix_timestamp());
         let time_interval = self
             .last_event_time
-            .map(|last_event_time| (current_time - last_event_time).as_micros().try_into())
+            .map(|last_event_time| (current_time - last_event_time).whole_microseconds().try_into())
             .transpose()?
             .unwrap_or(0);
 
@@ -35,10 +32,10 @@ impl ArdInputEncryptor {
     }
 
     pub fn new_key_event(&mut self, is_down: bool, key: Keysym) -> SessionResult<ArdEncryptedInputEvent> {
-        let current_time = (self.unix_time_now_callback)();
+        let current_time = Duration::seconds(OffsetDateTime::now_utc().unix_timestamp());
         let time_interval = self
             .last_event_time
-            .map(|last_event_time| (current_time - last_event_time).as_micros().try_into())
+            .map(|last_event_time| (current_time - last_event_time).whole_microseconds().try_into())
             .transpose()?
             .unwrap_or(0);
 

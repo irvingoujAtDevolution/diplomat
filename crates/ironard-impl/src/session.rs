@@ -26,14 +26,13 @@ use ironvnc_session::{
 };
 
 use crate::cursor::ArdCursorImageDecoder;
-use crate::input_event::{ArdInputEncryptor, UnixTimeNowFn};
+use crate::input_event::ArdInputEncryptor;
 use crate::AES128_KEY_LEN;
 
 pub type MvsRectangleHandler = (EncodingId, MvsDecoder);
 
 pub struct ArdPreset {
     pub session_key: Secret<[u8; AES128_KEY_LEN]>,
-    pub unix_time_now_callback: UnixTimeNowFn, // TODO: just use time crate instead
 }
 
 impl SessionPreset for ArdPreset {
@@ -41,7 +40,6 @@ impl SessionPreset for ArdPreset {
         session.ctx.extensions.insert(ArdInputEncryptor {
             session_key: self.session_key.clone(),
             last_event_time: None,
-            unix_time_now_callback: self.unix_time_now_callback,
         });
 
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));

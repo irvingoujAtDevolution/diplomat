@@ -1,7 +1,6 @@
 #![allow(dead_code)] // FIXME: Warnings because of stubbed functions and codepaths
 #![allow(unused_variables)] // FIXME: Warnings because of stubbed functions and codepaths
 
-use core::time::Duration;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
@@ -208,7 +207,7 @@ impl SessionBuilder {
                 }
                 websocket::State::Connecting => {
                     trace!(ctx.proxy_address, "WebSocket is connecting to proxy...");
-                    gloo_timers::future::sleep(Duration::from_millis(50)).await;
+                    gloo_timers::future::sleep(core::time::Duration::from_millis(50)).await;
                 }
                 websocket::State::Open => {
                     debug!(ctx.proxy_address, "WebSocket connected to proxy with success");
@@ -649,13 +648,7 @@ async fn ignite_session(
             bail!("authenticated to ARD server, but session key is not set");
         };
 
-        let unix_time_now_callback =
-            || -> Duration { Duration::from_secs(time::OffsetDateTime::now_utc().unix_timestamp() as u64) };
-
-        builder.add_preset(ArdPreset {
-            session_key,
-            unix_time_now_callback,
-        });
+        builder.add_preset(ArdPreset { session_key });
     }
 
     if let Some(desktop_size) = requested_desktop_size {

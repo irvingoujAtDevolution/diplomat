@@ -1639,6 +1639,7 @@ dependencies = [
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
  "rgb",
+ "time",
  "tracing",
 ]
 
