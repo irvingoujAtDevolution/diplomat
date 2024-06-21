@@ -8,7 +8,6 @@ use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
 use ironvnc_rfc6143_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
-use tap::prelude::*;
 
 use crate::{AuthenticatedData, Error, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade, VncRand};
 
@@ -360,13 +359,13 @@ impl Sequence for ClientConnector {
             } => {
                 let mut encode_client_init = || -> Result<usize, Error> {
                     ClientInit { shared_flag: true }
-                        .tap(|message| debug!(?message, "Send"))
                         .encode_buf(output)
+                        .inspect(|message| debug!(?message, "Send"))
                         .map_err(Error::from)
                 };
 
                 if version >= ProtocolVersion::V3_8 {
-                    match SecurityResultV38::decode(input)?.tap(|message| debug!(?message, "Received")) {
+                    match SecurityResultV38::decode(input).inspect(|message| debug!(?message, "Received"))? {
                         SecurityResultV38::Ok => (
                             encode_client_init()?,
                             ClientConnectorState::WaitForServerInit {
@@ -384,7 +383,7 @@ impl Sequence for ClientConnector {
                         }
                     }
                 } else {
-                    match SecurityResultV33::decode(input)?.tap(|message| debug!(?message, "Received")) {
+                    match SecurityResultV33::decode(input).inspect(|message| debug!(?message, "Received"))? {
                         SecurityResultV33::Ok => (
                             encode_client_init()?,
                             ClientConnectorState::WaitForServerInit {
@@ -487,14 +486,14 @@ impl Sequence for ClientConnector {
 
 pub fn decode_security_types(input: &[u8], version: ProtocolVersion) -> Result<Vec<SecurityType>, Error> {
     let security_types = if version >= ProtocolVersion::V3_7 {
-        match SecurityListV37::decode(input)?.tap(|message| debug!(?message, "Received")) {
+        match SecurityListV37::decode(input).inspect(|message| debug!(?message, "Received"))? {
             SecurityListV37::Success { security_types } => security_types,
             SecurityListV37::Failure { reason } => {
                 return Err(Error::new("connection failed").with_reason(reason));
             }
         }
     } else {
-        match SecurityChoiceV33::decode(input)?.tap(|message| debug!(?message, "Received")) {
+        match SecurityChoiceV33::decode(input).inspect(|message| debug!(?message, "Received"))? {
             SecurityChoiceV33::Success { security_type } => alloc::vec![security_type],
             SecurityChoiceV33::Failure { reason } => {
                 return Err(Error::new("connection failed").with_reason(reason));
@@ -516,8 +515,8 @@ pub fn encode_selected_security_type(
         //# the client, the client sends back a single byte indicating which
         //# security type is to be used on the connection
         SecurityChoiceV37 { security_type }
-            .tap(|message| debug!(?message, "Send"))
-            .encode_buf(output)?
+            .encode_buf(output)
+            .inspect(|message| debug!(?message, "Send"))?
     } else {
         0
     };

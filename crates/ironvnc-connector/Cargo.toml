@@ -26,7 +26,6 @@ ironvnc-rfc6143-pdu.workspace = true
 ironrealvnc-pdu.workspace = true
 ironultravnc-pdu.workspace = true
 ironvencrypt-pdu.workspace = true
-tap = "1.0"
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 rand_core = "0.6"
