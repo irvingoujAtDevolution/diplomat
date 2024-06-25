@@ -33,7 +33,7 @@ ironvnc-session = { workspace = true, features = ["std"] }
 ironvnc-rfc6143-impl.workspace = true
 ironultravnc-impl = { workspace = true, features = ["std"] }
 ironvnc-rfbext-impl.workspace = true
-proptest = "1.4"
+proptest = "1.5"
 rand_core = "0.6"
 
 [dev-dependencies]
