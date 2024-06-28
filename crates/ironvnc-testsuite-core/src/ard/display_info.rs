@@ -52,7 +52,7 @@ pub fn ard_display2() -> impl Strategy<Value = ArdDisplay2> {
             |(
                 (backing_scale_factor, display_scale_factor),
                 id,
-                (top, left, button, right),
+                (top, left, bottom, right),
                 (backing_top, backing_left, backing_bottom, backing_right),
                 flags,
                 pixel_format,
@@ -62,7 +62,7 @@ pub fn ard_display2() -> impl Strategy<Value = ArdDisplay2> {
                 id,
                 top,
                 left,
-                button,
+                bottom,
                 right,
                 backing_top,
                 backing_left,

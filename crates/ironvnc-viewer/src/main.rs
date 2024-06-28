@@ -161,5 +161,6 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         requested_desktop_size: args.desktop_size,
         ultra_virtual_display: args.ultra_virtual_display,
         file_transfer_options,
+        resolution_quality: args.resolution_quality,
     })
 }

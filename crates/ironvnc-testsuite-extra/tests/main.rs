@@ -9,7 +9,7 @@
 //! Cargo will run all tests from a single binary in parallel, but
 //! binaries themselves are run sequentially.
 
+mod ard_scale_factor;
 mod connection_sequence;
 mod fuzz_regression;
-
 mod ultra_file_transfer;

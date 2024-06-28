@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use clap::{Parser, Subcommand};
 use ironvnc::core::{EncodingId, Secret};
-use ironvnc::session::DesktopSize;
+use ironvnc::session::{DesktopSize, ResolutionQuality};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about)]
@@ -62,6 +62,14 @@ pub struct Args {
 
     #[command(subcommand)]
     pub file_transfer: Option<FileTransferArgs>,
+
+    /// Set the resolution quality.
+    ///
+    /// Possible values:
+    /// low - ask server for scaled resolution.
+    /// high - ask server for full resolution.
+    #[arg(long, default_value = "high")]
+    pub resolution_quality: ResolutionQuality,
 }
 
 #[derive(Debug, Subcommand)]

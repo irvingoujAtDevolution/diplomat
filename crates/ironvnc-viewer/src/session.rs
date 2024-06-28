@@ -16,8 +16,8 @@ use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{
-    ChatEvent, DesktopSize, DisplayCtx, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll, ReadyToProcess,
-    Session, SessionEvent, SetDesktopSizeAction,
+    ChatEvent, DesktopSize, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll, ReadyToProcess,
+    ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
 };
 use ironvnc::ultravnc_impl::{
     FileDownloadAction, FileTransferSendNextChunkAction, FileTransferSessionOpenAction, FileTransferUploadAction,
@@ -104,6 +104,7 @@ pub struct SessionOptions {
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
     pub file_transfer_options: Option<FileTransferOptions>,
+    pub resolution_quality: ResolutionQuality,
 }
 
 pub struct VncSession {
@@ -365,6 +366,7 @@ async fn ignite_session(
     }
 
     let (mut session, must_poll) = builder.build();
+    session.ctx.resolution_quality = options.resolution_quality;
 
     let mut out = WriteBuf::new();
 
@@ -672,41 +674,23 @@ fn poll_session_events(
             SessionEvent::Clipboard(clipboard) => {
                 frontend_handle.emit_clipboard_update(clipboard);
             }
-            SessionEvent::AvailableDisplays(new_displays) => {
-                let mut displays = new_displays
-                    .iter()
-                    .map(|(k, v)| (*k, *v))
-                    .collect::<Vec<(u32, DisplayCtx)>>();
-
-                displays.sort_by(|first, second| first.0.cmp(&second.0));
-                let mut current_displays = session
+            SessionEvent::NewDisplaysAvailable => {
+                let available_displays = session
                     .ctx
                     .displays
                     .iter()
-                    .map(|(k, v)| (*k, *v))
-                    .collect::<Vec<(u32, DisplayCtx)>>();
-
-                current_displays.sort_by(|first, second| first.0.cmp(&second.0));
-
-                // Do nothing if there isn't new information about displays.
-                if !displays_equal(&displays, &current_displays) {
-                    let available_displays = displays
-                        .iter()
-                        .map(|(k, v)| {
-                            (
-                                *k,
-                                RemoteDisplay {
-                                    width: v.width,
-                                    height: v.height,
-                                    scale_factor: v.scale_factor,
-                                },
-                            )
-                        })
-                        .collect::<Vec<(u32, RemoteDisplay)>>();
-                    session.ctx.displays = new_displays;
-
-                    frontend_handle.emit_select_display(available_displays);
-                }
+                    .map(|(k, v)| {
+                        (
+                            *k,
+                            RemoteDisplay {
+                                width: v.width,
+                                height: v.height,
+                                scale_factor: v.scale_factor,
+                            },
+                        )
+                    })
+                    .collect::<Vec<(u32, RemoteDisplay)>>();
+                frontend_handle.emit_select_display(available_displays);
             }
             SessionEvent::Callback(callback) => {
                 callback(session, out).context("callback failure")?;
@@ -907,16 +891,4 @@ fn bytes_pretty_format(bytes: usize) -> String {
     }
 
     out
-}
-
-// should_update_scale_factor should not affect whether displays are different
-fn displays_equal(lhs: &[(u32, DisplayCtx)], rhs: &[(u32, DisplayCtx)]) -> bool {
-    lhs.len() == rhs.len()
-        && lhs.iter().zip(rhs).all(|(l, r)| {
-            l.0 == r.0
-                && l.1.width == r.1.width
-                && l.1.height == r.1.height
-                && l.1.pixel_format == r.1.pixel_format
-                && l.1.scale_factor == r.1.scale_factor
-        })
 }

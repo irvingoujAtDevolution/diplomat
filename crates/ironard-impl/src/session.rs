@@ -21,8 +21,8 @@ use ironvnc_rfc6143_impl::{
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc_rfc6143_pdu::clipboard::VncClipboard;
 use ironvnc_session::{
-    make_action_handler, make_rectangle_handler, DisplayCtx, FramebufferOp, MessageHandler, Session, SessionAction,
-    SessionCtx, SessionEvent, SessionPreset, SessionResult, MAIN_SCREEN_ID,
+    make_action_handler, make_rectangle_handler, DisplayCtx, FramebufferOp, MessageHandler, ResolutionQuality, Session,
+    SessionAction, SessionCtx, SessionEvent, SessionPreset, SessionResult, MAIN_SCREEN_ID,
 };
 
 use crate::cursor::ArdCursorImageDecoder;
@@ -76,6 +76,8 @@ impl SessionPreset for ArdPreset {
         session.register_message_handler(ArdServerDragEventHandler);
         session.register_message_handler(ArdServerClipboardResponseHandler);
         session.register_message_handler(ArdStateChangeHandler);
+
+        session.ctx.extensions.insert(WaitForInitialDisplayInfo2);
     }
 
     fn post_apply(&mut self, session: &mut Session) {
@@ -110,6 +112,10 @@ pub fn on_display_info(display_info: ArdDisplayInfo, _: RectangleHeader) -> Sess
     Ok(())
 }
 
+struct WaitForInitialDisplayInfo2;
+
+struct ReportNewDisplaysAvailableOnNextDisplayInfo2;
+
 pub fn on_display_info_2(
     display_info2: ArdDisplayInfo2,
     ctx: &mut SessionCtx,
@@ -118,63 +124,65 @@ pub fn on_display_info_2(
 ) -> SessionResult<()> {
     debug!(%display_info2);
 
-    let pixel_format = ctx.current_display().pixel_format;
-
-    let global_display = DisplayCtx {
-        width: usize::from(display_info2.global_display_width),
-        height: usize::from(display_info2.global_display_height),
-        pixel_format,
-        // This scale factor determination is the same
-        // used in FreeVNC
-        // https://github.com/Devolutions/freevnc/blob/996306be260ae6bbd59156d2ac2a17fc05613cea/libfreevnc/update.c#L2013
-        scale_factor: if display_info2.global_backing_width > display_info2.global_display_width {
-            2.0
-        } else {
-            1.0
-        },
-        should_update_scale_factor: false,
-    };
-
-    let mut displays = Map::new();
-    displays.insert(MAIN_SCREEN_ID, global_display);
-
-    for display_info in display_info2.displays.iter() {
-        let display = DisplayCtx {
-            width: usize::from(display_info.backing_right - display_info.backing_left),
-            height: usize::from(display_info.backing_bottom - display_info.backing_top),
-            pixel_format,
-            scale_factor: display_info.backing_scale_factor,
-            should_update_scale_factor: false,
-        };
-
-        displays.insert(display_info.id, display);
-    }
-
     let mut width = ctx.framebuffer.width();
     let mut height = ctx.framebuffer.height();
 
-    // First check if the server sent DisplayInfo2
-    // because the current screen got updated on the remote system.
-    if displays
-        .get(&ctx.current_display_id)
-        .is_some_and(|remote_current_display| {
-            remote_current_display.width != width || remote_current_display.height != height
-        })
-    {
-        let remote_current_display = displays
-            .get(&ctx.current_display_id)
-            .expect("checked that value is present in the if above");
+    let displays = display_info2_to_display_ctx(&display_info2, ctx);
+    if ctx.extensions.remove::<WaitForInitialDisplayInfo2>().is_some() {
+        // ARD usually sends two ArdDisplayInfo2 messages.
+        // We want to emit NewDisplaysAvailable event on second one ArdDisplayInfo2
+        // because we might request a new scale factor,
+        // and the display resolutions changed.
+        ctx.extensions.insert(ReportNewDisplaysAvailableOnNextDisplayInfo2);
 
-        width = remote_current_display.width;
-        height = remote_current_display.height;
+        let old_scale_factor = ctx.current_display().scale_factor;
+        // if the server reported only on display, it's the current display.
+        if displays.len() == 1 {
+            ctx.current_display_id = *displays.iter().next().expect("one item is present").0
+        }
+        ctx.displays.clone_from(&displays);
+        let new_scale_factor = displays.get(&ctx.current_display_id).unwrap().scale_factor;
 
-        ard_resize(width, height, remote_current_display.scale_factor, ctx);
+        // Request a new scale factor if needed.
+        if old_scale_factor != new_scale_factor {
+            ctx.current_display_mut().scale_factor =
+                update_screen_scaling_factor(ctx.current_display().scale_factor, ctx.resolution_quality, out)?;
+        }
     } else {
-        // It's the first server sent us DisplayInfo2.
-        ctx.event_queue.enqueue(SessionEvent::AvailableDisplays(displays));
+        update_current_display_information(display_info2, ctx, out)?;
+
+        if !displays_equal(&displays, &ctx.displays) {
+            // We want to update the information about every screen expect the current one,
+            // because it got updated in ard_resize and global screen.
+            // When switching screen,
+            // ARD server reports different resolution for the global resolution,
+            // although it shouldn't change from the start.
+            // So we keep the first settings for the global screen.
+            let current_display = *ctx.current_display();
+            let global_screen = ctx.displays.get(&MAIN_SCREEN_ID).copied();
+
+            ctx.displays = displays;
+
+            ctx.displays.insert(ctx.current_display_id, current_display);
+            if let Some(global_screen) = global_screen {
+                ctx.displays.insert(MAIN_SCREEN_ID, global_screen);
+            }
+        }
+
+        if ctx
+            .extensions
+            .remove::<ReportNewDisplaysAvailableOnNextDisplayInfo2>()
+            .is_some()
+        {
+            ctx.event_queue.enqueue(SessionEvent::NewDisplaysAvailable);
+        }
+
+        let current_display = ctx.current_display();
+        width = current_display.width;
+        height = current_display.height;
     }
 
-    // Messages order is important when handling DisplayInfo2.
+    //  Messages order is important when handling DisplayInfo2.
     // `FramebufferUpdateRequest` -> `ArdAutoFrameUpdate`.
     // See FreeVNC source for reference: https://github.com/Devolutions/freevnc/blob/d646458241ad4bad7f83fe9c6b50461e58c82bbe/libfreevnc/client.c#L774-L850
     let width = cast_int!(width, "DisplayInfo2 handling", "width")?;
@@ -201,10 +209,119 @@ pub fn on_display_info_2(
 
     ctx.continuous_updates = true;
 
+    return Ok(());
+
+    fn displays_equal(lhs: &Map<u32, DisplayCtx>, rhs: &Map<u32, DisplayCtx>) -> bool {
+        let mut lhs = lhs.iter().map(|(k, v)| (*k, *v)).collect::<Vec<(u32, DisplayCtx)>>();
+        lhs.sort_by(|first, second| first.0.cmp(&second.0));
+
+        let mut rhs = rhs.iter().map(|(k, v)| (*k, *v)).collect::<Vec<(u32, DisplayCtx)>>();
+        rhs.sort_by(|first, second| first.0.cmp(&second.0));
+
+        lhs.len() == rhs.len()
+            && lhs.iter().zip(rhs).all(|(l, r)| {
+                l.0 == r.0 && l.1.width == r.1.width && l.1.height == r.1.height && l.1.pixel_format == r.1.pixel_format
+            })
+    }
+}
+
+fn display_info2_to_display_ctx(display_info2: &ArdDisplayInfo2, ctx: &mut SessionCtx) -> Map<u32, DisplayCtx> {
+    let mut displays = Map::new();
+    let pixel_format = ctx.current_display().pixel_format;
+
+    for display_info in display_info2.displays.iter() {
+        let display = DisplayCtx {
+            width: if display_info.backing_scale_factor != 1.0 {
+                display_info.backing_width()
+            } else {
+                display_info.width()
+            },
+            height: if display_info.backing_scale_factor != 1.0 {
+                display_info.backing_height()
+            } else {
+                display_info.height()
+            },
+            pixel_format,
+            scale_factor: display_info.scale_factor(),
+        };
+
+        displays.insert(display_info.id, display);
+    }
+
+    // When there's one display on a remote system.
+    // ARD reports two displays.
+    // The first display is always global, the second one is an actual display.
+    // In this context, they are the same, and we don't need to store them both
+    if displays.len() != 1 {
+        let global_display = DisplayCtx {
+            width: usize::from(display_info2.global_backing_width),
+            height: usize::from(display_info2.global_backing_height),
+            pixel_format,
+            scale_factor: display_info2.global_screen_scale_factor(),
+        };
+
+        displays.insert(MAIN_SCREEN_ID, global_display);
+    }
+
+    displays
+}
+
+fn update_current_display_information(
+    display_info2: ArdDisplayInfo2,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let current_ard_display = display_info2
+        .displays
+        .iter()
+        .find(|ard_display| ard_display.id == ctx.current_display_id);
+
+    let mut width = ctx.framebuffer.width();
+    let mut height = ctx.framebuffer.height();
+
+    if let Some(current_ard_display) = current_ard_display {
+        if current_ard_display.backing_width() != width || current_ard_display.backing_height() != height {
+            (width, height) = if ctx.resolution_quality == ResolutionQuality::High {
+                (
+                    current_ard_display.backing_width(),
+                    current_ard_display.backing_height(),
+                )
+            } else {
+                (current_ard_display.width(), current_ard_display.height())
+            };
+
+            let current_scale_factor = ctx.current_display().scale_factor;
+            if ctx.resolution_quality != ResolutionQuality::High || current_scale_factor != 1.0 {
+                // Set the scale factor to the new remote resolution factor of the display
+                let new_scale_factor = current_ard_display.scale_factor();
+                if new_scale_factor != current_scale_factor {
+                    ctx.current_display_mut().scale_factor =
+                        update_screen_scaling_factor(new_scale_factor, ctx.resolution_quality, out)?;
+                }
+            }
+
+            ard_resize(width, height, ctx);
+        }
+    } else if ctx.current_display_id == MAIN_SCREEN_ID
+        && (usize::from(display_info2.global_backing_width) != width
+            || usize::from(display_info2.global_backing_height) != height)
+    {
+        (width, height) = (
+            usize::from(display_info2.global_backing_width),
+            usize::from(display_info2.global_backing_height),
+        );
+
+        ard_resize(width, height, ctx);
+    }
+
+    let current_display = ctx.current_display_mut();
+    current_display.width = width;
+    current_display.height = height;
+
     Ok(())
 }
 
-fn ard_resize(width: usize, height: usize, scale_factor: f64, ctx: &mut SessionCtx) {
+fn ard_resize(width: usize, height: usize, ctx: &mut SessionCtx) {
     ctx.event_queue
         .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
 
@@ -214,7 +331,6 @@ fn ard_resize(width: usize, height: usize, scale_factor: f64, ctx: &mut SessionC
                 .ctx
                 .event_queue
                 .enqueue(SessionEvent::FramebufferResized { width, height });
-
             // There still can be few in-flight updates when MVS is used.
             // If MVS is used,
             // we don't need
@@ -244,11 +360,6 @@ fn ard_resize(width: usize, height: usize, scale_factor: f64, ctx: &mut SessionC
             if !is_mvs_used {
                 session.ctx.framebuffer.reset_with_color(width, height, COLOR_DARK);
             }
-
-            let current_display = session.ctx.current_display_mut();
-            current_display.width = width;
-            current_display.height = height;
-            current_display.scale_factor = scale_factor;
 
             Ok(())
         },
@@ -299,21 +410,38 @@ fn on_ard_set_display_action(
 
     ctx.current_display_id = display_id;
 
-    if screen.should_update_scale_factor {
-        screen.scale_factor = 1.0 / screen.scale_factor;
+    screen.scale_factor = update_screen_scaling_factor(screen.scale_factor, ctx.resolution_quality, out)?;
 
-        debug!(new_scale_factor=?screen.scale_factor, "Sending SetServerScaling with updated scale factor");
+    Ok(())
+}
 
-        ArdSetServerScaling {
-            scaling_factor: screen.scale_factor,
-        }
-        .encode_buf(out)?;
+fn update_screen_scaling_factor(
+    mut scaling_factor: f64,
+    resolution_quality: ResolutionQuality,
+    out: &mut WriteBuf,
+) -> SessionResult<f64> {
+    if resolution_quality == ResolutionQuality::High {
+        scaling_factor = 1.0;
     }
 
-    // HACK: `DesktopInfo2` messages come in pairs: the first one is sent before updating the scale factor and contains the current scale_factor.
-    // The second one is sent after the update and contains the updated scale_factor.
-    // Thus, we should only change the scale factor every second message. Doing otherwise will result in an infinite cycle of such messages
-    screen.should_update_scale_factor = !screen.should_update_scale_factor;
+    on_ard_set_server_scaling_action(ArdSetServerScalingAction { scaling_factor }, out)?;
+
+    Ok(scaling_factor)
+}
+
+#[derive(Clone)]
+pub struct ArdSetServerScalingAction {
+    pub scaling_factor: f64,
+}
+
+impl SessionAction for ArdSetServerScalingAction {}
+
+fn on_ard_set_server_scaling_action(
+    ArdSetServerScalingAction { scaling_factor }: ArdSetServerScalingAction,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    debug!(?scaling_factor, "Sending SetServerScaling");
+    ArdSetServerScaling { scaling_factor }.encode_buf(out)?;
 
     Ok(())
 }

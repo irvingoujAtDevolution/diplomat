@@ -736,10 +736,7 @@ fn handle_select_display_event(
 ) -> anyhow::Result<()> {
     match event {
         SelectRemoteDisplayEvent::Open(displays) => {
-            // First display is always a global one, second one is an actual display.
-            // In this context, they are the same, and we don't need to store them both
-            // Neither we need to bother user on startup.
-            if displays.len() != 2 {
+            if displays.len() != 1 {
                 if let Some(select_display_factory) = select_display_factory {
                     *select_display = Some(spawn_select_display_window(
                         window,

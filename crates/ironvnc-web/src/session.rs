@@ -889,7 +889,7 @@ fn poll_session_events(
             SessionEvent::Chat(_) => {
                 warn!("Chat is not implemented for WEB");
             }
-            SessionEvent::AvailableDisplays(_) => {
+            SessionEvent::NewDisplaysAvailable => {
                 warn!("Selecting a display is not implemented for WEB");
             }
         }

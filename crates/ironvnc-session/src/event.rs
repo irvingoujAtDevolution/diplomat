@@ -2,10 +2,10 @@ use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use core::fmt::{Debug, Formatter};
 
-use ironvnc_core::{Map, WriteBuf};
+use ironvnc_core::WriteBuf;
 use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 
-use crate::{DisplayCtx, Extension, FileTransferKind, Session, SessionResult};
+use crate::{Extension, FileTransferKind, Session, SessionResult};
 
 pub type SessionCallback = Box<dyn FnOnce(&mut Session, &mut WriteBuf) -> SessionResult<()>>;
 
@@ -99,7 +99,7 @@ pub enum SessionEvent {
     Custom(Extension),
     /// A file transfer event happened.
     FileTransfer(FileTransferEvent),
-    AvailableDisplays(Map<u32, DisplayCtx>),
+    NewDisplaysAvailable,
     /// Chat event happened.
     Chat(ChatEvent),
     /// The session is terminated
@@ -153,8 +153,8 @@ impl Debug for SessionEvent {
             SessionEvent::Chat(chat) => {
                 write!(f, "Chat({chat:?})")
             }
-            SessionEvent::AvailableDisplays(displays_event) => {
-                write!(f, "AvailableDisplays({displays_event:?})")
+            SessionEvent::NewDisplaysAvailable => {
+                write!(f, "NewDisplaysAvailable")
             }
             SessionEvent::Terminate => {
                 write!(f, "Terminate")
@@ -217,8 +217,8 @@ impl PartialEq for SessionEvent {
             (SessionEvent::FileTransfer(_), _) => false,
             (SessionEvent::Chat(lhs), SessionEvent::Chat(rhs)) => lhs == rhs,
             (SessionEvent::Chat(_), _) => false,
-            (SessionEvent::AvailableDisplays(lhs), SessionEvent::AvailableDisplays(rhs)) => lhs == rhs,
-            (SessionEvent::AvailableDisplays(_), _) => false,
+            (SessionEvent::NewDisplaysAvailable, SessionEvent::NewDisplaysAvailable) => true,
+            (SessionEvent::NewDisplaysAvailable, _) => false,
             (SessionEvent::Terminate, SessionEvent::Terminate) => true,
             (SessionEvent::Terminate, _) => false,
         }

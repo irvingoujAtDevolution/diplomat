@@ -1,7 +1,8 @@
 use alloc::boxed::Box;
 use core::any::TypeId;
+use core::str::FromStr;
 
-use anyhow::Context as _;
+use anyhow::{anyhow, Context as _, Error};
 use ironvnc_core::{
     cast_int, DecodeWithContext as _, Encode as _, EncodingId, EncodingSet, FindLengthWithCtx as _, Map, PixelFormat,
     TypeTag as _, VncString, WriteBuf,
@@ -74,6 +75,7 @@ pub struct SessionCtx {
     pub file_transfer_ctx: Option<FileTransferCtx>,
     pub displays: Map<u32, DisplayCtx>,
     pub current_display_id: u32,
+    pub resolution_quality: ResolutionQuality,
 }
 
 impl SessionCtx {
@@ -90,13 +92,33 @@ impl SessionCtx {
     }
 }
 
+#[derive(Default, Debug, Clone, Copy, PartialEq)]
+pub enum ResolutionQuality {
+    #[default]
+    // Full pixel resolution
+    High,
+    // Scaled resolution
+    Low,
+}
+
+impl FromStr for ResolutionQuality {
+    type Err = Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "low" => Ok(ResolutionQuality::Low),
+            "high" => Ok(ResolutionQuality::High),
+            _ => Err(anyhow!("unknown resolution quality: {s}")),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DisplayCtx {
     pub width: usize,
     pub height: usize,
     pub pixel_format: PixelFormat,
     pub scale_factor: f64,
-    pub should_update_scale_factor: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -158,7 +180,6 @@ impl Session {
                         DisplayCtx {
                             scale_factor: 1.0,
                             pixel_format: server_init.pixel_format,
-                            should_update_scale_factor: false,
                             width: usize::from(server_init.framebuffer_width),
                             height: usize::from(server_init.framebuffer_height),
                         },
@@ -166,6 +187,7 @@ impl Session {
                     map
                 },
                 current_display_id: MAIN_SCREEN_ID,
+                resolution_quality: ResolutionQuality::default(),
             },
             message_handlers: Map::new(),
             rectangle_handlers: Map::new(),

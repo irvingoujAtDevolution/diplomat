@@ -86,7 +86,7 @@ impl StaticHint for ArdDisplayInfo {
 }
 
 impl FindLength for ArdDisplayInfo {
-    const FIXED_PART_SIZE: usize = 2 /* width */ +  2 /* height */ + 4 /* version */ + 2 /* displays count */;
+    const FIXED_PART_SIZE: usize = 2 /* width */ + 2 /* height */ + 4 /* version */ + 2 /* displays count */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         check_fixed_part_size!(in: bytes);
@@ -166,7 +166,7 @@ impl Encoding for ArdDisplayInfo {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ArdDisplay2 {
     pub backing_scale_factor: f64,
@@ -174,15 +174,49 @@ pub struct ArdDisplay2 {
     pub id: u32,
     pub top: u16,
     pub left: u16,
-    pub button: u16,
+    pub bottom: u16,
     pub right: u16,
     pub backing_top: u16,
     pub backing_left: u16,
     pub backing_bottom: u16,
     pub backing_right: u16,
-
     pub flags: u32,
     pub pixel_format: PixelFormat,
+}
+
+impl ArdDisplay2 {
+    // Say we select a resolution of 1920x1080 (HiDPI).
+    // When you choose a HiDPI display mode,
+    // this means that the backing store of each window and composited frame buffer is at 2x the logical resolution.
+    // So the resolution is 3840x2160, but the UI looks like it's 1920x1080.
+    // 2x is our backing scale factor.
+    // A great article about it:
+    // https://appleinsider.com/inside/macos/tips/what-is-display-scaling-on-mac-and-why-you-probably-shouldnt-worry-about-it.
+    pub fn backing_width(&self) -> usize {
+        usize::from(self.backing_right - self.backing_left)
+    }
+
+    pub fn backing_height(&self) -> usize {
+        usize::from(self.backing_bottom - self.backing_top)
+    }
+
+    pub fn width(&self) -> usize {
+        usize::from(self.right - self.left)
+    }
+    pub fn height(&self) -> usize {
+        usize::from(self.bottom - self.top)
+    }
+
+    // The scale factor is the factor we need to adjust the mouse input for such a HiDPI display.
+    // Considering that we have two times bigger resolution,
+    // we need
+    // to scale the mouse inputs with 0.5
+    // to make the same distance moves with the mouse as the display isn't a HiDPI.
+    // (Look at the comment above and remember that UI still looks like it's 1920x1080)
+    // So the scale factor is 1 / backing scale factor.
+    pub fn scale_factor(&self) -> f64 {
+        1.0 / self.backing_scale_factor
+    }
 }
 
 impl_pdu_pod!(ArdDisplay2);
@@ -193,9 +227,9 @@ impl StaticHint for ArdDisplay2 {
 
 impl FindLength for ArdDisplay2 {
     const FIXED_PART_SIZE: usize = 8 /* backing_scale_factor */ + 8 /* display_scale_factor */ + 4 /* display_id */ + 2 /* display_top */
-            + 2 /* display_left */  + 2 /* display_button */ + 2 /* display_right */ + 2 /* backing_top */ + 2 /* backing_left */
-            + 2 /* backing_bottom */ + 2 /* backing_right */ + 4 /* display_flags */
-            + PixelFormat::SIZE;
+        + 2 /* display_left */ + 2 /* display_button */ + 2 /* display_right */ + 2 /* backing_top */ + 2 /* backing_left */
+        + 2 /* backing_bottom */ + 2 /* backing_right */ + 4 /* display_flags */
+        + PixelFormat::SIZE;
 
     fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
         Ok(Some(Self::FIXED_PART_SIZE))
@@ -212,7 +246,7 @@ impl<'de> Decode<'de> for ArdDisplay2 {
             id: src.read_u32(),
             top: src.read_u16(),
             left: src.read_u16(),
-            button: src.read_u16(),
+            bottom: src.read_u16(),
             right: src.read_u16(),
             backing_top: src.read_u16(),
             backing_left: src.read_u16(),
@@ -234,7 +268,7 @@ impl Encode for ArdDisplay2 {
         dst.write_u32(self.id);
         dst.write_u16(self.top);
         dst.write_u16(self.left);
-        dst.write_u16(self.button);
+        dst.write_u16(self.bottom);
         dst.write_u16(self.right);
         dst.write_u16(self.backing_top);
         dst.write_u16(self.backing_left);
@@ -259,16 +293,16 @@ impl PartialEq for ArdDisplay2 {
         self.id == other.id
             || self.top == other.top
             || self.left == other.left
-            || self.button == other.button
+            || self.bottom == other.bottom
             || self.right == other.right
             || self.backing_top == other.backing_bottom
             || self.backing_left == other.backing_left
-            || self.backing_bottom == other.button
+            || self.backing_bottom == other.bottom
             || self.backing_right == other.backing_right
             || self.flags == other.flags
             || self.pixel_format == other.pixel_format
             || ((self.backing_scale_factor.is_nan() && other.scale_factor.is_nan()) // assume that two NaN is always equal
-                || self.backing_scale_factor == other.scale_factor)
+            || self.backing_scale_factor == other.scale_factor)
             || ((self.scale_factor.is_nan() && other.scale_factor.is_nan())
                 || self.backing_scale_factor == other.scale_factor)
     }
@@ -289,7 +323,7 @@ impl Display for ArdDisplay2 {
             self.left,
             self.top,
             self.right,
-            self.button,
+            self.bottom,
             self.backing_left,
             self.backing_top,
             self.backing_right,
@@ -300,7 +334,7 @@ impl Display for ArdDisplay2 {
 }
 // end-no-coverage //
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ArdDisplayInfo2 {
     pub version: u16,
@@ -311,6 +345,21 @@ pub struct ArdDisplayInfo2 {
     pub id: u32,
     pub flags: u32,
     pub displays: Vec<ArdDisplay2>,
+}
+
+impl ArdDisplayInfo2 {
+    pub fn global_screen_scale_factor(&self) -> f64 {
+        // If any of the sub-windows is scaled, the global screen gets scaled as well.
+        if self
+            .displays
+            .iter()
+            .any(|ard_display| ard_display.scale_factor() != 1.0)
+        {
+            0.5
+        } else {
+            1.0
+        }
+    }
 }
 
 impl_pdu_pod!(ArdDisplayInfo2);

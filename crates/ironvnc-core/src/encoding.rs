@@ -538,7 +538,7 @@ impl<T: ?Sized + Encoding + Default> EncodingSet for T {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RectangleHeader {
     pub x_position: u16,
     pub y_position: u16,
