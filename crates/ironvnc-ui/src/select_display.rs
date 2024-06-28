@@ -44,8 +44,8 @@ impl<S: DisplaySelector> Program for DisplaySelectUI<S> {
     fn view(&self) -> iced_core::Element<'_, Self::Message, Self::Theme, Self::Renderer> {
         let custom_button = |id: &u32, display: &RemoteDisplay| {
             let label = text(format!(
-                "id: {}; h: {}; w: {}; sf: {}",
-                id, display.height, display.width, display.scale_factor
+                "id: {}; w: {}; h: {}; sf: {}",
+                id, display.width, display.height, display.scale_factor
             ))
             .size(18)
             .style(iced::theme::Text::Color(Color::BLACK));
