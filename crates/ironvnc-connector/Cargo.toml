@@ -23,9 +23,6 @@ arbitrary = ["std", "dep:arbitrary", "ironvnc-core/arbitrary", "rand_core/getran
 [dependencies]
 ironvnc-core.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
-ironrealvnc-pdu.workspace = true
-ironultravnc-pdu.workspace = true
-ironvencrypt-pdu.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 rand_core = "0.6"
