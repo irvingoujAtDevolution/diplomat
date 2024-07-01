@@ -473,9 +473,6 @@ name = "ironvnc-connector"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "ironrealvnc-pdu",
- "ironultravnc-pdu",
- "ironvencrypt-pdu",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
  "rand_core",
@@ -561,7 +558,6 @@ dependencies = [
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",
- "ironvnc-input",
  "ironvnc-rfbext-pdu",
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
