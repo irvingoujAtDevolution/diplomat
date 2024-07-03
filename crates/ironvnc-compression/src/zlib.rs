@@ -91,6 +91,10 @@ fn decompression_error(reason: String) -> Error {
 pub struct CompressionConfig {
     header_included: bool,
     flush_compress: FlushCompress,
+    // Since `Sync`, `Partial` and `Full` modes compress all input buffer into an output buffer,
+    // we can't really make it bigger in a runtime with a loop.
+    // So it's nice to have the ability to set the output buffer's size.
+    output_buffer_size: usize,
 }
 
 impl Default for CompressionConfig {
@@ -98,6 +102,7 @@ impl Default for CompressionConfig {
         Self {
             header_included: false,
             flush_compress: FlushCompress::Finish,
+            output_buffer_size: CHUNK_SIZE,
         }
     }
 }
@@ -113,6 +118,11 @@ impl CompressionConfig {
         self.flush_compress = flush_compress;
         self
     }
+
+    pub fn with_output_buffer_size(mut self, output_buffer_size: usize) -> Self {
+        self.output_buffer_size = output_buffer_size;
+        self
+    }
 }
 
 /// Zlib compressor.
@@ -120,6 +130,7 @@ impl CompressionConfig {
 pub struct Compressor {
     inner: Compress,
     flush_compress: FlushCompress,
+    output_buffer_size: usize,
 }
 
 impl Compressor {
@@ -127,12 +138,13 @@ impl Compressor {
         Self {
             inner: Compress::new(Compression::fast(), config.header_included),
             flush_compress: config.flush_compress,
+            output_buffer_size: config.output_buffer_size,
         }
     }
 
     /// Compresses the input data via Zlib algorithm.
     pub fn compress(&mut self, mut input: &[u8], output: &mut WriteBuf) -> Result<(), Error> {
-        output.initialize(CHUNK_SIZE);
+        output.initialize(self.output_buffer_size);
 
         loop {
             let read_before: usize = cast_length!(self.inner.total_in(), "Zlib compressor", "read bytes")?;

@@ -642,7 +642,12 @@ pub fn on_cut_text(CutTextAction { clipboard }: CutTextAction, out: &mut WriteBu
             // Messages with `None` and `Finish` flushing ARD refuses to process.
             // ARD clipboard uses ZLib compression with `Sync` flushing mode. We use the same.
             // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/zlib.c#L76-L104.
-            .with_flush(FlushCompress::Sync),
+            .with_flush(FlushCompress::Sync)
+            // Because of the usage of `FlushCompress::Sync`, we need to explicitly set the size of an output buffer based on the size of the input buffer.
+            // Otherwise, some amount of payload can be lost between compression and decompression routine.
+            // FreeVNC sets start length to uncompressed data length with addition of 64 bytes. We do the same.
+            // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/vnc.c#L3075.
+            .with_output_buffer_size(data.len() + 64),
     );
 
     compressor.compress(&data, &mut compressed_data)?;
