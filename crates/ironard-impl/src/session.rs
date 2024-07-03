@@ -7,7 +7,9 @@ use ironard_pdu::{
     ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN,
     NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
-use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor, FlushCompress};
+use ironvnc_compression::zlib::{
+    CompressionConfig, CompressionLevel, Compressor, DecompressionConfig, Decompressor, FlushCompress,
+};
 use ironvnc_core::{
     cast_int, cast_length, Decode as _, Encode, EncodingId, Error, FindLength as _, Map, RectangleHeader, Secret,
     StaticName, TypeTag as _, VncSlice, VncStr, WriteBuf,
@@ -643,6 +645,10 @@ pub fn on_cut_text(CutTextAction { clipboard }: CutTextAction, out: &mut WriteBu
             // ARD clipboard uses ZLib compression with `Sync` flushing mode. We use the same.
             // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/zlib.c#L76-L104.
             .with_flush(FlushCompress::Sync)
+            // IO operations tends to be slower than CPU operation, so greater compression level leads to decrease of IO-usage with increase of CPU-usage.
+            // FreeVNC uses default level of compression, we do the same, as it seems like a good middle-ground.
+            // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/zlib.c#L59.
+            .with_level(CompressionLevel::default())
             // Because of the usage of `FlushCompress::Sync`, we need to explicitly set the size of an output buffer based on the size of the input buffer.
             // Otherwise, some amount of payload can be lost between compression and decompression routine.
             // FreeVNC sets start length to uncompressed data length with addition of 64 bytes. We do the same.

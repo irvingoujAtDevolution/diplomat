@@ -9,6 +9,42 @@ use ironvnc_core::{cast_length, Error, ErrorContext, WriteBuf};
 
 const CHUNK_SIZE: usize = 1024;
 
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Default)]
+#[repr(u32)]
+pub enum CompressionLevel {
+    Level0 = 0,
+    Level1 = 1,
+    Level2 = 2,
+    Level3 = 3,
+    Level4 = 4,
+    Level5 = 5,
+    #[default]
+    Level6 = 6,
+    Level7 = 7,
+    Level8 = 8,
+    Level9 = 9,
+}
+
+impl CompressionLevel {
+    pub fn best() -> Self {
+        CompressionLevel::Level9
+    }
+
+    pub fn fast() -> Self {
+        CompressionLevel::Level1
+    }
+
+    pub fn none() -> Self {
+        CompressionLevel::Level0
+    }
+}
+
+impl From<CompressionLevel> for u32 {
+    fn from(value: CompressionLevel) -> Self {
+        value as u32
+    }
+}
+
 /// Zlib decompression configuration.
 #[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
 pub struct DecompressionConfig {
@@ -91,6 +127,7 @@ fn decompression_error(reason: String) -> Error {
 pub struct CompressionConfig {
     header_included: bool,
     flush_compress: FlushCompress,
+    compression_level: CompressionLevel,
     // Since `Sync`, `Partial` and `Full` modes compress all input buffer into an output buffer,
     // we can't really make it bigger in a runtime with a loop.
     // So it's nice to have the ability to set the output buffer's size.
@@ -102,6 +139,7 @@ impl Default for CompressionConfig {
         Self {
             header_included: false,
             flush_compress: FlushCompress::Finish,
+            compression_level: CompressionLevel::fast(),
             output_buffer_size: CHUNK_SIZE,
         }
     }
@@ -116,6 +154,11 @@ impl CompressionConfig {
 
     pub fn with_flush(mut self, flush_compress: FlushCompress) -> Self {
         self.flush_compress = flush_compress;
+        self
+    }
+
+    pub fn with_level(mut self, level: CompressionLevel) -> Self {
+        self.compression_level = level;
         self
     }
 
@@ -136,7 +179,10 @@ pub struct Compressor {
 impl Compressor {
     pub fn new(config: CompressionConfig) -> Self {
         Self {
-            inner: Compress::new(Compression::fast(), config.header_included),
+            inner: Compress::new(
+                Compression::new(u32::from(config.compression_level)),
+                config.header_included,
+            ),
             flush_compress: config.flush_compress,
             output_buffer_size: config.output_buffer_size,
         }
