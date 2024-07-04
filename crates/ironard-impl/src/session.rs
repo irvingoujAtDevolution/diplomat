@@ -31,6 +31,11 @@ use crate::cursor::ArdCursorImageDecoder;
 use crate::input_event::ArdInputEncryptor;
 use crate::AES128_KEY_LEN;
 
+// This limitation was discovered experimentally with ARD. A maximum of 15_026_411 characters/bytes could be transferred.
+// It is also worth noting that the server can accept a buffer of size 104_857_481 characters/bytes (after decompression).
+// This value was discovered experimentally with IronVNC.
+const MAX_CLIPBOARD_SIZE: usize = 15 * 1000 * 1000; // 15 MB
+
 pub type MvsRectangleHandler = (EncodingId, MvsDecoder);
 
 pub struct ArdPreset {
@@ -614,6 +619,15 @@ pub fn on_cut_text(CutTextAction { clipboard }: CutTextAction, out: &mut WriteBu
         error!("ExtendedClipboard is not supported by ARD");
         return Ok(());
     };
+
+    if text.len() > MAX_CLIPBOARD_SIZE {
+        error!(
+            "Clipboard text with size {} exceeds maximum allowed size of {}",
+            text.len(),
+            MAX_CLIPBOARD_SIZE
+        );
+        return Ok(());
+    }
 
     let flavor1 = ArdClipboardFlavor {
         tag_class: VncStr::from_slice("com.apple.ostype".as_bytes()),
