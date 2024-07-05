@@ -65,6 +65,11 @@ impl<'a> ReadCursor<'a> {
     }
 
     #[track_caller]
+    pub fn read_u16_le(&mut self) -> u16 {
+        u16::from_le_bytes(self.read_array::<2>())
+    }
+
+    #[track_caller]
     pub fn read_u32(&mut self) -> u32 {
         u32::from_be_bytes(self.read_array::<4>())
     }
@@ -223,6 +228,11 @@ impl<'a> WriteCursor<'a> {
     #[track_caller]
     pub fn write_u16(&mut self, value: u16) {
         self.write_array(&value.to_be_bytes())
+    }
+
+    #[track_caller]
+    pub fn write_u16_le(&mut self, value: u16) {
+        self.write_array(&value.to_le_bytes())
     }
 
     #[track_caller]

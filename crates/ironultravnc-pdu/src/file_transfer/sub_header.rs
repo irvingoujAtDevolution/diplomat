@@ -36,7 +36,7 @@ impl<'de> Decode<'de> for UltraFileTransferSubHeader {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let content_param = ContentParam(src.read_u16());
+        let content_param = ContentParam(src.read_u16_le());
         let size = src.read_u32();
         let length: usize = cast_length!(src.read_u32(), "length")?;
 
@@ -52,7 +52,7 @@ impl Encode for UltraFileTransferSubHeader {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 
-        dst.write_u16(self.content_param.0);
+        dst.write_u16_le(self.content_param.0);
         dst.write_u32(self.size);
         dst.write_u32(cast_length!(self.length, "length")?);
 
