@@ -1,12 +1,11 @@
 use alloc::boxed::Box;
-use alloc::format;
 use alloc::string::{String, ToString};
 
 use anyhow::{anyhow, bail, Context};
 use ironultravnc_pdu::chat::{UltraChatCommand, UltraChatMessage};
 use ironultravnc_pdu::file_transfer::{
-    Abort, FileAcceptHeader, FileAcceptHeaderStatus, FileHeader, FileStatus, FileTransferRequest, SystemTime,
-    UltraFileTransfer, UltraFileTransferVersion,
+    Abort, FileAcceptHeader, FileAcceptHeaderStatus, FileHeader, FileHeaderResponse, FileStatus, FileTransferRequest,
+    SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
 use ironvnc_core::{cast_int, cast_length, Decode, Encode, Error, FindLength, TypeTag, VncStr, WriteBuf};
 use ironvnc_file_transfer::StorageFactory;
@@ -65,19 +64,9 @@ impl MessageHandler for UltraFileTransferHandler {
 
                 if let Err(err) = start_file_download(ctx, size, &path, timestamp, out) {
                     // Notify the server that file transfer failed to start.
-                    let error = if let Err(err) = UltraFileTransfer::FileHeader(FileHeader {
-                        path: VncStr::new(),
-                        status: FileStatus::Failed,
-                    })
-                    .encode_buf(out)
-                    .with_context(|| format!("Failed to inform server that file transfer couldn't start: {err}"))
-                    {
-                        err
-                    } else {
-                        anyhow!("Failed to start file transfer: {err}")
-                    };
+                    FileHeaderResponse::reject().encode_buf(out)?;
 
-                    file_transfer_failed(ctx, error)?;
+                    file_transfer_failed(ctx, anyhow!("failed to start file transfer: {err}"))?;
                 }
             }
             UltraFileTransfer::Eof => {

@@ -14,6 +14,7 @@ use crate::rfb::{payload, vnc_string};
 #[rustfmt::skip]
 pub use mslogon2::{mslogon2_dh_challenge, mslogon2_response};
 pub use file_transfer::ultra_file_transfer;
+use ironultravnc_pdu::file_transfer::FileHeaderResponse;
 
 pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     prop_oneof![
@@ -21,6 +22,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(mslogon2_response()).prop_map(|(_, payload)| (MsLogon2Response::HINT, payload)),
         payload(ultra_auth_repeat()).prop_map(|(_, payload)| (UltraAuthRepeat::HINT, payload)),
         payload(ultra_file_transfer()).prop_map(|(message, payload)| (message.hint(), payload)),
+        payload(file_header_response()).prop_map(|(_, payload)| (FileHeaderResponse::HINT, payload)),
         payload(chat()).prop_map(|(message, payload)| (message.hint(), payload)),
     ]
     .no_shrink()
@@ -39,5 +41,13 @@ pub fn chat() -> impl Strategy<Value = OwnedUltraChatMessage> {
             Just(UltraChatCommand::Finish),
         ]
         .prop_map(OwnedUltraChatMessage::Command)
+    ]
+}
+
+pub fn file_header_response() -> impl Strategy<Value = FileHeaderResponse> {
+    prop_oneof![
+        (0..u32::MAX - 1).prop_map(|file_size| FileHeaderResponse::accept(file_size)
+            .expect("we pass correct values in range if 0..i32::MAX - 1 so I can't panic")),
+        Just(FileHeaderResponse::reject())
     ]
 }

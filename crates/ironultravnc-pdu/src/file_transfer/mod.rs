@@ -2,7 +2,9 @@ pub use abort::Abort;
 pub use directory_content::{DirectoryContentRequest, LocationRequest};
 pub use directory_packet::{DirectoryPacket, Drive, DriveType, Drives, FileData};
 pub use file_checksums::{FileChecksums, OwnedFileChecksums};
-pub use file_header::{FileHeader, FileStatus, OwnedFileHeader, SystemTime};
+pub use file_header::{
+    FileHeader, FileHeaderResponse, FileHeaderResponseHint, FileStatus, OwnedFileHeader, SystemTime,
+};
 pub use file_packet::{FilePacket, OwnedFilePacket};
 pub use file_transfer_request::FileTransferRequest;
 use ironvnc_core::{
@@ -190,25 +192,6 @@ impl UltraFileTransfer<'_> {
             UltraFileTransfer::SessionStart => ContentType::SESSION_START,
             UltraFileTransfer::SessionEnd => ContentType::SESSION_END,
         }
-    }
-
-    /// In response to FileHeader message from server, client has to send a special FileHeader message
-    /// which only contains the low part of the file size.
-    pub fn accept_remote_file(size_low: u32) -> [u8; 12] {
-        let mut bytes = [0; Self::FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE];
-        let mut dst = WriteCursor::new(&mut bytes);
-        dst.write_u8(UltraFileTransfer::MESSAGE_TYPE);
-        dst.write_u8(ContentType::FILE_HEADER.0);
-
-        UltraFileTransferSubHeader {
-            content_param: ContentParam(0),
-            size: size_low,
-            length: 0,
-        }
-        .encode_cursor(&mut dst)
-        .expect("Cannot panic since the buffer is created with proper length before");
-
-        bytes
     }
 }
 

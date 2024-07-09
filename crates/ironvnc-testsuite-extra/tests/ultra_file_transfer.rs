@@ -9,8 +9,8 @@ use ironultravnc_impl::{
 };
 use ironultravnc_pdu::file_transfer::UltraFileTransfer::SessionEnd;
 use ironultravnc_pdu::file_transfer::{
-    Abort, FileAcceptHeader, FileAcceptHeaderStatus, FileChecksums, FileHeader, FilePacket, FileStatus,
-    FileTransferAccess, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
+    Abort, FileAcceptHeader, FileAcceptHeaderStatus, FileChecksums, FileHeader, FileHeaderResponse, FilePacket,
+    FileStatus, FileTransferAccess, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
 use ironvnc_core::{Decode, Encode, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
@@ -385,7 +385,10 @@ fn file_download(#[case] case: FileDownloadTestCase) {
             file_transfer_assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
         }
 
-        let expected_message = UltraFileTransfer::accept_remote_file(payload_size.try_into().unwrap());
+        let expected_message = FileHeaderResponse::accept(payload_size.try_into().unwrap())
+            .unwrap()
+            .encode_vec()
+            .unwrap();
         assert_eq!(out.filled(), expected_message);
         out.clear();
 
@@ -958,12 +961,9 @@ fn transfer_ends_if_client_fails_to_create_the_file() {
 
     (_, session_events) = session_input_message(&mut session, msg, ready_to_process, &mut out).unwrap();
     {
-        let expected_message = UltraFileTransfer::FileHeader(FileHeader {
-            path: VncStr::new(),
-            status: FileStatus::Failed,
-        });
+        let expected_message = FileHeaderResponse::reject().encode_vec().unwrap();
+        assert_eq!(&expected_message, &out.filled()[0..expected_message.len()]);
 
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
         assert!(matches!(
             session_events[0],
             SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
@@ -1223,7 +1223,10 @@ fn session_end_stop_file_transfer() {
             file_transfer_assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
         }
 
-        let expected_message = UltraFileTransfer::accept_remote_file(payload_size.try_into().unwrap());
+        let expected_message = FileHeaderResponse::accept(payload_size.try_into().unwrap())
+            .unwrap()
+            .encode_vec()
+            .unwrap();
         assert_eq!(out.filled(), expected_message);
         out.clear();
 

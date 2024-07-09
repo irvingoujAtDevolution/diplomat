@@ -5,7 +5,8 @@ use alloc::{format, vec};
 
 use anyhow::Context;
 use ironultravnc_pdu::file_transfer::{
-    Abort, FileChecksums, FileHeader, FilePacket, FileStatus, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
+    Abort, FileChecksums, FileHeader, FileHeaderResponse, FilePacket, FileStatus, SystemTime, UltraFileTransfer,
+    UltraFileTransferVersion,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
 use ironvnc_core::{cast_int, cast_length, Encode, StaticName, VncSlice, VncStr, WriteBuf};
@@ -137,8 +138,7 @@ impl FtDownloadContext {
 
         let filesize: u64 = cast_int!(size, "filesize")?;
         let size_low = (filesize & u64::from(u32::MAX)) as u32;
-
-        out.write_slice(UltraFileTransfer::accept_remote_file(size_low).as_slice());
+        FileHeaderResponse::accept(size_low)?.encode_buf(out)?;
 
         Ok(FtDownloadContext {
             file_name,

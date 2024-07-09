@@ -6,7 +6,7 @@ use ironard_pdu::{
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::chat::UltraChatMessage;
-use ironultravnc_pdu::file_transfer::UltraFileTransfer;
+use ironultravnc_pdu::file_transfer::{FileHeaderResponse, UltraFileTransfer};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvencrypt_pdu::{
@@ -133,6 +133,7 @@ wrapper! {
         ArdPointerEvent,
         UltraAuthRepeat,
         UltraFileTransfer<'a>,
+        FileHeaderResponse,
         UltraChatMessage<'a>,
         ArdSendClipboard<'a>,
         ArdClipboardFlavor<'a>,

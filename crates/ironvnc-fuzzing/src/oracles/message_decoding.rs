@@ -5,7 +5,7 @@ use ironard_pdu::{
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::chat::UltraChatMessage;
-use ironultravnc_pdu::file_transfer::UltraFileTransfer;
+use ironultravnc_pdu::file_transfer::{FileHeaderResponse, UltraFileTransfer};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvencrypt_pdu::{
@@ -76,6 +76,7 @@ pub fn oracle(data: &[u8]) {
     decode::<ArdPointerEvent>(data);
     decode::<UltraAuthRepeat>(data);
     decode::<UltraFileTransfer>(data);
+    decode::<FileHeaderResponse>(data);
     decode::<UltraChatMessage>(data);
     decode::<ArdSendClipboard>(data);
     decode::<ArdClipboardFlavor>(data);
