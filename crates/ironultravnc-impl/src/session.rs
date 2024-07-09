@@ -58,7 +58,7 @@ impl MessageHandler for UltraFileTransferHandler {
                 let (size, timestamp) = match status {
                     FileStatus::Opened { size, timestamp } => (size, timestamp),
                     FileStatus::Failed => {
-                        file_transfer_failed(ctx, anyhow!("server failed to open the `{path}`"), out)?;
+                        file_transfer_failed(ctx, anyhow!("server failed to open the `{path}`"))?;
                         return Ok(());
                     }
                 };
@@ -77,7 +77,7 @@ impl MessageHandler for UltraFileTransferHandler {
                         anyhow!("Failed to start file transfer: {err}")
                     };
 
-                    file_transfer_failed(ctx, error, out)?;
+                    file_transfer_failed(ctx, error)?;
                 }
             }
             UltraFileTransfer::Eof => {
@@ -91,13 +91,13 @@ impl MessageHandler for UltraFileTransferHandler {
                 };
 
                 if !file_transfer.is_finished() {
-                    file_transfer_failed(ctx, anyhow!("server sent EOF because an error happened"), out)?;
+                    file_transfer_failed(ctx, anyhow!("server sent EOF because an error happened"))?;
                 } else {
                     match file_transfer.finish_file_reception(out) {
                         Ok(()) => {
                             file_transfer_finish(ctx)?;
                         }
-                        Err(err) => file_transfer_failed(ctx, err, out)?,
+                        Err(err) => file_transfer_failed(ctx, err)?,
                     }
                 };
             }
@@ -121,7 +121,8 @@ impl MessageHandler for UltraFileTransferHandler {
                             }))
                     }
                     Err(err) => {
-                        file_transfer_failed(ctx, err, out)?;
+                        abort_file_transfer_session(ctx, out)?;
+                        file_transfer_failed(ctx, err)?;
                     }
                 }
             }
@@ -133,7 +134,8 @@ impl MessageHandler for UltraFileTransferHandler {
 
                 if file_transfer_ctx.status.is_running() {
                     debug!("Received file transfer abort...Closing session");
-                    file_transfer_failed(ctx, anyhow!("server requested an abort"), out)?;
+                    file_transfer_ctx.file_transfer_finish();
+                    file_transfer_failed(ctx, anyhow!("server requested an abort"))?;
                 } else {
                     // If server sent Abort without an active transfer, we are dealing with FT protocol version 1
                     // In this case, the value represents file transfer permission:
@@ -176,11 +178,8 @@ impl MessageHandler for UltraFileTransferHandler {
 
                 let file_name = String::from_utf8_lossy(path.as_bytes());
                 if status == FileAcceptHeaderStatus::Failed {
-                    file_transfer_failed(
-                        ctx,
-                        anyhow!("server couldn't create the `{file_name}` for some reason"),
-                        out,
-                    )?;
+                    file_transfer_ctx.file_transfer_finish();
+                    file_transfer_failed(ctx, anyhow!("server couldn't create the `{file_name}` for some reason"))?;
                 } else {
                     info!(?file_name, "Server created the file");
 
@@ -279,13 +278,17 @@ fn file_transfer_finish(ctx: &mut SessionCtx) -> SessionResult<()> {
     Ok(())
 }
 
-fn file_transfer_abort(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
-    let file_transfer_ctx = ctx
-        .extensions
+fn abort_file_transfer_session(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    ctx.extensions
         .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present upon to abort a file transfer session")?;
+        .context("FileTransferCtx must be present upon to abort a file transfer session")?
+        .session_abort(out)?;
 
-    file_transfer_ctx.session_abort(out)?;
+    Ok(())
+}
+
+fn file_transfer_finished(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    abort_file_transfer_session(ctx, out)?;
 
     // Since the file transfer is finished, enable FramebufferUpdateRequest's.
     ctx.continuous_updates = false;
@@ -296,7 +299,7 @@ fn file_transfer_abort(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResul
     Ok(())
 }
 
-fn file_transfer_failed(ctx: &mut SessionCtx, error: anyhow::Error, out: &mut WriteBuf) -> SessionResult<()> {
+fn file_transfer_failed(ctx: &mut SessionCtx, error: anyhow::Error) -> SessionResult<()> {
     // Since the file transfer is finished, enable FramebufferUpdateRequest's.
     ctx.continuous_updates = false;
 
@@ -304,12 +307,6 @@ fn file_transfer_failed(ctx: &mut SessionCtx, error: anyhow::Error, out: &mut Wr
         .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed {
             error,
         }));
-
-    let file_transfer_ctx = ctx
-        .extensions
-        .get_mut::<UltraFileTransferCtx>()
-        .context("FileTransferCtx must be present to before a file transfer fail")?;
-    file_transfer_ctx.session_abort(out)?;
 
     Ok(())
 }
@@ -392,7 +389,8 @@ fn on_file_transfer_upload(
             file_transfer_ctx.status = TransferStatus::UploadPending(upload);
         }
         Err(err) => {
-            file_transfer_failed(ctx, anyhow!("failed to handle `{path}` file upload: {err}"), out)?;
+            abort_file_transfer_session(ctx, out)?;
+            file_transfer_failed(ctx, anyhow!("failed to handle `{path}` file upload: {err}"))?;
         }
     }
 
@@ -412,7 +410,8 @@ fn on_send_next_file_chunk(
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
     if let Err(err) = on_send_next_file_chunk_impl(ctx, out) {
-        file_transfer_failed(ctx, anyhow!("failed to send next file chunk to the server: {err}"), out)?;
+        abort_file_transfer_session(ctx, out)?;
+        file_transfer_failed(ctx, anyhow!("failed to send next file chunk to the server: {err}"))?;
         return Ok(());
     }
 
@@ -458,8 +457,8 @@ fn on_file_transfer_abort_action(
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
-    if let Err(err) = file_transfer_abort(ctx, out) {
-        file_transfer_failed(ctx, anyhow!("failed to open a file transfer session: {err}"), out)?;
+    if let Err(err) = file_transfer_finished(ctx, out) {
+        file_transfer_failed(ctx, anyhow!("failed to open a file transfer session: {err}"))?;
     }
 
     Ok(())
