@@ -314,7 +314,7 @@ impl Session {
                         height,
                         background_color,
                     } => self.ctx.framebuffer.reset_with_color(width, height, background_color),
-                    FramebufferOp::Callback(callback) => callback(self, out)?,
+                    FramebufferOp::Callback(callback) => callback.call(self, out)?,
                 }
             }
 

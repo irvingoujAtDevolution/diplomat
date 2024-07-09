@@ -8,7 +8,7 @@ use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use crate::desktop_size::DesktopSize;
 use crate::{
     make_rectangle_handler, ActionHandler, FramebufferOp, MessageHandler, MustPoll, RectangleHandler, Session,
-    SessionAction, SessionCtx, SessionEvent, SessionResult, SetDesktopSizeAction,
+    SessionAction, SessionCallback, SessionCtx, SessionEvent, SessionResult, SetDesktopSizeAction,
 };
 
 type EncodingFilterFn = Box<dyn FnMut(EncodingId) -> bool>;
@@ -199,51 +199,57 @@ fn default_encoding_filter() -> EncodingFilterFn {
 
 fn defer_encoding_advertising(session: &mut Session, encoding_filter: EncodingFilterFn) {
     // Advertise supported encodings.
-    session.ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
-        |session: &mut Session, out: &mut WriteBuf| {
-            let mut encoding_filter = encoding_filter;
+    session
+        .ctx
+        .event_queue
+        .enqueue(SessionEvent::Callback(SessionCallback::new(
+            |session: &mut Session, out: &mut WriteBuf| {
+                let mut encoding_filter = encoding_filter;
 
-            // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#setencodings
-            // The order of the encoding types given in
-            // this message is a hint by the client as to its preference (the
-            // first encoding specified being most preferred).
-            let encodings: Vec<EncodingId> = session
-                .ctx
-                .encoding_set
-                .values()
-                .iter()
-                .copied()
-                .filter(|id| encoding_filter(*id))
-                .collect();
+                // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#setencodings
+                // The order of the encoding types given in
+                // this message is a hint by the client as to its preference (the
+                // first encoding specified being most preferred).
+                let encodings: Vec<EncodingId> = session
+                    .ctx
+                    .encoding_set
+                    .values()
+                    .iter()
+                    .copied()
+                    .filter(|id| encoding_filter(*id))
+                    .collect();
 
-            info!(?encodings, "Advertise encodings");
+                info!(?encodings, "Advertise encodings");
 
-            SetEncodings { encodings }.encode_buf(out)?;
+                SetEncodings { encodings }.encode_buf(out)?;
 
-            Ok(())
-        },
-    )));
+                Ok(())
+            },
+        )));
 }
 
 fn defer_request_initial_framebuffer_update(session: &mut Session) {
-    session.ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
-        |session: &mut Session, out: &mut WriteBuf| {
-            // Send the initial framebuffer update request with incremental set to false.
-            FramebufferUpdateRequest {
-                incremental: false,
-                x_position: 0,
-                y_position: 0,
-                width: cast_int!(session.ctx.framebuffer.width(), "Framebuffer", "width")?,
-                height: cast_int!(session.ctx.framebuffer.height(), "Framebuffer", "height")?,
-            }
-            .encode_buf(out)?;
+    session
+        .ctx
+        .event_queue
+        .enqueue(SessionEvent::Callback(SessionCallback::new(
+            |session: &mut Session, out: &mut WriteBuf| {
+                // Send the initial framebuffer update request with incremental set to false.
+                FramebufferUpdateRequest {
+                    incremental: false,
+                    x_position: 0,
+                    y_position: 0,
+                    width: cast_int!(session.ctx.framebuffer.width(), "Framebuffer", "width")?,
+                    height: cast_int!(session.ctx.framebuffer.height(), "Framebuffer", "height")?,
+                }
+                .encode_buf(out)?;
 
-            // Ensure the framebuffer doesn’t get resized on the next framebuffer update message.
-            session.ctx.framebuffer_ops.enqueue(FramebufferOp::Nop);
+                // Ensure the framebuffer doesn’t get resized on the next framebuffer update message.
+                session.ctx.framebuffer_ops.enqueue(FramebufferOp::Nop);
 
-            Ok(())
-        },
-    )));
+                Ok(())
+            },
+        )));
 }
 
 fn defer_configuring_desktop_size(session: &mut Session, desktop_size: DesktopSize, flags: u32) {
@@ -269,7 +275,7 @@ fn defer_configuring_desktop_size(session: &mut Session, desktop_size: DesktopSi
             // Delegate to the original handler.
             original_handler.handle(ctx, header, payload, out)?;
 
-            ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
+            ctx.event_queue.enqueue(SessionEvent::Callback(SessionCallback::new(
                 move |session: &mut Session, out: &mut WriteBuf| {
                     // Request a Preset to request desktop size configuration on the remote system.
                     session.process_action_impl(&mut SetDesktopSizeAction { width, height, flags }, out)?;
@@ -287,11 +293,14 @@ fn defer_configuring_desktop_size(session: &mut Session, desktop_size: DesktopSi
 }
 
 fn process_setup_action(session: &mut Session, mut action: Box<dyn SessionAction>) {
-    session.ctx.event_queue.enqueue(SessionEvent::Callback(Box::new(
-        move |session: &mut Session, out: &mut WriteBuf| {
-            session.process_action_impl(action.as_mut(), out)?;
+    session
+        .ctx
+        .event_queue
+        .enqueue(SessionEvent::Callback(SessionCallback::new(
+            move |session: &mut Session, out: &mut WriteBuf| {
+                session.process_action_impl(action.as_mut(), out)?;
 
-            Ok(())
-        },
-    )));
+                Ok(())
+            },
+        )));
 }

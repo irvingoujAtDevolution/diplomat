@@ -3,6 +3,7 @@ use alloc::boxed::Box;
 use alloc::collections::BTreeMap as Map;
 use core::any::TypeId;
 use core::fmt;
+use core::fmt::{Debug, Formatter};
 #[cfg(feature = "std")]
 use std::collections::HashMap as Map;
 
@@ -37,6 +38,23 @@ impl Extension {
     #[inline]
     pub fn downcast<T: AsAny + Send + Sync + 'static>(self) -> Option<T> {
         self.inner.into_any().downcast().ok().map(|boxed| *boxed)
+    }
+}
+
+impl Debug for Extension {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        write!(f, "Extension")
+    }
+}
+
+impl PartialEq for Extension {
+    fn eq(&self, _: &Self) -> bool {
+        panic!(
+            "We shouldn't compare two Extension.\
+            PartialEq is only implemented this way to be able compare two SessionEvent \
+             which are known to not contain Extension (e.g in unit tests). \
+             This is not supposed to be used in production"
+        )
     }
 }
 

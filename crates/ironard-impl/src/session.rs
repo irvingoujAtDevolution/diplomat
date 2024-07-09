@@ -24,7 +24,7 @@ use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc_rfc6143_pdu::clipboard::VncClipboard;
 use ironvnc_session::{
     make_action_handler, make_rectangle_handler, DisplayCtx, FramebufferOp, MessageHandler, ResolutionQuality, Session,
-    SessionAction, SessionCtx, SessionEvent, SessionPreset, SessionResult, MAIN_SCREEN_ID,
+    SessionAction, SessionCallback, SessionCtx, SessionEvent, SessionPreset, SessionResult, MAIN_SCREEN_ID,
 };
 
 use crate::cursor::ArdCursorImageDecoder;
@@ -71,7 +71,7 @@ impl SessionPreset for ArdPreset {
         session
             .ctx
             .event_queue
-            .enqueue(SessionEvent::Callback(Box::new(|session, _| {
+            .enqueue(SessionEvent::Callback(SessionCallback::new(|session, _| {
                 let decoder = MvsDecoder::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height())
                     .context("MVS decoder initialization")?;
                 let handler: MvsRectangleHandler = (EncodingId::ARD_MVS, decoder);
@@ -332,45 +332,46 @@ fn ard_resize(width: usize, height: usize, ctx: &mut SessionCtx) {
     ctx.event_queue
         .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
 
-    ctx.framebuffer_ops.enqueue(FramebufferOp::Callback(Box::new(
-        move |session: &mut Session, _: &mut WriteBuf| {
-            session
-                .ctx
-                .event_queue
-                .enqueue(SessionEvent::FramebufferResized { width, height });
-            // There still can be few in-flight updates when MVS is used.
-            // If MVS is used,
-            // we don't need
-            // to reset Framebuffer this way the decoding still is able to process
-            // the leftover updates,
-            // and MvsDecoder will itself reset the Framebuffer update when needed.
-            let mut is_mvs_used = false;
-            if width != session.ctx.framebuffer.width() || height != session.ctx.framebuffer.height() {
-                if let Some(mut handler) = session.unregister_rectangle_handler(EncodingId::ARD_MVS) {
-                    let decoder = handler
-                        .as_mut()
-                        .as_any_mut()
-                        .downcast_mut::<MvsRectangleHandler>()
-                        .expect("MvsDecoder is expected to be registered for EncodingId::ARD_MVS");
+    ctx.framebuffer_ops
+        .enqueue(FramebufferOp::Callback(SessionCallback::new(
+            move |session: &mut Session, _: &mut WriteBuf| {
+                session
+                    .ctx
+                    .event_queue
+                    .enqueue(SessionEvent::FramebufferResized { width, height });
+                // There still can be few in-flight updates when MVS is used.
+                // If MVS is used,
+                // we don't need
+                // to reset Framebuffer this way the decoding still is able to process
+                // the leftover updates,
+                // and MvsDecoder will itself reset the Framebuffer update when needed.
+                let mut is_mvs_used = false;
+                if width != session.ctx.framebuffer.width() || height != session.ctx.framebuffer.height() {
+                    if let Some(mut handler) = session.unregister_rectangle_handler(EncodingId::ARD_MVS) {
+                        let decoder = handler
+                            .as_mut()
+                            .as_any_mut()
+                            .downcast_mut::<MvsRectangleHandler>()
+                            .expect("MvsDecoder is expected to be registered for EncodingId::ARD_MVS");
 
-                    if decoder.1.is_active() {
-                        is_mvs_used = true;
+                        if decoder.1.is_active() {
+                            is_mvs_used = true;
 
-                        let is_global_screen = session.ctx.current_display_id == MAIN_SCREEN_ID;
-                        decoder.1.pending_resize(width, height, is_global_screen)?;
+                            let is_global_screen = session.ctx.current_display_id == MAIN_SCREEN_ID;
+                            decoder.1.pending_resize(width, height, is_global_screen)?;
+                        }
+
+                        session.register_rectangle_handler(handler);
                     }
-
-                    session.register_rectangle_handler(handler);
                 }
-            }
 
-            if !is_mvs_used {
-                session.ctx.framebuffer.reset_with_color(width, height, COLOR_DARK);
-            }
+                if !is_mvs_used {
+                    session.ctx.framebuffer.reset_with_color(width, height, COLOR_DARK);
+                }
 
-            Ok(())
-        },
-    )));
+                Ok(())
+            },
+        )));
 }
 
 #[derive(Clone)]

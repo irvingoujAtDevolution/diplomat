@@ -9,7 +9,24 @@
 //! Cargo will run all tests from a single binary in parallel, but
 //! binaries themselves are run sequentially.
 
+use ironvnc_core::WriteBuf;
+use ironvnc_session::{Extension, Session, SessionCallback, SessionResult};
+
 mod ard_scale_factor;
 mod connection_sequence;
 mod fuzz_regression;
 mod ultra_file_transfer;
+
+#[test]
+#[should_panic]
+fn assert_extension_is_not_comparable() {
+    struct A;
+    let _ = Extension::new(A).eq(&Extension::new(A));
+}
+
+#[test]
+#[should_panic]
+fn assert_session_callback_is_not_comparable() {
+    let func = |_: &mut Session, _: &mut WriteBuf| -> SessionResult<()> { Ok(()) };
+    let _ = SessionCallback::new(func).eq(&SessionCallback::new(func));
+}

@@ -693,7 +693,7 @@ fn poll_session_events(
                 frontend_handle.emit_select_display(available_displays);
             }
             SessionEvent::Callback(callback) => {
-                callback(session, out).context("callback failure")?;
+                callback.call(session, out).context("callback failure")?;
             }
             SessionEvent::Custom(_) => {}
             SessionEvent::Terminate => terminate = true,

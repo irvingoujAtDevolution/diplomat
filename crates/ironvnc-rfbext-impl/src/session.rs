@@ -9,8 +9,8 @@ use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc_session::{
-    make_action_handler, make_message_handler, make_rectangle_handler, MessageHandler, Session, SessionCtx,
-    SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
+    make_action_handler, make_message_handler, make_rectangle_handler, MessageHandler, Session, SessionCallback,
+    SessionCtx, SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
 };
 
 use crate::graphics::HextileDecoder;
@@ -63,7 +63,7 @@ impl SessionPreset for RfbextPreset {
         session
             .ctx
             .event_queue
-            .enqueue(SessionEvent::Callback(Box::new(|session, _| {
+            .enqueue(SessionEvent::Callback(SessionCallback::new(|session, _| {
                 let pixel_format = session.ctx.current_display().pixel_format;
                 let decoder = HextileDecoder::new(pixel_format).context("Hextile decoder initialization")?;
                 session.register_rectangle_handler((EncodingId::HEXTILE, decoder));
@@ -74,7 +74,7 @@ impl SessionPreset for RfbextPreset {
         session
             .ctx
             .event_queue
-            .enqueue(SessionEvent::Callback(Box::new(|session, _| {
+            .enqueue(SessionEvent::Callback(SessionCallback::new(|session, _| {
                 let pixel_format = session.ctx.current_display().pixel_format;
                 let decoder = TightDecoder::new(pixel_format).context("Tight decoder initialization")?;
                 session.register_rectangle_handler((EncodingId::TIGHT, decoder));

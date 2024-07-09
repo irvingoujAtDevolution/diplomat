@@ -879,7 +879,7 @@ fn poll_session_events(
                 clipboard_backend.on_process_clipboard_pdu(clipboard)?;
             }
             SessionEvent::Callback(callback) => {
-                callback(session, out).context("callback failure")?;
+                callback.call(session, out).context("callback failure")?;
             }
             SessionEvent::Custom(_) => {}
             SessionEvent::Terminate => terminate = true,
