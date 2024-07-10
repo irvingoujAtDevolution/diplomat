@@ -27,8 +27,8 @@ impl StaticName for FileData<'_> {
 
 impl<'a> FileData<'a> {
     const FIXED_PART_SIZE: usize = 4 /* attributes */ + 8 /* creation_time */ + 8 /* access_time */ +
-        8 /* write_time */ + 8 /* size */ + 4 /* dwReserved0 */ + 4 /* dwReserved1 */ + 4 /* dwFileType */
-         + 4 /* dwCreatorType */ + 1 /* wFinderFlags */;
+        8 /* write_time */ + 8 /* size */ + 4 /* dwReserved0 */ + 4 /* dwReserved1 */
+         + 2 /* padding */;
 
     // Can't implement Decode trait since we need to pass length to find out the file name size.
     fn decode_cursor<'de: 'a>(src: &mut ReadCursor<'de>, length: usize) -> Result<Self, Error> {
@@ -42,16 +42,19 @@ impl<'a> FileData<'a> {
             });
         }
 
-        let attributes = src.read_u32();
+        // UltraVNC sends WIN32_FIND_DATA over the packet.
+        // WIN32_FIND_DATA has its data as `DWORD`s and `FILETIME`s (2 `DWORD`s).
+        // DWORD has to be read in LE.
+        let attributes = src.read_u32_le();
 
         // `creation_time`, `access_time` and `write_time` are `FILETIME`s structures.
         // They come as pairs of low and high `u32`s.
         // See https://learn.microsoft.com/ru-ru/windows/win32/api/minwinbase/ns-minwinbase-filetime.
-        let creation_time = src.read_u64_low_high();
-        let access_time = src.read_u64_low_high();
-        let write_time = src.read_u64_low_high();
+        let creation_time = src.read_u64_le_low_high();
+        let access_time = src.read_u64_le_low_high();
+        let write_time = src.read_u64_le_low_high();
 
-        let size = src.read_u64_high_low();
+        let size = src.read_u64_le_high_low();
 
         // Skip dwReserved0 amd dwReserved1.
         Padding::<8>::read(src);
@@ -60,8 +63,10 @@ impl<'a> FileData<'a> {
         ensure_size!(in: src, size: name_length);
         let name = VncStr::from_slice(src.read_slice(name_length));
 
-        // Skip _dwFileType_, _dwCreatorType_ and _wFinderFlags_ since they are always zero.
-        Padding::<9>::read(src);
+        // UltraVNC sends packet with length, that is calculated considering null-terminators for
+        // cFileName and cAlternateFileName, but doesn't send them, so it's basically
+        // left-overed trash from free space of cFileName field.
+        Padding::<2>::read(src);
 
         Ok(FileData {
             attributes,
@@ -78,20 +83,19 @@ impl Encode for FileData<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 
-        dst.write_u32(self.attributes);
-        dst.write_u64_low_high(self.creation_time);
-        dst.write_u64_low_high(self.access_time);
-        dst.write_u64_low_high(self.write_time);
+        dst.write_u32_le(self.attributes);
+        dst.write_u64_le_low_high(self.creation_time);
+        dst.write_u64_le_low_high(self.access_time);
+        dst.write_u64_le_low_high(self.write_time);
 
-        dst.write_u64_high_low(self.size);
+        dst.write_u64_le_high_low(self.size);
 
         // Write dwReserved0 and dwReserved1.
         Padding::<8>::write(dst);
 
         dst.write_slice(self.name.as_bytes());
 
-        // Write _dwFileType_, _dwCreatorType_ and _wFinderFlags_. They are always zero.
-        Padding::<9>::write(dst);
+        Padding::<2>::write(dst);
 
         Ok(())
     }

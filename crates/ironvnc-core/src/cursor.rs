@@ -75,6 +75,11 @@ impl<'a> ReadCursor<'a> {
     }
 
     #[track_caller]
+    pub fn read_u32_le(&mut self) -> u32 {
+        u32::from_le_bytes(self.read_array::<4>())
+    }
+
+    #[track_caller]
     pub fn read_u64(&mut self) -> u64 {
         u64::from_be_bytes(self.read_array::<8>())
     }
@@ -84,7 +89,7 @@ impl<'a> ReadCursor<'a> {
     }
 
     #[track_caller]
-    pub fn read_u64_high_low(&mut self) -> u64 {
+    pub fn read_u64_be_high_low(&mut self) -> u64 {
         let high = self.read_u32();
         let low = self.read_u32();
 
@@ -92,9 +97,25 @@ impl<'a> ReadCursor<'a> {
     }
 
     #[track_caller]
-    pub fn read_u64_low_high(&mut self) -> u64 {
+    pub fn read_u64_be_low_high(&mut self) -> u64 {
         let low = self.read_u32();
         let high = self.read_u32();
+
+        Self::pack_high_low_to_u64(high, low)
+    }
+
+    #[track_caller]
+    pub fn read_u64_le_high_low(&mut self) -> u64 {
+        let high = self.read_u32_le();
+        let low = self.read_u32_le();
+
+        Self::pack_high_low_to_u64(high, low)
+    }
+
+    #[track_caller]
+    pub fn read_u64_le_low_high(&mut self) -> u64 {
+        let low = self.read_u32_le();
+        let high = self.read_u32_le();
 
         Self::pack_high_low_to_u64(high, low)
     }
@@ -241,6 +262,11 @@ impl<'a> WriteCursor<'a> {
     }
 
     #[track_caller]
+    pub fn write_u32_le(&mut self, value: u32) {
+        self.write_array(&value.to_le_bytes())
+    }
+
+    #[track_caller]
     pub fn write_u64(&mut self, value: u64) {
         self.write_array(&value.to_be_bytes())
     }
@@ -255,7 +281,7 @@ impl<'a> WriteCursor<'a> {
     }
 
     #[track_caller]
-    pub fn write_u64_low_high(&mut self, value: u64) {
+    pub fn write_u64_be_low_high(&mut self, value: u64) {
         let (size_high, size_low) = Self::unpack_u64_to_high_low(value);
 
         self.write_u32(size_low);
@@ -263,11 +289,27 @@ impl<'a> WriteCursor<'a> {
     }
 
     #[track_caller]
-    pub fn write_u64_high_low(&mut self, value: u64) {
+    pub fn write_u64_be_high_low(&mut self, value: u64) {
         let (size_high, size_low) = Self::unpack_u64_to_high_low(value);
 
         self.write_u32(size_high);
         self.write_u32(size_low);
+    }
+
+    #[track_caller]
+    pub fn write_u64_le_low_high(&mut self, value: u64) {
+        let (size_high, size_low) = Self::unpack_u64_to_high_low(value);
+
+        self.write_u32_le(size_low);
+        self.write_u32_le(size_high);
+    }
+
+    #[track_caller]
+    pub fn write_u64_le_high_low(&mut self, value: u64) {
+        let (size_high, size_low) = Self::unpack_u64_to_high_low(value);
+
+        self.write_u32_le(size_high);
+        self.write_u32_le(size_low);
     }
 
     #[track_caller]
