@@ -207,15 +207,11 @@ impl Encode for Drive {
 pub struct Drives(pub Vec<Drive>);
 
 impl Drives {
-    const FIXED_PART_SIZE: usize = 1 /* NULL */;
-}
-
-impl Drives {
     // Can't implement Decode trait since we need to pass length to find out the count of drives.
     fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         ensure_size!(in: src, size: length);
 
-        if length < 1 || (length - 1) % Drive::FIXED_PART_SIZE != 0 {
+        if length % Drive::FIXED_PART_SIZE != 0 {
             return Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "drives",
@@ -223,15 +219,12 @@ impl Drives {
             });
         }
 
-        let drives_count = (length - 1) / Drive::FIXED_PART_SIZE;
+        let drives_count = length / Drive::FIXED_PART_SIZE;
 
         let mut drives = Vec::with_capacity(drives_count);
         for _ in 0..drives_count {
             drives.push(Drive::decode_cursor(src)?);
         }
-
-        // Drives list ends with a NULL.
-        Padding::<1>::read(src);
 
         Ok(Self(drives))
     }
@@ -249,14 +242,11 @@ impl Encode for Drives {
             drive.encode_cursor(dst)?;
         }
 
-        // Drives list ends with a NULL.
-        dst.write_u8(0);
-
         Ok(())
     }
 
     fn frame_length(&self) -> usize {
-        self.0.len() * Drive::FIXED_PART_SIZE + Self::FIXED_PART_SIZE
+        self.0.len() * Drive::FIXED_PART_SIZE
     }
 }
 
