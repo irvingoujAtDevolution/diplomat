@@ -14,6 +14,9 @@ use ironvnc_session::{
     SessionCtx, SessionEvent, SessionPreset, SessionResult,
 };
 
+use crate::filesystem_traversing::{
+    handle_directory_packet, on_request_directory_content_action, on_request_drives_action,
+};
 use crate::{file_name_from_path, FtDownloadContext, FtUploadContext, TransferStatus, UltraFileTransferCtx};
 
 pub struct UltraPreset;
@@ -30,6 +33,8 @@ impl SessionPreset for UltraPreset {
 
         session.register_action_handler(make_action_handler(on_client_chat_action));
         session.register_message_handler(UltraChatMessageHandler);
+        session.register_action_handler(make_action_handler(on_request_drives_action));
+        session.register_action_handler(make_action_handler(on_request_directory_content_action));
     }
 }
 
@@ -47,9 +52,7 @@ impl MessageHandler for UltraFileTransferHandler {
         let message = UltraFileTransfer::decode(frame)?;
 
         match message {
-            UltraFileTransfer::DirectoryPacket(packet) => {
-                info!(?packet, "Server sent content response");
-            }
+            UltraFileTransfer::DirectoryPacket(packet) => handle_directory_packet(packet, ctx)?,
             UltraFileTransfer::FileHeader(FileHeader { status, path }) => {
                 let path = String::from_utf8_lossy(path.as_bytes()).to_string();
                 debug!(?path, ?status, "Server sent file header");
@@ -305,7 +308,7 @@ fn file_transfer_failed(ctx: &mut SessionCtx, error: anyhow::Error) -> SessionRe
 pub struct FileDownloadAction {
     /// A full path to the file on the server side.
     pub path: String,
-    /// /// Whether download file compressed.
+    /// Whether download file compressed.
     pub compression: bool,
 }
 
@@ -538,6 +541,7 @@ fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &m
     Ok(())
 }
 
+// TODO: Move chat related stuff into a separate file
 #[derive(Clone)]
 pub enum UltraChatAction {
     Message(String),

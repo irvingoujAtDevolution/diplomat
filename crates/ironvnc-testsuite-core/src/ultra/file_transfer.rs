@@ -1,10 +1,10 @@
 use ironultravnc_pdu::file_transfer::{
-    Abort, DirectoryContentRequest, DirectoryPacket, Drive, DriveType, Drives, FileAcceptHeader,
+    Abort, DirectoryContentRequest, DirectoryPacket, DirectoryParam, Drive, DriveType, Drives, FileAcceptHeader,
     FileAcceptHeaderStatus, FileChecksums, FileData, FileHeader, FilePacket, FileStatus, FileTransferAccess,
     FileTransferRequest, LocationRequest, OwnedFileAcceptHeader, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket,
     OwnedUltraFileTransfer, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
-use ironvnc_core::VncString;
+use ironvnc_core::{Encode, VncSlice, VncString};
 use proptest::collection::vec;
 use proptest::prelude::{prop, Just, Strategy};
 use proptest::prop_oneof;
@@ -46,14 +46,24 @@ fn content_request() -> impl Strategy<Value = DirectoryContentRequest<'static>> 
 
 fn directory_packet() -> impl Strategy<Value = DirectoryPacket<'static>> {
     prop_oneof![
-        file_data().prop_map(DirectoryPacket::FileAttributes),
-        vnc_string().prop_map(DirectoryPacket::DirectoryName),
-        drives().prop_map(DirectoryPacket::DrivesResponse),
-        Just(DirectoryPacket::DirectoryEnd),
+        vnc_string().prop_map(|str| (str.into_bytes(), DirectoryParam::DirectoryName)),
+        file_data().prop_map(|file_data| (
+            file_data.encode_vec().expect("message payload"),
+            DirectoryParam::FileAttributes
+        )),
+        drives().prop_map(|drives| (
+            drives.encode_vec().expect("message payload"),
+            DirectoryParam::DrivesResponse
+        )),
+        Just((Vec::new(), DirectoryParam::DirectoryEnd))
     ]
+    .prop_map(|(data, directory_param)| DirectoryPacket {
+        data: VncSlice::from(data),
+        directory_param,
+    })
 }
 
-fn file_data() -> impl Strategy<Value = FileData<'static>> {
+pub fn file_data() -> impl Strategy<Value = FileData<'static>> {
     (
         prop::num::u32::ANY,
         prop::num::u64::ANY,
@@ -74,7 +84,7 @@ fn file_data() -> impl Strategy<Value = FileData<'static>> {
         )
 }
 
-fn drives() -> impl Strategy<Value = Drives> {
+pub fn drives() -> impl Strategy<Value = Drives> {
     (0..5usize).prop_flat_map(|count| vec(drive(), count).prop_map(Drives))
 }
 

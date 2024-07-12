@@ -1,11 +1,63 @@
 use ironultravnc_pdu::chat::{UltraChatHint, UltraChatMessage};
 use ironultravnc_pdu::file_transfer::{
-    FileHeaderResponse, FileHeaderResponseHint, UltraFileTransfer, UltraFileTransferHint,
+    Drives, FileData, FileHeaderResponse, FileHeaderResponseHint, UltraFileTransfer, UltraFileTransferHint,
 };
 use ironultravnc_pdu::mslogon2::{MsLogon2AuthenticationPduHint, MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::{UltraAuthRepeat, UltraAuthRepeatHint};
+use ironvnc_core::Encode;
+use ironvnc_testsuite_core::rfb::payload;
 use ironvnc_testsuite_core::{assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, ultra};
+use proptest::prelude::Strategy;
 use proptest::proptest;
+
+#[test]
+fn ultra_file_transfer_drives_encode_decode_round_trip_test() {
+    proptest!(|(message in ultra::drives())| {
+        let buf = message.encode_vec().expect("message payload");
+
+        let expected_length = message.frame_length();
+
+        assert_eq!(buf.len(), expected_length, "expected length");
+
+        let round_tripped_message = Drives::decode(&buf).expect("message");
+
+        assert_eq!(message, round_tripped_message, "round tripped message");
+    })
+}
+
+#[test]
+fn ultra_file_transfer_file_data_encode_decode_round_trip_test() {
+    proptest!(|(message in ultra::file_data())| {
+        let buf = message.encode_vec().expect("message payload");
+        let expected_length = message.frame_length();
+
+        assert_eq!(buf.len(), expected_length, "expected length");
+
+        let round_tripped_message = FileData::decode(&buf).expect("message");
+
+        assert_eq!(message, round_tripped_message, "round tripped message");
+    })
+}
+
+#[test]
+fn ultra_file_transfer_drives_any_payload() {
+    proptest!(|(payload in payload(ultra::drives()).prop_map(|(_, payload)| payload))| {
+        let decoded = Drives::decode(&payload).expect("message");
+        let round_tripped_payload = decoded.encode_vec().expect("message payload");
+
+        assert_eq!(payload, round_tripped_payload);
+    } )
+}
+
+#[test]
+fn ultra_file_transfer_file_data_any_payload() {
+    proptest!(|(payload in payload(ultra::file_data()).prop_map(|(_, payload)| payload))| {
+        let decoded = FileData::decode(&payload).expect("message");
+        let round_tripped_payload = decoded.encode_vec().expect("message payload");
+
+        assert_eq!(payload, round_tripped_payload);
+    } )
+}
 
 #[test]
 fn any_payload() {

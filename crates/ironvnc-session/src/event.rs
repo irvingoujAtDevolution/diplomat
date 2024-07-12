@@ -1,5 +1,6 @@
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
+use alloc::vec::Vec;
 use core::fmt::{Debug, Formatter};
 
 use ironvnc_core::WriteBuf;
@@ -158,6 +159,8 @@ pub enum FileTransferEvent {
     FileTransferFinished,
     /// File transferred finished with an error.
     FileTransferFailed { error: anyhow::Error },
+    /// Response of a content request to a server.
+    ReceivedContent(ContentType),
 }
 
 impl PartialEq for FileTransferEvent {
@@ -198,8 +201,82 @@ impl PartialEq for FileTransferEvent {
                 FileTransferEvent::FileTransferFailed { error: rhs_error },
             ) => lhs_error.to_string() == rhs_error.to_string(),
             (FileTransferEvent::FileTransferFailed { .. }, _) => false,
+            (FileTransferEvent::ReceivedContent(lhs), FileTransferEvent::ReceivedContent(rhs)) => lhs == rhs,
+            (FileTransferEvent::ReceivedContent(_), _) => false,
         }
     }
+}
+
+/// Content of a server response.
+#[derive(Debug)]
+pub enum ContentType {
+    /// Content of a requested directory.
+    DirectoryContent {
+        /// Path to the directory
+        path: alloc::string::String,
+        /// Entries of the directory
+        entries: Vec<File>,
+    },
+    /// List of drives.
+    DrivesContent(Vec<Drive>),
+    /// Server responded with an error.
+    ContentRequestError {
+        /// Context of an error.
+        error: anyhow::Error,
+    },
+}
+
+impl PartialEq for ContentType {
+    fn eq(&self, other: &Self) -> bool {
+        // Rust yells a warning that it's unused import, but if remove it, the code won't compile.
+        #[allow(unused_imports)]
+        use alloc::string::ToString;
+
+        match (&self, other) {
+            (ContentType::DrivesContent(lhs), ContentType::DrivesContent(rhs)) => lhs == rhs,
+            (ContentType::DrivesContent(_), _) => false,
+            (
+                ContentType::DirectoryContent {
+                    path: path_lhs,
+                    entries: entries_lhs,
+                },
+                ContentType::DirectoryContent {
+                    path: path_rhs,
+                    entries: entries_rhs,
+                },
+            ) => path_lhs == path_rhs && entries_lhs == entries_rhs,
+            (ContentType::DirectoryContent { .. }, _) => false,
+            (
+                ContentType::ContentRequestError { error: context_lhs },
+                ContentType::ContentRequestError { error: context_rhs },
+            ) => context_lhs.to_string() == context_rhs.to_string(),
+            (ContentType::ContentRequestError { .. }, _) => false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct File {
+    pub attributes: u32,
+    pub creation_time: u64,
+    pub access_time: u64,
+    pub write_time: u64,
+    pub size: u64,
+    pub name: alloc::string::String,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq)]
+pub enum DriveType {
+    Fixed,
+    Removable,
+    CdRom,
+    Remote,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq)]
+pub struct Drive {
+    pub letter: char,
+    pub drive_type: DriveType,
 }
 
 #[derive(Debug, PartialEq)]

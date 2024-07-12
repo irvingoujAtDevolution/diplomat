@@ -1,11 +1,50 @@
 use ironultravnc_pdu::chat::{UltraChatHint, UltraChatMessage};
 use ironultravnc_pdu::file_transfer::{
-    FileHeaderResponse, FileHeaderResponseHint, UltraFileTransfer, UltraFileTransferHint,
+    Drives, FileData, FileHeaderResponse, FileHeaderResponseHint, UltraFileTransfer, UltraFileTransferHint,
 };
 use ironultravnc_pdu::mslogon2::{MsLogon2AuthenticationPduHint, MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::{UltraAuthRepeat, UltraAuthRepeatHint};
+use ironvnc_core::{Encode, ReadCursor};
 use ironvnc_testsuite_core::{assert_consumed_equal_frame_length_property, frame_length_tests, ultra};
 use proptest::proptest;
+
+#[test]
+fn ultra_file_transfer_drives_consumed_equal_frame_length_property() {
+    proptest!(|(message in ultra::drives())| {
+        let frame_length = message.frame_length();
+
+        let src = message.encode_vec().expect("message payload");
+
+        let mut cursor = ReadCursor::new(&src);
+        let cursor_len_before = cursor.len();
+
+        Drives::decode_cursor(&mut cursor, frame_length).expect("message");
+
+        let cursor_len_after = cursor.len();
+
+        assert_eq!(cursor_len_before - cursor_len_after, frame_length, "frame length");
+        assert_eq!(cursor.pos(), frame_length, "cursor position");
+    })
+}
+
+#[test]
+fn ultra_file_transfer_file_data_consumed_equal_frame_length_property() {
+    proptest!(|(message in ultra::file_data())| {
+        let frame_length = message.frame_length();
+
+        let src = message.encode_vec().expect("message payload");
+
+        let mut cursor = ReadCursor::new(&src);
+        let cursor_len_before = cursor.len();
+
+        FileData::decode_cursor(&mut cursor, frame_length).expect("message");
+
+        let cursor_len_after = cursor.len();
+
+        assert_eq!(cursor_len_before - cursor_len_after, frame_length, "frame length");
+        assert_eq!(cursor.pos(), frame_length, "cursor position");
+    })
+}
 
 #[test]
 fn consume_as_much_as_advertised() {
@@ -37,4 +76,6 @@ frame_length_tests! {
     ultra_file_transfer;
     file_header_response;
     chat;
+    file_data;
+    drives;
 }

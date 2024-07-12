@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{bail, Context as _};
@@ -21,7 +21,7 @@ use ironvnc::session::{
 };
 use ironvnc::ultravnc_impl::{
     FileDownloadAction, FileTransferSendNextChunkAction, FileTransferSessionOpenAction, FileTransferUploadAction,
-    UltraChatAction, UltraDisplayMode, UltraPreset,
+    RequestDirectoryContentAction, RequestDrivesAction, UltraChatAction, UltraDisplayMode, UltraPreset,
 };
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
@@ -85,6 +85,7 @@ impl From<VncUiEventHandler> for ironvnc_softbuffer::UiEventCallback {
     }
 }
 
+#[derive(Debug)]
 pub enum FileTransferOptions {
     Download {
         path: PathBuf,
@@ -94,6 +95,9 @@ pub enum FileTransferOptions {
     Upload {
         dst_path: PathBuf,
         compression: bool,
+    },
+    List {
+        path: Option<PathBuf>,
     },
 }
 
@@ -400,6 +404,7 @@ async fn active_session(
         let save_to = match file_transfer_options {
             FileTransferOptions::Download { save_to, .. } => save_to.clone(),
             FileTransferOptions::Upload { .. } => PathBuf::from("."),
+            FileTransferOptions::List { .. } => PathBuf::from("."),
         };
 
         let must_poll = session
@@ -561,7 +566,7 @@ async fn active_session(
 
                     break 'io_loop (bytes::Bytes::new(), must_poll);
                 }
-                Some(FileTransferOptions::Download { path, compression, .. }) = async {
+                Some(file_transfer_settings) = async {
                     if session.ctx.file_transfer_available {
                         file_transfer_options.as_ref()
                     } else {
@@ -572,11 +577,35 @@ async fn active_session(
                         continue
                     }
 
-                    let path = path.to_str().with_context(|| format!("{} is not valid UTF-8 string", path.display()))?.to_string();
-                    let must_poll = session
-                            .process_action(FileDownloadAction { path, compression: *compression }, &mut out, ready_to_process)
-                            .context("process file download action")?;
+                    let string_from_path = |path: &Path| -> anyhow::Result<String> {
+                        Ok(path.to_str().with_context(|| format!("{} is not valid UTF-8 string", path.display()))?.to_string())
+                    };
+                    let must_poll = match file_transfer_settings {
+                        FileTransferOptions::Download{ path,  compression,.. } => {
+                            session
+                                .process_action(FileDownloadAction { path: string_from_path(path)?, compression: *compression }, &mut out, ready_to_process)
+                                .context("process file download action")?
+                        },
+                        FileTransferOptions::List {path} => {
+                            match path {
+                                Some(path) => {
+                                    let path = string_from_path(path)?;
+                                    session
+                                        .process_action(RequestDirectoryContentAction{ path }, &mut out, ready_to_process)
+                                        .context("process list directory content action")?
 
+                                },
+                                None => {
+                                    session.process_action(RequestDrivesAction, &mut out, ready_to_process).context("process list drives action")?
+                                },
+                            }
+                        },
+                        other => {
+                            error!("Unknown file transfer option: {other:?}");
+                            file_transfer_options = None;
+                            continue;
+                        }
+                    };
                     // This way we ensure that a file is download only one time.
                     // The async block above won't return Some(FileTransferOptions::Download {...}) next time.
                     file_transfer_options = None;
@@ -755,6 +784,9 @@ fn poll_session_events(
                     session.ctx.file_transfer_ctx = None;
 
                     request_framebuffer_full_update(session, out)?;
+                }
+                FileTransferEvent::ReceivedContent(content) => {
+                    info!(?content, "Received");
                 }
             },
             SessionEvent::Chat(chat_event) => match chat_event {

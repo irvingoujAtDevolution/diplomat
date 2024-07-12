@@ -13,7 +13,7 @@ use crate::rfb::{payload, vnc_string};
 
 #[rustfmt::skip]
 pub use mslogon2::{mslogon2_dh_challenge, mslogon2_response};
-pub use file_transfer::ultra_file_transfer;
+pub use file_transfer::{drives, file_data, ultra_file_transfer};
 use ironultravnc_pdu::file_transfer::FileHeaderResponse;
 
 pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {

@@ -15,3 +15,6 @@ mod session;
 pub use session::*;
 mod security_handshake;
 pub use security_handshake::*;
+
+mod filesystem_traversing;
+pub use filesystem_traversing::*;

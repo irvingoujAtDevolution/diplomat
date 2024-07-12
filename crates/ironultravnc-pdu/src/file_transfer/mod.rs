@@ -1,6 +1,6 @@
 pub use abort::Abort;
 pub use directory_content::{DirectoryContentRequest, LocationRequest};
-pub use directory_packet::{DirectoryPacket, Drive, DriveType, Drives, FileData};
+pub use directory_packet::{DirectoryPacket, DirectoryParam, Drive, DriveType, Drives, FileData};
 pub use file_checksums::{FileChecksums, OwnedFileChecksums};
 pub use file_header::{
     FileHeader, FileHeaderResponse, FileHeaderResponseHint, FileStatus, OwnedFileHeader, SystemTime,

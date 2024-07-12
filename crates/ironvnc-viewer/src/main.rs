@@ -149,6 +149,7 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
             FileTransferArgs::Upload { dst_path, compression } => {
                 Some(FileTransferOptions::Upload { dst_path, compression })
             }
+            FileTransferArgs::List { path } => Some(FileTransferOptions::List { path }),
         }
     } else {
         None

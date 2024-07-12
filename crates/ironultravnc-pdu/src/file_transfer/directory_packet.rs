@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 
 use ironvnc_core::{
     cast_int, cast_length, ensure_fixed_part_size, ensure_size, Decode, Encode, Error, FindLength, IntoOwned, Padding,
-    ReadCursor, StaticName, VncStr, WriteCursor,
+    ReadCursor, StaticName, VncSlice, VncStr, WriteCursor,
 };
 
 use super::{ContentParam, UltraFileTransferSubHeader};
@@ -31,7 +31,7 @@ impl<'a> FileData<'a> {
          + 2 /* padding */;
 
     // Can't implement Decode trait since we need to pass length to find out the file name size.
-    fn decode_cursor<'de: 'a>(src: &mut ReadCursor<'de>, length: usize) -> Result<Self, Error> {
+    pub fn decode_cursor<'de: 'a>(src: &mut ReadCursor<'de>, length: usize) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
         if length < FileData::FIXED_PART_SIZE {
@@ -76,6 +76,11 @@ impl<'a> FileData<'a> {
             size,
             name,
         })
+    }
+
+    pub fn decode<'de: 'a>(src: &'de [u8]) -> Result<Self, Error> {
+        let mut cursor = ReadCursor::new(src);
+        Self::decode_cursor(&mut cursor, src.len())
     }
 }
 
@@ -212,7 +217,7 @@ pub struct Drives(pub Vec<Drive>);
 
 impl Drives {
     // Can't implement Decode trait since we need to pass length to find out the count of drives.
-    fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
+    pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         ensure_size!(in: src, size: length);
 
         if length % Drive::FIXED_PART_SIZE != 0 {
@@ -231,6 +236,11 @@ impl Drives {
         }
 
         Ok(Self(drives))
+    }
+
+    pub fn decode(src: &[u8]) -> Result<Self, Error> {
+        let mut cursor = ReadCursor::new(src);
+        Self::decode_cursor(&mut cursor, src.len())
     }
 }
 
@@ -254,26 +264,48 @@ impl Encode for Drives {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum DirectoryPacket<'a> {
+pub enum DirectoryParam {
     /// Reception of a file name and attributes.
-    FileAttributes(FileData<'a>),
+    FileAttributes,
     /// Reception of a directory name.
-    DirectoryName(VncStr<'a>),
+    DirectoryName,
     /// Reception of a list of drives.
-    DrivesResponse(Drives),
+    DrivesResponse,
     /// Indicates that server has finished a directory traversing.
     DirectoryEnd,
 }
 
-impl DirectoryPacket<'_> {
-    fn content_param(&self) -> ContentParam {
-        match self {
-            DirectoryPacket::FileAttributes(_) => ContentParam::FILE_RESPONSE,
-            DirectoryPacket::DirectoryName(_) => ContentParam::DIRECTORY_RESPONSE,
-            DirectoryPacket::DrivesResponse(_) => ContentParam::DRIVES_RESPONSE,
-            DirectoryPacket::DirectoryEnd => ContentParam(0),
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct DirectoryPacket<'a> {
+    pub data: VncSlice<'a>,
+    pub directory_param: DirectoryParam,
+}
+
+impl TryFrom<ContentParam> for DirectoryParam {
+    type Error = Error;
+
+    fn try_from(value: ContentParam) -> Result<Self, Self::Error> {
+        match value {
+            ContentParam::FILE_RESPONSE => Ok(DirectoryParam::FileAttributes),
+            ContentParam::DIRECTORY_RESPONSE => Ok(DirectoryParam::DirectoryName),
+            ContentParam::DRIVES_RESPONSE => Ok(DirectoryParam::DrivesResponse),
+            // Any unknown content param is treated as end of a directory traversing on the remote system.
+            // See: https://github.com/ultravnc/UltraVNC/blob/b6ac407b06bcfd0e041c32125f2850504efc3dc7/vncviewer/FileTransfer.cpp#L532-L538
+            ContentParam(_) => Ok(DirectoryParam::DirectoryEnd),
+        }
+    }
+}
+
+impl From<DirectoryParam> for ContentParam {
+    fn from(value: DirectoryParam) -> Self {
+        match value {
+            DirectoryParam::FileAttributes => ContentParam::FILE_RESPONSE,
+            DirectoryParam::DirectoryName => ContentParam::DIRECTORY_RESPONSE,
+            DirectoryParam::DrivesResponse => ContentParam::DRIVES_RESPONSE,
+            DirectoryParam::DirectoryEnd => ContentParam(0),
         }
     }
 }
@@ -298,21 +330,10 @@ impl<'a, 'de: 'a> Decode<'de> for DirectoryPacket<'a> {
 
         ensure_size!(in: src, size: length);
 
-        let packet = match content_param {
-            ContentParam::FILE_RESPONSE => DirectoryPacket::FileAttributes(FileData::decode_cursor(src, length)?),
-            ContentParam::DIRECTORY_RESPONSE => {
-                DirectoryPacket::DirectoryName(VncStr::from_slice(src.read_slice(length)))
-            }
-            ContentParam::DRIVES_RESPONSE => DirectoryPacket::DrivesResponse(Drives::decode_cursor(src, length)?),
-            // Any unknown content param is treated as end of a directory traversing on the remote system.
-            // See: https://github.com/ultravnc/UltraVNC/blob/b6ac407b06bcfd0e041c32125f2850504efc3dc7/vncviewer/FileTransfer.cpp#L532-L538.
-            _ => {
-                let _ = src.read_slice(length);
-                DirectoryPacket::DirectoryEnd
-            }
-        };
-
-        Ok(packet)
+        Ok(Self {
+            data: VncSlice::from(src.read_slice(length)),
+            directory_param: DirectoryParam::try_from(content_param)?,
+        })
     }
 }
 
@@ -326,36 +347,19 @@ impl Encode for DirectoryPacket<'_> {
         )?;
 
         UltraFileTransferSubHeader {
-            content_param: self.content_param(),
+            content_param: ContentParam::from(self.directory_param),
             size: 0,
             length,
         }
         .encode_cursor(dst)?;
 
-        match &self {
-            DirectoryPacket::FileAttributes(file_data) => {
-                file_data.encode_cursor(dst)?;
-            }
-            DirectoryPacket::DirectoryName(name) => {
-                dst.write_slice(name.as_bytes());
-            }
-            DirectoryPacket::DrivesResponse(drives) => {
-                drives.encode_cursor(dst)?;
-            }
-            DirectoryPacket::DirectoryEnd => {}
-        }
+        dst.write_slice(self.data.as_bytes());
 
         Ok(())
     }
 
     fn frame_length(&self) -> usize {
-        UltraFileTransferSubHeader::FIXED_PART_SIZE
-            + match &self {
-                DirectoryPacket::FileAttributes(file_data) => file_data.frame_length(),
-                DirectoryPacket::DirectoryName(name) => name.len(),
-                DirectoryPacket::DrivesResponse(drives) => drives.frame_length(),
-                DirectoryPacket::DirectoryEnd => 0,
-            }
+        UltraFileTransferSubHeader::FIXED_PART_SIZE + self.data.len()
     }
 }
 
@@ -363,11 +367,9 @@ impl IntoOwned for DirectoryPacket<'_> {
     type Owned = DirectoryPacket<'static>;
 
     fn into_owned(self) -> Self::Owned {
-        match self {
-            DirectoryPacket::FileAttributes(file_data) => DirectoryPacket::FileAttributes(file_data.into_owned()),
-            DirectoryPacket::DirectoryName(name) => DirectoryPacket::DirectoryName(name.into_owned()),
-            DirectoryPacket::DrivesResponse(drives) => DirectoryPacket::DrivesResponse(drives),
-            DirectoryPacket::DirectoryEnd => DirectoryPacket::DirectoryEnd,
+        DirectoryPacket {
+            data: self.data.into_owned(),
+            directory_param: self.directory_param,
         }
     }
 }

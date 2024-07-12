@@ -134,6 +134,9 @@ wrapper! {
         UltraAuthRepeat,
         UltraFileTransfer<'a>,
         FileHeaderResponse,
+        // We can't fuzz the two below because, we can't implement Decode and FindLength traits for them.
+        // Drives,
+        // FileData<'a>,
         UltraChatMessage<'a>,
         ArdSendClipboard<'a>,
         ArdClipboardFlavor<'a>,

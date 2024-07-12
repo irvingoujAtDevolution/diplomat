@@ -99,6 +99,14 @@ pub enum FileTransferArgs {
         #[arg(long, requires = "dst_path")]
         compression: bool,
     },
+    /// Lists files in a directory of the server.
+    List {
+        #[arg(long, value_name = "PATH")]
+        /// Path to a directory on a server.
+        ///
+        /// If no `path` is specified - lists drives.
+        path: Option<PathBuf>,
+    },
 }
 
 impl Args {
