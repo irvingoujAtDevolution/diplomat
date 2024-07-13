@@ -578,7 +578,7 @@ async fn active_session(
                     }
 
                     let string_from_path = |path: &Path| -> anyhow::Result<String> {
-                        Ok(path.to_str().with_context(|| format!("{} is not valid UTF-8 string", path.display()))?.to_string())
+                        Ok(path.to_str().with_context(|| format!("{} is not valid UTF-8 string", path.display()))?.to_owned())
                     };
                     let must_poll = match file_transfer_settings {
                         FileTransferOptions::Download{ path,  compression,.. } => {

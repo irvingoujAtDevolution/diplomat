@@ -165,9 +165,7 @@ pub enum FileTransferEvent {
 
 impl PartialEq for FileTransferEvent {
     fn eq(&self, other: &Self) -> bool {
-        // Rust yells a warning that it's unused import, but if remove it, the code won't compile.
-        #[allow(unused_imports)]
-        use alloc::string::ToString;
+        use alloc::string::ToString as _;
 
         match (&self, other) {
             (FileTransferEvent::SessionOpened, FileTransferEvent::SessionOpened) => true,
@@ -228,9 +226,7 @@ pub enum ContentType {
 
 impl PartialEq for ContentType {
     fn eq(&self, other: &Self) -> bool {
-        // Rust yells a warning that it's unused import, but if remove it, the code won't compile.
-        #[allow(unused_imports)]
-        use alloc::string::ToString;
+        use alloc::string::ToString as _;
 
         match (&self, other) {
             (ContentType::DrivesContent(lhs), ContentType::DrivesContent(rhs)) => lhs == rhs,

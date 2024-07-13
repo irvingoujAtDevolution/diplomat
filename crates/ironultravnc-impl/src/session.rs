@@ -541,7 +541,7 @@ fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &m
     Ok(())
 }
 
-// TODO: Move chat related stuff into a separate file
+// TODO(#520): Move chat related stuff into a separate file
 #[derive(Clone)]
 pub enum UltraChatAction {
     Message(String),
