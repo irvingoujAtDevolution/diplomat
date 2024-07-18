@@ -19,9 +19,8 @@ test = false
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-ironvnc-rfc6143-pdu.workspace = true
-ironvnc-core.workspace = true
-
+ironvnc-core = { workspace = true, features = ["std"] }
+ironvnc-clipboard-types.workspace = true
 ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP.git", rev = "7519d8c", optional = true }
 ironrdp-cliprdr-format = { git = "https://github.com/Devolutions/IronRDP.git", rev = "7519d8c" }
 ironrdp-cliprdr-native = { git = "https://github.com/Devolutions/IronRDP.git", rev = "7519d8c", optional = true }

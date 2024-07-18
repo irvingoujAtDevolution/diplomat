@@ -26,6 +26,7 @@ ironvnc = { workspace = true, features = ["full"] }
 ironvnc-async.workspace = true
 ironvnc-futures.workspace = true
 ironvnc-clipboard.workspace = true
+ironvnc-clipboard-types.workspace = true
 
 # WASM
 wasm-bindgen = "0.2"

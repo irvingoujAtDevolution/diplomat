@@ -23,6 +23,7 @@ arbitrary = ["std", "dep:arbitrary", "ironvnc-core/arbitrary"]
 [dependencies]
 ironvnc-core.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
+ironvnc-clipboard-types.workspace = true
 ironvnc-graphics.workspace = true # FIXME(@CBenoit): the only required type is Framebuffer. It’s possible to remove this dependency in the future.
 tracing.workspace = true
 anyhow = "1.0"

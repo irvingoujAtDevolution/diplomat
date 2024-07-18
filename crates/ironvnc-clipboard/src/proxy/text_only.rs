@@ -3,7 +3,7 @@ use ironrdp_cliprdr::pdu::{
     ClipboardFormat as RdpClipboardFormat, ClipboardFormatId as RdpClipboardFormatId, FormatDataRequest,
     FormatDataResponse, OwnedFormatDataResponse,
 };
-use ironvnc_rfc6143_pdu::clipboard::{OwnedVncClipboard, VncClipboard as VncClipboardMessage};
+use ironvnc_clipboard_types::Clipboard;
 use tracing::{debug, error, warn};
 
 use crate::proxy::ProxyImpl;
@@ -26,7 +26,7 @@ impl TextOnlyProxyImpl {
 }
 
 impl ProxyImpl for TextOnlyProxyImpl {
-    fn on_process_cliprdr(&mut self, event: CliprdrMessage) -> anyhow::Result<Option<OwnedVncClipboard>> {
+    fn on_process_cliprdr(&mut self, event: CliprdrMessage) -> anyhow::Result<Option<Clipboard>> {
         match event {
             CliprdrMessage::SendInitiateCopy(formats) => {
                 let client_has_text: bool = formats
@@ -58,7 +58,7 @@ impl ProxyImpl for TextOnlyProxyImpl {
                 // messages.
                 let utf8 = utf16_to_utf8_lossy(response.data(), false)?;
 
-                Ok(Some(VncClipboardMessage::Text(utf8.into())))
+                Ok(Some(Clipboard::new_text(String::from_utf8_lossy(&utf8).to_string())))
             }
             CliprdrMessage::SendInitiatePaste(format) => {
                 if format == RdpClipboardFormatId::CF_UNICODETEXT {
@@ -81,12 +81,12 @@ impl ProxyImpl for TextOnlyProxyImpl {
         }
     }
 
-    fn on_process_vnc(&mut self, event: VncClipboardMessage<'_>) -> anyhow::Result<Option<OwnedVncClipboard>> {
+    fn on_process_vnc(&mut self, event: Clipboard) -> anyhow::Result<Option<Clipboard>> {
         match event {
-            VncClipboardMessage::Extended(_) => {
+            Clipboard::Extended(_) => {
                 warn!("Received extended clipboard message, but extended clipboard was not negotiated, skipping...");
             }
-            VncClipboardMessage::Text(text) => {
+            Clipboard::Rfc6143 { text } => {
                 debug!("Received text clipboard message from remote, sending to client clipboard");
 
                 let rdp_string = utf8_to_utf16_lossy(text.as_bytes(), true)?;

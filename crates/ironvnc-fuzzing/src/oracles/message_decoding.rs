@@ -13,19 +13,21 @@ use ironvencrypt_pdu::{
     VeNCryptSecuritySubtypeList,
 };
 use ironvnc_core::{Decode, FindLength, ReadCursor, StaticName};
+use ironvnc_rfbext_pdu::client::ClientCutTextExtended;
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::fence::Fence;
 use ironvnc_rfbext_pdu::last_rect::LastRect;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
+use ironvnc_rfbext_pdu::server::ServerCutTextExtended;
 use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
 use ironvnc_rfc6143_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
-use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
+use ironvnc_rfc6143_pdu::server::{Bell, SetColorMapEntries};
 
 pub fn oracle(data: &[u8]) {
     decode::<ProtocolVersion>(data);
@@ -42,9 +44,10 @@ pub fn oracle(data: &[u8]) {
     decode::<MsLogon2DhChallenge>(data);
     decode::<MsLogon2Response>(data);
     decode::<MandatoryClientMessage>(data);
+    decode::<ClientCutTextExtended>(data);
     decode::<SetColorMapEntries>(data);
     decode::<Bell>(data);
-    decode::<ServerCutText>(data);
+    decode::<ServerCutTextExtended>(data);
     decode::<ArdClientMessage>(data);
     decode::<ArdDisplayInfo>(data);
     decode::<ArdDisplayInfo2>(data);

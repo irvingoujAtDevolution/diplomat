@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
 use anyhow::Context;
-use ironvnc::core::{cast_int, VncVec};
-use ironvnc::rfc6143_pdu::clipboard::{ActionsFlags, ClipboardFormat, ExtendedClipboard, FormatsFlags, VncClipboard};
+use ironvnc::core::cast_int;
 use ironvnc_clipboard::format::conversion::{convert_from_vnc, convert_to_vnc};
 use ironvnc_clipboard::format::encoding::{compress_formats, decode_formats};
 use ironvnc_clipboard::format::FormatKind;
+use ironvnc_clipboard_types::{Action, Clipboard, ClipboardFormat, ExtendedClipboard};
 
 use crate::clipboard::format::{format_kind_to_mime, mime_to_format_kind, ClientFormatsMapping, ServerFormatsMapping};
 use crate::clipboard::transaction::ClipboardContent;
@@ -16,18 +16,18 @@ const CLIENT_SIZE_LIMIT: usize = 1024 * 1024 * 20;
 
 /// Extended clipboard backend.
 pub struct ExtendedClipboardBackend {
-    pub(super) server_actions: ActionsFlags,
-    pub(super) server_formats_limits: BTreeMap<FormatsFlags, u32>,
+    pub(super) server_actions: Vec<Action>,
+    pub(super) server_formats_limits: BTreeMap<ClipboardFormat, u32>,
 }
 
 impl VncClipboardBackendImpl for ExtendedClipboardBackend {
-    fn on_process_clipboard_pdu(&mut self, ctx: &mut VncWebClipboardCtx, pdu: VncClipboard<'_>) -> anyhow::Result<()> {
+    fn on_process_clipboard_pdu(&mut self, ctx: &mut VncWebClipboardCtx, pdu: Clipboard) -> anyhow::Result<()> {
         match pdu {
-            VncClipboard::Text(_) => {
+            Clipboard::Rfc6143 { .. } => {
                 warn!("Received text clipboard message, but extended clipboard was negotiated, skipping...");
                 return Ok(());
             }
-            VncClipboard::Extended(ExtendedClipboard::Capabilities { formats, actions }) => {
+            Clipboard::Extended(ExtendedClipboard::Capabilities { formats, actions }) => {
                 info!(
                     "Negotiated extended clipboard mode! Supported formats: {:?}; Supported server actions: {:?}",
                     formats, actions
@@ -37,7 +37,8 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                     if *limit == 0 {
                         return None;
                     }
-                    Some((FormatsFlags::from(*format), *limit))
+
+                    Some((*format, *limit))
                 }));
 
                 self.server_formats_limits = server_formats_limits;
@@ -45,35 +46,37 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
 
                 let mut formats = BTreeMap::new();
 
-                formats.insert(ClipboardFormat::new(FormatsFlags::TEXT.bits()).unwrap(), 0u32);
-                formats.insert(ClipboardFormat::new(FormatsFlags::HTML.bits()).unwrap(), 0u32);
-                formats.insert(ClipboardFormat::new(FormatsFlags::RTF.bits()).unwrap(), 0u32);
-                formats.insert(ClipboardFormat::new(FormatsFlags::DIB.bits()).unwrap(), 0u32);
+                formats.insert(ClipboardFormat::Text, 0u32);
+                formats.insert(ClipboardFormat::HTML, 0u32);
+                formats.insert(ClipboardFormat::RTF, 0u32);
+                formats.insert(ClipboardFormat::DIB, 0u32);
 
-                let response = ExtendedClipboard::Capabilities {
+                let response = Clipboard::extended_capabilities(
+                    vec![
+                        Action::Capabilities,
+                        Action::Request,
+                        Action::Peek,
+                        Action::Notify,
+                        Action::Provide,
+                    ],
                     formats,
-                    actions: ActionsFlags::CAPS
-                        | ActionsFlags::REQUEST
-                        | ActionsFlags::PEEK
-                        | ActionsFlags::NOTIFY
-                        | ActionsFlags::PROVIDE,
-                };
+                );
 
                 ctx.send_extended_clipboard_pdu(response)?;
             }
-            VncClipboard::Extended(ExtendedClipboard::Peek) => {
+            Clipboard::Extended(ExtendedClipboard::Peek) => {
                 ctx.on_force_clipboard_update();
             }
-            VncClipboard::Extended(ExtendedClipboard::Provide { data, formats }) => {
-                if data.as_bytes().len() > CLIENT_SIZE_LIMIT {
+            Clipboard::Extended(ExtendedClipboard::Provide { data, formats }) => {
+                if data.len() > CLIENT_SIZE_LIMIT {
                     warn!("Received clipboard data from server, but it exceeds client size limit");
                     return Ok(());
                 }
 
+                let decoded_formats = decode_formats(&formats, &data)?;
+
                 let format_mapping = ServerFormatsMapping::new(formats);
                 let mut transaction = ClipboardTransaction::new();
-
-                let decoded_formats = decode_formats(formats, data.as_bytes())?;
 
                 for target_format in format_mapping.format_kinds() {
                     let mime = match format_kind_to_mime(target_format) {
@@ -121,15 +124,12 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
 
                 ctx.on_remote_clipboard_changed(transaction);
             }
-            VncClipboard::Extended(ExtendedClipboard::Notify { formats }) => {
+            Clipboard::Extended(ExtendedClipboard::Notify { formats }) => {
                 // Request all formats from the server right away
-                ctx.send_extended_clipboard_pdu(ExtendedClipboard::Request { formats })?;
+                ctx.send_extended_clipboard_pdu(Clipboard::extended_request(formats))?;
             }
-            VncClipboard::Extended(ExtendedClipboard::Request { formats }) => {
-                let empty_response = ExtendedClipboard::Provide {
-                    data: VncVec::from_bytes(Vec::new()),
-                    formats: FormatsFlags::empty(),
-                };
+            Clipboard::Extended(ExtendedClipboard::Request { formats }) => {
+                let empty_response = Clipboard::extended_provide(Vec::new(), Vec::new());
 
                 let transaction = match ctx.local_clipboard.as_ref() {
                     Some(transaction) => transaction,
@@ -146,7 +146,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                         .filter_map(|content| mime_to_format_kind(content.mime_type())),
                 );
 
-                let mut response_formats = FormatsFlags::empty();
+                let mut response_formats = Vec::new();
                 let mut converted_formats = Vec::new();
 
                 for format in formats.into_iter() {
@@ -196,16 +196,13 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                         }
                     }
 
-                    response_formats |= format;
+                    response_formats.push(format);
                     converted_formats.push(converted);
                 }
 
                 let compressed = compress_formats(converted_formats.into_iter())?;
 
-                ctx.send_extended_clipboard_pdu(ExtendedClipboard::Provide {
-                    data: VncVec::from_bytes(compressed),
-                    formats: response_formats,
-                })?;
+                ctx.send_extended_clipboard_pdu(Clipboard::extended_provide(compressed, response_formats))?;
             }
         }
 
@@ -228,11 +225,11 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
 
         let formats = format_mapping.vnc_formats();
 
-        if self.server_actions.contains(ActionsFlags::NOTIFY) {
-            ctx.send_extended_clipboard_pdu(ExtendedClipboard::Notify { formats })?;
+        if self.server_actions.contains(&Action::Notify) {
+            ctx.send_extended_clipboard_pdu(Clipboard::extended_notify(formats))?;
         } else {
             // Emulate request message, if the "NOTIFY" action is not supported.
-            self.on_process_clipboard_pdu(ctx, VncClipboard::Extended(ExtendedClipboard::Request { formats }))?;
+            self.on_process_clipboard_pdu(ctx, Clipboard::extended_request(formats))?;
         }
 
         ctx.on_remote_received_format_list();

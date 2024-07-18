@@ -1,11 +1,11 @@
 use ironrdp_cliprdr_format::bitmap::{dib_to_png, dibv5_to_png, png_to_cf_dib, png_to_cf_dibv5};
 use ironrdp_cliprdr_format::html::{cf_html_to_plain_html, plain_html_to_cf_html};
-use ironvnc_rfc6143_pdu::clipboard::FormatsFlags;
+use ironvnc_clipboard_types::ClipboardFormat;
 
 use crate::format::FormatKind;
 use crate::{utf16_to_utf8_lossy, utf8_to_utf16_lossy};
 
-pub fn convert_to_vnc(source_kind: FormatKind, target_kind: FormatsFlags, data: &[u8]) -> anyhow::Result<Vec<u8>> {
+pub fn convert_to_vnc(source_kind: FormatKind, target_kind: ClipboardFormat, data: &[u8]) -> anyhow::Result<Vec<u8>> {
     match source_kind {
         FormatKind::TextUtf8 => {
             // NOTE: Extended clipboard text messages are always null-terminated.
@@ -32,7 +32,7 @@ pub fn convert_to_vnc(source_kind: FormatKind, target_kind: FormatsFlags, data: 
             Ok(dibv5)
         }
         FormatKind::HtmlWin => {
-            if target_kind == FormatsFlags::TEXT {
+            if target_kind == ClipboardFormat::Text {
                 let text = cf_html_to_plain_html(data)?;
                 return convert_to_vnc(FormatKind::TextUtf8, target_kind, text.as_bytes());
             }
@@ -40,7 +40,7 @@ pub fn convert_to_vnc(source_kind: FormatKind, target_kind: FormatsFlags, data: 
             Ok(data.to_vec())
         }
         FormatKind::HtmlMime => {
-            if target_kind == FormatsFlags::TEXT {
+            if target_kind == ClipboardFormat::Text {
                 return convert_to_vnc(FormatKind::TextUtf8, target_kind, data);
             }
 
@@ -52,11 +52,15 @@ pub fn convert_to_vnc(source_kind: FormatKind, target_kind: FormatsFlags, data: 
     }
 }
 
-pub fn convert_from_vnc(source_format: FormatsFlags, target_kind: FormatKind, data: &[u8]) -> anyhow::Result<Vec<u8>> {
+pub fn convert_from_vnc(
+    source_format: ClipboardFormat,
+    target_kind: FormatKind,
+    data: &[u8],
+) -> anyhow::Result<Vec<u8>> {
     match target_kind {
         FormatKind::TextUtf8 => {
             // Synthesize plain text from HTML.
-            if source_format == FormatsFlags::HTML {
+            if source_format == ClipboardFormat::HTML {
                 let html = cf_html_to_plain_html(data)?;
                 return Ok(html.as_bytes().to_vec());
             }
@@ -65,7 +69,7 @@ pub fn convert_from_vnc(source_format: FormatsFlags, target_kind: FormatKind, da
         }
         FormatKind::TextUtf16 => {
             // Synthesize plain text from HTML.
-            if source_format == FormatsFlags::HTML {
+            if source_format == ClipboardFormat::HTML {
                 let html = cf_html_to_plain_html(data)?;
                 let utf16 = utf8_to_utf16_lossy(html.as_bytes(), true)?;
                 return Ok(utf16);

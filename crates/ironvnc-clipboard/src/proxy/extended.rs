@@ -1,14 +1,12 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::Write;
 
 use anyhow::Context;
 use flate2::write::ZlibEncoder;
 use ironrdp_cliprdr::backend::{ClipboardMessage as CliprdrMessage, CliprdrBackend};
 use ironrdp_cliprdr::pdu::{ClipboardFormatId as RdpClipboardFormatId, FormatDataRequest, FormatDataResponse};
-use ironvnc_core::{cast_int, VncVec};
-use ironvnc_rfc6143_pdu::clipboard::{
-    ActionsFlags, ClipboardFormat, ExtendedClipboard, FormatsFlags, OwnedVncClipboard, VncClipboard,
-};
+use ironvnc_clipboard_types::{Action, Clipboard, ClipboardFormat, ExtendedClipboard};
+use ironvnc_core::cast_int;
 use tracing::{debug, error, info, warn};
 
 use crate::format::conversion::{convert_from_vnc, convert_to_vnc};
@@ -28,8 +26,8 @@ pub struct ExtendedProxyImpl {
     server_request_context: Option<ServerRequestContext>,
     client_request_context: Option<ClientRequestContext>,
 
-    server_actions: ActionsFlags,
-    server_formats_limits: BTreeMap<FormatsFlags, u32>,
+    server_actions: Vec<Action>,
+    server_formats_limits: BTreeMap<ClipboardFormat, u32>,
 }
 
 impl ExtendedProxyImpl {
@@ -38,14 +36,14 @@ impl ExtendedProxyImpl {
             cliprdr,
             server_request_context: None,
             client_request_context: None,
-            server_actions: ActionsFlags::empty(),
+            server_actions: Vec::new(),
             server_formats_limits: BTreeMap::new(),
         }
     }
 }
 
 impl ProxyImpl for ExtendedProxyImpl {
-    fn on_process_cliprdr(&mut self, event: CliprdrMessage) -> anyhow::Result<Option<OwnedVncClipboard>> {
+    fn on_process_cliprdr(&mut self, event: CliprdrMessage) -> anyhow::Result<Option<Clipboard>> {
         match event {
             CliprdrMessage::SendInitiateCopy(formats) => {
                 let client_formats_mapping = ClientFormatsMapping::from_rdp_formats(&formats);
@@ -56,15 +54,12 @@ impl ProxyImpl for ExtendedProxyImpl {
 
                 self.server_request_context = Some(ServerRequestContext::new(client_formats_mapping));
 
-                if self.server_actions.contains(ActionsFlags::NOTIFY) {
-                    let extended_message = ExtendedClipboard::Notify { formats: vnc_formats };
-                    Ok(Some(VncClipboard::Extended(extended_message)))
+                if self.server_actions.contains(&Action::Notify) {
+                    Ok(Some(Clipboard::extended_notify(vnc_formats)))
                 } else {
                     // If server do not support NOTIFY, we should send all formats at once by
                     // emulating request for all formats from the server.
-                    self.on_process_vnc(VncClipboard::Extended(ExtendedClipboard::Request {
-                        formats: vnc_formats,
-                    }))
+                    self.on_process_vnc(Clipboard::extended_request(vnc_formats))
                 }
             }
             CliprdrMessage::SendFormatData(response) => {
@@ -131,11 +126,9 @@ impl ProxyImpl for ExtendedProxyImpl {
                 } else {
                     // All formats were queried, send response to the server.
                     let data = ctx.zlib_stream.finish()?;
-                    let extended_message = ExtendedClipboard::Provide {
-                        data: VncVec::from_bytes(data),
-                        formats: ctx.returned_formats,
-                    };
-                    Ok(Some(VncClipboard::Extended(extended_message)))
+                    let extended_message =
+                        Clipboard::extended_provide(data, ctx.returned_formats.iter().copied().collect::<Vec<_>>());
+                    Ok(Some(extended_message))
                 }
             }
             CliprdrMessage::SendInitiatePaste(format) => {
@@ -164,10 +157,8 @@ impl ProxyImpl for ExtendedProxyImpl {
 
                 ctx.pending_format = Some(format);
 
-                let extended_message = ExtendedClipboard::Request {
-                    formats: vnc_format.source_format,
-                };
-                Ok(Some(VncClipboard::Extended(extended_message)))
+                let extended_message = Clipboard::extended_request(vec![vnc_format.source_format]);
+                Ok(Some(extended_message))
             }
             CliprdrMessage::Error(error) => {
                 // We can't do much here, as VNC clipboard protocol does not support error
@@ -178,30 +169,25 @@ impl ProxyImpl for ExtendedProxyImpl {
         }
     }
 
-    fn on_process_vnc(&mut self, event: VncClipboard<'_>) -> anyhow::Result<Option<OwnedVncClipboard>> {
+    fn on_process_vnc(&mut self, event: Clipboard) -> anyhow::Result<Option<Clipboard>> {
         let request = match &event {
-            VncClipboard::Text(_) => {
+            Clipboard::Rfc6143 { .. } => {
                 error!("Can't process text-only clipboard after upgrade to extended clipboard");
                 return Ok(None);
             }
-            VncClipboard::Extended(request) => request,
+            Clipboard::Extended(request) => request,
         };
 
         match request {
             ExtendedClipboard::Request { formats } => {
                 debug!("Received extended clipboard request from server: {:?}", formats);
 
-                let empty_response = || {
-                    Ok(Some(VncClipboard::Extended(ExtendedClipboard::Provide {
-                        data: VncVec::from_bytes(Vec::new()),
-                        formats: FormatsFlags::empty(),
-                    })))
-                };
+                let empty_response = || Ok(Some(Clipboard::extended_provide(Vec::new(), Vec::new())));
 
                 let rdp_format = if let Some(ctx) = &mut self.server_request_context {
                     // Prepare to sequentially request all requested formats from the
                     // clipboard backend.
-                    ctx.requested_formats = formats.iter().collect();
+                    ctx.requested_formats = formats.iter().copied().collect();
 
                     // Pop first format from the list and set is as pending
                     ctx.prepare_next_format()
@@ -233,7 +219,7 @@ impl ProxyImpl for ExtendedProxyImpl {
             ExtendedClipboard::Notify { formats } => {
                 debug!("Received extended clipboard notify message from server: {:?}", formats);
 
-                let ctx = ClientRequestContext::new(ServerFormatsMapping::from_vnc_formats(*formats));
+                let ctx = ClientRequestContext::new(ServerFormatsMapping::from_vnc_formats(formats));
 
                 let rdp_formats = ctx.server_formats_mapping.rdp_formats();
 
@@ -248,10 +234,10 @@ impl ProxyImpl for ExtendedProxyImpl {
                 debug!(
                     "Received extended clipboard data from server: {:?}; Size: {}",
                     formats,
-                    data.as_bytes().len()
+                    data.len()
                 );
 
-                if data.as_bytes().len() > CLIENT_SIZE_LIMIT {
+                if data.len() > CLIENT_SIZE_LIMIT {
                     warn!("Received clipboard data from server, but it exceeds client size limit");
                     self.cliprdr.on_format_data_response(FormatDataResponse::new_error());
                     return Ok(None);
@@ -282,7 +268,7 @@ impl ProxyImpl for ExtendedProxyImpl {
                     }
                 };
 
-                let decoded_formats = decode_formats(*formats, data.as_bytes())?;
+                let decoded_formats = decode_formats(formats, data)?;
 
                 let decoded = match decoded_formats.get(&mapping.source_format) {
                     Some(data) => data,
@@ -314,27 +300,29 @@ impl ProxyImpl for ExtendedProxyImpl {
                     if *limit == 0 {
                         return None;
                     }
-                    Some((FormatsFlags::from(*format), *limit))
+                    Some((*format, *limit))
                 }));
 
                 self.server_formats_limits = server_formats_limits;
-                self.server_actions = *actions;
+                self.server_actions.clone_from(actions);
 
                 let mut formats = BTreeMap::new();
 
-                formats.insert(ClipboardFormat::new(FormatsFlags::TEXT.bits()).unwrap(), 0u32);
-                formats.insert(ClipboardFormat::new(FormatsFlags::HTML.bits()).unwrap(), 0u32);
-                formats.insert(ClipboardFormat::new(FormatsFlags::RTF.bits()).unwrap(), 0u32);
-                formats.insert(ClipboardFormat::new(FormatsFlags::DIB.bits()).unwrap(), 0u32);
+                formats.insert(ClipboardFormat::Text, 0u32);
+                formats.insert(ClipboardFormat::HTML, 0u32);
+                formats.insert(ClipboardFormat::RTF, 0u32);
+                formats.insert(ClipboardFormat::DIB, 0u32);
 
-                let response = VncClipboard::Extended(ExtendedClipboard::Capabilities {
+                let response = Clipboard::extended_capabilities(
+                    vec![
+                        Action::Capabilities,
+                        Action::Request,
+                        Action::Peek,
+                        Action::Notify,
+                        Action::Provide,
+                    ],
                     formats,
-                    actions: ActionsFlags::CAPS
-                        | ActionsFlags::REQUEST
-                        | ActionsFlags::PEEK
-                        | ActionsFlags::NOTIFY
-                        | ActionsFlags::PROVIDE,
-                });
+                );
 
                 Ok(Some(response))
             }
@@ -344,9 +332,9 @@ impl ProxyImpl for ExtendedProxyImpl {
 
 struct ServerRequestContext {
     client_formats_mapping: ClientFormatsMapping,
-    requested_formats: VecDeque<FormatsFlags>,
-    pending_format: Option<FormatsFlags>,
-    returned_formats: FormatsFlags,
+    requested_formats: VecDeque<ClipboardFormat>,
+    pending_format: Option<ClipboardFormat>,
+    returned_formats: BTreeSet<ClipboardFormat>,
     zlib_stream: ZlibEncoder<Vec<u8>>,
 }
 
@@ -356,7 +344,7 @@ impl ServerRequestContext {
             client_formats_mapping,
             requested_formats: VecDeque::new(),
             pending_format: None,
-            returned_formats: FormatsFlags::empty(),
+            returned_formats: BTreeSet::new(),
             zlib_stream: ZlibEncoder::new(Vec::new(), flate2::Compression::default()),
         }
     }
@@ -372,7 +360,7 @@ impl ServerRequestContext {
 
                 if let Some(rdp_format) = rdp_format {
                     self.pending_format = Some(format);
-                    self.returned_formats |= format;
+                    self.returned_formats.insert(format);
                     return Some(rdp_format.id);
                 }
 

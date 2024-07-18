@@ -8,12 +8,11 @@ use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity
 use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::realvnc_impl::Ra2Context;
-use ironvnc::rfbext_impl::RfbextPreset;
+use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
 use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
-use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{
     ChatEvent, DesktopSize, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll, ReadyToProcess,
@@ -26,6 +25,7 @@ use ironvnc::ultravnc_impl::{
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard::ClientClipboardMessageSender;
+use ironvnc_clipboard_types::Clipboard;
 use ironvnc_iced::{ClientChatMessageSender, DisplaySelector};
 use ironvnc_softbuffer::{ChatUiEvent, FrontendHandle, InputEvent, RemoteDisplay, UiEvent};
 use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, TokioRa2Stream};
@@ -53,7 +53,7 @@ impl ironvnc_softbuffer::UiEventHandler for VncUiEventHandler {
 }
 
 impl ClientClipboardMessageSender for VncUiEventHandler {
-    fn send_clipboard_message(&self, message: OwnedVncClipboard) {
+    fn send_clipboard_message(&self, message: Clipboard) {
         match self.tx.send(UiEvent::Clipboard(message)) {
             Ok(()) => {}
             Err(error) => error!(error = %error, "Error while sending VNC clipboard message to the session"),
@@ -484,9 +484,18 @@ async fn active_session(
                                 .context("process touch wheel action")?
                         }
                         UiEvent::Clipboard(clipboard) => {
-                            session
-                                .process_action(CutTextAction { clipboard }, &mut out, ready_to_process)
-                                .context("process clipboard action")?
+                            match clipboard {
+                                Clipboard::Rfc6143{text} => {
+                                      session
+                                        .process_action(CutTextAction { text }, &mut out, ready_to_process)
+                                        .context("process clipboard pdu")?
+                                }
+                                Clipboard::Extended(_) => {
+                                     session
+                                        .process_action(CutTextActionExtended { clipboard }, &mut out, ready_to_process)
+                                        .context("process clipboard pdu")?
+                                }
+                            }
                         }
                         UiEvent::FileDropped(path) => {
                             if !session.ctx.file_transfer_available {

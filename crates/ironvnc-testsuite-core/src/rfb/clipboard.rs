@@ -1,7 +1,10 @@
 use std::collections::BTreeMap;
 
+use ironvnc_rfbext_pdu::client::{ClientCutTextExtended, OwnedClientCutTextExtended};
+use ironvnc_rfbext_pdu::clipboard::{ActionsFlags, ClipboardFormat, ExtendedClipboard, FormatsFlags, RfbExtClipboard};
+use ironvnc_rfbext_pdu::server::{OwnedServerCutTextExtended, ServerCutTextExtended};
 use ironvnc_rfc6143_pdu::client::{ClientCutText, OwnedClientCutText};
-use ironvnc_rfc6143_pdu::clipboard::{ActionsFlags, ClipboardFormat, ExtendedClipboard, FormatsFlags, VncClipboard};
+use ironvnc_rfc6143_pdu::clipboard::Rfc6143Clipboard;
 use ironvnc_rfc6143_pdu::server::{OwnedServerCutText, ServerCutText};
 use proptest::bits;
 use proptest::collection::{btree_map, vec};
@@ -10,23 +13,35 @@ use proptest::prelude::*;
 use crate::rfb::vnc_string;
 
 pub fn client_cut_text() -> impl Strategy<Value = OwnedClientCutText> {
+    vnc_string().prop_map(|text| ClientCutText {
+        clipboard: Rfc6143Clipboard { text },
+    })
+}
+
+pub fn client_cut_text_extended() -> impl Strategy<Value = OwnedClientCutTextExtended> {
     prop_oneof![
-        vnc_string().prop_map(|text| ClientCutText {
-            clipboard: VncClipboard::Text(text),
+        vnc_string().prop_map(|text| ClientCutTextExtended {
+            clipboard: RfbExtClipboard::Rfc6143(Rfc6143Clipboard { text }),
         }),
-        extended_clipboard().prop_map(|extended| ClientCutText {
-            clipboard: VncClipboard::Extended(extended),
+        extended_clipboard().prop_map(|extended| ClientCutTextExtended {
+            clipboard: RfbExtClipboard::Extended(extended),
         })
     ]
 }
 
 pub fn server_cut_text() -> impl Strategy<Value = OwnedServerCutText> {
+    vnc_string().prop_map(|text| ServerCutText {
+        clipboard: Rfc6143Clipboard { text },
+    })
+}
+
+pub fn server_cut_text_extended() -> impl Strategy<Value = OwnedServerCutTextExtended> {
     prop_oneof![
-        vnc_string().prop_map(|text| ServerCutText {
-            clipboard: VncClipboard::Text(text),
+        vnc_string().prop_map(|text| ServerCutTextExtended {
+            clipboard: RfbExtClipboard::Rfc6143(Rfc6143Clipboard { text }),
         }),
-        extended_clipboard().prop_map(|extended| ServerCutText {
-            clipboard: VncClipboard::Extended(extended),
+        extended_clipboard().prop_map(|extended| ServerCutTextExtended {
+            clipboard: RfbExtClipboard::Extended(extended),
         })
     ]
 }

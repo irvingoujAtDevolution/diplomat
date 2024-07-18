@@ -20,7 +20,7 @@ use ironvnc_core::{
     IntoOwned, Padding, PixelFormat, ReadCursor, StaticHint, StaticName as _, TypeTag, VncStr, WriteCursor,
 };
 
-use crate::clipboard::VncClipboard;
+use crate::clipboard::Rfc6143Clipboard;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ClientPduHint {
@@ -563,13 +563,13 @@ impl<'de> DecodeBody<'de> for PointerEvent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ClientCutText<'a> {
-    pub clipboard: VncClipboard<'a>,
+    pub clipboard: Rfc6143Clipboard<'a>,
 }
 
 impl<'a> ClientCutText<'a> {
     pub fn new(text: VncStr<'a>) -> Self {
         Self {
-            clipboard: VncClipboard::Text(text),
+            clipboard: Rfc6143Clipboard { text },
         }
     }
 }
@@ -587,16 +587,16 @@ impl StaticHint for ClientCutText<'_> {
 }
 
 impl BodyFindLength for ClientCutText<'_> {
-    const BODY_FIXED_PART_SIZE: usize = VncClipboard::FIXED_PART_SIZE;
+    const BODY_FIXED_PART_SIZE: usize = Rfc6143Clipboard::FIXED_PART_SIZE;
 
     fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
-        VncClipboard::find_frame_length(bytes)
+        Rfc6143Clipboard::find_frame_length(bytes)
     }
 }
 
 impl EncodeBody for ClientCutText<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        self.clipboard.encode(dst)?;
+        self.clipboard.encode_cursor(dst)?;
 
         Ok(())
     }
@@ -609,7 +609,7 @@ impl EncodeBody for ClientCutText<'_> {
 impl<'a, 'de: 'a> DecodeBody<'de> for ClientCutText<'a> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         Ok(Self {
-            clipboard: VncClipboard::decode(src)?,
+            clipboard: Rfc6143Clipboard::decode_cursor(src)?,
         })
     }
 }

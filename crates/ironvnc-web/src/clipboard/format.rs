@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use ironvnc::rfc6143_pdu::clipboard::FormatsFlags;
 use ironvnc_clipboard::format::FormatKind;
+use ironvnc_clipboard_types::ClipboardFormat;
 
 pub const MIME_TEXT: &str = "text/plain";
 const MIME_HTML: &str = "text/html";
@@ -27,7 +27,7 @@ pub fn format_kind_to_mime(kind: FormatKind) -> Option<&'static str> {
 
 /// Provides mapping of the available client formats (Cliprdr formats) to their VNC counterparts.
 pub struct ClientFormatsMapping {
-    mapping: BTreeMap<FormatsFlags, FormatKind>,
+    mapping: BTreeMap<ClipboardFormat, FormatKind>,
 }
 
 impl ClientFormatsMapping {
@@ -38,21 +38,21 @@ impl ClientFormatsMapping {
         for format in source_formats {
             match format {
                 FormatKind::TextUtf8 => {
-                    mapping.insert(FormatsFlags::TEXT, format);
+                    mapping.insert(ClipboardFormat::Text, format);
                 }
                 FormatKind::ImagePng => {
-                    mapping.insert(FormatsFlags::DIB, format);
+                    mapping.insert(ClipboardFormat::DIB, format);
                 }
                 FormatKind::HtmlMime => {
-                    mapping.insert(FormatsFlags::HTML, format);
+                    mapping.insert(ClipboardFormat::HTML, format);
 
                     let has_explicit_text = mapping
-                        .get(&FormatsFlags::TEXT)
+                        .get(&ClipboardFormat::Text)
                         .map(|flags| *flags == FormatKind::TextUtf8)
                         .unwrap_or(false);
 
                     if !has_explicit_text {
-                        mapping.insert(FormatsFlags::TEXT, format);
+                        mapping.insert(ClipboardFormat::Text, format);
                     }
                 }
                 _ => { /* ignore unsupported formats */ }
@@ -63,52 +63,50 @@ impl ClientFormatsMapping {
     }
 
     /// Get mapping for the specified VNC format.
-    pub fn get(&self, format: FormatsFlags) -> Option<FormatKind> {
+    pub fn get(&self, format: ClipboardFormat) -> Option<FormatKind> {
         self.mapping.get(&format).copied()
     }
 
     /// Get all VNC formats which could be built from the available Cliprdr formats.
-    pub fn vnc_formats(&self) -> FormatsFlags {
-        self.mapping
-            .keys()
-            .fold(FormatsFlags::empty(), |flags, &flag| flags | flag)
+    pub fn vnc_formats(&self) -> Vec<ClipboardFormat> {
+        self.mapping.keys().copied().collect()
     }
 }
 
 pub struct ServerFormatsMapping {
-    mapping: BTreeMap<FormatKind, FormatsFlags>,
+    mapping: BTreeMap<FormatKind, ClipboardFormat>,
 }
 
 impl ServerFormatsMapping {
     /// Create new mapping from the available VNC formats.
-    pub fn new(formats: FormatsFlags) -> Self {
+    pub fn new(formats: Vec<ClipboardFormat>) -> Self {
         let mut mapping = BTreeMap::new();
 
         for format in formats.iter() {
             match format {
-                FormatsFlags::TEXT => {
+                ClipboardFormat::Text => {
                     // NOTE: Some VNC servers (e.g. UltraVNC) may send garbage in the text format, when
                     // RTF is present, therefore it is usually better to ignore text format in such
                     // cases.
-                    if formats.contains(FormatsFlags::RTF) {
+                    if formats.contains(&ClipboardFormat::RTF) {
                         continue;
                     }
 
-                    mapping.insert(FormatKind::TextUtf8, format);
+                    mapping.insert(FormatKind::TextUtf8, *format);
                 }
-                FormatsFlags::DIB => {
-                    mapping.insert(FormatKind::ImagePng, format);
+                ClipboardFormat::DIB => {
+                    mapping.insert(FormatKind::ImagePng, *format);
                 }
-                FormatsFlags::HTML => {
-                    mapping.insert(FormatKind::HtmlMime, format);
+                ClipboardFormat::HTML => {
+                    mapping.insert(FormatKind::HtmlMime, *format);
 
                     let has_explicit_text = mapping
                         .get(&FormatKind::TextUtf8)
-                        .map(|flags| *flags == FormatsFlags::TEXT)
+                        .map(|flags| *flags == ClipboardFormat::Text)
                         .unwrap_or(false);
 
                     if !has_explicit_text {
-                        mapping.insert(FormatKind::TextUtf8, format);
+                        mapping.insert(FormatKind::TextUtf8, *format);
                     }
                 }
                 _ => { /* ignore unsupported formats */ }
@@ -123,7 +121,7 @@ impl ServerFormatsMapping {
     }
 
     /// Get mapping for the specified RDP format.
-    pub fn get(&self, format: FormatKind) -> Option<FormatsFlags> {
+    pub fn get(&self, format: FormatKind) -> Option<ClipboardFormat> {
         self.mapping.get(&format).copied()
     }
 }

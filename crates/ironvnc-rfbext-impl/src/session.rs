@@ -14,7 +14,7 @@ use ironvnc_session::{
 };
 
 use crate::graphics::HextileDecoder;
-use crate::{graphics, TightDecoder};
+use crate::{graphics, on_cut_text_extended, ServerCutTextHandler, TightDecoder};
 
 #[derive(Default, Clone, Copy, Debug)]
 pub struct RfbextPreset;
@@ -90,8 +90,14 @@ impl SessionPreset for RfbextPreset {
 
         session.register_action_handler(make_action_handler(on_set_desktop_size));
 
+        session.register_action_handler(make_action_handler(on_cut_text_extended));
         session.register_message_handler(make_message_handler(on_end_of_continuous_updates));
         session.register_message_handler(FenceHandler);
+    }
+
+    fn post_apply(&mut self, session: &mut Session) {
+        // This overrides the ServerCutText handler (when already set).
+        session.register_message_handler(ServerCutTextHandler);
     }
 }
 

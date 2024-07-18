@@ -3,8 +3,8 @@ use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 use core::fmt::{Debug, Formatter};
 
+use ironvnc_clipboard_types::Clipboard;
 use ironvnc_core::WriteBuf;
-use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 
 use crate::{Extension, FileTransferKind, Session, SessionResult};
 
@@ -114,8 +114,8 @@ pub enum SessionEvent {
         x: u16,
         y: u16,
     },
-    /// Clipboard data received from the server.
-    Clipboard(OwnedVncClipboard),
+    /// Clipboard text received from the server.
+    Clipboard(Clipboard),
     /// A [`FnOnce`] which must be called on the [`Session`] which emitted it
     ///
     /// These callbacks are a way for handlers to defer changes to the [`Session`].

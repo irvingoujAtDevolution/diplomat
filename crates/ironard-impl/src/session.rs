@@ -7,6 +7,7 @@ use ironard_pdu::{
     ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN,
     NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
+use ironvnc_clipboard_types::Clipboard;
 use ironvnc_compression::zlib::{
     CompressionConfig, CompressionLevel, Compressor, DecompressionConfig, Decompressor, FlushCompress,
 };
@@ -21,7 +22,6 @@ use ironvnc_rfc6143_impl::{
     CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
-use ironvnc_rfc6143_pdu::clipboard::VncClipboard;
 use ironvnc_session::{
     make_action_handler, make_rectangle_handler, DisplayCtx, FramebufferOp, MessageHandler, ResolutionQuality, Session,
     SessionAction, SessionCallback, SessionCtx, SessionEvent, SessionPreset, SessionResult, MAIN_SCREEN_ID,
@@ -615,12 +615,7 @@ pub fn on_wheel(
     Ok(())
 }
 
-pub fn on_cut_text(CutTextAction { clipboard }: CutTextAction, out: &mut WriteBuf) -> SessionResult<()> {
-    let VncClipboard::Text(text) = clipboard else {
-        error!("ExtendedClipboard is not supported by ARD");
-        return Ok(());
-    };
-
+pub fn on_cut_text(CutTextAction { text }: CutTextAction, out: &mut WriteBuf) -> SessionResult<()> {
     if text.len() > MAX_CLIPBOARD_SIZE {
         error!(
             "Clipboard text with size {} exceeds maximum allowed size of {}",
@@ -714,13 +709,13 @@ impl MessageHandler for ArdServerClipboardResponseHandler {
 
         let item = data
             .items
-            .iter()
+            .into_iter()
             .find(|item| item.identifier == VncStr::from("public.utf8-plain-text"));
 
         if let Some(item) = item {
-            ctx.event_queue.enqueue(SessionEvent::Clipboard(
-                VncClipboard::Text(VncStr::from_slice(&item.flavor_data)).into_owned(),
-            ));
+            let text = String::from_utf8(item.flavor_data.into_bytes()).context("ARD server sent non UTF-8 text")?;
+            ctx.event_queue
+                .enqueue(SessionEvent::Clipboard(Clipboard::new_text(text)));
         }
 
         Ok(())

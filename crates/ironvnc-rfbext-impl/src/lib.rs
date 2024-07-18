@@ -12,3 +12,6 @@ pub use self::security_handshake::*;
 
 mod graphics;
 pub use self::graphics::*;
+
+mod clipboard;
+pub use clipboard::*;

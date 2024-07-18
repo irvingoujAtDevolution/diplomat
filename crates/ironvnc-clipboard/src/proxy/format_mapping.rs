@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use ironrdp_cliprdr::pdu::{
     ClipboardFormat as RdpFormat, ClipboardFormatId as RdpFormatId, ClipboardFormatName as RdpFormatName,
 };
-use ironvnc_rfc6143_pdu::clipboard::FormatsFlags;
+use ironvnc_clipboard_types::ClipboardFormat;
 
 use crate::format::FormatKind;
 
@@ -33,7 +33,7 @@ impl ClientFormat {
 
 /// Provides mapping of the available client formats (Cliprdr formats) to their VNC counterparts.
 pub struct ClientFormatsMapping {
-    mapping: BTreeMap<FormatsFlags, ClientFormat>,
+    mapping: BTreeMap<ClipboardFormat, ClientFormat>,
 }
 
 impl ClientFormatsMapping {
@@ -41,10 +41,10 @@ impl ClientFormatsMapping {
     pub fn from_rdp_formats(formats: &[RdpFormat]) -> Self {
         let mut mapping = BTreeMap::new();
 
-        let register = |mapping: &mut BTreeMap<FormatsFlags, ClientFormat>,
+        let register = |mapping: &mut BTreeMap<ClipboardFormat, ClientFormat>,
                         source_rdp_id: RdpFormatId,
                         target_kind: FormatKind,
-                        target_vnc_id: FormatsFlags| {
+                        target_vnc_id: ClipboardFormat| {
             mapping.insert(target_vnc_id, ClientFormat::new(target_kind, source_rdp_id));
         };
 
@@ -57,7 +57,7 @@ impl ClientFormatsMapping {
                         &mut mapping,
                         RdpFormatId::CF_UNICODETEXT,
                         FormatKind::TextUtf16,
-                        FormatsFlags::TEXT,
+                        ClipboardFormat::Text,
                     );
                 }
                 RdpFormatId::CF_DIBV5 => {
@@ -67,7 +67,7 @@ impl ClientFormatsMapping {
                         &mut mapping,
                         RdpFormatId::CF_DIBV5,
                         FormatKind::ImageDibV5,
-                        FormatsFlags::DIB,
+                        ClipboardFormat::DIB,
                     );
                 }
                 RdpFormatId::CF_DIB => {
@@ -75,7 +75,7 @@ impl ClientFormatsMapping {
                     // because lack of DIB -> DIBV5 conversion in `ironrdp-cliprdr-format` crate,
                     // therefore `ImagePng` takes priority over `ImageDib`.
                     let is_source_inferior = mapping
-                        .get(&FormatsFlags::DIB)
+                        .get(&ClipboardFormat::DIB)
                         .map(|source| source.kind == FormatKind::ImageDibV5 || source.kind == FormatKind::ImagePng)
                         .unwrap_or(false);
 
@@ -87,17 +87,17 @@ impl ClientFormatsMapping {
                         &mut mapping,
                         RdpFormatId::CF_DIB,
                         FormatKind::ImageDib,
-                        FormatsFlags::DIB,
+                        ClipboardFormat::DIB,
                     );
                 }
                 id if name == Some(FORMAT_WIN_HTML_NAME) => {
                     // WinHTML does not require conversion at all, therefore it takes priority over
                     // any previously registered `FormatsFlags::HTML` format mapping.
-                    register(&mut mapping, id, FormatKind::HtmlWin, FormatsFlags::HTML);
+                    register(&mut mapping, id, FormatKind::HtmlWin, ClipboardFormat::HTML);
                 }
                 id if name == Some(FORMAT_MIME_HTML_NAME) => {
                     let is_source_inferior = mapping
-                        .get(&FormatsFlags::HTML)
+                        .get(&ClipboardFormat::HTML)
                         .map(|source| source.kind == FormatKind::HtmlWin)
                         .unwrap_or(false);
 
@@ -105,11 +105,11 @@ impl ClientFormatsMapping {
                         continue;
                     }
 
-                    register(&mut mapping, id, FormatKind::HtmlMime, FormatsFlags::HTML);
+                    register(&mut mapping, id, FormatKind::HtmlMime, ClipboardFormat::HTML);
                 }
                 id if name == Some(FORMAT_PNG_NAME) || name == Some(FORMAT_MIME_PNG_NAME) => {
                     let is_source_inferior = mapping
-                        .get(&FormatsFlags::DIB)
+                        .get(&ClipboardFormat::DIB)
                         .map(|source| source.kind == FormatKind::ImageDibV5)
                         .unwrap_or(false);
 
@@ -117,10 +117,10 @@ impl ClientFormatsMapping {
                         continue;
                     }
 
-                    register(&mut mapping, id, FormatKind::ImagePng, FormatsFlags::DIB);
+                    register(&mut mapping, id, FormatKind::ImagePng, ClipboardFormat::DIB);
                 }
                 id if name == Some(FORMAT_RTF_NAME) => {
-                    register(&mut mapping, id, FormatKind::Rtf, FormatsFlags::RTF);
+                    register(&mut mapping, id, FormatKind::Rtf, ClipboardFormat::RTF);
                 }
                 _ => {
                     // Unsupported format.
@@ -132,15 +132,13 @@ impl ClientFormatsMapping {
     }
 
     /// Get mapping for the specified VNC format.
-    pub fn get(&self, format: FormatsFlags) -> Option<&ClientFormat> {
+    pub fn get(&self, format: ClipboardFormat) -> Option<&ClientFormat> {
         self.mapping.get(&format)
     }
 
     /// Get all VNC formats which could be built from the available Cliprdr formats.
-    pub fn vnc_formats(&self) -> FormatsFlags {
-        self.mapping
-            .keys()
-            .fold(FormatsFlags::empty(), |flags, &flag| flags | flag)
+    pub fn vnc_formats(&self) -> Vec<ClipboardFormat> {
+        self.mapping.keys().copied().collect()
     }
 }
 
@@ -148,11 +146,11 @@ impl ClientFormatsMapping {
 #[derive(Clone, Copy)]
 pub struct ServerFormat {
     pub target_kind: FormatKind,
-    pub source_format: FormatsFlags,
+    pub source_format: ClipboardFormat,
 }
 
 impl ServerFormat {
-    fn new(target_kind: FormatKind, source_kind: FormatsFlags) -> Self {
+    fn new(target_kind: FormatKind, source_kind: ClipboardFormat) -> Self {
         Self {
             target_kind,
             source_format: source_kind,
@@ -168,61 +166,61 @@ pub struct ServerFormatsMapping {
 
 impl ServerFormatsMapping {
     /// Create new mapping from the available VNC formats.
-    pub fn from_vnc_formats(formats: FormatsFlags) -> Self {
+    pub fn from_vnc_formats(formats: &[ClipboardFormat]) -> Self {
         let mut mapping = HashMap::new();
 
         let register = |mapping: &mut HashMap<RdpFormatId, ServerFormat>,
-                        source_vnc_id: FormatsFlags,
+                        source_vnc_id: ClipboardFormat,
                         target_kind: FormatKind,
                         target_rdp_id: RdpFormatId| {
             mapping.insert(target_rdp_id, ServerFormat::new(target_kind, source_vnc_id));
         };
 
         for format in formats.iter() {
-            if format == FormatsFlags::TEXT {
+            if *format == ClipboardFormat::Text {
                 // NOTE: Some VNC servers (e.g. UltraVNC) may send garbage in the text format, when
                 // RTF is present, therefore it is usually better to ignore text format in such
                 // cases.
-                if formats.contains(FormatsFlags::RTF) {
+                if formats.contains(&ClipboardFormat::RTF) {
                     continue;
                 }
 
                 register(
                     &mut mapping,
-                    FormatsFlags::TEXT,
+                    ClipboardFormat::Text,
                     FormatKind::TextUtf16,
                     RdpFormatId::CF_UNICODETEXT,
                 );
-            } else if format == FormatsFlags::DIB {
+            } else if *format == ClipboardFormat::DIB {
                 register(
                     &mut mapping,
-                    FormatsFlags::DIB,
+                    ClipboardFormat::DIB,
                     FormatKind::ImageDib,
                     RdpFormatId::CF_DIB,
                 );
                 register(
                     &mut mapping,
-                    FormatsFlags::DIB,
+                    ClipboardFormat::DIB,
                     FormatKind::ImageDibV5,
                     RdpFormatId::CF_DIBV5,
                 );
-                register(&mut mapping, FormatsFlags::DIB, FormatKind::ImagePng, FORMAT_PNG_ID);
+                register(&mut mapping, ClipboardFormat::DIB, FormatKind::ImagePng, FORMAT_PNG_ID);
                 register(
                     &mut mapping,
-                    FormatsFlags::DIB,
+                    ClipboardFormat::DIB,
                     FormatKind::ImagePng,
                     FORMAT_MIME_PNG_ID,
                 );
-            } else if format == FormatsFlags::HTML {
+            } else if *format == ClipboardFormat::HTML {
                 register(
                     &mut mapping,
-                    FormatsFlags::HTML,
+                    ClipboardFormat::HTML,
                     FormatKind::HtmlWin,
                     FORMAT_WIN_HTML_ID,
                 );
                 register(
                     &mut mapping,
-                    FormatsFlags::HTML,
+                    ClipboardFormat::HTML,
                     FormatKind::HtmlMime,
                     FORMAT_MIME_HTML_ID,
                 );
@@ -231,13 +229,13 @@ impl ServerFormatsMapping {
                 if !mapping.contains_key(&RdpFormatId::CF_UNICODETEXT) {
                     register(
                         &mut mapping,
-                        FormatsFlags::HTML,
+                        ClipboardFormat::HTML,
                         FormatKind::TextUtf16,
                         RdpFormatId::CF_UNICODETEXT,
                     );
                 }
-            } else if format == FormatsFlags::RTF {
-                register(&mut mapping, FormatsFlags::RTF, FormatKind::Rtf, FORMAT_RTF_ID);
+            } else if *format == ClipboardFormat::RTF {
+                register(&mut mapping, ClipboardFormat::RTF, FormatKind::Rtf, FORMAT_RTF_ID);
             }
         }
 

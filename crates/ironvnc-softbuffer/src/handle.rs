@@ -1,8 +1,8 @@
 use core::sync::atomic::{AtomicBool, Ordering};
 
 use ironvnc_clipboard::CliprdrProxyTx;
+use ironvnc_clipboard_types::Clipboard;
 use ironvnc_graphics::ImgRegion;
-use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 use smallvec::SmallVec;
 use winit::event_loop::EventLoopProxy;
 
@@ -113,7 +113,7 @@ impl FrontendHandle {
         self.send_event_impl(RemoteEvent::PointerPosition { x, y })
     }
 
-    pub fn emit_clipboard_update(&self, clipboard: OwnedVncClipboard) -> FrontendStatus {
+    pub fn emit_clipboard_update(&self, clipboard: Clipboard) -> FrontendStatus {
         // IMPORTANT: We don’t want to block the event loop here, because cliprdr by itself
         // may block the main thread (e.g. on Windows platform) while waiting for clipboard data.
         // Therefore we send the message here directly to the cliprdr proxy which is potentially

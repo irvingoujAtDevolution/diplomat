@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
+use ironvnc_clipboard_types::Clipboard;
 use ironvnc_input::TouchPhase;
 pub use ironvnc_input::{Keysym, MouseButton};
-use ironvnc_rfc6143_pdu::clipboard::OwnedVncClipboard;
 
 #[derive(Debug)]
 pub enum InputEvent {
@@ -36,7 +36,7 @@ pub enum UiEvent {
     RedrawRequested,
     FileDropped(PathBuf),
     Input(InputEvent),
-    Clipboard(OwnedVncClipboard),
+    Clipboard(Clipboard),
     Chat(ChatUiEvent),
     SetDisplay(u32),
     SelectDisplaysRequested,

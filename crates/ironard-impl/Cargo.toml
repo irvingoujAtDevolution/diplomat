@@ -32,6 +32,7 @@ ironvnc-rfc6143-impl.workspace = true
 ironvnc-rfbext-impl.workspace = true
 ironvnc-connector.workspace = true
 ironvnc-session.workspace = true
+ironvnc-clipboard-types.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 anyhow = "1.0" # TODO(@CBenoit): use ironrdp_error

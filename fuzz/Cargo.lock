@@ -348,6 +348,7 @@ dependencies = [
  "ecb",
  "ironard-mvs",
  "ironard-pdu",
+ "ironvnc-clipboard-types",
  "ironvnc-compression",
  "ironvnc-connector",
  "ironvnc-core",
@@ -461,6 +462,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironvnc-clipboard-types"
+version = "0.1.0"
+
+[[package]]
 name = "ironvnc-compression"
 version = "0.1.0"
 dependencies = [
@@ -554,6 +559,7 @@ dependencies = [
  "bitreader",
  "ecb",
  "imgref",
+ "ironvnc-clipboard-types",
  "ironvnc-compression",
  "ironvnc-connector",
  "ironvnc-core",
@@ -590,6 +596,7 @@ dependencies = [
  "des",
  "ecb",
  "imgref",
+ "ironvnc-clipboard-types",
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",
@@ -614,6 +621,7 @@ name = "ironvnc-session"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "ironvnc-clipboard-types",
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-rfc6143-pdu",

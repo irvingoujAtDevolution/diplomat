@@ -1,7 +1,8 @@
-use ironvnc_core::{self, Decode as _, Encode as _, EncodingId, FindLength as _, TypeTag as _, WriteBuf};
+use ironvnc_core::{
+    self, Decode as _, Encode as _, EncodingId, FindLength as _, IntoOwned, TypeTag as _, VncStr, WriteBuf,
+};
 use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_pdu::client::{ClientCutText, KeyEvent, MouseButtonMask, PointerEvent};
-use ironvnc_rfc6143_pdu::clipboard::VncClipboard;
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 use ironvnc_session::{
     make_action_handler, make_message_handler, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent,
@@ -50,9 +51,11 @@ impl MessageHandler for ServerCutTextHandler {
     }
 
     fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
-        let server_cut_text = ServerCutText::decode(frame)?;
+        let server_cut_text = ServerCutText::decode(frame)?.into_owned();
         ctx.event_queue
-            .enqueue(SessionEvent::Clipboard(server_cut_text.clipboard.into_owned()));
+            .enqueue(SessionEvent::Clipboard(ironvnc_clipboard_types::Clipboard::new_text(
+                server_cut_text.clipboard.text.to_string(),
+            )));
 
         Ok(())
     }
@@ -98,13 +101,6 @@ pub struct MouseButtonAction {
 }
 
 impl SessionAction for MouseButtonAction {}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CutTextAction {
-    pub clipboard: VncClipboard<'static>,
-}
-
-impl SessionAction for CutTextAction {}
 
 pub fn on_key(KeyAction { is_down, key }: KeyAction, out: &mut WriteBuf) -> SessionResult<()> {
     trace!(is_down, ?key, "Key event");
@@ -268,11 +264,15 @@ pub fn on_wheel(delta_line_x: f32, delta_line_y: f32, ctx: &mut SessionCtx, out:
     Ok(())
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CutTextAction {
+    pub text: String,
+}
+
+impl SessionAction for CutTextAction {}
+
 pub fn on_cut_text(action: CutTextAction, out: &mut WriteBuf) -> SessionResult<()> {
-    ClientCutText {
-        clipboard: action.clipboard,
-    }
-    .encode_buf(out)?;
+    ClientCutText::new(VncStr::from_slice(action.text.as_bytes())).encode_buf(out)?;
 
     Ok(())
 }

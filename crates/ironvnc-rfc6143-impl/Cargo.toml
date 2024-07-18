@@ -28,6 +28,7 @@ ironvnc-session.workspace = true
 ironvnc-graphics.workspace = true # TODO(@CBenoit): remove this dependency once Raw encoding impl is moved to this crate
 ironvnc-rfc6143-pdu.workspace = true
 ironvnc-connector.workspace = true
+ironvnc-clipboard-types.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 rgb = { version = "0.8", default-features = false }

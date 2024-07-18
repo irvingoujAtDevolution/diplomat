@@ -30,6 +30,7 @@ ironvnc-async = { version = "0.1", path = "crates/ironvnc-async" }
 ironvnc-tokio = { version = "0.1", path = "crates/ironvnc-tokio" }
 ironvnc-futures = { version = "0.1", path = "crates/ironvnc-futures" }
 ironvnc-clipboard = { version = "0.1", path = "crates/ironvnc-clipboard" }
+ironvnc-clipboard-types = { version = "0.1", path = "crates/ironvnc-clipboard-types" }
 ironvnc-compression = { version = "0.1", path = "crates/ironvnc-compression" }
 ironvnc-connector = { version = "0.1", path = "crates/ironvnc-connector" }
 ironvnc-core = { version = "0.1", path = "crates/ironvnc-core" }

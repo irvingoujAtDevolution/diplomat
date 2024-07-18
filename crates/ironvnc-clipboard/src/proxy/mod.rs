@@ -1,7 +1,7 @@
 use ironrdp_cliprdr::backend::{
     ClipboardMessage as CliprdrMessage, ClipboardMessageProxy as CliprdrMessageSender, CliprdrBackendFactory,
 };
-use ironvnc_rfc6143_pdu::clipboard::{OwnedVncClipboard, VncClipboard as VncClipboardMessage};
+use ironvnc_clipboard_types::Clipboard;
 use tracing::error;
 
 mod extended;
@@ -10,7 +10,7 @@ mod text_only;
 
 /// Trait for sending client [`VncClipboardMessage`] messages to the VNC server.
 pub trait ClientClipboardMessageSender {
-    fn send_clipboard_message(&self, message: OwnedVncClipboard);
+    fn send_clipboard_message(&self, message: Clipboard);
 }
 
 /// Underlying proxy implementation. This trait is used to abstract away the fact that there are
@@ -18,15 +18,15 @@ pub trait ClientClipboardMessageSender {
 trait ProxyImpl {
     /// Called by the proxy when a new cliprdr message is received. Optionally returns a message
     /// which should be sent to the VNC server.
-    fn on_process_cliprdr(&mut self, event: CliprdrMessage) -> anyhow::Result<Option<OwnedVncClipboard>>;
+    fn on_process_cliprdr(&mut self, event: CliprdrMessage) -> anyhow::Result<Option<Clipboard>>;
     /// Called by the proxy when a new vnc clipboard message is received. Optionally returns a
     /// which should be sent to the VNC server.
-    fn on_process_vnc(&mut self, event: VncClipboardMessage<'_>) -> anyhow::Result<Option<OwnedVncClipboard>>;
+    fn on_process_vnc(&mut self, event: Clipboard) -> anyhow::Result<Option<Clipboard>>;
 }
 
 enum CliprdrProxyEvent {
     Cliprdr(CliprdrMessage),
-    Vnc(OwnedVncClipboard),
+    Vnc(Clipboard),
     Terminate,
 }
 
@@ -49,7 +49,7 @@ impl CliprdrProxyTx {
         }
     }
 
-    pub fn send_vnc_message(&self, message: OwnedVncClipboard) {
+    pub fn send_vnc_message(&self, message: Clipboard) {
         match self.tx.send(CliprdrProxyEvent::Vnc(message)) {
             Ok(()) => {}
             Err(error) => error!(error = %error, "Error while sending VNC clipboard message to the clipboard proxy"),
@@ -141,16 +141,16 @@ impl CliprdrProxy {
 
     /// Process incoming cliprdr message. Optionally returns a message which should be sent to the
     /// VNC server.
-    fn process_cliprdr_message(&mut self, message: CliprdrMessage) -> anyhow::Result<Option<OwnedVncClipboard>> {
+    fn process_cliprdr_message(&mut self, message: CliprdrMessage) -> anyhow::Result<Option<Clipboard>> {
         self.proxy_impl.on_process_cliprdr(message)
     }
 
     /// Process incoming VNC clipboard message. Optionally returns a message which should be sent
     /// to the VNC server.
-    fn process_vnc_message(&mut self, message: VncClipboardMessage<'_>) -> anyhow::Result<Option<OwnedVncClipboard>> {
+    fn process_vnc_message(&mut self, message: Clipboard) -> anyhow::Result<Option<Clipboard>> {
         match message {
-            VncClipboardMessage::Text(_) => self.proxy_impl.on_process_vnc(message),
-            VncClipboardMessage::Extended(_) => {
+            Clipboard::Rfc6143 { .. } => self.proxy_impl.on_process_vnc(message),
+            Clipboard::Extended(_) => {
                 if !self.upgraded {
                     let cliprdr = self.cliprdr_factory.build_cliprdr_backend();
                     self.proxy_impl = Box::new(extended::ExtendedProxyImpl::new(cliprdr));

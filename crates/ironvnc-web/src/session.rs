@@ -19,15 +19,15 @@ use ironvnc::core::{EncodingId, Secret, SecurityType, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
 use ironvnc::input::Keysym;
 use ironvnc::realvnc_impl::Ra2Context;
-use ironvnc::rfbext_impl::RfbextPreset;
+use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
 use ironvnc::rfc6143_impl::{
     rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
-use ironvnc::rfc6143_pdu::clipboard::OwnedVncClipboard;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{MustPoll, ReadyToProcess, SessionEvent, SetDesktopSizeAction};
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
+use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
 use rand_core::OsRng;
 use wasm_bindgen::prelude::*;
@@ -314,7 +314,7 @@ impl SessionBuilder {
 pub(crate) enum UiEvent {
     WindowResize { width: u16, height: u16 },
     LocalClipboardChanged(ClipboardTransaction),
-    SendClipboardPdu(OwnedVncClipboard),
+    SendClipboardPdu(Clipboard),
     Input(InputEvent),
     Shutdown,
 }
@@ -756,9 +756,18 @@ async fn active_session(
                             continue 'io_loop;
                         }
                         UiEvent::SendClipboardPdu(clipboard) => {
-                            session
-                                .process_action(CutTextAction { clipboard }, &mut out, ready_to_process)
-                                .context("process clipboard pdu")?
+                             match clipboard {
+                                Clipboard::Rfc6143{text} => {
+                                      session
+                                        .process_action(CutTextAction { text }, &mut out, ready_to_process)
+                                        .context("process clipboard pdu")?
+                                }
+                                Clipboard::Extended(_) => {
+                                     session
+                                        .process_action(CutTextActionExtended { clipboard }, &mut out, ready_to_process)
+                                        .context("process clipboard pdu")?
+                                }
+                            }
                         }
                         UiEvent::Shutdown => {
                             break 'main_loop;

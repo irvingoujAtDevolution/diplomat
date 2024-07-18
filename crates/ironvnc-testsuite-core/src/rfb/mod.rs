@@ -24,7 +24,7 @@ use proptest::prelude::*;
 
 #[rustfmt::skip]
 pub use encoding::{encoding_data, encoding_id, rectangle};
-pub use clipboard::{client_cut_text, server_cut_text};
+pub use clipboard::{client_cut_text, client_cut_text_extended, server_cut_text, server_cut_text_extended};
 pub use security::{dh_challenge, dh_response, vnc_authentication_challenge, vnc_authentication_response};
 
 mod clipboard;

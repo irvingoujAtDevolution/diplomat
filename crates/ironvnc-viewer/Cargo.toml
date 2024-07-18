@@ -22,6 +22,7 @@ ironvnc-tokio.workspace = true
 ironvnc-softbuffer.workspace = true
 ironvnc-iced.workspace = true
 ironvnc-clipboard = { workspace = true, features = ["cliprdr-proxy"] }
+ironvnc-clipboard-types.workspace = true
 ironvnc = { workspace = true, features = ["full"] }
 
 anyhow = "1.0"

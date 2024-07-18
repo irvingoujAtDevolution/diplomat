@@ -4,11 +4,14 @@ use std::io::{Read, Write};
 use anyhow::Context;
 use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
+use ironvnc_clipboard_types::ClipboardFormat;
 use ironvnc_core::cast_int;
-use ironvnc_rfc6143_pdu::clipboard::FormatsFlags;
 
 /// Decodes zlib stream with VNC format data.
-pub fn decode_formats(format_flags: FormatsFlags, data: &[u8]) -> anyhow::Result<BTreeMap<FormatsFlags, Vec<u8>>> {
+pub fn decode_formats(
+    format_flags: &[ClipboardFormat],
+    data: &[u8],
+) -> anyhow::Result<BTreeMap<ClipboardFormat, Vec<u8>>> {
     let mut formats = BTreeMap::new();
     let mut decoder = ZlibDecoder::new(data);
 
@@ -22,7 +25,7 @@ pub fn decode_formats(format_flags: FormatsFlags, data: &[u8]) -> anyhow::Result
         let mut buf = vec![0u8; cast_int!(size, "decode_formats", "format data size")?];
         decoder.read_exact(&mut buf).context("failed to read format data")?;
 
-        formats.insert(format_flag, buf);
+        formats.insert(*format_flag, buf);
     }
 
     Ok(formats)

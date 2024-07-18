@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 
 use anyhow::Context;
 use ironvnc::core::VncString;
-use ironvnc::rfc6143_pdu::clipboard::{ActionsFlags, ExtendedClipboard, VncClipboard};
+use ironvnc_clipboard_types::{Clipboard, ExtendedClipboard};
 pub(crate) use transaction::ClipboardTransaction;
 use wasm_bindgen::prelude::*;
 
@@ -34,7 +34,7 @@ pub(crate) struct JsClipboardCallbacks {
 }
 
 trait VncClipboardBackendImpl {
-    fn on_process_clipboard_pdu(&mut self, ctx: &mut VncWebClipboardCtx, pdu: VncClipboard<'_>) -> anyhow::Result<()>;
+    fn on_process_clipboard_pdu(&mut self, ctx: &mut VncWebClipboardCtx, pdu: Clipboard) -> anyhow::Result<()>;
     fn on_local_clipboard_changed(
         &mut self,
         ctx: &mut VncWebClipboardCtx,
@@ -69,11 +69,11 @@ impl VncWebClipboard {
         }
     }
 
-    pub fn on_process_clipboard_pdu(&mut self, pdu: VncClipboard<'_>) -> anyhow::Result<()> {
-        if !self.is_upgraded && matches!(pdu, VncClipboard::Extended(ExtendedClipboard::Capabilities { .. })) {
+    pub fn on_process_clipboard_pdu(&mut self, pdu: Clipboard) -> anyhow::Result<()> {
+        if !self.is_upgraded && matches!(pdu, Clipboard::Extended(ExtendedClipboard::Capabilities { .. })) {
             // Upgrade clipboard to extended mode
             self.backend_impl = Box::new(extended::ExtendedClipboardBackend {
-                server_actions: ActionsFlags::empty(),
+                server_actions: Vec::new(),
                 server_formats_limits: BTreeMap::new(),
             });
         }
@@ -118,13 +118,15 @@ impl VncWebClipboardCtx {
 
     fn send_text_clipboard_pdu(&self, text: VncString) -> anyhow::Result<()> {
         self.input_channel
-            .try_send(UiEvent::SendClipboardPdu(VncClipboard::Text(text)))
+            .try_send(UiEvent::SendClipboardPdu(Clipboard::new_text(String::from_utf8(
+                text.into_bytes(),
+            )?)))
             .context("Failed to send text clipboard pdu")
     }
 
-    fn send_extended_clipboard_pdu(&self, pdu: ExtendedClipboard<'static>) -> anyhow::Result<()> {
+    fn send_extended_clipboard_pdu(&self, pdu: Clipboard) -> anyhow::Result<()> {
         self.input_channel
-            .try_send(UiEvent::SendClipboardPdu(VncClipboard::Extended(pdu)))
+            .try_send(UiEvent::SendClipboardPdu(pdu))
             .context("Failed to send extended clipboard pdu")
     }
 }
