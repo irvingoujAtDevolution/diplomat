@@ -138,6 +138,19 @@ pub enum SessionEvent {
     Terminate,
 }
 
+#[derive(Debug, PartialEq)]
+pub enum FileTransferCommand {
+    CreateDirectory,
+    DeleteFile,
+    RenameFile { new_path: alloc::string::String },
+}
+
+#[derive(Debug, PartialEq)]
+pub enum FileTransferCommandStatus {
+    Failed,
+    Succeed,
+}
+
 /// File transfer specific events.
 #[derive(Debug)]
 pub enum FileTransferEvent {
@@ -161,6 +174,12 @@ pub enum FileTransferEvent {
     FileTransferFailed { error: anyhow::Error },
     /// Response of a content request to a server.
     ReceivedContent(ContentType),
+    /// Response to a file transfer command.
+    CommandResponse {
+        command: FileTransferCommand,
+        item: alloc::string::String,
+        status: FileTransferCommandStatus,
+    },
 }
 
 impl PartialEq for FileTransferEvent {
@@ -201,6 +220,19 @@ impl PartialEq for FileTransferEvent {
             (FileTransferEvent::FileTransferFailed { .. }, _) => false,
             (FileTransferEvent::ReceivedContent(lhs), FileTransferEvent::ReceivedContent(rhs)) => lhs == rhs,
             (FileTransferEvent::ReceivedContent(_), _) => false,
+            (
+                FileTransferEvent::CommandResponse {
+                    command: lhs_command,
+                    item: lhs_item,
+                    status: lhs_status,
+                },
+                FileTransferEvent::CommandResponse {
+                    command: rhs_command,
+                    item: rhs_item,
+                    status: rhs_status,
+                },
+            ) => lhs_status == rhs_status && lhs_command == rhs_command && lhs_item == rhs_item,
+            (FileTransferEvent::CommandResponse { .. }, _) => false,
         }
     }
 }

@@ -4,14 +4,14 @@ use alloc::string::{String, ToString};
 use anyhow::{anyhow, bail, Context};
 use ironultravnc_pdu::chat::{UltraChatCommand, UltraChatMessage};
 use ironultravnc_pdu::file_transfer::{
-    Abort, FileAcceptHeader, FileAcceptHeaderStatus, FileHeader, FileHeaderResponse, FileStatus, FileTransferRequest,
-    SystemTime, UltraFileTransfer, UltraFileTransferVersion,
+    Abort, CommandRequest, CommandResponseStatus, CommandType, FileAcceptHeader, FileAcceptHeaderStatus, FileHeader,
+    FileHeaderResponse, FileStatus, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
 use ironvnc_core::{cast_int, cast_length, Decode, Encode, Error, FindLength, TypeTag, VncStr, WriteBuf};
 use ironvnc_file_transfer::StorageFactory;
 use ironvnc_session::{
-    make_action_handler, ChatEvent, FileTransferEvent, FileTransferKind, MessageHandler, Session, SessionAction,
-    SessionCtx, SessionEvent, SessionPreset, SessionResult,
+    make_action_handler, ChatEvent, FileTransferCommand, FileTransferCommandStatus, FileTransferEvent,
+    FileTransferKind, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset, SessionResult,
 };
 
 use crate::filesystem_traversing::{
@@ -30,6 +30,9 @@ impl SessionPreset for UltraPreset {
         session.register_action_handler(make_action_handler(on_file_transfer_upload));
         session.register_action_handler(make_action_handler(on_file_transfer_abort_action));
         session.register_action_handler(make_action_handler(on_send_next_file_chunk));
+        session.register_action_handler(make_action_handler(on_create_remote_directory_action));
+        session.register_action_handler(make_action_handler(on_delete_remote_file_action));
+        session.register_action_handler(make_action_handler(on_rename_remote_item_action));
 
         session.register_action_handler(make_action_handler(on_client_chat_action));
         session.register_message_handler(UltraChatMessageHandler);
@@ -53,6 +56,28 @@ impl MessageHandler for UltraFileTransferHandler {
 
         match message {
             UltraFileTransfer::DirectoryPacket(packet) => handle_directory_packet(packet, ctx)?,
+            UltraFileTransfer::CommandResponse(response) => {
+                let command = match response.command_type() {
+                    CommandType::CreateDirectory => FileTransferCommand::CreateDirectory,
+                    CommandType::DeleteFile => FileTransferCommand::DeleteFile,
+                    CommandType::Rename { new_path } => FileTransferCommand::RenameFile {
+                        new_path: String::from_utf8_lossy(new_path.as_bytes()).to_string(),
+                    },
+                };
+
+                let status = match response.status() {
+                    CommandResponseStatus::Succeed => FileTransferCommandStatus::Succeed,
+                    CommandResponseStatus::Failed => FileTransferCommandStatus::Failed,
+                };
+
+                let event = FileTransferEvent::CommandResponse {
+                    command,
+                    item: String::from_utf8_lossy(response.item().as_bytes()).to_string(),
+                    status,
+                };
+
+                ctx.event_queue.enqueue(SessionEvent::FileTransfer(event));
+            }
             UltraFileTransfer::FileHeader(FileHeader { status, path }) => {
                 let path = String::from_utf8_lossy(path.as_bytes()).to_string();
                 debug!(?path, ?status, "Server sent file header");
@@ -197,7 +222,8 @@ impl MessageHandler for UltraFileTransferHandler {
             | UltraFileTransfer::DirectoryContentRequest(_)
             | UltraFileTransfer::FileTransferRequest(_)
             | UltraFileTransfer::SessionStart
-            | UltraFileTransfer::SessionEnd => {
+            | UltraFileTransfer::SessionEnd
+            | UltraFileTransfer::CommandRequest(_) => {
                 warn!(
                     ?message,
                     "Server sent message which is only expected to be sent by the client side"
@@ -602,4 +628,85 @@ impl MessageHandler for UltraChatMessageHandler {
 
         Ok(())
     }
+}
+
+/// Ask server to create a directory at given path.
+#[derive(Clone)]
+pub struct CreateRemoteDirectoryAction {
+    /// Path to the new directory.
+    pub path: String,
+}
+
+impl SessionAction for CreateRemoteDirectoryAction {}
+
+fn on_create_remote_directory_action(
+    CreateRemoteDirectoryAction { path }: CreateRemoteDirectoryAction,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    UltraFileTransfer::CommandRequest(CommandRequest::new(
+        CommandType::CreateDirectory,
+        VncStr::from_slice(path.as_bytes()),
+    )?)
+    .encode_buf(out)?;
+
+    debug!(?path, "Requested to create a directory");
+
+    Ok(())
+}
+
+/// Ask server to delete a file at the given path.
+#[derive(Clone)]
+pub struct DeleteRemoteFileAction {
+    /// Path to the file to delete.
+    pub path: String,
+}
+
+impl SessionAction for DeleteRemoteFileAction {}
+
+fn on_delete_remote_file_action(
+    DeleteRemoteFileAction { path }: DeleteRemoteFileAction,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    UltraFileTransfer::CommandRequest(CommandRequest::new(
+        CommandType::DeleteFile,
+        VncStr::from_slice(path.as_bytes()),
+    )?)
+    .encode_buf(out)?;
+
+    info!(?path, "Requested to delete a file");
+
+    Ok(())
+}
+
+/// Ask server to rename an item.
+///
+/// Although, it's defined like "rename" in _UltraVNC_ file transfer protocol,
+/// the server uses [`MoveFile`] to rename, so it should be possible to move a file with this action.
+///
+/// [MoveFile]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefile
+#[derive(Clone)]
+pub struct RenameRemoteItemAction {
+    /// Path to a file or directory to rename.
+    pub path: String,
+    /// New path for the item.
+    pub new_path: String,
+}
+
+impl SessionAction for RenameRemoteItemAction {}
+
+fn on_rename_remote_item_action(
+    RenameRemoteItemAction { path, new_path }: RenameRemoteItemAction,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    UltraFileTransfer::CommandRequest(CommandRequest::new(
+        CommandType::Rename {
+            new_path: new_path.into(),
+        },
+        VncStr::from_slice(path.as_bytes()),
+    )?)
+    .encode_buf(out)?;
+
+    debug!(?path, "Requested to delete a file");
+
+    Ok(())
 }

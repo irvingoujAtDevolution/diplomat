@@ -19,8 +19,9 @@ use ironvnc::session::{
     ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
 };
 use ironvnc::ultravnc_impl::{
-    FileDownloadAction, FileTransferSendNextChunkAction, FileTransferSessionOpenAction, FileTransferUploadAction,
-    RequestDirectoryContentAction, RequestDrivesAction, UltraChatAction, UltraDisplayMode, UltraPreset,
+    CreateRemoteDirectoryAction, DeleteRemoteFileAction, FileDownloadAction, FileTransferSendNextChunkAction,
+    FileTransferSessionOpenAction, FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction,
+    RequestDrivesAction, UltraChatAction, UltraDisplayMode, UltraPreset,
 };
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
@@ -98,6 +99,16 @@ pub enum FileTransferOptions {
     },
     List {
         path: Option<PathBuf>,
+    },
+    CreateFolder {
+        path: PathBuf,
+    },
+    DeleteFile {
+        path: PathBuf,
+    },
+    RenameItem {
+        path: PathBuf,
+        new_path: PathBuf,
     },
 }
 
@@ -403,8 +414,11 @@ async fn active_session(
     if let Some(file_transfer_options) = &file_transfer_options {
         let save_to = match file_transfer_options {
             FileTransferOptions::Download { save_to, .. } => save_to.clone(),
-            FileTransferOptions::Upload { .. } => PathBuf::from("."),
-            FileTransferOptions::List { .. } => PathBuf::from("."),
+            FileTransferOptions::List { .. }
+            | FileTransferOptions::Upload { .. }
+            | FileTransferOptions::DeleteFile { .. }
+            | FileTransferOptions::CreateFolder { .. }
+            | FileTransferOptions::RenameItem { .. } => PathBuf::from("."),
         };
 
         let must_poll = session
@@ -589,34 +603,50 @@ async fn active_session(
                     let string_from_path = |path: &Path| -> anyhow::Result<String> {
                         Ok(path.to_str().with_context(|| format!("{} is not valid UTF-8 string", path.display()))?.to_owned())
                     };
+
                     let must_poll = match file_transfer_settings {
                         FileTransferOptions::Download{ path,  compression,.. } => {
                             session
                                 .process_action(FileDownloadAction { path: string_from_path(path)?, compression: *compression }, &mut out, ready_to_process)
                                 .context("process file download action")?
                         },
+                        FileTransferOptions::CreateFolder { path } => {
+                            session
+                                .process_action(CreateRemoteDirectoryAction { path: string_from_path(path)? },
+                                    &mut out, ready_to_process)
+                                .context("process directory create action")?
+                        }
                         FileTransferOptions::List {path} => {
-                            match path {
-                                Some(path) => {
+                            if let Some(path) =  path {
                                     let path = string_from_path(path)?;
                                     session
                                         .process_action(RequestDirectoryContentAction{ path }, &mut out, ready_to_process)
                                         .context("process list directory content action")?
-
-                                },
-                                None => {
-                                    session.process_action(RequestDrivesAction, &mut out, ready_to_process).context("process list drives action")?
-                                },
+                            } else {
+                                session.process_action(RequestDrivesAction, &mut out, ready_to_process).context("process list drives action")?
                             }
-                        },
+                        }
+                        FileTransferOptions::DeleteFile { path } => {
+                             session
+                                .process_action(DeleteRemoteFileAction { path: string_from_path(path)? },
+                                    &mut out, ready_to_process)
+                                .context("process file delete action")?
+                        }
+                        FileTransferOptions::RenameItem { path, new_path } => {
+                            session
+                                .process_action(RenameRemoteItemAction { path: string_from_path(path)?, new_path: string_from_path(new_path)?, },
+                                    &mut out, ready_to_process)
+                                .context("process item rename action")?
+                        }
                         other => {
                             error!("Unknown file transfer option: {other:?}");
                             file_transfer_options = None;
                             continue;
                         }
                     };
-                    // This way we ensure that a file is download only one time.
-                    // The async block above won't return Some(FileTransferOptions::Download {...}) next time.
+
+                    // This way we ensure that an option is handled only one time.
+                    // The async block above won't return Some(...) next time.
                     file_transfer_options = None;
 
                     break 'io_loop (bytes::Bytes::new(), must_poll);
@@ -796,6 +826,9 @@ fn poll_session_events(
                 }
                 FileTransferEvent::ReceivedContent(content) => {
                     info!(?content, "Received");
+                }
+                FileTransferEvent::CommandResponse { command, item, status } => {
+                    info!(?status, path=?item, ?command, "Server sent command response");
                 }
             },
             SessionEvent::Chat(chat_event) => match chat_event {

@@ -107,6 +107,31 @@ pub enum FileTransferArgs {
         /// If no `path` is specified - lists drives.
         path: Option<PathBuf>,
     },
+    /// Delete a file on the remote system.
+    ///
+    /// Note: Only works with UltraVNC servers for now.
+    DeleteFile {
+        #[arg(long, value_name = "PATH")]
+        path: PathBuf,
+    },
+    /// Creates a file on the remote system.
+    ///
+    /// Note: Only works with UltraVNC servers for now.
+    CreateFolder {
+        #[arg(long, value_name = "PATH")]
+        path: PathBuf,
+    },
+    // Rename a file or a folder on the remote system.
+    ///
+    /// Note: Only works with UltraVNC servers for now.
+    RenameItem {
+        #[arg(long, value_name = "PATH")]
+        /// Path to a file or folder to rename.
+        path: PathBuf,
+        #[arg(long, value_name = "PATH")]
+        /// The new path for the item.
+        new_path: PathBuf,
+    },
 }
 
 impl Args {

@@ -1,10 +1,12 @@
 use ironultravnc_pdu::file_transfer::{
-    Abort, DirectoryContentRequest, DirectoryPacket, DirectoryParam, Drive, DriveType, Drives, FileAcceptHeader,
-    FileAcceptHeaderStatus, FileChecksums, FileData, FileHeader, FilePacket, FileStatus, FileTransferAccess,
-    FileTransferRequest, LocationRequest, OwnedFileAcceptHeader, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket,
-    OwnedUltraFileTransfer, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
+    Abort, CommandResponseStatus, CommandType, DirectoryContentRequest, DirectoryPacket, DirectoryParam, Drive,
+    DriveType, Drives, FileAcceptHeader, FileAcceptHeaderStatus, FileChecksums, FileData, FileHeader, FilePacket,
+    FileStatus, FileTransferAccess, FileTransferRequest, LocationRequest, OwnedCommandRequest, OwnedCommandResponse,
+    OwnedFileAcceptHeader, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket, OwnedUltraFileTransfer, SystemTime,
+    UltraFileTransfer, UltraFileTransferVersion, RENAME_COMMAND_PATHS_SEPARATOR,
 };
 use ironvnc_core::{Encode, VncSlice, VncString};
+use proptest::arbitrary::any;
 use proptest::collection::vec;
 use proptest::prelude::{prop, Just, Strategy};
 use proptest::prop_oneof;
@@ -22,6 +24,8 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
         abort().prop_map(UltraFileTransfer::Abort),
         file_header().prop_map(UltraFileTransfer::FileTransferOffer),
         file_accept_header().prop_map(UltraFileTransfer::FileAcceptHeader),
+        command_request().prop_map(UltraFileTransfer::CommandRequest),
+        command_response().prop_map(UltraFileTransfer::CommandResponse),
         file_checksums().prop_map(UltraFileTransfer::FileChecksums),
         file_transfer_access().prop_map(UltraFileTransfer::FileTransferAccess),
         Just(UltraFileTransfer::SessionStart),
@@ -133,14 +137,12 @@ fn file_status_opened() -> impl Strategy<Value = FileStatus> {
 }
 
 fn system_time() -> impl Strategy<Value = SystemTime> {
-    ((1601..9999u16), (1..=12u8), (1..=31u8), (0..=23u8), (0..=59u8)).prop_map(|(year, month, day, hour, minute)| {
-        SystemTime {
-            year,
-            month,
-            day,
-            hour,
-            minute,
-        }
+    (1601..9999u16, 1..=12u8, 1..=31u8, 0..=23u8, 0..=59u8).prop_map(|(year, month, day, hour, minute)| SystemTime {
+        year,
+        month,
+        day,
+        hour,
+        minute,
     })
 }
 
@@ -165,4 +167,48 @@ fn file_accept_header() -> impl Strategy<Value = OwnedFileAcceptHeader> {
         ],
     )
         .prop_map(|(path, status)| FileAcceptHeader { path, status })
+}
+
+pub fn rename_command_path() -> impl Strategy<Value = VncString> {
+    vec(
+        any::<u8>().prop_filter(
+            "* is not allowed to be output string as it will be interpreted as the current and new path separator",
+            |byte| *byte != RENAME_COMMAND_PATHS_SEPARATOR,
+        ),
+        0..128,
+    )
+    .prop_map(VncString::from)
+    .no_shrink()
+}
+
+fn command_request() -> impl Strategy<Value = OwnedCommandRequest> {
+    prop_oneof![
+        (Just(CommandType::CreateDirectory), vnc_string()),
+        (Just(CommandType::DeleteFile), vnc_string()),
+        (
+            rename_command_path().prop_map(|new_path| CommandType::Rename { new_path }),
+            rename_command_path()
+        ),
+    ]
+    .prop_map(|(ty, item)| OwnedCommandRequest::new(ty, item).expect("item doesn't contain the rename separator"))
+}
+
+fn command_response() -> impl Strategy<Value = OwnedCommandResponse> {
+    (
+        prop_oneof![
+            (Just(CommandType::CreateDirectory), vnc_string()),
+            (Just(CommandType::DeleteFile), vnc_string()),
+            (
+                rename_command_path().prop_map(|new_path| CommandType::Rename { new_path }),
+                rename_command_path()
+            ),
+        ],
+        prop_oneof![
+            Just(CommandResponseStatus::Failed),
+            Just(CommandResponseStatus::Succeed)
+        ],
+    )
+        .prop_map(|((ty, item), status)| {
+            OwnedCommandResponse::new(ty, item, status).expect("item doesn't contain the rename separator")
+        })
 }

@@ -135,25 +135,22 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         anyhow::bail!("desktop height can't be zero");
     }
 
-    let file_transfer_options = if let Some(file_transfer_args) = args.file_transfer {
-        match file_transfer_args {
-            FileTransferArgs::Download {
-                path: file_to_download,
-                save_to,
-                compression,
-            } => Some(FileTransferOptions::Download {
-                path: file_to_download,
-                save_to,
-                compression,
-            }),
-            FileTransferArgs::Upload { dst_path, compression } => {
-                Some(FileTransferOptions::Upload { dst_path, compression })
-            }
-            FileTransferArgs::List { path } => Some(FileTransferOptions::List { path }),
-        }
-    } else {
-        None
-    };
+    let file_transfer_options = args.file_transfer.map(|file_transfer_args| match file_transfer_args {
+        FileTransferArgs::Download {
+            path: file_to_download,
+            save_to,
+            compression,
+        } => FileTransferOptions::Download {
+            path: file_to_download,
+            save_to,
+            compression,
+        },
+        FileTransferArgs::Upload { dst_path, compression } => FileTransferOptions::Upload { dst_path, compression },
+        FileTransferArgs::List { path } => FileTransferOptions::List { path },
+        FileTransferArgs::DeleteFile { path } => FileTransferOptions::DeleteFile { path },
+        FileTransferArgs::CreateFolder { path } => FileTransferOptions::CreateFolder { path },
+        FileTransferArgs::RenameItem { path, new_path } => FileTransferOptions::RenameItem { path, new_path },
+    });
 
     Ok(SessionOptions {
         disable_cursor: args.disable_cursor,
