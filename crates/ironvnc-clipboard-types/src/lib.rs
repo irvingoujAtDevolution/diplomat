@@ -29,13 +29,13 @@ pub enum ExtendedClipboard {
 
 #[derive(Debug, PartialEq, Clone, Eq)]
 pub enum Clipboard {
-    Rfc6143 { text: String },
+    Text(String),
     Extended(ExtendedClipboard),
 }
 
 impl Clipboard {
     pub fn new_text(text: String) -> Self {
-        Self::Rfc6143 { text }
+        Self::Text(text)
     }
 }
 

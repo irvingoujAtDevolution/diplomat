@@ -149,7 +149,7 @@ impl CliprdrProxy {
     /// to the VNC server.
     fn process_vnc_message(&mut self, message: Clipboard) -> anyhow::Result<Option<Clipboard>> {
         match message {
-            Clipboard::Rfc6143 { .. } => self.proxy_impl.on_process_vnc(message),
+            Clipboard::Text(_) => self.proxy_impl.on_process_vnc(message),
             Clipboard::Extended(_) => {
                 if !self.upgraded {
                     let cliprdr = self.cliprdr_factory.build_cliprdr_backend();

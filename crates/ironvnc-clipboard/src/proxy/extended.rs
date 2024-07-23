@@ -26,7 +26,7 @@ pub struct ExtendedProxyImpl {
     server_request_context: Option<ServerRequestContext>,
     client_request_context: Option<ClientRequestContext>,
 
-    server_actions: Vec<Action>,
+    server_actions: BTreeSet<Action>,
     server_formats_limits: BTreeMap<ClipboardFormat, u32>,
 }
 
@@ -36,7 +36,7 @@ impl ExtendedProxyImpl {
             cliprdr,
             server_request_context: None,
             client_request_context: None,
-            server_actions: Vec::new(),
+            server_actions: BTreeSet::new(),
             server_formats_limits: BTreeMap::new(),
         }
     }
@@ -171,7 +171,7 @@ impl ProxyImpl for ExtendedProxyImpl {
 
     fn on_process_vnc(&mut self, event: Clipboard) -> anyhow::Result<Option<Clipboard>> {
         let request = match &event {
-            Clipboard::Rfc6143 { .. } => {
+            Clipboard::Text(_) => {
                 error!("Can't process text-only clipboard after upgrade to extended clipboard");
                 return Ok(None);
             }
@@ -304,7 +304,7 @@ impl ProxyImpl for ExtendedProxyImpl {
                 }));
 
                 self.server_formats_limits = server_formats_limits;
-                self.server_actions.clone_from(actions);
+                self.server_actions = BTreeSet::from_iter(actions.iter().copied());
 
                 let mut formats = BTreeMap::new();
 

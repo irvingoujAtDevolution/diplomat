@@ -13,7 +13,7 @@ pub struct TextOnlyClipboardBackend;
 impl VncClipboardBackendImpl for TextOnlyClipboardBackend {
     fn on_process_clipboard_pdu(&mut self, ctx: &mut VncWebClipboardCtx, pdu: Clipboard) -> anyhow::Result<()> {
         match pdu {
-            Clipboard::Rfc6143 { text } => {
+            Clipboard::Text(text) => {
                 let mut transaction = ClipboardTransaction::new();
                 transaction.add_content(ClipboardContent::new_text(MIME_TEXT, &text));
                 ctx.on_remote_clipboard_changed(transaction);

@@ -86,7 +86,7 @@ impl ProxyImpl for TextOnlyProxyImpl {
             Clipboard::Extended(_) => {
                 warn!("Received extended clipboard message, but extended clipboard was not negotiated, skipping...");
             }
-            Clipboard::Rfc6143 { text } => {
+            Clipboard::Text(text) => {
                 debug!("Received text clipboard message from remote, sending to client clipboard");
 
                 let rdp_string = utf8_to_utf16_lossy(text.as_bytes(), true)?;

@@ -1,6 +1,4 @@
-use ironvnc_core::{
-    self, Decode as _, Encode as _, EncodingId, FindLength as _, IntoOwned, TypeTag as _, VncStr, WriteBuf,
-};
+use ironvnc_core::{self, Decode as _, Encode as _, EncodingId, FindLength as _, TypeTag as _, VncStr, WriteBuf};
 use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_pdu::client::{ClientCutText, KeyEvent, MouseButtonMask, PointerEvent};
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
@@ -51,10 +49,10 @@ impl MessageHandler for ServerCutTextHandler {
     }
 
     fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
-        let server_cut_text = ServerCutText::decode(frame)?.into_owned();
+        let server_cut_text = ServerCutText::decode(frame)?;
         ctx.event_queue
             .enqueue(SessionEvent::Clipboard(ironvnc_clipboard_types::Clipboard::new_text(
-                server_cut_text.clipboard.text.to_string(),
+                String::from_utf8(server_cut_text.clipboard.text.to_vec())?,
             )));
 
         Ok(())

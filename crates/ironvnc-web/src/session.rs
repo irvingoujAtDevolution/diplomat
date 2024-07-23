@@ -757,7 +757,7 @@ async fn active_session(
                         }
                         UiEvent::SendClipboardPdu(clipboard) => {
                              match clipboard {
-                                Clipboard::Rfc6143{text} => {
+                                Clipboard::Text(text) => {
                                       session
                                         .process_action(CutTextAction { text }, &mut out, ready_to_process)
                                         .context("process clipboard pdu")?

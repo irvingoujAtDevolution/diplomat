@@ -16,7 +16,7 @@ mod format;
 mod text_only;
 mod transaction;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Context;
 use ironvnc::core::VncString;
@@ -73,7 +73,7 @@ impl VncWebClipboard {
         if !self.is_upgraded && matches!(pdu, Clipboard::Extended(ExtendedClipboard::Capabilities { .. })) {
             // Upgrade clipboard to extended mode
             self.backend_impl = Box::new(extended::ExtendedClipboardBackend {
-                server_actions: Vec::new(),
+                server_actions: BTreeSet::new(),
                 server_formats_limits: BTreeMap::new(),
             });
         }

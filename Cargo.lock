@@ -2100,7 +2100,6 @@ dependencies = [
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",
- "ironvnc-rfbext-pdu",
  "ironvnc-rfc6143-pdu",
  "smallvec",
  "softbuffer",

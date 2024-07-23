@@ -114,7 +114,7 @@ pub enum SessionEvent {
         x: u16,
         y: u16,
     },
-    /// Clipboard text received from the server.
+    /// Clipboard data received from the server.
     Clipboard(Clipboard),
     /// A [`FnOnce`] which must be called on the [`Session`] which emitted it
     ///

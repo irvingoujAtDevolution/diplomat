@@ -170,7 +170,7 @@ pub fn on_cut_text_extended(
     };
 
     let clipboard = match clipboard {
-        Clipboard::Rfc6143 { text } => RfbExtClipboard::Rfc6143(Rfc6143Clipboard {
+        Clipboard::Text(text) => RfbExtClipboard::Rfc6143(Rfc6143Clipboard {
             text: VncStr::from(text),
         }),
         Clipboard::Extended(extended) => match extended {

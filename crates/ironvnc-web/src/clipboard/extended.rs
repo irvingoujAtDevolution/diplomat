@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Context;
 use ironvnc::core::cast_int;
@@ -16,14 +16,14 @@ const CLIENT_SIZE_LIMIT: usize = 1024 * 1024 * 20;
 
 /// Extended clipboard backend.
 pub struct ExtendedClipboardBackend {
-    pub(super) server_actions: Vec<Action>,
+    pub(super) server_actions: BTreeSet<Action>,
     pub(super) server_formats_limits: BTreeMap<ClipboardFormat, u32>,
 }
 
 impl VncClipboardBackendImpl for ExtendedClipboardBackend {
     fn on_process_clipboard_pdu(&mut self, ctx: &mut VncWebClipboardCtx, pdu: Clipboard) -> anyhow::Result<()> {
         match pdu {
-            Clipboard::Rfc6143 { .. } => {
+            Clipboard::Text(_) => {
                 warn!("Received text clipboard message, but extended clipboard was negotiated, skipping...");
                 return Ok(());
             }
@@ -42,7 +42,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                 }));
 
                 self.server_formats_limits = server_formats_limits;
-                self.server_actions = actions;
+                self.server_actions = BTreeSet::from_iter(actions);
 
                 let mut formats = BTreeMap::new();
 
