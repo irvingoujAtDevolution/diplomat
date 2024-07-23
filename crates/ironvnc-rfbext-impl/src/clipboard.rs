@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{anyhow, Context};
 use ironvnc_clipboard_types::Clipboard;
@@ -55,14 +55,15 @@ impl MessageHandler for ServerCutTextHandler {
             }
         };
 
-        let map_formats = |formats: FormatsFlags| -> anyhow::Result<Vec<ironvnc_clipboard_types::ClipboardFormat>> {
-            let mut mapped = Vec::with_capacity(formats.iter().count());
-            for format in formats.iter() {
-                mapped.push(map_format(format).ok_or(anyhow!("server sent unknown format value: {format:?}"))?);
-            }
+        let map_formats =
+            |formats: FormatsFlags| -> anyhow::Result<BTreeSet<ironvnc_clipboard_types::ClipboardFormat>> {
+                let mut mapped = BTreeSet::new();
+                for format in formats.iter() {
+                    mapped.insert(map_format(format).ok_or(anyhow!("server sent unknown format value: {format:?}"))?);
+                }
 
-            Ok(mapped)
-        };
+                Ok(mapped)
+            };
 
         let clipboard = match server_cut_text.clipboard {
             RfbExtClipboard::Rfc6143(rfc6143) => Clipboard::new_text(
@@ -83,9 +84,9 @@ impl MessageHandler for ServerCutTextHandler {
                             mapped
                         },
                         actions: {
-                            let mut mapped = Vec::with_capacity(actions.iter().count());
+                            let mut mapped = BTreeSet::new();
                             for action in actions.iter() {
-                                mapped.push(
+                                mapped.insert(
                                     map_action(action)
                                         .ok_or(anyhow!("server sent unknown capability action: {action:?}"))?,
                                 );
@@ -161,7 +162,7 @@ pub fn on_cut_text_extended(
         }
     };
 
-    let map_formats = |formats: &[ironvnc_clipboard_types::ClipboardFormat]| -> FormatsFlags {
+    let map_formats = |formats: &BTreeSet<ironvnc_clipboard_types::ClipboardFormat>| -> FormatsFlags {
         formats
             .iter()
             .copied()

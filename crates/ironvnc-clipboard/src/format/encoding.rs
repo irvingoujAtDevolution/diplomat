@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
 
 use anyhow::Context;
@@ -9,7 +9,7 @@ use ironvnc_core::cast_int;
 
 /// Decodes zlib stream with VNC format data.
 pub fn decode_formats(
-    format_flags: &[ClipboardFormat],
+    format_flags: &BTreeSet<ClipboardFormat>,
     data: &[u8],
 ) -> anyhow::Result<BTreeMap<ClipboardFormat, Vec<u8>>> {
     let mut formats = BTreeMap::new();

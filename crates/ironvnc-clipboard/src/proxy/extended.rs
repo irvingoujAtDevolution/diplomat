@@ -126,8 +126,7 @@ impl ProxyImpl for ExtendedProxyImpl {
                 } else {
                     // All formats were queried, send response to the server.
                     let data = ctx.zlib_stream.finish()?;
-                    let extended_message =
-                        Clipboard::extended_provide(data, ctx.returned_formats.iter().copied().collect::<Vec<_>>());
+                    let extended_message = Clipboard::extended_provide(data, ctx.returned_formats.clone());
                     Ok(Some(extended_message))
                 }
             }
@@ -157,7 +156,11 @@ impl ProxyImpl for ExtendedProxyImpl {
 
                 ctx.pending_format = Some(format);
 
-                let extended_message = Clipboard::extended_request(vec![vnc_format.source_format]);
+                let extended_message = Clipboard::extended_request({
+                    let mut formats = BTreeSet::new();
+                    formats.insert(vnc_format.source_format);
+                    formats
+                });
                 Ok(Some(extended_message))
             }
             CliprdrMessage::Error(error) => {
@@ -182,7 +185,7 @@ impl ProxyImpl for ExtendedProxyImpl {
             ExtendedClipboard::Request { formats } => {
                 debug!("Received extended clipboard request from server: {:?}", formats);
 
-                let empty_response = || Ok(Some(Clipboard::extended_provide(Vec::new(), Vec::new())));
+                let empty_response = || Ok(Some(Clipboard::extended_provide(Vec::new(), BTreeSet::new())));
 
                 let rdp_format = if let Some(ctx) = &mut self.server_request_context {
                     // Prepare to sequentially request all requested formats from the
@@ -313,16 +316,18 @@ impl ProxyImpl for ExtendedProxyImpl {
                 formats.insert(ClipboardFormat::RTF, 0u32);
                 formats.insert(ClipboardFormat::DIB, 0u32);
 
-                let response = Clipboard::extended_capabilities(
-                    vec![
-                        Action::Capabilities,
-                        Action::Request,
-                        Action::Peek,
-                        Action::Notify,
-                        Action::Provide,
-                    ],
-                    formats,
-                );
+                let actions = {
+                    let mut actions = BTreeSet::new();
+                    actions.insert(Action::Capabilities);
+                    actions.insert(Action::Request);
+                    actions.insert(Action::Peek);
+                    actions.insert(Action::Notify);
+                    actions.insert(Action::Provide);
+
+                    actions
+                };
+
+                let response = Clipboard::extended_capabilities(actions, formats);
 
                 Ok(Some(response))
             }

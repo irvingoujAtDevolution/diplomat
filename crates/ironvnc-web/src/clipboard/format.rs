@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ironvnc_clipboard::format::FormatKind;
 use ironvnc_clipboard_types::ClipboardFormat;
@@ -68,7 +68,7 @@ impl ClientFormatsMapping {
     }
 
     /// Get all VNC formats which could be built from the available Cliprdr formats.
-    pub fn vnc_formats(&self) -> Vec<ClipboardFormat> {
+    pub fn vnc_formats(&self) -> BTreeSet<ClipboardFormat> {
         self.mapping.keys().copied().collect()
     }
 }
@@ -79,7 +79,7 @@ pub struct ServerFormatsMapping {
 
 impl ServerFormatsMapping {
     /// Create new mapping from the available VNC formats.
-    pub fn new(formats: Vec<ClipboardFormat>) -> Self {
+    pub fn new(formats: BTreeSet<ClipboardFormat>) -> Self {
         let mut mapping = BTreeMap::new();
 
         for format in formats.iter() {

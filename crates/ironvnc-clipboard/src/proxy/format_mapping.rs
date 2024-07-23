@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ironrdp_cliprdr::pdu::{
     ClipboardFormat as RdpFormat, ClipboardFormatId as RdpFormatId, ClipboardFormatName as RdpFormatName,
@@ -137,7 +137,7 @@ impl ClientFormatsMapping {
     }
 
     /// Get all VNC formats which could be built from the available Cliprdr formats.
-    pub fn vnc_formats(&self) -> Vec<ClipboardFormat> {
+    pub fn vnc_formats(&self) -> BTreeSet<ClipboardFormat> {
         self.mapping.keys().copied().collect()
     }
 }
@@ -166,7 +166,7 @@ pub struct ServerFormatsMapping {
 
 impl ServerFormatsMapping {
     /// Create new mapping from the available VNC formats.
-    pub fn from_vnc_formats(formats: &[ClipboardFormat]) -> Self {
+    pub fn from_vnc_formats(formats: &BTreeSet<ClipboardFormat>) -> Self {
         let mut mapping = HashMap::new();
 
         let register = |mapping: &mut HashMap<RdpFormatId, ServerFormat>,

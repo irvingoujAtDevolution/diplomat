@@ -51,16 +51,18 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                 formats.insert(ClipboardFormat::RTF, 0u32);
                 formats.insert(ClipboardFormat::DIB, 0u32);
 
-                let response = Clipboard::extended_capabilities(
-                    vec![
-                        Action::Capabilities,
-                        Action::Request,
-                        Action::Peek,
-                        Action::Notify,
-                        Action::Provide,
-                    ],
-                    formats,
-                );
+                let actions = {
+                    let mut actions = BTreeSet::new();
+                    actions.insert(Action::Capabilities);
+                    actions.insert(Action::Request);
+                    actions.insert(Action::Peek);
+                    actions.insert(Action::Notify);
+                    actions.insert(Action::Provide);
+
+                    actions
+                };
+
+                let response = Clipboard::extended_capabilities(actions, formats);
 
                 ctx.send_extended_clipboard_pdu(response)?;
             }
@@ -129,7 +131,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                 ctx.send_extended_clipboard_pdu(Clipboard::extended_request(formats))?;
             }
             Clipboard::Extended(ExtendedClipboard::Request { formats }) => {
-                let empty_response = Clipboard::extended_provide(Vec::new(), Vec::new());
+                let empty_response = Clipboard::extended_provide(Vec::new(), BTreeSet::new());
 
                 let transaction = match ctx.local_clipboard.as_ref() {
                     Some(transaction) => transaction,
@@ -146,7 +148,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                         .filter_map(|content| mime_to_format_kind(content.mime_type())),
                 );
 
-                let mut response_formats = Vec::new();
+                let mut response_formats = BTreeSet::new();
                 let mut converted_formats = Vec::new();
 
                 for format in formats.into_iter() {
@@ -196,7 +198,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                         }
                     }
 
-                    response_formats.push(format);
+                    response_formats.insert(format);
                     converted_formats.push(converted);
                 }
 
