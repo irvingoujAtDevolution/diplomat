@@ -339,7 +339,8 @@ impl<'a> arbitrary::Arbitrary<'a> for CommandResponse<'a> {
     }
 }
 
-// INVARIANT: `body` holds the following format `<current name>*<new name>' and there is only one `*`.
+/// `body` should follow the format `<current name>*<new name>', with only a single `*`.
+/// When not adhering to this format, an error is returned.
 fn decode_rename_command_paths<'a>(body: &'a [u8], name: &'static str) -> Result<(&'a [u8], &'a [u8]), Error> {
     let separator_pos = body
         .iter()
@@ -372,9 +373,7 @@ fn decode_rename_command_paths<'a>(body: &'a [u8], name: &'static str) -> Result
     Ok((current_path, new_path))
 }
 
-// This function check that the variant below takes place:
-//
-// INVARIANT: if `ty` is `CommandType::Rename`, the `item` and the `new_path` don't contain `*`.
+/// `ty` must be `CommandType::Rename`, and both `item` and `new_path` must not contain `*`, otherwise an error is returned.
 fn validate_rename_command(ty: &CommandType, item: &VncStr, name: &'static str) -> Result<(), Error> {
     if let CommandType::Rename { ref new_path } = ty {
         if item.contains(&RENAME_COMMAND_PATHS_SEPARATOR) {
