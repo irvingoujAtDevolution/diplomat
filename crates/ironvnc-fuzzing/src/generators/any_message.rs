@@ -6,7 +6,7 @@ use ironard_pdu::{
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::chat::UltraChatMessage;
-use ironultravnc_pdu::file_transfer::{FileHeaderResponse, UltraFileTransfer};
+use ironultravnc_pdu::file_transfer::{UltraFileTransfer, UltraFileTransferHeaderResponse};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvencrypt_pdu::{
@@ -137,7 +137,7 @@ wrapper! {
         ArdPointerEvent,
         UltraAuthRepeat,
         UltraFileTransfer<'a>,
-        FileHeaderResponse,
+        UltraFileTransferHeaderResponse,
         // We can't fuzz the two below because, we can't implement Decode and FindLength traits for them.
         // Drives,
         // FileData<'a>,

@@ -5,7 +5,8 @@ use anyhow::{anyhow, bail, Context};
 use ironultravnc_pdu::chat::{UltraChatCommand, UltraChatMessage};
 use ironultravnc_pdu::file_transfer::{
     Abort, CommandRequest, CommandResponseStatus, CommandType, FileAcceptHeader, FileAcceptHeaderStatus, FileHeader,
-    FileHeaderResponse, FileStatus, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
+    FileStatus, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferHeaderResponse,
+    UltraFileTransferVersion,
 };
 use ironvnc_core::{cast_int, cast_length, Decode, Encode, Error, FindLength, TypeTag, VncStr, WriteBuf};
 use ironvnc_file_transfer::StorageFactory;
@@ -92,7 +93,7 @@ impl MessageHandler for UltraFileTransferHandler {
 
                 if let Err(err) = start_file_download(ctx, size, &path, timestamp, out) {
                     // Notify the server that file transfer failed to start.
-                    FileHeaderResponse::reject().encode_buf(out)?;
+                    UltraFileTransferHeaderResponse::reject().encode_buf(out)?;
 
                     file_transfer_failed(ctx, anyhow!("failed to start file transfer: {err}"))?;
                 }

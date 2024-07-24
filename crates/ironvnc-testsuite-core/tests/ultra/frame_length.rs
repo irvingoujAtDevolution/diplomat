@@ -1,6 +1,7 @@
 use ironultravnc_pdu::chat::{UltraChatHint, UltraChatMessage};
 use ironultravnc_pdu::file_transfer::{
-    Drives, FileData, FileHeaderResponse, FileHeaderResponseHint, UltraFileTransfer, UltraFileTransferHint,
+    Drives, FileData, UltraFileTransfer, UltraFileTransferHeaderResponse, UltraFileTransferHeaderResponseHint,
+    UltraFileTransferHint,
 };
 use ironultravnc_pdu::mslogon2::{MsLogon2AuthenticationPduHint, MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::{UltraAuthRepeat, UltraAuthRepeatHint};
@@ -58,8 +59,8 @@ fn consume_as_much_as_advertised() {
             assert_consumed_equal_frame_length_property::<UltraAuthRepeat>(&payload);
         } else if ironvnc_core::hint_is::<UltraFileTransferHint>(hint){
             assert_consumed_equal_frame_length_property::<UltraFileTransfer>(&payload);
-        } else if ironvnc_core::hint_is::<FileHeaderResponseHint>(hint) {
-            assert_consumed_equal_frame_length_property::<FileHeaderResponse>(&payload);
+        } else if ironvnc_core::hint_is::<UltraFileTransferHeaderResponseHint>(hint) {
+            assert_consumed_equal_frame_length_property::<UltraFileTransferHeaderResponse>(&payload);
         } else if ironvnc_core::hint_is::<UltraChatHint>(hint) {
             assert_consumed_equal_frame_length_property::<UltraChatMessage>(&payload);
         } else {

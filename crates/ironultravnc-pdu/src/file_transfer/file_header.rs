@@ -1,8 +1,8 @@
 use core::str::FromStr;
 
 use ironvnc_core::{
-    cast_int, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Decode,
-    Encode, Error, ErrorContext, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName, VncStr, WriteCursor,
+    cast_int, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, Decode, Encode, Error,
+    ErrorContext, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName, VncStr, WriteCursor,
 };
 
 use super::sub_header::UltraFileTransferSubHeader;
@@ -390,89 +390,5 @@ impl<'a> arbitrary::Arbitrary<'a> for FileHeader<'a> {
             path,
             status: u.arbitrary()?,
         })
-    }
-}
-
-#[derive(Debug)]
-pub struct FileHeaderResponseHint;
-
-impl Hint for FileHeaderResponseHint {
-    fn as_str(&self) -> &'static str {
-        "FileHeaderResponse"
-    }
-}
-
-/// Client have to send this message as a response to server's [FileHeader] message
-/// with the information whether it accepts the file.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct FileHeaderResponse {
-    file_size: u32,
-}
-
-impl FileHeaderResponse {
-    /// Client accepts the file advertised by the server in [FileHeader] message .
-    pub fn accept(file_size: u32) -> Result<Self, Error> {
-        if file_size == u32::MAX {
-            return Err(Error::Other {
-                context: ErrorContext::new("file size can't be equal to u32::MAX since it's reserved value"),
-            });
-        }
-
-        Ok(FileHeaderResponse { file_size })
-    }
-
-    /// Client rejects the file advertised by the server in [FileHeader] message.
-    pub fn reject() -> Self {
-        FileHeaderResponse {
-            // 32::MAX means that client has failed to open the file.
-            file_size: u32::MAX,
-        }
-    }
-}
-
-impl StaticHint for FileHeaderResponse {
-    const HINT: &'static dyn Hint = &FileHeaderResponseHint;
-}
-
-impl_pdu_pod!(FileHeaderResponse);
-
-impl FindLength for FileHeaderResponse {
-    const FIXED_PART_SIZE: usize = UltraFileTransferSubHeader::FIXED_PART_SIZE;
-
-    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
-        check_fixed_part_size!(in: bytes);
-
-        UltraFileTransferSubHeader::find_frame_length(bytes)
-    }
-}
-
-impl<'de> Decode<'de> for FileHeaderResponse {
-    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
-        let UltraFileTransferSubHeader { size, length, .. } = UltraFileTransferSubHeader::decode_cursor(src)?;
-
-        ensure_size!(in: src, size: length);
-        let _ = src.read_slice(length);
-
-        Ok(Self { file_size: size })
-    }
-}
-
-impl Encode for FileHeaderResponse {
-    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        ensure_size!(in: dst, size: self.frame_length());
-
-        UltraFileTransferSubHeader {
-            content_param: ContentParam(0),
-            size: self.file_size,
-            length: 0,
-        }
-        .encode_cursor(dst)?;
-
-        Ok(())
-    }
-
-    fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE
     }
 }

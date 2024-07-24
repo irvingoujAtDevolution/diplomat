@@ -2,15 +2,13 @@ pub use abort::Abort;
 pub use directory_content::{DirectoryContentRequest, LocationRequest};
 pub use directory_packet::{DirectoryPacket, DirectoryParam, Drive, DriveType, Drives, FileData};
 pub use file_checksums::{FileChecksums, OwnedFileChecksums};
-pub use file_header::{
-    FileHeader, FileHeaderResponse, FileHeaderResponseHint, FileStatus, OwnedFileHeader, SystemTime,
-};
+pub use file_header::{FileHeader, FileStatus, OwnedFileHeader, SystemTime};
 pub use file_packet::{FilePacket, OwnedFilePacket};
 pub use file_transfer_request::FileTransferRequest;
 use ironvnc_core::{
-    check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing, BodyFindLength, Decode,
-    DecodeBody, Encode, EncodeBody, Error, FindLength, GetHint, Hint, IntoOwned, ReadCursor, StaticName, TypeTag,
-    WriteCursor,
+    check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod,
+    BodyFindLength, Decode, DecodeBody, Encode, EncodeBody, Error, ErrorContext, FindLength, GetHint, Hint, IntoOwned,
+    ReadCursor, StaticHint, StaticName, TypeTag, WriteCursor,
 };
 
 pub use crate::file_transfer::command::{
@@ -451,3 +449,109 @@ impl IntoOwned for UltraFileTransfer<'_> {
 }
 
 impl_pdu_borrowing!(UltraFileTransfer, OwnedUltraFileTransfer);
+
+/// Client have to send this message as a response to server's [FileHeader] message
+/// with the information whether it accepts the file.
+///
+/// This message should never be handled on the client side because it is never sent by the server
+/// and can be mistaken for [`UltraFileTransfer`].
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct UltraFileTransferHeaderResponse {
+    file_size: u32,
+}
+
+impl StaticHint for UltraFileTransferHeaderResponse {
+    const HINT: &'static dyn Hint = &UltraFileTransferHeaderResponseHint;
+}
+
+impl TypeTag for UltraFileTransferHeaderResponse {
+    const MESSAGE_TYPE: u8 = UltraFileTransfer::MESSAGE_TYPE;
+}
+
+impl BodyFindLength for UltraFileTransferHeaderResponse {
+    const BODY_FIXED_PART_SIZE: usize = 1 /* content type */;
+
+    fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_body_fixed_part_size!(in: bytes);
+
+        Ok(Some(
+            Self::BODY_FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE,
+        ))
+    }
+}
+
+impl<'a, 'de: 'a> DecodeBody<'de> for UltraFileTransferHeaderResponse {
+    fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
+        ensure_body_fixed_part_size!(in: src);
+
+        let content_type = src.read_u8();
+
+        if content_type != ContentType::FILE_HEADER.0 {
+            return Err(Error::InvalidMessage {
+                name: Self::NAME,
+                field: "content type",
+                reason: "unknown content type",
+            });
+        };
+
+        ensure_size!(in: src, size: UltraFileTransferSubHeader::FIXED_PART_SIZE);
+
+        let UltraFileTransferSubHeader { size, .. } = UltraFileTransferSubHeader::decode_cursor(src)?;
+
+        Ok(Self { file_size: size })
+    }
+}
+
+impl EncodeBody for UltraFileTransferHeaderResponse {
+    fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.body_length());
+
+        dst.write_u8(ContentType::FILE_HEADER.0);
+
+        UltraFileTransferSubHeader {
+            content_param: ContentParam(0),
+            size: self.file_size,
+            length: 0,
+        }
+        .encode_cursor(dst)?;
+
+        Ok(())
+    }
+
+    fn body_length(&self) -> usize {
+        Self::BODY_FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE
+    }
+}
+
+#[derive(Debug)]
+pub struct UltraFileTransferHeaderResponseHint;
+
+impl Hint for UltraFileTransferHeaderResponseHint {
+    fn as_str(&self) -> &'static str {
+        "UltraFileTransferHeaderResponse"
+    }
+}
+
+impl UltraFileTransferHeaderResponse {
+    /// Client accepts the file advertised by the server in [FileHeader] message .
+    pub fn accept(file_size: u32) -> Result<Self, Error> {
+        if file_size == u32::MAX {
+            return Err(Error::Other {
+                context: ErrorContext::new("file size can't be equal to u32::MAX since it's reserved value"),
+            });
+        }
+
+        Ok(UltraFileTransferHeaderResponse { file_size })
+    }
+
+    /// Client rejects the file advertised by the server in [FileHeader] message.
+    pub fn reject() -> Self {
+        UltraFileTransferHeaderResponse {
+            // 32::MAX means that client has failed to open the file.
+            file_size: u32::MAX,
+        }
+    }
+}
+
+impl_pdu_pod!(UltraFileTransferHeaderResponse);
