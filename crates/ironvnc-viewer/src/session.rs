@@ -591,7 +591,14 @@ async fn active_session(
                 }
                 Some(file_transfer_settings) = async {
                     if session.ctx.file_transfer_available {
-                        file_transfer_options.as_ref()
+                        file_transfer_options.as_ref().and_then(|ft| match ft {
+                            // FileTransferOptions::Upload is used in the UiEvent::FileDropped branch and
+                            // contains the settings for uploading files dropped in the UI.
+                            // We don’t want to discard it,
+                            // but no action should be actually executed until a file is dropped.
+                            FileTransferOptions::Upload { .. } => None,
+                            _ => Some(ft),
+                        })
                     } else {
                         None
                     }
