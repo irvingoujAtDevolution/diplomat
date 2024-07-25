@@ -10,7 +10,7 @@ use ironultravnc_pdu::file_transfer::{
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
 use ironvnc_core::{cast_int, cast_length, Encode, StaticName, VncSlice, VncStr, WriteBuf};
-use ironvnc_file_transfer::{Date, FileTimes, FileTransferStorage, Month, OffsetDateTime, StorageFactory, Time};
+use ironvnc_file_transfer::{Date, FileSystemProvider, FileTimes, FileTransferStorage, Month, OffsetDateTime, Time};
 use ironvnc_session::SessionResult;
 use simd_adler32::adler32;
 
@@ -21,7 +21,7 @@ pub const ULTRA_FT_BLOCK_SIZE: usize = 8192;
 /// Stores file transfer-related information.
 pub struct UltraFileTransferCtx {
     pub status: TransferStatus,
-    pub storage_factory: Box<dyn StorageFactory>,
+    pub fs_provider: Box<dyn FileSystemProvider>,
     pub file_transfer_available: Option<bool>,
     pub server_version: Option<UltraFileTransferVersion>,
 }
@@ -114,14 +114,14 @@ pub struct FtDownloadContext {
 
 impl FtDownloadContext {
     pub fn start(
-        storage_factory: &dyn StorageFactory,
+        fs_provider: &dyn FileSystemProvider,
         size: usize,
         file_name: &str,
         timestamp: Option<SystemTime>,
         out: &mut WriteBuf,
     ) -> SessionResult<Self> {
         let file_name = ULTRA_PARTIAL_FILE_PREFIX.to_string() + file_name;
-        let mut storage = storage_factory.create_storage(file_name.as_ref())?;
+        let mut storage = fs_provider.create_storage(file_name.as_ref())?;
         debug!(?file_name, "Opened a temporary local file");
 
         // Detect if we need to do a delta file transfer.
@@ -232,7 +232,7 @@ pub struct FtUploadContext {
 
 impl FtUploadContext {
     pub fn start(
-        storage_factory: &dyn StorageFactory,
+        fs_provider: &dyn FileSystemProvider,
         path: &str,
         dst_path: &str,
         compression: bool,
@@ -240,7 +240,7 @@ impl FtUploadContext {
     ) -> SessionResult<Self> {
         let file_name = file_name_from_path(path).with_context(|| format!("failed to get the name of `{path}`"))?;
 
-        let storage = storage_factory
+        let storage = fs_provider
             .open_storage(path)
             .with_context(|| format!("failed to open `{path}`"))?;
         let size = storage.size()?;

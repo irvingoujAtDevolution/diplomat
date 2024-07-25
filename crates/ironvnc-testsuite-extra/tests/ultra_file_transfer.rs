@@ -16,7 +16,7 @@ use ironultravnc_pdu::file_transfer::{
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
 use ironvnc_core::{Decode, Encode, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
 use ironvnc_file_transfer::{
-    FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance, StorageFactory, StorageRead,
+    FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance, StorageRead,
     StorageRename, StorageWrite,
 };
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
@@ -30,11 +30,11 @@ const SMALL_FILE_SIZE: usize = ULTRA_FT_BLOCK_SIZE / 2;
 const BIG_FILE_SIZE: usize = 4 * ULTRA_FT_BLOCK_SIZE + ULTRA_FT_BLOCK_SIZE / 2;
 
 #[derive(Debug, Default, Clone)]
-struct InMemoryStorageFactory {
+struct InMemoryFileSystemProvider {
     storage: InMemoryStorage,
 }
 
-impl StorageFactory for InMemoryStorageFactory {
+impl FileSystemProvider for InMemoryFileSystemProvider {
     fn create_storage(&self, _: &str) -> anyhow::Result<FileTransferStorage> {
         Ok(Box::new(self.storage.clone()))
     }
@@ -43,7 +43,7 @@ impl StorageFactory for InMemoryStorageFactory {
         Ok(Box::new(self.storage.clone()))
     }
 
-    fn boxed_clone(&self) -> Box<dyn StorageFactory> {
+    fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
         Box::new(self.clone())
     }
 }
@@ -168,7 +168,7 @@ pub fn random_data(size: usize) -> Vec<u8> {
 
 #[derive(Default)]
 struct FileDownloadTestCase {
-    storage_factory: InMemoryStorageFactory,
+    fs_provider: InMemoryFileSystemProvider,
     file_packets: Vec<FilePacket<'static>>,
     payload_size: usize,
     expected_payload: WriteBuf,
@@ -186,7 +186,7 @@ fn download_plain_small_file() -> FileDownloadTestCase {
     expected_payload.write_slice(&data);
 
     FileDownloadTestCase {
-        storage_factory: InMemoryStorageFactory::default(),
+        fs_provider: InMemoryFileSystemProvider::default(),
         file_packets: vec![FilePacket::Plain(VncSlice::from_bytes(data))],
         payload_size: expected_payload.filled_len(),
         expected_payload,
@@ -204,7 +204,7 @@ fn download_plain_big_file() -> FileDownloadTestCase {
     }
 
     FileDownloadTestCase {
-        storage_factory: InMemoryStorageFactory::default(),
+        fs_provider: InMemoryFileSystemProvider::default(),
         file_packets,
         payload_size: expected_payload.filled_len(),
         expected_payload,
@@ -231,7 +231,7 @@ fn download_file_compressed() -> FileDownloadTestCase {
     }
 
     FileDownloadTestCase {
-        storage_factory: InMemoryStorageFactory::default(),
+        fs_provider: InMemoryFileSystemProvider::default(),
         file_packets,
         payload_size: expected_payload.filled_len(),
         expected_payload,
@@ -263,7 +263,7 @@ fn download_delta_file_transfer() -> FileDownloadTestCase {
     }
 
     FileDownloadTestCase {
-        storage_factory: InMemoryStorageFactory { storage },
+        fs_provider: InMemoryFileSystemProvider { storage },
         file_packets,
         payload_size: expected_payload.filled_len(),
         expected_payload,
@@ -271,7 +271,7 @@ fn download_delta_file_transfer() -> FileDownloadTestCase {
     }
 }
 
-fn session_bootstrap(storage_factory: impl StorageFactory + 'static) -> (Session, ReadyToProcess) {
+fn session_bootstrap(fs_provider: impl FileSystemProvider + 'static) -> (Session, ReadyToProcess) {
     let (mut session, must_poll) = Session::builder(ServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
@@ -289,7 +289,7 @@ fn session_bootstrap(storage_factory: impl StorageFactory + 'static) -> (Session
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileTransferSessionOpenAction {
-            storage_factory: Box::new(storage_factory),
+            fs_provider: Box::new(fs_provider),
         },
         ready_to_process,
         &mut out,
@@ -331,14 +331,14 @@ fn session_bootstrap(storage_factory: impl StorageFactory + 'static) -> (Session
 #[case::download_delta_file_transfer(download_delta_file_transfer())]
 fn file_download(#[case] case: FileDownloadTestCase) {
     let FileDownloadTestCase {
-        storage_factory,
+        fs_provider,
         file_packets,
         payload_size,
         expected_payload,
         checksums,
     } = case;
 
-    let (mut session, mut ready_to_process) = session_bootstrap(storage_factory);
+    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider);
     let mut session_events;
     let mut out = WriteBuf::new();
 
@@ -464,7 +464,7 @@ fn verify_written_data(session: &Session, expected_payload: &WriteBuf) {
 
 #[derive(Default)]
 struct FileUploadTestCase {
-    storage_factory: InMemoryStorageFactory,
+    fs_provider: InMemoryFileSystemProvider,
     payload: WriteBuf,
     should_be_compressed: bool,
     request_compression: bool,
@@ -480,7 +480,7 @@ fn upload_small_file() -> FileUploadTestCase {
     payload.write_slice(&random_data(SMALL_FILE_SIZE));
 
     FileUploadTestCase {
-        storage_factory: InMemoryStorageFactory {
+        fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
         payload,
@@ -495,7 +495,7 @@ fn upload_big_file() -> FileUploadTestCase {
     payload.write_slice(&random_data(BIG_FILE_SIZE));
 
     FileUploadTestCase {
-        storage_factory: InMemoryStorageFactory {
+        fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
         payload,
@@ -517,7 +517,7 @@ fn upload_compressed_file() -> FileUploadTestCase {
     payload.write_slice(string.as_bytes());
 
     FileUploadTestCase {
-        storage_factory: InMemoryStorageFactory {
+        fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
         payload,
@@ -533,7 +533,7 @@ fn upload_already_compressed_file_as_is() -> FileUploadTestCase {
     payload.write_slice(&random_data(BIG_FILE_SIZE));
 
     FileUploadTestCase {
-        storage_factory: InMemoryStorageFactory {
+        fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
         payload,
@@ -553,7 +553,7 @@ fn upload_with_delta_file_transfer() -> FileUploadTestCase {
     ];
 
     FileUploadTestCase {
-        storage_factory: InMemoryStorageFactory {
+        fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
         payload,
@@ -570,7 +570,7 @@ fn file_upload_fully_if_checksums_are_wrong() -> FileUploadTestCase {
     let checksums = vec![rand::random::<u32>(), rand::random::<u32>()];
 
     FileUploadTestCase {
-        storage_factory: InMemoryStorageFactory {
+        fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
         payload,
@@ -591,14 +591,14 @@ fn file_upload_fully_if_checksums_are_wrong() -> FileUploadTestCase {
 #[case::file_upload_fully_if_checksums_are_wrong(file_upload_fully_if_checksums_are_wrong())]
 fn file_upload(#[case] case: FileUploadTestCase) {
     let FileUploadTestCase {
-        storage_factory,
+        fs_provider,
         payload,
         should_be_compressed,
         request_compression,
         checksums,
     } = case;
 
-    let (mut session, mut ready_to_process) = session_bootstrap(storage_factory);
+    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider);
     let mut session_events;
     let mut out = WriteBuf::new();
 
@@ -746,7 +746,7 @@ fn verify_file_packets(
 
 #[test]
 fn transfer_ends_after_abort_action() {
-    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryStorageFactory::default());
+    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default());
     let mut session_events;
     let mut out = WriteBuf::new();
 
@@ -815,7 +815,7 @@ fn transfer_ends_after_abort_action() {
 
 #[test]
 fn transfer_ends_after_server_sent_abort() {
-    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryStorageFactory::default());
+    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default());
     let mut session_events;
     let mut out = WriteBuf::new();
 
@@ -879,7 +879,7 @@ fn transfer_ends_after_server_sent_abort() {
 
 #[test]
 fn download_ends_if_server_failed_to_open_the_file() {
-    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryStorageFactory::default());
+    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default());
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -925,7 +925,7 @@ fn download_ends_if_server_failed_to_open_the_file() {
 
 #[test]
 fn transfer_ends_if_client_fails_to_create_the_file() {
-    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryStorageFactory::default());
+    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default());
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -977,7 +977,7 @@ fn transfer_ends_if_client_fails_to_create_the_file() {
 
 #[test]
 fn upload_ends_if_server_failed_to_create_the_file() {
-    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryStorageFactory::default());
+    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default());
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -1039,9 +1039,9 @@ fn upload_ends_if_server_failed_to_create_the_file() {
 #[test]
 fn upload_ends_if_client_fails_to_open_the_file() {
     #[derive(Debug, Copy, Clone)]
-    struct FailingStorageFactory;
+    struct FailingFileSystemAPIProvider;
 
-    impl StorageFactory for FailingStorageFactory {
+    impl FileSystemProvider for FailingFileSystemAPIProvider {
         fn create_storage(&self, file_name: &str) -> anyhow::Result<FileTransferStorage> {
             anyhow::bail!("Failed to create {file_name}");
         }
@@ -1050,12 +1050,12 @@ fn upload_ends_if_client_fails_to_open_the_file() {
             anyhow::bail!("Failed to open {path}");
         }
 
-        fn boxed_clone(&self) -> Box<dyn StorageFactory> {
-            Box::new(FailingStorageFactory)
+        fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
+            Box::new(FailingFileSystemAPIProvider)
         }
     }
 
-    let (mut session, ready_to_process) = session_bootstrap(FailingStorageFactory);
+    let (mut session, ready_to_process) = session_bootstrap(FailingFileSystemAPIProvider);
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -1100,7 +1100,7 @@ fn start_session_with_not_available_file_transfer() -> (Session, ReadyToProcess)
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileTransferSessionOpenAction {
-            storage_factory: Box::<InMemoryStorageFactory>::default(),
+            fs_provider: Box::<InMemoryFileSystemProvider>::default(),
         },
         ready_to_process,
         &mut out,
@@ -1175,14 +1175,14 @@ fn cannot_start_file_upload_if_not_available() {
 #[test]
 fn session_end_stop_file_transfer() {
     let FileDownloadTestCase {
-        storage_factory,
+        fs_provider,
         file_packets,
         payload_size,
         expected_payload,
         checksums,
     } = download_plain_small_file();
 
-    let (mut session, mut ready_to_process) = session_bootstrap(storage_factory);
+    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider);
     let mut session_events;
     let mut out = WriteBuf::new();
 

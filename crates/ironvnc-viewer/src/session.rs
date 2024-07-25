@@ -35,7 +35,7 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
 
-use crate::file_transfer::FileStorageFactory;
+use crate::file_transfer::NativeFileSystemProvider;
 use crate::security_selector::IronSecuritySelector;
 
 #[derive(Clone)]
@@ -424,7 +424,7 @@ async fn active_session(
         let must_poll = session
             .process_action(
                 FileTransferSessionOpenAction {
-                    storage_factory: Box::new(FileStorageFactory { save_to }),
+                    fs_provider: Box::new(NativeFileSystemProvider { save_to }),
                 },
                 &mut out,
                 ready_to_process,

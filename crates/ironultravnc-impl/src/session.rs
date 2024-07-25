@@ -9,7 +9,7 @@ use ironultravnc_pdu::file_transfer::{
     UltraFileTransferVersion,
 };
 use ironvnc_core::{cast_int, cast_length, Decode, Encode, Error, FindLength, TypeTag, VncStr, WriteBuf};
-use ironvnc_file_transfer::StorageFactory;
+use ironvnc_file_transfer::FileSystemProvider;
 use ironvnc_session::{
     make_action_handler, ChatEvent, FileTransferCommand, FileTransferCommandStatus, FileTransferEvent,
     FileTransferKind, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset, SessionResult,
@@ -255,7 +255,7 @@ fn start_file_download(
     let size = cast_length!(size, "start file download", "size")?;
 
     file_transfer_ctx.status = TransferStatus::DownloadPending(FtDownloadContext::start(
-        file_transfer_ctx.storage_factory.as_ref(),
+        file_transfer_ctx.fs_provider.as_ref(),
         size,
         file_name.as_str(),
         timestamp,
@@ -398,7 +398,7 @@ fn on_file_transfer_upload(
     }
 
     match FtUploadContext::start(
-        file_transfer_ctx.storage_factory.as_ref(),
+        file_transfer_ctx.fs_provider.as_ref(),
         &path,
         &dst_path,
         compression,
@@ -510,13 +510,13 @@ fn try_to_open_session(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResul
 /// if it is not available. A file transfer session must be opened before any download/upload.
 #[derive(Clone)]
 pub struct FileTransferSessionOpenAction {
-    pub storage_factory: Box<dyn StorageFactory>,
+    pub fs_provider: Box<dyn FileSystemProvider>,
 }
 
 impl SessionAction for FileTransferSessionOpenAction {}
 
 fn on_session_open(
-    FileTransferSessionOpenAction { storage_factory }: FileTransferSessionOpenAction,
+    FileTransferSessionOpenAction { fs_provider }: FileTransferSessionOpenAction,
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
@@ -530,7 +530,7 @@ fn on_session_open(
 
     ctx.extensions.insert(UltraFileTransferCtx {
         status: TransferStatus::SessionIdle,
-        storage_factory,
+        fs_provider,
         file_transfer_available: None,
         server_version: None,
     });

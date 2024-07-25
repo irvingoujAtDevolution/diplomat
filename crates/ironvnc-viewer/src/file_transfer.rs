@@ -6,17 +6,17 @@ use std::time::{Duration, SystemTime};
 use anyhow::Context;
 use ironvnc::core::{cast_int, StaticName};
 use ironvnc::file_transfer::{
-    FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance, StorageFactory, StorageRead,
+    FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance, StorageRead,
     StorageRename, StorageWrite,
 };
 
-/// A [`StorageFactory`] implementation.
+/// A [`FileSystemProvider`] implementation.
 #[derive(Debug, Clone)]
-pub struct FileStorageFactory {
+pub struct NativeFileSystemProvider {
     pub save_to: PathBuf,
 }
 
-impl StorageFactory for FileStorageFactory {
+impl FileSystemProvider for NativeFileSystemProvider {
     fn create_storage(&self, name: &str) -> anyhow::Result<FileTransferStorage> {
         let path = PathBuf::from(name);
 
@@ -52,7 +52,7 @@ impl StorageFactory for FileStorageFactory {
         }))
     }
 
-    fn boxed_clone(&self) -> Box<dyn StorageFactory> {
+    fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
         Box::new(self.clone())
     }
 }

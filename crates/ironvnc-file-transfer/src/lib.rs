@@ -11,8 +11,8 @@ pub use time::{Date, Month, OffsetDateTime, Time};
 
 pub type FileTransferStorage = Box<dyn Storage + Send + Sync + 'static>;
 
-/// Allows clients to create their own [`Storage`] factories.
-pub trait StorageFactory: Send + Sync + Debug {
+///  A file system API that a user needs to pass to get a working file transfer session.
+pub trait FileSystemProvider: Send + Sync + Debug {
     /// Returns [`Storage`] of created or opened (if it exists) file at the given `path`.
     fn create_storage(&self, file_name: &str) -> anyhow::Result<FileTransferStorage>;
 
@@ -20,10 +20,10 @@ pub trait StorageFactory: Send + Sync + Debug {
     /// The file must exist, otherwise an error is expected.
     fn open_storage(&self, path: &str) -> anyhow::Result<FileTransferStorage>;
 
-    fn boxed_clone(&self) -> Box<dyn StorageFactory>;
+    fn boxed_clone(&self) -> Box<dyn FileSystemProvider>;
 }
 
-impl Clone for Box<dyn StorageFactory> {
+impl Clone for Box<dyn FileSystemProvider> {
     fn clone(&self) -> Self {
         self.boxed_clone()
     }
