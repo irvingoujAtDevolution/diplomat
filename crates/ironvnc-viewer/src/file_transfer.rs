@@ -1,14 +1,16 @@
+use std::ffi::OsStr;
 use std::fs::{self, File};
-use std::io::{BufReader, Read as _, Seek as _, SeekFrom, Write as _};
-use std::path::PathBuf;
+use std::io::{BufReader, Cursor, Read as _, Seek as _, SeekFrom, Write as _};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use anyhow::Context;
-use ironvnc::core::{cast_int, StaticName};
+use anyhow::{anyhow, Context};
+use ironvnc::core::{cast_int, StaticName, WriteBuf};
 use ironvnc::file_transfer::{
-    FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance, StorageRead,
-    StorageRename, StorageWrite,
+    Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,
+    StorageRead, StorageRename, StorageWrite, ZipArchiver,
 };
+use zip::write::SimpleFileOptions;
 
 /// A [`FileSystemProvider`] implementation.
 #[derive(Debug, Clone)]
@@ -52,8 +54,59 @@ impl FileSystemProvider for NativeFileSystemProvider {
         }))
     }
 
+    fn remove_storage(&self, storage: &mut FileTransferStorage) -> anyhow::Result<()> {
+        let path = storage.path()?;
+        fs::remove_file(Path::new(path.as_str())).with_context(|| format!("failed to remove {path}"))?;
+
+        Ok(())
+    }
+
+    fn create_directory(&self, name: &str) -> anyhow::Result<Box<dyn Container>> {
+        let path = self.save_to.join(name);
+        fs::create_dir(path.as_path())?;
+
+        Ok(Box::new(Folder { path }))
+    }
+
+    fn open_directory(&self, path: &str) -> anyhow::Result<Box<dyn Container>> {
+        let path = PathBuf::from(path);
+        if !path.is_dir() {
+            return Err(anyhow!("{} is not a directory", path.display()));
+        }
+
+        Ok(Box::new(Folder { path }))
+    }
+
+    fn is_directory(&self, path: &str) -> bool {
+        Path::new(path).is_dir()
+    }
+
     fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
         Box::new(self.clone())
+    }
+}
+
+struct Folder {
+    path: PathBuf,
+}
+
+impl Container for Folder {
+    fn path(&self) -> Option<String> {
+        self.path.as_path().as_os_str().to_str().map(ToString::to_string)
+    }
+
+    fn file_name(&self) -> Option<String> {
+        self.path
+            .as_path()
+            .file_name()
+            .and_then(OsStr::to_str)
+            .map(ToString::to_string)
+    }
+
+    fn boxed_clone(&self) -> Box<dyn Container> {
+        Box::new(Folder {
+            path: self.path.clone(),
+        })
     }
 }
 
@@ -85,6 +138,14 @@ impl StorageRename for FileStorage {
 impl StorageRead for FileStorage {
     fn read_exact(&mut self, dst: &mut [u8]) -> anyhow::Result<()> {
         self.file.read_exact(dst).map_err(|err| err.into())
+    }
+
+    fn read_to_end(&mut self, dst: &mut WriteBuf) -> anyhow::Result<()> {
+        let mut buf = Vec::new();
+        self.file.read_to_end(&mut buf)?;
+        dst.write_slice(buf.as_slice());
+
+        Ok(())
     }
 }
 
@@ -149,5 +210,74 @@ impl Storage for FileStorage {
         )?;
 
         Ok(file_size)
+    }
+
+    fn path(&self) -> anyhow::Result<String> {
+        self.path
+            .as_path()
+            .to_str()
+            .map(ToString::to_string)
+            .with_context(|| format!("{} is a non UTF-8 path", self.path.display()))
+    }
+}
+
+#[derive(Copy, Clone)]
+pub struct NativeZipArchiver;
+
+impl ZipArchiver for NativeZipArchiver {
+    fn zip_directory(&mut self, directory: Box<dyn Container>, file_name: &str) -> anyhow::Result<FileTransferStorage> {
+        let mut archive_path = directory.path().context("failed to get folder path")?;
+        let folder_name = directory.file_name().context("failed to get folder name")?;
+        let prefix = archive_path.strip_suffix(&folder_name).unwrap_or("");
+        let walkdir = walkdir::WalkDir::new(archive_path.as_str());
+        let prefix_buf = PathBuf::from(archive_path.clone());
+
+        archive_path = prefix.to_string() + file_name;
+
+        let archive_file = File::create(archive_path.as_str())?;
+
+        let mut archive = zip::ZipWriter::new(archive_file);
+        let options = SimpleFileOptions::default();
+
+        for entry in walkdir.into_iter() {
+            let entry = entry?;
+            let path = entry.path();
+            let name = path.strip_prefix(prefix_buf.as_path()).unwrap();
+            let name = name
+                .to_str()
+                .map(str::to_owned)
+                .with_context(|| format!("{} is a non UTF-8 path", name.display()))?;
+
+            if entry.file_type().is_file() {
+                archive.start_file(name, options)?;
+
+                let mut file = File::open(path)?;
+                std::io::copy(&mut file, &mut archive)?;
+            } else {
+                archive.add_directory(name, options)?;
+            }
+
+            trace!(?path, "added the to the zip archive");
+        }
+
+        let file = File::options()
+            .read(true)
+            .open(&archive_path)
+            .with_context(|| format!("couldn't open a zipped file `{}`", archive_path))?;
+
+        Ok(Box::new(FileStorage {
+            file: BufReader::new(file),
+            path: PathBuf::from(archive_path),
+        }))
+    }
+
+    fn unzip_directory(&mut self, data: &[u8], directory: Box<dyn Container>) -> anyhow::Result<()> {
+        zip::ZipArchive::new(Cursor::new(data))?.extract(directory.path().context("failed to get the folder path")?)?;
+
+        Ok(())
+    }
+
+    fn boxed_clone(&self) -> Box<dyn ZipArchiver> {
+        Box::new(NativeZipArchiver {})
     }
 }

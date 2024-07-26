@@ -9,7 +9,7 @@ use ironultravnc_pdu::file_transfer::{
     UltraFileTransferVersion,
 };
 use ironvnc_core::{cast_int, cast_length, Decode, Encode, Error, FindLength, TypeTag, VncStr, WriteBuf};
-use ironvnc_file_transfer::FileSystemProvider;
+use ironvnc_file_transfer::{FileSystemProvider, ZipArchiver};
 use ironvnc_session::{
     make_action_handler, ChatEvent, FileTransferCommand, FileTransferCommandStatus, FileTransferEvent,
     FileTransferKind, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset, SessionResult,
@@ -255,7 +255,8 @@ fn start_file_download(
     let size = cast_length!(size, "start file download", "size")?;
 
     file_transfer_ctx.status = TransferStatus::DownloadPending(FtDownloadContext::start(
-        file_transfer_ctx.fs_provider.as_ref(),
+        file_transfer_ctx.fs_provider.boxed_clone(),
+        file_transfer_ctx.zip_archiver.boxed_clone(),
         size,
         file_name.as_str(),
         timestamp,
@@ -330,7 +331,7 @@ fn file_transfer_failed(ctx: &mut SessionCtx, error: anyhow::Error) -> SessionRe
     Ok(())
 }
 
-/// An action to download a file from the server.
+/// An action to download a file or a folder from the server.
 #[derive(Debug, Clone)]
 pub struct FileDownloadAction {
     /// A full path to the file on the server side.
@@ -346,6 +347,33 @@ pub fn on_file_download(
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
+    const WINDOWS_STYLE_SLASH: &str = "\\";
+    const ULTRAVNC_DIR_PREFIX: &str = "[ ";
+    const ULTRAVNC_DIR_POSTFIX: &str = " ]";
+
+    // If request a download of a folder, we can't just ask the server to download a folder under the folder path,
+    // like "C:/Users/quest/test_folder". We need to send a special path if we want to download a folder, like this
+    // "C:/Users/quest/[ test_folder ]".
+    let path = if let Some(path) = path.strip_suffix(WINDOWS_STYLE_SLASH) {
+        let mut path_parts = path.rsplitn(2, WINDOWS_STYLE_SLASH);
+
+        let folder_name = path_parts.next();
+        if folder_name.is_none() && folder_name.is_some_and(|folder_name| folder_name.is_empty()) {
+            return Err(anyhow::anyhow!("invalid folder name"));
+        }
+        let folder_name = folder_name.expect("checked before");
+
+        let base = path_parts.next();
+        if base.is_none() && base.is_some_and(|parent| parent.is_empty()) {
+            return Err(anyhow::anyhow!("can't extract base path from {path}"));
+        }
+        let base = base.unwrap();
+
+        format!("{base}{WINDOWS_STYLE_SLASH}{ULTRAVNC_DIR_PREFIX}{folder_name}{ULTRAVNC_DIR_POSTFIX}")
+    } else {
+        path
+    };
+
     let file_transfer_ctx = ctx
         .extensions
         .get_mut::<UltraFileTransferCtx>()
@@ -365,7 +393,7 @@ pub fn on_file_download(
 }
 
 /// An action to start a file upload to the server
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct FileTransferUploadAction {
     /// Local path to the file.
     pub path: String,
@@ -375,6 +403,8 @@ pub struct FileTransferUploadAction {
     ///
     /// Note: if fie is already compressed, it's send as is.
     pub compression: bool,
+    /// A zip archiver used for compressing files before transferring of a directory.
+    pub zip_archiver: Box<dyn ZipArchiver>,
 }
 
 impl SessionAction for FileTransferUploadAction {}
@@ -384,6 +414,7 @@ fn on_file_transfer_upload(
         path,
         dst_path,
         compression,
+        zip_archiver,
     }: FileTransferUploadAction,
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
@@ -399,6 +430,7 @@ fn on_file_transfer_upload(
 
     match FtUploadContext::start(
         file_transfer_ctx.fs_provider.as_ref(),
+        zip_archiver,
         &path,
         &dst_path,
         compression,
@@ -449,6 +481,8 @@ fn on_send_next_file_chunk_impl(ctx: &mut SessionCtx, out: &mut WriteBuf) -> Ses
 
     if file_transfer.is_finished() {
         UltraFileTransfer::Eof.encode_buf(out)?;
+
+        file_transfer.finish_file_reception()?;
 
         file_transfer_finish(ctx)?;
     } else {
@@ -511,12 +545,16 @@ fn try_to_open_session(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResul
 #[derive(Clone)]
 pub struct FileTransferSessionOpenAction {
     pub fs_provider: Box<dyn FileSystemProvider>,
+    pub zip_archiver: Box<dyn ZipArchiver>,
 }
 
 impl SessionAction for FileTransferSessionOpenAction {}
 
 fn on_session_open(
-    FileTransferSessionOpenAction { fs_provider }: FileTransferSessionOpenAction,
+    FileTransferSessionOpenAction {
+        fs_provider,
+        zip_archiver,
+    }: FileTransferSessionOpenAction,
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
@@ -531,6 +569,7 @@ fn on_session_open(
     ctx.extensions.insert(UltraFileTransferCtx {
         status: TransferStatus::SessionIdle,
         fs_provider,
+        zip_archiver,
         file_transfer_available: None,
         server_version: None,
     });

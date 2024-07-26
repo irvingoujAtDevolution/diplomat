@@ -1,5 +1,7 @@
 use std::borrow::Cow;
+use std::ffi::OsStr;
 use std::fmt::Debug;
+use std::path::PathBuf;
 
 use anyhow::bail;
 use ironultravnc_impl::{
@@ -16,8 +18,8 @@ use ironultravnc_pdu::file_transfer::{
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
 use ironvnc_core::{Decode, Encode, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
 use ironvnc_file_transfer::{
-    FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance, StorageRead,
-    StorageRename, StorageWrite,
+    Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,
+    StorageRead, StorageRename, StorageWrite, ZipArchiver,
 };
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use ironvnc_session::{
@@ -43,8 +45,49 @@ impl FileSystemProvider for InMemoryFileSystemProvider {
         Ok(Box::new(self.storage.clone()))
     }
 
+    fn remove_storage(&self, _: &mut FileTransferStorage) -> SessionResult<()> {
+        Ok(())
+    }
+
+    fn create_directory(&self, name: &str) -> SessionResult<Box<dyn Container>> {
+        Ok(Box::new(Folder {
+            path: PathBuf::from(name),
+        }))
+    }
+
+    fn open_directory(&self, path: &str) -> SessionResult<Box<dyn Container>> {
+        Ok(Box::new(Folder {
+            path: PathBuf::from(path),
+        }))
+    }
+
+    fn is_directory(&self, path: &str) -> bool {
+        path.ends_with("dir")
+    }
+
     fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
         Box::new(self.clone())
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+struct Folder {
+    path: PathBuf,
+}
+
+impl Container for Folder {
+    fn path(&self) -> Option<String> {
+        self.path.as_path().as_os_str().to_str().map(ToString::to_string)
+    }
+
+    fn file_name(&self) -> Option<String> {
+        self.path.file_name().and_then(OsStr::to_str).map(ToString::to_string)
+    }
+
+    fn boxed_clone(&self) -> Box<dyn Container> {
+        Box::new(Folder {
+            path: self.path.clone(),
+        })
     }
 }
 
@@ -71,6 +114,14 @@ impl StorageRead for InMemoryStorage {
         }
 
         dst[..].copy_from_slice(&self.buffer.filled()[self.pos..][..available]);
+        self.pos += available;
+
+        Ok(())
+    }
+
+    fn read_to_end(&mut self, dst: &mut WriteBuf) -> SessionResult<()> {
+        let available = self.buffer.filled_len() - self.pos;
+        dst.write_slice(&self.buffer.filled()[self.pos..][..available]);
         self.pos += available;
 
         Ok(())
@@ -110,6 +161,52 @@ impl Storage for InMemoryStorage {
 
     fn size(&self) -> SessionResult<usize> {
         Ok(self.buffer.filled_len())
+    }
+
+    fn path(&self) -> SessionResult<String> {
+        Ok(r"C:\Users\user\Desktop\test".to_string())
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+struct MockZipArchiver {
+    buffer: WriteBuf,
+}
+
+impl MockZipArchiver {
+    fn new(buffer: WriteBuf) -> Self {
+        MockZipArchiver { buffer }
+    }
+}
+
+impl ZipArchiver for MockZipArchiver {
+    fn zip_directory(&mut self, _: Box<dyn Container>, _: &str) -> SessionResult<FileTransferStorage> {
+        Ok(Box::new(InMemoryStorage::new(self.buffer.clone())))
+    }
+
+    fn unzip_directory(&mut self, _: &[u8], _: Box<dyn Container>) -> SessionResult<()> {
+        Ok(())
+    }
+
+    fn boxed_clone(&self) -> Box<dyn ZipArchiver> {
+        Box::new(self.clone())
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+struct FailingZipArchiver;
+
+impl ZipArchiver for FailingZipArchiver {
+    fn zip_directory(&mut self, _: Box<dyn Container>, file_name: &str) -> SessionResult<FileTransferStorage> {
+        bail!("Failed to zip {:?}", file_name);
+    }
+
+    fn unzip_directory(&mut self, _: &[u8], directory: Box<dyn Container>) -> SessionResult<()> {
+        bail!("Failed to unzip {:?}", directory.path());
+    }
+
+    fn boxed_clone(&self) -> Box<dyn ZipArchiver> {
+        Box::new(self.clone())
     }
 }
 
@@ -169,6 +266,7 @@ pub fn random_data(size: usize) -> Vec<u8> {
 #[derive(Default)]
 struct FileDownloadTestCase {
     fs_provider: InMemoryFileSystemProvider,
+    zip_archiver: MockZipArchiver,
     file_packets: Vec<FilePacket<'static>>,
     payload_size: usize,
     expected_payload: WriteBuf,
@@ -187,6 +285,7 @@ fn download_plain_small_file() -> FileDownloadTestCase {
 
     FileDownloadTestCase {
         fs_provider: InMemoryFileSystemProvider::default(),
+        zip_archiver: MockZipArchiver::default(),
         file_packets: vec![FilePacket::Plain(VncSlice::from_bytes(data))],
         payload_size: expected_payload.filled_len(),
         expected_payload,
@@ -205,6 +304,7 @@ fn download_plain_big_file() -> FileDownloadTestCase {
 
     FileDownloadTestCase {
         fs_provider: InMemoryFileSystemProvider::default(),
+        zip_archiver: MockZipArchiver::default(),
         file_packets,
         payload_size: expected_payload.filled_len(),
         expected_payload,
@@ -232,6 +332,7 @@ fn download_file_compressed() -> FileDownloadTestCase {
 
     FileDownloadTestCase {
         fs_provider: InMemoryFileSystemProvider::default(),
+        zip_archiver: MockZipArchiver::default(),
         file_packets,
         payload_size: expected_payload.filled_len(),
         expected_payload,
@@ -264,6 +365,7 @@ fn download_delta_file_transfer() -> FileDownloadTestCase {
 
     FileDownloadTestCase {
         fs_provider: InMemoryFileSystemProvider { storage },
+        zip_archiver: MockZipArchiver::default(),
         file_packets,
         payload_size: expected_payload.filled_len(),
         expected_payload,
@@ -271,7 +373,10 @@ fn download_delta_file_transfer() -> FileDownloadTestCase {
     }
 }
 
-fn session_bootstrap(fs_provider: impl FileSystemProvider + 'static) -> (Session, ReadyToProcess) {
+fn session_bootstrap(
+    fs_provider: impl FileSystemProvider + 'static,
+    zip_archiver: impl ZipArchiver + 'static,
+) -> (Session, ReadyToProcess) {
     let (mut session, must_poll) = Session::builder(ServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
@@ -290,6 +395,7 @@ fn session_bootstrap(fs_provider: impl FileSystemProvider + 'static) -> (Session
         &mut session,
         FileTransferSessionOpenAction {
             fs_provider: Box::new(fs_provider),
+            zip_archiver: Box::new(zip_archiver),
         },
         ready_to_process,
         &mut out,
@@ -332,13 +438,14 @@ fn session_bootstrap(fs_provider: impl FileSystemProvider + 'static) -> (Session
 fn file_download(#[case] case: FileDownloadTestCase) {
     let FileDownloadTestCase {
         fs_provider,
+        zip_archiver,
         file_packets,
         payload_size,
         expected_payload,
         checksums,
     } = case;
 
-    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider);
+    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider, zip_archiver);
     let mut session_events;
     let mut out = WriteBuf::new();
 
@@ -416,6 +523,97 @@ fn file_download(#[case] case: FileDownloadTestCase) {
     }
 }
 
+#[test]
+fn directory_download() {
+    let FileDownloadTestCase {
+        fs_provider,
+        zip_archiver,
+        file_packets,
+        payload_size,
+        expected_payload,
+        checksums,
+    } = FileDownloadTestCase::default();
+
+    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider, zip_archiver);
+    let mut session_events;
+    let mut out = WriteBuf::new();
+
+    let path = r"C:\Users\user\Desktop\test\";
+    let request_path = r"C:\Users\user\Desktop\[ test ]";
+    let zipped_path = r"C:\Users\user\Desktop\!UVNCDIR-test.zip";
+    let compression = false;
+
+    (ready_to_process, _) = session_perform_action(
+        &mut session,
+        FileDownloadAction {
+            path: String::from(path),
+            compression,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    {
+        let expected_message = UltraFileTransfer::FileTransferRequest(FileTransferRequest {
+            compression,
+            path: VncStr::from_slice(request_path.as_bytes()),
+        });
+
+        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+    }
+
+    let msg = UltraFileTransfer::FileHeader(FileHeader {
+        path: VncStr::from_slice(zipped_path.as_bytes()),
+        status: FileStatus::Opened {
+            size: payload_size.try_into().unwrap(),
+            timestamp: Some(SystemTime {
+                year: 2024,
+                month: 4,
+                day: 2,
+                hour: 10,
+                minute: 42,
+            }),
+        },
+    });
+
+    (ready_to_process, session_events) = session_input_message(&mut session, msg, ready_to_process, &mut out).unwrap();
+
+    {
+        if let Some(checksums) = checksums {
+            file_transfer_assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
+        }
+
+        let expected_message = UltraFileTransferHeaderResponse::accept(payload_size.try_into().unwrap())
+            .unwrap()
+            .encode_vec()
+            .unwrap();
+        assert_eq!(out.filled(), expected_message);
+        out.clear();
+
+        let expected_event = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
+            file_name: "!UVNCDIR-test.zip".to_string(),
+            size: payload_size,
+            kind: FileTransferKind::Download,
+        });
+
+        assert_eq!(expected_event, session_events[0],);
+    }
+
+    ready_to_process = input_file_packets(&file_packets, &mut session, ready_to_process).unwrap();
+
+    verify_written_data(&session, &expected_payload);
+
+    {
+        (_, session_events) =
+            session_input_message(&mut session, UltraFileTransfer::Eof, ready_to_process, &mut out).unwrap();
+        assert_eq!(
+            SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished),
+            session_events[0]
+        );
+    }
+}
+
 fn input_file_packets(
     file_packets: &[FilePacket],
     session: &mut Session,
@@ -465,6 +663,7 @@ fn verify_written_data(session: &Session, expected_payload: &WriteBuf) {
 #[derive(Default)]
 struct FileUploadTestCase {
     fs_provider: InMemoryFileSystemProvider,
+    zip_archiver: MockZipArchiver,
     payload: WriteBuf,
     should_be_compressed: bool,
     request_compression: bool,
@@ -483,6 +682,7 @@ fn upload_small_file() -> FileUploadTestCase {
         fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
+        zip_archiver: MockZipArchiver::default(),
         payload,
         should_be_compressed: false,
         request_compression: false,
@@ -498,6 +698,7 @@ fn upload_big_file() -> FileUploadTestCase {
         fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
+        zip_archiver: MockZipArchiver::default(),
         payload,
         should_be_compressed: false,
         request_compression: false,
@@ -520,6 +721,7 @@ fn upload_compressed_file() -> FileUploadTestCase {
         fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
+        zip_archiver: MockZipArchiver::default(),
         payload,
         should_be_compressed: true,
         request_compression: true,
@@ -536,6 +738,7 @@ fn upload_already_compressed_file_as_is() -> FileUploadTestCase {
         fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
+        zip_archiver: MockZipArchiver::default(),
         payload,
         should_be_compressed: false,
         request_compression: true,
@@ -556,6 +759,7 @@ fn upload_with_delta_file_transfer() -> FileUploadTestCase {
         fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
+        zip_archiver: MockZipArchiver::default(),
         payload,
         should_be_compressed: false,
         request_compression: false,
@@ -573,6 +777,7 @@ fn file_upload_fully_if_checksums_are_wrong() -> FileUploadTestCase {
         fs_provider: InMemoryFileSystemProvider {
             storage: InMemoryStorage::new(payload.clone()),
         },
+        zip_archiver: MockZipArchiver::default(),
         payload,
         should_be_compressed: false,
         request_compression: false,
@@ -592,13 +797,14 @@ fn file_upload_fully_if_checksums_are_wrong() -> FileUploadTestCase {
 fn file_upload(#[case] case: FileUploadTestCase) {
     let FileUploadTestCase {
         fs_provider,
+        zip_archiver,
         payload,
         should_be_compressed,
         request_compression,
         checksums,
     } = case;
 
-    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider);
+    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider, zip_archiver.clone());
     let mut session_events;
     let mut out = WriteBuf::new();
 
@@ -614,6 +820,7 @@ fn file_upload(#[case] case: FileUploadTestCase) {
             path: String::from(path),
             dst_path: dst_path.to_string(),
             compression: request_compression,
+            zip_archiver: Box::new(zip_archiver),
         },
         ready_to_process,
         &mut out,
@@ -652,6 +859,110 @@ fn file_upload(#[case] case: FileUploadTestCase) {
 
         let expected = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
             file_name: file_name.to_string(),
+            size: payload_size,
+            kind: FileTransferKind::Upload,
+        });
+
+        assert_eq!(expected, session_events[0]);
+    }
+
+    if let Some(checksums) = checksums {
+        (ready_to_process, _) = session_input_message(
+            &mut session,
+            UltraFileTransfer::FileChecksums(checksums),
+            ready_to_process,
+            &mut out,
+        )
+        .unwrap()
+    }
+
+    ready_to_process =
+        verify_file_packets(payload.filled(), &mut session, should_be_compressed, ready_to_process).unwrap();
+
+    {
+        (_, session_events) = session_perform_action(
+            &mut session,
+            FileTransferSendNextChunkAction,
+            ready_to_process,
+            &mut out,
+        )
+        .unwrap();
+
+        file_transfer_assert_encoded_expected_message(UltraFileTransfer::Eof, &mut out);
+
+        assert_eq!(
+            SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished),
+            session_events[0],
+        );
+    }
+}
+
+#[test]
+fn directory_upload() {
+    let FileUploadTestCase {
+        fs_provider,
+        zip_archiver,
+        payload,
+        should_be_compressed,
+        request_compression,
+        checksums,
+    } = FileUploadTestCase::default();
+
+    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider, zip_archiver.clone());
+    let mut session_events;
+    let mut out = WriteBuf::new();
+
+    let path = r"D:\testdir";
+    let dst_path = r"C:\Users\user\Desktop\";
+    let ultra_file_name = "!UVNCDIR-testdir.zip";
+
+    let payload_size = payload.filled_len();
+
+    (ready_to_process, _) = session_perform_action(
+        &mut session,
+        FileTransferUploadAction {
+            path: String::from(path),
+            dst_path: dst_path.to_string(),
+            compression: request_compression,
+            zip_archiver: Box::<MockZipArchiver>::new(MockZipArchiver::new(payload.to_owned())),
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    let full_dst_path = VncStr::from_bytes(format!("{dst_path}{ultra_file_name}").as_bytes().to_vec());
+    {
+        let expected_message = UltraFileTransfer::FileTransferOffer(FileHeader {
+            path: full_dst_path.clone(),
+            status: FileStatus::Opened {
+                size: payload_size as u64,
+                timestamp: Some(SystemTime {
+                    year: 1970,
+                    month: 1,
+                    day: 1,
+                    hour: 0,
+                    minute: 0,
+                }),
+            },
+        });
+        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+    }
+
+    {
+        (ready_to_process, session_events) = session_input_message(
+            &mut session,
+            UltraFileTransfer::FileAcceptHeader(FileAcceptHeader {
+                path: full_dst_path,
+                status: FileAcceptHeaderStatus::Successful,
+            }),
+            ready_to_process,
+            &mut out,
+        )
+        .unwrap();
+
+        let expected = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
+            file_name: ultra_file_name.to_string(),
             size: payload_size,
             kind: FileTransferKind::Upload,
         });
@@ -746,7 +1057,8 @@ fn verify_file_packets(
 
 #[test]
 fn transfer_ends_after_abort_action() {
-    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default());
+    let (mut session, mut ready_to_process) =
+        session_bootstrap(InMemoryFileSystemProvider::default(), MockZipArchiver::default());
     let mut session_events;
     let mut out = WriteBuf::new();
 
@@ -815,7 +1127,8 @@ fn transfer_ends_after_abort_action() {
 
 #[test]
 fn transfer_ends_after_server_sent_abort() {
-    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default());
+    let (mut session, mut ready_to_process) =
+        session_bootstrap(InMemoryFileSystemProvider::default(), MockZipArchiver::default());
     let mut session_events;
     let mut out = WriteBuf::new();
 
@@ -879,7 +1192,8 @@ fn transfer_ends_after_server_sent_abort() {
 
 #[test]
 fn download_ends_if_server_failed_to_open_the_file() {
-    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default());
+    let (mut session, mut ready_to_process) =
+        session_bootstrap(InMemoryFileSystemProvider::default(), MockZipArchiver::default());
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -925,7 +1239,8 @@ fn download_ends_if_server_failed_to_open_the_file() {
 
 #[test]
 fn transfer_ends_if_client_fails_to_create_the_file() {
-    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default());
+    let (mut session, mut ready_to_process) =
+        session_bootstrap(InMemoryFileSystemProvider::default(), MockZipArchiver::default());
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -977,7 +1292,8 @@ fn transfer_ends_if_client_fails_to_create_the_file() {
 
 #[test]
 fn upload_ends_if_server_failed_to_create_the_file() {
-    let (mut session, mut ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default());
+    let (mut session, mut ready_to_process) =
+        session_bootstrap(InMemoryFileSystemProvider::default(), MockZipArchiver::default());
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -990,6 +1306,7 @@ fn upload_ends_if_server_failed_to_create_the_file() {
             path: String::from(r"D:\test"),
             dst_path: dst_path.to_string(),
             compression: false,
+            zip_archiver: Box::<MockZipArchiver>::default(),
         },
         ready_to_process,
         &mut out,
@@ -1043,11 +1360,27 @@ fn upload_ends_if_client_fails_to_open_the_file() {
 
     impl FileSystemProvider for FailingFileSystemAPIProvider {
         fn create_storage(&self, file_name: &str) -> anyhow::Result<FileTransferStorage> {
-            anyhow::bail!("Failed to create {file_name}");
+            bail!("Failed to create {file_name}");
         }
 
         fn open_storage(&self, path: &str) -> anyhow::Result<FileTransferStorage> {
-            anyhow::bail!("Failed to open {path}");
+            bail!("Failed to open {path}");
+        }
+
+        fn remove_storage(&self, storage: &mut FileTransferStorage) -> SessionResult<()> {
+            bail!("Failed to remove {:?}", storage.path());
+        }
+
+        fn create_directory(&self, name: &str) -> SessionResult<Box<dyn Container>> {
+            bail!("Failed to create {name}");
+        }
+
+        fn open_directory(&self, path: &str) -> SessionResult<Box<dyn Container>> {
+            bail!("Failed to open {path}");
+        }
+
+        fn is_directory(&self, path: &str) -> bool {
+            path.ends_with("dir")
         }
 
         fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
@@ -1055,7 +1388,7 @@ fn upload_ends_if_client_fails_to_open_the_file() {
         }
     }
 
-    let (mut session, ready_to_process) = session_bootstrap(FailingFileSystemAPIProvider);
+    let (mut session, ready_to_process) = session_bootstrap(FailingFileSystemAPIProvider, MockZipArchiver::default());
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -1067,6 +1400,7 @@ fn upload_ends_if_client_fails_to_open_the_file() {
             path: String::from(r"D:\test"),
             dst_path: dst_path.to_string(),
             compression: false,
+            zip_archiver: Box::<MockZipArchiver>::default(),
         },
         ready_to_process,
         &mut out,
@@ -1080,6 +1414,135 @@ fn upload_ends_if_client_fails_to_open_the_file() {
 
     let ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
     assert!(!ctx.is_session_running());
+}
+
+#[test]
+fn upload_aborts_if_client_fails_to_zip_directory() {
+    let (mut session, ready_to_process) = session_bootstrap(InMemoryFileSystemProvider::default(), FailingZipArchiver);
+    let session_events;
+    let mut out = WriteBuf::new();
+
+    let dst_path = r"C:\Users\user\Desktop\";
+
+    (_, session_events) = session_perform_action(
+        &mut session,
+        FileTransferUploadAction {
+            path: String::from(r"D:\testdir"),
+            dst_path: dst_path.to_string(),
+            compression: false,
+            zip_archiver: Box::<FailingZipArchiver>::default(),
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    file_transfer_assert_encoded_expected_message(
+        UltraFileTransfer::Abort(Abort {
+            permission: 0,
+            version: UltraFileTransferVersion::V3,
+        }),
+        &mut out,
+    );
+
+    assert!(matches!(
+        session_events[0],
+        SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
+    ));
+
+    let ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
+    assert!(!ctx.is_session_running());
+}
+
+#[test]
+fn download_ends_if_client_fails_to_unzip_directory() {
+    let FileDownloadTestCase {
+        fs_provider,
+        file_packets,
+        payload_size,
+        expected_payload,
+        checksums,
+        ..
+    } = FileDownloadTestCase::default();
+
+    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider, FailingZipArchiver);
+    let mut session_events;
+    let mut out = WriteBuf::new();
+
+    let path = r"C:\Users\user\Desktop\test\";
+    let request_path = r"C:\Users\user\Desktop\[ test ]";
+    let zipped_path = r"C:\Users\user\Desktop\!UVNCDIR-test.zip";
+    let compression = false;
+
+    (ready_to_process, _) = session_perform_action(
+        &mut session,
+        FileDownloadAction {
+            path: String::from(path),
+            compression,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    {
+        let expected_message = UltraFileTransfer::FileTransferRequest(FileTransferRequest {
+            compression,
+            path: VncStr::from_slice(request_path.as_bytes()),
+        });
+
+        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+    }
+
+    let msg = UltraFileTransfer::FileHeader(FileHeader {
+        path: VncStr::from_slice(zipped_path.as_bytes()),
+        status: FileStatus::Opened {
+            size: payload_size.try_into().unwrap(),
+            timestamp: Some(SystemTime {
+                year: 2024,
+                month: 4,
+                day: 2,
+                hour: 10,
+                minute: 42,
+            }),
+        },
+    });
+
+    (ready_to_process, session_events) = session_input_message(&mut session, msg, ready_to_process, &mut out).unwrap();
+
+    {
+        if let Some(checksums) = checksums {
+            file_transfer_assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
+        }
+
+        let expected_message = UltraFileTransferHeaderResponse::accept(payload_size.try_into().unwrap())
+            .unwrap()
+            .encode_vec()
+            .unwrap();
+        assert_eq!(out.filled(), expected_message);
+        out.clear();
+
+        let expected_event = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
+            file_name: "!UVNCDIR-test.zip".to_string(),
+            size: payload_size,
+            kind: FileTransferKind::Download,
+        });
+
+        assert_eq!(expected_event, session_events[0],);
+    }
+
+    ready_to_process = input_file_packets(&file_packets, &mut session, ready_to_process).unwrap();
+
+    verify_written_data(&session, &expected_payload);
+
+    {
+        (_, session_events) =
+            session_input_message(&mut session, UltraFileTransfer::Eof, ready_to_process, &mut out).unwrap();
+        assert!(matches!(
+            session_events[0],
+            SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
+        ));
+    }
 }
 
 fn start_session_with_not_available_file_transfer() -> (Session, ReadyToProcess) {
@@ -1101,6 +1564,7 @@ fn start_session_with_not_available_file_transfer() -> (Session, ReadyToProcess)
         &mut session,
         FileTransferSessionOpenAction {
             fs_provider: Box::<InMemoryFileSystemProvider>::default(),
+            zip_archiver: Box::<MockZipArchiver>::default(),
         },
         ready_to_process,
         &mut out,
@@ -1162,6 +1626,7 @@ fn cannot_start_file_upload_if_not_available() {
             path: String::from(r"D:\test"),
             dst_path: String::from(r"D:\test"),
             compression: false,
+            zip_archiver: Box::<MockZipArchiver>::default(),
         },
         ready_to_process,
         &mut out,
@@ -1176,13 +1641,14 @@ fn cannot_start_file_upload_if_not_available() {
 fn session_end_stop_file_transfer() {
     let FileDownloadTestCase {
         fs_provider,
+        zip_archiver,
         file_packets,
         payload_size,
         expected_payload,
         checksums,
     } = download_plain_small_file();
 
-    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider);
+    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider, zip_archiver);
     let mut session_events;
     let mut out = WriteBuf::new();
 

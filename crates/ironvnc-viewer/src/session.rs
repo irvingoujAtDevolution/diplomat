@@ -35,7 +35,7 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
 
-use crate::file_transfer::NativeFileSystemProvider;
+use crate::file_transfer::{NativeFileSystemProvider, NativeZipArchiver};
 use crate::security_selector::IronSecuritySelector;
 
 #[derive(Clone)]
@@ -425,6 +425,7 @@ async fn active_session(
             .process_action(
                 FileTransferSessionOpenAction {
                     fs_provider: Box::new(NativeFileSystemProvider { save_to }),
+                    zip_archiver: Box::new(NativeZipArchiver),
                 },
                 &mut out,
                 ready_to_process,
@@ -528,6 +529,7 @@ async fn active_session(
                                 path,
                                 dst_path,
                                 compression: *compression,
+                                zip_archiver: Box::new(NativeZipArchiver),
                             }, &mut out, ready_to_process).context("process file transfer upload action")?
                         }
                         UiEvent::Chat(chat_event) => {

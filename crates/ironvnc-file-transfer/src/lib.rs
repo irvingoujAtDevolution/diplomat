@@ -6,8 +6,10 @@ extern crate alloc;
 use alloc::boxed::Box;
 use core::fmt::Debug;
 
-use ironvnc_core::AsAny;
+use ironvnc_core::{AsAny, WriteBuf};
 pub use time::{Date, Month, OffsetDateTime, Time};
+
+// TODO: Use core::io::Error in this module once it's release in 1.81
 
 pub type FileTransferStorage = Box<dyn Storage + Send + Sync + 'static>;
 
@@ -20,10 +22,41 @@ pub trait FileSystemProvider: Send + Sync + Debug {
     /// The file must exist, otherwise an error is expected.
     fn open_storage(&self, path: &str) -> anyhow::Result<FileTransferStorage>;
 
+    /// Removes given [`Storage`]. The file must exist, otherwise an error is expected.
+    fn remove_storage(&self, storage: &mut FileTransferStorage) -> anyhow::Result<()>;
+
+    /// Creates a [`Container`] with the given `name`.
+    fn create_directory(&self, name: &str) -> anyhow::Result<Box<dyn Container>>;
+
+    /// Opens a directory at the given `path`. The directory must exist, otherwise an error is expected.
+    fn open_directory(&self, path: &str) -> anyhow::Result<Box<dyn Container>>;
+
+    /// Checks, whether the file at the given `path` is a directory.
+    fn is_directory(&self, path: &str) -> bool;
+
+    /// Creates a boxed clone of the current [`FileSystemAPIProvider`].
     fn boxed_clone(&self) -> Box<dyn FileSystemProvider>;
 }
 
 impl Clone for Box<dyn FileSystemProvider> {
+    fn clone(&self) -> Self {
+        self.boxed_clone()
+    }
+}
+
+/// A trait that represents a folder API for the `no_std` environment.
+pub trait Container {
+    /// Retrieves the [path][`String`] associated with the container.
+    fn path(&self) -> Option<String>;
+
+    /// Retrieves the [file name][`String`] associated with the container.
+    fn file_name(&self) -> Option<String>;
+
+    /// Creates a boxed clone of the current [`Container`].
+    fn boxed_clone(&self) -> Box<dyn Container>;
+}
+
+impl Clone for Box<dyn Container> {
     fn clone(&self) -> Self {
         self.boxed_clone()
     }
@@ -37,8 +70,11 @@ pub trait Storage: StorageRead + StorageWrite + StorageAdvance + StorageRename +
     /// Returns the last modification time.
     fn modified(&self) -> anyhow::Result<OffsetDateTime>;
 
-    /// Returns file size.
+    /// Returns the file size.
     fn size(&self) -> anyhow::Result<usize>;
+
+    /// Returns the file path.
+    fn path(&self) -> anyhow::Result<String>;
 }
 
 pub trait StorageRename {
@@ -54,6 +90,9 @@ pub trait StorageRename {
 pub trait StorageRead {
     /// A `no_std`-friendly copy of [`std::io::Read::read_exact`].
     fn read_exact(&mut self, dst: &mut [u8]) -> anyhow::Result<()>;
+
+    /// A `no_std`-friendly copy of [`std::io::Read::read_to_end`].
+    fn read_to_end(&mut self, dst: &mut WriteBuf) -> anyhow::Result<()>;
 }
 
 /// A `no_std`-friendly copy of the [`std::io::Write`] trait.
@@ -102,5 +141,31 @@ impl FileTimes {
 
     pub fn modified(&self) -> Option<OffsetDateTime> {
         self.modified
+    }
+}
+
+/// A zip archiver API that a user needs to pass to get a working directory transfer
+/// over UltraVNC file transfer session.
+pub trait ZipArchiver: Send + Sync {
+    /// Creates a zip archive of the `directory`.
+    ///
+    /// # Parameters
+    /// - `directory`: [`Container`] with the directory to be archived.
+    /// - `file_name`: name of the archive.
+    fn zip_directory(&mut self, directory: Box<dyn Container>, file_name: &str) -> anyhow::Result<FileTransferStorage>;
+
+    /// Creates a directory from the zipped archive's data.
+    ///
+    /// # Parameters
+    /// - `data`: an array of bytes of the zipped archive.
+    /// - `directory`: [`Container`] with the directory to be archived.
+    fn unzip_directory(&mut self, data: &[u8], directory: Box<dyn Container>) -> anyhow::Result<()>;
+
+    /// Creates a boxed clone of the current [`ZipArchiver`].
+    fn boxed_clone(&self) -> Box<dyn ZipArchiver>;
+}
+impl Clone for Box<dyn ZipArchiver> {
+    fn clone(&self) -> Self {
+        self.boxed_clone()
     }
 }

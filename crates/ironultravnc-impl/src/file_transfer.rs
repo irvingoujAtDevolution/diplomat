@@ -10,11 +10,15 @@ use ironultravnc_pdu::file_transfer::{
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
 use ironvnc_core::{cast_int, cast_length, Encode, StaticName, VncSlice, VncStr, WriteBuf};
-use ironvnc_file_transfer::{Date, FileSystemProvider, FileTimes, FileTransferStorage, Month, OffsetDateTime, Time};
+use ironvnc_file_transfer::{
+    Date, FileSystemProvider, FileTimes, FileTransferStorage, Month, OffsetDateTime, Time, ZipArchiver,
+};
 use ironvnc_session::SessionResult;
 use simd_adler32::adler32;
 
 const ULTRA_PARTIAL_FILE_PREFIX: &str = "UVNCPFT-";
+const ULTRA_ZIPPED_DIRECTORY_PREFIX: &str = "!UVNCDIR-";
+const ZIP_EXTENSION: &str = ".zip";
 
 pub const ULTRA_FT_BLOCK_SIZE: usize = 8192;
 
@@ -22,6 +26,7 @@ pub const ULTRA_FT_BLOCK_SIZE: usize = 8192;
 pub struct UltraFileTransferCtx {
     pub status: TransferStatus,
     pub fs_provider: Box<dyn FileSystemProvider>,
+    pub zip_archiver: Box<dyn ZipArchiver>,
     pub file_transfer_available: Option<bool>,
     pub server_version: Option<UltraFileTransferVersion>,
 }
@@ -110,17 +115,25 @@ pub struct FtDownloadContext {
     timestamp: Option<SystemTime>,
     zlib_decompressor: Decompressor,
     zlib_buffer: WriteBuf,
+    fs_provider: Box<dyn FileSystemProvider>,
+    zip_archiver: Box<dyn ZipArchiver>,
 }
 
 impl FtDownloadContext {
     pub fn start(
-        fs_provider: &dyn FileSystemProvider,
+        fs_provider: Box<dyn FileSystemProvider>,
+        zip_archiver: Box<dyn ZipArchiver>,
         size: usize,
         file_name: &str,
         timestamp: Option<SystemTime>,
         out: &mut WriteBuf,
     ) -> SessionResult<Self> {
-        let file_name = ULTRA_PARTIAL_FILE_PREFIX.to_string() + file_name;
+        let file_name = if !file_name.starts_with(ULTRA_ZIPPED_DIRECTORY_PREFIX) {
+            ULTRA_PARTIAL_FILE_PREFIX.to_string() + file_name
+        } else {
+            file_name.to_string()
+        };
+
         let mut storage = fs_provider.create_storage(file_name.as_ref())?;
         debug!(?file_name, "Opened a temporary local file");
 
@@ -147,6 +160,8 @@ impl FtDownloadContext {
             storage,
             zlib_decompressor: Decompressor::new(DecompressionConfig::default().with_header()),
             zlib_buffer: WriteBuf::new(),
+            fs_provider,
+            zip_archiver,
         })
     }
 
@@ -178,7 +193,39 @@ impl FtDownloadContext {
                 .set_times(FileTimes::new().set_accessed(date_time).set_modified(date_time))?;
         }
 
-        UltraFileTransfer::SessionEnd.encode_buf(out)?;
+        if let Some(file_name) = self.file_name.clone().strip_prefix(ULTRA_ZIPPED_DIRECTORY_PREFIX) {
+            self.finish_folder_reception(file_name)?;
+        }
+
+        UltraFileTransfer::SessionEnd.encode_buf(out)?; // FIXME: We shouldn't end the session here
+
+        Ok(())
+    }
+
+    fn finish_folder_reception(&mut self, file_name: &str) -> SessionResult<()> {
+        self.storage
+            .rename_file(file_name)
+            .with_context(|| format!("failed to rename a file into {file_name}"))?;
+
+        let file_name = file_name.strip_suffix(ZIP_EXTENSION).unwrap_or(file_name);
+        debug!("Unzipping {} to {}", self.file_name, file_name);
+
+        let mut data = WriteBuf::new();
+        self.storage.rewind()?;
+        self.storage.read_to_end(&mut data)?;
+
+        let container = self
+            .fs_provider
+            .create_directory(file_name)
+            .with_context(|| format!("failed to create folder {file_name}"))?;
+
+        self.zip_archiver
+            .unzip_directory(data.filled(), container)
+            .with_context(|| format!("failed to unzip {}", self.file_name))?;
+
+        self.fs_provider
+            .remove_storage(&mut self.storage)
+            .with_context(|| format!("failed to remove {} archive", self.file_name))?;
 
         Ok(())
     }
@@ -228,21 +275,31 @@ pub struct FtUploadContext {
     compression: bool,
     zlib_compressor: Compressor,
     zlib_buffer: WriteBuf,
+    fs_api_provider: Box<dyn FileSystemProvider>,
 }
 
 impl FtUploadContext {
     pub fn start(
         fs_provider: &dyn FileSystemProvider,
+        mut zip_archiver: Box<dyn ZipArchiver>,
         path: &str,
         dst_path: &str,
         compression: bool,
         out: &mut WriteBuf,
     ) -> SessionResult<Self> {
-        let file_name = file_name_from_path(path).with_context(|| format!("failed to get the name of `{path}`"))?;
+        let mut file_name = file_name_from_path(path).with_context(|| format!("failed to get the name of `{path}`"))?;
+        let storage = if fs_provider.is_directory(path) {
+            file_name = format!("{ULTRA_ZIPPED_DIRECTORY_PREFIX}{file_name}{ZIP_EXTENSION}");
 
-        let storage = fs_provider
-            .open_storage(path)
-            .with_context(|| format!("failed to open `{path}`"))?;
+            zip_archiver
+                .zip_directory(fs_provider.open_directory(path)?, &file_name)
+                .with_context(|| format!("failed to zip {path} folder"))?
+        } else {
+            fs_provider
+                .open_storage(path)
+                .with_context(|| format!("failed to open `{path}`"))?
+        };
+
         let size = storage.size()?;
 
         let timestamp = storage
@@ -276,6 +333,7 @@ impl FtUploadContext {
             compression,
             zlib_compressor: Compressor::new(CompressionConfig::default().with_header()),
             zlib_buffer: WriteBuf::new(),
+            fs_api_provider: fs_provider.boxed_clone(),
         })
     }
 
@@ -342,6 +400,17 @@ impl FtUploadContext {
         };
 
         Ok(file_packet)
+    }
+
+    pub fn finish_file_reception(&mut self) -> SessionResult<()> {
+        if self.file_name.contains(ULTRA_ZIPPED_DIRECTORY_PREFIX) {
+            self.fs_api_provider
+                .remove_storage(&mut self.storage)
+                .context("failed to remove a storage")?;
+            debug!("Removed temporary file `{}`", self.file_name);
+        }
+
+        Ok(())
     }
 }
 
