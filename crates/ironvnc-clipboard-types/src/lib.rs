@@ -86,7 +86,7 @@ impl Clipboard {
     ///
     /// # Parameters
     /// - `formats`: A set of [`ClipboardFormat`] enums representing the formats that are available
-    /// on the remote side and should be sent whenever the clipboard changes.
+    ///   on the remote side and should be sent whenever the clipboard changes.
     pub fn extended_notify(formats: BTreeSet<ClipboardFormat>) -> Self {
         Self::Extended(ExtendedClipboard::Notify { formats })
     }

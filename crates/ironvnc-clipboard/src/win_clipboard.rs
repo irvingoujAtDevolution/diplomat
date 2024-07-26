@@ -17,12 +17,12 @@ impl WinClipboard {
     ///
     /// # Safety
     /// - `handle` must be a valid window handle which should be valid for the lifetime of
-    /// the [`WinClipboard`] instance.
+    ///   the [`WinClipboard`] instance.
     ///
     /// # Notes
     /// - [`WinClipboard`] must be kept alive for the lifetime of the [`crate::CliprdrProxy`] instance. If
-    /// [`WinClipboard`] is dropped, the [`crate::CliprdrProxy`] instance will be unusable (channel receiver
-    /// will be closed).
+    ///   [`WinClipboard`] is dropped, the [`crate::CliprdrProxy`] instance will be unusable (channel receiver
+    ///   will be closed).
     pub unsafe fn init(
         handle: windows::Win32::Foundation::HWND,
         cliprdr_event_sender: impl CliprdrMessageSender + 'static,

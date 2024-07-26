@@ -98,7 +98,7 @@ impl CliprdrProxy {
     /// * `cliprdr_factory` - cliprdr backend factory provided by the OS-specific clipboard implementation.
     /// * `proxy_rx` - receiving side of the channel created by [`cliprdr_proxy_channel`].
     /// * `client_tx` - transmitting side of the channel, which will be used to send messages to
-    /// the VNC server.
+    ///   the VNC server.
     pub fn new(
         cliprdr_factory: Box<dyn CliprdrBackendFactory + Send>,
         proxy_rx: CliprdrProxyRx,

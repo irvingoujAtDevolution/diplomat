@@ -44,8 +44,9 @@ impl Hint for ScreenHint {
 ///          The status code in the y-position field must be used to determine which.
 /// * 2 -    Another client requested a change of the screen layout and the server approved it.
 ///          A rectangle with this code is never sent if the server denied the request to learn the server's current state.
+///
 /// More reasons may be added in the future.
-/// Clients should treat an unknown value as a server-side change (i.e. as if x-position was set to zero)
+/// Clients should treat an unknown value as a server-side change (i.e. as if x-position was set to zero).
 ///
 /// The pseudo-rectangle's y-position indicates the status code for a change requested by a client:
 /// * 0 -    No error
@@ -53,10 +54,11 @@ impl Hint for ScreenHint {
 /// * 2 -    Out of resources
 /// * 3 -    Invalid screen layout
 /// * 4 -    Request forwarded (might complete asynchronously)
-/// This field shall be set to zero by the server and ignored by clients when not defined.
-/// Other error codes may be added in the future and clients must treat them as an unknown failure
 ///
-/// The The pseudo-rectangle's width and height indicates the new width and height of the framebuffer.
+/// This field shall be set to zero by the server and ignored by clients when not defined.
+/// Other error codes may be added in the future and clients must treat them as an unknown failure.
+///
+/// The pseudo-rectangle's width and height indicates the new width and height of the framebuffer.
 ///
 /// The encoding data contains a list of Screens which define the position and dimensions of heads within the framebuffer extents.
 ///
