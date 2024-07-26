@@ -1,7 +1,8 @@
 use ironard_pdu::{
-    ArdAutoPasteboard, ArdClientMessage, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha,
     ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent,
-    ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdStateChange, ArdViewerInfo,
+    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay,
+    ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::chat::UltraChatMessage;
@@ -21,13 +22,15 @@ use ironvnc_rfbext_pdu::fence::Fence;
 use ironvnc_rfbext_pdu::last_rect::LastRect;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfbext_pdu::server::ServerCutTextExtended;
-use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
+use ironvnc_rfc6143_pdu::client::{
+    ClientCutText, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat,
+};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
 use ironvnc_rfc6143_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
-use ironvnc_rfc6143_pdu::server::{Bell, SetColorMapEntries};
+use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 
 pub fn oracle(data: &[u8]) {
     decode::<ProtocolVersion>(data);
@@ -43,12 +46,21 @@ pub fn oracle(data: &[u8]) {
     decode::<DhChallenge>(data);
     decode::<MsLogon2DhChallenge>(data);
     decode::<MsLogon2Response>(data);
-    decode::<MandatoryClientMessage>(data);
+    decode::<SetPixelFormat>(data);
+    decode::<SetEncodings>(data);
+    decode::<FramebufferUpdateRequest>(data);
+    decode::<KeyEvent>(data);
+    decode::<PointerEvent>(data);
+    decode::<ClientCutText>(data);
     decode::<ClientCutTextExtended>(data);
     decode::<SetColorMapEntries>(data);
     decode::<Bell>(data);
+    decode::<ServerCutText>(data);
     decode::<ServerCutTextExtended>(data);
-    decode::<ArdClientMessage>(data);
+    decode::<ArdAutoFrameUpdate>(data);
+    decode::<ArdSetDisplay>(data);
+    decode::<ArdScrollWheelEvent>(data);
+    decode::<ArdSetServerScaling>(data);
     decode::<ArdDisplayInfo>(data);
     decode::<ArdDisplayInfo2>(data);
     decode::<ArdCursorImageAlpha>(data);

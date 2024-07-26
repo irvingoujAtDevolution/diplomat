@@ -19,8 +19,8 @@ pub use self::encoding_context::*;
 pub mod framebuffer_context;
 pub use self::framebuffer_context::*;
 
-mod server_message;
-pub use self::server_message::*;
+pub mod framebuffer_update;
+pub use self::framebuffer_update::*;
 
 pub fn from_data<'a, T: arbitrary::Arbitrary<'a>>(data: &'a [u8]) -> arbitrary::Result<T> {
     let mut unstructured = arbitrary::unstructured::Unstructured::new(data);

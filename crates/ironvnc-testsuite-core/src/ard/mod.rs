@@ -1,11 +1,11 @@
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClientMessage, ArdClipboardData,
-    ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard,
-    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay,
-    ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData,
-    OwnedArdClipboardFlavor, OwnedArdClipboardItem, OwnedArdCursorImageAlpha, OwnedArdServerClipboardResponse,
-    OwnedArdServerDragEvent, OwnedArdStateChange,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor,
+    ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2,
+    ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
+    ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData, OwnedArdClipboardFlavor,
+    OwnedArdClipboardItem, OwnedArdCursorImageAlpha, OwnedArdServerClipboardResponse, OwnedArdServerDragEvent,
+    OwnedArdStateChange,
 };
 use ironvnc_core::{Hint, StaticHint as _, VncSlice};
 use proptest::array::{uniform16, uniform32};
@@ -47,15 +47,6 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(ard_auto_pasteboard()).prop_map(|(_, payload)| (ArdAutoPasteboard::HINT, payload)),
     ]
     .no_shrink()
-}
-
-pub fn ard_client_message() -> impl Strategy<Value = ArdClientMessage> {
-    prop_oneof![
-        ard_auto_frame_update().prop_map(ArdClientMessage::ArdAutoFrameUpdate),
-        ard_set_display().prop_map(ArdClientMessage::ArdSetDisplay),
-        ard_scroll_wheel_event().prop_map(ArdClientMessage::ArdScrollWheelEvent),
-        ard_set_server_scaling().prop_map(ArdClientMessage::ArdSetServerScaling),
-    ]
 }
 
 prop_compose! {

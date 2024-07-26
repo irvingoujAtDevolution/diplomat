@@ -6,8 +6,7 @@ use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags, OwnedFence};
 use ironvnc_rfbext_pdu::last_rect::LastRect;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::{
-    ClientCutText, FramebufferUpdateRequest, KeyEvent, MandatoryClientMessage, MouseButtonMask,
-    OwnedMandatoryClientMessage, PointerEvent, SetEncodings, SetPixelFormat,
+    ClientCutText, FramebufferUpdateRequest, KeyEvent, MouseButtonMask, PointerEvent, SetEncodings, SetPixelFormat,
 };
 use ironvnc_rfc6143_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
@@ -16,8 +15,7 @@ use ironvnc_rfc6143_pdu::handshake::{
 use ironvnc_rfc6143_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_rfc6143_pdu::server::{
-    Bell, Color, FramebufferUpdate, MandatoryServerMessage, OwnedFramebufferUpdate, OwnedMandatoryServerMessage,
-    ServerCutText, SetColorMapEntries,
+    Bell, Color, FramebufferUpdate, OwnedFramebufferUpdate, ServerCutText, SetColorMapEntries,
 };
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -243,17 +241,6 @@ pub fn server_init() -> impl Strategy<Value = OwnedServerInit> {
         )
 }
 
-pub fn mandatory_client_message() -> impl Strategy<Value = OwnedMandatoryClientMessage> {
-    prop_oneof![
-        set_pixel_format().prop_map(MandatoryClientMessage::SetPixelFormat),
-        set_encodings().prop_map(MandatoryClientMessage::SetEncodings),
-        framebuffer_update_request().prop_map(MandatoryClientMessage::FramebufferUpdateRequest),
-        key_event().prop_map(MandatoryClientMessage::KeyEvent),
-        pointer_event().prop_map(MandatoryClientMessage::PointerEvent),
-        client_cut_text().prop_map(MandatoryClientMessage::ClientCutText),
-    ]
-}
-
 pub fn set_pixel_format() -> impl Strategy<Value = SetPixelFormat> {
     unsound_pixel_format().prop_map(|pixel_format| SetPixelFormat { pixel_format })
 }
@@ -310,17 +297,8 @@ pub fn pointer_event() -> impl Strategy<Value = PointerEvent> {
         })
 }
 
-pub fn mandatory_server_message() -> impl Strategy<Value = OwnedMandatoryServerMessage> {
-    prop_oneof![
-        framebuffer_update().prop_map(|(_pixel_format, message)| MandatoryServerMessage::FramebufferUpdate(message)),
-        set_color_map_entries().prop_map(MandatoryServerMessage::SetColorMapEntries),
-        bell().prop_map(MandatoryServerMessage::Bell),
-        server_cut_text().prop_map(MandatoryServerMessage::ServerCutText),
-    ]
-}
-
 prop_compose! {
-    pub fn framebuffer_update()
+    pub fn framebuffer_update_with_pixel_format()
     (
         // Big amount of rectangles will cause high memory usage and time consuming values generation.
         number_of_rectangles in 1..3_usize,
@@ -345,6 +323,10 @@ prop_compose! {
             }
         )
     }
+}
+
+pub fn framebuffer_update() -> impl Strategy<Value = OwnedFramebufferUpdate> {
+    framebuffer_update_with_pixel_format().prop_map(|(_pixel_format, message)| message)
 }
 
 pub fn color() -> impl Strategy<Value = Color> {

@@ -15,9 +15,8 @@ use core::mem::size_of;
 
 use ironvnc_core::{
     BodyFindLength, BodyFindLengthWithCtx, Decode, DecodeBody, DecodeWithContext, Encode, EncodeBody, EncodingId,
-    EncodingSet, Error, FindLength as _, FindLengthWithCtx, GetHint, Hint, IntoOwned, NeedsContext, Padding, Pdu,
-    PixelFormat, ReadCursor, Rectangle, RectangleHeader, ServerPdu, StaticHint, StaticName, TypeTag, VncStr,
-    WriteCursor,
+    EncodingSet, Error, FindLength as _, FindLengthWithCtx, Hint, IntoOwned, NeedsContext, Padding, Pdu, PixelFormat,
+    ReadCursor, Rectangle, RectangleHeader, ServerPdu, StaticHint, StaticName, TypeTag, VncStr, WriteCursor,
 };
 
 use crate::clipboard::Rfc6143Clipboard;
@@ -47,141 +46,10 @@ impl Hint for ServerPduHint {
     }
 }
 
-// TODO(@CBenoit): consider removing this type
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MandatoryServerMessage<'a> {
-    FramebufferUpdate(FramebufferUpdate<'a>),
-    SetColorMapEntries(SetColorMapEntries),
-    Bell(Bell),
-    ServerCutText(ServerCutText<'a>),
-}
-
 #[derive(Clone, Copy)]
-pub struct MandatoryServerMessageContext<'a> {
+pub struct FramebufferUpdateContext<'a> {
     pub pixel_format: PixelFormat,
     pub encoding_set: &'a dyn EncodingSet,
-}
-
-#[cfg(feature = "arbitrary")]
-impl<'a> ironvnc_core::ArbitraryWithContext<'a> for MandatoryServerMessage<'a> {
-    type Context<'ctx> = &'ctx MandatoryServerMessageContext<'ctx>;
-
-    fn arbitrary_with_context<'ctx>(
-        u: &mut arbitrary::Unstructured<'a>,
-        ctx: Self::Context<'ctx>,
-    ) -> arbitrary::Result<Self> {
-        use arbitrary::Arbitrary as _;
-
-        match u.choose_index(4)? {
-            0 => Ok(MandatoryServerMessage::FramebufferUpdate(
-                FramebufferUpdate::arbitrary_with_context(u, ctx)?,
-            )),
-            1 => Ok(MandatoryServerMessage::SetColorMapEntries(
-                SetColorMapEntries::arbitrary(u)?,
-            )),
-            2 => Ok(MandatoryServerMessage::Bell(Bell::arbitrary(u)?)),
-            3 => Ok(MandatoryServerMessage::ServerCutText(ServerCutText::arbitrary(u)?)),
-            _ => unreachable!(),
-        }
-    }
-}
-
-impl Pdu for MandatoryServerMessage<'_> {}
-
-impl StaticName for MandatoryServerMessage<'_> {
-    const NAME: &'static str = "MandatoryServerMessage";
-}
-
-pub type OwnedMandatoryServerMessage = MandatoryServerMessage<'static>;
-
-impl IntoOwned for MandatoryServerMessage<'_> {
-    type Owned = OwnedMandatoryServerMessage;
-
-    fn into_owned(self) -> Self::Owned {
-        match self {
-            MandatoryServerMessage::FramebufferUpdate(message) => {
-                MandatoryServerMessage::FramebufferUpdate(message.into_owned())
-            }
-            MandatoryServerMessage::SetColorMapEntries(message) => MandatoryServerMessage::SetColorMapEntries(message),
-            MandatoryServerMessage::Bell(message) => MandatoryServerMessage::Bell(message),
-            MandatoryServerMessage::ServerCutText(message) => {
-                MandatoryServerMessage::ServerCutText(message.into_owned())
-            }
-        }
-    }
-}
-
-impl<'a> ServerPdu for MandatoryServerMessage<'a> {}
-
-impl NeedsContext for MandatoryServerMessage<'_> {
-    type Context<'ctx> = &'ctx MandatoryServerMessageContext<'ctx>;
-}
-
-impl<'a> FindLengthWithCtx for MandatoryServerMessage<'a> {
-    const FIXED_PART_SIZE: usize = 1 /* message-type */;
-
-    fn find_frame_length_with_ctx(bytes: &[u8], ctx: Self::Context<'_>) -> Result<Option<usize>, Error> {
-        check_fixed_part_size!(in: bytes);
-
-        match bytes[0] {
-            0 => FramebufferUpdate::find_frame_length_with_ctx(bytes, ctx),
-            1 => SetColorMapEntries::find_frame_length(bytes),
-            2 => Bell::find_frame_length(bytes),
-            3 => ServerCutText::find_frame_length(bytes),
-            unexpected => Err(Error::UnexpectedMessageType {
-                name: Self::NAME,
-                got: unexpected,
-            }),
-        }
-    }
-}
-
-impl GetHint for MandatoryServerMessage<'_> {
-    fn hint(&self) -> &'static dyn Hint {
-        match self {
-            MandatoryServerMessage::FramebufferUpdate(_) => FramebufferUpdate::HINT,
-            MandatoryServerMessage::SetColorMapEntries(_) => SetColorMapEntries::HINT,
-            MandatoryServerMessage::Bell(_) => Bell::HINT,
-            MandatoryServerMessage::ServerCutText(_) => ServerCutText::HINT,
-        }
-    }
-}
-
-impl<'a> Encode for MandatoryServerMessage<'a> {
-    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        match self {
-            MandatoryServerMessage::FramebufferUpdate(message) => message.encode_cursor(dst),
-            MandatoryServerMessage::SetColorMapEntries(message) => message.encode_cursor(dst),
-            MandatoryServerMessage::Bell(message) => message.encode_cursor(dst),
-            MandatoryServerMessage::ServerCutText(message) => message.encode_cursor(dst),
-        }
-    }
-
-    fn frame_length(&self) -> usize {
-        match self {
-            MandatoryServerMessage::FramebufferUpdate(message) => message.frame_length(),
-            MandatoryServerMessage::SetColorMapEntries(message) => message.frame_length(),
-            MandatoryServerMessage::Bell(message) => message.frame_length(),
-            MandatoryServerMessage::ServerCutText(message) => message.frame_length(),
-        }
-    }
-}
-
-impl<'de> DecodeWithContext<'de> for MandatoryServerMessage<'de> {
-    fn decode_cursor_with_context<'ctx>(src: &mut ReadCursor<'de>, ctx: Self::Context<'ctx>) -> Result<Self, Error> {
-        ensure_fixed_part_size!(in: src);
-
-        match src.peek_u8() {
-            0 => FramebufferUpdate::decode_cursor_with_context(src, ctx).map(MandatoryServerMessage::FramebufferUpdate),
-            1 => SetColorMapEntries::decode_cursor(src).map(MandatoryServerMessage::SetColorMapEntries),
-            2 => Bell::decode_cursor(src).map(MandatoryServerMessage::Bell),
-            3 => ServerCutText::decode_cursor(src).map(MandatoryServerMessage::ServerCutText),
-            unexpected => Err(Error::UnexpectedMessageType {
-                name: Self::NAME,
-                got: unexpected,
-            }),
-        }
-    }
 }
 
 /// A framebuffer update consists of a sequence of rectangles of pixel data which
@@ -223,7 +91,7 @@ impl TypeTag for FramebufferUpdate<'_> {
 }
 
 impl NeedsContext for FramebufferUpdate<'_> {
-    type Context<'ctx> = &'ctx MandatoryServerMessageContext<'ctx>;
+    type Context<'ctx> = &'ctx FramebufferUpdateContext<'ctx>;
 }
 
 impl BodyFindLengthWithCtx for FramebufferUpdate<'_> {
@@ -343,7 +211,7 @@ impl<'a> arbitrary::Arbitrary<'a> for FramebufferUpdate<'a> {
 
 #[cfg(feature = "arbitrary")]
 impl<'a> ironvnc_core::ArbitraryWithContext<'a> for FramebufferUpdate<'a> {
-    type Context<'ctx> = &'ctx MandatoryServerMessageContext<'ctx>;
+    type Context<'ctx> = &'ctx FramebufferUpdateContext<'ctx>;
 
     fn arbitrary_with_context<'ctx>(
         u: &mut arbitrary::Unstructured<'a>,

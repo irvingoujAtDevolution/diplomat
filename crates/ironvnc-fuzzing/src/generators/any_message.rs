@@ -1,8 +1,8 @@
 use ironard_pdu::{
-    ArdAutoPasteboard, ArdClientMessage, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha,
     ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent,
-    ArdRequestClipboard, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdStateChange,
-    ArdViewerInfo,
+    ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent,
+    ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::chat::UltraChatMessage;
@@ -21,12 +21,15 @@ use ironvnc_rfbext_pdu::fence::Fence;
 use ironvnc_rfbext_pdu::last_rect::LastRect;
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfbext_pdu::server::ServerCutTextExtended;
-use ironvnc_rfc6143_pdu::client::MandatoryClientMessage;
+use ironvnc_rfc6143_pdu::client::{
+    ClientCutText, FramebufferUpdateRequest, KeyEvent, PointerEvent, SetEncodings, SetPixelFormat,
+};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
 use ironvnc_rfc6143_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
+use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 
 macro_rules! wrapper {
     (pub enum $name:ident $( < $lt:lifetime > )? ; with $( $msg_ty:ident $( < $variant_lt:lifetime > )?, )+) => {
@@ -103,10 +106,21 @@ wrapper! {
         DhChallenge<'a>,
         MsLogon2DhChallenge,
         MsLogon2Response,
-        MandatoryClientMessage<'a>,
+        ClientCutText<'a>,
         ClientCutTextExtended<'a>,
+        SetPixelFormat,
+        SetEncodings,
+        FramebufferUpdateRequest,
+        KeyEvent,
+        PointerEvent,
+        SetColorMapEntries,
+        Bell,
+        ServerCutText<'a>,
         ServerCutTextExtended<'a>,
-        ArdClientMessage,
+        ArdAutoFrameUpdate,
+        ArdSetDisplay,
+        ArdScrollWheelEvent,
+        ArdSetServerScaling,
         ArdDisplayInfo,
         ArdDisplayInfo2,
         ArdCursorImageAlpha<'a>,

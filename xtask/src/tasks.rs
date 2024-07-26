@@ -14,7 +14,7 @@ const FUZZ_TARGETS: &[&str] = &[
     "message_decoding",
     "round_trip",
     "client_connector",
-    "server_pdus_round_trip",
+    "framebuffer_update",
     "encodings",
 ];
 const COV_IGNORE_REGEX: &str =

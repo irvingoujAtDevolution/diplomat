@@ -10,7 +10,7 @@ use ironvnc_core::{
 use ironvnc_graphics::{Framebuffer, PointerIcon, COLOR_DARK};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, MouseButtonMask};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
-use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, MandatoryServerMessageContext};
+use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, FramebufferUpdateContext};
 
 use crate::{
     ActionHandler, EventQueue, Extensions, FramebufferOp, FramebufferOpQueue, IntoBox, MessageHandler,
@@ -265,7 +265,7 @@ impl Session {
 
         let length = if message_type == FramebufferUpdate::MESSAGE_TYPE {
             let current_display = self.ctx.current_display();
-            let ctx = MandatoryServerMessageContext {
+            let ctx = FramebufferUpdateContext {
                 pixel_format: current_display.pixel_format,
                 encoding_set: self.ctx.encoding_set.as_ref(),
             };
@@ -320,7 +320,7 @@ impl Session {
 
             let pixel_format = self.ctx.current_display().pixel_format;
 
-            let message_ctx = MandatoryServerMessageContext {
+            let message_ctx = FramebufferUpdateContext {
                 pixel_format,
                 encoding_set: self.ctx.encoding_set.as_ref(),
             };

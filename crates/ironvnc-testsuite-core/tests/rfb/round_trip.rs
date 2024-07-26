@@ -20,7 +20,7 @@ use ironvnc_rfc6143_pdu::security::{
     VncAuthenticationResponse,
 };
 use ironvnc_rfc6143_pdu::server::{
-    Bell, FramebufferUpdate, MandatoryServerMessageContext, ServerPduHint, SetColorMapEntries,
+    Bell, FramebufferUpdate, FramebufferUpdateContext, ServerPduHint, SetColorMapEntries,
 };
 use ironvnc_testsuite_core::{
     assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, rfb, TestEncodingSet,
@@ -29,8 +29,8 @@ use proptest::prelude::*;
 
 #[test]
 fn framebuffer_update() {
-    proptest!(|((pixel_format, message) in rfb::framebuffer_update())| {
-        let ctx = MandatoryServerMessageContext { pixel_format, encoding_set: &TestEncodingSet };
+    proptest!(|((pixel_format, message) in rfb::framebuffer_update_with_pixel_format())| {
+        let ctx = FramebufferUpdateContext { pixel_format, encoding_set: &TestEncodingSet };
 
         let buf = message.encode_vec().expect("message payload");
 
@@ -67,15 +67,20 @@ encode_decode_round_trip_tests! {
     security_result_v33;
     client_init;
     server_init;
-    mandatory_client_message;
+    set_pixel_format;
+    set_encodings;
+    framebuffer_update_request;
+    key_event;
+    pointer_event;
     client_cut_text_extended;
-    server_cut_text_extended;
+    client_cut_text;
     vnc_authentication_challenge;
     vnc_authentication_response;
     dh_challenge;
     set_color_map_entries;
     bell;
     server_cut_text;
+    server_cut_text_extended;
     screen;
     extended_desktop_size;
     set_desktop_size;

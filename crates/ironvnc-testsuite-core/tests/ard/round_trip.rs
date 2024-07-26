@@ -60,8 +60,11 @@ fn any_payload() {
 
 encode_decode_round_trip_tests! {
     generator_module: ard,
-    ard_client_message;
     ard_display;
+    ard_auto_frame_update;
+    ard_set_display;
+    ard_scroll_wheel_event;
+    ard_set_server_scaling;
     ard_display_info;
     ard_display2;
     ard_display_info2;

@@ -16,8 +16,8 @@ use core::fmt;
 
 use bitflags::bitflags;
 use ironvnc_core::{
-    BodyFindLength, ClientPdu, Decode, DecodeBody, Encode, EncodeBody, EncodingId, Error, FindLength, GetHint, Hint,
-    IntoOwned, Padding, PixelFormat, ReadCursor, StaticHint, StaticName as _, TypeTag, VncStr, WriteCursor,
+    BodyFindLength, ClientPdu, Decode, DecodeBody, Encode, EncodeBody, EncodingId, Error, FindLength, Hint, IntoOwned,
+    Padding, PixelFormat, ReadCursor, StaticHint, TypeTag, VncStr, WriteCursor,
 };
 
 use crate::clipboard::Rfc6143Clipboard;
@@ -47,126 +47,6 @@ impl Hint for ClientPduHint {
             Self::KeyEvent => "KeyEvent",
             Self::PointerEvent => "PointerEvent",
             Self::ClientCutText => "ClientCutText",
-        }
-    }
-}
-
-// TODO(@CBenoit): consider removing this type
-/// Convenience enum wrapping the client to server messages that all servers must support.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum MandatoryClientMessage<'a> {
-    SetPixelFormat(SetPixelFormat),
-    SetEncodings(SetEncodings),
-    FramebufferUpdateRequest(FramebufferUpdateRequest),
-    KeyEvent(KeyEvent),
-    PointerEvent(PointerEvent),
-    ClientCutText(ClientCutText<'a>),
-}
-
-impl_pdu_borrowing!(MandatoryClientMessage, OwnedMandatoryClientMessage);
-
-impl ClientPdu for MandatoryClientMessage<'_> {}
-
-impl GetHint for MandatoryClientMessage<'_> {
-    fn hint(&self) -> &'static dyn Hint {
-        match self {
-            Self::SetPixelFormat(_) => SetPixelFormat::HINT,
-            Self::SetEncodings(_) => SetEncodings::HINT,
-            Self::FramebufferUpdateRequest(_) => FramebufferUpdateRequest::HINT,
-            Self::KeyEvent(_) => KeyEvent::HINT,
-            Self::PointerEvent(_) => PointerEvent::HINT,
-            Self::ClientCutText(_) => ClientCutText::HINT,
-        }
-    }
-}
-
-impl FindLength for MandatoryClientMessage<'_> {
-    const FIXED_PART_SIZE: usize = 1 /* message-type */;
-
-    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
-        check_fixed_part_size!(in: bytes);
-
-        match bytes[0] {
-            0 => SetPixelFormat::find_frame_length(bytes),
-            2 => SetEncodings::find_frame_length(bytes),
-            3 => FramebufferUpdateRequest::find_frame_length(bytes),
-            4 => KeyEvent::find_frame_length(bytes),
-            5 => PointerEvent::find_frame_length(bytes),
-            6 => ClientCutText::find_frame_length(bytes),
-            unexpected @ (1 | 7..) => Err(Error::UnexpectedMessageType {
-                name: Self::NAME,
-                got: unexpected,
-            }),
-        }
-    }
-}
-
-impl Encode for MandatoryClientMessage<'_> {
-    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        match self {
-            Self::SetPixelFormat(message) => message.encode_cursor(dst),
-            Self::SetEncodings(message) => message.encode_cursor(dst),
-            Self::FramebufferUpdateRequest(message) => message.encode_cursor(dst),
-            Self::KeyEvent(message) => message.encode_cursor(dst),
-            Self::PointerEvent(message) => message.encode_cursor(dst),
-            Self::ClientCutText(message) => message.encode_cursor(dst),
-        }
-    }
-
-    fn frame_length(&self) -> usize {
-        match self {
-            Self::SetPixelFormat(message) => message.frame_length(),
-            Self::SetEncodings(message) => message.frame_length(),
-            Self::FramebufferUpdateRequest(message) => message.frame_length(),
-            Self::KeyEvent(message) => message.frame_length(),
-            Self::PointerEvent(message) => message.frame_length(),
-            Self::ClientCutText(message) => message.frame_length(),
-        }
-    }
-}
-
-impl<'a, 'de: 'a> Decode<'de> for MandatoryClientMessage<'a> {
-    fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
-    where
-        Self: Sized,
-    {
-        ensure_fixed_part_size!(in: src);
-
-        let message = match src.peek_u8() {
-            0 => SetPixelFormat::decode_cursor(src).map(MandatoryClientMessage::SetPixelFormat)?,
-            2 => SetEncodings::decode_cursor(src).map(MandatoryClientMessage::SetEncodings)?,
-            3 => FramebufferUpdateRequest::decode_cursor(src).map(MandatoryClientMessage::FramebufferUpdateRequest)?,
-            4 => KeyEvent::decode_cursor(src).map(MandatoryClientMessage::KeyEvent)?,
-            5 => PointerEvent::decode_cursor(src).map(MandatoryClientMessage::PointerEvent)?,
-            6 => ClientCutText::decode_cursor(src).map(MandatoryClientMessage::ClientCutText)?,
-            unexpected @ (1 | 7..) => {
-                return Err(Error::UnexpectedMessageType {
-                    name: Self::NAME,
-                    got: unexpected,
-                });
-            }
-        };
-
-        Ok(message)
-    }
-}
-
-impl IntoOwned for MandatoryClientMessage<'_> {
-    type Owned = OwnedMandatoryClientMessage;
-
-    fn into_owned(self) -> Self::Owned {
-        match self {
-            MandatoryClientMessage::SetPixelFormat(message) => OwnedMandatoryClientMessage::SetPixelFormat(message),
-            MandatoryClientMessage::SetEncodings(message) => OwnedMandatoryClientMessage::SetEncodings(message),
-            MandatoryClientMessage::FramebufferUpdateRequest(message) => {
-                OwnedMandatoryClientMessage::FramebufferUpdateRequest(message)
-            }
-            MandatoryClientMessage::KeyEvent(message) => OwnedMandatoryClientMessage::KeyEvent(message),
-            MandatoryClientMessage::PointerEvent(message) => OwnedMandatoryClientMessage::PointerEvent(message),
-            MandatoryClientMessage::ClientCutText(message) => {
-                OwnedMandatoryClientMessage::ClientCutText(message.into_owned())
-            }
         }
     }
 }

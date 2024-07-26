@@ -1,13 +1,13 @@
 use core::fmt;
 
 use ironvnc_core::{DecodeWithContext, Encode, Error, FindLengthWithCtx, WriteCursor};
-use ironvnc_rfc6143_pdu::server::{MandatoryServerMessage, MandatoryServerMessageContext};
+use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, FramebufferUpdateContext};
 
 use crate::encodings::FuzzEncodingSet;
 
-pub struct ServerMessage<'a>(pub MandatoryServerMessageContext<'a>, pub MandatoryServerMessage<'a>);
+pub struct FramebufferUpdateMessage<'a>(pub FramebufferUpdateContext<'a>, pub FramebufferUpdate<'a>);
 
-impl fmt::Debug for ServerMessage<'_> {
+impl fmt::Debug for FramebufferUpdateMessage<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FuzzServerMessage")
             .field("pixel_format", &self.0.pixel_format)
@@ -16,24 +16,24 @@ impl fmt::Debug for ServerMessage<'_> {
     }
 }
 
-impl<'a> arbitrary::Arbitrary<'a> for ServerMessage<'a> {
+impl<'a> arbitrary::Arbitrary<'a> for FramebufferUpdateMessage<'a> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         use ironvnc_core::ArbitraryWithContext as _;
 
         let pixel_format = u.arbitrary()?;
 
-        let ctx = MandatoryServerMessageContext {
+        let ctx = FramebufferUpdateContext {
             pixel_format,
             encoding_set: &FuzzEncodingSet,
         };
 
-        let mandatory_server_message = MandatoryServerMessage::arbitrary_with_context(u, &ctx)?;
+        let mandatory_server_message = FramebufferUpdate::arbitrary_with_context(u, &ctx)?;
 
         Ok(Self(ctx, mandatory_server_message))
     }
 }
 
-impl<'a> ServerMessage<'a> {
+impl<'a> FramebufferUpdateMessage<'a> {
     pub fn frame_length(&self) -> usize {
         self.1.frame_length()
     }
@@ -42,14 +42,14 @@ impl<'a> ServerMessage<'a> {
         self.1.encode_cursor(dst)
     }
 
-    pub fn find_frame_length(bytes: &[u8], ctx: &MandatoryServerMessageContext) -> Result<Option<usize>, Error> {
-        MandatoryServerMessage::find_frame_length_with_ctx(bytes, ctx)
+    pub fn find_frame_length(bytes: &[u8], ctx: &FramebufferUpdateContext) -> Result<Option<usize>, Error> {
+        FramebufferUpdate::find_frame_length_with_ctx(bytes, ctx)
     }
 
     pub fn decode_with_context(
         bytes: &'a [u8],
-        ctx: &MandatoryServerMessageContext,
-    ) -> Result<MandatoryServerMessage<'a>, Error> {
-        MandatoryServerMessage::decode_with_context(bytes, ctx)
+        ctx: &FramebufferUpdateContext,
+    ) -> Result<FramebufferUpdate<'a>, Error> {
+        FramebufferUpdate::decode_with_context(bytes, ctx)
     }
 }
