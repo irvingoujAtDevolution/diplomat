@@ -2,7 +2,7 @@
 name = "ironvnc-iced"
 version = "0.1.0"
 readme = "README.md"
-description = "UI elements implemention via iced-rs"
+description = "UI elements implementation via iced-rs"
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true

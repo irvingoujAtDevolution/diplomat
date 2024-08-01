@@ -34,7 +34,26 @@ jobs:
 
       - name: Check formatting
         run: cargo xtask check fmt -v
-  
+
+  typos:
+    name: Check typos
+    runs-on: ubuntu-20.04
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2.7.3
+        with:
+          cache-directories: |
+            ./.cargo/local_root/bin
+
+      - name: typos (prepare)
+        run: cargo xtask check install -v
+
+      - name: typos (check)
+        run: cargo xtask check typos -v
+
   lints:
     name: Lints [${{ matrix.os }}]
     runs-on: ${{ matrix.runner }}
@@ -54,6 +73,9 @@ jobs:
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.7.3
+        with:
+          cache-directories: |
+            ./.cargo/local_root/bin
 
       - name: Check clippy
         run: cargo xtask check lints -v
@@ -71,6 +93,9 @@ jobs:
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.7.3
+        with:
+          cache-directories: |
+            ./.cargo/local_root/bin
 
       - name: Prepare runner
         run: sudo apt install wabt
@@ -97,6 +122,9 @@ jobs:
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.7.3
+        with:
+          cache-directories: |
+            ./.cargo/local_root/bin
 
       - name: Test [${{ matrix.os }}]
         run: cargo xtask check tests -v
@@ -115,6 +143,8 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.7.3
         with:
+          cache-directories: |
+            ./.cargo/local_root/bin
           workspaces: fuzz -> target
 
       - name: Fuzz subcommand installation cache

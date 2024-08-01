@@ -21,10 +21,10 @@ TASKS:
                       Minify fuzzing corpus for a specific target (or all if unspecified)
   fuzz corpus-push    Push fuzzing corpus to Azure storage
   fuzz corpus-fetch   Fetch fuzzing corpus from Azure storage
-  duvet install       Install appropriate duvet binary in ./target/bin folder
+  duvet install       Install appropriate duvet binary in ./.cargo/local_root folder
   duvet report        Generates specification compliance report
   deploy gh-pages     Deploys GitHub pages
-  cov install         Install cargo-llvm-cov in ./target/bin folder
+  cov install         Install cargo-llvm-cov in ./.cargo/local_root folder
   cov update          Updates coverage data in the cov-data branch
   cov report [--html] Generates a coverage report (optionally, a HTML report)
   cov report-gh --repo <REPO_NAME> --pr <PR_ID>
@@ -45,7 +45,9 @@ pub struct Args {
 pub enum Action {
     ShowHelp,
     CheckAll,
+    CheckInstall,
     CheckFmt,
+    CheckTypos,
     CheckTests,
     CheckLints,
     CheckWasm,
@@ -86,10 +88,12 @@ pub fn parse_args() -> anyhow::Result<Args> {
             Some("ci") => Action::CheckAll,
             Some("check") => match args.subcommand()?.as_deref() {
                 Some("fmt") => Action::CheckFmt,
+                Some("typos") => Action::CheckTypos,
                 Some("tests") => Action::CheckTests,
                 Some("lints") => Action::CheckLints,
                 Some("wasm") => Action::CheckWasm,
                 Some("locks") => Action::CheckLocks,
+                Some("install") => Action::CheckInstall,
                 Some("all") | None => Action::CheckAll,
                 Some(_) => anyhow::bail!("Unknown check action"),
             },

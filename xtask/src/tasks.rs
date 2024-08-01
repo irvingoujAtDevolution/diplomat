@@ -3,12 +3,11 @@ use core::fmt;
 use anyhow::Context as _;
 use xshell::{cmd, Shell};
 
+use crate::bin_install::{cargo_install, get_local_binary_path, is_installed, CargoInstallOptions};
+use crate::bin_version::{CARGO_FUZZ, CARGO_LLVM_COV, DUVET, NIGHTLY_TOOLCHAIN, TYPOS_CLI, WABT_VERSION};
 use crate::section::Section;
+use crate::{local_cargo_root, CARGO};
 
-const CARGO: &str = env!("CARGO");
-const DUVET_VERSION: &str = "0.2.0";
-const WABT_VERSION: &str = "1.0.33";
-const CARGO_LLVM_COV_VERSION: &str = "0.6.8";
 const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
 const FUZZ_TARGETS: &[&str] = &[
     "message_decoding",
@@ -20,7 +19,6 @@ const FUZZ_TARGETS: &[&str] = &[
 const COV_IGNORE_REGEX: &str =
     "(xtask|crates/ironvnc-viewer|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing|crates/ironvnc-ui)";
 const TESTSUITE_PACKAGES_ARGS: &[&str] = &["-p", "ironvnc-testsuite-core", "-p", "ironvnc-testsuite-extra"];
-const NIGHTLY_TOOLCHAIN: &str = "nightly-2024-07-25";
 
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
@@ -49,6 +47,28 @@ pub fn check_lints(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("LINTS");
     cmd!(sh, "{CARGO} clippy --workspace --all-targets -- -D warnings").run()?;
     println!("All good!");
+    Ok(())
+}
+
+pub fn check_typos(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("TYPOS-CLI");
+
+    if !is_installed(sh, "typos") {
+        anyhow::bail!("`typos-cli` binary is missing. Please run `cargo xtask check install`.");
+    }
+
+    let typos_path = get_local_binary_path(sh, &TYPOS_CLI);
+    cmd!(sh, "{typos_path}").run()?;
+
+    println!("All good!");
+    Ok(())
+}
+
+pub fn check_install(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("TYPOS-CLI-INSTALL");
+
+    cargo_install(sh, &TYPOS_CLI, CargoInstallOptions::default())?;
+
     Ok(())
 }
 
@@ -92,11 +112,7 @@ pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
         // When building a library, `-` in the artifact name are replaced by `_`
         let artifact_name = format!("{}.wasm", package.replace('-', "_"));
 
-        let stdout = cmd!(
-            sh,
-            "./target/bin/wasm2wat ./target/wasm32-unknown-unknown/debug/{artifact_name}"
-        )
-        .read()?;
+        let stdout = cmd!(sh, "wasm2wat ./target/wasm32-unknown-unknown/debug/{artifact_name}").read()?;
 
         if stdout.contains("import \"env\"") {
             anyhow::bail!("Found undefined symbols in generated wasm file");
@@ -112,11 +128,11 @@ pub fn fuzz_install(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FUZZ-INSTALL");
     windows_skip!();
 
-    if !is_installed(sh, "cargo-fuzz") {
-        // Install in debug because it's faster to compile and we don't need execution speed anyway.
-        // cargo-fuzz version is pinned so we don’t get different versions without intervention.
-        cmd!(sh, "{CARGO} install --debug --locked cargo-fuzz").run()?;
-    }
+    cargo_install(
+        sh,
+        &CARGO_FUZZ,
+        CargoInstallOptions::builder().release_build(true).build(),
+    )?;
 
     cmd!(sh, "rustup toolchain install {NIGHTLY_TOOLCHAIN} --profile=minimal").run()?;
 
@@ -126,6 +142,10 @@ pub fn fuzz_install(sh: &Shell) -> anyhow::Result<()> {
 pub fn fuzz_run(sh: &Shell, duration: Option<u32>, target: Option<String>) -> anyhow::Result<()> {
     let _s = Section::new("FUZZ-RUN");
     windows_skip!();
+
+    if !is_installed(sh, &CARGO_FUZZ) {
+        anyhow::bail!("`cargo-fuzz` binary is missing. Please run `cargo xtask fuzz install`.");
+    }
 
     let _guard = sh.push_dir("./fuzz");
 
@@ -206,8 +226,7 @@ pub fn fuzz_corpus_push(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn duvet_install(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("DUVET-INSTALL");
-    // NOTE: Since duvet version is pinned, we install locally to prevent version conflict with other projects
-    cmd!(sh, "{CARGO} install duvet --root ./target/ --version ={DUVET_VERSION}").run()?;
+    cargo_install(sh, &DUVET, CargoInstallOptions::default())?;
     Ok(())
 }
 
@@ -218,7 +237,7 @@ pub fn duvet_report(sh: &Shell) -> anyhow::Result<()> {
 
     cmd!(
         sh,
-        "./target/bin/duvet report --spec-pattern 'specs/**/*.toml' --source-pattern 'crates/**/*.rs' --workspace --no-cargo --blob-link 'https://github.com/Devolutions/IronVNC/blob/master' --issue-link 'https://github.com/Devolutions/IronVNC/issues' --html docs/compliance-report.html"
+        "duvet report --spec-pattern 'specs/**/*.toml' --source-pattern 'crates/**/*.rs' --workspace --no-cargo --blob-link 'https://github.com/Devolutions/IronVNC/blob/master' --issue-link 'https://github.com/Devolutions/IronVNC/issues' --html docs/compliance-report.html"
     )
     .run()?;
 
@@ -265,15 +284,15 @@ pub fn cov_install(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("COV-INSTALL");
 
     if !is_installed(sh, "cargo-llvm-cov") {
-        cmd!(
-            sh,
-            "{CARGO} install cargo-llvm-cov@{CARGO_LLVM_COV_VERSION} --locked --root ./target/"
-        )
-        .run()?;
+        cargo_install(sh, &CARGO_LLVM_COV, CargoInstallOptions::default())?;
     }
 
     if !is_installed(sh, "cargo-fuzz") {
-        cmd!(sh, "{CARGO} install --debug --locked cargo-fuzz").run()?;
+        cargo_install(
+            sh,
+            &CARGO_FUZZ,
+            CargoInstallOptions::builder().release_build(true).build(),
+        )?;
     }
 
     cmd!(sh, "rustup toolchain install {NIGHTLY_TOOLCHAIN} --profile=minimal").run()?;
@@ -547,6 +566,7 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
         --ignore target/*
         --ignore fuzz/fuzz_targets/*
         --ignore fuzz/target/*
+        --ignore .cargo/*
         --excl-start begin-no-coverage
         --excl-stop end-no-coverage
         -o ./docs/coverage"
@@ -584,7 +604,7 @@ pub fn clean_workspace(sh: &Shell) -> anyhow::Result<()> {
 fn install_wasm2wat(sh: &Shell) -> anyhow::Result<()> {
     println!("Installing wasm2wat in local root...");
 
-    let _guard = sh.push_dir("./target");
+    let _guard = sh.push_dir(local_cargo_root());
 
     let platform_suffix = if cfg!(target_os = "windows") {
         "windows"
@@ -604,7 +624,6 @@ fn install_wasm2wat(sh: &Shell) -> anyhow::Result<()> {
     cmd!(sh, "tar xf wabt.tar.gz -C ./wabt --strip-components 1").run()?;
 
     println!("Copy wasm2wat to local bin");
-    sh.create_dir("./bin")?;
 
     if cfg!(target_os = "windows") {
         sh.copy_file("./wabt/bin/wasm2wat.exe", "./bin/wasm2wat.exe")?;
@@ -618,19 +637,4 @@ fn install_wasm2wat(sh: &Shell) -> anyhow::Result<()> {
     sh.remove_path("./wabt")?;
 
     Ok(())
-}
-
-fn is_installed(sh: &Shell, name: &str) -> bool {
-    let local_root_path = std::path::PathBuf::from("./target/bin/").join(name);
-
-    let exists_in_local_root =
-        sh.path_exists(&local_root_path) || sh.path_exists(local_root_path.with_extension("exe"));
-
-    #[allow(deprecated)] // taking the risk of using std::env::home_dir
-    if let Some(home_dir) = std::env::home_dir() {
-        let user_root_path = home_dir.join(".cargo/bin/").join(name);
-        exists_in_local_root || sh.path_exists(&user_root_path) || sh.path_exists(user_root_path.with_extension("exe"))
-    } else {
-        exists_in_local_root
-    }
 }

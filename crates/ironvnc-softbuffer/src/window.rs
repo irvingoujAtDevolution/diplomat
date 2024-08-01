@@ -67,6 +67,6 @@ fn with_parent_window(builder: WindowBuilder, parent: &Window) -> anyhow::Result
 fn with_parent_window(builder: WindowBuilder, parent: &Window) -> anyhow::Result<WindowBuilder> {
     use winit::raw_window_handle::HasWindowHandle;
     let handle = parent.window_handle()?.as_raw();
-    // Safety: `parent` is a valid window hande
+    // Safety: `parent` has a valid window handle
     Ok(unsafe { builder.with_parent_window(Some(handle)) })
 }

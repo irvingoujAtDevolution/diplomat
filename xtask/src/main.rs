@@ -1,6 +1,8 @@
 #[macro_use]
 mod macros;
 
+mod bin_install;
+mod bin_version;
 mod cli;
 mod section;
 mod tasks;
@@ -10,6 +12,13 @@ use std::path::{Path, PathBuf};
 use xshell::Shell;
 
 use crate::cli::Action;
+
+#[cfg(target_os = "windows")]
+pub const LOCAL_CARGO_ROOT: &str = ".cargo\\local_root\\";
+#[cfg(not(target_os = "windows"))]
+pub const LOCAL_CARGO_ROOT: &str = ".cargo/local_root/";
+
+const CARGO: &str = env!("CARGO");
 
 fn main() -> anyhow::Result<()> {
     let args = match cli::parse_args() {
@@ -22,15 +31,14 @@ fn main() -> anyhow::Result<()> {
 
     set_verbose(args.verbose);
 
-    let sh = Shell::new()?;
-
-    sh.change_dir(project_root());
-    update_env_path(&sh)?;
+    let sh = new_shell()?;
 
     match args.action {
         Action::ShowHelp => cli::print_help(),
+        Action::CheckInstall => tasks::check_install(&sh)?,
         Action::CheckAll => {
             tasks::check_formatting(&sh)?;
+            tasks::check_typos(&sh)?;
             tasks::run_tests(&sh)?;
             tasks::check_lints(&sh)?;
             tasks::check_wasm(&sh)?;
@@ -38,6 +46,7 @@ fn main() -> anyhow::Result<()> {
             tasks::check_locks(&sh)?;
         }
         Action::CheckFmt => tasks::check_formatting(&sh)?,
+        Action::CheckTypos => tasks::check_typos(&sh)?,
         Action::CheckTests => tasks::run_tests(&sh)?,
         Action::CheckLints => tasks::check_lints(&sh)?,
         Action::CheckWasm => tasks::check_wasm(&sh)?,
@@ -69,12 +78,45 @@ fn project_root() -> PathBuf {
         .to_path_buf()
 }
 
+fn new_shell() -> anyhow::Result<Shell> {
+    let sh = Shell::new()?;
+
+    sh.change_dir(project_root());
+    create_folders(&sh)?;
+    update_env_path(&sh)?;
+
+    Ok(sh)
+}
+
+fn create_folders(sh: &Shell) -> anyhow::Result<()> {
+    use anyhow::Context as _;
+
+    sh.create_dir(LOCAL_CARGO_ROOT)
+        .context(format!("create directory: {LOCAL_CARGO_ROOT}"))?;
+
+    let local_bin = local_bin();
+    sh.create_dir(&local_bin)
+        .context(format!("create directory: {}", local_bin.display()))?;
+
+    Ok(())
+}
+
+pub fn local_cargo_root() -> PathBuf {
+    PathBuf::from(LOCAL_CARGO_ROOT)
+}
+
+pub fn local_bin() -> PathBuf {
+    let mut path = local_cargo_root();
+    path.push("bin");
+    path
+}
+
 fn update_env_path(sh: &Shell) -> anyhow::Result<()> {
     use anyhow::Context as _;
 
     let original_path = sh.var_os("PATH").context("PATH variable")?;
 
-    let paths_to_add = vec![sh.current_dir().join("target/bin")];
+    let paths_to_add = vec![sh.current_dir().join(local_bin())];
 
     let mut new_path = std::ffi::OsString::new();
 

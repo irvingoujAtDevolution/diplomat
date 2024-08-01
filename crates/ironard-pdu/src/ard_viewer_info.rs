@@ -108,10 +108,10 @@ impl EncodeBody for ArdViewerInfo {
 
 impl ArdViewerInfo {
     pub fn set_viewer_command_support(mut self, cmd: u8, support: bool) -> Result<Self, Error> {
-        let comand_bit_idx: u8 = cmd & 7;
+        let command_bit_idx: u8 = cmd & 7;
         let command_byte_idx = usize::from(cmd / 7);
 
-        let bitmask = 1 << (7 - comand_bit_idx);
+        let bitmask = 1 << (7 - command_bit_idx);
         match (support, self.viewer_command.get_mut(command_byte_idx)) {
             (true, Some(elem)) => *elem |= bitmask,
             (false, Some(elem)) => *elem &= !(bitmask),
