@@ -1,4 +1,5 @@
 use ironrdp_cliprdr::backend::CliprdrBackendFactory;
+use ironrdp_cliprdr_native::HWND as CliprdrHwnd;
 
 use crate::CliprdrMessageSender;
 
@@ -27,7 +28,7 @@ impl WinClipboard {
         handle: windows::Win32::Foundation::HWND,
         cliprdr_event_sender: impl CliprdrMessageSender + 'static,
     ) -> anyhow::Result<(WinClipboardGuard, Box<dyn CliprdrBackendFactory + Send>)> {
-        let cliprdr = ironrdp_cliprdr_native::WinClipboard::new(handle, cliprdr_event_sender)?;
+        let cliprdr = ironrdp_cliprdr_native::WinClipboard::new(CliprdrHwnd(handle.0), cliprdr_event_sender)?;
         let backend_factory = cliprdr.backend_factory();
 
         Ok((WinClipboardGuard { _guard: cliprdr }, backend_factory))
