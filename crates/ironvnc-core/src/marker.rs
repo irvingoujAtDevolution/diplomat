@@ -8,18 +8,21 @@ use crate::{Decode, Encode, FindLength, GetHint, GetName};
 /// which would be improper to send on the wire directly.
 pub trait Pdu {}
 
-/// Marker for PDUs produced by client and sent to the server
+/// Marker for PDUs produced by client and sent to the server.
 pub trait ClientPdu: Pdu {}
 
-/// Marker for PDUs produced by server and sent to the client
+/// Marker for PDUs produced by server and sent to the client.
 pub trait ServerPdu: Pdu {}
 
-/// Bound used by other traits when a context struct is required
+/// Bound used by other traits when a context struct is required.
 pub trait NeedsContext {
+    /// Required context.
     type Context<'ctx>;
 }
 
+/// Specifies message type by an `u8` value.
 pub trait TypeTag {
+    /// `u8` representation of a message type.
     const MESSAGE_TYPE: u8;
 }
 

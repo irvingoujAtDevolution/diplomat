@@ -173,14 +173,17 @@ impl EncodingId {
     /// Session
     pub const SESSION: Self = Self(0xffff8003u32 as i32);
 
+    /// Construct an [`EncodingId`] from an `i32` value.
     pub fn from_i32(value: i32) -> Self {
         Self(value)
     }
 
+    /// Returns `i32` representation of an [`EncodingId`].
     pub fn as_i32(self) -> i32 {
         self.0
     }
 
+    /// Returns `&'static str` representation of an [`EncodingId`] name if the encoding is known.
     pub fn name(self) -> Option<&'static str> {
         match self {
             Self::RAW => Some("RAW"),
@@ -302,9 +305,14 @@ impl fmt::Display for EncodingId {
 }
 // end-no-coverage //
 
+/// Represents the Encoding type.
 pub trait Encoding {
+    /// ID number of the encoding.
     const ID: EncodingId;
-
+    /// Whether this is a pseudo encoding.
+    ///
+    /// An update rectangle with a "pseudo-encoding" does not directly represent pixel data
+    /// but instead allows the server to send arbitrary data to the client.
     const IS_PSEUDO: bool;
 
     /// Length of the tag associated to the encoding type.
@@ -323,6 +331,7 @@ pub trait Encoding {
     // very relevant for this function (`dst.write_slice(…)`).
     fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error>;
 
+    /// Finds the length of a data that is needed to decode the encoding.
     fn find_data_length(
         bytes: &[u8],
         pixel_format: &PixelFormat,
@@ -367,14 +376,18 @@ pub trait EncodingType {
     // HACK: workaround E0210 for `impl<T: Encoding + Default> TryFrom<EncodingId> for T`
     // In the past, we used the `TryFrom<EncodingId, Error = crate::Error>` trait bound, but it’s
     // just more convenient like this.
+    /// Gets [`EncodingType`] from [`EncodingId`].
     fn from_encoding_id(id: EncodingId) -> Result<Self, Error>
     where
         Self: Sized;
 
+    /// Returns whether is pseudo encoding.
     fn is_pseudo(&self) -> bool;
 
+    /// Writes the data for this encoding, including the tag.
     fn write_data(&self, dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error>;
 
+    /// Finds the length of a data that is needed to decode the encoding type.
     fn find_data_length(
         &self,
         bytes: &[u8],
@@ -383,10 +396,13 @@ pub trait EncodingType {
         rect_height: u16,
     ) -> Result<Option<usize>, Error>;
 
+    /// Returns the tag length of the Encoding.
     fn tag_length(&self) -> usize;
 
+    /// Returns [`EncodingId`].
     fn encoding_id(&self) -> EncodingId;
 
+    /// Returns the actual payload of Encoding without a tag.
     fn unpack_payload<'de>(
         &self,
         src: &'de [u8],
@@ -459,9 +475,12 @@ impl<T: ?Sized + Encoding + Default> EncodingType for T {
     }
 }
 
+/// Represents a set of encodings.
 pub trait EncodingSet {
+    /// Returns an array of its [`EncodingId`]'s.
     fn values(&self) -> &[EncodingId];
 
+    /// Finds length of a given data.
     fn find_data_length(
         &self,
         id: EncodingId,
@@ -471,6 +490,7 @@ pub trait EncodingSet {
         rect_height: u16,
     ) -> Result<Option<usize>, Error>;
 
+    /// Unpacks data from a binary input.
     fn unpack_payload<'de>(
         &self,
         id: EncodingId,
@@ -480,8 +500,10 @@ pub trait EncodingSet {
         rect_height: u16,
     ) -> Result<&'de [u8], Error>;
 
+    /// Returns the tag length of the Encoding.
     fn tag_length(&self, id: EncodingId) -> Result<usize, Error>;
 
+    /// Return whether given [`EncodingId`] is in this set.
     fn contains(&self, id: EncodingId) -> bool {
         self.values().contains(&id)
     }
@@ -538,16 +560,23 @@ impl<T: ?Sized + Encoding + Default> EncodingSet for T {
     }
 }
 
+/// Header with information about the [`Rectangle`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RectangleHeader {
+    /// X position on a screen.
     pub x_position: u16,
+    /// Y position on a screen.
     pub y_position: u16,
+    /// Width of a [`Rectangle`].
     pub width: u16,
+    /// Height of a [`Rectangle`].
     pub height: u16,
+    /// Used encoding type.
     pub encoding_type: EncodingId,
 }
 
 impl RectangleHeader {
+    /// Writes [`Rectangle`] into a [`WriteCursor`] in-place.
     pub fn write(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u16(self.x_position);
         dst.write_u16(self.y_position);
@@ -557,7 +586,7 @@ impl RectangleHeader {
 
         Ok(())
     }
-
+    /// Reads [`Rectangle`] from a [`ReadCursor`] in-place.
     pub fn read(src: &mut ReadCursor) -> Result<Self, Error> {
         ensure_size!(name: "RectangleHeader", in: src, size: Self::FIXED_PART_SIZE);
 
@@ -628,10 +657,13 @@ impl crate::ArbitraryWithContext<'_> for RectangleHeader {
     }
 }
 
+/// A datatype representing framebuffer pixels.
 #[derive(Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct Rectangle<'data> {
+    /// Specifies information about rectangle.
     pub header: RectangleHeader,
+    /// Rectangles data.
     pub encoding_data: VncSlice<'data>,
 }
 
@@ -650,6 +682,7 @@ impl fmt::Debug for Rectangle<'_> {
     }
 }
 
+/// Owned [`Rectangle`].
 pub type OwnedRectangle = Rectangle<'static>;
 
 impl<'data> Rectangle<'data> {
@@ -664,10 +697,12 @@ impl<'data> Rectangle<'data> {
         Ok(())
     }
 
+    /// Returns a length of a [`Rectangle`]'s data.
     pub fn length(&self) -> usize {
         RectangleHeader::FIXED_PART_SIZE + self.encoding_data.len()
     }
 
+    /// Reads [`Rectangle`] from a [`ReadCursor`].
     pub fn read(
         src: &mut ReadCursor<'data>,
         encoding_set: &dyn EncodingSet,
@@ -697,6 +732,7 @@ impl<'data> Rectangle<'data> {
         })
     }
 
+    /// Finds the length of a [`Rectangle`] from binary input.
     pub fn find_length(
         bytes: &[u8],
         encoding_set: &dyn EncodingSet,
@@ -725,6 +761,7 @@ impl<'data> Rectangle<'data> {
         Ok(Some(RectangleHeader::FIXED_PART_SIZE + encoding_data_length))
     }
 
+    /// Consumes the `Self` and returns [`OwnedRectangle`].
     pub fn into_owned(self) -> OwnedRectangle {
         Rectangle {
             header: self.header,
@@ -766,7 +803,7 @@ impl<'data> crate::ArbitraryWithContext<'data> for Rectangle<'data> {
     }
 }
 
-/// Computes the exact required length for the encoding data of this rectangle
+/// Computes the exact required length for the encoding data of this rectangle.
 pub fn required_data_length_for_rectangle(
     encoding_set: &dyn EncodingSet,
     rectangle: &Rectangle<'_>,
@@ -781,7 +818,7 @@ pub fn required_data_length_for_rectangle(
     )
 }
 
-/// Returns whether the rectangle payload has a correct length (required == actual)
+/// Returns whether the rectangle payload has a correct length (required == actual).
 pub fn data_length_is_valid_for_rectangle(
     encoding_set: &dyn EncodingSet,
     rectangle: &Rectangle<'_>,

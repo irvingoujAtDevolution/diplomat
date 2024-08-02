@@ -2,6 +2,7 @@
 //!
 //! Some are exported and available to external crates
 
+/// Checks whether a received buffer has enough bytes.
 #[macro_export]
 macro_rules! check_size {
     (in: $buf:ident, size: $expected:expr) => {{
@@ -13,6 +14,7 @@ macro_rules! check_size {
     }};
 }
 
+/// Checks whether a received buffer has enough bytes for a fixed part of a packet.
 #[macro_export]
 macro_rules! check_fixed_part_size {
     (in: $buf:ident) => {{
@@ -20,6 +22,7 @@ macro_rules! check_fixed_part_size {
     }};
 }
 
+/// Checks whether a received buffer has enough bytes for a body's fixed part of a packet.
 #[macro_export]
 macro_rules! check_body_fixed_part_size {
     (in: $buf:ident) => {{
@@ -27,6 +30,7 @@ macro_rules! check_body_fixed_part_size {
     }};
 }
 
+/// Ensures that a given buffer has the expected size.
 #[macro_export]
 macro_rules! ensure_size {
     (name: $name:expr, in: $buf:ident, size: $expected:expr) => {{
@@ -45,6 +49,7 @@ macro_rules! ensure_size {
     }};
 }
 
+/// Ensures that a given buffer has enough bytes for a fixed part of a packet.
 #[macro_export]
 macro_rules! ensure_fixed_part_size {
     (in: $buf:ident) => {{
@@ -52,6 +57,7 @@ macro_rules! ensure_fixed_part_size {
     }};
 }
 
+/// Ensures that a given buffer has enough bytes for a body's fixed part of a packet.
 #[macro_export]
 macro_rules! ensure_body_fixed_part_size {
     (in: $buf:ident) => {{
@@ -59,6 +65,9 @@ macro_rules! ensure_body_fixed_part_size {
     }};
 }
 
+/// Casts one numeric type into another. Returns [`Error::InvalidMessage`] if conversion is unsuccessful.
+///
+/// [`Error::InvalidMessage`]: crate::Error::InvalidMessage
 #[macro_export]
 macro_rules! cast_length {
     ($len:expr, $name:expr, $field:expr) => {{
@@ -73,6 +82,9 @@ macro_rules! cast_length {
     }};
 }
 
+/// Casts one numeric type into integer. Returns [`Error::InvalidMessage`] if conversion is unsuccessful.
+///
+/// [`Error::InvalidMessage`]: crate::Error::InvalidMessage
 #[macro_export]
 macro_rules! cast_int {
     ($len:expr, $name:expr, $field:expr) => {{

@@ -1,23 +1,34 @@
 use crate::{Error, NeedsContext, StaticName};
 
+/// Finds the precise byte count required to decode the frame from a possibly partial input.
+/// Incorrectly reading too few or too many bytes will lead to program malfunctions and
+/// generally ends the session.
 pub trait FindLength {
-    /// Size of the fixed part of this PDU.
+    /// Size of the fixed part of frame.
     const FIXED_PART_SIZE: usize;
 
     /// Try to find the length of this frame given the first bytes.
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error>;
 }
 
+/// Finds the precise byte count with context required to decode the frame from a possibly partial input.
+/// Incorrectly reading too few or too many bytes will lead to program malfunctions and
+/// generally ends the session.
 pub trait FindLengthWithCtx: NeedsContext {
-    /// Size of the fixed part of this PDU.
+    /// Size of the fixed part of the frame.
     const FIXED_PART_SIZE: usize;
 
+    /// Try to find the length of the frame given the first bytes and context.
     fn find_frame_length_with_ctx(bytes: &[u8], ctx: Self::Context<'_>) -> Result<Option<usize>, Error>;
 }
-
+/// Finds the precise byte count required to decode the frame's body from a possibly partial input.
+/// Incorrectly reading too few or too many bytes will lead to program malfunctions and
+/// generally ends the session.
 pub trait BodyFindLength {
+    /// Size of the fixed part of the frame's body.
     const BODY_FIXED_PART_SIZE: usize;
 
+    /// Try to find the length of the frame's body given the first bytes.
     fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error>;
 }
 
@@ -33,9 +44,14 @@ where
     }
 }
 
+/// Finds the precise byte count with context required to decode the frame's body from a possibly partial input.
+/// Incorrectly reading too few or too many bytes will lead to program malfunctions and
+/// generally ends the session.
 pub trait BodyFindLengthWithCtx: NeedsContext {
+    /// Size of the fixed part of the frame's body.
     const BODY_FIXED_PART_SIZE: usize;
 
+    /// Try to find the length of the frame's body given the first bytes and context.
     fn find_body_length_with_ctx(bytes: &[u8], ctx: Self::Context<'_>) -> Result<Option<usize>, Error>;
 }
 

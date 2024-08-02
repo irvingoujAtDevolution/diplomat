@@ -8,14 +8,16 @@ use core::ops::Deref;
 #[derive(Clone, PartialEq, Eq)]
 pub struct VncSlice<'a>(Cow<'a, [u8]>);
 
-/// Owned version of VncBytesSlice
+/// Owned version of a VncBytesSlice
 pub type VncVec = VncSlice<'static>;
 
 impl VncVec {
+    /// Creates a new instance from a static byte array.
     pub const fn from_static(bytes: &'static [u8]) -> Self {
         Self(Cow::Borrowed(bytes))
     }
 
+    /// Creates a new instance from a byte vector.
     pub const fn from_bytes(bytes: Vec<u8>) -> Self {
         Self(Cow::Owned(bytes))
     }
@@ -28,24 +30,29 @@ impl Default for VncVec {
 }
 
 impl<'a> VncSlice<'a> {
+    /// Creates a new instance from a byte array.
     pub fn from_slice(bytes: &'a [u8]) -> Self {
         Self(Cow::Borrowed(bytes))
     }
 
+    /// Consumes the `Self` and returns the inner data.
     pub fn into_inner(self) -> Cow<'a, [u8]> {
         self.0
     }
 
+    /// Consumes the `Self` and returns the inner data as a [`VncVec`].
     pub fn into_owned(self) -> VncVec {
         VncSlice(Cow::Owned(self.0.into_owned()))
     }
 }
 
 impl VncSlice<'_> {
+    /// Returns the underlying bytes.
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
     }
 
+    /// Consumes the `Self` and returns the inner data as a byte vector.
     pub fn into_bytes(self) -> Vec<u8> {
         self.0.into_owned()
     }

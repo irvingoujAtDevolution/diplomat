@@ -2,11 +2,17 @@ use core::fmt;
 
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
+/// Struct that securely holds a value of any type `T` by overriding [`Debug`] and [`Display`] traits to not print the underlying value.
+/// This way a secret can't be leaked accidentally by being logged.
+///
+/// # Note:
+/// `T` must implement [`Zeroize`] as well.
 #[derive(Eq, PartialEq, Default, Clone)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct Secret<T: Zeroize>(T);
 
 impl<T: Zeroize> Secret<T> {
+    /// Creates a new [`Secret`] instance with the provided `inner` value.
     pub fn new(inner: T) -> Self {
         Self(inner)
     }
@@ -16,6 +22,7 @@ impl<T> Zeroize for Secret<T>
 where
     T: Zeroize,
 {
+    /// Zeros object from memory.
     fn zeroize(&mut self) {
         self.0.zeroize()
     }

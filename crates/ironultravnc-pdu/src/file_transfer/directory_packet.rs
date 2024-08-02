@@ -7,9 +7,9 @@ use ironvnc_core::{
 
 use super::{ContentParam, UltraFileTransferSubHeader};
 
-/// The fields meanings are the same as for [_WIN32_FIND_DATAA_](WIN32_FIND_DATAA).
+/// The fields meanings are the same as for [_WIN32_FIND_DATAA_][WIN32_FIND_DATAA].
 ///
-/// WIN32_FIND_DATAA: https://learn.microsoft.com/ru-ru/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataa
+/// [WIN32_FIND_DATAA]: https://learn.microsoft.com/ru-ru/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataa
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct FileData<'a> {

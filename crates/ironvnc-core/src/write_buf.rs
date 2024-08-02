@@ -34,6 +34,7 @@ impl WriteBuf {
         }
     }
 
+    /// Constructs a new with a given buffer.
     #[inline]
     pub const fn from_vec(buffer: Vec<u8>) -> Self {
         Self {
@@ -42,12 +43,13 @@ impl WriteBuf {
         }
     }
 
+    /// Returns the underlying inner buffer.
     #[inline]
     pub fn into_inner(self) -> Vec<u8> {
         self.inner
     }
 
-    /// Returns length of the filled region.
+    /// Returns the length of the filled region.
     ///
     /// This is always equal to the starting index for the unfilled initialized portion of the buffer.
     #[inline]
@@ -69,7 +71,7 @@ impl WriteBuf {
         }
     }
 
-    /// Returns a mutable reference to the first n bytes of the unfilled part of the buffer,
+    /// Returns a mutable reference to the first `n` bytes of the unfilled part of the buffer,
     /// allocating additional memory as necessary.
     #[inline]
     pub fn unfilled_to(&mut self, n: usize) -> &mut [u8] {
@@ -83,6 +85,7 @@ impl WriteBuf {
         &mut self.inner[self.filled..]
     }
 
+    /// Writes an array of length `N` into `Self`.
     #[inline]
     pub fn write_array<const N: usize>(&mut self, array: [u8; N]) {
         self.initialize(N);
@@ -90,6 +93,7 @@ impl WriteBuf {
         self.filled += N;
     }
 
+    /// Writes a slice of bytes into `Self`.
     #[inline]
     pub fn write_slice(&mut self, slice: &[u8]) {
         let n = slice.len();
@@ -98,36 +102,43 @@ impl WriteBuf {
         self.filled += n;
     }
 
+    /// Writes `u8` into `Self`.
     #[inline]
     pub fn write_u8(&mut self, value: u8) {
         self.write_array(value.to_le_bytes())
     }
 
+    /// Writes `u16` into `Self` in a little endian byte order.
     #[inline]
     pub fn write_u16(&mut self, value: u16) {
         self.write_array(value.to_le_bytes())
     }
 
+    /// Writes `u16` into `Self` in a big endian byte order.
     #[inline]
     pub fn write_u16_be(&mut self, value: u16) {
         self.write_array(value.to_be_bytes())
     }
 
+    /// Writes `u32` into `Self` in a little endian byte order.
     #[inline]
     pub fn write_u32(&mut self, value: u32) {
         self.write_array(value.to_le_bytes())
     }
 
+    /// Writes `u32` into `Self` in a big endian byte order.
     #[inline]
     pub fn write_u32_be(&mut self, value: u32) {
         self.write_array(value.to_be_bytes())
     }
 
+    /// Writes `u64` into `Self` in a little endian byte order.
     #[inline]
     pub fn write_u64(&mut self, value: u64) {
         self.write_array(value.to_le_bytes())
     }
 
+    /// Writes `u64` into `Self` in a big endian byte order.
     #[inline]
     pub fn write_u64_be(&mut self, value: u64) {
         self.write_array(value.to_be_bytes())

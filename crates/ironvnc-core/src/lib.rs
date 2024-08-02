@@ -2,7 +2,7 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 #![warn(clippy::std_instead_of_alloc)]
 #![warn(clippy::std_instead_of_core)]
-// #![warn(missing_docs)] // TODO: this crate should be well documented
+#![warn(missing_docs)]
 
 extern crate alloc;
 

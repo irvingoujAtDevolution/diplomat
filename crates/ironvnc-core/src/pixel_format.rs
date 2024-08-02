@@ -6,28 +6,36 @@ use crate::Error;
 //= type=implication
 //# Currently bits-per-pixel
 //# must be 8, 16, or 32.
+/// Representation of possible bits-per-pixel values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 #[repr(u8)]
 pub enum BitsPerPixel {
+    /// 8 bits-per-pixel.
     Bpp8 = 8,
+    /// 16 bits-per-pixel.
     Bpp16 = 16,
+    /// 32 bits-per-pixel.
     Bpp32 = 32,
 }
 
 impl BitsPerPixel {
+    /// Convert into `u8`.
     pub fn as_u8(&self) -> u8 {
         *self as u8
     }
 
+    /// Converts bits-per-pixel into bytes-per-pixel.
     pub fn bytes_per_pixel(&self) -> u8 {
         self.as_u8() / 8
     }
 
+    /// Encodes the value in-place using the provided [`WriteCursor`].
     pub fn write(&self, dst: &mut WriteCursor<'_>) {
         dst.write_u8(self.as_u8());
     }
 
+    /// Reads `Self` from [`ReadCursor`] in-place.
     pub fn read(src: &mut ReadCursor<'_>) -> Result<Self, &'static str> {
         match src.read_u8() {
             8 => Ok(Self::Bpp8),
@@ -62,21 +70,33 @@ impl BitsPerPixel {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct PixelFormat {
+    /// Bits-per-pixel for a format.
     pub bits_per_pixel: BitsPerPixel,
+    /// Depth of a color.
     pub depth: u8,
+    /// Encoding type.
     pub big_endian: bool,
+    /// Is it a true color.
     pub true_color: bool,
+    /// Max value for red color.
     pub red_max: u16,
+    /// Max value for green color.
     pub green_max: u16,
+    /// Max value for blue color.
     pub blue_max: u16,
+    /// Shift for red color.
     pub red_shift: u8,
+    /// Shift for green color.
     pub green_shift: u8,
+    /// Shift for blue color.
     pub blue_shift: u8,
 }
 
 impl PixelFormat {
+    /// Size of a type.
     pub const SIZE: usize = 16;
 
+    /// Preset for 32 bits-per-pixel.
     pub const BPP32_COMMON: Self = PixelFormat {
         bits_per_pixel: BitsPerPixel::Bpp32,
         depth: 24,
@@ -90,6 +110,7 @@ impl PixelFormat {
         blue_shift: 0,
     };
 
+    /// Encodes the value in-place using the provided [`WriteCursor`].
     pub fn write(&self, dst: &mut WriteCursor<'_>) {
         self.bits_per_pixel.write(dst);
 
@@ -108,6 +129,7 @@ impl PixelFormat {
         Padding::<3>::write(dst);
     }
 
+    /// Reads `Self` into [`WriteCursor`] in-place.
     pub fn read(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_size!(name: "PixelFormat", in: src, size: Self::SIZE);
 

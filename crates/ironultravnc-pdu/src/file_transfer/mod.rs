@@ -125,7 +125,7 @@ impl Hint for UltraFileTransferHint {
     }
 }
 
-/// _Ultra_ file transfer message extracted from [_Ultra_ source code](source).
+/// _Ultra_ file transfer message extracted from [_Ultra_ source code][Source].
 /// ```not_rust
 /// typedef struct _rfbFileTransferMsg {
 ///     CARD8 type;         /* always rfbFileTransfer */
@@ -153,7 +153,7 @@ impl Hint for UltraFileTransferHint {
 ///  4. Client --> File chunks                              --> Server
 ///  5. Client --> EOF                                      --> Server
 ///
-/// [Source](https://github.com/ultravnc/UltraVNC/blob/b6ac407b06bcfd0e041c32125f2850504efc3dc7/rfb/rfbproto.h#L1109-L1117.)
+/// [Source]: https://github.com/ultravnc/UltraVNC/blob/b6ac407b06bcfd0e041c32125f2850504efc3dc7/rfb/rfbproto.h#L1109-L1117
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum UltraFileTransfer<'a> {

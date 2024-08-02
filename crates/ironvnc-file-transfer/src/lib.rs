@@ -111,7 +111,7 @@ pub trait StorageAdvance {
     fn rewind(&mut self) -> anyhow::Result<()>;
 }
 
-/// A `no_std` version of [`std::fs::FileTimes`](Source).
+/// A `no_std` version of [`std::fs::FileTimes`][Source].
 ///
 /// [Source]: https://doc.rust-lang.org/std/fs/struct.FileTimes.html
 #[derive(Debug, Default, Copy, Clone)]

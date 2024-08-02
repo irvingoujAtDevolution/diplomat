@@ -1,6 +1,6 @@
 use crate::cursor::{ReadCursor, WriteCursor};
 
-/// Use this when handling padding
+/// Use this when handling padding.
 pub struct Padding<const N: usize>();
 
 impl<const N: usize> Padding<N> {
@@ -10,10 +10,12 @@ impl<const N: usize> Padding<N> {
     //# but message recipients should not assume padding has any particular
     //# value.
 
+    /// Writes zeros as padding into [`WriteCursor`].
     pub fn write(dst: &mut WriteCursor<'_>) {
         dst.write_array(&[0; N]);
     }
 
+    /// Reads padding from [`ReadCursor`]
     pub fn read(src: &mut ReadCursor<'_>) {
         src.advance(N);
     }

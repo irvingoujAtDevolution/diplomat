@@ -19,13 +19,13 @@ impl Hint for FileHeaderHint {
     }
 }
 
-/// The same as WinAPI's [_SYSTEMTIME_](Source).
+/// The same as WinAPI's [_SYSTEMTIME_][Source].
 ///
 /// [Source]: https://learn.microsoft.com/ru-ru/windows/win32/api/minwinbase/ns-minwinbase-systemtime
 #[derive(Debug, Copy, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct SystemTime {
-    /// Available values range is different from [_SYSTEMTIME_](Source) and it's from 1601 to 9999.
+    /// Available values range is different from [_SYSTEMTIME_][Source] and it's from 1601 to 9999.
     ///
     /// [Source]: https://learn.microsoft.com/ru-ru/windows/win32/api/minwinbase/ns-minwinbase-systemtime
     pub year: u16,

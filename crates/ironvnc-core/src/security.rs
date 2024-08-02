@@ -1,5 +1,6 @@
 use core::fmt;
 
+/// Type of security of a connection.
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 #[repr(transparent)]
@@ -11,21 +12,35 @@ impl SecurityType {
     pub const U8_LENGTH: usize = core::mem::size_of::<u8>();
     /// Size of a security type when encoded using a 32-bit unsigned integer
     pub const U32_LENGTH: usize = core::mem::size_of::<u32>();
-
+    /// No security found
     pub const INVALID: Self = Self(0);
+    /// No security is used
     pub const NONE: Self = Self(1);
+    /// Basic VNC authentication
     pub const VNC_AUTHENTICATION: Self = Self(2);
+    /// RSA for key exchange and AES for data encryption
     pub const RSA_AES: Self = Self(5);
+    /// RSA_AES but data remains unencrypted
     pub const RSA_AES_UNENCRYPTED: Self = Self(6);
+    /// RSA_AES involving a two-step authentication process
     pub const RSA_AES_TWO_STEP: Self = Self(13);
+    /// TightVNC authentication
     pub const TIGHT: Self = Self(16);
+    /// UltraVNC authentication
     pub const ULTRA: Self = Self(17);
+    /// Transport Layer Security
     pub const TLS: Self = Self(18);
+    /// RealVNC authentication
     pub const VENCRYPT: Self = Self(19);
+    /// Simple Authentication and Security Layer
     pub const SASL: Self = Self(20);
+    /// MD5 hashing for authentication
     pub const MD5_HASH_AUTHENTICATION: Self = Self(21);
+    /// Citrix XenServer and Xen Cloud Platform authentication
     pub const XVP_AUTHENTICATION: Self = Self(22);
+    /// Endpoint-to-endpoint connections
     pub const SECURE_TUNNEL: Self = Self(23);
+    /// Secure Shell
     pub const INTEGRATED_SSH: Self = Self(24);
 
     /// This security scheme is also commonly referred to as the "ARD authentication" or "Mac authentication"
@@ -48,13 +63,16 @@ impl SecurityType {
 
     /// Extended security type part of UltraVNC
     pub const MSLOGONII_AUTHENTICATION: Self = Self(113);
-
+    /// RSA_AES but 256-bit AES cipher for encryption
     pub const RSA_AES_256: Self = Self(129);
+    /// RSA_AES_256 but data remains unencrypted
     pub const RSA_AES_256_UNENCRYPTED: Self = Self(130);
+    /// RSA_AES_256 involving a two-step authentication process
     pub const RSA_AES_256_TWO_STEP: Self = Self(133);
 }
 
 impl SecurityType {
+    /// Returns `&'static str` representation of an [`SecurityType`] name if the encoding is known.
     pub fn name(self) -> Option<&'static str> {
         match self {
             Self::INVALID => Some("INVALID"),

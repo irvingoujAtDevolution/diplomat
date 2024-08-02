@@ -13,10 +13,10 @@ pub trait Encode {
         Ok(cursor.pos())
     }
 
-    /// Encodes this PDU in-place using the provided `WriteCursor`.
+    /// Encodes this PDU in-place using the provided [`WriteCursor`].
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error>;
 
-    /// Same as `encode` but resizes the buffer when it is too small to fit the PDU.
+    /// Same as [`Encode::encode`] but resizes the buffer when it is too small to fit the PDU.
     fn encode_buf(&self, buf: &mut WriteBuf) -> Result<usize, Error> {
         let frame_length = self.frame_length();
         let dst = buf.unfilled_to(frame_length);
@@ -26,7 +26,7 @@ pub trait Encode {
         Ok(written)
     }
 
-    /// Same as `encode` but allocates and returns a new buffer each time.
+    /// Same as [`Encode::encode`] but allocates and returns a new buffer each time.
     fn encode_vec(&self) -> Result<Vec<u8>, Error> {
         let frame_length = self.frame_length();
         let mut buf = ::alloc::vec![0; frame_length];
@@ -35,18 +35,22 @@ pub trait Encode {
         Ok(buf)
     }
 
-    /// Computes the size in bytes for this PDU.
+    /// Computes size in bytes required for encoding of this PDU.
     fn frame_length(&self) -> usize;
 }
 
+/// The trait which unifies the encoding for a different PDU's bodies that implement it.
 pub trait EncodeBody {
+    /// Encodes this PDU's body in-place into the provided buffer.
     fn encode_body(&self, dst: &mut [u8]) -> Result<(), Error> {
         let mut cursor = WriteCursor::new(dst);
         self.encode_body_cursor(&mut cursor)
     }
 
+    /// Encodes this PDU's body in-place into the provided buffer.
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error>;
 
+    /// Computes size in bytes required for encoding of this PDU's body.
     fn body_length(&self) -> usize;
 }
 

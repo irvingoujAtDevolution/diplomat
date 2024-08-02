@@ -81,9 +81,6 @@ impl EventQueue {
 ///
 /// This typically indicates that something received from the server should be handled by a higher layer of the
 /// application (e.g.: drawing the framebuffer, hiding the cursor, etc).
-///
-/// [`Range`] values should only be used to index into the previously processed frame, as that’s the only context
-/// where it makes sense to do so.
 #[derive(Debug, PartialEq)]
 pub enum SessionEvent {
     /// Server enabled or disabled framebuffer resizing capability

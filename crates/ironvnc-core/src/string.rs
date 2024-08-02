@@ -38,38 +38,46 @@ pub struct VncStr<'a>(Cow<'a, [u8]>);
 pub type VncString = VncStr<'static>;
 
 impl VncString {
+    /// Creates a new instance from a static byte slice.
     pub const fn from_static(bytes: &'static [u8]) -> Self {
         Self(Cow::Borrowed(bytes))
     }
 
+    /// Creates a new VncString instance from a vector of bytes.
     pub const fn from_bytes(bytes: Vec<u8>) -> Self {
         Self(Cow::Owned(bytes))
     }
 }
 
 impl<'a> VncStr<'a> {
+    /// Creates a new empty instance.
     pub const fn new() -> Self {
         VncStr::from_static(&[])
     }
 
+    /// Creates a new instance from a byte slice.
     pub fn from_slice(bytes: &'a [u8]) -> Self {
         Self(Cow::Borrowed(bytes))
     }
 
+    /// Consumes the `Self` and returns the inner data.
     pub fn into_inner(self) -> Cow<'a, [u8]> {
         self.0
     }
 
+    /// Consumes the `Self` and returns the inner data as a [`VncString`].
     pub fn into_owned(self) -> VncString {
         VncStr(Cow::Owned(self.0.into_owned()))
     }
 }
 
 impl VncStr<'_> {
+    /// Gives an access to the inner data as a slice of bytes.
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
     }
 
+    /// Consumes the `Self` and returns the inner data as a vector of bytes.
     pub fn into_bytes(self) -> Vec<u8> {
         self.0.into_owned()
     }
