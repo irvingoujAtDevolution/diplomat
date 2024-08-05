@@ -24,6 +24,6 @@ bstr = ["dep:bstr"]
 
 [dependencies]
 bytes = { version = "1.6", optional = true }
-bstr = { version = "1.9", optional = true }
+bstr = { version = "1.10", optional = true }
 arbitrary = { version = "1", features = ["derive"], optional = true }
 zeroize = "1.8"
