@@ -2,8 +2,12 @@ use ironultravnc_pdu::file_transfer::{
     DirectoryContentRequest, DirectoryPacket, DirectoryParam, DriveType, Drives, FileData, LocationRequest,
     UltraFileTransfer,
 };
-use ironvnc_core::{Encode, IntoOwned, VncStr, WriteBuf};
-use ironvnc_session::{ContentType, FileTransferEvent, SessionAction, SessionCtx, SessionEvent, SessionResult};
+use ironvnc_core::{cast_int, Encode, IntoOwned, VncStr, WriteBuf};
+use ironvnc_session::{
+    ContentType, FileTransferEvent, RemoteObject, RemoteObjectType, SessionAction, SessionCtx, SessionEvent,
+    SessionResult,
+};
+use time::OffsetDateTime;
 
 pub(crate) fn handle_directory_packet(packet: DirectoryPacket, ctx: &mut SessionCtx) -> SessionResult<()> {
     struct EnteredFolder {
@@ -64,18 +68,22 @@ pub(crate) fn handle_directory_packet(packet: DirectoryPacket, ctx: &mut Session
         DirectoryParam::DirectoryEnd => {
             debug!("Received directory end");
             if let Some(entered_folder) = ctx.extensions.remove::<EnteredFolder>() {
-                let entries = entered_folder
-                    .entries
-                    .iter()
-                    .map(|entry| ironvnc_session::File {
-                        attributes: entry.attributes,
-                        creation_time: entry.creation_time,
-                        access_time: entry.access_time,
-                        write_time: entry.write_time,
+                let mut entries = Vec::with_capacity(entered_folder.entries.len());
+                for entry in entered_folder.entries.iter() {
+                    let obj = RemoteObject {
+                        ty: match entry.is_dir() {
+                            true => RemoteObjectType::Directory,
+                            false => RemoteObjectType::File,
+                        },
+                        creation_time: windows_to_unix_time(entry.creation_time)?,
+                        access_time: windows_to_unix_time(entry.access_time)?,
+                        write_time: windows_to_unix_time(entry.write_time)?,
                         size: entry.size,
                         name: entry.name.to_string(),
-                    })
-                    .collect();
+                    };
+
+                    entries.push(obj);
+                }
 
                 ctx.event_queue
                     .enqueue(SessionEvent::FileTransfer(FileTransferEvent::ReceivedContent(
@@ -84,6 +92,24 @@ pub(crate) fn handle_directory_packet(packet: DirectoryPacket, ctx: &mut Session
                             entries,
                         },
                     )))
+            }
+
+            fn windows_to_unix_time(file_time: u64) -> SessionResult<OffsetDateTime> {
+                // A Windows file time is a 64-bit value that represents the number of 100-nanosecond intervals
+                // that have elapsed since 12:00 midnight, January 1, 1601 A.D. (C.E.) Coordinated Universal Time (UTC).
+                // Windows uses a file time to record when an application creates, accesses, or writes to a file.
+                //
+                // Reference: https://learn.microsoft.com/en-us/dotnet/api/system.datetime.tofiletime?view=net-8.0
+                const WINDOWS_TO_UNIX_EPOCH_SECONDS: i64 = 11_644_473_600;
+                const HUNDRED_NANOSECONDS: i64 = 10_000_000;
+
+                let file_time: i64 = cast_int!(file_time, "file_time", "Windows to Unix time cast")?;
+                let seconds_since_windows_epoch = file_time / HUNDRED_NANOSECONDS;
+                let unix_timestamp = seconds_since_windows_epoch
+                    .checked_sub(WINDOWS_TO_UNIX_EPOCH_SECONDS)
+                    .unwrap_or(OffsetDateTime::UNIX_EPOCH.unix_timestamp());
+
+                Ok(OffsetDateTime::from_unix_timestamp(unix_timestamp).unwrap_or(OffsetDateTime::UNIX_EPOCH))
             }
         }
     }
@@ -113,11 +139,19 @@ pub struct RequestDirectoryContentAction {
 impl SessionAction for RequestDirectoryContentAction {}
 
 pub(crate) fn on_request_directory_content_action(
-    action: RequestDirectoryContentAction,
+    RequestDirectoryContentAction { mut path }: RequestDirectoryContentAction,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
+    // Since UltraVNC use FindFirstFile with `*` wildcard to search for directory entries,
+    // we have to be sure that the folder path contains `\` at the end.
+    // UltraVNC reference: https://github.com/ultravnc/UltraVNC/blob/4724ff8cfd1004b4adebf0b8ac1a3d22271be1e4/winvnc/winvnc/vncclient.cpp#L4179-L4191
+    // FindFirstFile documentation: https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfilea
+    if !path.ends_with('\\') {
+        path.push('\\');
+    }
+
     UltraFileTransfer::DirectoryContentRequest(DirectoryContentRequest(LocationRequest::DirectoryContent(
-        VncStr::from(action.path),
+        VncStr::from(path),
     )))
     .encode_buf(out)?;
 

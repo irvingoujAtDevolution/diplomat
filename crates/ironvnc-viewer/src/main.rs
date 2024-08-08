@@ -6,9 +6,10 @@ use ironvnc::connector::GenericAuthIdentity;
 use ironvnc_softbuffer::Frontend;
 use ironvnc_viewer::chat::NativeChatFactory;
 use ironvnc_viewer::cli;
-use ironvnc_viewer::cli::{Args, FileTransferArgs};
+use ironvnc_viewer::cli::Args;
+use ironvnc_viewer::file_transfer_ui::NativeFileTransferUIFactory;
 use ironvnc_viewer::select_display::NativeDisplaySelectFactory;
-use ironvnc_viewer::session::{FileTransferOptions, SessionOptions, VncSession};
+use ironvnc_viewer::session::{SessionOptions, VncSession};
 use rand_core::OsRng;
 
 fn main() -> anyhow::Result<()> {
@@ -57,6 +58,7 @@ fn main() -> anyhow::Result<()> {
 
     frontend.set_chat_factory(Box::new(NativeChatFactory::new(ui_event_handler.clone())));
     frontend.set_select_display_factory(Box::new(NativeDisplaySelectFactory::new(ui_event_handler.clone())));
+    frontend.set_file_transfer_ui_factory(Box::new(NativeFileTransferUIFactory::new(ui_event_handler.clone())));
 
     trace!("Start VNC session");
 
@@ -135,30 +137,12 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         anyhow::bail!("desktop height can't be zero");
     }
 
-    let file_transfer_options = args.file_transfer.map(|file_transfer_args| match file_transfer_args {
-        FileTransferArgs::Download {
-            path: file_to_download,
-            save_to,
-            compression,
-        } => FileTransferOptions::Download {
-            path: file_to_download,
-            save_to,
-            compression,
-        },
-        FileTransferArgs::Upload { dst_path, compression } => FileTransferOptions::Upload { dst_path, compression },
-        FileTransferArgs::List { path } => FileTransferOptions::List { path },
-        FileTransferArgs::DeleteFile { path } => FileTransferOptions::DeleteFile { path },
-        FileTransferArgs::CreateFolder { path } => FileTransferOptions::CreateFolder { path },
-        FileTransferArgs::RenameItem { path, new_path } => FileTransferOptions::RenameItem { path, new_path },
-    });
-
     Ok(SessionOptions {
         disable_cursor: args.disable_cursor,
         enabled_encodings: args.enabled_encodings.0,
         disable_clipboard: args.disable_clipboard,
         requested_desktop_size: args.desktop_size,
         ultra_virtual_display: args.ultra_virtual_display,
-        file_transfer_options,
         resolution_quality: args.resolution_quality,
     })
 }

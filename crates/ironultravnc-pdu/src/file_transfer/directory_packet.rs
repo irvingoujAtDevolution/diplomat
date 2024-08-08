@@ -125,6 +125,14 @@ impl IntoOwned for FileData<'_> {
     }
 }
 
+impl FileData<'_> {
+    const FILE_ATTRIBUTE_DIRECTORY: u32 = 16;
+
+    pub fn is_dir(&self) -> bool {
+        (self.attributes & Self::FILE_ATTRIBUTE_DIRECTORY) == Self::FILE_ATTRIBUTE_DIRECTORY
+    }
+}
+
 #[derive(Debug, Copy, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum DriveType {

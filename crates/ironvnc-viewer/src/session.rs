@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use anyhow::{bail, Context as _};
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
@@ -15,22 +16,27 @@ use ironvnc::rfc6143_impl::{
 use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{
-    ChatEvent, DesktopSize, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll, ReadyToProcess,
-    ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
+    ChatEvent, ContentType, DesktopSize, DriveType, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll,
+    ReadyToProcess, RemoteObjectType, ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
 };
 use ironvnc::ultravnc_impl::{
-    CreateRemoteDirectoryAction, DeleteRemoteFileAction, FileDownloadAction, FileTransferSendNextChunkAction,
-    FileTransferSessionOpenAction, FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction,
-    RequestDrivesAction, UltraChatAction, UltraDisplayMode, UltraPreset,
+    CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
+    FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
+    FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction, RequestDrivesAction,
+    UltraChatAction, UltraDisplayMode, UltraPreset,
 };
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard::ClientClipboardMessageSender;
 use ironvnc_clipboard_types::Clipboard;
-use ironvnc_iced::{ClientChatMessageSender, DisplaySelector};
-use ironvnc_softbuffer::{ChatUiEvent, FrontendHandle, InputEvent, RemoteDisplay, UiEvent};
+use ironvnc_iced::{ClientChatMessageSender, DisplaySelector, FileTransferUIMessageSender};
+use ironvnc_softbuffer::{
+    ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FrontendHandle, InputEvent,
+    RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
+};
 use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, TokioRa2Stream};
 use smallvec::SmallVec;
+use time::OffsetDateTime;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
@@ -38,6 +44,7 @@ use tokio_rustls::rustls::pki_types::ServerName;
 use crate::file_transfer::{NativeFileSystemProvider, NativeZipArchiver};
 use crate::security_selector::IronSecuritySelector;
 
+// TODO: move VncUiEventHandler to a separate file.
 #[derive(Clone)]
 pub struct VncUiEventHandler {
     tx: mpsc::UnboundedSender<UiEvent>,
@@ -80,36 +87,78 @@ impl DisplaySelector for VncUiEventHandler {
     }
 }
 
+impl FileTransferUIMessageSender for VncUiEventHandler {
+    fn change_directory(&mut self, directory_path: PathBuf) {
+        let _ = self
+            .tx
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::ChangeDirectory(
+                directory_path,
+            )))
+            .inspect_err(|error| error!(error = %error, "Error while sending change directory message to the session"));
+    }
+
+    fn upload_item(&self, file_path: PathBuf, dst_path: PathBuf, compression: bool) {
+        let _ = self
+            .tx
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::UploadItem {
+                file_path,
+                dst_path,
+                compression,
+            }))
+            .inspect_err(|error| error!(error = %error, "Error while sending file send message to the session"));
+    }
+
+    fn download_file(&self, file_path: PathBuf, compression: bool) {
+        let _ = self
+            .tx
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::DownloadFile {
+                file_path,
+                compression,
+            }))
+            .inspect_err(|error| error!(error = %error, "Error while sending file download message to the session"));
+    }
+
+    fn download_directory(&self, file_path: PathBuf, compression: bool) {
+        let _ = self
+            .tx
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::DownloadDirectory {
+                file_path,
+                compression,
+            }))
+            .inspect_err(
+                |error| error!(error = %error, "Error while sending directory download message to the session"),
+            );
+    }
+
+    fn delete_item(&self, path: PathBuf) {
+        let _ = self
+            .tx
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::DeleteItem { path }))
+            .inspect_err(|error| error!(error = %error, "Error while sending delete message to the session"));
+    }
+
+    fn create_directory(&self, path: PathBuf) {
+        let _ = self
+            .tx
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::CreateDirectory { path }))
+            .inspect_err(|error| error!(error = %error, "Error while sending directory create message to the session"));
+    }
+
+    fn rename_item(&self, path: PathBuf, new_path: PathBuf) {
+        let _ = self
+            .tx
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::RenameItem {
+                path,
+                new_path,
+            }))
+            .inspect_err(|error| error!(error = %error, "Error while sending rename message to the session"));
+    }
+}
+
 impl From<VncUiEventHandler> for ironvnc_softbuffer::UiEventCallback {
     fn from(value: VncUiEventHandler) -> Self {
         Self::new(value)
     }
-}
-
-#[derive(Debug)]
-pub enum FileTransferOptions {
-    Download {
-        path: PathBuf,
-        save_to: PathBuf,
-        compression: bool,
-    },
-    Upload {
-        dst_path: PathBuf,
-        compression: bool,
-    },
-    List {
-        path: Option<PathBuf>,
-    },
-    CreateFolder {
-        path: PathBuf,
-    },
-    DeleteFile {
-        path: PathBuf,
-    },
-    RenameItem {
-        path: PathBuf,
-        new_path: PathBuf,
-    },
 }
 
 pub struct SessionOptions {
@@ -118,7 +167,6 @@ pub struct SessionOptions {
     pub disable_clipboard: bool,
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
-    pub file_transfer_options: Option<FileTransferOptions>,
     pub resolution_quality: ResolutionQuality,
 }
 
@@ -166,7 +214,7 @@ impl VncSession {
             host,
             port,
             auth_identity,
-            mut options,
+            options,
             wheel_speed_factor,
         } = self;
 
@@ -197,7 +245,6 @@ impl VncSession {
         info!("Start active session");
 
         let run_session = || async {
-            let file_transfer_options = options.file_transfer_options.take();
             let (session, ready_to_process) = ignite_session(&mut framed, &frontend_handle, connection_result, options)
                 .await
                 .context("ignite session")?;
@@ -209,7 +256,6 @@ impl VncSession {
                 session,
                 ready_to_process,
                 wheel_speed_factor,
-                file_transfer_options,
             )
             .await
             .context("active session")?;
@@ -407,41 +453,8 @@ async fn active_session(
     mut session: Session,
     mut ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
-    mut file_transfer_options: Option<FileTransferOptions>,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
-
-    if let Some(file_transfer_options) = &file_transfer_options {
-        let save_to = match file_transfer_options {
-            FileTransferOptions::Download { save_to, .. } => save_to.clone(),
-            FileTransferOptions::List { .. }
-            | FileTransferOptions::Upload { .. }
-            | FileTransferOptions::DeleteFile { .. }
-            | FileTransferOptions::CreateFolder { .. }
-            | FileTransferOptions::RenameItem { .. } => PathBuf::from("."),
-        };
-
-        let must_poll = session
-            .process_action(
-                FileTransferSessionOpenAction {
-                    fs_provider: Box::new(NativeFileSystemProvider { save_to }),
-                    zip_archiver: Box::new(NativeZipArchiver),
-                },
-                &mut out,
-                ready_to_process,
-            )
-            .context("process a file transfer open action")?;
-
-        let flow = poll_session_events(&mut session, frontend_handle, &[], &mut out, must_poll)
-            .context("handle session events")?;
-
-        framed.write_all(out.filled()).await?;
-
-        match flow {
-            SessionFlow::Continue(token) => ready_to_process = token,
-            SessionFlow::Terminate => bail!("session terminated after trying to open a file transfer session"),
-        }
-    }
 
     'main_loop: loop {
         // Reset "filled" cursor prior to re-using the buffer.
@@ -513,24 +526,8 @@ async fn active_session(
                             }
                         }
                         UiEvent::FileDropped(path) => {
-                            if !session.ctx.file_transfer_available {
-                                continue
-                            }
-
-                            let Some(FileTransferOptions::Upload { dst_path, compression }) = &file_transfer_options else {
-                                warn!(file=?path, "file was dropped, but the upload settings hadn't been specified");
-                                continue;
-                            };
-
-                            let dst_path = dst_path.to_str().with_context(|| format!("{} is not valid UTF-8 string", dst_path.display()))?.to_string();
-                            let path = path.to_str().with_context(|| format!("{} is not valid UTF-8", path.display()))?.to_string();
-
-                            session.process_action(FileTransferUploadAction{
-                                path,
-                                dst_path,
-                                compression: *compression,
-                                zip_archiver: Box::new(NativeZipArchiver),
-                            }, &mut out, ready_to_process).context("process file transfer upload action")?
+                            frontend_handle.emit_file_transfer_upload_file(path);
+                            continue;
                         }
                         UiEvent::Chat(chat_event) => {
                             let action = match chat_event {
@@ -580,6 +577,88 @@ async fn active_session(
                             frontend_handle.emit_select_display(available_displays);
                             continue;
                         }
+                        UiEvent::FileTransferUI(event) => {
+                            let string_from_path = |path: &Path| -> anyhow::Result<String> {
+                                        Ok(path.to_str().with_context(|| format!("{} is not valid UTF-8 string", path.display()))?.to_string())
+                                    };
+                            match event {
+                                FileTransferUiEvent::Open => {
+                                    session
+                                        .process_action(
+                                            FileTransferSessionOpenAction {
+                                                fs_provider: Box::new(NativeFileSystemProvider),
+                                                zip_archiver: Box::new(NativeZipArchiver {}),
+                                            },
+                                            &mut out,
+                                            ready_to_process,
+                                        )
+                                        .context("process a file transfer session open action")?
+                                },
+                                FileTransferUiEvent::Close => {
+                                    session
+                                        .process_action(FileTransferSessionEndAction, &mut out, ready_to_process)
+                                        .context("process a file transfer session close action")?
+                                },
+                                FileTransferUiEvent::ListDrives => {
+                                    session
+                                        .process_action(
+                                            RequestDrivesAction,
+                                            &mut out,
+                                            ready_to_process,
+                                        )
+                                        .context("process request drives action")?
+                                },
+                                FileTransferUiEvent::ChangeDirectory(path) => {
+                                    session
+                                        .process_action(RequestDirectoryContentAction{ path: string_from_path(&path)? }, &mut out, ready_to_process)
+                                        .context("process request directory content action")?
+                                }
+                                FileTransferUiEvent::UploadItem{file_path, dst_path, compression} => {
+                                    session
+                                        .process_action(FileTransferUploadAction {
+                                            path: string_from_path(&file_path)?,
+                                            dst_path: string_from_path(&dst_path)?,
+                                            compression,
+                                            zip_archiver: Box::new(NativeZipArchiver {}),
+                                        }, &mut out, ready_to_process)
+                                    .context("process file transfer upload file action")?
+                                }
+                                FileTransferUiEvent::DownloadFile{ file_path, compression } => {
+                                    session
+                                        .process_action(FileDownloadAction {
+                                            path: string_from_path(&file_path)?,
+                                            compression,
+                                        }, &mut out, ready_to_process)
+                                    .context("process file transfer upload file action")?
+                                }
+                                FileTransferUiEvent::DownloadDirectory{ file_path, compression } => {
+                                     session
+                                        .process_action(DirectoryDownloadAction {
+                                            path: string_from_path(&file_path)?,
+                                            compression,
+                                        }, &mut out, ready_to_process)
+                                    .context("process file transfer upload file action")?
+                                }
+                                FileTransferUiEvent::RenameItem{ path, new_path } => {
+                                    session
+                                        .process_action(RenameRemoteItemAction { path: string_from_path(&path)?, new_path: string_from_path(&new_path)?, },
+                                        &mut out, ready_to_process)
+                                    .context("process item rename action")?
+                                }
+                                FileTransferUiEvent::DeleteItem{ path } => {
+                                    session
+                                        .process_action(DeleteRemoteFileAction { path: string_from_path(&path)? },
+                                        &mut out, ready_to_process)
+                                    .context("process file delete action")?
+                                }
+                                FileTransferUiEvent::CreateDirectory{ path } => {
+                                   session
+                                        .process_action(CreateRemoteDirectoryAction { path: string_from_path(&path)? },
+                                        &mut out, ready_to_process)
+                                    .context("process directory create action")?
+                                }
+                            }
+                        }
                     };
 
                     break 'io_loop (bytes::Bytes::new(), must_poll);
@@ -588,75 +667,6 @@ async fn active_session(
                     let must_poll = session
                         .process_action(FileTransferSendNextChunkAction, &mut out, ready_to_process)
                         .context("process send next file chunk action")?;
-
-                    break 'io_loop (bytes::Bytes::new(), must_poll);
-                }
-                Some(file_transfer_settings) = async {
-                    if session.ctx.file_transfer_available {
-                        file_transfer_options.as_ref().and_then(|ft| match ft {
-                            // FileTransferOptions::Upload is used in the UiEvent::FileDropped branch and
-                            // contains the settings for uploading files dropped in the UI.
-                            // We don’t want to discard it,
-                            // but no action should be actually executed until a file is dropped.
-                            FileTransferOptions::Upload { .. } => None,
-                            _ => Some(ft),
-                        })
-                    } else {
-                        None
-                    }
-                } => {
-                    if !session.ctx.file_transfer_available {
-                        continue
-                    }
-
-                    let string_from_path = |path: &Path| -> anyhow::Result<String> {
-                        Ok(path.to_str().with_context(|| format!("{} is not valid UTF-8 string", path.display()))?.to_owned())
-                    };
-
-                    let must_poll = match file_transfer_settings {
-                        FileTransferOptions::Download{ path,  compression,.. } => {
-                            session
-                                .process_action(FileDownloadAction { path: string_from_path(path)?, compression: *compression }, &mut out, ready_to_process)
-                                .context("process file download action")?
-                        },
-                        FileTransferOptions::CreateFolder { path } => {
-                            session
-                                .process_action(CreateRemoteDirectoryAction { path: string_from_path(path)? },
-                                    &mut out, ready_to_process)
-                                .context("process directory create action")?
-                        }
-                        FileTransferOptions::List {path} => {
-                            if let Some(path) =  path {
-                                    let path = string_from_path(path)?;
-                                    session
-                                        .process_action(RequestDirectoryContentAction{ path }, &mut out, ready_to_process)
-                                        .context("process list directory content action")?
-                            } else {
-                                session.process_action(RequestDrivesAction, &mut out, ready_to_process).context("process list drives action")?
-                            }
-                        }
-                        FileTransferOptions::DeleteFile { path } => {
-                             session
-                                .process_action(DeleteRemoteFileAction { path: string_from_path(path)? },
-                                    &mut out, ready_to_process)
-                                .context("process file delete action")?
-                        }
-                        FileTransferOptions::RenameItem { path, new_path } => {
-                            session
-                                .process_action(RenameRemoteItemAction { path: string_from_path(path)?, new_path: string_from_path(new_path)?, },
-                                    &mut out, ready_to_process)
-                                .context("process item rename action")?
-                        }
-                        other => {
-                            error!("Unknown file transfer option: {other:?}");
-                            file_transfer_options = None;
-                            continue;
-                        }
-                    };
-
-                    // This way we ensure that an option is handled only one time.
-                    // The async block above won't return Some(...) next time.
-                    file_transfer_options = None;
 
                     break 'io_loop (bytes::Bytes::new(), must_poll);
                 }
@@ -798,6 +808,7 @@ fn poll_session_events(
                         transferred_bytes: 0,
                         kind,
                     });
+                    frontend_handle.emit_file_transfer_status(FileTransferStatus::Started);
                 }
                 FileTransferEvent::TransferredChunk { size } => {
                     if let Some(file_transfer_ctx) = &mut session.ctx.file_transfer_ctx {
@@ -808,6 +819,7 @@ fn poll_session_events(
                             (file_transfer_ctx.transferred_bytes as f32 / file_transfer_ctx.size as f32) * 100.0;
 
                         debug!("`{filename}` transfer progress: {completeness:.02}%",);
+                        frontend_handle.emit_file_transfer_status(FileTransferStatus::InProgress(completeness));
                     }
                 }
                 FileTransferEvent::FileTransferFinished {} => {
@@ -822,6 +834,8 @@ fn poll_session_events(
 
                     session.ctx.file_transfer_ctx = None;
 
+                    frontend_handle.emit_file_transfer_status(FileTransferStatus::Finished);
+
                     // After the file transfer ends, we need to send FramebufferUpdateRequest to the server,
                     // so it continues to send graphical updates.
                     request_framebuffer_full_update(session, out)?;
@@ -829,13 +843,58 @@ fn poll_session_events(
                 FileTransferEvent::FileTransferFailed { error } => {
                     error!(?error, "File transfer finished with an error");
 
+                    frontend_handle.emit_file_transfer_status(FileTransferStatus::Finished);
+
                     session.ctx.file_transfer_ctx = None;
 
                     request_framebuffer_full_update(session, out)?;
                 }
-                FileTransferEvent::ReceivedContent(content) => {
-                    info!(?content, "Received");
-                }
+                FileTransferEvent::ReceivedContent(content) => match content {
+                    ContentType::DirectoryContent { path, entries } => {
+                        let offset_date_time_to_system_time = |time: OffsetDateTime| -> SystemTime {
+                            SystemTime::UNIX_EPOCH + Duration::from_secs(time.unix_timestamp() as u64)
+                        };
+
+                        let entries = entries
+                            .iter()
+                            .map(|entry| ironvnc_softbuffer::RemoteItem {
+                                ty: match entry.ty {
+                                    RemoteObjectType::Directory => ironvnc_softbuffer::RemoteItemType::Directory,
+                                    RemoteObjectType::File => ironvnc_softbuffer::RemoteItemType::File,
+                                },
+                                creation_time: offset_date_time_to_system_time(entry.creation_time),
+                                access_time: offset_date_time_to_system_time(entry.access_time),
+                                write_time: offset_date_time_to_system_time(entry.write_time),
+                                size: entry.size,
+                                name: entry.name.to_string(),
+                            })
+                            .collect();
+
+                        frontend_handle.emit_file_transfer_ui_content_update(FileTransferContent::CurrentDirectory {
+                            directory_path: path,
+                            entries,
+                        });
+                    }
+                    ContentType::DrivesContent(entries) => {
+                        let entries = entries
+                            .iter()
+                            .map(|drive| RemoteDrive {
+                                letter: drive.letter,
+                                drive_type: match drive.drive_type {
+                                    DriveType::Fixed => RemoteDriveType::Fixed,
+                                    DriveType::Removable => RemoteDriveType::Removable,
+                                    DriveType::CdRom => RemoteDriveType::CdRom,
+                                    DriveType::Remote => RemoteDriveType::Remote,
+                                },
+                            })
+                            .collect();
+
+                        frontend_handle.emit_file_transfer_ui_content_update(FileTransferContent::Drives { entries });
+                    }
+                    ContentType::ContentRequestError { error } => {
+                        error!(?error, "Error happened during a content request");
+                    }
+                },
                 FileTransferEvent::CommandResponse { command, item, status } => {
                     info!(?status, path=?item, ?command, "Server sent command response");
                 }

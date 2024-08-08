@@ -207,17 +207,30 @@ impl FtDownloadContext {
             .rename_file(file_name)
             .with_context(|| format!("failed to rename a file into {file_name}"))?;
 
-        let file_name = file_name.strip_suffix(ZIP_EXTENSION).unwrap_or(file_name);
-        debug!("Unzipping {} to {}", self.file_name, file_name);
+        let folder_name = file_name.strip_suffix(ZIP_EXTENSION).unwrap_or(file_name);
+        debug!("Unzipping {} to {}", self.file_name, folder_name);
 
         let mut data = WriteBuf::new();
         self.storage.rewind()?;
         self.storage.read_to_end(&mut data)?;
 
+        let mut path = self.storage.path()?;
+        let mut path_parts = path.rsplitn(2, '\\');
+
+        let _ = path_parts.next();
+
+        let base = path_parts.next();
+        if base.is_none() && base.is_some_and(|parent| parent.is_empty()) {
+            return Err(anyhow::anyhow!("can't extract base path from {path}"));
+        }
+        let base = base.unwrap();
+
+        path = format!("{base}\\{folder_name}");
+
         let container = self
             .fs_provider
-            .create_directory(file_name)
-            .with_context(|| format!("failed to create folder {file_name}"))?;
+            .create_directory(&path)
+            .with_context(|| format!("failed to create folder {path}"))?;
 
         self.zip_archiver
             .unzip_directory(data.filled(), container)

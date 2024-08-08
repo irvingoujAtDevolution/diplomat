@@ -28,6 +28,7 @@ impl SessionPreset for UltraPreset {
         session.register_action_handler(make_action_handler(on_session_open));
         session.register_action_handler(make_action_handler(on_session_end));
         session.register_action_handler(make_action_handler(on_file_download));
+        session.register_action_handler(make_action_handler(on_directory_download));
         session.register_action_handler(make_action_handler(on_file_transfer_upload));
         session.register_action_handler(make_action_handler(on_file_transfer_abort_action));
         session.register_action_handler(make_action_handler(on_send_next_file_chunk));
@@ -347,32 +348,58 @@ pub fn on_file_download(
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
-    const WINDOWS_STYLE_SLASH: &str = "\\";
-    const ULTRAVNC_DIR_PREFIX: &str = "[ ";
-    const ULTRAVNC_DIR_POSTFIX: &str = " ]";
+    let file_transfer_ctx = ctx
+        .extensions
+        .get_mut::<UltraFileTransferCtx>()
+        .context("FileTransferCtx must be present before a file download")?;
 
+    if !file_transfer_ctx.is_session_open() {
+        bail!("can't download a file since session is not opened");
+    }
+
+    UltraFileTransfer::FileTransferRequest(FileTransferRequest {
+        compression,
+        path: VncStr::from_slice(path.as_bytes()),
+    })
+    .encode_buf(out)?;
+
+    Ok(())
+}
+
+/// An action to download a directory from the server.
+#[derive(Debug, Clone)]
+pub struct DirectoryDownloadAction {
+    /// A full path to the directory on the server side.
+    pub path: String,
+    /// Whether download directory compressed.
+    pub compression: bool,
+}
+
+impl SessionAction for DirectoryDownloadAction {}
+
+pub fn on_directory_download(
+    DirectoryDownloadAction { mut path, compression }: DirectoryDownloadAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
     // If request a download of a folder, we can't just ask the server to download a folder under the folder path,
     // like "C:/Users/quest/test_folder". We need to send a special path if we want to download a folder, like this
     // "C:/Users/quest/[ test_folder ]".
-    let path = if let Some(path) = path.strip_suffix(WINDOWS_STYLE_SLASH) {
-        let mut path_parts = path.rsplitn(2, WINDOWS_STYLE_SLASH);
+    let mut path_parts = path.rsplitn(2, '\\');
 
-        let folder_name = path_parts.next();
-        if folder_name.is_none() && folder_name.is_some_and(|folder_name| folder_name.is_empty()) {
-            return Err(anyhow::anyhow!("invalid folder name"));
-        }
-        let folder_name = folder_name.expect("checked before");
+    let folder_name = path_parts.next();
+    if folder_name.is_none() && folder_name.is_some_and(|folder_name| folder_name.is_empty()) {
+        return Err(anyhow::anyhow!("invalid folder name"));
+    }
+    let folder_name = folder_name.expect("checked before");
 
-        let base = path_parts.next();
-        if base.is_none() && base.is_some_and(|parent| parent.is_empty()) {
-            return Err(anyhow::anyhow!("can't extract base path from {path}"));
-        }
-        let base = base.unwrap();
+    let base = path_parts.next();
+    if base.is_none() && base.is_some_and(|parent| parent.is_empty()) {
+        return Err(anyhow::anyhow!("can't extract base path from {path}"));
+    }
+    let base = base.expect("checked before");
 
-        format!("{base}{WINDOWS_STYLE_SLASH}{ULTRAVNC_DIR_PREFIX}{folder_name}{ULTRAVNC_DIR_POSTFIX}")
-    } else {
-        path
-    };
+    path = format!("{base}\\[ {folder_name} ]");
 
     let file_transfer_ctx = ctx
         .extensions

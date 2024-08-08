@@ -10,32 +10,35 @@ use ironvnc::file_transfer::{
     Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,
     StorageRead, StorageRename, StorageWrite, ZipArchiver,
 };
+use native_dialog::FileDialog;
 use zip::write::SimpleFileOptions;
 
 /// A [`FileSystemProvider`] implementation.
 #[derive(Debug, Clone)]
-pub struct NativeFileSystemProvider {
-    pub save_to: PathBuf,
-}
+pub struct NativeFileSystemProvider;
 
 impl FileSystemProvider for NativeFileSystemProvider {
     fn create_storage(&self, name: &str) -> anyhow::Result<FileTransferStorage> {
-        let path = PathBuf::from(name);
+        if let Some(folder_path) = FileDialog::new().show_open_single_dir()? {
+            let path = PathBuf::from(name);
+            let path = folder_path.join(path.as_path());
 
-        let path = self.save_to.join(path.as_path());
-        let file = File::options()
-            .read(true)
-            .create(true)
-            .append(true)
-            .open(path.as_path())
-            .with_context(|| format!("couldn't create a file at `{}`", path.display()))?;
+            let file = File::options()
+                .read(true)
+                .create(true)
+                .append(true)
+                .open(path.as_path())
+                .with_context(|| format!("couldn't create a file at `{}`", path.display()))?;
 
-        debug!(?path, "Created a file");
+            trace!(?path, "Created a file");
 
-        Ok(Box::new(FileStorage {
-            file: BufReader::new(file),
-            path,
-        }))
+            Ok(Box::new(FileStorage {
+                file: BufReader::new(file),
+                path,
+            }))
+        } else {
+            Err(anyhow!("user declined selection of the folder"))
+        }
     }
 
     fn open_storage(&self, path: &str) -> anyhow::Result<FileTransferStorage> {
@@ -62,10 +65,10 @@ impl FileSystemProvider for NativeFileSystemProvider {
     }
 
     fn create_directory(&self, name: &str) -> anyhow::Result<Box<dyn Container>> {
-        let path = self.save_to.join(name);
-        fs::create_dir(path.as_path())?;
+        let path = Path::new(name);
+        fs::create_dir(path)?;
 
-        Ok(Box::new(Folder { path }))
+        Ok(Box::new(Folder { path: path.to_owned() }))
     }
 
     fn open_directory(&self, path: &str) -> anyhow::Result<Box<dyn Container>> {

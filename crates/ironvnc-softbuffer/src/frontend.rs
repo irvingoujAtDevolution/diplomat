@@ -12,11 +12,14 @@ use winit::keyboard::{Key, NativeKey};
 pub use winit::raw_window_handle::RawWindowHandle;
 use winit::window::{Window, WindowBuilder};
 
+use crate::file_transfer_ui::{
+    handle_file_transfer_ui_event, spawn_file_transfer_ui_window, FileTransferUIFactory, FileTransferWindow,
+};
 use crate::handle::{FrontendHandle, RemoteEvent};
 use crate::input_event::{UiEvent, UiEventCallback};
-use crate::window::{spawn_child_window, ChatFactory};
+use crate::window::{spawn_child_window, ChatFactory, SelectDisplayFactory};
 use crate::{
-    Chat, ChatRemoteEvent, ChatUiEvent, InputEvent, RemoteDisplay, SelectDisplay, SelectDisplayFactory,
+    Chat, ChatRemoteEvent, ChatUiEvent, FileTransferUiEvent, InputEvent, RemoteDisplay, SelectDisplay,
     SelectRemoteDisplayEvent,
 };
 
@@ -35,6 +38,7 @@ pub struct Frontend {
     cliprdr_proxy_tx: Option<CliprdrProxyTx>,
     chat_factory: Option<Box<dyn ChatFactory>>,
     select_display_factory: Option<Box<dyn SelectDisplayFactory>>,
+    file_transfer_ui_factory: Option<Box<dyn FileTransferUIFactory>>,
 }
 
 impl Frontend {
@@ -60,6 +64,7 @@ impl Frontend {
             cliprdr_proxy_tx: None,
             chat_factory: None,
             select_display_factory: None,
+            file_transfer_ui_factory: None,
         })
     }
 
@@ -77,6 +82,10 @@ impl Frontend {
 
     pub fn set_select_display_factory(&mut self, select_display_factory: Box<dyn SelectDisplayFactory>) {
         self.select_display_factory = Some(select_display_factory);
+    }
+
+    pub fn set_file_transfer_ui_factory(&mut self, file_transfer_ui_factory: Box<dyn FileTransferUIFactory>) {
+        self.file_transfer_ui_factory = Some(file_transfer_ui_factory);
     }
 
     pub fn raw_window_handle(&self) -> anyhow::Result<RawWindowHandle> {
@@ -103,12 +112,14 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
         cliprdr_proxy_tx,
         chat_factory,
         select_display_factory,
+        file_transfer_ui_factory,
     } = frontend;
 
     let mut surface = softbuffer::Surface::new(&context, window.clone()).expect("surface");
 
     let mut chat = None;
     let mut select_display: Option<Box<dyn SelectDisplay>> = None;
+    let mut file_transfer_ui: Option<Box<dyn FileTransferWindow>> = None;
 
     window.set_cursor_visible(cursor_visible);
     window.set_resizable(false);
@@ -166,6 +177,25 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                                     }
                                 } else if key == Keysym::F2 && select_display.is_none() {
                                     input_callback.on_event(UiEvent::SelectDisplaysRequested);
+                                } else if key == Keysym::F3 && file_transfer_ui.is_none() {
+                                    if let Some(file_transfer_ui_factory) = file_transfer_ui_factory.as_ref() {
+                                        match spawn_file_transfer_ui_window(
+                                            &window,
+                                            elwt,
+                                            file_transfer_ui_factory.as_ref(),
+                                        ) {
+                                            Ok(spawned_file_transfer_ui) => {
+                                                file_transfer_ui = Some(spawned_file_transfer_ui);
+                                                input_callback
+                                                    .on_event(UiEvent::FileTransferUI(FileTransferUiEvent::Open));
+                                                input_callback
+                                                    .on_event(UiEvent::FileTransferUI(FileTransferUiEvent::ListDrives))
+                                            }
+                                            Err(err) => {
+                                                *exit_result_ref = Err(err);
+                                            }
+                                        }
+                                    }
                                 } else {
                                     input_callback.on_event(InputEvent::Key { is_down, key });
                                 }
@@ -304,6 +334,28 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     resl
                 } else {
                     select_display_app.process_window_event(event)
+                };
+
+                if let Err(err) = resl {
+                    *exit_result_ref = Err(err);
+                }
+            }
+            Event::WindowEvent { window_id, event }
+                if file_transfer_ui
+                    .as_ref()
+                    .is_some_and(|file_transfer_ui| window_id == file_transfer_ui.window_id()) =>
+            {
+                let file_transfer_ui_app = file_transfer_ui
+                    .as_mut()
+                    .expect("should be safe to unwrap() since we checked that chat isn't None above");
+
+                let resl = if event == WindowEvent::CloseRequested {
+                    let resl = file_transfer_ui_app.process_window_event(event);
+                    input_callback.on_event(UiEvent::FileTransferUI(FileTransferUiEvent::Close));
+                    file_transfer_ui = None;
+                    resl
+                } else {
+                    file_transfer_ui_app.process_window_event(event)
                 };
 
                 if let Err(err) = resl {
@@ -451,6 +503,11 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     *exit_result_ref = Err(err);
                 }
             }
+            Event::UserEvent(RemoteEvent::FileTransfer(event)) => {
+                if let Err(err) = handle_file_transfer_ui_event(&mut file_transfer_ui, event) {
+                    *exit_result_ref = Err(err);
+                }
+            }
             Event::LoopExiting => {
                 if let Some(cliprdr_proxy) = &cliprdr_proxy_tx {
                     cliprdr_proxy.send_terminate();
@@ -468,6 +525,12 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
 
         if let Some(select_display) = select_display.as_mut() {
             if let Err(err) = select_display.poll_events() {
+                *exit_result_ref = Err(err);
+            }
+        }
+
+        if let Some(file_transfer_ui) = file_transfer_ui.as_mut() {
+            if let Err(err) = file_transfer_ui.poll_events() {
                 *exit_result_ref = Err(err);
             }
         }

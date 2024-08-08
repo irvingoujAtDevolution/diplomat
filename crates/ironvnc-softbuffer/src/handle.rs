@@ -1,10 +1,13 @@
 use core::sync::atomic::{AtomicBool, Ordering};
+use std::path::PathBuf;
 
 use ironvnc_clipboard::CliprdrProxyTx;
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_graphics::ImgRegion;
 use smallvec::SmallVec;
 use winit::event_loop::EventLoopProxy;
+
+use crate::{FileTransferContent, FileTransferRemoteEvent, FileTransferStatus};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FrontendStatus {
@@ -57,6 +60,7 @@ pub(crate) enum RemoteEvent {
     WindowResizable(bool),
     Chat(ChatRemoteEvent),
     SelectDisplay(SelectRemoteDisplayEvent),
+    FileTransfer(FileTransferRemoteEvent),
     Terminated(anyhow::Result<()>),
 }
 
@@ -157,6 +161,22 @@ impl FrontendHandle {
 
     pub fn emit_display_select_finish(&self) -> FrontendStatus {
         self.send_event_impl(RemoteEvent::SelectDisplay(SelectRemoteDisplayEvent::Close))
+    }
+
+    pub fn emit_file_transfer_ui_content_update(&self, content: FileTransferContent) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::FileTransfer(FileTransferRemoteEvent::ContentUpdate(
+            content,
+        )))
+    }
+
+    pub fn emit_file_transfer_status(&self, status: FileTransferStatus) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::FileTransfer(FileTransferRemoteEvent::ContentUpdate(
+            FileTransferContent::FileTransferStatus(status),
+        )))
+    }
+
+    pub fn emit_file_transfer_upload_file(&self, path: PathBuf) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::FileTransfer(FileTransferRemoteEvent::UploadFile(path)))
     }
 
     fn send_event_impl(&self, event: RemoteEvent) -> FrontendStatus {

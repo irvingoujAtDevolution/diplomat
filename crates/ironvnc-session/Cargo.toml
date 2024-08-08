@@ -28,3 +28,4 @@ ironvnc-graphics.workspace = true # FIXME(@CBenoit): the only required type is F
 tracing.workspace = true
 anyhow = "1.0"
 arbitrary = { version = "1", features = ["derive"], optional = true }
+time = { version = "0.3", default-features = false }

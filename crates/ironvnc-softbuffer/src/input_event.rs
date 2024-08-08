@@ -40,6 +40,7 @@ pub enum UiEvent {
     Chat(ChatUiEvent),
     SetDisplay(u32),
     SelectDisplaysRequested,
+    FileTransferUI(FileTransferUiEvent),
 }
 
 impl From<InputEvent> for UiEvent {
@@ -89,4 +90,35 @@ pub enum ChatUiEvent {
     Open,
     Close,
     Message(String),
+}
+
+#[derive(Debug)]
+pub enum FileTransferUiEvent {
+    Open,
+    Close,
+    ListDrives,
+    ChangeDirectory(PathBuf),
+    UploadItem {
+        file_path: PathBuf,
+        dst_path: PathBuf,
+        compression: bool,
+    },
+    DownloadFile {
+        file_path: PathBuf,
+        compression: bool,
+    },
+    DownloadDirectory {
+        file_path: PathBuf,
+        compression: bool,
+    },
+    DeleteItem {
+        path: PathBuf,
+    },
+    RenameItem {
+        path: PathBuf,
+        new_path: PathBuf,
+    },
+    CreateDirectory {
+        path: PathBuf,
+    },
 }

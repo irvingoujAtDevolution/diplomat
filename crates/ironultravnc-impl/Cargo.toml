@@ -39,3 +39,4 @@ rand_core = { version = "0.6", optional = true }
 cbc = { version = "0.1", default-features = false }
 aes = { version = "0.8", features = ["zeroize"] }
 des = "0.8"
+time = { version = "0.3", default-features = false }

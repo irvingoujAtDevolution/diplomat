@@ -5,9 +5,9 @@ use std::path::PathBuf;
 
 use anyhow::bail;
 use ironultravnc_impl::{
-    ultra_file_transfer_chunk_checksum, FileDownloadAction, FileTransferAbortAction, FileTransferSendNextChunkAction,
-    FileTransferSessionEndAction, FileTransferSessionOpenAction, FileTransferUploadAction, UltraFileTransferCtx,
-    UltraPreset, ULTRA_FT_BLOCK_SIZE,
+    ultra_file_transfer_chunk_checksum, DirectoryDownloadAction, FileDownloadAction, FileTransferAbortAction,
+    FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
+    FileTransferUploadAction, UltraFileTransferCtx, UltraPreset, ULTRA_FT_BLOCK_SIZE,
 };
 use ironultravnc_pdu::file_transfer::UltraFileTransfer::SessionEnd;
 use ironultravnc_pdu::file_transfer::{
@@ -538,14 +538,14 @@ fn directory_download() {
     let mut session_events;
     let mut out = WriteBuf::new();
 
-    let path = r"C:\Users\user\Desktop\test\";
+    let path = r"C:\Users\user\Desktop\test";
     let request_path = r"C:\Users\user\Desktop\[ test ]";
     let zipped_path = r"C:\Users\user\Desktop\!UVNCDIR-test.zip";
     let compression = false;
 
     (ready_to_process, _) = session_perform_action(
         &mut session,
-        FileDownloadAction {
+        DirectoryDownloadAction {
             path: String::from(path),
             compression,
         },
@@ -1469,14 +1469,14 @@ fn download_ends_if_client_fails_to_unzip_directory() {
     let mut session_events;
     let mut out = WriteBuf::new();
 
-    let path = r"C:\Users\user\Desktop\test\";
+    let path = r"C:\Users\user\Desktop\test";
     let request_path = r"C:\Users\user\Desktop\[ test ]";
     let zipped_path = r"C:\Users\user\Desktop\!UVNCDIR-test.zip";
     let compression = false;
 
     (ready_to_process, _) = session_perform_action(
         &mut session,
-        FileDownloadAction {
+        DirectoryDownloadAction {
             path: String::from(path),
             compression,
         },

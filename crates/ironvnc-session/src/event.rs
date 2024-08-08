@@ -5,6 +5,7 @@ use core::fmt::{Debug, Formatter};
 
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_core::WriteBuf;
+use time::OffsetDateTime;
 
 use crate::{Extension, FileTransferKind, Session, SessionResult};
 
@@ -242,7 +243,7 @@ pub enum ContentType {
         /// Path to the directory
         path: alloc::string::String,
         /// Entries of the directory
-        entries: Vec<File>,
+        entries: Vec<RemoteObject>,
     },
     /// List of drives.
     DrivesContent(Vec<Drive>),
@@ -281,13 +282,19 @@ impl PartialEq for ContentType {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct File {
-    pub attributes: u32,
-    pub creation_time: u64,
-    pub access_time: u64,
-    pub write_time: u64,
+pub struct RemoteObject {
+    pub ty: RemoteObjectType,
+    pub creation_time: OffsetDateTime,
+    pub access_time: OffsetDateTime,
+    pub write_time: OffsetDateTime,
     pub size: u64,
     pub name: alloc::string::String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum RemoteObjectType {
+    Directory,
+    File,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq)]

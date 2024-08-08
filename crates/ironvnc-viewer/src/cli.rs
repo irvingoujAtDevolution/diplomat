@@ -1,8 +1,7 @@
 use std::collections::HashSet;
-use std::path::PathBuf;
 use std::str::FromStr;
 
-use clap::{Parser, Subcommand};
+use clap::Parser;
 use ironvnc::core::{EncodingId, Secret};
 use ironvnc::session::{DesktopSize, ResolutionQuality};
 
@@ -60,9 +59,6 @@ pub struct Args {
     #[arg(long, requires = "desktop_size")]
     pub ultra_virtual_display: bool,
 
-    #[command(subcommand)]
-    pub file_transfer: Option<FileTransferArgs>,
-
     /// Set the resolution quality.
     ///
     /// Possible values:
@@ -70,68 +66,6 @@ pub struct Args {
     /// high - ask server for full resolution.
     #[arg(long, default_value = "high")]
     pub resolution_quality: ResolutionQuality,
-}
-
-#[derive(Debug, Subcommand)]
-pub enum FileTransferArgs {
-    /// File download options.
-    ///
-    /// Note: Only works with UltraVNC servers for now.
-    Download {
-        /// Path to a file on the remote machine to be downloaded.
-        #[arg(long, requires = "save_to", value_name = "PATH")]
-        path: PathBuf,
-        /// Where to save the file specified in the `path` argument.
-        #[arg(long, requires = "path", value_name = "PATH")]
-        save_to: PathBuf,
-        /// Transfer the specified file compressed.
-        #[arg(long, requires = "path")]
-        compression: bool,
-    },
-    /// File upload options.
-    ///
-    /// Note: Only works with UltraVNC servers for now.
-    Upload {
-        /// Path where to save files on the target system.
-        #[arg(long, value_name = "PATH")]
-        dst_path: PathBuf,
-        /// Transfer files compressed.
-        #[arg(long, requires = "dst_path")]
-        compression: bool,
-    },
-    /// Lists files in a directory of the server.
-    List {
-        #[arg(long, value_name = "PATH")]
-        /// Path to a directory on a server.
-        ///
-        /// If no `path` is specified - lists drives.
-        path: Option<PathBuf>,
-    },
-    /// Delete a file on the remote system.
-    ///
-    /// Note: Only works with UltraVNC servers for now.
-    DeleteFile {
-        #[arg(long, value_name = "PATH")]
-        path: PathBuf,
-    },
-    /// Creates a file on the remote system.
-    ///
-    /// Note: Only works with UltraVNC servers for now.
-    CreateFolder {
-        #[arg(long, value_name = "PATH")]
-        path: PathBuf,
-    },
-    // Rename a file or a folder on the remote system.
-    ///
-    /// Note: Only works with UltraVNC servers for now.
-    RenameItem {
-        #[arg(long, value_name = "PATH")]
-        /// Path to a file or folder to rename.
-        path: PathBuf,
-        #[arg(long, value_name = "PATH")]
-        /// The new path for the item.
-        new_path: PathBuf,
-    },
 }
 
 impl Args {
