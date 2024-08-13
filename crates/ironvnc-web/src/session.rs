@@ -13,7 +13,7 @@ use futures_util::io::{ReadHalf, WriteHalf};
 use futures_util::{select, FutureExt as _};
 use gloo_net::websocket;
 use gloo_net::websocket::futures::WebSocket;
-use ironvnc::ard_impl::ArdPreset;
+use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset};
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{EncodingId, Secret, SecurityType, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
@@ -649,6 +649,8 @@ async fn ignite_session(
         };
 
         builder.add_preset(ArdPreset { session_key });
+
+        builder.add_setup_action(ArdAutoPasteboardAction::sync());
     }
 
     if let Some(desktop_size) = requested_desktop_size {
