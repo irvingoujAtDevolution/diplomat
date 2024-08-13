@@ -97,28 +97,33 @@ pub enum FileTransferUiEvent {
     Open,
     Close,
     ListDrives,
-    ChangeDirectory(PathBuf),
+    OpenDrive(char),
+    ChangeDirectory {
+        parent: String,
+        directory_name: String,
+    },
+    ReloadCurrentDirectory(String),
     UploadItem {
-        file_path: PathBuf,
-        dst_path: PathBuf,
+        file_path: String,
+        dst_path: String,
         compression: bool,
     },
     DownloadFile {
-        file_path: PathBuf,
+        file_path: String,
         compression: bool,
     },
     DownloadDirectory {
-        file_path: PathBuf,
+        file_path: String,
         compression: bool,
     },
     DeleteItem {
-        path: PathBuf,
+        path: String,
     },
     RenameItem {
-        path: PathBuf,
-        new_path: PathBuf,
+        path: String,
+        new_path: String,
     },
     CreateDirectory {
-        path: PathBuf,
+        path: String,
     },
 }

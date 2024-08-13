@@ -214,18 +214,9 @@ impl FtDownloadContext {
         self.storage.rewind()?;
         self.storage.read_to_end(&mut data)?;
 
-        let mut path = self.storage.path()?;
-        let mut path_parts = path.rsplitn(2, '\\');
+        let parent = self.storage.parent()?;
 
-        let _ = path_parts.next();
-
-        let base = path_parts.next();
-        if base.is_none() && base.is_some_and(|parent| parent.is_empty()) {
-            return Err(anyhow::anyhow!("can't extract base path from {path}"));
-        }
-        let base = base.unwrap();
-
-        path = format!("{base}\\{folder_name}");
+        let path = self.fs_provider.join(&parent, folder_name)?;
 
         let container = self
             .fs_provider

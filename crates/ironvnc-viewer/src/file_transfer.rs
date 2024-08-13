@@ -84,6 +84,15 @@ impl FileSystemProvider for NativeFileSystemProvider {
         Path::new(path).is_dir()
     }
 
+    fn join(&self, parent: &str, path: &str) -> anyhow::Result<String> {
+        let new_path = PathBuf::from(parent).join(path);
+
+        Ok(new_path
+            .to_str()
+            .with_context(|| format!("{} is not valid UTF-8 string", new_path.display()))?
+            .to_owned())
+    }
+
     fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
         Box::new(self.clone())
     }
@@ -221,6 +230,20 @@ impl Storage for FileStorage {
             .to_str()
             .map(ToString::to_string)
             .with_context(|| format!("{} is a non UTF-8 path", self.path.display()))
+    }
+
+    fn parent(&self) -> anyhow::Result<String> {
+        let parent = self
+            .path
+            .parent()
+            .with_context(|| format!("can't extract base path from {}", self.path.display()))?;
+
+        let parent = parent
+            .to_str()
+            .with_context(|| format!("{} is not valid UTF-8 string", parent.display()))?
+            .to_owned();
+
+        Ok(parent)
     }
 }
 

@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use anyhow::Context;
 use ironvnc_iced::{
     Color, FileTransferState, FileTransferUI, FileTransferUIContent, FileTransferUIMessage, IcedWindow, Theme,
 };
@@ -23,7 +24,7 @@ impl FileTransferWindow for NativeFileTransferWindow {
             } => self
                 .file_transfer_ui
                 .queue_message(FileTransferUIMessage::UpdateContent(FileTransferUIContent::Files {
-                    directory_path: PathBuf::from(directory_path),
+                    directory_path,
                     entries,
                 })),
             FileTransferWindowContent::Drives { entries } => {
@@ -52,8 +53,11 @@ impl FileTransferWindow for NativeFileTransferWindow {
     }
 
     fn upload_file(&mut self, path: PathBuf) -> anyhow::Result<()> {
-        self.file_transfer_ui
-            .queue_message(FileTransferUIMessage::ItemDropped(path));
+        self.file_transfer_ui.queue_message(FileTransferUIMessage::ItemDropped(
+            path.to_str()
+                .with_context(|| format!("{} is not valid UTF-8 string", path.display()))?
+                .to_owned(),
+        ));
 
         Ok(())
     }
@@ -63,8 +67,11 @@ impl ChildWindow for NativeFileTransferWindow {
     fn process_window_event(&mut self, event: WindowEvent) -> anyhow::Result<()> {
         match event {
             WindowEvent::DroppedFile(path) => {
-                self.file_transfer_ui
-                    .queue_message(FileTransferUIMessage::ItemDropped(path));
+                self.file_transfer_ui.queue_message(FileTransferUIMessage::ItemDropped(
+                    path.to_str()
+                        .with_context(|| format!("{} is not valid UTF-8 string", path.display()))?
+                        .to_owned(),
+                ));
 
                 Ok(())
             }

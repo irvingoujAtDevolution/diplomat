@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::fmt::Debug;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use anyhow::bail;
+use anyhow::{bail, Context};
 use ironultravnc_impl::{
     ultra_file_transfer_chunk_checksum, DirectoryDownloadAction, FileDownloadAction, FileTransferAbortAction,
     FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
@@ -63,6 +63,14 @@ impl FileSystemProvider for InMemoryFileSystemProvider {
 
     fn is_directory(&self, path: &str) -> bool {
         path.ends_with("dir")
+    }
+
+    fn join(&self, parent: &str, path: &str) -> SessionResult<String> {
+        Ok(Path::new(parent)
+            .join(path)
+            .to_str()
+            .with_context(|| format!("failed to join {parent} with {path}"))?
+            .to_owned())
     }
 
     fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
@@ -165,6 +173,10 @@ impl Storage for InMemoryStorage {
 
     fn path(&self) -> SessionResult<String> {
         Ok(r"C:\Users\user\Desktop\test".to_string())
+    }
+
+    fn parent(&self) -> SessionResult<String> {
+        Ok(r"C:\Users\user\Desktop".to_owned())
     }
 }
 
@@ -1381,6 +1393,10 @@ fn upload_ends_if_client_fails_to_open_the_file() {
 
         fn is_directory(&self, path: &str) -> bool {
             path.ends_with("dir")
+        }
+
+        fn join(&self, parent: &str, path: &str) -> SessionResult<String> {
+            bail!("Failed to join {parent} with {path}");
         }
 
         fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {

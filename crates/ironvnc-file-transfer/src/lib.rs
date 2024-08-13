@@ -34,6 +34,9 @@ pub trait FileSystemProvider: Send + Sync + Debug {
     /// Checks, whether the file at the given `path` is a directory.
     fn is_directory(&self, path: &str) -> bool;
 
+    /// Creates a String with `path` adjoined to `parent`.
+    fn join(&self, parent: &str, path: &str) -> anyhow::Result<String>;
+
     /// Creates a boxed clone of the current [`FileSystemAPIProvider`].
     fn boxed_clone(&self) -> Box<dyn FileSystemProvider>;
 }
@@ -75,6 +78,9 @@ pub trait Storage: StorageRead + StorageWrite + StorageAdvance + StorageRename +
 
     /// Returns the file path.
     fn path(&self) -> anyhow::Result<String>;
+
+    /// Returns the path to the parent directory of `self`.
+    fn parent(&self) -> anyhow::Result<String>;
 }
 
 pub trait StorageRename {

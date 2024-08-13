@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use iced::widget::{
     button, checkbox, column, container, progress_bar, row, scrollable, text, text_input, Button, Column, Scrollable,
 };
@@ -7,7 +5,7 @@ use iced::{Command, Theme};
 use iced_core::{Alignment, Length};
 use iced_winit::runtime::Program;
 use ironvnc_softbuffer::{RemoteDrive, RemoteItem, RemoteItemType};
-use tracing::{error, warn};
+use tracing::warn;
 
 use crate::custom_elements::{GreenProgressBar, SelectedButton};
 
@@ -20,25 +18,29 @@ const RENAME_BUTTON_TEXT: &str = "Rename";
 const COMPRESSION_CHECKBOX_TEXT: &str = "Compression";
 
 pub trait FileTransferUIMessageSender {
-    fn change_directory(&mut self, directory_path: PathBuf);
-    fn upload_item(&self, file_path: PathBuf, dst_path: PathBuf, compression: bool);
-    fn download_file(&self, file_path: PathBuf, compression: bool);
-    fn download_directory(&self, file_path: PathBuf, compression: bool);
-    fn delete_item(&self, file_path: PathBuf);
-    fn create_directory(&self, file_path: PathBuf);
-    fn rename_item(&self, path: PathBuf, new_path: PathBuf);
+    fn open_drive(&self, drive: char);
+    fn change_directory(&self, parent: String, directory_name: String);
+    fn reload_current_directory(&self, directory_path: String);
+    fn upload_item(&self, file_path: String, dst_path: String, compression: bool);
+    fn download_file(&self, file_path: String, compression: bool);
+    fn download_directory(&self, file_path: String, compression: bool);
+    fn delete_item(&self, file_path: String);
+    fn create_directory(&self, file_path: String);
+    fn rename_item(&self, path: String, new_path: String);
 }
 
 #[derive(Debug, Clone)]
 pub enum FileTransferUIMessage {
-    ChangeDirectory(PathBuf),
+    OpenDrive(char),
+    ChangeDirectory(String),
+    ReloadCurrentDirectory,
     Select(RemoteItem),
     UpdateContent(FileTransferUIContent),
-    ItemDropped(PathBuf),
+    ItemDropped(String),
     DownloadItem(RemoteItem),
     CompressionCheckboxToggled(bool),
     FileTransferStateChanged(FileTransferState),
-    DeleteItem(PathBuf),
+    DeleteItem(String),
     CreateDirectory,
     RenameItem,
     ChangeInputState(InputState),
@@ -64,20 +66,20 @@ pub enum FileTransferUIContent {
         entries: Vec<RemoteDrive>,
     },
     Files {
-        directory_path: PathBuf,
+        directory_path: String,
         entries: Vec<RemoteItem>,
     },
 }
 
 pub struct CurrentDirectory {
-    directory_path: PathBuf,
+    directory_path: String,
     entries: Vec<RemoteItem>,
 }
 
 impl CurrentDirectory {
     pub fn new() -> Self {
         Self {
-            directory_path: PathBuf::new(),
+            directory_path: String::new(),
             entries: Vec::new(),
         }
     }
@@ -109,9 +111,7 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
     fn list_drives(&self) -> Column<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> {
         column(self.drives.iter().map(|drive| {
             button(text(drive.letter.to_string()).horizontal_alignment(iced::alignment::Horizontal::Center))
-                .on_press(FileTransferUIMessage::ChangeDirectory(PathBuf::from(
-                    drive.letter.to_string() + ":\\",
-                )))
+                .on_press(FileTransferUIMessage::OpenDrive(drive.letter))
                 .width(40)
                 .into()
         }))
@@ -147,19 +147,8 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
         let mut open_dir_button = button(text(OPEN_DIRECTORY_BUTTON_TEXT)).padding(8);
         if let Some(file_data) = &self.selected {
             if file_data.ty == RemoteItemType::Directory && self.file_transfer_progress == FileTransferState::Idle {
-                let mut path = PathBuf::new();
-
-                if file_data.name == PARENT_DIR_NAME {
-                    if let Some(parent) = self.current_directory.directory_path.as_path().parent() {
-                        parent.clone_into(&mut path);
-                    } else {
-                        error!(?path, "Invalid path")
-                    }
-                } else {
-                    path.push(&self.current_directory.directory_path);
-                    path.push(&file_data.name);
-                }
-                open_dir_button = open_dir_button.on_press(FileTransferUIMessage::ChangeDirectory(path));
+                open_dir_button =
+                    open_dir_button.on_press(FileTransferUIMessage::ChangeDirectory(file_data.name.clone()));
             }
         };
         open_dir_button
@@ -169,7 +158,7 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
         let mut create_button = button(text(CREATE_BUTTON_TEXT)).padding(8);
         if self.file_transfer_progress == FileTransferState::Idle
             && self.selected.is_none()
-            && self.current_directory.directory_path != PathBuf::from("")
+            && !self.current_directory.directory_path.is_empty()
         {
             match self.input_state {
                 InputState::Invisible => {
@@ -191,7 +180,10 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
         let mut download_button = button(text(DOWNLOAD_BUTTON_TEXT)).padding(8);
 
         if let Some(file_data) = &self.selected {
-            if file_data.name != PARENT_DIR_NAME && self.file_transfer_progress == FileTransferState::Idle {
+            if file_data.name != PARENT_DIR_NAME
+                && self.file_transfer_progress == FileTransferState::Idle
+                && self.input_state == InputState::Invisible
+            {
                 download_button = download_button.on_press(FileTransferUIMessage::DownloadItem(file_data.clone()));
             }
         }
@@ -202,9 +194,11 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
         let mut delete_button = button(text(DELETE_BUTTON_TEXT)).padding(8);
 
         if let Some(file_data) = &self.selected {
-            if file_data.name != PARENT_DIR_NAME && self.file_transfer_progress == FileTransferState::Idle {
-                delete_button =
-                    delete_button.on_press(FileTransferUIMessage::DeleteItem(PathBuf::from(&file_data.name)));
+            if file_data.name != PARENT_DIR_NAME
+                && self.file_transfer_progress == FileTransferState::Idle
+                && self.input_state == InputState::Invisible
+            {
+                delete_button = delete_button.on_press(FileTransferUIMessage::DeleteItem(file_data.name.clone()));
             }
         }
         delete_button
@@ -212,8 +206,8 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
 
     fn rename_button(&self) -> Button<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> {
         let mut rename_button = button(text(RENAME_BUTTON_TEXT)).padding(8);
-        if let Some(selected) = &self.selected {
-            if self.file_transfer_progress == FileTransferState::Idle && selected.name != PARENT_DIR_NAME {
+        if let Some(file_data) = &self.selected {
+            if self.file_transfer_progress == FileTransferState::Idle && file_data.name != PARENT_DIR_NAME {
                 match self.input_state {
                     InputState::Invisible => {
                         rename_button =
@@ -246,10 +240,22 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
 
     fn update(&mut self, message: Self::Message) -> Command<Self::Message> {
         match message {
+            FileTransferUIMessage::OpenDrive(drive) => {
+                self.selected = None;
+                self.input_state = InputState::Invisible;
+                self.file_transfer_ui.open_drive(drive);
+            }
             FileTransferUIMessage::ChangeDirectory(name) => {
                 self.selected = None;
-                self.file_transfer_ui.change_directory(name);
                 self.input_state = InputState::Invisible;
+                self.file_transfer_ui
+                    .change_directory(self.current_directory.directory_path.clone(), name);
+            }
+            FileTransferUIMessage::ReloadCurrentDirectory => {
+                self.selected = None;
+                self.input_state = InputState::Invisible;
+                self.file_transfer_ui
+                    .reload_current_directory(self.current_directory.directory_path.clone());
             }
             FileTransferUIMessage::Select(file_data) => {
                 self.selected = Some(file_data);
@@ -273,11 +279,11 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
                 }
             },
             FileTransferUIMessage::ItemDropped(path) => {
-                if !self.current_directory.directory_path.as_os_str().is_empty() {
+                if !self.current_directory.directory_path.is_empty() {
                     if self.file_transfer_progress == FileTransferState::Idle {
                         self.file_transfer_ui.upload_item(
                             path,
-                            PathBuf::from(&self.current_directory.directory_path),
+                            self.current_directory.directory_path.clone(),
                             self.compression,
                         );
                     } else {
@@ -289,7 +295,7 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
             }
             FileTransferUIMessage::DownloadItem(item) => {
                 let mut file_path = self.current_directory.directory_path.clone();
-                file_path.push(&item.name);
+                file_path.push_str(&item.name);
                 match item.ty {
                     RemoteItemType::Directory => self.file_transfer_ui.download_directory(file_path, self.compression),
                     RemoteItemType::File => self.file_transfer_ui.download_file(file_path, self.compression),
@@ -298,29 +304,23 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
             FileTransferUIMessage::CompressionCheckboxToggled(value) => self.compression = value,
             FileTransferUIMessage::FileTransferStateChanged(state) => {
                 if let FileTransferState::Idle = state {
-                    let _ = self.update(FileTransferUIMessage::ChangeDirectory(
-                        self.current_directory.directory_path.clone(),
-                    ));
+                    let _ = self.update(FileTransferUIMessage::ReloadCurrentDirectory);
                 }
                 self.file_transfer_progress = state;
             }
             FileTransferUIMessage::DeleteItem(file_name) => {
                 let mut file_path = self.current_directory.directory_path.clone();
-                file_path.push(&file_name);
+                file_path.push_str(&file_name);
 
                 self.file_transfer_ui.delete_item(file_path);
-                let _ = self.update(FileTransferUIMessage::ChangeDirectory(
-                    self.current_directory.directory_path.clone(),
-                ));
+                let _ = self.update(FileTransferUIMessage::ReloadCurrentDirectory);
             }
             FileTransferUIMessage::CreateDirectory => {
                 if let InputState::Create { name } = &self.input_state {
                     let mut file_path = self.current_directory.directory_path.clone();
-                    file_path.push(name);
+                    file_path.push_str(name);
                     self.file_transfer_ui.create_directory(file_path);
-                    let _ = self.update(FileTransferUIMessage::ChangeDirectory(
-                        self.current_directory.directory_path.clone(),
-                    ));
+                    let _ = self.update(FileTransferUIMessage::ReloadCurrentDirectory);
                 }
             }
             FileTransferUIMessage::ChangeInputState(new_state) => self.input_state = new_state,
@@ -332,14 +332,12 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
             FileTransferUIMessage::RenameItem => {
                 if let (InputState::Rename { new_name }, Some(selected)) = (&self.input_state, &self.selected) {
                     let mut path = self.current_directory.directory_path.clone();
-                    path.push(&selected.name);
+                    path.push_str(&selected.name);
 
                     let mut new_path = self.current_directory.directory_path.clone();
-                    new_path.push(new_name);
+                    new_path.push_str(new_name);
                     self.file_transfer_ui.rename_item(path, new_path);
-                    let _ = self.update(FileTransferUIMessage::ChangeDirectory(
-                        self.current_directory.directory_path.clone(),
-                    ));
+                    let _ = self.update(FileTransferUIMessage::ReloadCurrentDirectory);
                 }
             }
         }

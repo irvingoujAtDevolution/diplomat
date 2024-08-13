@@ -1,5 +1,4 @@
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -88,16 +87,35 @@ impl DisplaySelector for VncUiEventHandler {
 }
 
 impl FileTransferUIMessageSender for VncUiEventHandler {
-    fn change_directory(&mut self, directory_path: PathBuf) {
+    fn open_drive(&self, drive: char) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::ChangeDirectory(
-                directory_path,
-            )))
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::OpenDrive(drive)))
+            .inspect_err(|error| error!(error = %error, "Error while sending open drive message to the session"));
+    }
+
+    fn change_directory(&self, parent: String, directory_name: String) {
+        let _ = self
+            .tx
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::ChangeDirectory {
+                parent,
+                directory_name,
+            }))
             .inspect_err(|error| error!(error = %error, "Error while sending change directory message to the session"));
     }
 
-    fn upload_item(&self, file_path: PathBuf, dst_path: PathBuf, compression: bool) {
+    fn reload_current_directory(&self, directory_path: String) {
+        let _ = self
+            .tx
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::ReloadCurrentDirectory(
+                directory_path,
+            )))
+            .inspect_err(
+                |error| error!(error = %error, "Error while sending reload current directory message to the session"),
+            );
+    }
+
+    fn upload_item(&self, file_path: String, dst_path: String, compression: bool) {
         let _ = self
             .tx
             .send(UiEvent::FileTransferUI(FileTransferUiEvent::UploadItem {
@@ -108,7 +126,7 @@ impl FileTransferUIMessageSender for VncUiEventHandler {
             .inspect_err(|error| error!(error = %error, "Error while sending file send message to the session"));
     }
 
-    fn download_file(&self, file_path: PathBuf, compression: bool) {
+    fn download_file(&self, file_path: String, compression: bool) {
         let _ = self
             .tx
             .send(UiEvent::FileTransferUI(FileTransferUiEvent::DownloadFile {
@@ -118,7 +136,7 @@ impl FileTransferUIMessageSender for VncUiEventHandler {
             .inspect_err(|error| error!(error = %error, "Error while sending file download message to the session"));
     }
 
-    fn download_directory(&self, file_path: PathBuf, compression: bool) {
+    fn download_directory(&self, file_path: String, compression: bool) {
         let _ = self
             .tx
             .send(UiEvent::FileTransferUI(FileTransferUiEvent::DownloadDirectory {
@@ -130,21 +148,21 @@ impl FileTransferUIMessageSender for VncUiEventHandler {
             );
     }
 
-    fn delete_item(&self, path: PathBuf) {
+    fn delete_item(&self, path: String) {
         let _ = self
             .tx
             .send(UiEvent::FileTransferUI(FileTransferUiEvent::DeleteItem { path }))
             .inspect_err(|error| error!(error = %error, "Error while sending delete message to the session"));
     }
 
-    fn create_directory(&self, path: PathBuf) {
+    fn create_directory(&self, path: String) {
         let _ = self
             .tx
             .send(UiEvent::FileTransferUI(FileTransferUiEvent::CreateDirectory { path }))
             .inspect_err(|error| error!(error = %error, "Error while sending directory create message to the session"));
     }
 
-    fn rename_item(&self, path: PathBuf, new_path: PathBuf) {
+    fn rename_item(&self, path: String, new_path: String) {
         let _ = self
             .tx
             .send(UiEvent::FileTransferUI(FileTransferUiEvent::RenameItem {
@@ -578,9 +596,6 @@ async fn active_session(
                             continue;
                         }
                         UiEvent::FileTransferUI(event) => {
-                            let string_from_path = |path: &Path| -> anyhow::Result<String> {
-                                        Ok(path.to_str().with_context(|| format!("{} is not valid UTF-8 string", path.display()))?.to_string())
-                                    };
                             match event {
                                 FileTransferUiEvent::Open => {
                                     session
@@ -608,16 +623,49 @@ async fn active_session(
                                         )
                                         .context("process request drives action")?
                                 },
-                                FileTransferUiEvent::ChangeDirectory(path) => {
+                                FileTransferUiEvent::OpenDrive(drive) => {
                                     session
-                                        .process_action(RequestDirectoryContentAction{ path: string_from_path(&path)? }, &mut out, ready_to_process)
+                                        .process_action(RequestDirectoryContentAction{ path: format!("{drive}:\\") }, &mut out, ready_to_process)
+                                        .context("process request directory content action")?
+                                }
+                                FileTransferUiEvent::ChangeDirectory{parent, directory_name} => {
+                                    let path = if directory_name == ".." {
+                                        // parent - is a path to a folder in which UI is now.
+                                        // UI has current folder with the `\\` at the end.
+                                        // `rsplitn` would count this as an occurrence of `\\`
+                                        // and give us an empty string in the first iterator.
+                                        //
+                                        // For example: "C:\\Users\\Public\\"
+                                        let mut path_parts = parent.rsplitn(3, '\\');
+                                        // ""
+                                        let _ = path_parts.next();
+                                        // "Public"
+                                        let _ = path_parts.next();
+                                        // "C:\\Users"
+                                        let base = path_parts.next();
+                                        if base.is_none() || base.is_some_and(|parent| parent.is_empty()) {
+                                            error!("Can't extract base path from {parent}");
+                                            continue;
+                                        }
+                                        format!("{}\\", base.expect("checked before"))
+                                    } else {
+                                        format!("{parent}{directory_name}\\")
+                                    };
+
+                                    session
+                                        .process_action(RequestDirectoryContentAction{ path }, &mut out, ready_to_process)
+                                        .context("process request directory content action")?
+                                }
+                                FileTransferUiEvent::ReloadCurrentDirectory(path) => {
+                                    session
+                                        .process_action(RequestDirectoryContentAction{ path }, &mut out, ready_to_process)
                                         .context("process request directory content action")?
                                 }
                                 FileTransferUiEvent::UploadItem{file_path, dst_path, compression} => {
                                     session
                                         .process_action(FileTransferUploadAction {
-                                            path: string_from_path(&file_path)?,
-                                            dst_path: string_from_path(&dst_path)?,
+                                            path: file_path,
+                                            dst_path,
                                             compression,
                                             zip_archiver: Box::new(NativeZipArchiver {}),
                                         }, &mut out, ready_to_process)
@@ -626,7 +674,7 @@ async fn active_session(
                                 FileTransferUiEvent::DownloadFile{ file_path, compression } => {
                                     session
                                         .process_action(FileDownloadAction {
-                                            path: string_from_path(&file_path)?,
+                                            path: file_path,
                                             compression,
                                         }, &mut out, ready_to_process)
                                     .context("process file transfer upload file action")?
@@ -634,26 +682,26 @@ async fn active_session(
                                 FileTransferUiEvent::DownloadDirectory{ file_path, compression } => {
                                      session
                                         .process_action(DirectoryDownloadAction {
-                                            path: string_from_path(&file_path)?,
+                                            path: file_path,
                                             compression,
                                         }, &mut out, ready_to_process)
                                     .context("process file transfer upload file action")?
                                 }
                                 FileTransferUiEvent::RenameItem{ path, new_path } => {
                                     session
-                                        .process_action(RenameRemoteItemAction { path: string_from_path(&path)?, new_path: string_from_path(&new_path)?, },
+                                        .process_action(RenameRemoteItemAction { path, new_path, },
                                         &mut out, ready_to_process)
                                     .context("process item rename action")?
                                 }
                                 FileTransferUiEvent::DeleteItem{ path } => {
                                     session
-                                        .process_action(DeleteRemoteFileAction { path: string_from_path(&path)? },
+                                        .process_action(DeleteRemoteFileAction { path },
                                         &mut out, ready_to_process)
                                     .context("process file delete action")?
                                 }
                                 FileTransferUiEvent::CreateDirectory{ path } => {
                                    session
-                                        .process_action(CreateRemoteDirectoryAction { path: string_from_path(&path)? },
+                                        .process_action(CreateRemoteDirectoryAction { path },
                                         &mut out, ready_to_process)
                                     .context("process directory create action")?
                                 }
