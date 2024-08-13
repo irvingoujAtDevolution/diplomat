@@ -92,6 +92,16 @@ fn check_if_data_is_valid_for_big_uint(data: &[u32]) -> arbitrary::Result<()> {
     }
 }
 
+// Copy of `check_if_data_is_valid_for_big_uint` which applies additional checks for a prime value.
+#[cfg(feature = "arbitrary")]
+fn check_if_data_is_valid_for_big_uint_prime(data: &[u32]) -> arbitrary::Result<()> {
+    if check_if_data_is_valid_for_big_uint(data).is_err() || data == vec![1] {
+        Err(arbitrary::Error::IncorrectFormat)
+    } else {
+        Ok(())
+    }
+}
+
 #[cfg(feature = "arbitrary")]
 fn arbitrary_public_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPublicKey> {
     // NOTE: There is BigUint::arbitrary behind `fuzz` feature, but an arbitrary
@@ -121,7 +131,7 @@ fn arbitrary_private_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<R
 
     let primes = u.arbitrary::<Vec<Vec<u32>>>()?;
     for prime in primes.iter() {
-        check_if_data_is_valid_for_big_uint(prime)?;
+        check_if_data_is_valid_for_big_uint_prime(prime)?;
     }
 
     let n = BigUint::new(n);
