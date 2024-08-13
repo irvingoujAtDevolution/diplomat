@@ -227,6 +227,16 @@ impl Storage for FileStorage {
 #[derive(Copy, Clone)]
 pub struct NativeZipArchiver;
 
+impl NativeZipArchiver {
+    // This threshold value is set by the `zip` library. If the file size exceeds the threshold,
+    // the `large_file` flag in `SimpleFileOptions` must be set, otherwise the archiving will fail.
+    //
+    // Reference: https://docs.rs/zip/2.1.6/zip/constant.ZIP64_BYTES_THR.html
+    fn is_file_large(file_size: u64) -> bool {
+        file_size > zip::ZIP64_BYTES_THR
+    }
+}
+
 impl ZipArchiver for NativeZipArchiver {
     fn zip_directory(&mut self, directory: Box<dyn Container>, file_name: &str) -> anyhow::Result<FileTransferStorage> {
         let mut archive_path = directory.path().context("failed to get folder path")?;
@@ -240,7 +250,7 @@ impl ZipArchiver for NativeZipArchiver {
         let archive_file = File::create(archive_path.as_str())?;
 
         let mut archive = zip::ZipWriter::new(archive_file);
-        let options = SimpleFileOptions::default();
+        let mut options = SimpleFileOptions::default();
 
         for entry in walkdir.into_iter() {
             let entry = entry?;
@@ -250,6 +260,9 @@ impl ZipArchiver for NativeZipArchiver {
                 .to_str()
                 .map(str::to_owned)
                 .with_context(|| format!("{} is a non UTF-8 path", name.display()))?;
+
+            let file_size = entry.metadata()?.len();
+            options = options.large_file(Self::is_file_large(file_size));
 
             if entry.file_type().is_file() {
                 archive.start_file(name, options)?;
