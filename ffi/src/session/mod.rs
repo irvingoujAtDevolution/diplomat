@@ -1,0 +1,103 @@
+pub mod action;
+pub mod builder;
+pub mod event;
+
+#[diplomat::bridge]
+pub mod ffi {
+
+    use crate::{
+        borrow, consume,
+        core::write_buf::ffi::WriteBuf,
+        error::ffi::{IronVncError, IronVncErrorKind},
+        graphics::frame_buffer::ffi::FrameBuffer,
+        utils::ffi::OptionalUsize,
+    };
+
+    use super::{action::ffi::Action, builder::ffi::MustPoll, event::ffi::SessionEvent};
+
+    #[diplomat::opaque]
+    pub struct Session(pub ironvnc::session::Session);
+
+    impl Session {
+        pub fn pop_event(&mut self, must_poll: &MustPoll) -> Result<Option<Box<SessionEvent>>, Box<IronVncError>> {
+            let must_poll = borrow!(must_poll);
+            let event = self
+                .0
+                .pop_event(must_poll)
+                .map(|event| Box::new(SessionEvent(Some(event))));
+
+            Ok(event)
+        }
+
+        pub fn get_ctx<'a>(&'a self) -> Box<SessionCtx<'a>> {
+            Box::new(SessionCtx(&self.0.ctx))
+        }
+
+        pub fn poll_end(&mut self, must_poll: &mut MustPoll) -> Result<Box<ReadyToProcess>, Box<IronVncError>> {
+            let must_poll = consume!(must_poll);
+            Ok(Box::new(ReadyToProcess(Some(self.0.poll_end(must_poll)))))
+        }
+
+        pub fn find_frame_length(
+            &self,
+            src: &[u8],
+            ready_to_process: &ReadyToProcess,
+        ) -> Result<Box<OptionalUsize>, Box<IronVncError>> {
+            let ready_to_process = borrow!(ready_to_process);
+
+            Ok(self
+                .0
+                .find_frame_length(src, ready_to_process)
+                .map(|opt| Box::new(OptionalUsize(opt)))?)
+        }
+
+        pub fn process_frame(
+            &mut self,
+            src: &[u8],
+            out_buffer: &mut WriteBuf,
+            ready_to_process: &mut ReadyToProcess,
+        ) -> Result<Box<MustPoll>, Box<IronVncError>> {
+            let ready_to_process = consume!(ready_to_process);
+
+            let must_poll = self.0.process_frame(src, &mut out_buffer.0, ready_to_process)?;
+            Ok(Box::new(MustPoll(Some(must_poll))))
+        }
+
+        pub fn process_action(
+            &mut self,
+            action: &mut Action,
+            out_buffer: &mut WriteBuf,
+            ready_to_process: &mut ReadyToProcess,
+        ) -> Result<(), Box<IronVncError>> {
+            let action = consume!(action);
+            let token = consume!(ready_to_process);
+
+            let out = &mut out_buffer.0;
+            match action {
+                super::action::ActionInner::SetDesktopSizeAction(action) => {
+                    self.0.process_action(action, out, token)?;
+                }
+                super::action::ActionInner::Key(action) => {
+                    self.0.process_action(action, out, token)?;
+                }
+                super::action::ActionInner::PointerMoved(action) => {
+                    self.0.process_action(action, out, token)?;
+                }
+            }
+
+            Ok(())
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct ReadyToProcess(pub Option<ironvnc::session::ReadyToProcess>);
+
+    #[diplomat::opaque]
+    pub struct SessionCtx<'a>(pub &'a ironvnc::session::SessionCtx);
+
+    impl<'a> SessionCtx<'a> {
+        pub fn get_frame_buffer(&'a self) -> Box<FrameBuffer> {
+            Box::new(FrameBuffer(self.0.framebuffer.to_owned()))
+        }
+    }
+}

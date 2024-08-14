@@ -1,0 +1,189 @@
+#[diplomat::bridge]
+pub mod ffi {
+    use crate::{
+        borrow, consume,
+        core::write_buf::ffi::WriteBuf,
+        error::ffi::{IronVncError, IronVncErrorKind},
+        session::ffi::Session,
+    };
+
+    #[diplomat::opaque]
+    pub struct SessionEvent(pub Option<ironvnc::session::SessionEvent>);
+
+    pub enum SessionEventEnum {
+        FramebufferSetResizing,
+        FramebufferResized,
+        FramebufferUpdated,
+        PointerIconRestored,
+        PointerHidden,
+        PointerIconChanged,
+        PointerMoved,
+        Clipboard,
+        Callback,
+        Custom,
+        FileTransfer,
+        NewDisplaysAvailable,
+        Chat,
+        Terminate,
+    }
+
+    impl SessionEvent {
+        pub fn get_enum_type(&self) -> Result<SessionEventEnum, Box<IronVncError>> {
+            let event = borrow!(self);
+
+            let res = match event {
+                ironvnc::session::SessionEvent::FramebufferSetResizing { .. } => {
+                    SessionEventEnum::FramebufferSetResizing
+                }
+                ironvnc::session::SessionEvent::FramebufferResized { .. } => SessionEventEnum::FramebufferResized,
+                ironvnc::session::SessionEvent::FramebufferUpdated { .. } => SessionEventEnum::FramebufferUpdated,
+                ironvnc::session::SessionEvent::PointerIconRestored => SessionEventEnum::PointerIconRestored,
+                ironvnc::session::SessionEvent::PointerHidden => SessionEventEnum::PointerHidden,
+                ironvnc::session::SessionEvent::PointerIconChanged => SessionEventEnum::PointerIconChanged,
+                ironvnc::session::SessionEvent::PointerMoved { .. } => SessionEventEnum::PointerMoved,
+                ironvnc::session::SessionEvent::Clipboard { .. } => SessionEventEnum::Clipboard,
+                ironvnc::session::SessionEvent::Callback { .. } => SessionEventEnum::Callback,
+                ironvnc::session::SessionEvent::Custom { .. } => SessionEventEnum::Custom,
+                ironvnc::session::SessionEvent::FileTransfer { .. } => SessionEventEnum::FileTransfer,
+                ironvnc::session::SessionEvent::NewDisplaysAvailable => SessionEventEnum::NewDisplaysAvailable,
+                ironvnc::session::SessionEvent::Chat { .. } => SessionEventEnum::Chat,
+                ironvnc::session::SessionEvent::Terminate => SessionEventEnum::Terminate,
+            };
+
+            Ok(res)
+        }
+
+        pub fn get_callback(&mut self) -> Result<Box<Callback>, Box<IronVncError>> {
+            let event = consume!(self);
+
+            match event {
+                ironvnc::session::SessionEvent::Callback(callback) => Ok(Box::new(Callback(Some(callback)))),
+                _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
+            }
+        }
+
+        pub fn get_framebuffer_resized(&self) -> Result<Box<FramebufferResized>, Box<IronVncError>> {
+            let event = borrow!(self);
+            match event {
+                ironvnc::session::SessionEvent::FramebufferResized { width, height } => {
+                    Ok(Box::new(FramebufferResized {
+                        width: *width,
+                        height: *height,
+                    }))
+                }
+                _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
+            }
+        }
+
+        pub fn get_pointer_moved(&self) -> Result<Box<PointerMoved>, Box<IronVncError>> {
+            let event = borrow!(self);
+            match event {
+                ironvnc::session::SessionEvent::PointerMoved { x, y } => Ok(Box::new(PointerMoved { x: *x, y: *y })),
+                _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
+            }
+        }
+
+        pub fn get_framebuffer_updated(&self) -> Result<Box<FramebufferUpdated>, Box<IronVncError>> {
+            let event = borrow!(self);
+
+            match event {
+                ironvnc::session::SessionEvent::FramebufferUpdated {
+                    top,
+                    left,
+                    width,
+                    height,
+                } => Ok(Box::new(FramebufferUpdated {
+                    top: *top,
+                    left: *left,
+                    width: *width,
+                    height: *height,
+                })),
+                _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
+            }
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct Callback(pub Option<ironvnc::session::SessionCallback>);
+
+    impl Callback {
+        pub fn call(&mut self, session: &mut Session, out_buffer: &mut WriteBuf) -> Result<(), Box<IronVncError>> {
+            let callback = consume!(self);
+            callback.call(&mut session.0, &mut out_buffer.0)?;
+            Ok(())
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct FramebufferUpdated {
+        top: u16,
+        left: u16,
+        width: u16,
+        height: u16,
+    }
+
+    impl FramebufferUpdated {
+        pub fn get_top(&self) -> u16 {
+            self.top
+        }
+
+        pub fn get_left(&self) -> u16 {
+            self.left
+        }
+
+        pub fn get_width(&self) -> u16 {
+            self.width
+        }
+
+        pub fn get_height(&self) -> u16 {
+            self.height
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct FramebufferResized {
+        width: usize,
+        height: usize,
+    }
+
+    impl FramebufferResized {
+        pub fn get_width(&self) -> usize {
+            self.width
+        }
+
+        pub fn get_height(&self) -> usize {
+            self.height
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct PointerMoved {
+        x: u16,
+        y: u16,
+    }
+
+    impl PointerMoved {
+        pub fn get_x(&self) -> u16 {
+            self.x
+        }
+
+        pub fn get_y(&self) -> u16 {
+            self.y
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct ChatEvent(pub ironvnc::session::ChatEvent);
+
+    #[diplomat::opaque]
+    pub struct FileTransferEvent(pub ironvnc::session::FileTransferEvent);
+
+    #[diplomat::opaque]
+    pub struct SessionCallback(pub ironvnc::session::SessionCallback);
+
+    #[diplomat::opaque]
+    pub struct Extension(pub ironvnc::session::Extension);
+
+    #[diplomat::opaque]
+    pub struct Clipboard(pub ironvnc_clipboard_types::Clipboard);
+}

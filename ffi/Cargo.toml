@@ -1,0 +1,30 @@
+[package]
+name = "ffi"
+version = "0.1.0"
+description = "FFI bindings for ironvnc"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+name = "ironvnc"
+crate-type = ["staticlib", "cdylib"]
+doc = false
+test = false
+doctest = false
+
+[dependencies]
+anyhow = "1.0"
+bytes = "1.6"
+diplomat = "0.8"
+diplomat-runtime = "0.8"
+ironvnc = { workspace = true, features = ["full"] }
+ironvnc-clipboard-types = { workspace = true }
+rand_core = { version = "0.6", features = ["getrandom"] }
+thiserror = "1.0"
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

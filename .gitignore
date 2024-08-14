@@ -2,4 +2,6 @@
 /coverage
 
 bench/target
+dependencies
 .cargo/local_root
+

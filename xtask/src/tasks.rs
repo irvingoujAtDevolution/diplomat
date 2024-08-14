@@ -638,3 +638,11 @@ fn install_wasm2wat(sh: &Shell) -> anyhow::Result<()> {
 
     Ok(())
 }
+
+pub fn ffi_build_bindings(sh: &Shell) -> anyhow::Result<()> {
+    crate::ffi::build_bindings(sh, false)
+}
+
+pub fn ffi_build_dll(sh: &Shell, release: bool) -> anyhow::Result<()> {
+    crate::ffi::build_dynamic_lib(sh, release)
+}

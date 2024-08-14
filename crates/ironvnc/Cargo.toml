@@ -138,7 +138,7 @@ ironultravnc-impl = { workspace = true, optional = true }
 ironvencrypt-pdu = { workspace = true, optional = true }
 ironvencrypt-impl = { workspace = true, optional = true }
 ironvnc-connector = { workspace = true, optional = true }
-ironvnc-core = { workspace = true, optional = true }
+ironvnc-core = { workspace = true, optional = true , features = ["bytes"]}
 ironvnc-graphics = { workspace = true, optional = true }
 ironvnc-input = { workspace = true, optional = true }
 ironvnc-qemu-pdu = { workspace = true, optional = true }

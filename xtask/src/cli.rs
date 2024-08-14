@@ -76,6 +76,10 @@ pub enum Action {
     },
     CovGrcov,
     Clean,
+    FfiBuildDll {
+        release: bool,
+    },
+    FfiBuildBindings,
 }
 
 pub fn parse_args() -> anyhow::Result<Args> {
@@ -132,6 +136,13 @@ pub fn parse_args() -> anyhow::Result<Args> {
                 },
                 Some("grcov") => Action::CovGrcov,
                 None | Some(_) => anyhow::bail!("Unknown cov action"),
+            },
+            Some("ffi") => match args.subcommand()?.as_deref() {
+                Some("bindings") => Action::FfiBuildBindings,
+                Some("build") => Action::FfiBuildDll {
+                    release: args.contains("--release"),
+                },
+                None | Some(_) => anyhow::bail!("Unknown ffi action"),
             },
             None | Some(_) => Action::ShowHelp,
         }

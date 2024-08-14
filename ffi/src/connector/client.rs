@@ -1,0 +1,80 @@
+#[diplomat::bridge]
+pub mod ffi {
+
+    use ironvnc::{connector::Sequence, core::Secret};
+    use rand_core::OsRng;
+
+    use crate::{
+        connector::{connector_state::ffi::ClientConnectorState, ffi::NextFrameInfo},
+        consume,
+        core::write_buf::ffi::WriteBuf,
+        error::ffi::{IronVncError, IronVncErrorKind},
+    };
+
+    #[diplomat::opaque]
+    pub struct ClientConnector(pub ironvnc::connector::ClientConnector);
+
+    impl ClientConnector {
+        pub fn new(
+            auth_identity: &mut GenericAuthIdentity,
+            security_selector: &mut SecuritySelector,
+        ) -> Result<Box<ClientConnector>, Box<IronVncError>> {
+            let security_selector = consume!(security_selector);
+            let auth_identity = consume!(auth_identity);
+
+            Ok(Box::new(Self(ironvnc::connector::ClientConnector::new(
+                auth_identity,
+                security_selector,
+            ))))
+        }
+
+        pub fn get_state<'a>(&'a self) -> Box<ClientConnectorState<'a>> {
+            Box::new(ClientConnectorState(&self.0.state))
+        }
+
+        pub fn next_frame_info(&self) -> Option<Box<NextFrameInfo>> {
+            self.0.next_frame_info().map(NextFrameInfo).map(Box::new)
+        }
+
+        pub fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Box<IronVncError>> {
+            Ok(self.0.step(input, &mut output.0)?)
+        }
+
+        pub fn step_no_input(&mut self, output: &mut WriteBuf) -> Result<usize, Box<IronVncError>> {
+            Ok(self.0.step_no_input(&mut output.0)?)
+        }
+
+        pub fn mark_transport_as_upgraded(&mut self) {
+            self.0.mark_transport_as_upgraded();
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct GenericAuthIdentity(pub Option<ironvnc::connector::GenericAuthIdentity>);
+
+    impl GenericAuthIdentity {
+        pub fn new_with_os_rand(username: &str, password: &str) -> Box<GenericAuthIdentity> {
+            let username = if username.is_empty() { None } else { Some(username) };
+            let password = if password.is_empty() { None } else { Some(password) };
+            Box::new(GenericAuthIdentity(Some(ironvnc::connector::GenericAuthIdentity::new(
+                username.map(String::from),
+                password.map(String::from).map(Secret::new),
+                Some(Box::<OsRng>::default()),
+            ))))
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct SecuritySelector(pub Option<Box<dyn ironvnc::connector::SecuritySelector>>);
+
+    impl SecuritySelector {
+        pub fn new_iron_security_selector() -> Box<SecuritySelector> {
+            Box::new(SecuritySelector(Some(Box::new(
+                crate::iron_security_selector::IronSecuritySelector,
+            ))))
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct TransportUpgrade<'a>(pub &'a dyn ironvnc::connector::TransportUpgrade);
+}

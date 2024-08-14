@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:avaloniaExample="clr-namespace:Devolutions.IronRdp.AvaloniaExample"
+    mc:Ignorable="d" d:DesignWidth="1980" d:DesignHeight="1080"
+    x:Class="Devolutions.IronVnc.Example.MainWindow"
+    Title="Devolutions.IronVnc.Example"
+    Name="Window">
+    <DockPanel>
+        <!-- ToolBar at the top -->
+        <DockPanel DockPanel.Dock="Top" Height="50" Width="800" Margin="5">
+            <Button Content="Disconnect" Margin="5" />
+        </DockPanel>
+
+        <Grid DockPanel.Dock="Bottom">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />  <!-- Responsive height -->
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />  <!-- Responsive width -->
+            </Grid.ColumnDefinitions>
+            <Image
+                x:Name="VncImage"
+                Grid.Row="0"
+                Grid.Column="0"
+                Width="1980"
+                Height="1200"
+                Stretch="UniformToFill"
+            ></Image>
+        </Grid>
+    </DockPanel>
+</Window>

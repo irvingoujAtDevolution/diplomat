@@ -1,0 +1,10 @@
+namespace = "Devolutions.IronVnc"
+native_lib = "DevolutionsIronVnc"
+
+[exceptions]
+trim_suffix = "Error"
+error_message_method = "ToDisplay"
+
+[properties]
+setters_prefix = "set_"
+getters_prefix = "get_"
