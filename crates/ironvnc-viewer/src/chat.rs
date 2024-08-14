@@ -1,7 +1,7 @@
 use ironvnc_iced::{ChatMessage, ChatUI, Color, IcedWindow, Theme};
 use ironvnc_softbuffer::{Chat, ChatFactory, ChildWindow, Window, WindowId};
 
-use crate::session::VncUiEventHandler;
+use crate::vnc_ui_event_handler::VncUiEventHandler;
 
 pub struct NativeChat {
     chat: IcedWindow<ChatUI<VncUiEventHandler>>,

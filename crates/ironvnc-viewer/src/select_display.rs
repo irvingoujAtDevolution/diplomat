@@ -3,7 +3,7 @@ use ironvnc_softbuffer::{
     ChildWindow, RemoteDisplay, SelectDisplay, SelectDisplayFactory, Window, WindowEvent, WindowId,
 };
 
-use crate::session::VncUiEventHandler;
+use crate::vnc_ui_event_handler::VncUiEventHandler;
 
 pub struct NativeDisplaySelect {
     display_select_modal: IcedWindow<DisplaySelectUI<VncUiEventHandler>>,

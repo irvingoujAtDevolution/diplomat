@@ -87,7 +87,7 @@ fn main() -> anyhow::Result<()> {
 #[cfg(windows)]
 fn init_clipboard_windows(
     frontend: &mut Frontend,
-    vnc_ui_event_handler: ironvnc_viewer::session::VncUiEventHandler,
+    vnc_ui_event_handler: ironvnc_viewer::vnc_ui_event_handler::VncUiEventHandler,
 ) -> anyhow::Result<(ironvnc_clipboard::WinClipboardGuard, ironvnc_clipboard::CliprdrProxy)> {
     let (cliprdr_proxy_tx, cliprdr_proxy_rx) = ironvnc_clipboard::cliprdr_proxy_channel();
 

@@ -9,7 +9,7 @@ use ironvnc_softbuffer::{
     WindowEvent, WindowId,
 };
 
-use crate::session::VncUiEventHandler;
+use crate::vnc_ui_event_handler::VncUiEventHandler;
 
 pub struct NativeFileTransferWindow {
     file_transfer_ui: IcedWindow<FileTransferUI<VncUiEventHandler>>,
