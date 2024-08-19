@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 use ironvnc_iced::{
-    Color, FileTransferState, FileTransferUI, FileTransferUIContent, FileTransferUIMessage, IcedWindow, Theme,
+    Color, FileTransferState, FileTransferUi, FileTransferUiContent, FileTransferUiMessage, IcedWindow, Theme,
 };
 use ironvnc_softbuffer::{
     ChildWindow, FileTransferStatus, FileTransferUIFactory, FileTransferWindow, FileTransferWindowContent, Window,
@@ -12,7 +12,7 @@ use ironvnc_softbuffer::{
 use crate::vnc_ui_event_handler::VncUiEventHandler;
 
 pub struct NativeFileTransferWindow {
-    file_transfer_ui: IcedWindow<FileTransferUI<VncUiEventHandler>>,
+    file_transfer_ui: IcedWindow<FileTransferUi<VncUiEventHandler>>,
 }
 
 impl FileTransferWindow for NativeFileTransferWindow {
@@ -23,29 +23,29 @@ impl FileTransferWindow for NativeFileTransferWindow {
                 entries,
             } => self
                 .file_transfer_ui
-                .queue_message(FileTransferUIMessage::UpdateContent(FileTransferUIContent::Files {
+                .queue_message(FileTransferUiMessage::UpdateContent(FileTransferUiContent::Files {
                     directory_path,
                     entries,
                 })),
             FileTransferWindowContent::Drives { entries } => {
                 self.file_transfer_ui
-                    .queue_message(FileTransferUIMessage::UpdateContent(FileTransferUIContent::Drives {
+                    .queue_message(FileTransferUiMessage::UpdateContent(FileTransferUiContent::Drives {
                         entries,
                     }))
             }
             FileTransferWindowContent::FileTransferStatus(status) => match status {
                 FileTransferStatus::Started => self
                     .file_transfer_ui
-                    .queue_message(FileTransferUIMessage::FileTransferStateChanged(FileTransferState::Idle)),
+                    .queue_message(FileTransferUiMessage::FileTransferStateChanged(FileTransferState::Idle)),
                 FileTransferStatus::InProgress(progress) => {
                     self.file_transfer_ui
-                        .queue_message(FileTransferUIMessage::FileTransferStateChanged(
+                        .queue_message(FileTransferUiMessage::FileTransferStateChanged(
                             FileTransferState::Ongoing { progress },
                         ))
                 }
                 FileTransferStatus::Finished => self
                     .file_transfer_ui
-                    .queue_message(FileTransferUIMessage::FileTransferStateChanged(FileTransferState::Idle)),
+                    .queue_message(FileTransferUiMessage::FileTransferStateChanged(FileTransferState::Idle)),
             },
         }
 
@@ -53,7 +53,7 @@ impl FileTransferWindow for NativeFileTransferWindow {
     }
 
     fn upload_file(&mut self, path: PathBuf) -> anyhow::Result<()> {
-        self.file_transfer_ui.queue_message(FileTransferUIMessage::ItemDropped(
+        self.file_transfer_ui.queue_message(FileTransferUiMessage::ItemDropped(
             path.to_str()
                 .with_context(|| format!("{} is not valid UTF-8 string", path.display()))?
                 .to_owned(),
@@ -67,7 +67,7 @@ impl ChildWindow for NativeFileTransferWindow {
     fn process_window_event(&mut self, event: WindowEvent) -> anyhow::Result<()> {
         match event {
             WindowEvent::DroppedFile(path) => {
-                self.file_transfer_ui.queue_message(FileTransferUIMessage::ItemDropped(
+                self.file_transfer_ui.queue_message(FileTransferUiMessage::ItemDropped(
                     path.to_str()
                         .with_context(|| format!("{} is not valid UTF-8 string", path.display()))?
                         .to_owned(),
@@ -101,7 +101,7 @@ impl NativeFileTransferUIFactory {
 impl FileTransferUIFactory for NativeFileTransferUIFactory {
     fn create(&self, window: Window) -> anyhow::Result<Box<dyn FileTransferWindow>> {
         let iced_window = IcedWindow::new(
-            FileTransferUI::new(self.vnc_ui_event_handler.clone()),
+            FileTransferUi::new(self.vnc_ui_event_handler.clone()),
             Theme::Dracula,
             window,
             Color::from_rgb8(43, 42, 51),

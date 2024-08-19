@@ -13,22 +13,22 @@ pub enum SelectDisplayMessage {
     SelectDisplay(u32),
 }
 
-pub struct DisplaySelectUI<S: DisplaySelector> {
+pub struct DisplaySelectUi<S: DisplaySelector> {
     displays: Vec<(u32, RemoteDisplay)>,
     display_selector: S,
 }
 
-impl<S: DisplaySelector> DisplaySelectUI<S> {
+impl<S: DisplaySelector> DisplaySelectUi<S> {
     pub fn new(display_selector: S, mut displays: Vec<(u32, RemoteDisplay)>) -> Self {
         displays.sort_by(|(lhs_id, _), (rhs_id, _)| lhs_id.cmp(rhs_id));
-        DisplaySelectUI {
+        DisplaySelectUi {
             displays,
             display_selector,
         }
     }
 }
 
-impl<S: DisplaySelector> Program for DisplaySelectUI<S> {
+impl<S: DisplaySelector> Program for DisplaySelectUi<S> {
     type Renderer = iced_tiny_skia::Renderer;
     type Theme = Theme;
     type Message = SelectDisplayMessage;

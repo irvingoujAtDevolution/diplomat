@@ -21,14 +21,14 @@ enum Peer {
     Client,
     Server,
 }
-pub struct ChatUI<S: ClientChatMessageSender> {
+pub struct ChatUi<S: ClientChatMessageSender> {
     messages: VecDeque<(Peer, String)>,
     pending_input: String,
     client_message_sender: S,
 }
-impl<S: ClientChatMessageSender> ChatUI<S> {
+impl<S: ClientChatMessageSender> ChatUi<S> {
     pub fn new(client_message_sender: S) -> Self {
-        ChatUI {
+        ChatUi {
             messages: VecDeque::new(),
             pending_input: "".to_string(),
             client_message_sender,
@@ -36,7 +36,7 @@ impl<S: ClientChatMessageSender> ChatUI<S> {
     }
 }
 
-impl<S: ClientChatMessageSender> Program for ChatUI<S> {
+impl<S: ClientChatMessageSender> Program for ChatUi<S> {
     type Renderer = iced_tiny_skia::Renderer;
     type Theme = Theme;
     type Message = ChatMessage;

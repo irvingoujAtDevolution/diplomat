@@ -1,6 +1,6 @@
 use ironvnc_clipboard::ClientClipboardMessageSender;
 use ironvnc_clipboard_types::Clipboard;
-use ironvnc_iced::{ClientChatMessageSender, DisplaySelector, FileTransferUIMessageSender};
+use ironvnc_iced::{ClientChatMessageSender, DisplaySelector, FileTransferUiMessageSender};
 use ironvnc_softbuffer::{ChatUiEvent, FileTransferUiEvent, UiEvent};
 use tokio::sync::mpsc;
 
@@ -46,7 +46,7 @@ impl DisplaySelector for VncUiEventHandler {
     }
 }
 
-impl FileTransferUIMessageSender for VncUiEventHandler {
+impl FileTransferUiMessageSender for VncUiEventHandler {
     fn open_drive(&self, drive: char) {
         let _ = self
             .tx

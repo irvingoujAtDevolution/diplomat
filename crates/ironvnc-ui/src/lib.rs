@@ -5,11 +5,11 @@ mod window;
 
 pub(crate) mod custom_elements;
 
-pub use chat::{ChatMessage, ChatUI, ClientChatMessageSender};
+pub use chat::{ChatMessage, ChatUi, ClientChatMessageSender};
 pub use file_transfer_ui::{
-    FileTransferState, FileTransferUI, FileTransferUIContent, FileTransferUIMessage, FileTransferUIMessageSender,
+    FileTransferState, FileTransferUi, FileTransferUiContent, FileTransferUiMessage, FileTransferUiMessageSender,
 };
 pub use iced::Theme;
 pub use iced_core::Color;
-pub use select_display::{DisplaySelectUI, DisplaySelector, SelectDisplayMessage};
+pub use select_display::{DisplaySelectUi, DisplaySelector, SelectDisplayMessage};
 pub use window::IcedWindow;

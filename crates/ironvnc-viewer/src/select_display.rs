@@ -1,4 +1,4 @@
-use ironvnc_iced::{Color, DisplaySelectUI, IcedWindow, Theme};
+use ironvnc_iced::{Color, DisplaySelectUi, IcedWindow, Theme};
 use ironvnc_softbuffer::{
     ChildWindow, RemoteDisplay, SelectDisplay, SelectDisplayFactory, Window, WindowEvent, WindowId,
 };
@@ -6,7 +6,7 @@ use ironvnc_softbuffer::{
 use crate::vnc_ui_event_handler::VncUiEventHandler;
 
 pub struct NativeDisplaySelect {
-    display_select_modal: IcedWindow<DisplaySelectUI<VncUiEventHandler>>,
+    display_select_modal: IcedWindow<DisplaySelectUi<VncUiEventHandler>>,
 }
 
 impl SelectDisplay for NativeDisplaySelect {}
@@ -38,7 +38,7 @@ impl NativeDisplaySelectFactory {
 impl SelectDisplayFactory for NativeDisplaySelectFactory {
     fn create(&self, window: Window, displays: Vec<(u32, RemoteDisplay)>) -> anyhow::Result<Box<dyn SelectDisplay>> {
         let iced_window = IcedWindow::new(
-            DisplaySelectUI::new(self.vnc_ui_event_handler.clone(), displays),
+            DisplaySelectUi::new(self.vnc_ui_event_handler.clone(), displays),
             Theme::Dracula,
             window,
             Color::from_rgb8(43, 42, 51),

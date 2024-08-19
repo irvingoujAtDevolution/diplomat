@@ -1,10 +1,10 @@
-use ironvnc_iced::{ChatMessage, ChatUI, Color, IcedWindow, Theme};
+use ironvnc_iced::{ChatMessage, ChatUi, Color, IcedWindow, Theme};
 use ironvnc_softbuffer::{Chat, ChatFactory, ChildWindow, Window, WindowId};
 
 use crate::vnc_ui_event_handler::VncUiEventHandler;
 
 pub struct NativeChat {
-    chat: IcedWindow<ChatUI<VncUiEventHandler>>,
+    chat: IcedWindow<ChatUi<VncUiEventHandler>>,
 }
 
 impl ChildWindow for NativeChat {
@@ -42,7 +42,7 @@ impl NativeChatFactory {
 impl ChatFactory for NativeChatFactory {
     fn create(&self, window: Window) -> anyhow::Result<Box<dyn Chat>> {
         let iced_window = IcedWindow::new(
-            ChatUI::new(self.vnc_ui_event_handler.clone()),
+            ChatUi::new(self.vnc_ui_event_handler.clone()),
             Theme::Dracula,
             window,
             Color::from_rgb8(43, 42, 51),

@@ -17,7 +17,7 @@ const DELETE_BUTTON_TEXT: &str = "Delete";
 const RENAME_BUTTON_TEXT: &str = "Rename";
 const COMPRESSION_CHECKBOX_TEXT: &str = "Compression";
 
-pub trait FileTransferUIMessageSender {
+pub trait FileTransferUiMessageSender {
     fn open_drive(&self, drive: char);
     fn change_directory(&self, parent: String, directory_name: String);
     fn reload_current_directory(&self, directory_path: String);
@@ -30,12 +30,12 @@ pub trait FileTransferUIMessageSender {
 }
 
 #[derive(Debug, Clone)]
-pub enum FileTransferUIMessage {
+pub enum FileTransferUiMessage {
     OpenDrive(char),
     ChangeDirectory(String),
     ReloadCurrentDirectory,
     Select(RemoteItem),
-    UpdateContent(FileTransferUIContent),
+    UpdateContent(FileTransferUiContent),
     ItemDropped(String),
     DownloadItem(RemoteItem),
     CompressionCheckboxToggled(bool),
@@ -61,7 +61,7 @@ pub enum InputState {
 }
 
 #[derive(Debug, Clone)]
-pub enum FileTransferUIContent {
+pub enum FileTransferUiContent {
     Drives {
         entries: Vec<RemoteDrive>,
     },
@@ -85,7 +85,7 @@ impl CurrentDirectory {
     }
 }
 
-pub struct FileTransferUI<S: FileTransferUIMessageSender> {
+pub struct FileTransferUi<S: FileTransferUiMessageSender> {
     current_directory: CurrentDirectory,
     drives: Vec<RemoteDrive>,
     selected: Option<RemoteItem>,
@@ -95,9 +95,9 @@ pub struct FileTransferUI<S: FileTransferUIMessageSender> {
     file_transfer_ui: S,
 }
 
-impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
+impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
     pub fn new(file_transfer_ui: S) -> Self {
-        FileTransferUI {
+        FileTransferUi {
             current_directory: CurrentDirectory::new(),
             drives: Vec::new(),
             selected: None,
@@ -108,10 +108,10 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
         }
     }
 
-    fn list_drives(&self) -> Column<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> {
+    fn list_drives(&self) -> Column<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         column(self.drives.iter().map(|drive| {
             button(text(drive.letter.to_string()).horizontal_alignment(iced::alignment::Horizontal::Center))
-                .on_press(FileTransferUIMessage::OpenDrive(drive.letter))
+                .on_press(FileTransferUiMessage::OpenDrive(drive.letter))
                 .width(40)
                 .into()
         }))
@@ -120,13 +120,13 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
         .align_items(Alignment::Center)
     }
 
-    fn list_entries(&self) -> Scrollable<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> {
+    fn list_entries(&self) -> Scrollable<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         scrollable(
             container(
                 column(self.current_directory.entries.iter().map(|file_data| {
-                    let mut entry: Button<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> =
+                    let mut entry: Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> =
                         button(text(file_data.name.to_string()))
-                            .on_press(FileTransferUIMessage::Select(file_data.clone()))
+                            .on_press(FileTransferUiMessage::Select(file_data.clone()))
                             .width(Length::Fill);
 
                     if self.selected.as_ref() == Some(file_data) {
@@ -143,18 +143,18 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
         )
     }
 
-    fn open_directory_button(&self) -> Button<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> {
+    fn open_directory_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         let mut open_dir_button = button(text(OPEN_DIRECTORY_BUTTON_TEXT)).padding(8);
         if let Some(file_data) = &self.selected {
             if file_data.ty == RemoteItemType::Directory && self.file_transfer_progress == FileTransferState::Idle {
                 open_dir_button =
-                    open_dir_button.on_press(FileTransferUIMessage::ChangeDirectory(file_data.name.clone()));
+                    open_dir_button.on_press(FileTransferUiMessage::ChangeDirectory(file_data.name.clone()));
             }
         };
         open_dir_button
     }
 
-    fn create_directory_button(&self) -> Button<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> {
+    fn create_directory_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         let mut create_button = button(text(CREATE_BUTTON_TEXT)).padding(8);
         if self.file_transfer_progress == FileTransferState::Idle
             && self.selected.is_none()
@@ -163,20 +163,20 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
             match self.input_state {
                 InputState::Invisible => {
                     create_button =
-                        create_button.on_press(FileTransferUIMessage::ChangeInputState(InputState::Create {
+                        create_button.on_press(FileTransferUiMessage::ChangeInputState(InputState::Create {
                             name: String::new(),
                         }))
                 }
                 InputState::Rename { .. } => (),
                 InputState::Create { .. } => {
-                    create_button = create_button.on_press(FileTransferUIMessage::CreateDirectory)
+                    create_button = create_button.on_press(FileTransferUiMessage::CreateDirectory)
                 }
             }
         };
         create_button
     }
 
-    fn download_button(&self) -> Button<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> {
+    fn download_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         let mut download_button = button(text(DOWNLOAD_BUTTON_TEXT)).padding(8);
 
         if let Some(file_data) = &self.selected {
@@ -184,13 +184,13 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
                 && self.file_transfer_progress == FileTransferState::Idle
                 && self.input_state == InputState::Invisible
             {
-                download_button = download_button.on_press(FileTransferUIMessage::DownloadItem(file_data.clone()));
+                download_button = download_button.on_press(FileTransferUiMessage::DownloadItem(file_data.clone()));
             }
         }
         download_button
     }
 
-    fn delete_button(&self) -> Button<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> {
+    fn delete_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         let mut delete_button = button(text(DELETE_BUTTON_TEXT)).padding(8);
 
         if let Some(file_data) = &self.selected {
@@ -198,25 +198,25 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
                 && self.file_transfer_progress == FileTransferState::Idle
                 && self.input_state == InputState::Invisible
             {
-                delete_button = delete_button.on_press(FileTransferUIMessage::DeleteItem(file_data.name.clone()));
+                delete_button = delete_button.on_press(FileTransferUiMessage::DeleteItem(file_data.name.clone()));
             }
         }
         delete_button
     }
 
-    fn rename_button(&self) -> Button<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> {
+    fn rename_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         let mut rename_button = button(text(RENAME_BUTTON_TEXT)).padding(8);
         if let Some(file_data) = &self.selected {
             if self.file_transfer_progress == FileTransferState::Idle && file_data.name != PARENT_DIR_NAME {
                 match self.input_state {
                     InputState::Invisible => {
                         rename_button =
-                            rename_button.on_press(FileTransferUIMessage::ChangeInputState(InputState::Rename {
+                            rename_button.on_press(FileTransferUiMessage::ChangeInputState(InputState::Rename {
                                 new_name: String::new(),
                             }))
                     }
                     InputState::Rename { .. } => {
-                        rename_button = rename_button.on_press(FileTransferUIMessage::RenameItem)
+                        rename_button = rename_button.on_press(FileTransferUiMessage::RenameItem)
                     }
                     InputState::Create { .. } => (),
                 }
@@ -225,39 +225,39 @@ impl<S: FileTransferUIMessageSender> FileTransferUI<S> {
         rename_button
     }
 
-    fn compression_checkbox(&self) -> Column<'_, FileTransferUIMessage, Theme, iced_tiny_skia::Renderer> {
+    fn compression_checkbox(&self) -> Column<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         column!(checkbox(COMPRESSION_CHECKBOX_TEXT, self.compression)
-            .on_toggle(FileTransferUIMessage::CompressionCheckboxToggled))
+            .on_toggle(FileTransferUiMessage::CompressionCheckboxToggled))
         .padding(8)
         .align_items(Alignment::Center)
     }
 }
 
-impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
+impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
     type Renderer = iced_tiny_skia::Renderer;
     type Theme = Theme;
-    type Message = FileTransferUIMessage;
+    type Message = FileTransferUiMessage;
 
     fn update(&mut self, message: Self::Message) -> Command<Self::Message> {
         match message {
-            FileTransferUIMessage::OpenDrive(drive) => {
+            FileTransferUiMessage::OpenDrive(drive) => {
                 self.selected = None;
                 self.input_state = InputState::Invisible;
                 self.file_transfer_ui.open_drive(drive);
             }
-            FileTransferUIMessage::ChangeDirectory(name) => {
+            FileTransferUiMessage::ChangeDirectory(name) => {
                 self.selected = None;
                 self.input_state = InputState::Invisible;
                 self.file_transfer_ui
                     .change_directory(self.current_directory.directory_path.clone(), name);
             }
-            FileTransferUIMessage::ReloadCurrentDirectory => {
+            FileTransferUiMessage::ReloadCurrentDirectory => {
                 self.selected = None;
                 self.input_state = InputState::Invisible;
                 self.file_transfer_ui
                     .reload_current_directory(self.current_directory.directory_path.clone());
             }
-            FileTransferUIMessage::Select(file_data) => {
+            FileTransferUiMessage::Select(file_data) => {
                 self.selected = Some(file_data);
 
                 // if user selects another item it's not obvious which one he wants to rename,
@@ -266,11 +266,11 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
                     self.input_state = InputState::Invisible;
                 }
             }
-            FileTransferUIMessage::UpdateContent(content) => match content {
-                FileTransferUIContent::Drives { entries } => {
+            FileTransferUiMessage::UpdateContent(content) => match content {
+                FileTransferUiContent::Drives { entries } => {
                     self.drives = entries;
                 }
-                FileTransferUIContent::Files {
+                FileTransferUiContent::Files {
                     directory_path,
                     entries,
                 } => {
@@ -278,7 +278,7 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
                     self.current_directory.entries = entries;
                 }
             },
-            FileTransferUIMessage::ItemDropped(path) => {
+            FileTransferUiMessage::ItemDropped(path) => {
                 if !self.current_directory.directory_path.is_empty() {
                     if self.file_transfer_progress == FileTransferState::Idle {
                         self.file_transfer_ui.upload_item(
@@ -293,7 +293,7 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
                     warn!("Before sending the file to the server, select the directory where you want to save it");
                 }
             }
-            FileTransferUIMessage::DownloadItem(item) => {
+            FileTransferUiMessage::DownloadItem(item) => {
                 let mut file_path = self.current_directory.directory_path.clone();
                 file_path.push_str(&item.name);
                 match item.ty {
@@ -301,35 +301,35 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
                     RemoteItemType::File => self.file_transfer_ui.download_file(file_path, self.compression),
                 }
             }
-            FileTransferUIMessage::CompressionCheckboxToggled(value) => self.compression = value,
-            FileTransferUIMessage::FileTransferStateChanged(state) => {
+            FileTransferUiMessage::CompressionCheckboxToggled(value) => self.compression = value,
+            FileTransferUiMessage::FileTransferStateChanged(state) => {
                 if let FileTransferState::Idle = state {
-                    let _ = self.update(FileTransferUIMessage::ReloadCurrentDirectory);
+                    let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
                 }
                 self.file_transfer_progress = state;
             }
-            FileTransferUIMessage::DeleteItem(file_name) => {
+            FileTransferUiMessage::DeleteItem(file_name) => {
                 let mut file_path = self.current_directory.directory_path.clone();
                 file_path.push_str(&file_name);
 
                 self.file_transfer_ui.delete_item(file_path);
-                let _ = self.update(FileTransferUIMessage::ReloadCurrentDirectory);
+                let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
             }
-            FileTransferUIMessage::CreateDirectory => {
+            FileTransferUiMessage::CreateDirectory => {
                 if let InputState::Create { name } = &self.input_state {
                     let mut file_path = self.current_directory.directory_path.clone();
                     file_path.push_str(name);
                     self.file_transfer_ui.create_directory(file_path);
-                    let _ = self.update(FileTransferUIMessage::ReloadCurrentDirectory);
+                    let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
                 }
             }
-            FileTransferUIMessage::ChangeInputState(new_state) => self.input_state = new_state,
-            FileTransferUIMessage::InputChanged(new_value) => match &self.input_state {
+            FileTransferUiMessage::ChangeInputState(new_state) => self.input_state = new_state,
+            FileTransferUiMessage::InputChanged(new_value) => match &self.input_state {
                 InputState::Invisible => {}
                 InputState::Rename { .. } => self.input_state = InputState::Rename { new_name: new_value },
                 InputState::Create { .. } => self.input_state = InputState::Create { name: new_value },
             },
-            FileTransferUIMessage::RenameItem => {
+            FileTransferUiMessage::RenameItem => {
                 if let (InputState::Rename { new_name }, Some(selected)) = (&self.input_state, &self.selected) {
                     let mut path = self.current_directory.directory_path.clone();
                     path.push_str(&selected.name);
@@ -337,7 +337,7 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
                     let mut new_path = self.current_directory.directory_path.clone();
                     new_path.push_str(new_name);
                     self.file_transfer_ui.rename_item(path, new_path);
-                    let _ = self.update(FileTransferUIMessage::ReloadCurrentDirectory);
+                    let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
                 }
             }
         }
@@ -370,7 +370,7 @@ impl<S: FileTransferUIMessageSender> Program for FileTransferUI<S> {
             InputState::Invisible => content,
             InputState::Rename { new_name: name } | InputState::Create { name } => content.push(
                 row!(text_input("File name...", name)
-                    .on_input(FileTransferUIMessage::InputChanged)
+                    .on_input(FileTransferUiMessage::InputChanged)
                     .padding(8)
                     .size(12))
                 .spacing(10),
