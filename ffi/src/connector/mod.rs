@@ -5,7 +5,8 @@ pub mod security_handshake;
 #[diplomat::bridge]
 pub mod ffi {
 
-    use crate::{error::ffi::IronVncError, utils::ffi::OptionalUsize};
+    use crate::error::ffi::IronVncError;
+    use crate::utils::ffi::OptionalUsize;
 
     #[diplomat::opaque]
     pub struct NextFrameInfo(pub ironvnc::connector::NextFrameInfo);

@@ -4,7 +4,8 @@ pub mod initialisation;
 pub mod ffi {
     use ironvnc::core::{Decode, Encode};
 
-    use crate::{core::write_buf::ffi::WriteBuf, error::ffi::IronVncError};
+    use crate::core::write_buf::ffi::WriteBuf;
+    use crate::error::ffi::IronVncError;
 
     #[diplomat::opaque]
     pub struct ProtocolVersion(pub ironvnc::rfc6143_pdu::handshake::ProtocolVersion);

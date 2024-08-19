@@ -55,8 +55,9 @@ struct IronVncErrorInner {
 
 #[diplomat::bridge]
 pub mod ffi {
-    use diplomat_runtime::DiplomatWriteable;
     use std::fmt::Write as _;
+
+    use diplomat_runtime::DiplomatWriteable;
 
     #[derive(Debug, thiserror::Error)]
     pub enum IronVncErrorKind {

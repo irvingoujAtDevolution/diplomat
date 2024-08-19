@@ -1,11 +1,9 @@
 #[diplomat::bridge]
 pub mod ffi {
-    use crate::{
-        borrow, consume,
-        core::write_buf::ffi::WriteBuf,
-        error::ffi::{IronVncError, IronVncErrorKind},
-        session::ffi::Session,
-    };
+    use crate::core::write_buf::ffi::WriteBuf;
+    use crate::error::ffi::{IronVncError, IronVncErrorKind};
+    use crate::session::ffi::Session;
+    use crate::{borrow, consume};
 
     #[diplomat::opaque]
     pub struct SessionEvent(pub Option<ironvnc::session::SessionEvent>);

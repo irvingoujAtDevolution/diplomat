@@ -4,12 +4,10 @@ pub mod write_buf;
 
 #[diplomat::bridge]
 pub mod ffi {
-    use crate::{
-        borrow,
-        error::ffi::{IronVncError, IronVncErrorKind},
-        session::ffi::{ReadyToProcess, Session},
-        utils::ffi::Bytes,
-    };
+    use crate::borrow;
+    use crate::error::ffi::{IronVncError, IronVncErrorKind};
+    use crate::session::ffi::{ReadyToProcess, Session};
+    use crate::utils::ffi::Bytes;
 
     #[diplomat::opaque]
     pub struct Core;

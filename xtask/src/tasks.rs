@@ -23,12 +23,14 @@ const TESTSUITE_PACKAGES_ARGS: &[&str] = &["-p", "ironvnc-testsuite-core", "-p",
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
 
-    let output = cmd!(sh, "{CARGO} fmt --all -- --check").ignore_status().output()?;
+    cmd!(sh, "rustup toolchain install {NIGHTLY_TOOLCHAIN}").run()?;
+    cmd!(sh, "rustup component add --toolchain {NIGHTLY_TOOLCHAIN} rustfmt").run()?;
+    let output = cmd!(sh, "rustup run {NIGHTLY_TOOLCHAIN} cargo fmt --all -- --check")
+        .ignore_status()
+        .output()?;
 
     if !output.status.success() {
-        anyhow::bail!(
-            "Bad formatting, please run `cargo +stable fmt --all` (alternatively `cargo +nightly fmt --all`)"
-        );
+        anyhow::bail!("rustup run {NIGHTLY_TOOLCHAIN} cargo fmt --all -- --check");
     }
 
     println!("All good!");

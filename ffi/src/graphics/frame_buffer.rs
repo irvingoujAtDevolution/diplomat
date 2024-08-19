@@ -1,11 +1,9 @@
 #[diplomat::bridge]
 pub mod ffi {
 
-    use crate::{
-        consume,
-        error::ffi::{IronVncError, IronVncErrorKind},
-        utils::ffi::VecU8,
-    };
+    use crate::consume;
+    use crate::error::ffi::{IronVncError, IronVncErrorKind};
+    use crate::utils::ffi::VecU8;
 
     #[diplomat::opaque]
     pub struct FrameBuffer(pub ironvnc::graphics::Framebuffer);

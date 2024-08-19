@@ -1,15 +1,15 @@
 #[diplomat::bridge]
 pub mod ffi {
 
-    use ironvnc::{connector::Sequence, core::Secret};
+    use ironvnc::connector::Sequence;
+    use ironvnc::core::Secret;
     use rand_core::OsRng;
 
-    use crate::{
-        connector::{connector_state::ffi::ClientConnectorState, ffi::NextFrameInfo},
-        consume,
-        core::write_buf::ffi::WriteBuf,
-        error::ffi::{IronVncError, IronVncErrorKind},
-    };
+    use crate::connector::connector_state::ffi::ClientConnectorState;
+    use crate::connector::ffi::NextFrameInfo;
+    use crate::consume;
+    use crate::core::write_buf::ffi::WriteBuf;
+    use crate::error::ffi::{IronVncError, IronVncErrorKind};
 
     #[diplomat::opaque]
     pub struct ClientConnector(pub ironvnc::connector::ClientConnector);

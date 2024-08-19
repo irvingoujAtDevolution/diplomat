@@ -5,15 +5,14 @@ pub mod event;
 #[diplomat::bridge]
 pub mod ffi {
 
-    use crate::{
-        borrow, consume,
-        core::write_buf::ffi::WriteBuf,
-        error::ffi::{IronVncError, IronVncErrorKind},
-        graphics::frame_buffer::ffi::FrameBuffer,
-        utils::ffi::OptionalUsize,
-    };
-
-    use super::{action::ffi::Action, builder::ffi::MustPoll, event::ffi::SessionEvent};
+    use super::action::ffi::Action;
+    use super::builder::ffi::MustPoll;
+    use super::event::ffi::SessionEvent;
+    use crate::core::write_buf::ffi::WriteBuf;
+    use crate::error::ffi::{IronVncError, IronVncErrorKind};
+    use crate::graphics::frame_buffer::ffi::FrameBuffer;
+    use crate::utils::ffi::OptionalUsize;
+    use crate::{borrow, consume};
 
     #[diplomat::opaque]
     pub struct Session(pub ironvnc::session::Session);

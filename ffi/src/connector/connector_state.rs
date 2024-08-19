@@ -1,14 +1,11 @@
 #[diplomat::bridge]
 pub mod ffi {
-    use crate::{
-        connector::{
-            client::ffi::TransportUpgrade,
-            security_handshake::ffi::{AuthenticatedData, SecurityHandshake},
-        },
-        core::security::ffi::SecurityType,
-        error::ffi::{IronVncError, IronVncErrorKind},
-        rfc6143_pdu::{ffi::ProtocolVersion, initialisation::ffi::OwnedServerInit},
-    };
+    use crate::connector::client::ffi::TransportUpgrade;
+    use crate::connector::security_handshake::ffi::{AuthenticatedData, SecurityHandshake};
+    use crate::core::security::ffi::SecurityType;
+    use crate::error::ffi::{IronVncError, IronVncErrorKind};
+    use crate::rfc6143_pdu::ffi::ProtocolVersion;
+    use crate::rfc6143_pdu::initialisation::ffi::OwnedServerInit;
 
     #[diplomat::opaque]
     pub struct ClientConnectorState<'a>(pub &'a ironvnc::connector::ClientConnectorState);

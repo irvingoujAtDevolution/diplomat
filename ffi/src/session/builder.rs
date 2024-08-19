@@ -1,13 +1,10 @@
 #[diplomat::bridge]
 pub mod ffi {
-    use crate::{
-        consume,
-        error::ffi::{IronVncError, IronVncErrorKind},
-        rfc6143_pdu::initialisation::ffi::OwnedServerInit,
-        session::ffi::Session,
-    };
-
     use super::encodings::DotnetEncodingSet;
+    use crate::consume;
+    use crate::error::ffi::{IronVncError, IronVncErrorKind};
+    use crate::rfc6143_pdu::initialisation::ffi::OwnedServerInit;
+    use crate::session::ffi::Session;
 
     #[diplomat::opaque]
     pub struct SessionBuilder(pub Option<ironvnc::session::SessionBuilder>);
