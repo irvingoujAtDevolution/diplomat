@@ -291,7 +291,11 @@ impl FtUploadContext {
         compression: bool,
         out: &mut WriteBuf,
     ) -> SessionResult<Self> {
-        let mut file_name = file_name_from_path(path).with_context(|| format!("failed to get the name of `{path}`"))?;
+        let mut file_name = fs_provider
+            .file_name(path)
+            .with_context(|| format!("failed to get the file name from `{path}`"))?
+            .to_owned();
+
         let storage = if fs_provider.is_directory(path) {
             file_name = format!("{ULTRA_ZIPPED_DIRECTORY_PREFIX}{file_name}{ZIP_EXTENSION}");
 
@@ -443,23 +447,4 @@ fn compute_storage_checksums(storage: &mut FileTransferStorage, mut filesize: us
     }
 
     Ok(checksums)
-}
-
-pub fn file_name_from_path(path: &str) -> Option<String> {
-    const WINDOWS_STYLE_SLASH: char = '\\';
-    const UNIX_STYLE_SLASH: char = '/';
-
-    let file_name = if path.contains(WINDOWS_STYLE_SLASH) {
-        path.rsplit(WINDOWS_STYLE_SLASH).next()?
-    } else if path.contains(UNIX_STYLE_SLASH) {
-        path.rsplit(UNIX_STYLE_SLASH).next()?
-    } else {
-        return None;
-    };
-
-    if file_name.is_empty() {
-        return None;
-    }
-
-    Some(file_name.to_string())
 }

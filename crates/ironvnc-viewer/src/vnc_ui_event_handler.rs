@@ -86,21 +86,23 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
             .inspect_err(|error| error!(error = %error, "Error while sending file send message to the session"));
     }
 
-    fn download_file(&self, file_path: String, compression: bool) {
+    fn download_file(&self, parent: String, file_name: String, compression: bool) {
         let _ = self
             .tx
             .send(UiEvent::FileTransferUI(FileTransferUiEvent::DownloadFile {
-                file_path,
+                parent,
+                file_name,
                 compression,
             }))
             .inspect_err(|error| error!(error = %error, "Error while sending file download message to the session"));
     }
 
-    fn download_directory(&self, file_path: String, compression: bool) {
+    fn download_directory(&self, parent: String, directory_name: String, compression: bool) {
         let _ = self
             .tx
             .send(UiEvent::FileTransferUI(FileTransferUiEvent::DownloadDirectory {
-                file_path,
+                parent,
+                directory_name,
                 compression,
             }))
             .inspect_err(
@@ -108,26 +110,30 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
             );
     }
 
-    fn delete_item(&self, path: String) {
+    fn delete_item(&self, path: String, name: String) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::DeleteItem { path }))
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::DeleteItem { path, name }))
             .inspect_err(|error| error!(error = %error, "Error while sending delete message to the session"));
     }
 
-    fn create_directory(&self, path: String) {
+    fn create_directory(&self, parent: String, directory_name: String) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::CreateDirectory { path }))
+            .send(UiEvent::FileTransferUI(FileTransferUiEvent::CreateDirectory {
+                parent,
+                directory_name,
+            }))
             .inspect_err(|error| error!(error = %error, "Error while sending directory create message to the session"));
     }
 
-    fn rename_item(&self, path: String, new_path: String) {
+    fn rename_item(&self, path: String, name: String, new_name: String) {
         let _ = self
             .tx
             .send(UiEvent::FileTransferUI(FileTransferUiEvent::RenameItem {
                 path,
-                new_path,
+                name,
+                new_name,
             }))
             .inspect_err(|error| error!(error = %error, "Error while sending rename message to the session"));
     }

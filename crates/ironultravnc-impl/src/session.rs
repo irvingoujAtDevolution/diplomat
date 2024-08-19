@@ -8,7 +8,7 @@ use ironultravnc_pdu::file_transfer::{
     UltraFileTransferVersion,
 };
 use ironvnc_core::{cast_int, cast_length, Decode, Encode, Error, FindLength, TypeTag, VncStr, WriteBuf};
-use ironvnc_file_transfer::{FileSystemProvider, ZipArchiver};
+use ironvnc_file_transfer::{FileSystemProvider, WinPath, WinPathBuf, ZipArchiver};
 use ironvnc_session::{
     make_action_handler, FileTransferCommand, FileTransferCommandStatus, FileTransferEvent, FileTransferKind,
     MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset, SessionResult,
@@ -18,7 +18,7 @@ use crate::chat::{on_client_chat_action, UltraChatMessageHandler};
 use crate::filesystem_traversing::{
     handle_directory_packet, on_request_directory_content_action, on_request_drives_action,
 };
-use crate::{file_name_from_path, FtDownloadContext, FtUploadContext, TransferStatus, UltraFileTransferCtx};
+use crate::{FtDownloadContext, FtUploadContext, TransferStatus, UltraFileTransferCtx};
 
 pub struct UltraPreset;
 
@@ -251,7 +251,9 @@ fn start_file_download(
 
     let size: usize = cast_int!(size, "start file download", "size")?;
 
-    let file_name = file_name_from_path(path).with_context(|| anyhow!("`{path}` is not a valid path"))?;
+    let file_name = WinPath::new(path)
+        .file_name()
+        .with_context(|| anyhow!("`{path}` is not a valid path"))?;
 
     let size = cast_length!(size, "start file download", "size")?;
 
@@ -259,12 +261,12 @@ fn start_file_download(
         file_transfer_ctx.fs_provider.boxed_clone(),
         file_transfer_ctx.zip_archiver.boxed_clone(),
         size,
-        file_name.as_str(),
+        file_name,
         timestamp,
         out,
     )?);
 
-    file_transfer_start(ctx, file_name, size, FileTransferKind::Download);
+    file_transfer_start(ctx, file_name.to_string(), size, FileTransferKind::Download);
 
     Ok(())
 }
@@ -336,7 +338,7 @@ fn file_transfer_failed(ctx: &mut SessionCtx, error: anyhow::Error) -> SessionRe
 #[derive(Debug, Clone)]
 pub struct FileDownloadAction {
     /// A full path to the file on the server side.
-    pub path: String,
+    pub path: WinPathBuf,
     /// Whether download file compressed.
     pub compression: bool,
 }
@@ -359,7 +361,7 @@ pub fn on_file_download(
 
     UltraFileTransfer::FileTransferRequest(FileTransferRequest {
         compression,
-        path: VncStr::from_slice(path.as_bytes()),
+        path: VncStr::from_slice(path.as_str().as_bytes()),
     })
     .encode_buf(out)?;
 
@@ -370,7 +372,7 @@ pub fn on_file_download(
 #[derive(Debug, Clone)]
 pub struct DirectoryDownloadAction {
     /// A full path to the directory on the server side.
-    pub path: String,
+    pub path: WinPathBuf,
     /// Whether download directory compressed.
     pub compression: bool,
 }
@@ -378,28 +380,27 @@ pub struct DirectoryDownloadAction {
 impl SessionAction for DirectoryDownloadAction {}
 
 pub fn on_directory_download(
-    DirectoryDownloadAction { mut path, compression }: DirectoryDownloadAction,
+    DirectoryDownloadAction { path, compression }: DirectoryDownloadAction,
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
     // If request a download of a folder, we can't just ask the server to download a folder under the folder path,
-    // like "C:/Users/quest/test_folder". We need to send a special path if we want to download a folder, like this
-    // "C:/Users/quest/[ test_folder ]".
-    let mut path_parts = path.rsplitn(2, '\\');
-
-    let folder_name = path_parts.next();
-    if folder_name.is_none() && folder_name.is_some_and(|folder_name| folder_name.is_empty()) {
+    // like "C:\Users\quest\test_folder". We need to send a special path if we want to download a folder, like this
+    // "C:\Users\quest\[ test_folder ]".
+    let folder_name = path.file_name();
+    if folder_name.is_none() && folder_name.as_ref().is_some_and(|folder_name| folder_name.is_empty()) {
         return Err(anyhow::anyhow!("invalid folder name"));
     }
-    let folder_name = folder_name.expect("checked before");
 
-    let base = path_parts.next();
+    let base = path.parent().map(WinPath::as_str);
     if base.is_none() && base.is_some_and(|parent| parent.is_empty()) {
         return Err(anyhow::anyhow!("can't extract base path from {path}"));
     }
+
+    let folder_name = folder_name.expect("checked before");
     let base = base.expect("checked before");
 
-    path = format!("{base}\\[ {folder_name} ]");
+    let path = format!("{base}\\[ {folder_name} ]");
 
     let file_transfer_ctx = ctx
         .extensions
@@ -423,9 +424,9 @@ pub fn on_directory_download(
 #[derive(Clone)]
 pub struct FileTransferUploadAction {
     /// Local path to the file.
-    pub path: String,
+    pub path: WinPathBuf,
     /// A full path to the place on the server side where to transfer the file.
-    pub dst_path: String,
+    pub dst_path: WinPathBuf,
     /// Whether send file compressed.
     ///
     /// Note: if fie is already compressed, it's send as is.
@@ -458,8 +459,8 @@ fn on_file_transfer_upload(
     match FtUploadContext::start(
         file_transfer_ctx.fs_provider.as_ref(),
         zip_archiver,
-        &path,
-        &dst_path,
+        path.as_str(),
+        dst_path.as_str(),
         compression,
         out,
     ) {
@@ -638,7 +639,7 @@ fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &m
 #[derive(Clone)]
 pub struct CreateRemoteDirectoryAction {
     /// Path to the new directory.
-    pub path: String,
+    pub path: WinPathBuf,
 }
 
 impl SessionAction for CreateRemoteDirectoryAction {}
@@ -649,7 +650,7 @@ fn on_create_remote_directory_action(
 ) -> SessionResult<()> {
     UltraFileTransfer::CommandRequest(CommandRequest::new(
         CommandType::CreateDirectory,
-        VncStr::from_slice(path.as_bytes()),
+        VncStr::from_slice(path.as_str().as_bytes()),
     )?)
     .encode_buf(out)?;
 
@@ -662,7 +663,7 @@ fn on_create_remote_directory_action(
 #[derive(Clone)]
 pub struct DeleteRemoteFileAction {
     /// Path to the file to delete.
-    pub path: String,
+    pub path: WinPathBuf,
 }
 
 impl SessionAction for DeleteRemoteFileAction {}
@@ -673,7 +674,7 @@ fn on_delete_remote_file_action(
 ) -> SessionResult<()> {
     UltraFileTransfer::CommandRequest(CommandRequest::new(
         CommandType::DeleteFile,
-        VncStr::from_slice(path.as_bytes()),
+        VncStr::from_slice(path.as_str().as_bytes()),
     )?)
     .encode_buf(out)?;
 
@@ -691,9 +692,9 @@ fn on_delete_remote_file_action(
 #[derive(Clone)]
 pub struct RenameRemoteItemAction {
     /// Path to a file or directory to rename.
-    pub path: String,
+    pub path: WinPathBuf,
     /// New path for the item.
-    pub new_path: String,
+    pub new_path: WinPathBuf,
 }
 
 impl SessionAction for RenameRemoteItemAction {}
@@ -704,9 +705,9 @@ fn on_rename_remote_item_action(
 ) -> SessionResult<()> {
     UltraFileTransfer::CommandRequest(CommandRequest::new(
         CommandType::Rename {
-            new_path: new_path.into(),
+            new_path: new_path.as_str().into(),
         },
-        VncStr::from_slice(path.as_bytes()),
+        VncStr::from_slice(path.as_str().as_bytes()),
     )?)
     .encode_buf(out)?;
 

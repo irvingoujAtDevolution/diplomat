@@ -6,6 +6,7 @@ use anyhow::{bail, Context as _};
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, WriteBuf};
+use ironvnc::file_transfer::WinPathBuf;
 use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
@@ -488,32 +489,12 @@ async fn active_session(
                                 },
                                 FileTransferUiEvent::OpenDrive(drive) => {
                                     session
-                                        .process_action(RequestDirectoryContentAction{ path: format!("{drive}:\\") }, &mut out, ready_to_process)
+                                        .process_action(RequestDirectoryContentAction{ path: WinPathBuf::from(format!("{drive}:")) }, &mut out, ready_to_process)
                                         .context("process request directory content action")?
                                 }
                                 FileTransferUiEvent::ChangeDirectory{parent, directory_name} => {
-                                    let path = if directory_name == ".." {
-                                        // parent - is a path to a folder in which UI is now.
-                                        // UI has current folder with the `\\` at the end.
-                                        // `rsplitn` would count this as an occurrence of `\\`
-                                        // and give us an empty string in the first iterator.
-                                        //
-                                        // For example: "C:\\Users\\Public\\"
-                                        let mut path_parts = parent.rsplitn(3, '\\');
-                                        // ""
-                                        let _ = path_parts.next();
-                                        // "Public"
-                                        let _ = path_parts.next();
-                                        // "C:\\Users"
-                                        let base = path_parts.next();
-                                        if base.is_none() || base.is_some_and(|parent| parent.is_empty()) {
-                                            error!("Can't extract base path from {parent}");
-                                            continue;
-                                        }
-                                        format!("{}\\", base.expect("checked before"))
-                                    } else {
-                                        format!("{parent}{directory_name}\\")
-                                    };
+                                    let mut path = WinPathBuf::from(parent);
+                                    path.push(directory_name);
 
                                     session
                                         .process_action(RequestDirectoryContentAction{ path }, &mut out, ready_to_process)
@@ -521,48 +502,66 @@ async fn active_session(
                                 }
                                 FileTransferUiEvent::ReloadCurrentDirectory(path) => {
                                     session
-                                        .process_action(RequestDirectoryContentAction{ path }, &mut out, ready_to_process)
+                                        .process_action(RequestDirectoryContentAction{ path: WinPathBuf::from(path) }, &mut out, ready_to_process)
                                         .context("process request directory content action")?
                                 }
                                 FileTransferUiEvent::UploadItem{file_path, dst_path, compression} => {
                                     session
                                         .process_action(FileTransferUploadAction {
-                                            path: file_path,
-                                            dst_path,
+                                            path: WinPathBuf::from(file_path),
+                                            dst_path: WinPathBuf::from(dst_path),
                                             compression,
                                             zip_archiver: Box::new(NativeZipArchiver {}),
                                         }, &mut out, ready_to_process)
                                     .context("process file transfer upload file action")?
                                 }
-                                FileTransferUiEvent::DownloadFile{ file_path, compression } => {
+                                FileTransferUiEvent::DownloadFile{ parent, file_name, compression } => {
+                                    let mut path = WinPathBuf::from(parent);
+                                    path.push(&file_name);
+
                                     session
                                         .process_action(FileDownloadAction {
-                                            path: file_path,
+                                            path,
                                             compression,
                                         }, &mut out, ready_to_process)
                                     .context("process file transfer upload file action")?
                                 }
-                                FileTransferUiEvent::DownloadDirectory{ file_path, compression } => {
+                                FileTransferUiEvent::DownloadDirectory{ parent, directory_name, compression } => {
+                                    let mut path = WinPathBuf::from(parent);
+                                    path.push(directory_name);
+
                                      session
                                         .process_action(DirectoryDownloadAction {
-                                            path: file_path,
+                                            path,
                                             compression,
                                         }, &mut out, ready_to_process)
                                     .context("process file transfer upload file action")?
                                 }
-                                FileTransferUiEvent::RenameItem{ path, new_path } => {
+                                FileTransferUiEvent::RenameItem{ path, name, new_name } => {
+                                    let mut new_path = WinPathBuf::from(path.clone());
+                                    let mut path = WinPathBuf::from(path);
+
+                                    new_path.push(new_name);
+                                    path.push(name);
+
                                     session
                                         .process_action(RenameRemoteItemAction { path, new_path, },
                                         &mut out, ready_to_process)
                                     .context("process item rename action")?
                                 }
-                                FileTransferUiEvent::DeleteItem{ path } => {
+                                FileTransferUiEvent::DeleteItem{ path, name } => {
+                                    let mut path = WinPathBuf::from(path);
+                                    path.push(name);
+
                                     session
                                         .process_action(DeleteRemoteFileAction { path },
                                         &mut out, ready_to_process)
                                     .context("process file delete action")?
                                 }
-                                FileTransferUiEvent::CreateDirectory{ path } => {
+                                FileTransferUiEvent::CreateDirectory{ parent, directory_name } => {
+                                    let mut path = WinPathBuf::from(parent);
+                                    path.push(directory_name);
+
                                    session
                                         .process_action(CreateRemoteDirectoryAction { path },
                                         &mut out, ready_to_process)

@@ -109,21 +109,26 @@ pub enum FileTransferUiEvent {
         compression: bool,
     },
     DownloadFile {
-        file_path: String,
+        parent: String,
+        file_name: String,
         compression: bool,
     },
     DownloadDirectory {
-        file_path: String,
+        parent: String,
+        directory_name: String,
         compression: bool,
     },
     DeleteItem {
         path: String,
+        name: String,
     },
     RenameItem {
         path: String,
-        new_path: String,
+        name: String,
+        new_name: String,
     },
     CreateDirectory {
-        path: String,
+        parent: String,
+        directory_name: String,
     },
 }

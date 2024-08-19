@@ -3,6 +3,7 @@ use ironultravnc_pdu::file_transfer::{
     UltraFileTransfer,
 };
 use ironvnc_core::{cast_int, Encode, IntoOwned, VncStr, WriteBuf};
+use ironvnc_file_transfer::WinPathBuf;
 use ironvnc_session::{
     ContentType, FileTransferEvent, RemoteObject, RemoteObjectType, SessionAction, SessionCtx, SessionEvent,
     SessionResult,
@@ -133,22 +134,21 @@ pub(crate) fn on_request_drives_action(_: RequestDrivesAction, out: &mut WriteBu
 #[derive(Debug, Clone)]
 pub struct RequestDirectoryContentAction {
     /// Path to the directory.
-    pub path: String,
+    pub path: WinPathBuf,
 }
 
 impl SessionAction for RequestDirectoryContentAction {}
 
 pub(crate) fn on_request_directory_content_action(
-    RequestDirectoryContentAction { mut path }: RequestDirectoryContentAction,
+    RequestDirectoryContentAction { path }: RequestDirectoryContentAction,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
     // Since UltraVNC use FindFirstFile with `*` wildcard to search for directory entries,
     // we have to be sure that the folder path contains `\` at the end.
     // UltraVNC reference: https://github.com/ultravnc/UltraVNC/blob/4724ff8cfd1004b4adebf0b8ac1a3d22271be1e4/winvnc/winvnc/vncclient.cpp#L4179-L4191
     // FindFirstFile documentation: https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfilea
-    if !path.ends_with('\\') {
-        path.push('\\');
-    }
+    let mut path = path.normalize().to_string();
+    path.push('\\');
 
     UltraFileTransfer::DirectoryContentRequest(DirectoryContentRequest(LocationRequest::DirectoryContent(
         VncStr::from(path),

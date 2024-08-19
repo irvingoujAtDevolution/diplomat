@@ -19,7 +19,7 @@ use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConf
 use ironvnc_core::{Decode, Encode, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
 use ironvnc_file_transfer::{
     Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,
-    StorageRead, StorageRename, StorageWrite, ZipArchiver,
+    StorageRead, StorageRename, StorageWrite, WinPathBuf, ZipArchiver,
 };
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use ironvnc_session::{
@@ -30,6 +30,12 @@ use rstest::rstest;
 
 const SMALL_FILE_SIZE: usize = ULTRA_FT_BLOCK_SIZE / 2;
 const BIG_FILE_SIZE: usize = 4 * ULTRA_FT_BLOCK_SIZE + ULTRA_FT_BLOCK_SIZE / 2;
+
+#[cfg(windows)]
+const HOST_PATH: &str = r"D:\";
+
+#[cfg(not(windows))]
+const HOST_PATH: &str = "/home/user/";
 
 #[derive(Debug, Default, Clone)]
 struct InMemoryFileSystemProvider {
@@ -71,6 +77,10 @@ impl FileSystemProvider for InMemoryFileSystemProvider {
             .to_str()
             .with_context(|| format!("failed to join {parent} with {path}"))?
             .to_owned())
+    }
+
+    fn file_name<'a>(&self, path: &'a str) -> Option<&'a str> {
+        Path::new(path).file_name().and_then(OsStr::to_str)
     }
 
     fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
@@ -467,7 +477,7 @@ fn file_download(#[case] case: FileDownloadTestCase) {
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileDownloadAction {
-            path: String::from(path),
+            path: WinPathBuf::from(path),
             compression,
         },
         ready_to_process,
@@ -558,7 +568,7 @@ fn directory_download() {
     (ready_to_process, _) = session_perform_action(
         &mut session,
         DirectoryDownloadAction {
-            path: String::from(path),
+            path: WinPathBuf::from(path),
             compression,
         },
         ready_to_process,
@@ -820,17 +830,17 @@ fn file_upload(#[case] case: FileUploadTestCase) {
     let mut session_events;
     let mut out = WriteBuf::new();
 
-    let path = r"D:\test";
-    let dst_path = r"C:\Users\user\Desktop\";
     let file_name = "test";
+    let path = format!("{HOST_PATH}{file_name}");
+    let dst_path = r"C:\Users\user\Desktop\";
 
     let payload_size = payload.filled_len();
 
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileTransferUploadAction {
-            path: String::from(path),
-            dst_path: dst_path.to_string(),
+            path: WinPathBuf::from(path),
+            dst_path: WinPathBuf::from(dst_path),
             compression: request_compression,
             zip_archiver: Box::new(zip_archiver),
         },
@@ -924,7 +934,8 @@ fn directory_upload() {
     let mut session_events;
     let mut out = WriteBuf::new();
 
-    let path = r"D:\testdir";
+    let file_name = "testdir";
+    let path = format!("{HOST_PATH}{file_name}");
     let dst_path = r"C:\Users\user\Desktop\";
     let ultra_file_name = "!UVNCDIR-testdir.zip";
 
@@ -933,8 +944,8 @@ fn directory_upload() {
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileTransferUploadAction {
-            path: String::from(path),
-            dst_path: dst_path.to_string(),
+            path: WinPathBuf::from(path),
+            dst_path: WinPathBuf::from(dst_path),
             compression: request_compression,
             zip_archiver: Box::<MockZipArchiver>::new(MockZipArchiver::new(payload.to_owned())),
         },
@@ -1080,7 +1091,7 @@ fn transfer_ends_after_abort_action() {
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileDownloadAction {
-            path: String::from(path),
+            path: WinPathBuf::from(path),
             compression,
         },
         ready_to_process,
@@ -1150,7 +1161,7 @@ fn transfer_ends_after_server_sent_abort() {
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileDownloadAction {
-            path: String::from(path),
+            path: WinPathBuf::from(path),
             compression,
         },
         ready_to_process,
@@ -1215,7 +1226,7 @@ fn download_ends_if_server_failed_to_open_the_file() {
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileDownloadAction {
-            path: String::from(path),
+            path: WinPathBuf::from(path),
             compression,
         },
         ready_to_process,
@@ -1262,7 +1273,7 @@ fn transfer_ends_if_client_fails_to_create_the_file() {
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileDownloadAction {
-            path: String::from(path),
+            path: WinPathBuf::from(path),
             compression,
         },
         ready_to_process,
@@ -1311,12 +1322,13 @@ fn upload_ends_if_server_failed_to_create_the_file() {
 
     let dst_path = r"C:\Users\user\Desktop\";
     let file_name = "test";
+    let path = format!("{HOST_PATH}{file_name}");
 
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileTransferUploadAction {
-            path: String::from(r"D:\test"),
-            dst_path: dst_path.to_string(),
+            path: WinPathBuf::from(path),
+            dst_path: WinPathBuf::from(dst_path),
             compression: false,
             zip_archiver: Box::<MockZipArchiver>::default(),
         },
@@ -1399,6 +1411,10 @@ fn upload_ends_if_client_fails_to_open_the_file() {
             bail!("Failed to join {parent} with {path}");
         }
 
+        fn file_name<'a>(&self, _path: &'a str) -> Option<&'a str> {
+            None
+        }
+
         fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
             Box::new(FailingFileSystemAPIProvider)
         }
@@ -1409,12 +1425,14 @@ fn upload_ends_if_client_fails_to_open_the_file() {
     let mut out = WriteBuf::new();
 
     let dst_path = r"C:\Users\user\Desktop\";
+    let file_name = "test";
+    let path = format!("{HOST_PATH}{file_name}");
 
     (_, session_events) = session_perform_action(
         &mut session,
         FileTransferUploadAction {
-            path: String::from(r"D:\test"),
-            dst_path: dst_path.to_string(),
+            path: WinPathBuf::from(path),
+            dst_path: WinPathBuf::from(dst_path),
             compression: false,
             zip_archiver: Box::<MockZipArchiver>::default(),
         },
@@ -1439,12 +1457,14 @@ fn upload_aborts_if_client_fails_to_zip_directory() {
     let mut out = WriteBuf::new();
 
     let dst_path = r"C:\Users\user\Desktop\";
+    let file_name = "testdir";
+    let path = format!("{HOST_PATH}{file_name}");
 
     (_, session_events) = session_perform_action(
         &mut session,
         FileTransferUploadAction {
-            path: String::from(r"D:\testdir"),
-            dst_path: dst_path.to_string(),
+            path: WinPathBuf::from(path),
+            dst_path: WinPathBuf::from(dst_path),
             compression: false,
             zip_archiver: Box::<FailingZipArchiver>::default(),
         },
@@ -1493,7 +1513,7 @@ fn download_ends_if_client_fails_to_unzip_directory() {
     (ready_to_process, _) = session_perform_action(
         &mut session,
         DirectoryDownloadAction {
-            path: String::from(path),
+            path: WinPathBuf::from(path),
             compression,
         },
         ready_to_process,
@@ -1616,10 +1636,13 @@ fn cannot_start_file_download_if_not_available() {
     let (mut session, ready_to_process) = start_session_with_not_available_file_transfer();
 
     let mut out = WriteBuf::new();
+    let file_name = "test.txt";
+    let path = format!("{HOST_PATH}{file_name}");
+
     let err = session_perform_action(
         &mut session,
         FileDownloadAction {
-            path: String::from("C:\\test.txt"),
+            path: WinPathBuf::from(path),
             compression: false,
         },
         ready_to_process,
@@ -1636,11 +1659,14 @@ fn cannot_start_file_upload_if_not_available() {
     let (mut session, ready_to_process) = start_session_with_not_available_file_transfer();
 
     let mut out = WriteBuf::new();
+    let file_name = "test";
+    let path = format!("{HOST_PATH}{file_name}");
+
     let err = session_perform_action(
         &mut session,
         FileTransferUploadAction {
-            path: String::from(r"D:\test"),
-            dst_path: String::from(r"D:\test"),
+            path: WinPathBuf::from(path.clone()),
+            dst_path: WinPathBuf::from(r"D:\test"),
             compression: false,
             zip_archiver: Box::<MockZipArchiver>::default(),
         },
@@ -1650,7 +1676,8 @@ fn cannot_start_file_upload_if_not_available() {
     .err()
     .unwrap();
 
-    assert_eq!(&err.to_string(), "can't upload `D:\\test` since session is not opened");
+    let res = format!("can't upload `{path}` since session is not opened");
+    assert_eq!(&err.to_string(), &res);
 }
 
 #[test]
@@ -1674,7 +1701,7 @@ fn session_end_stop_file_transfer() {
     (ready_to_process, _) = session_perform_action(
         &mut session,
         FileDownloadAction {
-            path: String::from(path),
+            path: WinPathBuf::from(path),
             compression,
         },
         ready_to_process,

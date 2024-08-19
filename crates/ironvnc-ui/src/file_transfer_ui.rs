@@ -22,11 +22,11 @@ pub trait FileTransferUiMessageSender {
     fn change_directory(&self, parent: String, directory_name: String);
     fn reload_current_directory(&self, directory_path: String);
     fn upload_item(&self, file_path: String, dst_path: String, compression: bool);
-    fn download_file(&self, file_path: String, compression: bool);
-    fn download_directory(&self, file_path: String, compression: bool);
-    fn delete_item(&self, file_path: String);
-    fn create_directory(&self, file_path: String);
-    fn rename_item(&self, path: String, new_path: String);
+    fn download_file(&self, parent: String, file_name: String, compression: bool);
+    fn download_directory(&self, parent: String, directory_name: String, compression: bool);
+    fn delete_item(&self, path: String, name: String);
+    fn create_directory(&self, parent: String, directory_name: String);
+    fn rename_item(&self, path: String, name: String, new_name: String);
 }
 
 #[derive(Debug, Clone)]
@@ -294,11 +294,13 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
                 }
             }
             FileTransferUiMessage::DownloadItem(item) => {
-                let mut file_path = self.current_directory.directory_path.clone();
-                file_path.push_str(&item.name);
+                let parent = self.current_directory.directory_path.clone();
                 match item.ty {
-                    RemoteItemType::Directory => self.file_transfer_ui.download_directory(file_path, self.compression),
-                    RemoteItemType::File => self.file_transfer_ui.download_file(file_path, self.compression),
+                    RemoteItemType::Directory => {
+                        self.file_transfer_ui
+                            .download_directory(parent, item.name, self.compression)
+                    }
+                    RemoteItemType::File => self.file_transfer_ui.download_file(parent, item.name, self.compression),
                 }
             }
             FileTransferUiMessage::CompressionCheckboxToggled(value) => self.compression = value,
@@ -309,17 +311,16 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
                 self.file_transfer_progress = state;
             }
             FileTransferUiMessage::DeleteItem(file_name) => {
-                let mut file_path = self.current_directory.directory_path.clone();
-                file_path.push_str(&file_name);
+                let path = self.current_directory.directory_path.clone();
 
-                self.file_transfer_ui.delete_item(file_path);
+                self.file_transfer_ui.delete_item(path, file_name);
                 let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
             }
             FileTransferUiMessage::CreateDirectory => {
                 if let InputState::Create { name } = &self.input_state {
-                    let mut file_path = self.current_directory.directory_path.clone();
-                    file_path.push_str(name);
-                    self.file_transfer_ui.create_directory(file_path);
+                    let parent = self.current_directory.directory_path.clone();
+
+                    self.file_transfer_ui.create_directory(parent, name.to_owned());
                     let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
                 }
             }
@@ -331,12 +332,10 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
             },
             FileTransferUiMessage::RenameItem => {
                 if let (InputState::Rename { new_name }, Some(selected)) = (&self.input_state, &self.selected) {
-                    let mut path = self.current_directory.directory_path.clone();
-                    path.push_str(&selected.name);
+                    let path = self.current_directory.directory_path.clone();
 
-                    let mut new_path = self.current_directory.directory_path.clone();
-                    new_path.push_str(new_name);
-                    self.file_transfer_ui.rename_item(path, new_path);
+                    self.file_transfer_ui
+                        .rename_item(path, selected.name.clone(), new_name.to_owned());
                     let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
                 }
             }

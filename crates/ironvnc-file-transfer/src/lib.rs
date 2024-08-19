@@ -1,6 +1,12 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
+mod win_path;
+pub use win_path::*;
+
+mod win_path_buf;
+pub use win_path_buf::*;
+
 extern crate alloc;
 
 use alloc::boxed::Box;
@@ -36,6 +42,14 @@ pub trait FileSystemProvider: Send + Sync + Debug {
 
     /// Creates a String with `path` adjoined to `parent`.
     fn join(&self, parent: &str, path: &str) -> anyhow::Result<String>;
+
+    /// Returns the final component of the `Path`, if there is one.
+    ///
+    /// If the path is a normal file, this is the file name. If it's the path of a directory, this
+    /// is the directory name.
+    ///
+    /// Returns [`None`] if the path terminates in `..`.
+    fn file_name<'a>(&self, path: &'a str) -> Option<&'a str>;
 
     /// Creates a boxed clone of the current [`FileSystemAPIProvider`].
     fn boxed_clone(&self) -> Box<dyn FileSystemProvider>;

@@ -93,6 +93,10 @@ impl FileSystemProvider for NativeFileSystemProvider {
             .to_owned())
     }
 
+    fn file_name<'a>(&self, path: &'a str) -> Option<&'a str> {
+        Path::new(path).file_name().and_then(OsStr::to_str)
+    }
+
     fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
         Box::new(self.clone())
     }
