@@ -50,14 +50,14 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
     fn open_drive(&self, drive: char) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::OpenDrive(drive)))
+            .send(UiEvent::FileTransferUi(FileTransferUiEvent::OpenDrive(drive)))
             .inspect_err(|error| error!(error = %error, "Error while sending open drive message to the session"));
     }
 
     fn change_directory(&self, parent: String, directory_name: String) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::ChangeDirectory {
+            .send(UiEvent::FileTransferUi(FileTransferUiEvent::ChangeDirectory {
                 parent,
                 directory_name,
             }))
@@ -67,7 +67,7 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
     fn reload_current_directory(&self, directory_path: String) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::ReloadCurrentDirectory(
+            .send(UiEvent::FileTransferUi(FileTransferUiEvent::ReloadCurrentDirectory(
                 directory_path,
             )))
             .inspect_err(
@@ -78,7 +78,7 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
     fn upload_item(&self, file_path: String, dst_path: String, compression: bool) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::UploadItem {
+            .send(UiEvent::FileTransferUi(FileTransferUiEvent::UploadItem {
                 file_path,
                 dst_path,
                 compression,
@@ -89,7 +89,7 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
     fn download_file(&self, parent: String, file_name: String, compression: bool) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::DownloadFile {
+            .send(UiEvent::FileTransferUi(FileTransferUiEvent::DownloadFile {
                 parent,
                 file_name,
                 compression,
@@ -100,7 +100,7 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
     fn download_directory(&self, parent: String, directory_name: String, compression: bool) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::DownloadDirectory {
+            .send(UiEvent::FileTransferUi(FileTransferUiEvent::DownloadDirectory {
                 parent,
                 directory_name,
                 compression,
@@ -113,14 +113,14 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
     fn delete_item(&self, path: String, name: String) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::DeleteItem { path, name }))
+            .send(UiEvent::FileTransferUi(FileTransferUiEvent::DeleteItem { path, name }))
             .inspect_err(|error| error!(error = %error, "Error while sending delete message to the session"));
     }
 
     fn create_directory(&self, parent: String, directory_name: String) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::CreateDirectory {
+            .send(UiEvent::FileTransferUi(FileTransferUiEvent::CreateDirectory {
                 parent,
                 directory_name,
             }))
@@ -130,7 +130,7 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
     fn rename_item(&self, path: String, name: String, new_name: String) {
         let _ = self
             .tx
-            .send(UiEvent::FileTransferUI(FileTransferUiEvent::RenameItem {
+            .send(UiEvent::FileTransferUi(FileTransferUiEvent::RenameItem {
                 path,
                 name,
                 new_name,

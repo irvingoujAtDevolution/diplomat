@@ -13,7 +13,7 @@ pub use winit::raw_window_handle::RawWindowHandle;
 use winit::window::{Window, WindowBuilder};
 
 use crate::file_transfer_ui::{
-    handle_file_transfer_ui_event, spawn_file_transfer_ui_window, FileTransferUIFactory, FileTransferWindow,
+    handle_file_transfer_ui_event, spawn_file_transfer_ui_window, FileTransferUiFactory, FileTransferWindow,
 };
 use crate::handle::{FrontendHandle, RemoteEvent};
 use crate::input_event::{UiEvent, UiEventCallback};
@@ -38,7 +38,7 @@ pub struct Frontend {
     cliprdr_proxy_tx: Option<CliprdrProxyTx>,
     chat_factory: Option<Box<dyn ChatFactory>>,
     select_display_factory: Option<Box<dyn SelectDisplayFactory>>,
-    file_transfer_ui_factory: Option<Box<dyn FileTransferUIFactory>>,
+    file_transfer_ui_factory: Option<Box<dyn FileTransferUiFactory>>,
 }
 
 impl Frontend {
@@ -84,7 +84,7 @@ impl Frontend {
         self.select_display_factory = Some(select_display_factory);
     }
 
-    pub fn set_file_transfer_ui_factory(&mut self, file_transfer_ui_factory: Box<dyn FileTransferUIFactory>) {
+    pub fn set_file_transfer_ui_factory(&mut self, file_transfer_ui_factory: Box<dyn FileTransferUiFactory>) {
         self.file_transfer_ui_factory = Some(file_transfer_ui_factory);
     }
 
@@ -187,9 +187,9 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                                             Ok(spawned_file_transfer_ui) => {
                                                 file_transfer_ui = Some(spawned_file_transfer_ui);
                                                 input_callback
-                                                    .on_event(UiEvent::FileTransferUI(FileTransferUiEvent::Open));
+                                                    .on_event(UiEvent::FileTransferUi(FileTransferUiEvent::Open));
                                                 input_callback
-                                                    .on_event(UiEvent::FileTransferUI(FileTransferUiEvent::ListDrives))
+                                                    .on_event(UiEvent::FileTransferUi(FileTransferUiEvent::ListDrives))
                                             }
                                             Err(err) => {
                                                 *exit_result_ref = Err(err);
@@ -351,7 +351,7 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
 
                 let resl = if event == WindowEvent::CloseRequested {
                     let resl = file_transfer_ui_app.process_window_event(event);
-                    input_callback.on_event(UiEvent::FileTransferUI(FileTransferUiEvent::Close));
+                    input_callback.on_event(UiEvent::FileTransferUi(FileTransferUiEvent::Close));
                     file_transfer_ui = None;
                     resl
                 } else {

@@ -459,7 +459,7 @@ async fn active_session(
                             frontend_handle.emit_select_display(available_displays);
                             continue;
                         }
-                        UiEvent::FileTransferUI(event) => {
+                        UiEvent::FileTransferUi(event) => {
                             match event {
                                 FileTransferUiEvent::Open => {
                                     session

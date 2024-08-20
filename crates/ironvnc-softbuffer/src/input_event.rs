@@ -40,7 +40,7 @@ pub enum UiEvent {
     Chat(ChatUiEvent),
     SetDisplay(u32),
     SelectDisplaysRequested,
-    FileTransferUI(FileTransferUiEvent),
+    FileTransferUi(FileTransferUiEvent),
 }
 
 impl From<InputEvent> for UiEvent {

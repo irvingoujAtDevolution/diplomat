@@ -15,7 +15,7 @@ pub trait FileTransferWindow: ChildWindow {
     fn upload_file(&mut self, path: PathBuf) -> anyhow::Result<()>;
 }
 
-pub trait FileTransferUIFactory {
+pub trait FileTransferUiFactory {
     fn create(&self, window: Window) -> anyhow::Result<Box<dyn FileTransferWindow>>;
 }
 
@@ -88,7 +88,7 @@ pub enum FileTransferStatus {
 pub(crate) fn spawn_file_transfer_ui_window(
     parent: &Window,
     elwt: &EventLoopWindowTarget<RemoteEvent>,
-    file_transfer_ui_factory: &dyn FileTransferUIFactory,
+    file_transfer_ui_factory: &dyn FileTransferUiFactory,
 ) -> anyhow::Result<Box<dyn FileTransferWindow>> {
     let file_transfer_ui_window = spawn_child_window(
         parent,

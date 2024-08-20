@@ -5,7 +5,7 @@ use ironvnc_iced::{
     Color, FileTransferState, FileTransferUi, FileTransferUiContent, FileTransferUiMessage, IcedWindow, Theme,
 };
 use ironvnc_softbuffer::{
-    ChildWindow, FileTransferStatus, FileTransferUIFactory, FileTransferWindow, FileTransferWindowContent, Window,
+    ChildWindow, FileTransferStatus, FileTransferUiFactory, FileTransferWindow, FileTransferWindowContent, Window,
     WindowEvent, WindowId,
 };
 
@@ -88,17 +88,17 @@ impl ChildWindow for NativeFileTransferWindow {
     }
 }
 
-pub struct NativeFileTransferUIFactory {
+pub struct NativeFileTransferUiFactory {
     vnc_ui_event_handler: VncUiEventHandler,
 }
 
-impl NativeFileTransferUIFactory {
+impl NativeFileTransferUiFactory {
     pub fn new(vnc_ui_event_handler: VncUiEventHandler) -> Self {
         Self { vnc_ui_event_handler }
     }
 }
 
-impl FileTransferUIFactory for NativeFileTransferUIFactory {
+impl FileTransferUiFactory for NativeFileTransferUiFactory {
     fn create(&self, window: Window) -> anyhow::Result<Box<dyn FileTransferWindow>> {
         let iced_window = IcedWindow::new(
             FileTransferUi::new(self.vnc_ui_event_handler.clone()),
