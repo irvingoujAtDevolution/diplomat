@@ -26,7 +26,8 @@ impl FileSystemProvider for NativeFileSystemProvider {
             let file = File::options()
                 .read(true)
                 .create(true)
-                .append(true)
+                .write(true)
+                .truncate(false)
                 .open(path.as_path())
                 .with_context(|| format!("couldn't create a file at `{}`", path.display()))?;
 
