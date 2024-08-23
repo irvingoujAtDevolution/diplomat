@@ -8,7 +8,7 @@ class Program
     [STAThread]
     static void Main(string[] args)
     {
-        ConfigManager.GetInstance().ProcessArguments(args);
+        IronVncConfig.GetInstance().ProcessArguments(args);
         try
         {
             BuildAvaloniaApp()

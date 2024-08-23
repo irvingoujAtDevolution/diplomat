@@ -99,6 +99,15 @@ pub mod ffi {
                 _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
             }
         }
+
+        pub fn get_framebuffer_set_resizing(&self) -> Result<bool, Box<IronVncError>> {
+            let event = borrow!(self);
+
+            match event {
+                ironvnc::session::SessionEvent::FramebufferSetResizing { enabled } => Ok(enabled.to_owned()),
+                _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
+            }
+        }
     }
 
     #[diplomat::opaque]

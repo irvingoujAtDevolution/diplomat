@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace Devolutions.IronVnc;
@@ -39,9 +40,22 @@ public class Framed<TS> where TS : Stream
         }
     }
 
-    public async Task<byte[]?> ReadFrame(Session session, ReadyToProcess readyToProcess)
+    public async Task<byte[]?> ReadFrame(Func<byte[], OptionalUsize> findFrameLengthFn)
     {
-        var frame = DecodeFrame(session, readyToProcess);
+
+        var decodeFrame = () =>
+        {
+            var optionalExpectedLength = findFrameLengthFn(Peek().ToArray());
+            if (!optionalExpectedLength.IsSome()) return null;
+            var expectedLength = (int)optionalExpectedLength.Unwrap();
+            if (Peek().Length < expectedLength) return null;
+            var frame = _buffer.Take(expectedLength).ToArray();
+            _buffer = _buffer.Skip(expectedLength).ToList();
+            return frame;
+        };
+
+        var frame = decodeFrame();
+
         if (frame != null)
         {
             return frame;
@@ -51,49 +65,23 @@ public class Framed<TS> where TS : Stream
 
         if (len == 0)
         {
-            return DecodeFrameEOF(session, readyToProcess);
+            var frameEof = decodeFrame();
+            if (frameEof == null && Peek().Length == 0)
+            {
+                return null;
+            }
+            else if (frameEof == null)
+            {
+                throw new Exception("Unexpected EOF");
+            }
+            else
+            {
+                return frameEof;
+            }
         }
 
         return null;
     }
-
-    private byte[]? DecodeFrame(Session session, ReadyToProcess readyToProcess)
-    {
-        var expectedLengthOptional = session.FindFrameLength(Peek().ToArray(), readyToProcess);
-        if (!expectedLengthOptional.IsSome())
-        {
-            return null;
-        }
-
-        int expectedLength = (int)expectedLengthOptional.Unwrap();
-        if (_buffer.Count < expectedLength)
-        {
-            //TODO: should reserve space for the frame here,but not necessary, performance is not a concern at this stage
-            return null;
-        }
-
-        var frame = _buffer.Take(expectedLength).ToArray();
-        _buffer = _buffer.Skip(expectedLength).ToList();
-        return frame;
-    }
-
-    private byte[]? DecodeFrameEOF(Session session, ReadyToProcess readyToProcess)
-    {
-        var frame = DecodeFrame(session, readyToProcess);
-
-        if (frame != null)
-        {
-            return frame;
-        }
-
-        if (_buffer.Count == 0)
-        {
-            return null;
-        }
-
-        throw new Exception("Unexpected EOF");
-    }
-
 
     /// <summary>
     /// Returns a span that represents a portion of the underlying buffer without modifying it.
@@ -129,7 +117,7 @@ public class Framed<TS> where TS : Stream
         }
     }
 
-    async Task<int> Read()
+    private async Task<int> Read()
     {
         var buffer = new byte[8096];
         Memory<byte> memory = buffer;
@@ -140,16 +128,8 @@ public class Framed<TS> where TS : Stream
 
     public async Task Write(byte[] data)
     {
-        _writeLock.WaitOne();
-        try
-        {
-            ReadOnlyMemory<byte> memory = data;
-            await _stream.WriteAsync(memory);
-        }
-        finally
-        {
-            _writeLock.ReleaseMutex();
-        }
+        ReadOnlyMemory<byte> memory = data;
+        await _stream.WriteAsync(memory);
     }
 
     public async Task Write(SliceU8 buf)
@@ -158,5 +138,4 @@ public class Framed<TS> where TS : Stream
         buf.Fill(toWrite);
         await Write(toWrite);
     }
-
 }

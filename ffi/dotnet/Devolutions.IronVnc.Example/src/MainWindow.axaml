@@ -6,28 +6,24 @@
     mc:Ignorable="d" d:DesignWidth="1980" d:DesignHeight="1080"
     x:Class="Devolutions.IronVnc.Example.MainWindow"
     Title="Devolutions.IronVnc.Example"
-    Name="Window">
-    <DockPanel>
-        <!-- ToolBar at the top -->
-        <DockPanel DockPanel.Dock="Top" Height="50" Width="800" Margin="5">
-            <Button Content="Disconnect" Margin="5" />
-        </DockPanel>
-
-        <Grid DockPanel.Dock="Bottom">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="*" />  <!-- Responsive height -->
-            </Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />  <!-- Responsive width -->
-            </Grid.ColumnDefinitions>
-            <Image
+    Name="Window"
+    Width="980"
+    Height="800"
+		>
+	<Grid>
+		<Grid RowDefinitions="Auto,*">
+			<Border Grid.Row="0" Background="Gray" Height="40">
+				<StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+					<Button Content="Terminate" Click="OnTerminateButtonClick"/>
+					<TextBlock Text="Devolutions IronVnc Example" VerticalAlignment="Center" Margin="10,0,0,0"/>
+				</StackPanel>
+			</Border>
+			<Image Grid.Row="1"
                 x:Name="VncImage"
-                Grid.Row="0"
-                Grid.Column="0"
-                Width="1980"
-                Height="1200"
-                Stretch="UniformToFill"
-            ></Image>
-        </Grid>
-    </DockPanel>
+                Stretch="Fill"
+                PointerMoved="OnPointerMoved"
+                PointerPressed="OnPointerPressed"
+                PointerReleased="OnPointerReleased"/>
+		</Grid>
+	</Grid>
 </Window>

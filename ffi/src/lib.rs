@@ -6,6 +6,7 @@ pub mod connector;
 pub mod core;
 pub mod error;
 pub mod graphics;
+pub mod input;
 pub mod iron_security_selector;
 pub mod log;
 pub mod macros;

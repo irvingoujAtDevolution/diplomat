@@ -34,6 +34,14 @@ pub mod ffi {
             self.0.height()
         }
 
+        pub fn get_top(&self) -> usize {
+            self.0.top()
+        }
+
+        pub fn get_left(&self) -> usize {
+            self.0.left()
+        }
+
         pub fn get_rgb_buf(&self) -> Box<VecU8> {
             let pixels = self.0.pixels();
             let buf = pixels.buf();

@@ -1,5 +1,5 @@
 using System.Net.Sockets;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
+using System.Threading.Channels;
 
 namespace Devolutions.IronVnc.Example;
 
@@ -7,44 +7,34 @@ namespace Devolutions.IronVnc.Example;
 class IronVnc
 {
 
+    private string host;
 
     private string username;
     private string password;
-    private string host;
-    private int port = 5901;
+    private int port;
     private Session? session;
 
     private Framed<NetworkStream>? framed;
 
-    public event EventHandler? resizeEvent;
-    public event EventHandler? resolutionChangeEvent;
-    public event EventHandler<ImgRegion>? repaintEvent;
+    public event EventHandler<FramebufferResized>? FramebufferResizedEvent;
+    public event EventHandler<bool>? FrameBufferSetResizingEvent;
+    public event EventHandler? ResolutionChangeEvent;
+    public event EventHandler<ImgRegion>? FramebufferUpdatedEvent;
 
+    public Channel<UserEvent> userEventChannel = Channel.CreateUnbounded<UserEvent>();
 
-    private event EventHandler<(int, int)>? windowSizeChange;
-    public void OnWindowResize(
-        int width,
-        int height
-    )
-    {
-        windowSizeChange?.Invoke(this, (width, height));
-    }
-
-    public IronVnc(ConfigManager config)
+    public IronVnc(IronVncConfig config)
     {
         Log.InitWithEnv();
-        var username = config.username;
-        var password = config.password;
-        var host = config.host;
+        var username = config.Username;
+        var password = config.Password;
+        var host = config.Host;
 
-        if (username == null || password == null || host == null)
-        {
-            throw new Exception($"missing params: username: {username}, password: {password}, host: {host}");
-        }
 
-        this.username = config.username!;
-        this.password = config.password!;
-        this.host = config.host!;
+        this.username = config.Username;
+        this.password = config.Password;
+        this.host = config.Host;
+        this.port = config.Port;
 
     }
 
@@ -101,60 +91,110 @@ class IronVnc
         }
     }
 
-    public void StartActiveSession(
+    public CancellationTokenSource StartActiveSession(
         ReadyToProcess readyToProcess
     )
     {
-        var serverTaskProcess = async () =>
+        var outputBuffer = WriteBuf.New();
+        var resourceLock = new object();
+        var cancelTokenSource = new CancellationTokenSource();
+
+        var postProcess = (MustPoll mustPoll) =>
         {
+            var result = pollSessionEvent(mustPoll, outputBuffer);
 
-            Console.WriteLine("Active session");
-            while (true)
+            if (result.terminated)
             {
-
-                var outBuffer = WriteBuf.New();
-                MustPoll? mustPoll = null;
-                var ioLoopFlag = true;
-                while (ioLoopFlag)
-                {
-                    Console.WriteLine("Waiting for frame");
-                    var frame = await framed!.ReadFrame(session!, readyToProcess);
-                    if (frame == null)
-                    {
-                        Console.WriteLine("read frame null");
-                        continue;
-                    }
-                    Console.WriteLine($"frame: {frame.Length}");
-                    mustPoll = session!.ProcessFrame(frame, outBuffer, readyToProcess);
-                    break;
-                }
-
-                var result = pollSessionEvent(mustPoll!, outBuffer);
-                await framed!.Write(outBuffer.Filled());
-
-                if (!result.terminated)
-                {
-                    Console.WriteLine("Continue Active Session");
-                    readyToProcess = result.readyToProcess!;
-                    continue;
-                }
-                else
-                {
-                    break;
-                }
-            }
-        };
-        _ = Task.Run(async () => await serverTaskProcess()).ContinueWith(t =>
-        {
-            if (t.IsFaulted)
-            {
-                Console.WriteLine(t.Exception);
+                cancelTokenSource.Cancel();
             }
             else
             {
-                Console.WriteLine("task is finished with no error");
+                readyToProcess = result.readyToProcess!;
             }
-        });
+
+            framed!.Write(outputBuffer.Filled()).Wait();
+            outputBuffer.Clear();
+        };
+
+        var serverTask = async () =>
+        {
+            var frame = await framed!.ReadFrame((src) =>
+            {
+                lock (resourceLock)
+                {
+                    return session!.FindFrameLength(src, readyToProcess);
+                }
+            });
+
+            if (frame != null)
+            {
+                lock (resourceLock)
+                {
+                    var mustPoll = session!.ProcessFrame(frame!, outputBuffer, readyToProcess);
+                    postProcess(mustPoll);
+                }
+            }
+        };
+
+        var userTask = async () =>
+        {
+            var userEvent = await userEventChannel.Reader.ReadAsync();
+            lock (resourceLock)
+            {
+                MustPoll? mustPoll = null;
+                Action? action = null;
+                if (userEvent.actionType == UserActionType.PointerMoved)
+                {
+                    var (x, y) = userEvent.PointerMovedData!.Value;
+                    action = Action.PointerMoved((ushort)x, (ushort)y);
+                }
+                else if (userEvent.actionType == UserActionType.MouseButton)
+                {
+                    var (isDown, button) = userEvent.MouseButtonData!.Value;
+                    action = Action.MouseButton(isDown, button);
+                }
+                else if (userEvent.actionType == UserActionType.Key)
+                {
+                    var (isDown, key) = userEvent.KeyData!.Value;
+                    Console.WriteLine($"Received Key {key}");
+                    action = Action.Key(isDown, key);
+                }
+                else if (userEvent.actionType == UserActionType.SetDesktopSize)
+                {
+                    var (width, height) = userEvent.SetDesktopSizeData!.Value;
+                    action = Action.SetDesktopSize((ushort)width, (ushort)height, 0);
+                }
+                else
+                {
+                    throw new NotImplementedException();
+                }
+                mustPoll = session!.ProcessAction(action, outputBuffer, readyToProcess);
+                postProcess(mustPoll);
+            }
+        };
+
+
+        _ = Task.Run(async () =>
+        {
+            while (!cancelTokenSource.IsCancellationRequested)
+            {
+                await serverTask();
+            }
+        },
+        cancelTokenSource.Token
+        );
+
+        _ = Task.Run(async () =>
+        {
+            while (!cancelTokenSource.IsCancellationRequested)
+            {
+                await userTask();
+            }
+        },
+        cancelTokenSource.Token
+        );
+
+        return cancelTokenSource;
     }
 
 
@@ -191,17 +231,14 @@ class IronVnc
         WriteBuf writeBuf
         )
     {
-        Console.WriteLine("Poll session event");
         while (true)
         {
             var sessionEvent = session!.PopEvent(mustPoll);
             if (sessionEvent == null)
             {
-                Console.WriteLine("sessionEvent is null");
                 break;
             }
             var type = sessionEvent.GetEnumType();
-            Console.WriteLine($"sessionEvent: {sessionEvent.GetEnumType()}");
 
             if (type == SessionEventEnum.FramebufferUpdated)
             {
@@ -220,7 +257,17 @@ class IronVnc
                     img
                 );
 
-                repaintEvent?.Invoke(this, imgRegion);
+                FramebufferUpdatedEvent?.Invoke(this, imgRegion);
+            }
+            else if (type == SessionEventEnum.FramebufferSetResizing)
+            {
+                var setResizing = sessionEvent.GetFramebufferSetResizing();
+                FrameBufferSetResizingEvent?.Invoke(this, setResizing);
+            }
+            else if (type == SessionEventEnum.FramebufferResized)
+            {
+                var setResized = sessionEvent.GetFramebufferResized();
+                FramebufferResizedEvent?.Invoke(this, setResized);
             }
             else if (type == SessionEventEnum.Callback)
             {
@@ -229,8 +276,6 @@ class IronVnc
             }
             else if (type == SessionEventEnum.Terminate)
             {
-                Console.WriteLine("Terminate");
-
                 return new PollSessionEventResult
                 {
                     terminated = true
@@ -295,5 +340,39 @@ public class ConnectResult
         {
             connectionResultType = ConnectResultType.Failed
         };
+    }
+}
+
+public class Ready
+{
+
+    public Ready(ReadyToProcess readyToProcess)
+    {
+        _process = readyToProcess;
+    }
+    private ReadyToProcess _process;
+
+    public ReadyToProcess Process
+    {
+        set
+        {
+            _process = value;
+            var callback = callbacks.Dequeue();
+            if (callback != null)
+            {
+                callback(value);
+            }
+        }
+    }
+
+    private Queue<Func<ReadyToProcess, string>> callbacks = new();
+    public void whenReady<T>(Func<ReadyToProcess, string> callback)
+    {
+        if (_process == null || _process.IsConsumed())
+        {
+            callbacks.Enqueue(callback);
+        }
+
+        callback(_process!);
     }
 }

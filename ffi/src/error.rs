@@ -77,6 +77,8 @@ pub mod ffi {
         ConnectorError,
         #[error("Buffer too small")]
         BufferTooSmall,
+        #[error("Unknown Keyboard key")]
+        UnknownKeyboardKey,
     }
 
     /// Stringified Picky error along with an error kind.

@@ -11,7 +11,7 @@ pub mod ffi {
     use crate::core::write_buf::ffi::WriteBuf;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
     use crate::graphics::frame_buffer::ffi::FrameBuffer;
-    use crate::utils::ffi::OptionalUsize;
+    use crate::utils::ffi::{Bytes, OptionalUsize};
     use crate::{borrow, consume};
 
     #[diplomat::opaque]
@@ -42,11 +42,10 @@ pub mod ffi {
             src: &[u8],
             ready_to_process: &ReadyToProcess,
         ) -> Result<Box<OptionalUsize>, Box<IronVncError>> {
-            let ready_to_process = borrow!(ready_to_process);
-
+            let token = borrow!(ready_to_process);
             Ok(self
                 .0
-                .find_frame_length(src, ready_to_process)
+                .find_frame_length(src, token)
                 .map(|opt| Box::new(OptionalUsize(opt)))?)
         }
 
@@ -67,29 +66,48 @@ pub mod ffi {
             action: &mut Action,
             out_buffer: &mut WriteBuf,
             ready_to_process: &mut ReadyToProcess,
-        ) -> Result<(), Box<IronVncError>> {
+        ) -> Result<Box<MustPoll>, Box<IronVncError>> {
             let action = consume!(action);
             let token = consume!(ready_to_process);
 
             let out = &mut out_buffer.0;
-            match action {
+            let must_poll = match action {
                 super::action::ActionInner::SetDesktopSizeAction(action) => {
-                    self.0.process_action(action, out, token)?;
+                    self.0.process_action(action, out, token)?
                 }
-                super::action::ActionInner::Key(action) => {
-                    self.0.process_action(action, out, token)?;
-                }
-                super::action::ActionInner::PointerMoved(action) => {
-                    self.0.process_action(action, out, token)?;
-                }
-            }
+                super::action::ActionInner::Key(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::PointerMoved(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::MouseButton(action) => self.0.process_action(action, out, token)?,
+            };
 
-            Ok(())
+            Ok(Box::new(must_poll.into()))
+        }
+
+        pub fn decode_frame(
+            &self,
+            input: &mut [u8],
+            ready_to_process: &ReadyToProcess,
+        ) -> Result<Option<Box<Bytes>>, Box<IronVncError>> {
+            let ready_to_process = borrow!(ready_to_process);
+
+            let mut byte_mut = bytes::BytesMut::with_capacity(input.len());
+            byte_mut.copy_from_slice(input);
+
+            let find_frame_length_fn = |src: &[u8]| self.0.find_frame_length(src, ready_to_process);
+
+            let frame = ironvnc::core::decode_frame(&mut byte_mut, find_frame_length_fn)?;
+            Ok(frame.map(|frame| Box::new(Bytes(frame))))
         }
     }
 
     #[diplomat::opaque]
     pub struct ReadyToProcess(pub Option<ironvnc::session::ReadyToProcess>);
+
+    impl ReadyToProcess {
+        pub fn is_consumed(&self) -> bool {
+            self.0.is_none()
+        }
+    }
 
     #[diplomat::opaque]
     pub struct SessionCtx<'a>(pub &'a ironvnc::session::SessionCtx);

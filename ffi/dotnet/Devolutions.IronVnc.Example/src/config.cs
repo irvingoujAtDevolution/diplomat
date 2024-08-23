@@ -1,23 +1,24 @@
 
 namespace Devolutions.IronVnc;
 
-
-public class ConfigManager
+public class IronVncConfig
 {
+    public string Username { get; private set; } = String.Empty;
+    public string Password { get; private set; } = String.Empty;
+    public string Host { get; private set; }
+    public int Port { get; private set; } = 5901;
 
-    public string? username {  get; private set; }
-    public string? password { get; private set; }
-    public string? host { get; private set; }
-
-    private ConfigManager()
+    private IronVncConfig()
     {
+        Host = string.Empty;
     }
-    private static ConfigManager? instance;
-    public static ConfigManager GetInstance()
+
+    private static IronVncConfig? instance;
+    public static IronVncConfig GetInstance()
     {
         if (instance == null)
         {
-            instance = new ConfigManager();
+            instance = new IronVncConfig();
         }
 
         return instance;
@@ -61,9 +62,10 @@ public class ConfigManager
             throw new ArgumentException("Missing required arguments");
         }
 
-        this.username = username;
-        this.password = password;
-        this.host = host;
+        Username = username;
+        Password = password;
+        Host = host;
+        Port = 5901;
         Console.WriteLine($"Configuration set username: {username}, password: {password}, host: {host}");
     }
 }

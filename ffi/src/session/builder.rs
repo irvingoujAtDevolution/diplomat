@@ -1,3 +1,5 @@
+use ffi::MustPoll;
+
 #[diplomat::bridge]
 pub mod ffi {
     use super::encodings::DotnetEncodingSet;
@@ -103,6 +105,12 @@ pub mod ffi {
 
     #[diplomat::opaque]
     pub struct MustPoll(pub Option<ironvnc::session::MustPoll>);
+}
+
+impl From<ironvnc::session::MustPoll> for MustPoll {
+    fn from(value: ironvnc::session::MustPoll) -> Self {
+        Self(Some(value))
+    }
 }
 
 pub mod encodings {
