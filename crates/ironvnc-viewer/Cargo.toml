@@ -37,7 +37,7 @@ tokio-rustls = { version = "0.26", default-features = false }
 native-dialog = "0.7"
 time = { version = "0.3", default-features = false }
 
-zip = { version = "2.1", default-features = false, features = ["deflate"] }
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
 walkdir = "2.5"
 
 [target.'cfg(windows)'.dependencies]
