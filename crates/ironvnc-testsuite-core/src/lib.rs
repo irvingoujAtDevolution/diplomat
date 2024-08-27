@@ -28,6 +28,7 @@ pub mod realvnc;
 pub mod rfb;
 pub mod ultra;
 pub mod vencrypt;
+pub mod vmrc;
 
 define_encoding_set! {
     /// The set of all encodings supported by IronVNC

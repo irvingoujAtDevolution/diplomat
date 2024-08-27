@@ -2098,6 +2098,7 @@ dependencies = [
  "ironvnc-rfbext-pdu",
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
+ "ironvnc-vmware-pdu",
 ]
 
 [[package]]
@@ -2267,6 +2268,7 @@ dependencies = [
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
+ "ironvnc-vmware-pdu",
  "proptest",
  "rand_core",
  "rstest",
@@ -2355,6 +2357,7 @@ name = "ironvnc-vmware-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
+ "bitflags 2.6.0",
  "ironvnc-core",
 ]
 

@@ -31,6 +31,8 @@ use ironvnc_rfc6143_pdu::handshake::{
 use ironvnc_rfc6143_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
+use ironvnc_vmware_pdu::client_messages::VmrcClientMessage;
+use ironvnc_vmware_pdu::server_messages::VmrcServerMessage;
 
 pub fn oracle(data: &[u8]) {
     decode::<ProtocolVersion>(data);
@@ -103,6 +105,8 @@ pub fn oracle(data: &[u8]) {
     decode::<ArdViewerInfo>(data);
     decode::<ArdStateChange>(data);
     decode::<ArdAutoPasteboard>(data);
+    decode::<VmrcServerMessage>(data);
+    decode::<VmrcClientMessage>(data);
 }
 
 fn decode<'de, M>(src: &'de [u8])

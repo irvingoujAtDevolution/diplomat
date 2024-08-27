@@ -19,6 +19,7 @@ mod rfb;
 mod session;
 mod ultra;
 mod vencrypt;
+mod vmrc;
 
 mod regression;
 

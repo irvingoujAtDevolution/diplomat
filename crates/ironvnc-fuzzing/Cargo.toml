@@ -27,3 +27,4 @@ ironvnc-graphics = { workspace = true, features = ["arbitrary"] }
 ironard-mvs = { workspace = true, features = ["arbitrary"] }
 ironvnc-rfc6143-impl = { workspace = true, features = ["arbitrary"] }
 ironvnc-rfbext-impl = { workspace = true, features = ["arbitrary"] }
+ironvnc-vmware-pdu = { workspace = true, features = ["arbitrary"] }
