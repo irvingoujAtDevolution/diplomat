@@ -1,19 +1,22 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <PackageId>Devolutions.IronVnc</PackageId>
+    <Company>Devolutions</Company>
+    <Description>Bindings to Rust IronVNC native library</Description>
+    <LangVersion>latest</LangVersion>
+    <Version>2024.8.27.0</Version>
+    <ImplicitUsings>false</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <SuppressDependenciesWhenPacking>false</SuppressDependenciesWhenPacking>
   </PropertyGroup>
 
-  <ItemGroup>
-    <Content Include="../../../dependencies/runtimes/win-x64/native/DevolutionsIronVnc.dll">
-      <Link>%(Filename)%(Extension)</Link>
-      <PackagePath>runtimes/win-x64/native/%(Filename)%(Extension)</PackagePath>
-      <Pack>true</Pack>
-      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
+  <PropertyGroup>
+    <RuntimesPath>../../../dependencies/runtimes</RuntimesPath>
+    <NativeLibPath_win_x64>$(RuntimesPath)/win-x64/native/DevolutionsIronRdp.dll</NativeLibPath_win_x64>
+    <NativeLibPath_win_arm64>$(RuntimesPath)/win-arm64/native/DevolutionsIronRdp.dll</NativeLibPath_win_arm64>
+  </PropertyGroup>
 
+  <Import Project="Devolutions.IronVnc.Build.props "/>
 </Project>

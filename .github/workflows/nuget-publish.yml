@@ -1,0 +1,236 @@
+name: Publish NuGet package
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Dry run'
+        required: true
+        type: boolean
+        default: true
+  schedule:
+    - cron: '21 3 * * 1' # 3:21 AM UTC every Monday
+
+jobs:
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-20.04
+    outputs:
+      dry-run: ${{ steps.get-dry-run.outputs.dry-run }}
+      project-version: ${{ steps.get-version.outputs.project-version }}
+      package-version: ${{ steps.get-version.outputs.package-version }}
+
+    steps:
+      - name: Checkout ${{ github.repository }}
+        uses: actions/checkout@v4
+
+      - name: Get dry run
+        id: get-dry-run
+        shell: pwsh
+        run: |
+          $IsDryRun = '${{ github.event.inputs.dry-run }}' -Eq 'true' -Or '${{ github.event_name }}' -Eq 'schedule'
+
+          if ($IsDryRun) {
+            echo "dry-run=true" >> $Env:GITHUB_OUTPUT
+          } else {
+            echo "dry-run=false" >> $Env:GITHUB_OUTPUT
+          }
+
+      - name: Get version
+        id: get-version
+        shell: pwsh
+        run: |
+          $CsprojXml = [Xml] (Get-Content .\ffi\dotnet\Devolutions.IronVnc\Devolutions.IronVnc.csproj)
+          $ProjectVersion = $CsprojXml.Project.PropertyGroup.Version | Select-Object -First 1
+          $PackageVersion = $ProjectVersion -Replace "^(\d+)\.(\d+)\.(\d+).(\d+)$", "`$1.`$2.`$3"
+          echo "project-version=$ProjectVersion" >> $Env:GITHUB_OUTPUT
+          echo "package-version=$PackageVersion" >> $Env:GITHUB_OUTPUT
+
+  build-native:
+    name: Native build
+    runs-on: ${{ matrix.runner }}
+    needs: preflight
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ win ]
+        arch: [ x64, arm64 ]
+        include:
+          - os: win
+            runner: windows-2022
+
+    steps:
+      - name: Checkout ${{ github.repository }}
+        uses: actions/checkout@v4
+
+      - name: Install dependencies for rustls
+        if: ${{ runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          choco install ninja nasm
+
+          # We need to add the NASM binary folder to the PATH manually.
+          # We don’t need to do that for ninja.
+          Write-Output "PATH=$Env:PATH;$Env:ProgramFiles\NASM" >> $Env:GITHUB_ENV
+
+          # libclang / LLVM is a requirement for AWS LC.
+          # https://aws.github.io/aws-lc-rs/requirements/windows.html#libclang--llvm
+          $VSINSTALLDIR = $(vswhere.exe -latest -requires Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath)
+          Write-Output "LIBCLANG_PATH=$VSINSTALLDIR\VC\Tools\Llvm\x64\bin" >> $Env:GITHUB_ENV
+
+          # Install Visual Studio Developer PowerShell Module for cmdlets such as Enter-VsDevShell
+          Install-Module VsDevShell -Force
+
+      - name: Build native lib (${{matrix.os}}-${{matrix.arch}})
+        shell: pwsh
+        run: |
+          $DotNetOs = '${{matrix.os}}'
+          $DotNetArch = '${{matrix.arch}}'
+          $DotNetRid = '${{matrix.os}}-${{matrix.arch}}'
+          $RustArch = @{'x64'='x86_64';'arm64'='aarch64'}[$DotNetArch]
+          $RustTarget = "$RustArch-pc-windows-msvc"
+
+          rustup target add $RustTarget
+
+          $Env:RUSTFLAGS="-C target-feature=+crt-static"
+
+          $ProjectVersion = '${{ needs.preflight.outputs.project-version }}'
+          $PackageVersion = '${{ needs.preflight.outputs.package-version }}'
+
+          $CargoToml = Get-Content .\ffi\Cargo.toml
+          $CargoToml = $CargoToml | ForEach-Object {
+            if ($_.StartsWith("version =")) { "version = `"$PackageVersion`"" } else { $_ }
+          }
+          Set-Content -Path .\ffi\Cargo.toml -Value $CargoToml
+
+          $CargoParams = @(
+              "build",
+              "-p", "ffi",
+              "--release",
+              "--target", "$RustTarget"
+          )
+
+          & cargo $CargoParams
+
+          $OutputLibraryName = "ironvnc.dll"
+          $RenamedLibraryName = "DevolutionsIronVnc.dll"
+          $OutputLibrary = Join-Path "target" $RustTarget 'release' $OutputLibraryName
+          $OutputPath = Join-Path "dependencies" "runtimes" $DotNetRid "native"
+          New-Item -ItemType Directory -Path $OutputPath | Out-Null
+          Copy-Item $OutputLibrary $(Join-Path $OutputPath $RenamedLibraryName)
+
+      - name: Upload native components
+        uses: actions/upload-artifact@v4
+        with:
+          name: ironvnc-${{matrix.os}}-${{matrix.arch}}
+          path: dependencies/runtimes/${{matrix.os}}-${{matrix.arch}}
+
+  build-managed:
+    name: Managed build
+    runs-on: windows-2022
+    needs: build-universal
+
+    steps:
+      - name: Check out ${{ github.repository }}
+        uses: actions/checkout@v4
+
+      - name: Add msbuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Download native components
+        uses: actions/download-artifact@v4
+        with:
+          path: dependencies/runtimes
+
+      - name: Rename dependencies
+        shell: pwsh
+        run: |
+          Set-Location "dependencies/runtimes"
+          Get-ChildItem * -Recurse
+          $(Get-Item ".\ironvnc-*") | ForEach-Object { Rename-Item $_ $_.Name.Replace("ironvnc-", "") }
+          Get-ChildItem * -Recurse
+
+      - name: Build Devolutions.IronVnc (managed)
+        shell: pwsh
+        run: dotnet build .\ffi\dotnet\Devolutions.IronVnc\Devolutions.IronVnc.csproj -c Release
+
+      - name: Upload managed components
+        uses: actions/upload-artifact@v4
+        with:
+          name: ironvnc-nupkg
+          path: ffi/dotnet/Devolutions.IronVnc/bin/Release/*.nupkg
+
+  publish:
+    name: Publish NuGet package
+    runs-on: ubuntu-20.04
+    environment: nuget-publish
+    if: needs.preflight.outputs.dry-run == 'false'
+    needs:
+      - preflight
+      - build-managed
+
+    steps:
+      - name: Download NuGet package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ironvnc-nupkg
+          path: package
+
+      - name: Publish to Artifactory
+        shell: pwsh
+        env:
+          ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+          ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+        run: |
+          $Files = Get-ChildItem -Recurse package/*.nupkg
+
+          foreach ($File in $Files) {
+            $UploadCmd = @(
+              'jfrog',
+              'rt',
+              'upload',
+              "$File",
+              'nuget',
+              '--url=https://devolutions.jfrog.io/artifactory/',
+              "--user=$Env:ARTIFACTORY_USERNAME",
+              "--password=$Env:ARTIFACTORY_PASSWORD"
+            )
+            if ($DryRun -Eq $True) {
+              $UploadCmd += '--dry-run'
+            }
+
+            Write-Host "Publishing $($File.Name)..."
+            $UploadCmd = $UploadCmd -Join ' '
+            Invoke-Expression $UploadCmd
+
+            echo "- $File" >> $Env:GITHUB_STEP_SUMMARY
+          }
+
+  notify:
+    name: Notify failure
+    runs-on: ubuntu-latest
+    if: ${{ always() && contains(needs.*.result, 'failure') && github.event_name == 'schedule' }}
+    needs:
+      - preflight
+      - build-native
+      - build-managed
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_ARCHITECTURE }}
+      SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
+    steps:
+      - name: Send slack notification
+        id: slack
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*${{ github.repository }}* :fire::fire::fire::fire::fire: \n The scheduled build for *${{ github.repository }}* is <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|broken>"
+                  }
+                }
+              ]
+            }
