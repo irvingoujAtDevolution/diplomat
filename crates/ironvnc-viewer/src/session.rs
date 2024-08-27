@@ -25,6 +25,7 @@ use ironvnc::ultravnc_impl::{
     FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction, RequestDrivesAction,
     UltraChatAction, UltraDisplayMode, UltraPreset,
 };
+use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard_types::Clipboard;
@@ -254,6 +255,7 @@ async fn ignite_session(
         .with_encoding_set(crate::encodings::IronEncodingSet)
         .with_preset(rfc6143_preset)
         .with_preset(RfbextPreset)
+        .with_preset(VmrcPreset)
         .with_encoding_filter(move |id| {
             let enabled = &options.enabled_encodings;
 

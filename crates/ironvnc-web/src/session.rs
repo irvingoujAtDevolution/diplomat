@@ -25,6 +25,7 @@ use ironvnc::rfc6143_impl::{
 };
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{MustPoll, ReadyToProcess, SessionEvent, SetDesktopSizeAction};
+use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_clipboard_types::Clipboard;
@@ -629,6 +630,7 @@ async fn ignite_session(
         .with_encoding_set(crate::encodings::WebEncodingSet)
         .with_preset(rfc6143_preset)
         .with_preset(RfbextPreset)
+        .with_preset(VmrcPreset)
         .with_encoding_filter(move |id| {
             match id {
                 EncodingId::ARD_CURSOR_POSITION

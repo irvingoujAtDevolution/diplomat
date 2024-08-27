@@ -2349,6 +2349,8 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "ironvnc-core",
+ "ironvnc-session",
+ "ironvnc-vmware-pdu",
  "tracing",
 ]
 
