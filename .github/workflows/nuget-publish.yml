@@ -128,7 +128,7 @@ jobs:
   build-managed:
     name: Managed build
     runs-on: windows-2022
-    needs: build-universal
+    needs: build-native
 
     steps:
       - name: Check out ${{ github.repository }}
