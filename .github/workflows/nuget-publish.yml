@@ -163,7 +163,7 @@ jobs:
   publish:
     name: Publish NuGet package
     runs-on: ubuntu-20.04
-    environment: nuget-publish
+    environment: artifactory-publish
     if: needs.preflight.outputs.dry-run == 'false'
     needs:
       - preflight
@@ -175,6 +175,11 @@ jobs:
         with:
           name: ironvnc-nupkg
           path: package
+
+      - name: Install JFrog CLI tool
+        run: |
+          curl -fL https://getcli.jfrog.io/v2 | sh
+          echo "$PWD" >> $GITHUB_PATH
 
       - name: Publish to Artifactory
         shell: pwsh
