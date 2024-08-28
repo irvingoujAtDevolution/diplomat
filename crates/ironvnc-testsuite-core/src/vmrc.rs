@@ -1,6 +1,7 @@
-use ironvnc_core::{GetHint, Hint};
+use ironvnc_core::{GetHint, Hint, VncSlice};
 use ironvnc_vmware_pdu::client_messages::{ClientCaps, VmrcClientMessage};
-use ironvnc_vmware_pdu::server_messages::{ServerCaps, VmrcServerMessage};
+use ironvnc_vmware_pdu::server_messages::{Audio, OwnedVmrcServerMessage, ServerCaps, VmrcServerMessage};
+use proptest::collection::vec;
 use proptest::prelude::prop;
 use proptest::prop_oneof;
 use proptest::strategy::Strategy;
@@ -23,10 +24,39 @@ fn client_caps() -> impl Strategy<Value = ClientCaps> {
     prop::num::u32::ANY.prop_map(ClientCaps::from_bits_retain)
 }
 
-pub fn server_message() -> impl Strategy<Value = VmrcServerMessage> {
-    prop_oneof![server_caps().prop_map(VmrcServerMessage::Caps),]
+pub fn server_message() -> impl Strategy<Value = OwnedVmrcServerMessage> {
+    prop_oneof![
+        server_caps().prop_map(VmrcServerMessage::Caps),
+        audio().prop_map(VmrcServerMessage::Audio)
+    ]
 }
 
 fn server_caps() -> impl Strategy<Value = ServerCaps> {
     prop::num::u32::ANY.prop_map(ServerCaps::from_bits_retain)
+}
+
+fn audio() -> impl Strategy<Value = Audio<'static>> {
+    (0..32usize)
+        .prop_flat_map(|size| {
+            (
+                prop::num::i32::ANY,
+                prop::num::i32::ANY,
+                prop::num::i32::ANY,
+                prop::num::i32::ANY,
+                prop::num::i64::ANY,
+                prop::num::i32::ANY,
+                vec(prop::num::u8::ANY, size).prop_map(VncSlice::from_bytes),
+            )
+        })
+        .prop_map(
+            |(sample_rate, num_channels, sample_size, container_size, audio_timestamp, flags, data)| Audio {
+                sample_rate,
+                num_channels,
+                sample_size,
+                container_size,
+                audio_timestamp,
+                flags,
+                data,
+            },
+        )
 }

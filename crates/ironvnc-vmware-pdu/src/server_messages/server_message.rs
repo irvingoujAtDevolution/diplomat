@@ -1,10 +1,10 @@
 use ironvnc_core::{
-    cast_int, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_pod,
-    BodyFindLength, DecodeBody, Encode, EncodeBody, Error, ErrorContext, FindLength, GetHint, Hint, ReadCursor,
-    StaticName, TypeTag, WriteCursor,
+    cast_int, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing,
+    BodyFindLength, DecodeBody, Encode, EncodeBody, Error, ErrorContext, FindLength, GetHint, Hint, IntoOwned,
+    ReadCursor, StaticName, TypeTag, WriteCursor,
 };
 
-use crate::server_messages::ServerCaps;
+use crate::server_messages::{Audio, ServerCaps};
 use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -21,25 +21,27 @@ impl ServerHeaderSubType {
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum VmrcServerMessage {
+pub enum VmrcServerMessage<'a> {
     Caps(ServerCaps),
+    Audio(Audio<'a>),
 }
 
-impl VmrcServerMessage {
+impl VmrcServerMessage<'_> {
     fn subtype(&self) -> ServerHeaderSubType {
         match self {
             VmrcServerMessage::Caps(_) => ServerHeaderSubType::CAPS,
+            VmrcServerMessage::Audio(_) => ServerHeaderSubType::AUDIO,
         }
     }
 }
 
-impl_pdu_pod!(VmrcServerMessage);
+impl_pdu_borrowing!(VmrcServerMessage, OwnedVmrcServerMessage);
 
-impl TypeTag for VmrcServerMessage {
+impl TypeTag for VmrcServerMessage<'_> {
     const MESSAGE_TYPE: u8 = VMRC_MESSAGE_TYPE;
 }
 
-impl BodyFindLength for VmrcServerMessage {
+impl BodyFindLength for VmrcServerMessage<'_> {
     const BODY_FIXED_PART_SIZE: usize = 1 /* header subtype */ + 2 /* length */;
 
     fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
@@ -64,25 +66,28 @@ impl BodyFindLength for VmrcServerMessage {
 #[derive(Debug, Copy, Clone)]
 pub enum VmrcServerMessageHint {
     Caps,
+    Audio,
 }
 
 impl Hint for VmrcServerMessageHint {
     fn as_str(&self) -> &'static str {
         match &self {
             VmrcServerMessageHint::Caps => "ServerCaps",
+            VmrcServerMessageHint::Audio => "Audio",
         }
     }
 }
 
-impl GetHint for VmrcServerMessage {
+impl GetHint for VmrcServerMessage<'_> {
     fn hint(&self) -> &'static dyn Hint {
         match &self {
             VmrcServerMessage::Caps(_) => &VmrcServerMessageHint::Caps,
+            VmrcServerMessage::Audio(_) => &VmrcServerMessageHint::Audio,
         }
     }
 }
 
-impl EncodeBody for VmrcServerMessage {
+impl EncodeBody for VmrcServerMessage<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
@@ -93,6 +98,7 @@ impl EncodeBody for VmrcServerMessage {
 
         match &self {
             VmrcServerMessage::Caps(caps) => caps.encode_cursor(dst)?,
+            VmrcServerMessage::Audio(audio) => audio.encode_cursor(dst)?,
         }
 
         Ok(())
@@ -101,12 +107,13 @@ impl EncodeBody for VmrcServerMessage {
     fn body_length(&self) -> usize {
         let message_len = match self {
             VmrcServerMessage::Caps(caps) => caps.frame_length(),
+            VmrcServerMessage::Audio(audio) => audio.frame_length(),
         };
         message_len + Self::BODY_FIXED_PART_SIZE
     }
 }
 
-impl<'de> DecodeBody<'de> for VmrcServerMessage {
+impl<'a, 'de: 'a> DecodeBody<'de> for VmrcServerMessage<'a> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
         let subtype = ServerHeaderSubType(src.read_u8());
@@ -126,11 +133,23 @@ impl<'de> DecodeBody<'de> for VmrcServerMessage {
 
         match subtype {
             ServerHeaderSubType::CAPS => Ok(Self::Caps(ServerCaps::decode_cursor(src, message_len)?)),
+            ServerHeaderSubType::AUDIO => Ok(Self::Audio(Audio::decode_cursor(src, message_len)?)),
             _ => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "subtype",
                 reason: "unknown server subtype",
             }),
+        }
+    }
+}
+
+impl IntoOwned for VmrcServerMessage<'_> {
+    type Owned = OwnedVmrcServerMessage;
+
+    fn into_owned(self) -> Self::Owned {
+        match self {
+            VmrcServerMessage::Caps(caps) => VmrcServerMessage::Caps(caps),
+            VmrcServerMessage::Audio(audio) => VmrcServerMessage::Audio(audio.into_owned()),
         }
     }
 }

@@ -167,6 +167,6 @@ wrapper! {
         ArdViewerInfo,
         ArdStateChange<'a>,
         ArdAutoPasteboard,
-        VmrcServerMessage,
+        VmrcServerMessage<'a>,
         VmrcClientMessage,
 }

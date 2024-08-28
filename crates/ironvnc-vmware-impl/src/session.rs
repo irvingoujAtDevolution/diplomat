@@ -36,6 +36,9 @@ impl MessageHandler for ServerMessageHandler {
                     info!("Server requested cache info update");
                 }
             }
+            VmrcServerMessage::Audio(audio) => {
+                debug!(?audio, "Received message");
+            }
         }
 
         Ok(())

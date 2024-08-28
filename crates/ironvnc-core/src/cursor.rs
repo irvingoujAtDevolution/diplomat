@@ -126,6 +126,11 @@ impl<'a> ReadCursor<'a> {
         u64::from(high) << u32::BITS | u64::from(low)
     }
 
+    /// Packs two 32-bit integers into a single 64-bit integer.
+    fn pack_high_low_to_i64(high: i32, low: i32) -> i64 {
+        i64::from(high) << i32::BITS | i64::from(low as u32)
+    }
+
     /// Reads two 32-bit BE-encoded unsigned integers and packs them into one 64-bits unsigned integer.
     ///
     /// The integer read first is the `high` part, and the next one is the `low` part.
@@ -180,6 +185,17 @@ impl<'a> ReadCursor<'a> {
     #[track_caller]
     pub fn read_i32(&mut self) -> i32 {
         i32::from_be_bytes(self.read_array::<4>())
+    }
+
+    /// Reads two 32-bit BE-encoded integers and packs them into one 64-bits integer.
+    ///
+    /// The integer read first is the `low` part, and the next one is the `high` part.
+    #[track_caller]
+    pub fn read_i64_be_low_high(&mut self) -> i64 {
+        let low = self.read_i32();
+        let high = self.read_i32();
+
+        Self::pack_high_low_to_i64(high, low)
     }
 
     /// Reads 64-bits BE-encoded float from the underlying in-memory buffer.
@@ -441,6 +457,24 @@ impl<'a> WriteCursor<'a> {
     #[track_caller]
     pub fn write_i32(&mut self, value: i32) {
         self.write_array(&value.to_be_bytes())
+    }
+
+    /// Unpacks two 32-bit BE-encoded integers from a single 64-bit buffer.
+    fn unpack_i64_to_high_low(value: i64) -> (i32, i32) {
+        let high = (value >> i32::BITS) as i32;
+        let low = value as i32;
+        (high, low)
+    }
+
+    /// Writes packed 64-bits integer as two 32-bits BE-encoded integer into the underlying in-memory buffer.
+    ///
+    /// The integer written first is the `low` part, and the next one is the `high` part.
+    #[track_caller]
+    pub fn write_i64_be_low_high(&mut self, value: i64) {
+        let (size_high, size_low) = Self::unpack_i64_to_high_low(value);
+
+        self.write_i32(size_low);
+        self.write_i32(size_high);
     }
 
     /// Writes 64-bits BE-encoded float into the underlying in-memory buffer.
