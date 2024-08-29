@@ -4,7 +4,7 @@
     <Company>Devolutions</Company>
     <Description>Bindings to Rust IronVNC native library</Description>
     <LangVersion>latest</LangVersion>
-    <Version>2024.8.27.0</Version>
+    <Version>2024.8.29.0</Version>
     <ImplicitUsings>false</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -14,9 +14,10 @@
 
   <PropertyGroup>
     <RuntimesPath>../../../dependencies/runtimes</RuntimesPath>
-    <NativeLibPath_win_x64>$(RuntimesPath)/win-x64/native/DevolutionsIronRdp.dll</NativeLibPath_win_x64>
-    <NativeLibPath_win_arm64>$(RuntimesPath)/win-arm64/native/DevolutionsIronRdp.dll</NativeLibPath_win_arm64>
+    <NativeLibPath_win_x64>$(RuntimesPath)/win-x64/native/DevolutionsIronVnc.dll</NativeLibPath_win_x64>
+    <NativeLibPath_win_arm64>$(RuntimesPath)/win-arm64/native/DevolutionsIronVnc.dll</NativeLibPath_win_arm64>
   </PropertyGroup>
+
 
   <Import Project="Devolutions.IronVnc.Build.props "/>
 </Project>
