@@ -4,7 +4,7 @@ use ironvnc_core::{
     ReadCursor, StaticName, TypeTag, WriteCursor,
 };
 
-use crate::server_messages::{Audio, ServerCaps};
+use crate::server_messages::{Audio, AudioMixer, ServerCaps};
 use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -24,6 +24,7 @@ impl ServerHeaderSubType {
 pub enum VmrcServerMessage<'a> {
     Caps(ServerCaps),
     Audio(Audio<'a>),
+    AudioMixer(AudioMixer),
 }
 
 impl VmrcServerMessage<'_> {
@@ -31,6 +32,7 @@ impl VmrcServerMessage<'_> {
         match self {
             VmrcServerMessage::Caps(_) => ServerHeaderSubType::CAPS,
             VmrcServerMessage::Audio(_) => ServerHeaderSubType::AUDIO,
+            VmrcServerMessage::AudioMixer(_) => ServerHeaderSubType::AUDIO_MIXER,
         }
     }
 }
@@ -67,6 +69,7 @@ impl BodyFindLength for VmrcServerMessage<'_> {
 pub enum VmrcServerMessageHint {
     Caps,
     Audio,
+    AudioMixer,
 }
 
 impl Hint for VmrcServerMessageHint {
@@ -74,6 +77,7 @@ impl Hint for VmrcServerMessageHint {
         match &self {
             VmrcServerMessageHint::Caps => "ServerCaps",
             VmrcServerMessageHint::Audio => "Audio",
+            VmrcServerMessageHint::AudioMixer => "AudioMixer",
         }
     }
 }
@@ -83,6 +87,7 @@ impl GetHint for VmrcServerMessage<'_> {
         match &self {
             VmrcServerMessage::Caps(_) => &VmrcServerMessageHint::Caps,
             VmrcServerMessage::Audio(_) => &VmrcServerMessageHint::Audio,
+            VmrcServerMessage::AudioMixer(_) => &VmrcServerMessageHint::AudioMixer,
         }
     }
 }
@@ -99,6 +104,7 @@ impl EncodeBody for VmrcServerMessage<'_> {
         match &self {
             VmrcServerMessage::Caps(caps) => caps.encode_cursor(dst)?,
             VmrcServerMessage::Audio(audio) => audio.encode_cursor(dst)?,
+            VmrcServerMessage::AudioMixer(audio_mixer) => audio_mixer.encode_cursor(dst)?,
         }
 
         Ok(())
@@ -108,6 +114,7 @@ impl EncodeBody for VmrcServerMessage<'_> {
         let message_len = match self {
             VmrcServerMessage::Caps(caps) => caps.frame_length(),
             VmrcServerMessage::Audio(audio) => audio.frame_length(),
+            VmrcServerMessage::AudioMixer(audio_mixer) => audio_mixer.frame_length(),
         };
         message_len + Self::BODY_FIXED_PART_SIZE
     }
@@ -134,6 +141,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for VmrcServerMessage<'a> {
         match subtype {
             ServerHeaderSubType::CAPS => Ok(Self::Caps(ServerCaps::decode_cursor(src, message_len)?)),
             ServerHeaderSubType::AUDIO => Ok(Self::Audio(Audio::decode_cursor(src, message_len)?)),
+            ServerHeaderSubType::AUDIO_MIXER => Ok(Self::AudioMixer(AudioMixer::decode_cursor(src, message_len)?)),
             _ => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "subtype",
@@ -150,6 +158,7 @@ impl IntoOwned for VmrcServerMessage<'_> {
         match self {
             VmrcServerMessage::Caps(caps) => VmrcServerMessage::Caps(caps),
             VmrcServerMessage::Audio(audio) => VmrcServerMessage::Audio(audio.into_owned()),
+            VmrcServerMessage::AudioMixer(audio) => VmrcServerMessage::AudioMixer(audio),
         }
     }
 }

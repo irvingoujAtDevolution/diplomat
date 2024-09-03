@@ -1,6 +1,6 @@
 use ironvnc_core::{GetHint, Hint, VncSlice};
 use ironvnc_vmware_pdu::client_messages::{ClientCaps, VmrcClientMessage};
-use ironvnc_vmware_pdu::server_messages::{Audio, OwnedVmrcServerMessage, ServerCaps, VmrcServerMessage};
+use ironvnc_vmware_pdu::server_messages::{Audio, AudioMixer, OwnedVmrcServerMessage, ServerCaps, VmrcServerMessage};
 use proptest::collection::vec;
 use proptest::prelude::prop;
 use proptest::prop_oneof;
@@ -27,7 +27,8 @@ fn client_caps() -> impl Strategy<Value = ClientCaps> {
 pub fn server_message() -> impl Strategy<Value = OwnedVmrcServerMessage> {
     prop_oneof![
         server_caps().prop_map(VmrcServerMessage::Caps),
-        audio().prop_map(VmrcServerMessage::Audio)
+        audio().prop_map(VmrcServerMessage::Audio),
+        audio_mixer().prop_map(VmrcServerMessage::AudioMixer),
     ]
 }
 
@@ -59,4 +60,19 @@ fn audio() -> impl Strategy<Value = Audio<'static>> {
                 data,
             },
         )
+}
+
+fn audio_mixer() -> impl Strategy<Value = AudioMixer> {
+    (
+        prop::num::i32::ANY,
+        prop::num::i32::ANY,
+        prop::num::i32::ANY,
+        prop::num::i32::ANY,
+    )
+        .prop_map(|(channel_id, msg_type, data, flags)| AudioMixer {
+            channel_id,
+            msg_type,
+            data,
+            flags,
+        })
 }
