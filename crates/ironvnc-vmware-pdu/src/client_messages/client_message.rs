@@ -4,7 +4,7 @@ use ironvnc_core::{
     StaticName, TypeTag, WriteCursor,
 };
 
-use crate::client_messages::ClientCaps;
+use crate::client_messages::{ClientCaps, KeyEvent};
 use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -28,12 +28,14 @@ impl ClientHeaderSubType {
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum VmrcClientMessage {
     Caps(ClientCaps),
+    KeyEvent(KeyEvent),
 }
 
 impl VmrcClientMessage {
     fn subtype(&self) -> ClientHeaderSubType {
         match self {
             VmrcClientMessage::Caps(_) => ClientHeaderSubType::CAPS,
+            VmrcClientMessage::KeyEvent(_) => ClientHeaderSubType::KEY_EVENT,
         }
     }
 }
@@ -77,6 +79,7 @@ impl EncodeBody for VmrcClientMessage {
 
         match &self {
             VmrcClientMessage::Caps(caps) => caps.encode_cursor(dst)?,
+            VmrcClientMessage::KeyEvent(key_event) => key_event.encode_cursor(dst)?,
         }
 
         Ok(())
@@ -85,6 +88,7 @@ impl EncodeBody for VmrcClientMessage {
     fn body_length(&self) -> usize {
         let message_len = match self {
             VmrcClientMessage::Caps(caps) => caps.frame_length(),
+            VmrcClientMessage::KeyEvent(key_event) => key_event.frame_length(),
         };
         message_len + Self::BODY_FIXED_PART_SIZE
     }
@@ -108,6 +112,7 @@ impl<'de> DecodeBody<'de> for VmrcClientMessage {
 
         match subtype {
             ClientHeaderSubType::CAPS => Ok(Self::Caps(ClientCaps::decode_cursor(src, message_len)?)),
+            ClientHeaderSubType::KEY_EVENT => Ok(Self::KeyEvent(KeyEvent::decode_cursor(src, message_len)?)),
             _ => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "subtype",
@@ -120,12 +125,14 @@ impl<'de> DecodeBody<'de> for VmrcClientMessage {
 #[derive(Debug, Copy, Clone)]
 pub enum VmrcClientMessageHint {
     Caps,
+    KeyEvent,
 }
 
 impl Hint for VmrcClientMessageHint {
     fn as_str(&self) -> &'static str {
         match &self {
             VmrcClientMessageHint::Caps => "ClientCaps",
+            VmrcClientMessageHint::KeyEvent => "KeyEvent",
         }
     }
 }
@@ -134,6 +141,7 @@ impl GetHint for VmrcClientMessage {
     fn hint(&self) -> &'static dyn Hint {
         match &self {
             VmrcClientMessage::Caps(_) => &VmrcClientMessageHint::Caps,
+            VmrcClientMessage::KeyEvent(_) => &VmrcClientMessageHint::KeyEvent,
         }
     }
 }
