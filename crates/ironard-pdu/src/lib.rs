@@ -19,7 +19,10 @@ use ironvnc_core::{cast_length, check_size, Encoding, EncodingId, Error, Hint, P
 
 #[rustfmt::skip]
 pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, DisplayInfoPduHint};
-pub use ard_state_change::{ArdStateChange, ArdStateChangeEvent, ArdStateChangeHint, OwnedArdStateChange};
+pub use ard_state_change::{
+    ArdStateChange, ArdStateChangeEvent, ArdStateChangeHint, OwnedArdStateChange, ARD_MSG_SERVER_FILE_COPY,
+    ARD_MSG_SERVER_FILE_REQUEST_ID,
+};
 pub use ard_viewer_info::{ArdViewerInfo, ArdViewerInfoHint};
 pub use auto_frame_update::ArdAutoFrameUpdate;
 pub use clipboard::{

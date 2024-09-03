@@ -6,6 +6,9 @@ use ironvnc_core::{
     TypeTag, VncSlice, WriteCursor,
 };
 
+pub const ARD_MSG_SERVER_FILE_REQUEST_ID: u8 = 30;
+pub const ARD_MSG_SERVER_FILE_COPY: u8 = 34;
+
 #[derive(Debug)]
 pub struct ArdStateChangeHint;
 

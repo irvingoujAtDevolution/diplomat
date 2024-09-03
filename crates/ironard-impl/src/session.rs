@@ -4,8 +4,8 @@ use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor,
     ArdClipboardItem, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdRequestClipboard, ArdScrollWheelEvent,
     ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling,
-    ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN,
-    NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
+    ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID,
+    ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_compression::zlib::{
@@ -22,6 +22,7 @@ use ironvnc_rfc6143_impl::{
     CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
+use ironvnc_rfc6143_pdu::server::{Bell, FramebufferUpdate, ServerCutText, SetColorMapEntries};
 use ironvnc_session::{
     make_action_handler, make_rectangle_handler, DisplayCtx, FramebufferOp, MessageHandler, ResolutionQuality, Session,
     SessionAction, SessionCallback, SessionCtx, SessionEvent, SessionPreset, SessionResult, MAIN_SCREEN_ID,
@@ -741,7 +742,18 @@ pub fn on_viewer_info(_: SetViewerInfoAction, out: &mut WriteBuf) -> SessionResu
         osx_patch_version: 5,
         viewer_command: [0; 32],
     }
+    .set_viewer_command_support(FramebufferUpdate::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(SetColorMapEntries::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(Bell::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(ServerCutText::MESSAGE_TYPE, true)?
     .set_viewer_command_support(ArdStateChange::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(ArdServerClipboardResponse::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(ArdServerDragEvent::MESSAGE_TYPE, true)?
+    // ARD_MSG_SERVER_FILE_REQUEST_ID and ARD_MSG_SERVER_FILE_COPY are supported neither in FreeVNC, nor in IronVNC.
+    // But, the messages are propagated in FreeVNC, we do the same.
+    // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/vnc.c#L1794-L1798.
+    .set_viewer_command_support(ARD_MSG_SERVER_FILE_REQUEST_ID, true)?
+    .set_viewer_command_support(ARD_MSG_SERVER_FILE_COPY, true)?
     .encode_buf(out)?;
 
     Ok(())
