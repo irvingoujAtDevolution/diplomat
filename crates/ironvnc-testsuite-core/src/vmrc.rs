@@ -1,5 +1,5 @@
 use ironvnc_core::{GetHint, Hint, VncSlice};
-use ironvnc_vmware_pdu::client_messages::{ClientCaps, KeyEvent, VmrcClientMessage};
+use ironvnc_vmware_pdu::client_messages::{AudioAck, ClientCaps, KeyEvent, VmrcClientMessage};
 use ironvnc_vmware_pdu::server_messages::{Audio, AudioMixer, OwnedVmrcServerMessage, ServerCaps, VmrcServerMessage};
 use proptest::collection::vec;
 use proptest::prelude::prop;
@@ -20,6 +20,7 @@ pub fn client_message() -> impl Strategy<Value = VmrcClientMessage> {
     prop_oneof![
         client_caps().prop_map(VmrcClientMessage::Caps),
         key_event().prop_map(VmrcClientMessage::KeyEvent),
+        audio_ack().prop_map(VmrcClientMessage::AudioAck),
     ]
 }
 
@@ -29,6 +30,10 @@ fn client_caps() -> impl Strategy<Value = ClientCaps> {
 
 fn key_event() -> impl Strategy<Value = KeyEvent> {
     (prop::num::u16::ANY, prop::bool::ANY).prop_map(|(key, down_flag)| KeyEvent { key, down_flag })
+}
+
+fn audio_ack() -> impl Strategy<Value = AudioAck> {
+    prop::num::i64::ANY.prop_map(|audio_timestamp| AudioAck { audio_timestamp })
 }
 
 pub fn server_message() -> impl Strategy<Value = OwnedVmrcServerMessage> {
