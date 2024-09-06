@@ -424,7 +424,7 @@ pub trait EncodingType {
 }
 
 // `Encoding`s themselves can be used like an `EncodingType` as well (for convenience)
-impl<T: ?Sized + Encoding + Default> EncodingType for T {
+impl<T: Encoding + Default> EncodingType for T {
     fn from_encoding_id(id: EncodingId) -> Result<Self, Error>
     where
         Self: Sized,
@@ -510,7 +510,7 @@ pub trait EncodingSet {
 }
 
 // An `Encoding` is also an `EncodingSet` containing itself (for convenience)
-impl<T: ?Sized + Encoding + Default> EncodingSet for T {
+impl<T: Encoding + Default> EncodingSet for T {
     fn values(&self) -> &[EncodingId] {
         &[T::ID]
     }

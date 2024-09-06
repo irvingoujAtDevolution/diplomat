@@ -39,8 +39,7 @@ pub enum Error {
 }
 
 // begin-no-coverage //
-#[cfg(feature = "std")]
-impl std::error::Error for Error {}
+impl core::error::Error for Error {}
 
 #[cfg(feature = "std")]
 impl From<Error> for std::io::Error {
