@@ -91,15 +91,7 @@ fn init_clipboard_windows(
 ) -> anyhow::Result<(ironvnc_clipboard::WinClipboardGuard, ironvnc_clipboard::CliprdrProxy)> {
     let (cliprdr_proxy_tx, cliprdr_proxy_rx) = ironvnc_clipboard::cliprdr_proxy_channel();
 
-    let (clipboard_guard, cliprdr_backend_factory) = match frontend.raw_window_handle()? {
-        ironvnc_softbuffer::RawWindowHandle::Win32(hwnd) => {
-            let hwnd = windows::Win32::Foundation::HWND(hwnd.hwnd.into());
-            // SAFETY: `hwnd` is a valid window handle and will be valid for the lifetime of the
-            // clipboard backend.
-            unsafe { ironvnc_clipboard::WinClipboard::init(hwnd, cliprdr_proxy_tx.clone())? }
-        }
-        _ => anyhow::bail!("BUG: Invalid window handle on windows"),
-    };
+    let (clipboard_guard, cliprdr_backend_factory) = ironvnc_clipboard::WinClipboard::init(cliprdr_proxy_tx.clone())?;
 
     frontend.set_cliprdr_proxy_tx(cliprdr_proxy_tx);
 
