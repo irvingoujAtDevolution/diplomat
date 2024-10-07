@@ -39,6 +39,6 @@ ironvnc-compression = { workspace = true, features = ["zlib"] }
 bytes = "1.7"
 rand_core = { version = "0.6", features = ["getrandom"] }
 rand = "0.8.5"
-rstest = "0.22"
+rstest = "0.23"
 tokio = { version = "1.40", features = ["rt", "macros"] }
 anyhow = "1.0"
