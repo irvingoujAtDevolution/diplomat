@@ -99,6 +99,20 @@ impl EncodingId {
     pub const VMWARE_DISPLAY_MODE_CHANGE: Self = Self(0x574d_5669u32 as i32);
     /// VMware Virtual Machine State Pseudo-encoding
     pub const VMWARE_VIRTUAL_MACHINE_STATE: Self = Self(0x574d_566au32 as i32);
+    /// VMware Virtual Server capabilities Pseudo-encoding
+    pub const VMWARE_SERVER_CAPS: Self = Self(0x574d_567au32 as i32);
+    /// VMware Virtual frame stamp Pseudo-encoding
+    pub const VMWARE_FRAME_STAMP: Self = Self(0x574d_567cu32 as i32);
+    /// VMware Virtual off screen copy rect Pseudo-encoding
+    pub const VMWARE_OFF_SCREEN_COPY_RECT: Self = Self(0x574d_567eu32 as i32);
+    /// VMware Virtual cache update Pseudo-encoding
+    pub const VMWARE_UPDATE_CACHE: Self = Self(0x574d_567fu32 as i32);
+    /// VMware Virtual topology change Pseudo-encoding
+    pub const VMWARE_TOPOLOGY_CHANGE: Self = Self(0x574d_5680u32 as i32);
+    /// VMware Virtual H.264 Multimon Pseudo-encoding
+    pub const VMWARE_H264_MULTIMON: Self = Self(0x574d_5681u32 as i32);
+    /// VMware Virtual server push 2 Pseudo-encoding
+    pub const VMWARE_SERVER_PUSH_2: Self = Self(0x574d_567bu32 as i32);
     /// Extended Clipboard Pseudo-encoding
     pub const EXTENDED_CLIPBOARD: Self = Self(0xc0a1_e5ceu32 as i32);
     /// Apple Inc. ARD Cursor Position Pseudo-encoding (by reverse engineering)
@@ -223,6 +237,13 @@ impl EncodingId {
             Self::VMWARE_LED_STATE => Some("VMWARE_LED_STATE"),
             Self::VMWARE_DISPLAY_MODE_CHANGE => Some("VMWARE_DISPLAY_MODE_CHANGE"),
             Self::VMWARE_VIRTUAL_MACHINE_STATE => Some("VMWARE_VIRTUAL_MACHINE_STATE"),
+            Self::VMWARE_SERVER_CAPS => Some("VMWARE_SERVER_CAPS"),
+            Self::VMWARE_SERVER_PUSH_2 => Some("VMWARE_SERVER_PUSH_2"),
+            Self::VMWARE_UPDATE_CACHE => Some("VMWARE_UPDATE_CACHE"),
+            Self::VMWARE_TOPOLOGY_CHANGE => Some("VMWARE_TOPOLOGY_CHANGE"),
+            Self::VMWARE_OFF_SCREEN_COPY_RECT => Some("VMWARE_OFF_SCREEN_COPY_RECT"),
+            Self::VMWARE_FRAME_STAMP => Some("VMWARE_FRAME_STAMP"),
+            Self::VMWARE_H264_MULTIMON => Some("VMWARE_H264_MULTIMON"),
             Self::EXTENDED_CLIPBOARD => Some("EXTENDED_CLIPBOARD"),
             Self::ARD_CURSOR_POSITION => Some("ARD_CURSOR_POSITION"),
             Self::ARD_DISPLAY_INFO => Some("ARD_DISPLAY_INFO"),
