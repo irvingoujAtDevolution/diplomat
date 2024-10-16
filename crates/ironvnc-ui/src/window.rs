@@ -2,11 +2,10 @@ use std::sync::Arc;
 
 use iced_core::mouse::Cursor;
 use iced_core::renderer::Style;
-use iced_core::window::Id;
 use iced_core::{Color, Size};
 use iced_tiny_skia::graphics::{Compositor, Viewport};
 use iced_tiny_skia::window::{Compositor as TinySkiaCompositor, Surface};
-use iced_tiny_skia::{Renderer as TinySkiaRenderer, Settings};
+use iced_tiny_skia::Renderer as TinySkiaRenderer;
 use iced_winit::runtime::program::State;
 use iced_winit::runtime::{Debug, Program};
 use iced_winit::winit::dpi::PhysicalPosition;
@@ -39,7 +38,8 @@ impl<P: Program<Renderer = TinySkiaRenderer>> IcedWindow<P> {
 
         let window = Arc::new(window);
 
-        let mut compositor = TinySkiaCompositor::new(Settings::default(), Arc::clone(&window))?;
+        let mut compositor =
+            iced_tiny_skia::window::compositor::new(iced_tiny_skia::Settings::default(), Arc::clone(&window));
 
         let surface = compositor.create_surface(Arc::clone(&window), physical_size.width, physical_size.height);
         let mut renderer = compositor.create_renderer();
@@ -102,7 +102,7 @@ impl<P: Program<Renderer = TinySkiaRenderer>> IcedWindow<P> {
         }
 
         if let Some(event) =
-            iced_winit::conversion::window_event(Id::MAIN, event, self.window.scale_factor(), ModifiersState::default())
+            iced_winit::conversion::window_event(event, self.window.scale_factor(), ModifiersState::default())
         {
             self.state.queue_event(event);
         }

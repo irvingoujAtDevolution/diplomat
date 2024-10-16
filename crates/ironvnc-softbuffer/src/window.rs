@@ -1,13 +1,12 @@
 use anyhow::Context;
 use winit::dpi::LogicalSize;
-use winit::event_loop::EventLoopWindowTarget;
-use winit::window::WindowBuilder;
+use winit::event_loop::ActiveEventLoop;
+use winit::window::WindowAttributes;
 
 #[rustfmt::skip]
 pub use winit::event::WindowEvent;
 pub use winit::window::{Window, WindowId};
 
-use crate::handle::RemoteEvent;
 use crate::RemoteDisplay;
 
 pub trait ChildWindow {
@@ -34,16 +33,18 @@ pub(crate) fn spawn_child_window(
     parent: &Window,
     width: u16,
     height: u16,
-    event_loop: &EventLoopWindowTarget<RemoteEvent>,
+    event_loop: &ActiveEventLoop,
     title: &str,
 ) -> anyhow::Result<Window> {
-    let window_builder = WindowBuilder::new()
+    let window_builder = WindowAttributes::default()
         .with_title(title)
         .with_inner_size(LogicalSize::new(width, height))
         .with_visible(true);
 
-    with_parent_window(window_builder, parent)?
-        .build(event_loop)
+    let attributes = with_parent_window(window_builder, parent).context("failed to build child window")?;
+
+    event_loop
+        .create_window(attributes)
         .context("failed to build child window")
 }
 
@@ -52,8 +53,8 @@ pub(crate) fn spawn_child_window(
 // the client window to be completely free. But there is WindowBuilderExtWindows::with_owner_window which is
 // exactly what we want.
 #[cfg(windows)]
-fn with_parent_window(builder: WindowBuilder, parent: &Window) -> anyhow::Result<WindowBuilder> {
-    use winit::platform::windows::WindowBuilderExtWindows;
+fn with_parent_window(builder: WindowAttributes, parent: &Window) -> anyhow::Result<WindowAttributes> {
+    use winit::platform::windows::WindowAttributesExtWindows;
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
     let RawWindowHandle::Win32(handle) = parent.window_handle()?.as_raw() else {
@@ -64,7 +65,7 @@ fn with_parent_window(builder: WindowBuilder, parent: &Window) -> anyhow::Result
 }
 
 #[cfg(not(windows))]
-fn with_parent_window(builder: WindowBuilder, parent: &Window) -> anyhow::Result<WindowBuilder> {
+fn with_parent_window(builder: WindowAttributes, parent: &Window) -> anyhow::Result<WindowAttributes> {
     use winit::raw_window_handle::HasWindowHandle;
     let handle = parent.window_handle()?.as_raw();
     // Safety: `parent` has a valid window handle

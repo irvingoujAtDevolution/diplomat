@@ -1,8 +1,8 @@
 use std::collections::VecDeque;
 
 use iced::widget::{column, container, scrollable, text_input, Text};
-use iced::{Command, Element, Theme};
-use iced_core::Color;
+use iced::{Element, Task, Theme};
+use iced_core::{Color, Length};
 use iced_winit::runtime::Program;
 
 pub trait ClientChatMessageSender {
@@ -41,7 +41,7 @@ impl<S: ClientChatMessageSender> Program for ChatUi<S> {
     type Theme = Theme;
     type Message = ChatMessage;
 
-    fn update(&mut self, message: Self::Message) -> Command<Self::Message> {
+    fn update(&mut self, message: Self::Message) -> Task<Self::Message> {
         match message {
             ChatMessage::ServerMessage(message) => {
                 if !message.is_empty() {
@@ -60,7 +60,7 @@ impl<S: ClientChatMessageSender> Program for ChatUi<S> {
             }
         }
 
-        Command::none()
+        Task::none()
     }
 
     fn view(&self) -> iced_core::Element<'_, Self::Message, Self::Theme, Self::Renderer> {
@@ -72,22 +72,22 @@ impl<S: ClientChatMessageSender> Program for ChatUi<S> {
 
         let messages: Element<'_, Self::Message, Self::Theme, Self::Renderer> =
             column(self.messages.iter().map(|(peer, message)| {
-                let color = if *peer == Peer::Server {
+                let text_color = if *peer == Peer::Server {
                     // Solid red color for server messages.
                     // The color - https://www.color-name.com/solid-red.color.
-                    iced::theme::Text::Color(Color::from_rgb8(201, 29, 34))
+                    Color::from_rgb8(201, 29, 34)
                 } else {
                     // Solid blue color for client messages.
                     // The color - https://www.color-name.com/solid-blue.color.
-                    iced::theme::Text::Color(Color::from_rgb8(38, 100, 245))
+                    Color::from_rgb8(38, 100, 245)
                 };
 
-                Text::new(format!("{peer:?}: {message}")).style(color).into()
+                Text::new(format!("{peer:?}: {message}")).color(text_color).into()
             }))
             .spacing(10)
             .into();
 
         let content = column![messages, input].spacing(20).max_width(800);
-        scrollable(container(content).padding(40).center_x()).into()
+        scrollable(container(content).padding(40).center_x(Length::Fill)).into()
     }
 }

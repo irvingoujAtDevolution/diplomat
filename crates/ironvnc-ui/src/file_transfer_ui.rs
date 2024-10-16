@@ -1,13 +1,13 @@
 use iced::widget::{
     button, checkbox, column, container, progress_bar, row, scrollable, text, text_input, Button, Column, Scrollable,
 };
-use iced::{Command, Theme};
-use iced_core::{Alignment, Length};
+use iced::{Task, Theme};
+use iced_core::Length;
 use iced_winit::runtime::Program;
 use ironvnc_softbuffer::{RemoteDrive, RemoteItem, RemoteItemType};
 use tracing::warn;
 
-use crate::custom_elements::{GreenProgressBar, SelectedButton};
+use crate::custom_elements::{green_progress_bar, selected_button};
 
 const PARENT_DIR_NAME: &str = "..";
 const OPEN_DIRECTORY_BUTTON_TEXT: &str = "Open Directory";
@@ -110,14 +110,14 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
 
     fn list_drives(&self) -> Column<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         column(self.drives.iter().map(|drive| {
-            button(text(drive.letter.to_string()).horizontal_alignment(iced::alignment::Horizontal::Center))
+            button(text(drive.letter.to_string()).align_x(iced::alignment::Horizontal::Center))
                 .on_press(FileTransferUiMessage::OpenDrive(drive.letter))
                 .width(40)
                 .into()
         }))
         .spacing(10)
         .padding(10)
-        .align_items(Alignment::Center)
+        .align_x(iced::alignment::Horizontal::Center)
     }
 
     fn list_entries(&self) -> Scrollable<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
@@ -130,16 +130,15 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
                             .width(Length::Fill);
 
                     if self.selected.as_ref() == Some(file_data) {
-                        entry = entry.style(SelectedButton);
+                        entry = entry.style(selected_button);
                     }
                     entry.into()
                 }))
                 .spacing(5)
                 .padding(10)
-                .align_items(Alignment::Start),
+                .align_x(iced::alignment::Horizontal::Left),
             )
-            .center_y()
-            .width(Length::Shrink),
+            .center_y(Length::Shrink),
         )
     }
 
@@ -229,7 +228,7 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
         column!(checkbox(COMPRESSION_CHECKBOX_TEXT, self.compression)
             .on_toggle(FileTransferUiMessage::CompressionCheckboxToggled))
         .padding(8)
-        .align_items(Alignment::Center)
+        .align_x(iced::alignment::Horizontal::Center)
     }
 }
 
@@ -238,7 +237,7 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
     type Theme = Theme;
     type Message = FileTransferUiMessage;
 
-    fn update(&mut self, message: Self::Message) -> Command<Self::Message> {
+    fn update(&mut self, message: Self::Message) -> Task<Self::Message> {
         match message {
             FileTransferUiMessage::OpenDrive(drive) => {
                 self.selected = None;
@@ -341,7 +340,7 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
             }
         }
 
-        Command::none()
+        Task::none()
     }
 
     fn view(&self) -> iced_core::Element<'_, Self::Message, Self::Theme, Self::Renderer> {
@@ -357,12 +356,12 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
         ]
         .spacing(10)
         .padding(10)
-        .align_items(Alignment::Start);
+        .align_y(iced::alignment::Vertical::Top);
 
         content = content.push(buttons);
 
         if let FileTransferState::Ongoing { progress } = self.file_transfer_progress {
-            content = content.push(row!(progress_bar(0.0..=100.0, progress).style(GreenProgressBar)).padding(10))
+            content = content.push(row!(progress_bar(0.0..=100.0, progress).style(green_progress_bar)).padding(10))
         };
 
         content = match &self.input_state {

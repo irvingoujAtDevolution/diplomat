@@ -24,6 +24,6 @@ ironvnc-input.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 tracing.workspace = true
 softbuffer = "0.4"
-winit = { version = "0.29" }
+winit = { version = "0.30" }
 anyhow = "1"
 smallvec = "1.13"

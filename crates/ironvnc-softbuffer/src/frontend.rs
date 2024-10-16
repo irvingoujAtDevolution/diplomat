@@ -5,12 +5,14 @@ use std::rc::Rc;
 use anyhow::Context as _;
 use ironvnc_clipboard::CliprdrProxyTx;
 use ironvnc_input::{Keysym, NO_SYMBOL};
+use softbuffer::Surface;
+use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize};
-use winit::event::{self, Event, KeyEvent, TouchPhase, WindowEvent};
-use winit::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopWindowTarget};
+use winit::event::{self, KeyEvent, TouchPhase, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, NativeKey};
 pub use winit::raw_window_handle::RawWindowHandle;
-use winit::window::{Window, WindowBuilder};
+use winit::window::{Window, WindowId};
 
 use crate::file_transfer_ui::{
     handle_file_transfer_ui_event, spawn_file_transfer_ui_window, FileTransferUiFactory, FileTransferWindow,
@@ -31,71 +33,97 @@ const CHAT_WINDOW_HEIGHT: u16 = 600;
 const SELECT_DISPLAY_WINDOW_WIDTH: u16 = 350;
 const SELECT_DISPLAY_WINDOW_HEIGHT: u16 = 300;
 
-pub struct Frontend {
+struct FrontendState {
     window: Rc<Window>,
-    context: softbuffer::Context<Rc<Window>>,
-    event_loop: EventLoop<RemoteEvent>,
     cliprdr_proxy_tx: Option<CliprdrProxyTx>,
+    surface: Surface<Rc<Window>, Rc<Window>>,
+    input_callback: Option<UiEventCallback>,
+    chat: Option<Box<dyn Chat>>,
+    select_display: Option<Box<dyn SelectDisplay>>,
+    file_transfer_ui: Option<Box<dyn FileTransferWindow>>,
+    cursor_visible: bool,
     chat_factory: Option<Box<dyn ChatFactory>>,
     select_display_factory: Option<Box<dyn SelectDisplayFactory>>,
     file_transfer_ui_factory: Option<Box<dyn FileTransferUiFactory>>,
 }
 
+pub struct Frontend {
+    event_loop: EventLoop<RemoteEvent>,
+    state: FrontendState,
+}
+
 impl Frontend {
     pub fn init() -> anyhow::Result<Self> {
-        let event_loop = EventLoopBuilder::<RemoteEvent>::with_user_event()
+        let event_loop = EventLoop::<RemoteEvent>::with_user_event()
             .build()
             .context("failed to build winit EventLoop")?;
 
+        let window_attributes = Window::default_attributes().with_title("IronVNC");
+
+        #[allow(deprecated)]
         let window = Rc::new(
-            WindowBuilder::new()
-                .with_title("IronVNC")
-                .build(&event_loop)
+            event_loop
+                .create_window(window_attributes)
                 .context("unable to create winit Window")?,
         );
 
-        let context = softbuffer::Context::new(window.clone())
+        let context = softbuffer::Context::new(Rc::clone(&window))
             .map_err(|e| anyhow::Error::msg(format!("unable to initialize softbuffer context: {e}")))?;
 
+        let surface = Surface::new(&context, Rc::clone(&window))
+            .map_err(|err| anyhow::anyhow!("failed to create surface: {err:#}"))?;
+
         Ok(Self {
-            window,
             event_loop,
-            context,
-            cliprdr_proxy_tx: None,
-            chat_factory: None,
-            select_display_factory: None,
-            file_transfer_ui_factory: None,
+            state: FrontendState {
+                window,
+                surface,
+                cliprdr_proxy_tx: None,
+                input_callback: None,
+                chat: None,
+                select_display: None,
+                file_transfer_ui: None,
+                cursor_visible: false,
+                chat_factory: None,
+                select_display_factory: None,
+                file_transfer_ui_factory: None,
+            },
         })
     }
 
     pub fn handle(&self) -> FrontendHandle {
-        FrontendHandle::new(self.event_loop.create_proxy(), self.cliprdr_proxy_tx.clone())
+        FrontendHandle::new(self.event_loop.create_proxy(), self.state.cliprdr_proxy_tx.clone())
     }
 
     pub fn set_cliprdr_proxy_tx(&mut self, proxy: CliprdrProxyTx) {
-        self.cliprdr_proxy_tx = Some(proxy);
+        self.state.cliprdr_proxy_tx = Some(proxy);
     }
 
     pub fn set_chat_factory(&mut self, chat_factory: Box<dyn ChatFactory>) {
-        self.chat_factory = Some(chat_factory);
+        self.state.chat_factory = Some(chat_factory);
     }
 
     pub fn set_select_display_factory(&mut self, select_display_factory: Box<dyn SelectDisplayFactory>) {
-        self.select_display_factory = Some(select_display_factory);
+        self.state.select_display_factory = Some(select_display_factory);
     }
 
     pub fn set_file_transfer_ui_factory(&mut self, file_transfer_ui_factory: Box<dyn FileTransferUiFactory>) {
-        self.file_transfer_ui_factory = Some(file_transfer_ui_factory);
+        self.state.file_transfer_ui_factory = Some(file_transfer_ui_factory);
     }
 
     pub fn raw_window_handle(&self) -> anyhow::Result<RawWindowHandle> {
         use winit::raw_window_handle::HasWindowHandle;
-        let handle = self.window.window_handle()?.as_raw();
+        let handle = self.state.window.window_handle()?.as_raw();
         Ok(handle)
     }
 
     pub fn run(self, input_callback: impl Into<UiEventCallback>, cursor_visible: bool) -> anyhow::Result<()> {
-        run_impl(self, input_callback.into(), cursor_visible)
+        let Frontend { event_loop, mut state } = self;
+
+        state.input_callback = Some(input_callback.into());
+        state.cursor_visible = cursor_visible;
+
+        event_loop.run_app(&mut state).map_err(|err| err.into())
     }
 }
 
@@ -104,48 +132,203 @@ fn get_window_logical_size(window: &Window) -> LogicalSize<u32> {
     physical_size.to_logical(window.scale_factor())
 }
 
-fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visible: bool) -> anyhow::Result<()> {
-    let Frontend {
-        window,
-        event_loop,
-        context,
-        cliprdr_proxy_tx,
-        chat_factory,
-        select_display_factory,
-        file_transfer_ui_factory,
-    } = frontend;
+impl ApplicationHandler<RemoteEvent> for FrontendState {
+    fn resumed(&mut self, _: &ActiveEventLoop) {
+        self.window.set_resizable(false);
+        self.window.set_cursor_visible(self.cursor_visible);
+    }
 
-    let mut surface = softbuffer::Surface::new(&context, window.clone()).expect("surface");
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, event: RemoteEvent) {
+        let input_callback = self.input_callback.as_mut().expect("input_callback must be present");
 
-    let mut chat = None;
-    let mut select_display: Option<Box<dyn SelectDisplay>> = None;
-    let mut file_transfer_ui: Option<Box<dyn FileTransferWindow>> = None;
+        event_loop.set_control_flow(ControlFlow::Wait);
 
-    window.set_cursor_visible(cursor_visible);
-    window.set_resizable(false);
-
-    let mut exit_result = Ok(());
-    let exit_result_ref = &mut exit_result;
-
-    event_loop.run(move |event, elwt| {
-        elwt.set_control_flow(ControlFlow::Wait);
+        let mut exit_result = Ok(());
+        let exit_result_ref = &mut exit_result;
 
         match event {
-            Event::WindowEvent { window_id, event } if window_id == window.id() => match event {
+            RemoteEvent::FramebufferUpdate(regions) => {
+                let logical_size = get_window_logical_size(&self.window);
+
+                // We can have width and height equal 0 if window is minimized.
+                if logical_size.width == 0 || logical_size.height == 0 {
+                    return;
+                }
+
+                self.surface
+                    .resize(
+                        NonZeroU32::new(logical_size.width).unwrap(),
+                        NonZeroU32::new(logical_size.height).unwrap(),
+                    )
+                    .unwrap();
+
+                let mut dst = self.surface.buffer_mut().expect("surface buffer");
+
+                // NOTE: Since softbuffer is using u32, we really mean the width, not the stride
+                let surface_width = usize::try_from(logical_size.width).unwrap();
+
+                for region in &regions {
+                    for (dst_row, src_row) in dst
+                        .chunks_exact_mut(surface_width)
+                        .skip(region.top())
+                        .zip(region.pixels().rows())
+                    {
+                        // TODO(@CBenoit): if softbuffer allows us to work with &[u8] instead,
+                        //     we can use `rgb::AsPixels` trait to get a nice performance boost
+                        //     https://docs.rs/rgb/latest/rgb/trait.AsPixels.html
+                        //     We need to stay tuned for softbuffer API updates.
+                        //     Relevant issue: https://github.com/rust-windowing/softbuffer/issues/98
+                        // See also: https://github.com/Devolutions/IronVNC/pull/212#discussion_r1418026517
+
+                        dst_row
+                            .iter_mut()
+                            .skip(region.left())
+                            .zip(src_row)
+                            .for_each(|(dst, src)| {
+                                // Alpha is expected to be always 0.
+                                // From softbuffer(https://docs.rs/softbuffer/latest/softbuffer/struct.Buffer.html) documentation:
+                                //     Within each u32 the highest order 8 bits are to be set to 0.
+                                //     The next highest order 8 bits are the red channel, then the green channel, and
+                                //     then the blue channel in the lowest-order 8 bits. See the examples for
+                                //     one way to build this format using bitwise operations.
+                                //
+                                //     Pixel format (u32):
+                                //     00000000RRRRRRRRGGGGGGGGBBBBBBBB
+                                //     0: Bit is 0 R: Red channel G: Green channel B: Blue channel
+
+                                *dst = u32::from_be_bytes([0, src.r, src.g, src.b]);
+                            });
+                    }
+                }
+
+                let damage_regions: Vec<softbuffer::Rect> = regions
+                    .iter()
+                    .map(|region| softbuffer::Rect {
+                        x: u32::try_from(region.left()).unwrap(),
+                        y: u32::try_from(region.top()).unwrap(),
+                        width: NonZeroU32::new(u32::try_from(region.width()).unwrap()).unwrap(),
+                        height: NonZeroU32::new(u32::try_from(region.height()).unwrap()).unwrap(),
+                    })
+                    .collect();
+
+                // Notify winit that we’re about to submit buffer to the windowing system
+                self.window.pre_present_notify();
+
+                // Present the buffer, actually drawing into the window
+                dst.present_with_damage(damage_regions.as_slice())
+                    .expect("buffer present");
+            }
+            RemoteEvent::ConnectionFailure(error) => {
+                *exit_result_ref = Err(error);
+            }
+            RemoteEvent::Terminated(result) => {
+                *exit_result_ref = result;
+                event_loop.exit();
+            }
+            RemoteEvent::PointerHidden => {
+                self.window.set_cursor_visible(false);
+            }
+            RemoteEvent::PointerDefault => {
+                self.window.set_cursor_visible(true);
+            }
+            RemoteEvent::PointerPosition { x, y } => {
+                if let Err(error) = self.window.set_cursor_position(LogicalPosition::new(x, y)) {
+                    warn!(%error, "Failed to set cursor position");
+                }
+            }
+            RemoteEvent::WindowResizable(resizable) => {
+                self.window.set_resizable(resizable);
+            }
+            RemoteEvent::ResolutionChange { width, height } => {
+                let current_logical_size =
+                    LogicalSize::<u32>::from_physical(self.window.inner_size(), self.window.scale_factor());
+
+                let width = width.try_into().expect("width won't exceed u32::MAX (4294967295)");
+                let height = height.try_into().expect("height won't exceed u32::MAX (4294967295)");
+                let new_logical_size = LogicalSize::new(width, height);
+
+                // Do nothing if the current size is identical.
+                if new_logical_size != current_logical_size {
+                    let _ = self.window.request_inner_size(new_logical_size);
+
+                    self.surface
+                        .resize(NonZeroU32::new(width).unwrap(), NonZeroU32::new(height).unwrap())
+                        .unwrap();
+
+                    reconfigure_window_min_max(self.window.deref());
+                }
+            }
+            RemoteEvent::Connected {
+                framebuffer_width,
+                framebuffer_height,
+            } => {
+                let _ = self
+                    .window
+                    .request_inner_size(LogicalSize::new(framebuffer_width, framebuffer_height));
+            }
+            RemoteEvent::Chat(event) => {
+                if let Err(err) = handle_chat_event(
+                    &mut self.chat,
+                    event,
+                    self.chat_factory.as_deref(),
+                    input_callback,
+                    &self.window,
+                    event_loop,
+                ) {
+                    *exit_result_ref = Err(err);
+                }
+            }
+            RemoteEvent::SelectDisplay(event) => {
+                if let Err(err) = handle_select_display_event(
+                    &mut self.select_display,
+                    self.select_display_factory.as_deref(),
+                    &self.window,
+                    event,
+                    event_loop,
+                ) {
+                    *exit_result_ref = Err(err);
+                }
+            }
+            RemoteEvent::FileTransfer(event) => {
+                if let Err(err) = handle_file_transfer_ui_event(&mut self.file_transfer_ui, event) {
+                    *exit_result_ref = Err(err);
+                }
+            }
+        }
+
+        if input_callback.is_closed() {
+            event_loop.exit()
+        }
+
+        if let Err(error) = exit_result {
+            error!(error = format!("{error:#}"));
+            event_loop.exit();
+        };
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, window_id: WindowId, event: WindowEvent) {
+        event_loop.set_control_flow(ControlFlow::Wait);
+
+        let mut exit_result = Ok(());
+        let exit_result_ref = &mut exit_result;
+
+        let input_callback = self.input_callback.as_mut().expect("input_callback must be present");
+        if window_id == self.window.id() {
+            match event {
                 WindowEvent::Resized(physical_size) => {
                     // NOTE: UI may send spurious WindowResize events after `window.request_inner_size()`.
 
-                    let logical_size = LogicalSize::<u32>::from_physical(physical_size, window.scale_factor());
+                    let logical_size = LogicalSize::<u32>::from_physical(physical_size, self.window.scale_factor());
                     debug!(?physical_size, ?logical_size, "Resized");
 
                     let width: u16 = logical_size.width.try_into().unwrap();
                     let height: u16 = logical_size.height.try_into().unwrap();
 
-                    reconfigure_window_min_max(window.deref());
+                    reconfigure_window_min_max(self.window.deref());
 
                     input_callback.on_event(UiEvent::WindowResize { width, height });
                 }
-                WindowEvent::CloseRequested => elwt.exit(),
+                WindowEvent::CloseRequested => event_loop.exit(),
                 WindowEvent::DroppedFile(path) => {
                     input_callback.on_event(UiEvent::FileDropped(path));
                 }
@@ -163,11 +346,11 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                             if let Some(key) = winit_named_key_to_x11_keysym_special_keys(named, location) {
                                 debug!(is_down, ?named, ?key, "Received a special key event");
                                 // Open chat hotkey
-                                if key == Keysym::F1 && chat.is_none() {
-                                    if let Some(chat_factory) = chat_factory.as_ref() {
-                                        match spawn_chat_window(&window, elwt, chat_factory.as_ref()) {
-                                            Ok(spawned_chat) => {
-                                                chat = Some(spawned_chat);
+                                if key == Keysym::F1 && self.chat.is_none() {
+                                    if let Some(chat_factory) = self.chat_factory.as_ref() {
+                                        match spawn_chat_window(&self.window, event_loop, chat_factory.as_ref()) {
+                                            Ok(chat) => {
+                                                self.chat = Some(chat);
                                                 input_callback.on_event(ChatUiEvent::Open);
                                             }
                                             Err(err) => {
@@ -175,17 +358,17 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                                             }
                                         }
                                     }
-                                } else if key == Keysym::F2 && select_display.is_none() {
+                                } else if key == Keysym::F2 && self.select_display.is_none() {
                                     input_callback.on_event(UiEvent::SelectDisplaysRequested);
-                                } else if key == Keysym::F3 && file_transfer_ui.is_none() {
-                                    if let Some(file_transfer_ui_factory) = file_transfer_ui_factory.as_ref() {
+                                } else if key == Keysym::F3 && self.file_transfer_ui.is_none() {
+                                    if let Some(file_transfer_ui_factory) = self.file_transfer_ui_factory.as_ref() {
                                         match spawn_file_transfer_ui_window(
-                                            &window,
-                                            elwt,
+                                            &self.window,
+                                            event_loop,
                                             file_transfer_ui_factory.as_ref(),
                                         ) {
                                             Ok(spawned_file_transfer_ui) => {
-                                                file_transfer_ui = Some(spawned_file_transfer_ui);
+                                                self.file_transfer_ui = Some(spawned_file_transfer_ui);
                                                 input_callback
                                                     .on_event(UiEvent::FileTransferUi(FileTransferUiEvent::Open));
                                                 input_callback
@@ -298,251 +481,102 @@ fn run_impl(frontend: Frontend, mut input_callback: UiEventCallback, cursor_visi
                     input_callback.on_event(UiEvent::RedrawRequested);
                 }
                 _ => {}
-            },
-            Event::WindowEvent { window_id, event }
-                if chat.as_ref().is_some_and(|chat| window_id == chat.window_id()) =>
-            {
-                let chat_app = chat
-                    .as_mut()
-                    .expect("should be safe to unwrap() since we checked that chat isn't None above");
-
-                let resl = if event == WindowEvent::CloseRequested {
-                    let resl = chat_app.process_window_event(event);
-                    input_callback.on_event(ChatUiEvent::Close);
-                    chat = None;
-                    resl
-                } else {
-                    chat_app.process_window_event(event)
-                };
-
-                if let Err(err) = resl {
-                    *exit_result_ref = Err(err);
-                }
             }
-            Event::WindowEvent { window_id, event }
-                if select_display
-                    .as_ref()
-                    .is_some_and(|select_display| window_id == select_display.window_id()) =>
-            {
-                let select_display_app = select_display
-                    .as_mut()
-                    .expect("should be safe to unwrap() since we checked that chat isn't None above");
+        } else if self.chat.as_ref().is_some_and(|chat| window_id == chat.window_id()) {
+            let chat = self
+                .chat
+                .as_mut()
+                .expect("should be safe to unwrap() since we checked that chat isn't None above ");
 
-                let resl = if event == WindowEvent::CloseRequested {
-                    let resl = select_display_app.process_window_event(event);
-                    select_display = None;
-                    resl
-                } else {
-                    select_display_app.process_window_event(event)
-                };
+            let resl = if event == WindowEvent::CloseRequested {
+                let resl = chat.process_window_event(event);
+                input_callback.on_event(ChatUiEvent::Close);
+                self.chat = None;
+                resl
+            } else {
+                chat.process_window_event(event)
+            };
 
-                if let Err(err) = resl {
-                    *exit_result_ref = Err(err);
-                }
+            if let Err(err) = resl {
+                *exit_result_ref = Err(err);
             }
-            Event::WindowEvent { window_id, event }
-                if file_transfer_ui
-                    .as_ref()
-                    .is_some_and(|file_transfer_ui| window_id == file_transfer_ui.window_id()) =>
-            {
-                let file_transfer_ui_app = file_transfer_ui
-                    .as_mut()
-                    .expect("should be safe to unwrap() since we checked that chat isn't None above");
+        } else if self
+            .select_display
+            .as_ref()
+            .is_some_and(|select_display| window_id == select_display.window_id())
+        {
+            let select_display_app = self
+                .select_display
+                .as_mut()
+                .expect("should be safe to unwrap() since we checked that chat isn't None above");
 
-                let resl = if event == WindowEvent::CloseRequested {
-                    let resl = file_transfer_ui_app.process_window_event(event);
-                    input_callback.on_event(UiEvent::FileTransferUi(FileTransferUiEvent::Close));
-                    file_transfer_ui = None;
-                    resl
-                } else {
-                    file_transfer_ui_app.process_window_event(event)
-                };
+            let resl = if event == WindowEvent::CloseRequested {
+                let resl = select_display_app.process_window_event(event);
+                self.select_display = None;
+                resl
+            } else {
+                select_display_app.process_window_event(event)
+            };
 
-                if let Err(err) = resl {
-                    *exit_result_ref = Err(err);
-                }
+            if let Err(err) = resl {
+                *exit_result_ref = Err(err);
             }
-            Event::UserEvent(RemoteEvent::FramebufferUpdate(regions)) => {
-                let logical_size = get_window_logical_size(&window);
+        } else if self
+            .file_transfer_ui
+            .as_ref()
+            .is_some_and(|file_transfer_ui| window_id == file_transfer_ui.window_id())
+        {
+            let file_transfer_ui_app = self
+                .file_transfer_ui
+                .as_mut()
+                .expect("should be safe to unwrap() since we checked that chat isn't None above");
 
-                // We can have width and height equal 0 if window is minimized.
-                if logical_size.width == 0 || logical_size.height == 0 {
-                    return;
-                }
+            let resl = if event == WindowEvent::CloseRequested {
+                let resl = file_transfer_ui_app.process_window_event(event);
+                input_callback.on_event(UiEvent::FileTransferUi(FileTransferUiEvent::Close));
+                self.file_transfer_ui = None;
+                resl
+            } else {
+                file_transfer_ui_app.process_window_event(event)
+            };
 
-                surface
-                    .resize(
-                        NonZeroU32::new(logical_size.width).unwrap(),
-                        NonZeroU32::new(logical_size.height).unwrap(),
-                    )
-                    .unwrap();
-
-                let mut dst = surface.buffer_mut().expect("surface buffer");
-
-                // NOTE: Since softbuffer is using u32, we really mean the width, not the stride
-                let surface_width = usize::try_from(logical_size.width).unwrap();
-
-                for region in &regions {
-                    for (dst_row, src_row) in dst
-                        .chunks_exact_mut(surface_width)
-                        .skip(region.top())
-                        .zip(region.pixels().rows())
-                    {
-                        // TODO(@CBenoit): if softbuffer allows us to work with &[u8] instead,
-                        //     we can use `rgb::AsPixels` trait to get a nice performance boost
-                        //     https://docs.rs/rgb/latest/rgb/trait.AsPixels.html
-                        //     We need to stay tuned for softbuffer API updates.
-                        //     Relevant issue: https://github.com/rust-windowing/softbuffer/issues/98
-                        // See also: https://github.com/Devolutions/IronVNC/pull/212#discussion_r1418026517
-
-                        dst_row
-                            .iter_mut()
-                            .skip(region.left())
-                            .zip(src_row)
-                            .for_each(|(dst, src)| {
-                                // Alpha is expected to be always 0.
-                                // From softbuffer(https://docs.rs/softbuffer/latest/softbuffer/struct.Buffer.html) documentation:
-                                //     Within each u32 the highest order 8 bits are to be set to 0.
-                                //     The next highest order 8 bits are the red channel, then the green channel, and
-                                //     then the blue channel in the lowest-order 8 bits. See the examples for
-                                //     one way to build this format using bitwise operations.
-                                //
-                                //     Pixel format (u32):
-                                //     00000000RRRRRRRRGGGGGGGGBBBBBBBB
-                                //     0: Bit is 0 R: Red channel G: Green channel B: Blue channel
-
-                                *dst = u32::from_be_bytes([0, src.r, src.g, src.b]);
-                            });
-                    }
-                }
-
-                let damage_regions: Vec<softbuffer::Rect> = regions
-                    .iter()
-                    .map(|region| softbuffer::Rect {
-                        x: u32::try_from(region.left()).unwrap(),
-                        y: u32::try_from(region.top()).unwrap(),
-                        width: NonZeroU32::new(u32::try_from(region.width()).unwrap()).unwrap(),
-                        height: NonZeroU32::new(u32::try_from(region.height()).unwrap()).unwrap(),
-                    })
-                    .collect();
-
-                // Notify winit that we’re about to submit buffer to the windowing system
-                window.pre_present_notify();
-
-                // Present the buffer, actually drawing into the window
-                dst.present_with_damage(damage_regions.as_slice())
-                    .expect("buffer present");
+            if let Err(err) = resl {
+                *exit_result_ref = Err(err);
             }
-            Event::UserEvent(RemoteEvent::ConnectionFailure(error)) => {
-                *exit_result_ref = Err(error);
-                elwt.exit();
-            }
-            Event::UserEvent(RemoteEvent::Terminated(result)) => {
-                *exit_result_ref = result;
-                elwt.exit();
-            }
-            Event::UserEvent(RemoteEvent::PointerHidden) => {
-                window.set_cursor_visible(false);
-            }
-            Event::UserEvent(RemoteEvent::PointerDefault) => {
-                window.set_cursor_visible(true);
-            }
-            Event::UserEvent(RemoteEvent::PointerPosition { x, y }) => {
-                if let Err(error) = window.set_cursor_position(LogicalPosition::new(x, y)) {
-                    warn!(%error, "Failed to set cursor position");
-                }
-            }
-            Event::UserEvent(RemoteEvent::WindowResizable(resizable)) => {
-                window.set_resizable(resizable);
-            }
-            Event::UserEvent(RemoteEvent::ResolutionChange { width, height }) => {
-                let current_logical_size =
-                    LogicalSize::<u32>::from_physical(window.inner_size(), window.scale_factor());
-
-                let width = width.try_into().expect("width won't exceed u32::MAX (4294967295)");
-                let height = height.try_into().expect("height won't exceed u32::MAX (4294967295)");
-                let new_logical_size = LogicalSize::new(width, height);
-
-                // Do nothing if the current size is identical.
-                if new_logical_size != current_logical_size {
-                    let _ = window.request_inner_size(new_logical_size);
-
-                    surface
-                        .resize(NonZeroU32::new(width).unwrap(), NonZeroU32::new(height).unwrap())
-                        .unwrap();
-
-                    reconfigure_window_min_max(window.deref());
-                }
-            }
-            Event::UserEvent(RemoteEvent::Connected {
-                framebuffer_width,
-                framebuffer_height,
-            }) => {
-                let _ = window.request_inner_size(LogicalSize::new(framebuffer_width, framebuffer_height));
-            }
-            Event::UserEvent(RemoteEvent::Chat(event)) => {
-                if let Err(err) = handle_chat_event(
-                    &mut chat,
-                    event,
-                    chat_factory.as_deref(),
-                    &mut input_callback,
-                    window.deref(),
-                    elwt,
-                ) {
-                    *exit_result_ref = Err(err);
-                }
-            }
-            Event::UserEvent(RemoteEvent::SelectDisplay(event)) => {
-                if let Err(err) = handle_select_display_event(
-                    &mut select_display,
-                    select_display_factory.as_deref(),
-                    window.deref(),
-                    event,
-                    elwt,
-                ) {
-                    *exit_result_ref = Err(err);
-                }
-            }
-            Event::UserEvent(RemoteEvent::FileTransfer(event)) => {
-                if let Err(err) = handle_file_transfer_ui_event(&mut file_transfer_ui, event) {
-                    *exit_result_ref = Err(err);
-                }
-            }
-            Event::LoopExiting => {
-                if let Some(cliprdr_proxy) = &cliprdr_proxy_tx {
-                    cliprdr_proxy.send_terminate();
-                }
-                input_callback.on_event(UiEvent::WindowClosed);
-            }
-            _ => {}
         }
 
-        if let Some(chat) = chat.as_mut() {
+        if let Some(chat) = self.chat.as_mut() {
             if let Err(err) = chat.poll_events() {
                 *exit_result_ref = Err(err);
             }
         }
 
-        if let Some(select_display) = select_display.as_mut() {
+        if let Some(select_display) = self.select_display.as_mut() {
             if let Err(err) = select_display.poll_events() {
                 *exit_result_ref = Err(err);
             }
         }
 
-        if let Some(file_transfer_ui) = file_transfer_ui.as_mut() {
+        if let Some(file_transfer_ui) = self.file_transfer_ui.as_mut() {
             if let Err(err) = file_transfer_ui.poll_events() {
                 *exit_result_ref = Err(err);
             }
         }
 
-        if input_callback.is_closed() {
-            elwt.exit()
-        }
-    })?;
+        if let Err(error) = exit_result {
+            error!(error = format!("{error:#}"));
+            event_loop.exit();
+        };
+    }
 
-    exit_result
-        .inspect(|()| info!("Terminated gracefully"))
-        .inspect_err(|error| error!(error = format!("{error:#}")))
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        if let Some(cliprdr_proxy) = &self.cliprdr_proxy_tx {
+            cliprdr_proxy.send_terminate();
+        }
+
+        let input_callback = self.input_callback.as_mut().expect("input_callback must be present");
+        input_callback.on_event(UiEvent::WindowClosed);
+    }
 }
 
 /// Converts named keys to X11 keysym.
@@ -729,11 +763,17 @@ fn reconfigure_window_min_max(window: &Window) {
 
 fn spawn_chat_window(
     parent: &Window,
-    elwt: &EventLoopWindowTarget<RemoteEvent>,
+    event_loop: &ActiveEventLoop,
     chat_factory: &dyn ChatFactory,
 ) -> anyhow::Result<Box<dyn Chat>> {
-    let chat_window = spawn_child_window(parent, CHAT_WINDOW_WIDTH, CHAT_WINDOW_HEIGHT, elwt, "IronVNC Chat")
-        .context("failed to spawn a chat window")?;
+    let chat_window = spawn_child_window(
+        parent,
+        CHAT_WINDOW_WIDTH,
+        CHAT_WINDOW_HEIGHT,
+        event_loop,
+        "IronVNC Chat",
+    )
+    .context("failed to spawn a chat window")?;
 
     chat_factory.create(chat_window).context("failed to create a chat")
 }
@@ -744,12 +784,12 @@ fn handle_chat_event(
     chat_factory: Option<&dyn ChatFactory>,
     input_callback: &mut UiEventCallback,
     window: &Window,
-    elwt: &EventLoopWindowTarget<RemoteEvent>,
+    event_loop: &ActiveEventLoop,
 ) -> anyhow::Result<()> {
     match event {
         ChatRemoteEvent::Open => {
             if let Some(chat_factory) = chat_factory {
-                *chat = Some(spawn_chat_window(window, elwt, chat_factory)?);
+                *chat = Some(spawn_chat_window(window, event_loop, chat_factory)?);
                 input_callback.on_event(ChatUiEvent::Open);
             }
         }
@@ -767,12 +807,16 @@ fn handle_chat_event(
         }
     }
 
+    if let Some(chat) = &mut chat {
+        chat.poll_events()?
+    }
+
     Ok(())
 }
 
 fn spawn_select_display_window(
     parent: &Window,
-    elwt: &EventLoopWindowTarget<RemoteEvent>,
+    event_loop: &ActiveEventLoop,
     select_display_factory: &dyn SelectDisplayFactory,
     displays: Vec<(u32, RemoteDisplay)>,
 ) -> anyhow::Result<Box<dyn SelectDisplay>> {
@@ -780,7 +824,7 @@ fn spawn_select_display_window(
         parent,
         SELECT_DISPLAY_WINDOW_WIDTH,
         SELECT_DISPLAY_WINDOW_HEIGHT,
-        elwt,
+        event_loop,
         "IronVNC Select Display",
     )
     .context("failed to spawn a display selection window")?;
@@ -795,7 +839,7 @@ fn handle_select_display_event(
     select_display_factory: Option<&dyn SelectDisplayFactory>,
     window: &Window,
     event: SelectRemoteDisplayEvent,
-    elwt: &EventLoopWindowTarget<RemoteEvent>,
+    event_loop: &ActiveEventLoop,
 ) -> anyhow::Result<()> {
     match event {
         SelectRemoteDisplayEvent::Open(displays) => {
@@ -803,7 +847,7 @@ fn handle_select_display_event(
                 if let Some(select_display_factory) = select_display_factory {
                     *select_display = Some(spawn_select_display_window(
                         window,
-                        elwt,
+                        event_loop,
                         select_display_factory,
                         displays,
                     )?);
@@ -818,6 +862,10 @@ fn handle_select_display_event(
             };
             *select_display = None;
         }
+    }
+
+    if let Some(select_display) = &mut select_display {
+        select_display.poll_events()?
     }
 
     Ok(())

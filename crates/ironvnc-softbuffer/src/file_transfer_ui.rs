@@ -2,9 +2,8 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use anyhow::Context;
-use winit::event_loop::EventLoopWindowTarget;
+use winit::event_loop::ActiveEventLoop;
 
-use crate::handle::RemoteEvent;
 use crate::window::{spawn_child_window, ChildWindow, Window};
 
 const FILE_TRANSFER_UI_WINDOW_WIDTH: u16 = 800;
@@ -87,14 +86,14 @@ pub enum FileTransferStatus {
 
 pub(crate) fn spawn_file_transfer_ui_window(
     parent: &Window,
-    elwt: &EventLoopWindowTarget<RemoteEvent>,
+    event_loop: &ActiveEventLoop,
     file_transfer_ui_factory: &dyn FileTransferUiFactory,
 ) -> anyhow::Result<Box<dyn FileTransferWindow>> {
     let file_transfer_ui_window = spawn_child_window(
         parent,
         FILE_TRANSFER_UI_WINDOW_WIDTH,
         FILE_TRANSFER_UI_WINDOW_HEIGHT,
-        elwt,
+        event_loop,
         "IronVNC File Transfer UI",
     )
     .context("failed to spawn a file transfer UI window")?;
@@ -127,6 +126,8 @@ pub(crate) fn handle_file_transfer_ui_event(
             },
             FileTransferRemoteEvent::UploadFile(path) => file_transfer_ui.upload_file(path)?,
         }
+
+        file_transfer_ui.poll_events()?
     }
     Ok(())
 }

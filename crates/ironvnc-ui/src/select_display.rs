@@ -1,6 +1,6 @@
 use iced::widget::{button, column, container, scrollable, text};
-use iced::{Command, Element, Theme};
-use iced_core::{Alignment, Color, Length};
+use iced::{Element, Task, Theme};
+use iced_core::{Color, Length};
 use iced_winit::runtime::Program;
 use ironvnc_softbuffer::RemoteDisplay;
 
@@ -33,13 +33,13 @@ impl<S: DisplaySelector> Program for DisplaySelectUi<S> {
     type Theme = Theme;
     type Message = SelectDisplayMessage;
 
-    fn update(&mut self, message: Self::Message) -> Command<Self::Message> {
+    fn update(&mut self, message: Self::Message) -> Task<Self::Message> {
         match message {
             SelectDisplayMessage::SelectDisplay(display_id) => {
                 self.display_selector.select_display(display_id);
             }
         }
-        Command::none()
+        Task::none()
     }
 
     fn view(&self) -> iced_core::Element<'_, Self::Message, Self::Theme, Self::Renderer> {
@@ -49,7 +49,7 @@ impl<S: DisplaySelector> Program for DisplaySelectUi<S> {
                 id, display.width, display.height, display.scale_factor
             ))
             .size(18)
-            .style(iced::theme::Text::Color(Color::BLACK));
+            .color(Color::BLACK);
 
             let button = button(label);
 
@@ -64,7 +64,9 @@ impl<S: DisplaySelector> Program for DisplaySelectUi<S> {
         .spacing(10)
         .into();
 
-        let content = column![displays].spacing(20).align_items(Alignment::Center);
-        scrollable(container(content).padding(20).width(Length::Fill).center_x()).into()
+        let content = column![displays]
+            .spacing(20)
+            .align_x(iced::alignment::Horizontal::Center);
+        scrollable(container(content).padding(20).center_x(Length::Fill)).into()
     }
 }
