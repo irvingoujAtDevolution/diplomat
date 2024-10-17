@@ -1,6 +1,6 @@
 use ironvnc_core::{GetHint, Hint, VncSlice};
 use ironvnc_vmware_pdu::client_messages::{AudioAck, ClientAcknowledge, ClientCaps, KeyEvent, VmrcClientMessage};
-use ironvnc_vmware_pdu::server_messages::{Audio, AudioMixer, OwnedVmrcServerMessage, ServerCaps, VmrcServerMessage};
+use ironvnc_vmware_pdu::server_messages::{Audio,Heartbeat,  AudioMixer, OwnedVmrcServerMessage, ServerCaps, VmrcServerMessage};
 use proptest::collection::vec;
 use proptest::prelude::prop;
 use proptest::prop_oneof;
@@ -42,6 +42,7 @@ pub fn server_message() -> impl Strategy<Value = OwnedVmrcServerMessage> {
         server_caps().prop_map(VmrcServerMessage::Caps),
         audio().prop_map(VmrcServerMessage::Audio),
         audio_mixer().prop_map(VmrcServerMessage::AudioMixer),
+        heartbeat().prop_map(VmrcServerMessage::Heartbeat),
     ]
 }
 
@@ -95,4 +96,8 @@ fn client_acknowledgment() -> impl Strategy<Value = ClientAcknowledge> {
         request_id,
         render_time,
     })
+}
+        
+fn heartbeat() -> impl Strategy<Value = Heartbeat> {
+    prop::num::i16::ANY.prop_map(|interval| Heartbeat { interval })
 }

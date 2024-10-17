@@ -42,6 +42,9 @@ impl MessageHandler for ServerMessageHandler {
             VmrcServerMessage::AudioMixer(audio_mixer) => {
                 debug!(?audio_mixer, "Received message");
             }
+            VmrcServerMessage::Heartbeat(heartbeat) => {
+                debug!(?heartbeat, "Received message");
+            }
         }
 
         Ok(())
