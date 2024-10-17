@@ -1,6 +1,10 @@
 use ironvnc_core::{GetHint, Hint, VncSlice};
-use ironvnc_vmware_pdu::client_messages::{AudioAck, ClientAcknowledge, ClientCaps, KeyEvent, VmrcClientMessage};
-use ironvnc_vmware_pdu::server_messages::{Audio,Heartbeat,  AudioMixer, OwnedVmrcServerMessage, ServerCaps, VmrcServerMessage};
+use ironvnc_vmware_pdu::client_messages::{
+    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, VmrcClientMessage,
+};
+use ironvnc_vmware_pdu::server_messages::{
+    Audio, AudioMixer, Heartbeat, OwnedVmrcServerMessage, ServerCaps, VmrcServerMessage,
+};
 use proptest::collection::vec;
 use proptest::prelude::prop;
 use proptest::prop_oneof;
@@ -22,6 +26,7 @@ pub fn client_message() -> impl Strategy<Value = VmrcClientMessage> {
         key_event().prop_map(VmrcClientMessage::KeyEvent),
         audio_ack().prop_map(VmrcClientMessage::AudioAck),
         client_acknowledgment().prop_map(VmrcClientMessage::Acknowledge),
+        cache_info().prop_map(VmrcClientMessage::CacheInfo),
     ]
 }
 
@@ -97,7 +102,17 @@ fn client_acknowledgment() -> impl Strategy<Value = ClientAcknowledge> {
         render_time,
     })
 }
-        
+
 fn heartbeat() -> impl Strategy<Value = Heartbeat> {
     prop::num::i16::ANY.prop_map(|interval| Heartbeat { interval })
+}
+
+fn cache_info() -> impl Strategy<Value = CacheInfo> {
+    (prop::num::u32::ANY, prop::num::i16::ANY, prop::num::u32::ANY).prop_map(
+        |(flags, cache_size_entries, cache_size_kb)| CacheInfo {
+            flags: CacheInfoFlags::from_bits(flags).expect("shouldn't fail with valid input"),
+            cache_size_entries,
+            cache_size_kb,
+        },
+    )
 }

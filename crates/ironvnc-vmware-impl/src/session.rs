@@ -1,6 +1,6 @@
 use ironvnc_core::{Decode, Encode, Error, FindLength, TypeTag, WriteBuf};
 use ironvnc_session::{MessageHandler, Session, SessionCtx, SessionPreset, SessionResult};
-use ironvnc_vmware_pdu::client_messages::{ClientCaps, VmrcClientMessage};
+use ironvnc_vmware_pdu::client_messages::{CacheInfo, CacheInfoFlags, ClientCaps, VmrcClientMessage};
 use ironvnc_vmware_pdu::server_messages::{ServerCaps, VmrcServerMessage};
 
 pub struct VmrcPreset;
@@ -33,7 +33,7 @@ impl MessageHandler for ServerMessageHandler {
                 if caps.contains(ServerCaps::CLIENT_CAPS) {
                     send_client_caps(out)?;
                 } else if caps.contains(ServerCaps::UPDATE_CACHE_INFO) {
-                    info!("Server requested cache info update");
+                    send_cache_info(out)?;
                 }
             }
             VmrcServerMessage::Audio(audio) => {
@@ -57,6 +57,20 @@ fn send_client_caps(out: &mut WriteBuf) -> SessionResult<()> {
     // Reference: https://github.com/Devolutions/freevnc/blob/9a0c564450afb777346da1904e890a02dd6b1be4/libfreevnc/vmrc.c#L966
     let caps = ClientCaps::HEARTBEAT | ClientCaps::AUDIO_ACK | ClientCaps::SET_RECONNECT_TOKEN;
     VmrcClientMessage::Caps(caps).encode_buf(out)?;
+
+    Ok(())
+}
+
+fn send_cache_info(out: &mut WriteBuf) -> SessionResult<()> {
+    // FreeVNC sends these values. We do the same.
+    //
+    // Reference: https://github.com/Devolutions/freevnc/blob/9a0c564450afb777346da1904e890a02dd6b1be4/libfreevnc/vmrc.c#L519
+    VmrcClientMessage::CacheInfo(CacheInfo {
+        flags: CacheInfoFlags::REPLAY | CacheInfoFlags::DISABLE_OFFSCREEN_SURFACE,
+        cache_size_entries: 1024,
+        cache_size_kb: 102400,
+    })
+    .encode_buf(out)?;
 
     Ok(())
 }

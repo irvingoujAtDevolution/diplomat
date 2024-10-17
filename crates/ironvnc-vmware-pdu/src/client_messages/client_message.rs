@@ -4,7 +4,7 @@ use ironvnc_core::{
     StaticName, TypeTag, WriteCursor,
 };
 
-use crate::client_messages::{AudioAck, ClientAcknowledge, ClientCaps, KeyEvent};
+use crate::client_messages::{AudioAck, CacheInfo, ClientAcknowledge, ClientCaps, KeyEvent};
 use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -31,6 +31,7 @@ pub enum VmrcClientMessage {
     KeyEvent(KeyEvent),
     AudioAck(AudioAck),
     Acknowledge(ClientAcknowledge),
+    CacheInfo(CacheInfo),
 }
 
 impl VmrcClientMessage {
@@ -40,6 +41,7 @@ impl VmrcClientMessage {
             VmrcClientMessage::KeyEvent(_) => ClientHeaderSubType::KEY_EVENT,
             VmrcClientMessage::AudioAck(_) => ClientHeaderSubType::AUDIO_ACKNOWLEDGE,
             VmrcClientMessage::Acknowledge(_) => ClientHeaderSubType::ACKNOWLEDGE,
+            VmrcClientMessage::CacheInfo(_) => ClientHeaderSubType::UPDATE_CACHE_INFO,
         }
     }
 }
@@ -86,6 +88,7 @@ impl EncodeBody for VmrcClientMessage {
             VmrcClientMessage::KeyEvent(key_event) => key_event.encode_cursor(dst)?,
             VmrcClientMessage::AudioAck(audio_ack) => audio_ack.encode_cursor(dst)?,
             VmrcClientMessage::Acknowledge(ack) => ack.encode_cursor(dst)?,
+            VmrcClientMessage::CacheInfo(cache_info) => cache_info.encode_cursor(dst)?,
         }
 
         Ok(())
@@ -97,6 +100,7 @@ impl EncodeBody for VmrcClientMessage {
             VmrcClientMessage::KeyEvent(key_event) => key_event.frame_length(),
             VmrcClientMessage::AudioAck(audio_ack) => audio_ack.frame_length(),
             VmrcClientMessage::Acknowledge(ack) => ack.frame_length(),
+            VmrcClientMessage::CacheInfo(cache_info) => cache_info.frame_length(),
         };
         message_len + Self::BODY_FIXED_PART_SIZE
     }
@@ -125,6 +129,7 @@ impl<'de> DecodeBody<'de> for VmrcClientMessage {
             ClientHeaderSubType::ACKNOWLEDGE => {
                 Ok(Self::Acknowledge(ClientAcknowledge::decode_cursor(src, message_len)?))
             }
+            ClientHeaderSubType::UPDATE_CACHE_INFO => Ok(Self::CacheInfo(CacheInfo::decode_cursor(src, message_len)?)),
             _ => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "subtype",
@@ -140,6 +145,7 @@ pub enum VmrcClientMessageHint {
     KeyEvent,
     AudioAck,
     Acknowledge,
+    CacheInfo,
 }
 
 impl Hint for VmrcClientMessageHint {
@@ -149,6 +155,7 @@ impl Hint for VmrcClientMessageHint {
             VmrcClientMessageHint::KeyEvent => "KeyEvent",
             VmrcClientMessageHint::AudioAck => "AudioAck",
             VmrcClientMessageHint::Acknowledge => "ClientAcknowledge",
+            VmrcClientMessageHint::CacheInfo => "CacheInfo",
         }
     }
 }
@@ -160,6 +167,7 @@ impl GetHint for VmrcClientMessage {
             VmrcClientMessage::KeyEvent(_) => &VmrcClientMessageHint::KeyEvent,
             VmrcClientMessage::AudioAck(_) => &VmrcClientMessageHint::AudioAck,
             VmrcClientMessage::Acknowledge(_) => &VmrcClientMessageHint::Acknowledge,
+            VmrcClientMessage::CacheInfo(_) => &VmrcClientMessageHint::CacheInfo,
         }
     }
 }
