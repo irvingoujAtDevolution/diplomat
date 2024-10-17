@@ -3,7 +3,8 @@ use ironvnc_vmware_pdu::client_messages::{
     AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, VmrcClientMessage,
 };
 use ironvnc_vmware_pdu::server_messages::{
-    Audio, AudioMixer, Heartbeat, OwnedVmrcServerMessage, ServerCaps, VmrcServerMessage,
+    Audio, AudioMixer, CacheOperation, Heartbeat, OwnedVmrcCacheUpdate, OwnedVmrcServerMessage, ServerCaps,
+    VmrcCacheUpdate, VmrcServerMessage,
 };
 use proptest::collection::vec;
 use proptest::prelude::prop;
@@ -16,6 +17,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     prop_oneof![
         payload(client_message()).prop_map(|(message, payload)| (message.hint(), payload)),
         payload(server_message()).prop_map(|(message, payload)| (message.hint(), payload)),
+        payload(vmrc_cache_update()).prop_map(|(message, payload)| (message.hint(), payload)),
     ]
     .no_shrink()
 }
@@ -115,4 +117,59 @@ fn cache_info() -> impl Strategy<Value = CacheInfo> {
             cache_size_kb,
         },
     )
+}
+
+pub fn vmrc_cache_update() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
+    prop_oneof![opcode_init(), opcode_begin(), opcode_end(), opcode_replay()]
+}
+
+fn opcode_init() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
+    (prop::num::i16::ANY, prop::num::i16::ANY, prop::num::i16::ANY).prop_map(|(slot, length, cache_entries)| {
+        VmrcCacheUpdate {
+            operation: CacheOperation::Init { length, cache_entries },
+            slot,
+        }
+    })
+}
+
+fn opcode_begin() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
+    (0..100i16)
+        .prop_flat_map(|length| {
+            (
+                prop::num::i16::ANY,
+                vec(prop::num::u8::ANY, length as usize).prop_map(VncSlice::from_bytes),
+            )
+        })
+        .prop_map(|(slot, data)| VmrcCacheUpdate {
+            operation: CacheOperation::Begin { data },
+            slot,
+        })
+}
+
+fn opcode_end() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
+    (0..100i16)
+        .prop_flat_map(|length| {
+            (
+                prop::num::i16::ANY,
+                vec(prop::num::u8::ANY, length as usize).prop_map(VncSlice::from_bytes),
+            )
+        })
+        .prop_map(|(slot, data)| VmrcCacheUpdate {
+            operation: CacheOperation::End { data },
+            slot,
+        })
+}
+
+fn opcode_replay() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
+    (0..100i16)
+        .prop_flat_map(|length| {
+            (
+                prop::num::i16::ANY,
+                vec(prop::num::u8::ANY, length as usize).prop_map(VncSlice::from_bytes),
+            )
+        })
+        .prop_map(|(slot, data)| VmrcCacheUpdate {
+            operation: CacheOperation::Replay { data },
+            slot,
+        })
 }

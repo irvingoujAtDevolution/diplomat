@@ -1,6 +1,6 @@
 use std::mem::size_of_val;
 
-use ironvnc_core::{EncodingId, FindLength as _, OwnedRectangle, PixelFormat, RectangleHeader, VncVec};
+use ironvnc_core::{Encode, EncodingId, FindLength as _, OwnedRectangle, PixelFormat, RectangleHeader, VncVec};
 use ironvnc_rfbext_pdu::screen::Screen;
 use proptest::collection::vec;
 use proptest::prelude::{any, prop};
@@ -9,6 +9,7 @@ use proptest::strategy::{BoxedStrategy, Just, Strategy};
 
 use crate::rfb::hextile::hextile_encoding_data_strategy;
 use crate::rfb::tight::tight_encoding;
+use crate::vmrc::vmrc_cache_update;
 
 pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
     prop_oneof![
@@ -30,6 +31,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::LAST_RECT),
         Just(EncodingId::JPEG_HIGH),
         Just(EncodingId::JPEG_LOW),
+        Just(EncodingId::VMWARE_UPDATE_CACHE),
     ]
     .no_shrink()
 }
@@ -168,6 +170,15 @@ pub fn encoding_data(
             EncodingId::LAST_RECT => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
             EncodingId::JPEG_HIGH => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
             EncodingId::JPEG_LOW => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
+            EncodingId::VMWARE_UPDATE_CACHE => vmrc_cache_update()
+                .prop_map(|cache_update| {
+                    cache_update
+                        .encode_vec()
+                        .expect("shouldn't fail with a valid structure")
+                })
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()
