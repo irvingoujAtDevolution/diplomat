@@ -175,6 +175,12 @@ impl<'a> ReadCursor<'a> {
         Self::pack_high_low_to_u64(high, low)
     }
 
+    /// Reads 8-bits BE-encoded integer from the underlying in-memory buffer.
+    #[track_caller]
+    pub fn read_i8(&mut self) -> i8 {
+        i8::from_be_bytes(self.read_array::<1>())
+    }
+
     /// Reads 16-bits BE-encoded integer from the underlying in-memory buffer.
     #[track_caller]
     pub fn read_i16(&mut self) -> i16 {
@@ -445,6 +451,12 @@ impl<'a> WriteCursor<'a> {
 
         self.write_u32_le(size_high);
         self.write_u32_le(size_low);
+    }
+
+    /// Writes 8-bits BE-encoded integer into the underlying in-memory buffer.
+    #[track_caller]
+    pub fn write_i8(&mut self, value: i8) {
+        self.write_array(&value.to_be_bytes())
     }
 
     /// Writes 16-bits BE-encoded integer into the underlying in-memory buffer.

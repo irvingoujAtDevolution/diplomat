@@ -4,7 +4,7 @@ use ironvnc_core::{
     StaticName, TypeTag, WriteCursor,
 };
 
-use crate::client_messages::{AudioAck, ClientCaps, KeyEvent};
+use crate::client_messages::{AudioAck, ClientAcknowledge, ClientCaps, KeyEvent};
 use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -30,6 +30,7 @@ pub enum VmrcClientMessage {
     Caps(ClientCaps),
     KeyEvent(KeyEvent),
     AudioAck(AudioAck),
+    Acknowledge(ClientAcknowledge),
 }
 
 impl VmrcClientMessage {
@@ -38,6 +39,7 @@ impl VmrcClientMessage {
             VmrcClientMessage::Caps(_) => ClientHeaderSubType::CAPS,
             VmrcClientMessage::KeyEvent(_) => ClientHeaderSubType::KEY_EVENT,
             VmrcClientMessage::AudioAck(_) => ClientHeaderSubType::AUDIO_ACKNOWLEDGE,
+            VmrcClientMessage::Acknowledge(_) => ClientHeaderSubType::ACKNOWLEDGE,
         }
     }
 }
@@ -83,6 +85,7 @@ impl EncodeBody for VmrcClientMessage {
             VmrcClientMessage::Caps(caps) => caps.encode_cursor(dst)?,
             VmrcClientMessage::KeyEvent(key_event) => key_event.encode_cursor(dst)?,
             VmrcClientMessage::AudioAck(audio_ack) => audio_ack.encode_cursor(dst)?,
+            VmrcClientMessage::Acknowledge(ack) => ack.encode_cursor(dst)?,
         }
 
         Ok(())
@@ -93,6 +96,7 @@ impl EncodeBody for VmrcClientMessage {
             VmrcClientMessage::Caps(caps) => caps.frame_length(),
             VmrcClientMessage::KeyEvent(key_event) => key_event.frame_length(),
             VmrcClientMessage::AudioAck(audio_ack) => audio_ack.frame_length(),
+            VmrcClientMessage::Acknowledge(ack) => ack.frame_length(),
         };
         message_len + Self::BODY_FIXED_PART_SIZE
     }
@@ -118,6 +122,9 @@ impl<'de> DecodeBody<'de> for VmrcClientMessage {
             ClientHeaderSubType::CAPS => Ok(Self::Caps(ClientCaps::decode_cursor(src, message_len)?)),
             ClientHeaderSubType::KEY_EVENT => Ok(Self::KeyEvent(KeyEvent::decode_cursor(src, message_len)?)),
             ClientHeaderSubType::AUDIO_ACKNOWLEDGE => Ok(Self::AudioAck(AudioAck::decode_cursor(src, message_len)?)),
+            ClientHeaderSubType::ACKNOWLEDGE => {
+                Ok(Self::Acknowledge(ClientAcknowledge::decode_cursor(src, message_len)?))
+            }
             _ => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "subtype",
@@ -132,6 +139,7 @@ pub enum VmrcClientMessageHint {
     Caps,
     KeyEvent,
     AudioAck,
+    Acknowledge,
 }
 
 impl Hint for VmrcClientMessageHint {
@@ -140,6 +148,7 @@ impl Hint for VmrcClientMessageHint {
             VmrcClientMessageHint::Caps => "ClientCaps",
             VmrcClientMessageHint::KeyEvent => "KeyEvent",
             VmrcClientMessageHint::AudioAck => "AudioAck",
+            VmrcClientMessageHint::Acknowledge => "ClientAcknowledge",
         }
     }
 }
@@ -150,6 +159,7 @@ impl GetHint for VmrcClientMessage {
             VmrcClientMessage::Caps(_) => &VmrcClientMessageHint::Caps,
             VmrcClientMessage::KeyEvent(_) => &VmrcClientMessageHint::KeyEvent,
             VmrcClientMessage::AudioAck(_) => &VmrcClientMessageHint::AudioAck,
+            VmrcClientMessage::Acknowledge(_) => &VmrcClientMessageHint::Acknowledge,
         }
     }
 }
