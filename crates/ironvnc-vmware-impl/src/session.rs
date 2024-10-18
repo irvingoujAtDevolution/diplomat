@@ -1,7 +1,7 @@
 use ironvnc_core::{Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf};
 use ironvnc_session::{make_rectangle_handler, MessageHandler, Session, SessionCtx, SessionPreset, SessionResult};
 use ironvnc_vmware_pdu::client_messages::{CacheInfo, CacheInfoFlags, ClientCaps, VmrcClientMessage};
-use ironvnc_vmware_pdu::server_messages::{ServerCaps, VmrcCacheUpdate, VmrcServerMessage};
+use ironvnc_vmware_pdu::server_messages::{ServerCaps, VmrcCacheUpdate, VmrcServerMessage, VmrcStampUpdate};
 
 pub struct VmrcPreset;
 
@@ -12,6 +12,7 @@ impl SessionPreset for VmrcPreset {
             EncodingId::VMWARE_UPDATE_CACHE,
             on_cache_update,
         )));
+        session.register_rectangle_handler(make_rectangle_handler(on_frame_stamp));
     }
 }
 
@@ -85,6 +86,12 @@ fn send_cache_info(out: &mut WriteBuf) -> SessionResult<()> {
 fn on_cache_update(_: &mut SessionCtx, _: RectangleHeader, payload: &[u8]) -> SessionResult<()> {
     let cache_update = VmrcCacheUpdate::decode(payload)?;
     info!(?cache_update, "Received");
+
+    Ok(())
+}
+
+fn on_frame_stamp(stamp_update: VmrcStampUpdate, _: RectangleHeader) -> SessionResult<()> {
+    debug!(?stamp_update, "Received");
 
     Ok(())
 }

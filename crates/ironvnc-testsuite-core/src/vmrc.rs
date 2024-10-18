@@ -4,7 +4,7 @@ use ironvnc_vmware_pdu::client_messages::{
 };
 use ironvnc_vmware_pdu::server_messages::{
     Audio, AudioMixer, CacheOperation, Heartbeat, OwnedVmrcCacheUpdate, OwnedVmrcServerMessage, ServerCaps,
-    SessionClose, VmrcCacheUpdate, VmrcServerMessage,
+    SessionClose, VmrcCacheUpdate, VmrcServerMessage, VmrcStampUpdate,
 };
 use proptest::collection::vec;
 use proptest::prelude::prop;
@@ -177,4 +177,8 @@ fn opcode_replay() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
 
 fn session_close() -> impl Strategy<Value = SessionClose> {
     prop::num::i32::ANY.prop_map(|unknown| SessionClose { unknown })
+}
+
+pub fn vmrc_stamp_update() -> impl Strategy<Value = VmrcStampUpdate> {
+    prop::num::i64::ANY.prop_map(|frame_time| VmrcStampUpdate { frame_time })
 }
