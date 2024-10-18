@@ -5,7 +5,7 @@ use ironvnc_core::{
 };
 
 use crate::server_messages::heartbeat::Heartbeat;
-use crate::server_messages::{Audio, AudioMixer, ServerCaps};
+use crate::server_messages::{Audio, AudioMixer, ServerCaps, SessionClose};
 use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -27,6 +27,7 @@ pub enum VmrcServerMessage<'a> {
     Audio(Audio<'a>),
     AudioMixer(AudioMixer),
     Heartbeat(Heartbeat),
+    SessionClose(SessionClose),
 }
 
 impl VmrcServerMessage<'_> {
@@ -36,6 +37,7 @@ impl VmrcServerMessage<'_> {
             VmrcServerMessage::Audio(_) => ServerHeaderSubType::AUDIO,
             VmrcServerMessage::AudioMixer(_) => ServerHeaderSubType::AUDIO_MIXER,
             VmrcServerMessage::Heartbeat(_) => ServerHeaderSubType::HEARTBEAT,
+            VmrcServerMessage::SessionClose(_) => ServerHeaderSubType::SESSION_CLOSE,
         }
     }
 }
@@ -74,6 +76,7 @@ pub enum VmrcServerMessageHint {
     Audio,
     AudioMixer,
     Heartbeat,
+    SessionCLose,
 }
 
 impl Hint for VmrcServerMessageHint {
@@ -83,6 +86,7 @@ impl Hint for VmrcServerMessageHint {
             VmrcServerMessageHint::Audio => "Audio",
             VmrcServerMessageHint::AudioMixer => "AudioMixer",
             VmrcServerMessageHint::Heartbeat => "Heartbeat",
+            VmrcServerMessageHint::SessionCLose => "SessionClose",
         }
     }
 }
@@ -94,6 +98,7 @@ impl GetHint for VmrcServerMessage<'_> {
             VmrcServerMessage::Audio(_) => &VmrcServerMessageHint::Audio,
             VmrcServerMessage::AudioMixer(_) => &VmrcServerMessageHint::AudioMixer,
             VmrcServerMessage::Heartbeat(_) => &VmrcServerMessageHint::Heartbeat,
+            VmrcServerMessage::SessionClose(_) => &VmrcServerMessageHint::SessionCLose,
         }
     }
 }
@@ -112,6 +117,7 @@ impl EncodeBody for VmrcServerMessage<'_> {
             VmrcServerMessage::Audio(audio) => audio.encode_cursor(dst)?,
             VmrcServerMessage::AudioMixer(audio_mixer) => audio_mixer.encode_cursor(dst)?,
             VmrcServerMessage::Heartbeat(heartbeat) => heartbeat.encode_cursor(dst)?,
+            VmrcServerMessage::SessionClose(session_close) => session_close.encode_cursor(dst)?,
         }
 
         Ok(())
@@ -123,6 +129,7 @@ impl EncodeBody for VmrcServerMessage<'_> {
             VmrcServerMessage::Audio(audio) => audio.frame_length(),
             VmrcServerMessage::AudioMixer(audio_mixer) => audio_mixer.frame_length(),
             VmrcServerMessage::Heartbeat(heartbeat) => heartbeat.frame_length(),
+            VmrcServerMessage::SessionClose(session_close) => session_close.frame_length(),
         };
         message_len + Self::BODY_FIXED_PART_SIZE
     }
@@ -151,6 +158,9 @@ impl<'a, 'de: 'a> DecodeBody<'de> for VmrcServerMessage<'a> {
             ServerHeaderSubType::AUDIO => Ok(Self::Audio(Audio::decode_cursor(src, message_len)?)),
             ServerHeaderSubType::AUDIO_MIXER => Ok(Self::AudioMixer(AudioMixer::decode_cursor(src, message_len)?)),
             ServerHeaderSubType::HEARTBEAT => Ok(Self::Heartbeat(Heartbeat::decode_cursor(src, message_len)?)),
+            ServerHeaderSubType::SESSION_CLOSE => {
+                Ok(Self::SessionClose(SessionClose::decode_cursor(src, message_len)?))
+            }
             _ => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "subtype",
@@ -169,6 +179,7 @@ impl IntoOwned for VmrcServerMessage<'_> {
             VmrcServerMessage::Audio(audio) => VmrcServerMessage::Audio(audio.into_owned()),
             VmrcServerMessage::AudioMixer(audio) => VmrcServerMessage::AudioMixer(audio),
             VmrcServerMessage::Heartbeat(heartbeat) => VmrcServerMessage::Heartbeat(heartbeat),
+            VmrcServerMessage::SessionClose(session_close) => VmrcServerMessage::SessionClose(session_close),
         }
     }
 }

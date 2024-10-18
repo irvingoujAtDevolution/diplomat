@@ -49,6 +49,9 @@ impl MessageHandler for ServerMessageHandler {
             VmrcServerMessage::Heartbeat(heartbeat) => {
                 debug!(?heartbeat, "Received message");
             }
+            VmrcServerMessage::SessionClose(session_close) => {
+                debug!(?session_close, "Received message");
+            }
         }
 
         Ok(())
