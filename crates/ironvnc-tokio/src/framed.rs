@@ -16,9 +16,9 @@ where
     S: Send + Sync + Unpin + AsyncRead,
 {
     type ReadFut<'r>
-    = Pin<Box<dyn std::future::Future<Output = io::Result<usize>> + Send + Sync + 'r>>
-        where
-            Self: 'r;
+        = Pin<Box<dyn std::future::Future<Output = io::Result<usize>> + Send + Sync + 'r>>
+    where
+        Self: 'r;
 
     fn read<'a>(&'a mut self, buf: &'a mut BytesMut) -> Self::ReadFut<'a> {
         Box::pin(async { self.inner.read_buf(buf).await })
@@ -29,9 +29,10 @@ impl<S> FramedWrite for TokioStream<S>
 where
     S: Send + Sync + Unpin + AsyncWrite,
 {
-    type WriteAllFut<'w> = Pin<Box<dyn std::future::Future<Output = io::Result<()>> + Send + Sync + 'w>>
-        where
-            Self: 'w;
+    type WriteAllFut<'w>
+        = Pin<Box<dyn std::future::Future<Output = io::Result<()>> + Send + Sync + 'w>>
+    where
+        Self: 'w;
 
     fn write_all<'a>(&'a mut self, buf: &'a [u8]) -> Self::WriteAllFut<'a> {
         Box::pin(async {
@@ -93,9 +94,10 @@ impl<S> FramedRead for LocalTokioStream<S>
 where
     S: Unpin + AsyncRead,
 {
-    type ReadFut<'read> = Pin<Box<dyn std::future::Future<Output = io::Result<usize>> + 'read>>
-        where
-            Self: 'read;
+    type ReadFut<'read>
+        = Pin<Box<dyn std::future::Future<Output = io::Result<usize>> + 'read>>
+    where
+        Self: 'read;
 
     fn read<'a>(&'a mut self, buf: &'a mut BytesMut) -> Self::ReadFut<'a> {
         use tokio::io::AsyncReadExt as _;
@@ -108,9 +110,10 @@ impl<S> FramedWrite for LocalTokioStream<S>
 where
     S: Unpin + AsyncWrite,
 {
-    type WriteAllFut<'write> = Pin<Box<dyn std::future::Future<Output = io::Result<()>> + 'write>>
-        where
-            Self: 'write;
+    type WriteAllFut<'write>
+        = Pin<Box<dyn std::future::Future<Output = io::Result<()>> + 'write>>
+    where
+        Self: 'write;
 
     fn write_all<'a>(&'a mut self, buf: &'a [u8]) -> Self::WriteAllFut<'a> {
         use tokio::io::AsyncWriteExt as _;

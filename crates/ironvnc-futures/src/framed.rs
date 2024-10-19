@@ -35,9 +35,10 @@ impl<S> FramedRead for FuturesStream<S>
 where
     S: Send + Sync + Unpin + AsyncRead,
 {
-    type ReadFut<'read> = Pin<Box<dyn std::future::Future<Output = io::Result<usize>> + Send + Sync + 'read>>
-        where
-            Self: 'read;
+    type ReadFut<'read>
+        = Pin<Box<dyn std::future::Future<Output = io::Result<usize>> + Send + Sync + 'read>>
+    where
+        Self: 'read;
 
     fn read<'a>(&'a mut self, buf: &'a mut BytesMut) -> Self::ReadFut<'a> {
         use futures_util::io::AsyncReadExt as _;
@@ -57,9 +58,10 @@ impl<S> FramedWrite for FuturesStream<S>
 where
     S: Send + Sync + Unpin + AsyncWrite,
 {
-    type WriteAllFut<'write> = Pin<Box<dyn std::future::Future<Output = io::Result<()>> + Send + Sync + 'write>>
-        where
-            Self: 'write;
+    type WriteAllFut<'write>
+        = Pin<Box<dyn std::future::Future<Output = io::Result<()>> + Send + Sync + 'write>>
+    where
+        Self: 'write;
 
     fn write_all<'a>(&'a mut self, buf: &'a [u8]) -> Self::WriteAllFut<'a> {
         use futures_util::io::AsyncWriteExt as _;
@@ -103,9 +105,10 @@ impl<S> FramedRead for LocalFuturesStream<S>
 where
     S: Unpin + AsyncRead,
 {
-    type ReadFut<'read> = Pin<Box<dyn std::future::Future<Output = io::Result<usize>> + 'read>>
-        where
-            Self: 'read;
+    type ReadFut<'read>
+        = Pin<Box<dyn std::future::Future<Output = io::Result<usize>> + 'read>>
+    where
+        Self: 'read;
 
     fn read<'a>(&'a mut self, buf: &'a mut BytesMut) -> Self::ReadFut<'a> {
         use futures_util::io::AsyncReadExt as _;
@@ -125,9 +128,10 @@ impl<S> FramedWrite for LocalFuturesStream<S>
 where
     S: Unpin + AsyncWrite,
 {
-    type WriteAllFut<'write> = Pin<Box<dyn std::future::Future<Output = io::Result<()>> + 'write>>
-        where
-            Self: 'write;
+    type WriteAllFut<'write>
+        = Pin<Box<dyn std::future::Future<Output = io::Result<()>> + 'write>>
+    where
+        Self: 'write;
 
     fn write_all<'a>(&'a mut self, buf: &'a [u8]) -> Self::WriteAllFut<'a> {
         use futures_util::io::AsyncWriteExt as _;
