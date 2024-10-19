@@ -66,6 +66,12 @@ pub struct Args {
     /// high - ask server for full resolution.
     #[arg(long, default_value = "high")]
     pub resolution_quality: ResolutionQuality,
+
+    /// Specify target VM.
+    ///
+    /// Specific for VMware Remote Console.
+    #[arg(long = "vmid")]
+    pub vmid: Option<String>,
 }
 
 impl Args {

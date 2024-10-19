@@ -5,7 +5,6 @@ use anyhow::Context as _;
 use ironvnc::connector::GenericAuthIdentity;
 use ironvnc_softbuffer::Frontend;
 use ironvnc_viewer::chat::NativeChatFactory;
-use ironvnc_viewer::cli;
 use ironvnc_viewer::cli::Args;
 use ironvnc_viewer::file_transfer_ui::NativeFileTransferUiFactory;
 use ironvnc_viewer::select_display::NativeDisplaySelectFactory;
@@ -13,7 +12,7 @@ use ironvnc_viewer::session::{SessionOptions, VncSession};
 use rand_core::OsRng;
 
 fn main() -> anyhow::Result<()> {
-    let args = cli::Args::parse();
+    let args = Args::parse();
     setup_logger();
 
     debug!("Args: {args:?}");
@@ -29,6 +28,8 @@ fn main() -> anyhow::Result<()> {
     let password = args.password.clone();
     let wheel_speed_factor = args.wheel_speed_factor;
 
+    let vmid = args.vmid.clone();
+
     let enable_clipboard = !args.disable_clipboard;
 
     let vnc_session = VncSession::init(
@@ -37,6 +38,7 @@ fn main() -> anyhow::Result<()> {
         GenericAuthIdentity::new(username, password, Some(Box::<OsRng>::default())),
         args_to_session_options(args)?,
         wheel_speed_factor,
+        vmid,
     );
     let ui_event_handler = vnc_session.ui_event_handler();
 

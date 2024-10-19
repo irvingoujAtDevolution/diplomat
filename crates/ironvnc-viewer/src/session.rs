@@ -28,20 +28,25 @@ use ironvnc::ultravnc_impl::{
 use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
+use ironvnc_async::framed::Framed;
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FrontendHandle, InputEvent,
     RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
 };
-use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, TokioRa2Stream};
+use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, LocalTokioStream, TokioRa2Stream};
 use smallvec::SmallVec;
 use time::OffsetDateTime;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
+use tokio_tungstenite::tungstenite;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
+use crate::certificate_verification;
 use crate::file_transfer::{NativeFileSystemProvider, NativeZipArchiver};
 use crate::security_selector::IronSecuritySelector;
+use crate::vmrc_https_client::VmrcHttpsClient;
 use crate::vnc_ui_event_handler::VncUiEventHandler;
 
 pub struct SessionOptions {
@@ -61,6 +66,7 @@ pub struct VncSession {
     auth_identity: GenericAuthIdentity,
     options: SessionOptions,
     wheel_speed_factor: f32,
+    vmid: Option<String>,
 }
 
 impl VncSession {
@@ -70,6 +76,7 @@ impl VncSession {
         auth_identity: GenericAuthIdentity,
         options: SessionOptions,
         wheel_speed_factor: f32,
+        vmid: Option<String>,
     ) -> Self {
         let (input_event_tx, input_event_rx) = mpsc::unbounded_channel();
 
@@ -81,6 +88,7 @@ impl VncSession {
             auth_identity,
             options,
             wheel_speed_factor,
+            vmid,
         }
     }
 
@@ -99,11 +107,12 @@ impl VncSession {
             auth_identity,
             options,
             wheel_speed_factor,
+            vmid,
         } = self;
 
         info!(%host, %port, "Connecting to server...");
 
-        let connect_result = connect(host, port, auth_identity).await.context("connect");
+        let connect_result = connect(host, port, auth_identity, vmid).await.context("connect");
 
         let (connection_result, mut framed) = match connect_result {
             Ok(value) => value,
@@ -156,14 +165,96 @@ async fn connect(
     host: String,
     port: u16,
     auth_identity: GenericAuthIdentity,
+    vmid: Option<String>,
 ) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>)> {
-    let stream = TcpStream::connect((host.clone(), port))
-        .await
-        .context("couldn't connect to host using TCP")?;
-    let mut framed = LocalTokioFramed::new(stream);
+    match vmid {
+        None => {
+            let stream = TcpStream::connect((host.clone(), port))
+                .await
+                .context("couldn't connect to host using TCP")?;
+            let framed = LocalTokioFramed::new(stream);
 
-    trace!("TCP connection established");
+            trace!("TCP connection established");
 
+            connect_vnc(host, auth_identity, framed).await
+        }
+        Some(vmid) => {
+            let https_client = VmrcHttpsClient::start_session(
+                host.clone(),
+                auth_identity
+                    .username
+                    .clone()
+                    .expect("username is required for VMRC authentication"),
+                auth_identity
+                    .password
+                    .clone()
+                    .expect("password is required for VMRC authentication"),
+                vmid,
+            )
+            .await
+            .context("failed starting session")?
+            .check_version()
+            .await
+            .context("failed checking version")?;
+
+            let ticket = https_client
+                .acquire_web_mks_ticket()
+                .await
+                .context("failed acquiring ticket")?;
+
+            let mut req = ticket.into_client_request()?;
+            req.headers_mut().insert(
+                reqwest::header::SEC_WEBSOCKET_PROTOCOL,
+                http::header::HeaderValue::from_str("binary")?,
+            );
+
+            let config = certificate_verification::danger::create_insecure_config();
+
+            let config = tokio_tungstenite::Connector::Rustls(Arc::new(config));
+
+            let (ws_stream, _) = tokio_tungstenite::connect_async_tls_with_config(req, None, false, Some(config))
+                .await
+                .context("failed ws connection")?;
+
+            let ws_stream = {
+                use futures_util::{future, SinkExt as _, StreamExt as _};
+
+                let compat = ws_stream
+                    .map(|item| {
+                        item.map(|msg| match msg {
+                            tungstenite::Message::Text(s) => transport::WsMessage::Payload(s.into_bytes()),
+                            tungstenite::Message::Binary(data) => transport::WsMessage::Payload(data),
+                            tungstenite::Message::Ping(_) | tungstenite::Message::Pong(_) => {
+                                transport::WsMessage::Ignored
+                            }
+                            tungstenite::Message::Close(_) => transport::WsMessage::Close,
+                            tungstenite::Message::Frame(_) => {
+                                unreachable!("raw frames are never returned when reading")
+                            }
+                        })
+                    })
+                    .with(|item| future::ready(Ok::<_, tungstenite::Error>(tungstenite::Message::Binary(item))));
+
+                transport::WsStream::new(compat)
+            };
+
+            let framed = LocalTokioFramed::new(ws_stream);
+
+            trace!("WSS connection established");
+
+            connect_vnc(host, auth_identity, framed).await
+        }
+    }
+}
+
+async fn connect_vnc<S>(
+    host: String,
+    auth_identity: GenericAuthIdentity,
+    mut framed: Framed<LocalTokioStream<S>>,
+) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>)>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + 'static,
+{
     let mut connector = ClientConnector::new(auth_identity, Box::new(IronSecuritySelector));
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)
@@ -183,15 +274,7 @@ async fn connect(
 
             let upgraded = match upgrade_type.security_type() {
                 SecurityType::VENCRYPT => {
-                    let mut config = tokio_rustls::rustls::client::ClientConfig::builder()
-                        .dangerous()
-                        .with_custom_certificate_verifier(Arc::new(danger::NoCertificateVerification))
-                        .with_no_client_auth();
-
-                    // https://wiki.wireshark.org/TLS#using-the-pre-master-secret
-                    // This adds support for the SSLKEYLOGFILE env variable.
-                    config.key_log = Arc::new(tokio_rustls::rustls::KeyLogFile::new());
-
+                    let config = certificate_verification::danger::create_insecure_config();
                     let server_name = ServerName::try_from(host.clone()).context("invalid subject name")?;
 
                     let tls_stream = tokio_rustls::TlsConnector::from(Arc::new(config))
@@ -872,63 +955,6 @@ fn request_framebuffer_full_update(session: &mut Session, out: &mut WriteBuf) ->
     .context("framebuffer update request")?;
 
     Ok(())
-}
-
-mod danger {
-    use tokio_rustls::rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-    use tokio_rustls::rustls::{pki_types, DigitallySignedStruct, Error, SignatureScheme};
-
-    #[derive(Debug)]
-    pub(super) struct NoCertificateVerification;
-
-    impl ServerCertVerifier for NoCertificateVerification {
-        fn verify_server_cert(
-            &self,
-            _: &pki_types::CertificateDer<'_>,
-            _: &[pki_types::CertificateDer<'_>],
-            _: &pki_types::ServerName<'_>,
-            _: &[u8],
-            _: pki_types::UnixTime,
-        ) -> Result<ServerCertVerified, Error> {
-            Ok(ServerCertVerified::assertion())
-        }
-
-        fn verify_tls12_signature(
-            &self,
-            _: &[u8],
-            _: &pki_types::CertificateDer<'_>,
-            _: &DigitallySignedStruct,
-        ) -> Result<HandshakeSignatureValid, Error> {
-            Ok(HandshakeSignatureValid::assertion())
-        }
-
-        fn verify_tls13_signature(
-            &self,
-            _: &[u8],
-            _: &pki_types::CertificateDer<'_>,
-            _: &DigitallySignedStruct,
-        ) -> Result<HandshakeSignatureValid, Error> {
-            Ok(HandshakeSignatureValid::assertion())
-        }
-
-        fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-            vec![
-                SignatureScheme::RSA_PKCS1_SHA1,
-                SignatureScheme::ECDSA_SHA1_Legacy,
-                SignatureScheme::RSA_PKCS1_SHA256,
-                SignatureScheme::ECDSA_NISTP256_SHA256,
-                SignatureScheme::RSA_PKCS1_SHA384,
-                SignatureScheme::ECDSA_NISTP384_SHA384,
-                SignatureScheme::RSA_PKCS1_SHA512,
-                SignatureScheme::ECDSA_NISTP521_SHA512,
-                SignatureScheme::RSA_PSS_SHA256,
-                SignatureScheme::RSA_PSS_SHA384,
-                SignatureScheme::RSA_PSS_SHA512,
-                SignatureScheme::ED25519,
-                SignatureScheme::ED448,
-            ]
-        }
-    }
 }
 
 fn bytes_pretty_format(bytes: usize) -> String {
