@@ -1,8 +1,8 @@
 use ironvnc_testsuite_core::{assert_consumed_equal_frame_length_property, frame_length_tests, vmrc};
 use ironvnc_vmware_pdu::client_messages::{VmrcClientMessage, VmrcClientMessageHint};
 use ironvnc_vmware_pdu::server_messages::{
-    VmrcCacheUpdate, VmrcCacheUpdateHint, VmrcServerMessage, VmrcServerMessageHint, VmrcStampUpdate,
-    VmrcStampUpdateHint,
+    VmrcCacheUpdate, VmrcCacheUpdateHint, VmrcKeyRepeatInfo, VmrcKeyRepeatInfoHint, VmrcServerMessage,
+    VmrcServerMessageHint, VmrcStampUpdate, VmrcStampUpdateHint,
 };
 use proptest::proptest;
 
@@ -17,6 +17,8 @@ fn consume_as_much_as_advertised() {
             assert_consumed_equal_frame_length_property::<VmrcCacheUpdate>(&payload);
         } else if ironvnc_core::hint_is::<VmrcStampUpdateHint>(hint) {
             assert_consumed_equal_frame_length_property::<VmrcStampUpdate>(&payload);
+        } else if ironvnc_core::hint_is::<VmrcKeyRepeatInfoHint>(hint) {
+            assert_consumed_equal_frame_length_property::<VmrcKeyRepeatInfo>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -29,4 +31,5 @@ frame_length_tests! {
     server_message;
     vmrc_cache_update;
     vmrc_stamp_update;
+    vmrc_key_repeat_info;
 }

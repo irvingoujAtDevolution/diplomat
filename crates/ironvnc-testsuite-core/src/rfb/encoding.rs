@@ -9,7 +9,7 @@ use proptest::strategy::{BoxedStrategy, Just, Strategy};
 
 use crate::rfb::hextile::hextile_encoding_data_strategy;
 use crate::rfb::tight::tight_encoding;
-use crate::vmrc::{vmrc_cache_update, vmrc_stamp_update};
+use crate::vmrc::{vmrc_cache_update, vmrc_key_repeat_info, vmrc_stamp_update};
 
 pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
     prop_oneof![
@@ -33,6 +33,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::JPEG_LOW),
         Just(EncodingId::VMWARE_UPDATE_CACHE),
         Just(EncodingId::VMWARE_FRAME_STAMP),
+        Just(EncodingId::VMWARE_KEY_REPEAT),
     ]
     .no_shrink()
 }
@@ -183,6 +184,15 @@ pub fn encoding_data(
             EncodingId::VMWARE_FRAME_STAMP => vmrc_stamp_update()
                 .prop_map(|stamp_update| {
                     stamp_update
+                        .encode_vec()
+                        .expect("shouldn't fail with a valid structure")
+                })
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
+            EncodingId::VMWARE_KEY_REPEAT => vmrc_key_repeat_info()
+                .prop_map(|key_repeat_info| {
+                    key_repeat_info
                         .encode_vec()
                         .expect("shouldn't fail with a valid structure")
                 })
