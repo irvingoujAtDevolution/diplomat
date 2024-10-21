@@ -4,7 +4,7 @@ use ironvnc_vmware_pdu::client_messages::{
 };
 use ironvnc_vmware_pdu::server_messages::{
     Audio, AudioMixer, CacheOperation, Heartbeat, OwnedVmrcCacheUpdate, OwnedVmrcServerMessage, ServerCaps,
-    SessionClose, VmrcCacheUpdate, VmrcKeyRepeatInfo, VmrcServerMessage, VmrcStampUpdate,
+    SessionClose, VmrcCacheUpdate, VmrcKeyRepeatInfo, VmrcLedState, VmrcServerMessage, VmrcStampUpdate,
 };
 use proptest::collection::vec;
 use proptest::prelude::prop;
@@ -18,6 +18,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(client_message()).prop_map(|(message, payload)| (message.hint(), payload)),
         payload(server_message()).prop_map(|(message, payload)| (message.hint(), payload)),
         payload(vmrc_cache_update()).prop_map(|(message, payload)| (message.hint(), payload)),
+        payload(vmrc_led_state()).prop_map(|(message, payload)| (message.hint(), payload)),
     ]
     .no_shrink()
 }
@@ -186,4 +187,8 @@ pub fn vmrc_stamp_update() -> impl Strategy<Value = VmrcStampUpdate> {
 pub fn vmrc_key_repeat_info() -> impl Strategy<Value = VmrcKeyRepeatInfo> {
     (prop::num::i16::ANY, prop::num::i32::ANY, prop::num::i32::ANY)
         .prop_map(|(state, period, delay)| VmrcKeyRepeatInfo { state, period, delay })
+}
+
+pub fn vmrc_led_state() -> impl Strategy<Value = VmrcLedState> {
+    prop::num::u32::ANY.prop_map(VmrcLedState::from_bits_retain)
 }

@@ -4,7 +4,7 @@ use ironvnc_session::{
 };
 use ironvnc_vmware_pdu::client_messages::{CacheInfo, CacheInfoFlags, ClientCaps, VmrcClientMessage};
 use ironvnc_vmware_pdu::server_messages::{
-    ServerCaps, VmrcCacheUpdate, VmrcCursorPosition, VmrcServerMessage, VmrcStampUpdate,
+    ServerCaps, VmrcCacheUpdate, VmrcCursorPosition, VmrcLedState, VmrcServerMessage, VmrcStampUpdate,
 };
 
 pub struct VmrcPreset;
@@ -18,6 +18,7 @@ impl SessionPreset for VmrcPreset {
         )));
         session.register_rectangle_handler(make_rectangle_handler(on_frame_stamp));
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
+        session.register_rectangle_handler(make_rectangle_handler(on_led_state));
     }
 }
 
@@ -108,6 +109,12 @@ pub fn on_cursor_position(_: VmrcCursorPosition, ctx: &mut SessionCtx, header: R
     debug!(x, y, "Received VmrcCursorPosition");
 
     ctx.event_queue.enqueue(SessionEvent::PointerMoved { x, y });
+
+    Ok(())
+}
+
+fn on_led_state(led_state: VmrcLedState, _: RectangleHeader) -> SessionResult<()> {
+    debug!(?led_state, "Received");
 
     Ok(())
 }

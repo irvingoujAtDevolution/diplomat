@@ -9,7 +9,7 @@ use proptest::strategy::{BoxedStrategy, Just, Strategy};
 
 use crate::rfb::hextile::hextile_encoding_data_strategy;
 use crate::rfb::tight::tight_encoding;
-use crate::vmrc::{vmrc_cache_update, vmrc_key_repeat_info, vmrc_stamp_update};
+use crate::vmrc::{vmrc_cache_update, vmrc_key_repeat_info, vmrc_led_state, vmrc_stamp_update};
 
 pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
     prop_oneof![
@@ -35,6 +35,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::VMWARE_FRAME_STAMP),
         Just(EncodingId::VMWARE_KEY_REPEAT),
         Just(EncodingId::VMWARE_CURSOR_POSITION),
+        Just(EncodingId::VMWARE_LED_STATE),
     ]
     .no_shrink()
 }
@@ -201,6 +202,11 @@ pub fn encoding_data(
                 .no_shrink()
                 .boxed(),
             EncodingId::VMWARE_CURSOR_POSITION => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
+            EncodingId::VMWARE_LED_STATE => vmrc_led_state()
+                .prop_map(|led_state| led_state.encode_vec().expect("shouldn't fail with a valid structure"))
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()

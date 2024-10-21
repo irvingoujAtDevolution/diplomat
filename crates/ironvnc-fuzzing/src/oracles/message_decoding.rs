@@ -33,7 +33,7 @@ use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, Vnc
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 use ironvnc_vmware_pdu::client_messages::VmrcClientMessage;
 use ironvnc_vmware_pdu::server_messages::{
-    VmrcCacheUpdate, VmrcCursorPosition, VmrcKeyRepeatInfo, VmrcServerMessage, VmrcStampUpdate,
+    VmrcCacheUpdate, VmrcCursorPosition, VmrcKeyRepeatInfo, VmrcLedState, VmrcServerMessage, VmrcStampUpdate,
 };
 
 pub fn oracle(data: &[u8]) {
@@ -113,6 +113,7 @@ pub fn oracle(data: &[u8]) {
     decode::<VmrcStampUpdate>(data);
     decode::<VmrcKeyRepeatInfo>(data);
     decode::<VmrcCursorPosition>(data);
+    decode::<VmrcLedState>(data);
 }
 
 fn decode<'de, M>(src: &'de [u8])
