@@ -34,6 +34,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::VMWARE_UPDATE_CACHE),
         Just(EncodingId::VMWARE_FRAME_STAMP),
         Just(EncodingId::VMWARE_KEY_REPEAT),
+        Just(EncodingId::VMWARE_CURSOR_POSITION),
     ]
     .no_shrink()
 }
@@ -199,6 +200,7 @@ pub fn encoding_data(
                 .prop_map_into()
                 .no_shrink()
                 .boxed(),
+            EncodingId::VMWARE_CURSOR_POSITION => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()

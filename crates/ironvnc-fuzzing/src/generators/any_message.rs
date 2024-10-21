@@ -31,7 +31,9 @@ use ironvnc_rfc6143_pdu::initialisation::{ClientInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 use ironvnc_vmware_pdu::client_messages::VmrcClientMessage;
-use ironvnc_vmware_pdu::server_messages::{VmrcCacheUpdate, VmrcKeyRepeatInfo, VmrcServerMessage, VmrcStampUpdate};
+use ironvnc_vmware_pdu::server_messages::{
+    VmrcCacheUpdate, VmrcCursorPosition, VmrcKeyRepeatInfo, VmrcServerMessage, VmrcStampUpdate,
+};
 
 macro_rules! wrapper {
     (pub enum $name:ident $( < $lt:lifetime > )? ; with $( $msg_ty:ident $( < $variant_lt:lifetime > )?, )+) => {
@@ -172,4 +174,5 @@ wrapper! {
         VmrcCacheUpdate<'a>,
         VmrcStampUpdate,
         VmrcKeyRepeatInfo,
+        VmrcCursorPosition,
 }

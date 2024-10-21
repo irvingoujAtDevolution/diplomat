@@ -1,7 +1,11 @@
 use ironvnc_core::{Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf};
-use ironvnc_session::{make_rectangle_handler, MessageHandler, Session, SessionCtx, SessionPreset, SessionResult};
+use ironvnc_session::{
+    make_rectangle_handler, MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult,
+};
 use ironvnc_vmware_pdu::client_messages::{CacheInfo, CacheInfoFlags, ClientCaps, VmrcClientMessage};
-use ironvnc_vmware_pdu::server_messages::{ServerCaps, VmrcCacheUpdate, VmrcServerMessage, VmrcStampUpdate};
+use ironvnc_vmware_pdu::server_messages::{
+    ServerCaps, VmrcCacheUpdate, VmrcCursorPosition, VmrcServerMessage, VmrcStampUpdate,
+};
 
 pub struct VmrcPreset;
 
@@ -13,6 +17,7 @@ impl SessionPreset for VmrcPreset {
             on_cache_update,
         )));
         session.register_rectangle_handler(make_rectangle_handler(on_frame_stamp));
+        session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
     }
 }
 
@@ -92,6 +97,17 @@ fn on_cache_update(_: &mut SessionCtx, _: RectangleHeader, payload: &[u8]) -> Se
 
 fn on_frame_stamp(stamp_update: VmrcStampUpdate, _: RectangleHeader) -> SessionResult<()> {
     debug!(?stamp_update, "Received");
+
+    Ok(())
+}
+
+pub fn on_cursor_position(_: VmrcCursorPosition, ctx: &mut SessionCtx, header: RectangleHeader) -> SessionResult<()> {
+    let x = header.x_position;
+    let y = header.y_position;
+
+    debug!(x, y, "Received VmrcCursorPosition");
+
+    ctx.event_queue.enqueue(SessionEvent::PointerMoved { x, y });
 
     Ok(())
 }

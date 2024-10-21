@@ -1,6 +1,7 @@
 mod audio;
 mod audio_mixer;
 mod cache_update;
+mod cursor_position;
 mod heartbeat;
 mod key_repeat;
 mod server_caps;
@@ -11,6 +12,7 @@ mod stamp_update;
 pub use audio::*;
 pub use audio_mixer::*;
 pub use cache_update::*;
+pub use cursor_position::*;
 pub use heartbeat::*;
 pub use key_repeat::*;
 pub use server_caps::*;
