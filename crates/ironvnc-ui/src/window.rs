@@ -74,14 +74,17 @@ impl<P: Program<Renderer = TinySkiaRenderer>> IcedWindow<P> {
 
     pub fn redraw(&mut self) -> anyhow::Result<()> {
         let viewport = self.viewport();
+        let physical_size = viewport.physical_size();
 
-        self.compositor.present(
-            &mut self.renderer,
-            &mut self.surface,
-            &viewport,
-            self.background_color,
-            &self.debug.overlay(),
-        )?;
+        if physical_size.width != 0 && physical_size.height != 0 {
+            self.compositor.present(
+                &mut self.renderer,
+                &mut self.surface,
+                &viewport,
+                self.background_color,
+                &self.debug.overlay(),
+            )?;
+        }
 
         Ok(())
     }
@@ -97,8 +100,10 @@ impl<P: Program<Renderer = TinySkiaRenderer>> IcedWindow<P> {
         }
 
         if let WindowEvent::Resized(resized) = event {
-            self.compositor
-                .configure_surface(&mut self.surface, resized.width, resized.height);
+            if resized.width != 0 && resized.height != 0 {
+                self.compositor
+                    .configure_surface(&mut self.surface, resized.width, resized.height);
+            }
         }
 
         if let Some(event) =
