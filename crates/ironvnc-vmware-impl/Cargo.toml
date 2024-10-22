@@ -25,4 +25,6 @@ ironvnc-core.workspace = true
 tracing.workspace = true
 ironvnc-vmware-pdu.workspace = true
 ironvnc-session.workspace = true
+ironvnc-graphics.workspace = true
+ironvnc-rfc6143-impl.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }

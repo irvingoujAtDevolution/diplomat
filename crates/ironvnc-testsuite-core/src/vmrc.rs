@@ -1,10 +1,11 @@
-use ironvnc_core::{GetHint, Hint, VncSlice};
+use ironvnc_core::{Encode, GetHint, Hint, IntoOwned, PixelFormat, VncSlice};
 use ironvnc_vmware_pdu::client_messages::{
     AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, VmrcClientMessage,
 };
 use ironvnc_vmware_pdu::server_messages::{
     Audio, AudioMixer, CacheOperation, Heartbeat, OwnedVmrcCacheUpdate, OwnedVmrcServerMessage, ServerCaps,
-    SessionClose, VmrcCacheUpdate, VmrcKeyRepeatInfo, VmrcLedState, VmrcServerMessage, VmrcStampUpdate,
+    SessionClose, VmrcAlphaCursorUpdateType, VmrcCacheUpdate, VmrcClassicCursorUpdateType, VmrcCursorUpdate,
+    VmrcKeyRepeatInfo, VmrcLedState, VmrcServerMessage, VmrcStampUpdate,
 };
 use proptest::collection::vec;
 use proptest::prelude::prop;
@@ -191,4 +192,32 @@ pub fn vmrc_key_repeat_info() -> impl Strategy<Value = VmrcKeyRepeatInfo> {
 
 pub fn vmrc_led_state() -> impl Strategy<Value = VmrcLedState> {
     prop::num::u32::ANY.prop_map(VmrcLedState::from_bits_retain)
+}
+
+pub fn vmrc_cursor_update(width: u16, height: u16, pixel_format: PixelFormat) -> impl Strategy<Value = Vec<u8>> {
+    let size = usize::from(width * height * u16::from(pixel_format.bits_per_pixel.bytes_per_pixel()));
+
+    prop_oneof![classic_cursor_update(size), alpha_cursor_update(size)]
+        .prop_map(move |cursor_update| cursor_update.encode_vec().expect("shouldn't fail"))
+}
+
+fn classic_cursor_update(size: usize) -> impl Strategy<Value = VmrcCursorUpdate<'static>> {
+    (vec(prop::num::u8::ANY, size), vec(prop::num::u8::ANY, size)).prop_map(|(and_mask, xor_mask)| {
+        VmrcCursorUpdate::Classic {
+            inner: VmrcClassicCursorUpdateType::new(&and_mask, &xor_mask)
+                .expect("shouldn't fail, since the length is identical"),
+        }
+        .into_owned()
+    })
+}
+
+fn alpha_cursor_update(size: usize) -> impl Strategy<Value = VmrcCursorUpdate<'static>> {
+    vec(prop::num::u8::ANY, size)
+        .prop_map(VncSlice::from_bytes)
+        .prop_map(|cursor_bytes| {
+            VmrcCursorUpdate::Alpha {
+                inner: VmrcAlphaCursorUpdateType::new(&cursor_bytes),
+            }
+            .into_owned()
+        })
 }

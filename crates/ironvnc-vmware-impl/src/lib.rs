@@ -4,5 +4,8 @@
 #[macro_use]
 extern crate tracing;
 
+mod cursor_update_decoder;
 mod session;
+
+pub use cursor_update_decoder::*;
 pub use session::*;

@@ -3,7 +3,7 @@ use ironvnc_core::define_encoding_set;
 use ironvnc_rfbext_pdu::encoding::{Hextile, Zlib};
 use ironvnc_rfbext_pdu::screen::ExtendedDesktopSize;
 use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
-use ironvnc_vmware_pdu::server_messages::VmrcCacheUpdate;
+use ironvnc_vmware_pdu::server_messages::{VmrcCacheUpdate, VmrcCursorUpdate};
 
 define_encoding_set! {
     /// The set of all encodings supported by IronVNC
@@ -19,5 +19,6 @@ define_encoding_set! {
         ArdCursorImageAlpha,
         ArdCursorPosition,
         VmrcCacheUpdate,
+        VmrcCursorUpdate,
     }
 }

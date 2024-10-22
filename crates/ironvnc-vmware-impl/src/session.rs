@@ -1,4 +1,5 @@
 use ironvnc_core::{Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf};
+use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_session::{
     make_rectangle_handler, MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult,
 };
@@ -6,6 +7,8 @@ use ironvnc_vmware_pdu::client_messages::{CacheInfo, CacheInfoFlags, ClientCaps,
 use ironvnc_vmware_pdu::server_messages::{
     ServerCaps, VmrcCacheUpdate, VmrcCursorPosition, VmrcLedState, VmrcServerMessage, VmrcStampUpdate,
 };
+
+use crate::cursor_update_decoder::VmrcCursorUpdateDecoder;
 
 pub struct VmrcPreset;
 
@@ -19,6 +22,10 @@ impl SessionPreset for VmrcPreset {
         session.register_rectangle_handler(make_rectangle_handler(on_frame_stamp));
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
         session.register_rectangle_handler(make_rectangle_handler(on_led_state));
+
+        session.register_rectangle_handler(VmrcCursorUpdateDecoder::new(RawDecoder::new(
+            session.ctx.current_display().pixel_format,
+        )));
     }
 }
 
