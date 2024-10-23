@@ -5,7 +5,7 @@ use ironvnc_core::{
 };
 
 use crate::server_messages::heartbeat::Heartbeat;
-use crate::server_messages::{Audio, AudioMixer, ServerCaps, SessionClose};
+use crate::server_messages::{Audio, AudioMixer, SessionClose, VmrcServerCaps};
 use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ impl ServerHeaderSubType {
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum VmrcServerMessage<'a> {
-    Caps(ServerCaps),
+    Caps(VmrcServerCaps),
     Audio(Audio<'a>),
     AudioMixer(AudioMixer),
     Heartbeat(Heartbeat),
@@ -154,7 +154,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for VmrcServerMessage<'a> {
         let message_len = length - Self::FIXED_PART_SIZE;
 
         match subtype {
-            ServerHeaderSubType::CAPS => Ok(Self::Caps(ServerCaps::decode_cursor(src, message_len)?)),
+            ServerHeaderSubType::CAPS => Ok(Self::Caps(VmrcServerCaps::decode_cursor(src, message_len)?)),
             ServerHeaderSubType::AUDIO => Ok(Self::Audio(Audio::decode_cursor(src, message_len)?)),
             ServerHeaderSubType::AUDIO_MIXER => Ok(Self::AudioMixer(AudioMixer::decode_cursor(src, message_len)?)),
             ServerHeaderSubType::HEARTBEAT => Ok(Self::Heartbeat(Heartbeat::decode_cursor(src, message_len)?)),

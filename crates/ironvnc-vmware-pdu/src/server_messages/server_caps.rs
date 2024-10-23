@@ -1,6 +1,7 @@
 use bitflags::bitflags;
 use ironvnc_core::{
-    ensure_fixed_part_size, Encode, Error, ErrorContext, Hint, ReadCursor, StaticHint, StaticName, WriteCursor,
+    ensure_fixed_part_size, Encode, Encoding, EncodingId, Error, ErrorContext, Hint, PixelFormat, ReadCursor,
+    StaticHint, StaticName, WriteCursor,
 };
 
 bitflags! {
@@ -11,7 +12,7 @@ bitflags! {
     /// Reference: https://github.com/Devolutions/freevnc/blob/9a0c564450afb777346da1904e890a02dd6b1be4/libfreevnc/vmrc.c#L20-33
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord, PartialOrd)]
     #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-    pub struct ServerCaps: u32 {
+    pub struct VmrcServerCaps: u32 {
         const KEY_EVENT = 1 << 1;
         const CLIENT_CAPS = 1 << 3;
         const UPDATE_ACKNOWLEDGE = 1 << 5;
@@ -30,7 +31,7 @@ bitflags! {
     }
 }
 
-impl Encode for ServerCaps {
+impl Encode for VmrcServerCaps {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_fixed_part_size!(in: dst);
 
@@ -44,38 +45,51 @@ impl Encode for ServerCaps {
     }
 }
 
-impl ServerCaps {
+impl VmrcServerCaps {
     const FIXED_PART_SIZE: usize = 4 /* caps */;
     // Can't implement Decode trait since we need to pass length to validate length.
     pub fn decode_cursor(src: &mut ReadCursor, length: usize) -> Result<Self, Error> {
-        if length != ServerCaps::FIXED_PART_SIZE {
+        if length != VmrcServerCaps::FIXED_PART_SIZE {
             return Err(Error::Other {
                 context: ErrorContext::new("invalid length").with_reason(format!(
                     "given length ({}) while expected length ({})",
                     length,
-                    ServerCaps::FIXED_PART_SIZE
+                    VmrcServerCaps::FIXED_PART_SIZE
                 )),
             });
         }
         ensure_fixed_part_size!(in: src);
 
-        Ok(ServerCaps::from_bits_retain(src.read_u32()))
+        Ok(VmrcServerCaps::from_bits_retain(src.read_u32()))
     }
 }
 
 #[derive(Debug)]
-struct ServerCapsHint;
+struct VmrcServerCapsHint;
 
-impl Hint for ServerCapsHint {
+impl Hint for VmrcServerCapsHint {
     fn as_str(&self) -> &'static str {
-        "ServerCaps"
+        "VmrcServerCaps"
     }
 }
 
-impl StaticHint for ServerCaps {
-    const HINT: &'static dyn Hint = &ServerCapsHint;
+impl StaticHint for VmrcServerCaps {
+    const HINT: &'static dyn Hint = &VmrcServerCapsHint;
 }
 
-impl StaticName for ServerCaps {
-    const NAME: &'static str = "ServerCaps";
+impl StaticName for VmrcServerCaps {
+    const NAME: &'static str = "VmrcServerCaps";
+}
+
+impl Encoding for VmrcServerCaps {
+    const ID: EncodingId = EncodingId::VMWARE_SERVER_CAPS;
+    const IS_PSEUDO: bool = true;
+    const TAG_LENGTH: usize = 0;
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
+    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        Ok(Some(0))
+    }
 }

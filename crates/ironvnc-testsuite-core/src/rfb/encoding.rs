@@ -212,6 +212,7 @@ pub fn encoding_data(
                 .prop_map_into()
                 .no_shrink()
                 .boxed(),
+            EncodingId::VMWARE_SERVER_CAPS => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
             _ => unreachable!(), // EncodingType is always known
         })
         .boxed()

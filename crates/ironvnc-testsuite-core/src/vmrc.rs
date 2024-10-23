@@ -3,9 +3,9 @@ use ironvnc_vmware_pdu::client_messages::{
     AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, VmrcClientMessage,
 };
 use ironvnc_vmware_pdu::server_messages::{
-    Audio, AudioMixer, CacheOperation, Heartbeat, OwnedVmrcCacheUpdate, OwnedVmrcServerMessage, ServerCaps,
-    SessionClose, VmrcAlphaCursorUpdateType, VmrcCacheUpdate, VmrcClassicCursorUpdateType, VmrcCursorUpdate,
-    VmrcKeyRepeatInfo, VmrcLedState, VmrcServerMessage, VmrcStampUpdate,
+    Audio, AudioMixer, CacheOperation, Heartbeat, OwnedVmrcCacheUpdate, OwnedVmrcServerMessage, SessionClose,
+    VmrcAlphaCursorUpdateType, VmrcCacheUpdate, VmrcClassicCursorUpdateType, VmrcCursorUpdate, VmrcKeyRepeatInfo,
+    VmrcLedState, VmrcServerCaps, VmrcServerMessage, VmrcStampUpdate,
 };
 use proptest::collection::vec;
 use proptest::prelude::prop;
@@ -48,7 +48,7 @@ fn audio_ack() -> impl Strategy<Value = AudioAck> {
 
 pub fn server_message() -> impl Strategy<Value = OwnedVmrcServerMessage> {
     prop_oneof![
-        server_caps().prop_map(VmrcServerMessage::Caps),
+        vmrc_server_caps().prop_map(VmrcServerMessage::Caps),
         audio().prop_map(VmrcServerMessage::Audio),
         audio_mixer().prop_map(VmrcServerMessage::AudioMixer),
         heartbeat().prop_map(VmrcServerMessage::Heartbeat),
@@ -56,8 +56,8 @@ pub fn server_message() -> impl Strategy<Value = OwnedVmrcServerMessage> {
     ]
 }
 
-fn server_caps() -> impl Strategy<Value = ServerCaps> {
-    prop::num::u32::ANY.prop_map(ServerCaps::from_bits_retain)
+fn vmrc_server_caps() -> impl Strategy<Value = VmrcServerCaps> {
+    prop::num::u32::ANY.prop_map(VmrcServerCaps::from_bits_retain)
 }
 
 fn audio() -> impl Strategy<Value = Audio<'static>> {

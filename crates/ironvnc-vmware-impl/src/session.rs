@@ -5,7 +5,7 @@ use ironvnc_session::{
 };
 use ironvnc_vmware_pdu::client_messages::{CacheInfo, CacheInfoFlags, ClientCaps, VmrcClientMessage};
 use ironvnc_vmware_pdu::server_messages::{
-    ServerCaps, VmrcCacheUpdate, VmrcCursorPosition, VmrcLedState, VmrcServerMessage, VmrcStampUpdate,
+    VmrcCacheUpdate, VmrcCursorPosition, VmrcLedState, VmrcServerCaps, VmrcServerMessage, VmrcStampUpdate,
 };
 
 use crate::cursor_update_decoder::VmrcCursorUpdateDecoder;
@@ -48,10 +48,12 @@ impl MessageHandler for ServerMessageHandler {
                 // FreeVNC handles only these two caps.
                 //
                 // Reference: https://github.com/Devolutions/freevnc/blob/9a0c564450afb777346da1904e890a02dd6b1be4/libfreevnc/vmrc.c#L1016-L1031
-                if caps.contains(ServerCaps::CLIENT_CAPS) {
+                if caps.contains(VmrcServerCaps::CLIENT_CAPS) {
                     send_client_caps(out)?;
-                } else if caps.contains(ServerCaps::UPDATE_CACHE_INFO) {
+                } else if caps.contains(VmrcServerCaps::UPDATE_CACHE_INFO) {
                     send_cache_info(out)?;
+                } else if caps.contains(VmrcServerCaps::UPDATE_CACHE_INFO) {
+                    info!("Server requested cache info update");
                 }
             }
             VmrcServerMessage::Audio(audio) => {
