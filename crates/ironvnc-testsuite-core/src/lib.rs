@@ -19,8 +19,8 @@ use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
 use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc_vmware_pdu::server_messages::{
-    VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorUpdate, VmrcKeyRepeatInfo, VmrcLedState, VmrcServerCaps,
-    VmrcStampUpdate,
+    VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcCursorUpdate, VmrcKeyRepeatInfo, VmrcLedState,
+    VmrcServerCaps, VmrcStampUpdate,
 };
 
 pub mod ard;
@@ -62,6 +62,7 @@ define_encoding_set! {
         VmrcLedState,
         VmrcCursorUpdate,
         VmrcServerCaps,
+        VmrcCursorState,
     }
 }
 

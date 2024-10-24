@@ -5,7 +5,8 @@ use ironvnc_session::{
 };
 use ironvnc_vmware_pdu::client_messages::{CacheInfo, CacheInfoFlags, ClientCaps, VmrcClientMessage};
 use ironvnc_vmware_pdu::server_messages::{
-    VmrcCacheUpdate, VmrcCursorPosition, VmrcLedState, VmrcServerCaps, VmrcServerMessage, VmrcStampUpdate,
+    VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcLedState, VmrcServerCaps, VmrcServerMessage,
+    VmrcStampUpdate,
 };
 
 use crate::cursor_update_decoder::VmrcCursorUpdateDecoder;
@@ -26,6 +27,7 @@ impl SessionPreset for VmrcPreset {
         session.register_rectangle_handler(VmrcCursorUpdateDecoder::new(RawDecoder::new(
             session.ctx.current_display().pixel_format,
         )));
+        session.register_rectangle_handler(make_rectangle_handler(on_cursor_state));
     }
 }
 
@@ -124,6 +126,15 @@ pub fn on_cursor_position(_: VmrcCursorPosition, ctx: &mut SessionCtx, header: R
 
 fn on_led_state(led_state: VmrcLedState, _: RectangleHeader) -> SessionResult<()> {
     debug!(?led_state, "Received");
+
+    Ok(())
+}
+
+fn on_cursor_state(cursor_state: VmrcCursorState, _: RectangleHeader) -> SessionResult<()> {
+    // NativeSession doesn't utilize VmrcCursorState, and it's not clear how to use it, so we just log the value.
+    //
+    // NativeSession reference: hhttps://github.com/Devolutions/NativeSessions/blob/b077184a79d2a5938bcc3004cdc4f4871ea028ff/Protocols/Vnc/Devolutions.Vnc.Windows/Session/VncSession.Callbacks.cs#L276-L283
+    debug!(?cursor_state, "Received");
 
     Ok(())
 }

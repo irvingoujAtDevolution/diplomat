@@ -4,8 +4,8 @@ use ironvnc_vmware_pdu::client_messages::{
 };
 use ironvnc_vmware_pdu::server_messages::{
     Audio, AudioMixer, CacheOperation, Heartbeat, OwnedVmrcCacheUpdate, OwnedVmrcServerMessage, SessionClose,
-    VmrcAlphaCursorUpdateType, VmrcCacheUpdate, VmrcClassicCursorUpdateType, VmrcCursorUpdate, VmrcKeyRepeatInfo,
-    VmrcLedState, VmrcServerCaps, VmrcServerMessage, VmrcStampUpdate,
+    VmrcAlphaCursorUpdateType, VmrcCacheUpdate, VmrcClassicCursorUpdateType, VmrcCursorState, VmrcCursorUpdate,
+    VmrcKeyRepeatInfo, VmrcLedState, VmrcServerCaps, VmrcServerMessage, VmrcStampUpdate,
 };
 use proptest::collection::vec;
 use proptest::prelude::prop;
@@ -20,6 +20,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(server_message()).prop_map(|(message, payload)| (message.hint(), payload)),
         payload(vmrc_cache_update()).prop_map(|(message, payload)| (message.hint(), payload)),
         payload(vmrc_led_state()).prop_map(|(message, payload)| (message.hint(), payload)),
+        payload(vmrc_cursor_state()).prop_map(|(message, payload)| (message.hint(), payload)),
     ]
     .no_shrink()
 }
@@ -220,4 +221,8 @@ fn alpha_cursor_update(size: usize) -> impl Strategy<Value = VmrcCursorUpdate<'s
             }
             .into_owned()
         })
+}
+
+pub fn vmrc_cursor_state() -> impl Strategy<Value = VmrcCursorState> {
+    prop::num::u16::ANY.prop_map(VmrcCursorState::from_bits_retain)
 }
