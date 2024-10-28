@@ -10,7 +10,9 @@ FLAGS:
 TASKS:
   ci                  Runs all checks required on CI
   check [all]         Runs all checks
+  check install       Installs every dependency that is needed to perform checks
   check fmt           Checks formatting
+  check typos         Checks for typos in the codebase
   check tests         Runs tests
   check lints         Checks lints
   check wasm          Ensures wasm module is compatible for the web

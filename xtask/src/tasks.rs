@@ -20,17 +20,35 @@ const COV_IGNORE_REGEX: &str =
     "(xtask|crates/ironvnc-viewer|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing|crates/ironvnc-ui)";
 const TESTSUITE_PACKAGES_ARGS: &[&str] = &["-p", "ironvnc-testsuite-core", "-p", "ironvnc-testsuite-extra"];
 
+pub fn check_install(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("INSTALL");
+
+    install_formatting(sh)?;
+    install_typos(sh)?;
+    install_wasm2wat(sh)?;
+
+    Ok(())
+}
+
+pub fn install_formatting(sh: &Shell) -> anyhow::Result<()> {
+    cmd!(sh, "rustup toolchain install {NIGHTLY_TOOLCHAIN}").run()?;
+    cmd!(sh, "rustup component add --toolchain {NIGHTLY_TOOLCHAIN} rustfmt").run()?;
+
+    Ok(())
+}
+
 pub fn check_formatting(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("FORMATTING");
 
-    cmd!(sh, "rustup toolchain install {NIGHTLY_TOOLCHAIN}").run()?;
-    cmd!(sh, "rustup component add --toolchain {NIGHTLY_TOOLCHAIN} rustfmt").run()?;
     let output = cmd!(sh, "rustup run {NIGHTLY_TOOLCHAIN} cargo fmt --all -- --check")
         .ignore_status()
         .output()?;
 
     if !output.status.success() {
-        anyhow::bail!("rustup run {NIGHTLY_TOOLCHAIN} cargo fmt --all -- --check");
+        anyhow::bail!(
+            "Please, run `rustup run {NIGHTLY_TOOLCHAIN} cargo fmt --all`. \
+            If the nightly toolchain is not installed, run `cargo xtask check install`."
+        );
     }
 
     println!("All good!");
@@ -66,7 +84,7 @@ pub fn check_typos(sh: &Shell) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn check_install(sh: &Shell) -> anyhow::Result<()> {
+pub fn install_typos(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("TYPOS-CLI-INSTALL");
 
     cargo_install(sh, &TYPOS_CLI, CargoInstallOptions::default())?;
@@ -99,7 +117,7 @@ pub fn check_wasm(sh: &Shell) -> anyhow::Result<()> {
     cmd!(sh, "rustup target add wasm32-unknown-unknown").run()?;
 
     if !is_installed(sh, "wasm2wat") {
-        install_wasm2wat(sh)?;
+        anyhow::bail!("`wasm2wat` binary is missing. Please run `xtask check install`.");
     }
 
     for package in WASM_PACKAGES {
