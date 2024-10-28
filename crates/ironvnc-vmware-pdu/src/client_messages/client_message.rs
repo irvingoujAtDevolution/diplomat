@@ -13,15 +13,20 @@ struct ClientHeaderSubType(pub u8);
 
 impl ClientHeaderSubType {
     pub const KEY_EVENT: Self = Self(0);
-    pub const POINTER_EVENT_2: Self = Self(2);
+    // TODO(#652):  add support POINTER_EVENT_2
+    // pub const POINTER_EVENT_2: Self = Self(2);
     pub const CAPS: Self = Self(3);
     pub const ACKNOWLEDGE: Self = Self(4);
-    pub const RESOLUTION_REQUEST: Self = Self(5);
-    pub const KEY_EVENT_2: Self = Self(6);
+    // TODO(#651): add support RESOLUTION_REQUEST
+    // pub const RESOLUTION_REQUEST: Self = Self(5);
+    // Plain KEY_EVENT is enough for us. There's no need to use second version (which uses Unicode).
+    // pub const KEY_EVENT_2: Self = Self(6);
     pub const AUDIO_ACKNOWLEDGE: Self = Self(7);
-    pub const TOPOLOGY_REQUEST: Self = Self(10);
+    // This one is defined in FreeVNC, but there isn't message in which it's used.
+    // pub const TOPOLOGY_REQUEST: Self = Self(10);
     pub const UPDATE_CACHE_INFO: Self = Self(11);
-    pub const SESSION_CLOSE: Self = Self(12);
+    // The message is defined in FreeVNC, but it's not used.
+    // pub const SESSION_CLOSE: Self = Self(12);
 }
 
 #[derive(Debug, Clone, PartialEq)]
