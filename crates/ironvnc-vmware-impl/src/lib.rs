@@ -5,6 +5,7 @@
 extern crate tracing;
 
 mod cursor_update_decoder;
+mod keyboard;
 mod session;
 
 pub use cursor_update_decoder::*;

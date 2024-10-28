@@ -1,12 +1,13 @@
 use ironvnc_core::{cast_int, Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
+use ironvnc_rfc6143_impl::KeyAction;
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
-    make_rectangle_handler, FramebufferUpdateHandler, MessageHandler, Session, SessionCallback, SessionCtx,
-    SessionEvent, SessionPreset, SessionResult,
+    make_action_handler, make_rectangle_handler, FramebufferUpdateHandler, MessageHandler, Session, SessionCallback,
+    SessionCtx, SessionEvent, SessionPreset, SessionResult,
 };
 use ironvnc_vmware_pdu::client_messages::{
-    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, VmrcClientMessage,
+    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, VmrcClientMessage,
 };
 use ironvnc_vmware_pdu::server_messages::{
     VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcLedState, VmrcServerCaps, VmrcServerMessage,
@@ -15,6 +16,7 @@ use ironvnc_vmware_pdu::server_messages::{
 use time::{Duration, OffsetDateTime};
 
 use crate::cursor_update_decoder::VmrcCursorUpdateDecoder;
+use crate::keyboard::VmrcKeyboard;
 
 pub struct VmrcPreset;
 
@@ -65,6 +67,16 @@ impl MessageHandler for ServerMessageHandler {
                     ctx.event_queue.enqueue(SessionEvent::Callback(SessionCallback::new(
                         move |session: &mut Session, _: &mut WriteBuf| {
                             session.register_request_update_handler(VmrcFramebufferUpdateHandler::default());
+
+                            Ok(())
+                        },
+                    )));
+                }
+
+                if caps.contains(VmrcServerCaps::KEY_EVENT) {
+                    ctx.event_queue.enqueue(SessionEvent::Callback(SessionCallback::new(
+                        move |session: &mut Session, _: &mut WriteBuf| {
+                            session.register_action_handler(make_action_handler(on_key));
 
                             Ok(())
                         },
@@ -209,4 +221,19 @@ impl FramebufferUpdateHandler for VmrcFramebufferUpdateHandler {
 
         self.render_start_time = Some(Duration::seconds(OffsetDateTime::now_utc().unix_timestamp()));
     }
+}
+
+pub fn on_key(KeyAction { is_down, key }: KeyAction, _: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    if let Some(key) = VmrcKeyboard::from_keysym(key) {
+        let key: u16 = cast_int!(u32::from(key), "VmrcKeyAction", "key")?;
+        VmrcClientMessage::KeyEvent(KeyEvent {
+            key,
+            down_flag: is_down,
+        })
+        .encode_buf(out)?;
+    } else {
+        error!("Failed to map Keysym ({:?}) to a VMRC key", key);
+    }
+
+    Ok(())
 }
