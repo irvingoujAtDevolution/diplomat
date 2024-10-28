@@ -8,6 +8,10 @@ use ironvnc::rfbext_pdu::fence::Fence;
 use ironvnc::rfbext_pdu::last_rect::LastRect;
 use ironvnc::rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
 use ironvnc::rfc6143_pdu::encoding::{Cursor, Raw};
+use ironvnc::vmware_pdu::server_messages::{
+    VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcCursorUpdate, VmrcKeyRepeatInfo, VmrcLedState,
+    VmrcServerCaps, VmrcStampUpdate,
+};
 
 define_encoding_set! {
     /// Encoding set supported by IronVNC native viewer
@@ -38,5 +42,13 @@ define_encoding_set! {
         LastRect,
         JpegHigh,
         JpegLow,
+        VmrcServerCaps,
+        VmrcCacheUpdate,
+        VmrcStampUpdate,
+        VmrcKeyRepeatInfo,
+        VmrcCursorPosition,
+        VmrcLedState,
+        VmrcCursorUpdate,
+        VmrcCursorState,
     }
 }

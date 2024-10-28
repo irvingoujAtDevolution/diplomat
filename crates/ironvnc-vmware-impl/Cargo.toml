@@ -27,4 +27,6 @@ ironvnc-vmware-pdu.workspace = true
 ironvnc-session.workspace = true
 ironvnc-graphics.workspace = true
 ironvnc-rfc6143-impl.workspace = true
+ironvnc-rfc6143-pdu.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
+time = { version = "0.3", default-features = false }

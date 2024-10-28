@@ -1,8 +1,9 @@
 use core::any::TypeId;
 
 use ironvnc_core::{AsAny, EncodingId, RectangleHeader, WriteBuf};
+use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 
-use crate::{SessionCtx, SessionResult};
+use crate::{Session, SessionCtx, SessionResult};
 
 pub trait MessageHandler {
     /// Returns the message type this handler is interested into
@@ -38,6 +39,15 @@ pub trait ActionHandler {
     /// `action` is an "interaction event", typically input from the end user (e.g.: keyboard input, etc).
     fn handle(&mut self, ctx: &mut SessionCtx, action: &mut dyn SessionAction, out: &mut WriteBuf)
         -> SessionResult<()>;
+}
+
+pub trait FramebufferUpdateHandler {
+    fn request_update(&self, session: &Session, out: &mut WriteBuf) -> Result<usize, ironvnc_core::Error>;
+
+    fn on_framebuffer_update(&mut self, bytes: &[u8], update: &FramebufferUpdate<'_>) {
+        // Suppress "unused" warnings.
+        let _ = (bytes, update);
+    }
 }
 
 pub(crate) use self::helpers::IntoBox;
@@ -99,6 +109,13 @@ mod helpers {
     impl<T: ActionHandler + 'static> IntoBox<dyn ActionHandler> for T {
         #[inline]
         fn into_box(self) -> Box<dyn ActionHandler> {
+            Box::new(self)
+        }
+    }
+
+    impl<T: FramebufferUpdateHandler + 'static> IntoBox<dyn FramebufferUpdateHandler> for T {
+        #[inline]
+        fn into_box(self) -> Box<dyn FramebufferUpdateHandler> {
             Box::new(self)
         }
     }

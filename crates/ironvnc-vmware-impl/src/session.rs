@@ -1,13 +1,18 @@
-use ironvnc_core::{Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf};
+use ironvnc_core::{cast_int, Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
+use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
-    make_rectangle_handler, MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult,
+    make_rectangle_handler, FramebufferUpdateHandler, MessageHandler, Session, SessionCallback, SessionCtx,
+    SessionEvent, SessionPreset, SessionResult,
 };
-use ironvnc_vmware_pdu::client_messages::{CacheInfo, CacheInfoFlags, ClientCaps, VmrcClientMessage};
+use ironvnc_vmware_pdu::client_messages::{
+    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, VmrcClientMessage,
+};
 use ironvnc_vmware_pdu::server_messages::{
     VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcLedState, VmrcServerCaps, VmrcServerMessage,
     VmrcStampUpdate,
 };
+use time::{Duration, OffsetDateTime};
 
 use crate::cursor_update_decoder::VmrcCursorUpdateDecoder;
 
@@ -41,7 +46,7 @@ impl MessageHandler for ServerMessageHandler {
         VmrcServerMessage::find_frame_length(bytes)
     }
 
-    fn handle(&mut self, _: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {
+    fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {
         let message = VmrcServerMessage::decode(frame)?;
 
         match message {
@@ -52,14 +57,35 @@ impl MessageHandler for ServerMessageHandler {
                 // Reference: https://github.com/Devolutions/freevnc/blob/9a0c564450afb777346da1904e890a02dd6b1be4/libfreevnc/vmrc.c#L1016-L1031
                 if caps.contains(VmrcServerCaps::CLIENT_CAPS) {
                     send_client_caps(out)?;
-                } else if caps.contains(VmrcServerCaps::UPDATE_CACHE_INFO) {
-                    send_cache_info(out)?;
-                } else if caps.contains(VmrcServerCaps::UPDATE_CACHE_INFO) {
-                    info!("Server requested cache info update");
                 }
+                if caps.contains(VmrcServerCaps::UPDATE_CACHE_INFO) {
+                    send_cache_info(out)?;
+                }
+                if caps.contains(VmrcServerCaps::UPDATE_ACKNOWLEDGE) {
+                    ctx.event_queue.enqueue(SessionEvent::Callback(SessionCallback::new(
+                        move |session: &mut Session, _: &mut WriteBuf| {
+                            session.register_request_update_handler(VmrcFramebufferUpdateHandler::default());
+
+                            Ok(())
+                        },
+                    )));
+                }
+
+                ctx.extensions.insert(caps);
             }
             VmrcServerMessage::Audio(audio) => {
                 debug!(?audio, "Received message");
+                if ctx
+                    .extensions
+                    .get::<VmrcServerCaps>()
+                    .map(|caps| caps.contains(VmrcServerCaps::AUDIO_ACK))
+                    .unwrap_or(false)
+                {
+                    VmrcClientMessage::AudioAck(AudioAck {
+                        audio_timestamp: audio.audio_timestamp,
+                    })
+                    .encode_buf(out)?;
+                }
             }
             VmrcServerMessage::AudioMixer(audio_mixer) => {
                 debug!(?audio_mixer, "Received message");
@@ -137,4 +163,50 @@ fn on_cursor_state(cursor_state: VmrcCursorState, _: RectangleHeader) -> Session
     debug!(?cursor_state, "Received");
 
     Ok(())
+}
+
+#[derive(Debug, Default, Copy, Clone, PartialEq)]
+pub struct VmrcFramebufferUpdateHandler {
+    pub request_id: i8,
+    pub render_start_time: Option<Duration>,
+}
+
+impl FramebufferUpdateHandler for VmrcFramebufferUpdateHandler {
+    fn request_update(&self, _: &Session, out: &mut WriteBuf) -> Result<usize, Error> {
+        let current_time = Duration::seconds(OffsetDateTime::now_utc().unix_timestamp());
+        let render_time = self
+            .render_start_time
+            .map(|render_start_time| (current_time - render_start_time).whole_microseconds())
+            .unwrap_or(0);
+
+        let render_time: i16 = cast_int!(render_time, "VmrcFramebufferUpdateHandler", "render_time")?;
+        // FreeVNC adds two extra ms as "swag" and convert to 1/10-s of milliseconds. We do the same.
+        //
+        // FreeVNC reference: https://github.com/Devolutions/freevnc/blob/9a0c564450afb777346da1904e890a02dd6b1be4/libfreevnc/vmrc.c#L569
+        let render_time = (render_time + 2) * 10;
+
+        // FreeVNC replaces the request_id with a value of 0 to 1. We do the same.
+        //
+        // FreeVNC reference: https://github.com/Devolutions/freevnc/blob/9a0c564450afb777346da1904e890a02dd6b1be4/libfreevnc/vmrc.c#L568
+        let request_id = if self.request_id == 0 { 1 } else { self.request_id };
+
+        VmrcClientMessage::Acknowledge(ClientAcknowledge {
+            request_id,
+            render_time,
+        })
+        .encode_buf(out)
+    }
+
+    fn on_framebuffer_update(&mut self, bytes: &[u8], _: &FramebufferUpdate<'_>) {
+        // We need to peek the second byte, since it's the padding that is used by VMRC as a request_id
+        //
+        // FreeVNC reference: https://github.com/Devolutions/freevnc/blob/9a0c564450afb777346da1904e890a02dd6b1be4/libfreevnc/update.c#L2597
+        if bytes.len() >= 2 {
+            // Can't use `cast_int!`, because on a negative `request_id` u8 will be more than 128,
+            // which will cause error during `try_into` conversion, since the value exceeds the bounds.
+            self.request_id = bytes[1] as i8;
+        }
+
+        self.render_start_time = Some(Duration::seconds(OffsetDateTime::now_utc().unix_timestamp()));
+    }
 }

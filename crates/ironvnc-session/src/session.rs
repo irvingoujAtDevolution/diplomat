@@ -13,8 +13,8 @@ use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, FramebufferUpdateContext};
 
 use crate::{
-    ActionHandler, EventQueue, Extensions, FramebufferOp, FramebufferOpQueue, IntoBox, MessageHandler,
-    RectangleHandler, SessionAction, SessionBuilder, SessionEvent, SessionResult,
+    ActionHandler, EventQueue, Extensions, FramebufferOp, FramebufferOpQueue, FramebufferUpdateHandler, IntoBox,
+    MessageHandler, RectangleHandler, SessionAction, SessionBuilder, SessionEvent, SessionResult,
 };
 
 pub const MAIN_SCREEN_ID: u32 = 0;
@@ -58,6 +58,7 @@ pub struct Session {
     message_handlers: Map<u8, Box<dyn MessageHandler>>,
     rectangle_handlers: Map<EncodingId, Box<dyn RectangleHandler>>,
     action_handlers: Map<TypeId, Box<dyn ActionHandler>>,
+    framebuffer_update_handler: Box<dyn FramebufferUpdateHandler>,
 }
 
 pub struct SessionCtx {
@@ -144,6 +145,22 @@ pub enum FileTransferKind {
     Upload,
 }
 
+#[derive(Default, Debug, Clone, Copy, PartialEq)]
+pub struct DefaultFramebufferUpdateHandler;
+
+impl FramebufferUpdateHandler for DefaultFramebufferUpdateHandler {
+    fn request_update(&self, session: &Session, out: &mut WriteBuf) -> Result<usize, ironvnc_core::Error> {
+        FramebufferUpdateRequest {
+            incremental: true,
+            x_position: 0,
+            y_position: 0,
+            width: cast_int!(session.ctx.framebuffer.width(), "FramebufferUpdateRequest", "width")?,
+            height: cast_int!(session.ctx.framebuffer.height(), "FramebufferUpdateRequest", "height")?,
+        }
+        .encode_buf(out)
+    }
+}
+
 impl Session {
     pub fn builder(server_init: ServerInit<'_>) -> SessionBuilder {
         SessionBuilder::new(server_init)
@@ -192,9 +209,19 @@ impl Session {
             message_handlers: Map::new(),
             rectangle_handlers: Map::new(),
             action_handlers: Map::new(),
+            framebuffer_update_handler: Box::new(DefaultFramebufferUpdateHandler),
         };
 
         (session, MustPoll { _priv: () })
+    }
+
+    /// Changes a FramebufferUpdateRequest handler
+    pub fn register_request_update_handler<T>(&mut self, handler: T)
+    where
+        T: IntoBox<dyn FramebufferUpdateHandler>,
+    {
+        let handler = handler.into_box();
+        self.framebuffer_update_handler = handler;
     }
 
     /// Registers a new message handler
@@ -328,6 +355,9 @@ impl Session {
             let framebuffer_update =
                 FramebufferUpdate::decode_with_context(frame, &message_ctx).context("framebuffer update decode")?;
 
+            self.framebuffer_update_handler
+                .on_framebuffer_update(frame, &framebuffer_update);
+
             for rectangle in framebuffer_update.rectangles {
                 let header = rectangle.header;
 
@@ -357,15 +387,9 @@ impl Session {
 
             // Request next frame immediately unless continuous update mode is enabled.
             if !self.ctx.continuous_updates {
-                FramebufferUpdateRequest {
-                    incremental: true,
-                    x_position: 0,
-                    y_position: 0,
-                    width: cast_int!(self.ctx.framebuffer.width(), "FramebufferUpdateRequest", "width")?,
-                    height: cast_int!(self.ctx.framebuffer.height(), "FramebufferUpdateRequest", "height")?,
-                }
-                .encode_buf(out)
-                .context("framebuffer update request")?;
+                self.framebuffer_update_handler
+                    .request_update(self, out)
+                    .context("framebuffer update request")?;
 
                 self.ctx.framebuffer_ops.enqueue(FramebufferOp::Nop);
             }

@@ -56,6 +56,7 @@ pub struct SessionOptions {
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
     pub resolution_quality: ResolutionQuality,
+    pub is_vmrc: bool,
 }
 
 pub struct VncSession {
@@ -360,6 +361,17 @@ async fn ignite_session(
                 | EncodingId::ARD_DISPLAY_INFO
                 | EncodingId::ARD_CURSOR_IMAGE_ALPHA
                 | EncodingId::ARD_DISPLAY_INFO_2 => version == ProtocolVersion::V_ARD,
+                EncodingId::VMWARE_SERVER_CAPS
+                | EncodingId::VMWARE_H264_MULTIMON
+                | EncodingId::VMWARE_TOPOLOGY_CHANGE
+                | EncodingId::VMWARE_UPDATE_CACHE
+                | EncodingId::VMWARE_OFF_SCREEN_COPY_RECT
+                | EncodingId::VMWARE_CURSOR
+                | EncodingId::VMWARE_CURSOR_POSITION
+                | EncodingId::VMWARE_CURSOR_STATE
+                | EncodingId::VMWARE_KEY_REPEAT
+                | EncodingId::VMWARE_LED_STATE
+                | EncodingId::VMWARE_SERVER_PUSH_2 => options.is_vmrc,
 
                 // Fallback by checking the set of explicitly enabled genuine encodings.
                 _ => enabled.contains(&id),
