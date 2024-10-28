@@ -581,7 +581,7 @@ impl Ra2Context {
             .server_cipher
             .decrypt(self.server_nonce.as_ref().into(), payload)
             .map_err(|err| ironvnc_core::Error::Other {
-                context: ErrorContext::new("AES-EAX encryption failed").with_reason(err.to_string()),
+                context: ErrorContext::new("AES-EAX decryption failed").with_reason(err.to_string()),
             })?;
 
         for item in self.server_nonce.as_mut().iter_mut() {

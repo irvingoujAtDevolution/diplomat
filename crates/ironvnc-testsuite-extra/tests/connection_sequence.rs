@@ -15,7 +15,8 @@ use ironvnc_rfc6143_pdu::handshake::{
 };
 use ironvnc_rfc6143_pdu::initialisation::{OwnedServerInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge};
-use rand_core::OsRng;
+use rand::rngs::StdRng;
+use rand_core::{OsRng, SeedableRng};
 use rstest::rstest;
 
 struct MockStream {
@@ -74,6 +75,7 @@ impl AsyncWrite for MockStream {
 }
 
 mod security_selectors {
+    use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
     use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
     use ironvencrypt_impl::VeNCryptSecurityHandshake;
     use ironvnc_connector::{GenericAuthIdentity, SecurityHandshake, SecuritySelector};
@@ -178,6 +180,34 @@ mod security_selectors {
         }
     }
 
+    #[derive(Debug)]
+    pub struct RsaAesSecuritySelector;
+
+    impl SecuritySelector for RsaAesSecuritySelector {
+        fn select_security(
+            &self,
+            types: &[SecurityType],
+            _: ProtocolVersion,
+            auth_identity: &mut GenericAuthIdentity,
+        ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
+            if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
+                Some(Box::new(
+                    RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
+                ))
+            } else if types.contains(&SecurityType::RSA_AES) {
+                Some(Box::new(
+                    RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
+                ))
+            } else {
+                None
+            }
+        }
+
+        fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+            Box::new(Self)
+        }
+    }
+
     create_security_selector!(
         VeNCryptSecuritySelector,
         VeNCryptSecurityHandshake,
@@ -185,6 +215,7 @@ mod security_selectors {
     );
 }
 
+use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::UltraAuthRepeat;
 use security_selectors::*;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
@@ -435,6 +466,94 @@ fn v38_mslogon2_security_case() -> TestCase {
     }
 }
 
+fn v38_real_authentication_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V_REALVNC)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::RSA_AES_UNENCRYPTED, SecurityType::RSA_AES],
+            })
+            .with(PublicKeyExchange {
+                modulus: [
+                    154, 225, 160, 100, 142, 55, 174, 170, 14, 40, 127, 46, 122, 105, 188, 60, 132, 89, 112, 39, 144,
+                    68, 243, 138, 26, 45, 1, 199, 49, 78, 169, 107, 149, 255, 75, 70, 155, 6, 115, 254, 228, 151, 58,
+                    130, 214, 88, 194, 109, 40, 76, 56, 57, 61, 46, 147, 13, 42, 252, 152, 175, 56, 178, 5, 61, 254,
+                    160, 148, 104, 85, 22, 176, 70, 165, 92, 220, 195, 15, 44, 193, 140, 56, 129, 183, 24, 116, 190,
+                    49, 88, 176, 65, 26, 6, 129, 164, 67, 27, 143, 99, 66, 43, 222, 178, 179, 135, 64, 128, 231, 6, 29,
+                    255, 200, 81, 157, 146, 203, 217, 162, 104, 49, 195, 252, 37, 163, 60, 114, 168, 219, 11, 39, 234,
+                    226, 49, 84, 56, 58, 158, 210, 212, 8, 96, 12, 30, 194, 138, 201, 118, 46, 31, 69, 25, 201, 149,
+                    189, 174, 117, 55, 16, 97, 218, 251, 254, 52, 71, 86, 197, 37, 180, 242, 17, 173, 227, 207, 97, 33,
+                    43, 146, 81, 77, 145, 42, 186, 65, 228, 70, 44, 192, 62, 74, 5, 25, 169, 53, 87, 212, 223, 111,
+                    254, 178, 224, 40, 200, 184, 222, 110, 50, 130, 248, 138, 189, 248, 158, 254, 17, 172, 7, 233, 187,
+                    209, 72, 204, 109, 228, 227, 18, 85, 21, 177, 181, 112, 173, 31, 175, 235, 43, 252, 216, 5, 156,
+                    41, 131, 22, 28, 56, 139, 39, 242, 64, 147, 81, 36, 104, 61, 50, 169, 172, 85,
+                ]
+                .as_slice()
+                .into(),
+                public_exponent: [
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1,
+                ]
+                .as_slice()
+                .into(),
+            })
+            .with(ChallengeExchange {
+                challenge: [
+                    154, 180, 173, 161, 81, 144, 75, 203, 61, 115, 101, 130, 242, 193, 180, 201, 22, 130, 222, 221, 82,
+                    113, 247, 70, 45, 247, 87, 168, 111, 219, 186, 180, 74, 147, 75, 115, 89, 89, 25, 73, 89, 45, 248,
+                    167, 224, 122, 15, 5, 33, 138, 0, 20, 138, 98, 21, 114, 137, 175, 16, 48, 191, 76, 164, 190, 247,
+                    8, 200, 15, 42, 188, 34, 188, 34, 85, 96, 90, 255, 156, 241, 186, 220, 184, 160, 77, 204, 18, 9,
+                    16, 151, 65, 223, 220, 149, 45, 14, 125, 188, 236, 90, 72, 49, 171, 137, 67, 172, 160, 148, 28, 41,
+                    135, 194, 80, 181, 73, 128, 255, 169, 95, 129, 19, 164, 254, 144, 23, 193, 11, 84, 8, 149, 115,
+                    143, 236, 0, 253, 141, 186, 230, 32, 53, 25, 17, 31, 43, 208, 44, 75, 49, 63, 124, 13, 203, 35,
+                    240, 138, 51, 110, 231, 34, 255, 235, 78, 105, 192, 155, 83, 42, 138, 157, 200, 213, 218, 213, 141,
+                    136, 122, 246, 92, 225, 122, 7, 239, 42, 71, 185, 146, 105, 56, 39, 224, 246, 52, 175, 212, 230,
+                    54, 67, 3, 154, 112, 166, 214, 68, 118, 234, 108, 236, 117, 85, 65, 24, 99, 9, 89, 174, 213, 182,
+                    73, 218, 182, 202, 199, 222, 221, 57, 241, 39, 75, 228, 15, 246, 240, 131, 144, 218, 132, 112, 79,
+                    157, 229, 70, 30, 151, 231, 72, 34, 190, 32, 98, 114, 108, 219, 24, 157, 84, 87, 50,
+                ]
+                .as_slice()
+                .into(),
+            })
+            .with(RsaAesMessage {
+                encrypted_message: [
+                    158, 63, 245, 38, 148, 15, 190, 43, 186, 177, 131, 106, 89, 63, 206, 67, 22, 238, 37, 6, 206, 61,
+                    50, 212, 253, 212, 214, 39, 39, 145, 191, 53, 227, 250, 37, 230,
+                ]
+                .as_slice()
+                .into(),
+            })
+            .with(RsaAesMessage {
+                encrypted_message: [105, 0, 82, 43, 55, 29, 97, 132, 96, 216, 141, 24, 153, 100, 171, 26, 23]
+                    .as_slice()
+                    .into(),
+            })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                // Here we use the seeded random generator, so the generated values will be the same every time.
+                rand: Some(Box::new(StdRng::seed_from_u64(123))),
+            },
+            Box::new(RsaAesSecuritySelector),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::RSA_AES_UNENCRYPTED,
+            server_init: server_init(),
+            authenticated_data: None,
+        },
+    }
+}
+
 fn v38_vencrypt_none_security_case() -> TestCase {
     TestCase {
         stream: MockStream::new()
@@ -659,6 +778,7 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
 #[case::v38_vencrypt_x509_none_security(v38_vencrypt_x509_none_security_case())]
 #[case::v38_vencrypt_x509_vnc_security(v38_vencrypt_x509_vnc_security_case())]
 #[case::v38_vencrypt_x509_plain_security(v38_vencrypt_x509_plain_security_case())]
+#[case::v38_real_authentication(v38_real_authentication_case())]
 #[tokio::test]
 async fn connect(#[case] test_case: TestCase) {
     let TestCase {
