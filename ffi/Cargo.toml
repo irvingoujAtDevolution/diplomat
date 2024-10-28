@@ -19,7 +19,7 @@ doctest = false
 
 [dependencies]
 anyhow = "1.0"
-bytes = "1.7"
+bytes = "1.8"
 diplomat = "0.8"
 diplomat-runtime = "0.8"
 ironvnc = { workspace = true, features = ["full"] }

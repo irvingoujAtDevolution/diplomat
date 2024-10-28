@@ -36,7 +36,7 @@ ironvnc-session.workspace = true
 ironultravnc-impl = { workspace = true, features = ["std"] }
 ironvnc-file-transfer.workspace = true
 ironvnc-compression = { workspace = true, features = ["zlib"] }
-bytes = "1.7"
+bytes = "1.8"
 rand_core = { version = "0.6", features = ["getrandom"] }
 rand = "0.8.5"
 rstest = "0.23"
