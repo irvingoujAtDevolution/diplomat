@@ -95,10 +95,7 @@ impl VmrcKeyboard {
     pub const PAGE_DOWN: Self = Self(0x151);
     pub const VK_INSERT: Self = Self(0x152);
     pub const VK_DELETE: Self = Self(0x153);
-    // Question: These 2 values are identical for different keys.
-    // Doesn't VMRC separate left and right super keys?
-    //
-    // NativeSession reference: https://github.com/Devolutions/NativeSessions/blob/b077184a79d2a5938bcc3004cdc4f4871ea028ff/Protocols/Vnc/Devolutions.Vnc.Shared/Vmrc/Keyboard.cs#L207-L209
+    // VMRC doesn't separate left and right super keys so they share the same code.
     pub const VK_WIN_L: Self = Self(0x15B);
     pub const VK_WIN_R: Self = Self(0x15B);
     pub const VK_MENU: Self = Self(0x15D);
