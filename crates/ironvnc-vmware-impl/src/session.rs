@@ -4,10 +4,10 @@ use ironvnc_rfc6143_impl::KeyAction;
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
     make_action_handler, make_rectangle_handler, FramebufferUpdateHandler, MessageHandler, Session, SessionCallback,
-    SessionCtx, SessionEvent, SessionPreset, SessionResult,
+    SessionCtx, SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
 };
 use ironvnc_vmware_pdu::client_messages::{
-    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, VmrcClientMessage,
+    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, ResolutionRequest, VmrcClientMessage,
 };
 use ironvnc_vmware_pdu::server_messages::{
     VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcLedState, VmrcServerCaps, VmrcServerMessage,
@@ -58,9 +58,11 @@ impl MessageHandler for ServerMessageHandler {
                 if caps.contains(VmrcServerCaps::CLIENT_CAPS) {
                     send_client_caps(out)?;
                 }
+
                 if caps.contains(VmrcServerCaps::UPDATE_CACHE_INFO) {
                     send_cache_info(out)?;
                 }
+
                 if caps.contains(VmrcServerCaps::UPDATE_ACKNOWLEDGE) {
                     ctx.event_queue.enqueue(SessionEvent::Callback(SessionCallback::new(
                         move |session: &mut Session, _: &mut WriteBuf| {
@@ -75,6 +77,16 @@ impl MessageHandler for ServerMessageHandler {
                     ctx.event_queue.enqueue(SessionEvent::Callback(SessionCallback::new(
                         move |session: &mut Session, _: &mut WriteBuf| {
                             session.register_action_handler(make_action_handler(on_key));
+
+                            Ok(())
+                        },
+                    )));
+                }
+
+                if caps.contains(VmrcServerCaps::REQUEST_RESOLUTION) {
+                    ctx.event_queue.enqueue(SessionEvent::Callback(SessionCallback::new(
+                        move |session: &mut Session, _: &mut WriteBuf| {
+                            session.register_action_handler(make_action_handler(on_set_desktop_size));
 
                             Ok(())
                         },
@@ -232,6 +244,15 @@ pub fn on_key(KeyAction { is_down, key }: KeyAction, _: &mut SessionCtx, out: &m
     } else {
         error!("Failed to map Keysym ({:?}) to a VMRC key", key);
     }
+
+    Ok(())
+}
+
+pub fn on_set_desktop_size(action: SetDesktopSizeAction, out: &mut WriteBuf) -> SessionResult<()> {
+    let width: i16 = cast_int!(action.width, "ResolutionRequest", "width")?;
+    let height: i16 = cast_int!(action.height, "ResolutionRequest", "height")?;
+
+    VmrcClientMessage::ResolutionRequest(ResolutionRequest { width, height }).encode_buf(out)?;
 
     Ok(())
 }

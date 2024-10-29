@@ -1,6 +1,6 @@
 use ironvnc_core::{Encode, GetHint, Hint, IntoOwned, PixelFormat, VncSlice};
 use ironvnc_vmware_pdu::client_messages::{
-    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, VmrcClientMessage,
+    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, ResolutionRequest, VmrcClientMessage,
 };
 use ironvnc_vmware_pdu::server_messages::{
     Audio, AudioMixer, CacheOperation, Heartbeat, OwnedVmrcCacheUpdate, OwnedVmrcServerMessage, SessionClose,
@@ -32,6 +32,7 @@ pub fn client_message() -> impl Strategy<Value = VmrcClientMessage> {
         audio_ack().prop_map(VmrcClientMessage::AudioAck),
         client_acknowledgment().prop_map(VmrcClientMessage::Acknowledge),
         cache_info().prop_map(VmrcClientMessage::CacheInfo),
+        resolution_request().prop_map(VmrcClientMessage::ResolutionRequest),
     ]
 }
 
@@ -225,4 +226,8 @@ fn alpha_cursor_update(size: usize) -> impl Strategy<Value = VmrcCursorUpdate<'s
 
 pub fn vmrc_cursor_state() -> impl Strategy<Value = VmrcCursorState> {
     prop::num::u16::ANY.prop_map(VmrcCursorState::from_bits_retain)
+}
+
+fn resolution_request() -> impl Strategy<Value = ResolutionRequest> {
+    (prop::num::i16::ANY, prop::num::i16::ANY).prop_map(|(width, height)| ResolutionRequest { width, height })
 }

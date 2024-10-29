@@ -4,7 +4,7 @@ use ironvnc_core::{
     StaticName, TypeTag, WriteCursor,
 };
 
-use crate::client_messages::{AudioAck, CacheInfo, ClientAcknowledge, ClientCaps, KeyEvent};
+use crate::client_messages::{AudioAck, CacheInfo, ClientAcknowledge, ClientCaps, KeyEvent, ResolutionRequest};
 use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -17,8 +17,7 @@ impl ClientHeaderSubType {
     // pub const POINTER_EVENT_2: Self = Self(2);
     pub const CAPS: Self = Self(3);
     pub const ACKNOWLEDGE: Self = Self(4);
-    // TODO(#651): add support RESOLUTION_REQUEST
-    // pub const RESOLUTION_REQUEST: Self = Self(5);
+    pub const RESOLUTION_REQUEST: Self = Self(5);
     // Plain KEY_EVENT is enough for us. There's no need to use second version (which uses Unicode).
     // pub const KEY_EVENT_2: Self = Self(6);
     pub const AUDIO_ACKNOWLEDGE: Self = Self(7);
@@ -37,6 +36,7 @@ pub enum VmrcClientMessage {
     AudioAck(AudioAck),
     Acknowledge(ClientAcknowledge),
     CacheInfo(CacheInfo),
+    ResolutionRequest(ResolutionRequest),
 }
 
 impl VmrcClientMessage {
@@ -47,6 +47,7 @@ impl VmrcClientMessage {
             VmrcClientMessage::AudioAck(_) => ClientHeaderSubType::AUDIO_ACKNOWLEDGE,
             VmrcClientMessage::Acknowledge(_) => ClientHeaderSubType::ACKNOWLEDGE,
             VmrcClientMessage::CacheInfo(_) => ClientHeaderSubType::UPDATE_CACHE_INFO,
+            VmrcClientMessage::ResolutionRequest(_) => ClientHeaderSubType::RESOLUTION_REQUEST,
         }
     }
 }
@@ -94,6 +95,7 @@ impl EncodeBody for VmrcClientMessage {
             VmrcClientMessage::AudioAck(audio_ack) => audio_ack.encode_cursor(dst)?,
             VmrcClientMessage::Acknowledge(ack) => ack.encode_cursor(dst)?,
             VmrcClientMessage::CacheInfo(cache_info) => cache_info.encode_cursor(dst)?,
+            VmrcClientMessage::ResolutionRequest(resolution_request) => resolution_request.encode_cursor(dst)?,
         }
 
         Ok(())
@@ -106,6 +108,7 @@ impl EncodeBody for VmrcClientMessage {
             VmrcClientMessage::AudioAck(audio_ack) => audio_ack.frame_length(),
             VmrcClientMessage::Acknowledge(ack) => ack.frame_length(),
             VmrcClientMessage::CacheInfo(cache_info) => cache_info.frame_length(),
+            VmrcClientMessage::ResolutionRequest(resolution_request) => resolution_request.frame_length(),
         };
         message_len + Self::BODY_FIXED_PART_SIZE
     }
@@ -135,6 +138,10 @@ impl<'de> DecodeBody<'de> for VmrcClientMessage {
                 Ok(Self::Acknowledge(ClientAcknowledge::decode_cursor(src, message_len)?))
             }
             ClientHeaderSubType::UPDATE_CACHE_INFO => Ok(Self::CacheInfo(CacheInfo::decode_cursor(src, message_len)?)),
+            ClientHeaderSubType::RESOLUTION_REQUEST => Ok(Self::ResolutionRequest(ResolutionRequest::decode_cursor(
+                src,
+                message_len,
+            )?)),
             _ => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "subtype",
@@ -151,6 +158,7 @@ pub enum VmrcClientMessageHint {
     AudioAck,
     Acknowledge,
     CacheInfo,
+    ResolutionRequest,
 }
 
 impl Hint for VmrcClientMessageHint {
@@ -161,6 +169,7 @@ impl Hint for VmrcClientMessageHint {
             VmrcClientMessageHint::AudioAck => "AudioAck",
             VmrcClientMessageHint::Acknowledge => "ClientAcknowledge",
             VmrcClientMessageHint::CacheInfo => "CacheInfo",
+            VmrcClientMessageHint::ResolutionRequest => "ResolutionRequest",
         }
     }
 }
@@ -173,6 +182,7 @@ impl GetHint for VmrcClientMessage {
             VmrcClientMessage::AudioAck(_) => &VmrcClientMessageHint::AudioAck,
             VmrcClientMessage::Acknowledge(_) => &VmrcClientMessageHint::Acknowledge,
             VmrcClientMessage::CacheInfo(_) => &VmrcClientMessageHint::CacheInfo,
+            VmrcClientMessage::ResolutionRequest(_) => &VmrcClientMessageHint::ResolutionRequest,
         }
     }
 }
