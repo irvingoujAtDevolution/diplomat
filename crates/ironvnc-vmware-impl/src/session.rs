@@ -54,9 +54,7 @@ impl MessageHandler for ServerMessageHandler {
         match message {
             VmrcServerMessage::Caps(caps) => {
                 debug!(?caps, "Server sent supported");
-                // FreeVNC handles only these two caps.
-                //
-                // Reference: https://github.com/Devolutions/freevnc/blob/9a0c564450afb777346da1904e890a02dd6b1be4/libfreevnc/vmrc.c#L1016-L1031
+
                 if caps.contains(VmrcServerCaps::CLIENT_CAPS) {
                     send_client_caps(out)?;
                 }

@@ -19,7 +19,7 @@ bitflags! {
         const AUDIO_ACK = 1 << 12;
         const SET_RECONNECT_TOKEN = 1 << 14;
         const SESSION_CLOSE = 1 << 15;
-        const SE_MKSV_CHAN_CLIPBOARD = 1 << 16;
+        const USE_MKSV_CHAN_CLIPBOARD = 1 << 16;
         const USE_AUDIO_MIXER = 1 << 17;
 
         const _ = !0;
