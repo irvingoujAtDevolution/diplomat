@@ -8,9 +8,9 @@ bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord, PartialOrd)]
     #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
     pub struct VmrcLedState: u32 {
-        const SCROLL_LOCK = 0;
-        const CAPS_LOCK = 1;
+        const SCROLL_LOCK = 1;
         const NUM_LOCK = 2;
+        const CAPS_LOCK = 4;
 
         const _ = !0;
     }

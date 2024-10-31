@@ -8,9 +8,9 @@ bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Ord, PartialOrd)]
     #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
     pub struct VmrcCursorState: u16 {
-        const VISIBLE = 0;
-        const ABSOLUTE = 1;
-        const WARP = 2;
+        const VISIBLE = 1;
+        const ABSOLUTE = 2;
+        const WARP = 4;
 
         const _ = !0;
     }
