@@ -1,6 +1,7 @@
 use ironvnc_core::{Encode, GetHint, Hint, IntoOwned, PixelFormat, VncSlice};
 use ironvnc_vmware_pdu::client_messages::{
-    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, ResolutionRequest, VmrcClientMessage,
+    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, PointerEvent2, ResolutionRequest,
+    VmrcClientMessage,
 };
 use ironvnc_vmware_pdu::server_messages::{
     Audio, AudioMixer, CacheOperation, Heartbeat, OwnedVmrcCacheUpdate, OwnedVmrcServerMessage, SessionClose,
@@ -33,6 +34,7 @@ pub fn client_message() -> impl Strategy<Value = VmrcClientMessage> {
         client_acknowledgment().prop_map(VmrcClientMessage::Acknowledge),
         cache_info().prop_map(VmrcClientMessage::CacheInfo),
         resolution_request().prop_map(VmrcClientMessage::ResolutionRequest),
+        pointer_event_2().prop_map(VmrcClientMessage::PointerEvent2),
     ]
 }
 
@@ -230,4 +232,25 @@ pub fn vmrc_cursor_state() -> impl Strategy<Value = VmrcCursorState> {
 
 fn resolution_request() -> impl Strategy<Value = ResolutionRequest> {
     (prop::num::i16::ANY, prop::num::i16::ANY).prop_map(|(width, height)| ResolutionRequest { width, height })
+}
+
+fn pointer_event_2() -> impl Strategy<Value = PointerEvent2> {
+    (
+        prop::num::u8::ANY,
+        prop::num::u32::ANY,
+        prop::num::u32::ANY,
+        prop::num::u32::ANY,
+        prop::num::i8::ANY,
+        prop::num::i8::ANY,
+    )
+        .prop_map(
+            |(is_absolute, mouse_x, mouse_y, mouse_button_mask, wheel_delta_x, wheel_delta_y)| PointerEvent2 {
+                is_absolute,
+                mouse_x,
+                mouse_y,
+                mouse_button_mask,
+                wheel_delta_x,
+                wheel_delta_y,
+            },
+        )
 }

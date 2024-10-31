@@ -1,4 +1,5 @@
-use ironvnc_input::Keysym;
+use bitflags::bitflags;
+use ironvnc_input::{Keysym, MouseButton};
 
 /// Vmrc key codes.
 ///
@@ -95,7 +96,7 @@ impl VmrcKeyboard {
     pub const PAGE_DOWN: Self = Self(0x151);
     pub const VK_INSERT: Self = Self(0x152);
     pub const VK_DELETE: Self = Self(0x153);
-    // VMRC doesn't separate left and right super keys so they share the same code.
+    // VMRC doesn't separate left and right super keys, so they share the same code.
     pub const VK_WIN_L: Self = Self(0x15B);
     pub const VK_WIN_R: Self = Self(0x15B);
     pub const VK_MENU: Self = Self(0x15D);
@@ -218,5 +219,30 @@ impl VmrcKeyboard {
 impl From<VmrcKeyboard> for u32 {
     fn from(value: VmrcKeyboard) -> Self {
         value.0
+    }
+}
+
+bitflags! {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    pub struct VmrcMouseButtonMask: u8 {
+        const LEFT = 0b0000_0001;
+        const RIGHT = 0b0000_0010;
+        const MIDDLE = 0b0000_0100;
+        const X1 = 0b0000_1000;
+        const X2 = 0b0001_0000;
+
+        const _ = !0;
+    }
+}
+
+impl VmrcMouseButtonMask {
+    pub fn from_mouse_button(value: MouseButton) -> Self {
+        match value {
+            MouseButton::Left => Self::LEFT,
+            MouseButton::Middle => Self::MIDDLE,
+            MouseButton::Right => Self::RIGHT,
+            MouseButton::X1 => Self::X1,
+            MouseButton::X2 => Self::X2,
+        }
     }
 }

@@ -1,13 +1,16 @@
 use ironvnc_core::{cast_int, Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf};
+use ironvnc_input::TouchPhase;
 use ironvnc_rfc6143_impl::raw::RawDecoder;
-use ironvnc_rfc6143_impl::KeyAction;
+use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction};
+use ironvnc_rfc6143_pdu::client::MouseButtonMask;
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
     make_action_handler, make_rectangle_handler, FramebufferUpdateHandler, MessageHandler, Session, SessionCallback,
     SessionCtx, SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
 };
 use ironvnc_vmware_pdu::client_messages::{
-    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, ResolutionRequest, VmrcClientMessage,
+    AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, PointerEvent2, ResolutionRequest,
+    VmrcClientMessage,
 };
 use ironvnc_vmware_pdu::server_messages::{
     VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcLedState, VmrcServerCaps, VmrcServerMessage,
@@ -16,7 +19,7 @@ use ironvnc_vmware_pdu::server_messages::{
 use time::{Duration, OffsetDateTime};
 
 use crate::cursor_update_decoder::VmrcCursorUpdateDecoder;
-use crate::keyboard::VmrcKeyboard;
+use crate::input::{VmrcKeyboard, VmrcMouseButtonMask};
 
 pub struct VmrcPreset;
 
@@ -54,6 +57,17 @@ impl MessageHandler for ServerMessageHandler {
         match message {
             VmrcServerMessage::Caps(caps) => {
                 debug!(?caps, "Server sent supported");
+
+                ctx.event_queue.enqueue(SessionEvent::Callback(SessionCallback::new(
+                    move |session: &mut Session, _: &mut WriteBuf| {
+                        session.register_action_handler(make_action_handler(on_mouse_move));
+                        session.register_action_handler(make_action_handler(on_mouse_wheel));
+                        session.register_action_handler(make_action_handler(on_mouse_button));
+                        session.register_action_handler(make_action_handler(on_touch_wheel));
+
+                        Ok(())
+                    },
+                )));
 
                 if caps.contains(VmrcServerCaps::CLIENT_CAPS) {
                     send_client_caps(out)?;
@@ -256,6 +270,145 @@ pub fn on_set_desktop_size(action: SetDesktopSizeAction, out: &mut WriteBuf) -> 
     let height: i16 = cast_int!(action.height, "ResolutionRequest", "height")?;
 
     VmrcClientMessage::ResolutionRequest(ResolutionRequest { width, height }).encode_buf(out)?;
+
+    Ok(())
+}
+
+pub fn on_mouse_button(
+    MouseButtonAction { is_down, button }: MouseButtonAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    trace!(is_down, ?button, "Mouse button");
+
+    let mask = VmrcMouseButtonMask::from_mouse_button(button);
+
+    // A dirty approach: make MouseButtonMask with bits of VmrcMouseButtonMask
+    let mask = MouseButtonMask::from_bits_retain(mask.bits());
+
+    ctx.pointer.button_mask.set(mask, is_down);
+
+    let display = ctx.current_display();
+    let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u32;
+    let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u32;
+
+    VmrcClientMessage::PointerEvent2(PointerEvent2 {
+        // VMRC Standalone app always sends absolute pointer events. We do the same.
+        is_absolute: PointerEvent2::IS_ABSOLUTE,
+        mouse_x: scaled_x_position,
+        mouse_y: scaled_y_position,
+        mouse_button_mask: u32::from(ctx.pointer.button_mask.bits()),
+        wheel_delta_x: 0,
+        wheel_delta_y: 0,
+    })
+    .encode_buf(out)?;
+
+    Ok(())
+}
+
+pub fn on_mouse_move(to: MovePointerAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    trace!(to.x, to.y, "Pointer moved");
+    ctx.pointer.x = to.x;
+    ctx.pointer.y = to.y;
+
+    let display = ctx.current_display();
+    let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u32;
+    let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u32;
+
+    VmrcClientMessage::PointerEvent2(PointerEvent2 {
+        // VMRC Standalone app always sends absolute pointer events. We do the same.
+        is_absolute: PointerEvent2::IS_ABSOLUTE,
+        mouse_x: scaled_x_position,
+        mouse_y: scaled_y_position,
+        mouse_button_mask: u32::from(ctx.pointer.button_mask.bits()),
+        wheel_delta_x: 0,
+        wheel_delta_y: 0,
+    })
+    .encode_buf(out)?;
+
+    Ok(())
+}
+
+pub fn on_mouse_wheel(action: MouseWheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let MouseWheelAction {
+        delta_line_x,
+        delta_line_y,
+    } = action;
+
+    on_wheel(delta_line_x, delta_line_y, ctx, out)?;
+
+    Ok(())
+}
+
+pub fn on_touch_wheel(action: TouchWheelAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let TouchWheelAction {
+        delta_pixel_x,
+        delta_pixel_y,
+        state,
+    } = action;
+
+    // Pixels to line mapping is pretty arbitrary, but it's proven to be good enough
+    const PIXELS_TO_LINE_SCALE: f32 = 1. / 50.;
+
+    let delta_line_x = delta_pixel_x * PIXELS_TO_LINE_SCALE;
+    let delta_line_y = delta_pixel_y * PIXELS_TO_LINE_SCALE;
+
+    on_wheel(delta_line_x, delta_line_y, ctx, out)?;
+
+    if state == TouchPhase::Ended || state == TouchPhase::Cancelled {
+        ctx.pointer.wheel_delta_x_acc = 0.;
+        ctx.pointer.wheel_delta_y_acc = 0.;
+    }
+
+    Ok(())
+}
+
+pub fn on_wheel(delta_line_x: f32, delta_line_y: f32, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    trace!(
+        delta_line_x,
+        wheel_delta_line_x_acc = ctx.pointer.wheel_delta_x_acc,
+        delta_line_y,
+        wheel_delta_line_y_acc = ctx.pointer.wheel_delta_y_acc,
+    );
+
+    ctx.pointer.wheel_delta_x_acc += delta_line_x;
+    ctx.pointer.wheel_delta_y_acc += delta_line_y;
+
+    while ctx.pointer.wheel_delta_x_acc.abs() > 0.99 || ctx.pointer.wheel_delta_y_acc.abs() > 0.99 {
+        let mut wheel_delta_y = 0;
+        let mut wheel_delta_x = 0;
+
+        if ctx.pointer.wheel_delta_x_acc > 0.99 {
+            ctx.pointer.wheel_delta_x_acc -= 1.0;
+            wheel_delta_x = 1;
+        } else if ctx.pointer.wheel_delta_x_acc < -0.99 {
+            ctx.pointer.wheel_delta_x_acc += 1.0;
+            wheel_delta_x = -1;
+        }
+
+        if ctx.pointer.wheel_delta_y_acc > 0.99 {
+            ctx.pointer.wheel_delta_y_acc -= 1.0;
+            wheel_delta_y = 1;
+        } else if ctx.pointer.wheel_delta_y_acc < -0.99 {
+            ctx.pointer.wheel_delta_y_acc += 1.0;
+            wheel_delta_y = -1;
+        }
+
+        let display = ctx.current_display();
+        let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u32;
+        let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u32;
+
+        VmrcClientMessage::PointerEvent2(PointerEvent2 {
+            // VMRC Standalone app always sends absolute pointer events. We do the same.
+            is_absolute: PointerEvent2::IS_ABSOLUTE,
+            mouse_x: scaled_x_position,
+            mouse_y: scaled_y_position,
+            mouse_button_mask: u32::from(ctx.pointer.button_mask.bits()),
+            wheel_delta_x,
+            wheel_delta_y,
+        })
+        .encode_buf(out)?;
+    }
 
     Ok(())
 }

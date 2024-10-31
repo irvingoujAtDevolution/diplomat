@@ -4,7 +4,9 @@ use ironvnc_core::{
     StaticName, TypeTag, WriteCursor,
 };
 
-use crate::client_messages::{AudioAck, CacheInfo, ClientAcknowledge, ClientCaps, KeyEvent, ResolutionRequest};
+use crate::client_messages::{
+    AudioAck, CacheInfo, ClientAcknowledge, ClientCaps, KeyEvent, PointerEvent2, ResolutionRequest,
+};
 use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -13,8 +15,7 @@ struct ClientHeaderSubType(pub u8);
 
 impl ClientHeaderSubType {
     pub const KEY_EVENT: Self = Self(0);
-    // TODO(#652):  add support POINTER_EVENT_2
-    // pub const POINTER_EVENT_2: Self = Self(2);
+    pub const POINTER_EVENT_2: Self = Self(2);
     pub const CAPS: Self = Self(3);
     pub const ACKNOWLEDGE: Self = Self(4);
     pub const RESOLUTION_REQUEST: Self = Self(5);
@@ -37,6 +38,7 @@ pub enum VmrcClientMessage {
     Acknowledge(ClientAcknowledge),
     CacheInfo(CacheInfo),
     ResolutionRequest(ResolutionRequest),
+    PointerEvent2(PointerEvent2),
 }
 
 impl VmrcClientMessage {
@@ -48,6 +50,7 @@ impl VmrcClientMessage {
             VmrcClientMessage::Acknowledge(_) => ClientHeaderSubType::ACKNOWLEDGE,
             VmrcClientMessage::CacheInfo(_) => ClientHeaderSubType::UPDATE_CACHE_INFO,
             VmrcClientMessage::ResolutionRequest(_) => ClientHeaderSubType::RESOLUTION_REQUEST,
+            VmrcClientMessage::PointerEvent2(_) => ClientHeaderSubType::POINTER_EVENT_2,
         }
     }
 }
@@ -96,6 +99,7 @@ impl EncodeBody for VmrcClientMessage {
             VmrcClientMessage::Acknowledge(ack) => ack.encode_cursor(dst)?,
             VmrcClientMessage::CacheInfo(cache_info) => cache_info.encode_cursor(dst)?,
             VmrcClientMessage::ResolutionRequest(resolution_request) => resolution_request.encode_cursor(dst)?,
+            VmrcClientMessage::PointerEvent2(event) => event.encode_cursor(dst)?,
         }
 
         Ok(())
@@ -109,6 +113,7 @@ impl EncodeBody for VmrcClientMessage {
             VmrcClientMessage::Acknowledge(ack) => ack.frame_length(),
             VmrcClientMessage::CacheInfo(cache_info) => cache_info.frame_length(),
             VmrcClientMessage::ResolutionRequest(resolution_request) => resolution_request.frame_length(),
+            VmrcClientMessage::PointerEvent2(event) => event.frame_length(),
         };
         message_len + Self::BODY_FIXED_PART_SIZE
     }
@@ -142,6 +147,9 @@ impl<'de> DecodeBody<'de> for VmrcClientMessage {
                 src,
                 message_len,
             )?)),
+            ClientHeaderSubType::POINTER_EVENT_2 => {
+                Ok(Self::PointerEvent2(PointerEvent2::decode_cursor(src, message_len)?))
+            }
             _ => Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "subtype",
@@ -159,6 +167,7 @@ pub enum VmrcClientMessageHint {
     Acknowledge,
     CacheInfo,
     ResolutionRequest,
+    PointerEvent2,
 }
 
 impl Hint for VmrcClientMessageHint {
@@ -170,6 +179,7 @@ impl Hint for VmrcClientMessageHint {
             VmrcClientMessageHint::Acknowledge => "ClientAcknowledge",
             VmrcClientMessageHint::CacheInfo => "CacheInfo",
             VmrcClientMessageHint::ResolutionRequest => "ResolutionRequest",
+            VmrcClientMessageHint::PointerEvent2 => "PointerEvent2",
         }
     }
 }
@@ -183,6 +193,7 @@ impl GetHint for VmrcClientMessage {
             VmrcClientMessage::Acknowledge(_) => &VmrcClientMessageHint::Acknowledge,
             VmrcClientMessage::CacheInfo(_) => &VmrcClientMessageHint::CacheInfo,
             VmrcClientMessage::ResolutionRequest(_) => &VmrcClientMessageHint::ResolutionRequest,
+            VmrcClientMessage::PointerEvent2(_) => &VmrcClientMessageHint::PointerEvent2,
         }
     }
 }
