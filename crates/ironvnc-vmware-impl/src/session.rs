@@ -178,11 +178,14 @@ fn on_led_state(led_state: VmrcLedState, _: RectangleHeader) -> SessionResult<()
     Ok(())
 }
 
-fn on_cursor_state(cursor_state: VmrcCursorState, _: RectangleHeader) -> SessionResult<()> {
-    // NativeSession doesn't utilize VmrcCursorState, and it's not clear how to use it, so we just log the value.
-    //
-    // NativeSession reference: hhttps://github.com/Devolutions/NativeSessions/blob/b077184a79d2a5938bcc3004cdc4f4871ea028ff/Protocols/Vnc/Devolutions.Vnc.Windows/Session/VncSession.Callbacks.cs#L276-L283
+fn on_cursor_state(cursor_state: VmrcCursorState, ctx: &mut SessionCtx, _: RectangleHeader) -> SessionResult<()> {
     debug!(?cursor_state, "Received");
+
+    if cursor_state.contains(VmrcCursorState::VISIBLE) {
+        ctx.event_queue.enqueue(SessionEvent::PointerIconRestored);
+    } else {
+        ctx.event_queue.enqueue(SessionEvent::PointerHidden);
+    }
 
     Ok(())
 }
