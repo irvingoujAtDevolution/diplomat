@@ -53,6 +53,29 @@ pub struct RemoteItem {
     pub name: String,
 }
 
+impl RemoteItem {
+    const SIZE_UNITS: [&'static str; 3] = ["KB", "MB", "GB"];
+
+    pub fn format_file_size(&self) -> String {
+        if self.ty != RemoteItemType::File {
+            return String::default();
+        }
+
+        let mut size = (self.size + 1023) / 1024;
+        let mut unit = Self::SIZE_UNITS[0];
+
+        for i in 1..Self::SIZE_UNITS.len() {
+            if size < 1024 {
+                break;
+            }
+            size = (size + 1023) / 1024;
+            unit = Self::SIZE_UNITS[i];
+        }
+
+        format!("{} {}", size, unit)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum RemoteItemType {
     Directory,

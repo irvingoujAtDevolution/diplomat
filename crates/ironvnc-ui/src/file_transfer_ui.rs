@@ -117,26 +117,33 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
         }))
         .spacing(10)
         .padding(10)
-        .align_x(iced::alignment::Horizontal::Center)
+        .align_x(iced_core::alignment::Horizontal::Center)
     }
 
     fn list_entries(&self) -> Scrollable<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         scrollable(
             container(
                 column(self.current_directory.entries.iter().map(|file_data| {
+                    let file_name = text(file_data.name.to_owned()).width(Length::FillPortion(9));
+
+                    let file_size = text(file_data.format_file_size())
+                        .align_y(iced_core::alignment::Vertical::Center)
+                        .width(Length::FillPortion(1));
+
                     let mut entry: Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> =
-                        button(text(file_data.name.to_string()))
+                        button(row!(file_name, file_size).align_y(iced_core::alignment::Vertical::Center))
                             .on_press(FileTransferUiMessage::Select(file_data.clone()))
                             .width(Length::Fill);
 
                     if self.selected.as_ref() == Some(file_data) {
                         entry = entry.style(selected_button);
                     }
+
                     entry.into()
                 }))
                 .spacing(5)
                 .padding(10)
-                .align_x(iced::alignment::Horizontal::Left),
+                .align_x(iced_core::alignment::Horizontal::Left),
             )
             .center_y(Length::Shrink),
         )
