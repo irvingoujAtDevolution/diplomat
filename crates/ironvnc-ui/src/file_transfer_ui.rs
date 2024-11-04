@@ -5,6 +5,8 @@ use iced::{Task, Theme};
 use iced_core::Length;
 use iced_winit::runtime::Program;
 use ironvnc_softbuffer::{RemoteDrive, RemoteItem, RemoteItemType};
+use time::macros::format_description;
+use time::{OffsetDateTime, UtcOffset};
 use tracing::warn;
 
 use crate::custom_elements::{green_progress_bar, selected_button};
@@ -124,16 +126,30 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
         scrollable(
             container(
                 column(self.current_directory.entries.iter().map(|file_data| {
-                    let file_name = text(file_data.name.to_owned()).width(Length::FillPortion(9));
+                    let file_name = text(file_data.name.to_owned()).width(Length::FillPortion(6));
+
+                    let write_date: OffsetDateTime = file_data.write_time.into();
+                    // If unable to get UTC offset from the system, fallback to no UTC offset.
+                    let write_date = write_date.to_offset(UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC));
+                    let date_format = format_description!(
+                        "[month padding:none]/[day padding:none]/[year] [hour padding:none repr:12]:[minute] [period]"
+                    );
+                    let file_write_date = text(
+                        write_date
+                            .format(date_format)
+                            .expect("Failed to format the file's last modify date."),
+                    )
+                    .width(Length::FillPortion(3));
 
                     let file_size = text(file_data.format_file_size())
                         .align_y(iced_core::alignment::Vertical::Center)
                         .width(Length::FillPortion(1));
 
-                    let mut entry: Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> =
-                        button(row!(file_name, file_size).align_y(iced_core::alignment::Vertical::Center))
-                            .on_press(FileTransferUiMessage::Select(file_data.clone()))
-                            .width(Length::Fill);
+                    let mut entry: Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> = button(
+                        row!(file_name, file_write_date, file_size).align_y(iced_core::alignment::Vertical::Center),
+                    )
+                    .on_press(FileTransferUiMessage::Select(file_data.clone()))
+                    .width(Length::Fill);
 
                     if self.selected.as_ref() == Some(file_data) {
                         entry = entry.style(selected_button);
