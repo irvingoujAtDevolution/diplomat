@@ -21,7 +21,7 @@ use ironvnc::input::Keysym;
 use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
 use ironvnc::rfc6143_impl::{
-    rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
+    rfc6143_preset, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{MustPoll, ReadyToProcess, SessionEvent, SetDesktopSizeAction};
@@ -760,18 +760,9 @@ async fn active_session(
                             continue 'io_loop;
                         }
                         UiEvent::SendClipboardPdu(clipboard) => {
-                             match clipboard {
-                                Clipboard::Text(text) => {
-                                      session
-                                        .process_action(CutTextAction { text }, &mut out, ready_to_process)
-                                        .context("process clipboard pdu")?
-                                }
-                                Clipboard::Extended(_) => {
-                                     session
-                                        .process_action(CutTextActionExtended { clipboard }, &mut out, ready_to_process)
-                                        .context("process clipboard pdu")?
-                                }
-                            }
+                            session
+                                .process_action(CutTextActionExtended { clipboard }, &mut out, ready_to_process)
+                                .context("process clipboard pdu")?
                         }
                         UiEvent::Shutdown => {
                             break 'main_loop;

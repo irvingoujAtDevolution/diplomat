@@ -21,12 +21,6 @@ pub struct RfbextPreset;
 
 impl SessionPreset for RfbextPreset {
     fn apply(&mut self, session: &mut Session) {
-        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id123
-        // A client which requests the Extended Clipboard pseudo-encoding is declaring that
-        // it supports the extended versions of the ClientCutText and ServerCutText messages.
-        // TODO(@CBenoit): separate the extended clipboard message and handle it here.
-        //session.register_message_handler(make_message_handler(on_extended_clipboard));
-
         // With EXTENDED_DESKTOP_SIZE we can get notifications from the server about remote screen layout
         // changes and adjusts client's windows size respectively.
         //
@@ -90,7 +84,11 @@ impl SessionPreset for RfbextPreset {
 
         session.register_action_handler(make_action_handler(on_set_desktop_size));
 
+        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id123
+        // > A client which requests the Extended Clipboard pseudo-encoding is declaring that
+        // > it supports the extended versions of the ClientCutText and ServerCutText messages.
         session.register_action_handler(make_action_handler(on_cut_text_extended));
+
         session.register_message_handler(make_message_handler(on_end_of_continuous_updates));
         session.register_message_handler(FenceHandler);
     }

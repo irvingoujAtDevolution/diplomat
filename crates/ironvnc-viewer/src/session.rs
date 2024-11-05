@@ -11,7 +11,7 @@ use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
 use ironvnc::rfc6143_impl::{
-    rfc6143_preset, CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
+    rfc6143_preset, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
 use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
@@ -29,7 +29,6 @@ use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::Framed;
-use ironvnc_clipboard_types::Clipboard;
 use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FrontendHandle, InputEvent,
     RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
@@ -53,6 +52,7 @@ pub struct SessionOptions {
     pub disable_cursor: bool,
     pub enabled_encodings: HashSet<EncodingId>,
     pub disable_clipboard: bool,
+    pub disable_extended_clipboard: bool,
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
     pub resolution_quality: ResolutionQuality,
@@ -349,7 +349,7 @@ async fn ignite_session(
 
                 // Pseudo-encodings
                 EncodingId::CURSOR => !options.disable_cursor,
-                EncodingId::EXTENDED_CLIPBOARD => !options.disable_clipboard,
+                EncodingId::EXTENDED_CLIPBOARD => !options.disable_clipboard && !options.disable_extended_clipboard,
                 EncodingId::EXTENDED_DESKTOP_SIZE => true,
                 EncodingId::DESKTOP_SIZE => true,
                 EncodingId::CONTINUOUS_UPDATES => true,
@@ -491,18 +491,9 @@ async fn active_session(
                                 .context("process touch wheel action")?
                         }
                         UiEvent::Clipboard(clipboard) => {
-                            match clipboard {
-                                Clipboard::Text(text) => {
-                                      session
-                                        .process_action(CutTextAction { text }, &mut out, ready_to_process)
-                                        .context("process clipboard pdu")?
-                                }
-                                Clipboard::Extended(_) => {
-                                     session
-                                        .process_action(CutTextActionExtended { clipboard }, &mut out, ready_to_process)
-                                        .context("process clipboard pdu")?
-                                }
-                            }
+                            session
+                                .process_action(CutTextActionExtended { clipboard }, &mut out, ready_to_process)
+                                .context("process clipboard pdu")?
                         }
                         UiEvent::FileDropped(path) => {
                             frontend_handle.emit_file_transfer_upload_file(path);

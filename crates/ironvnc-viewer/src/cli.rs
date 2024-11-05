@@ -36,6 +36,10 @@ pub struct Args {
     #[arg(long)]
     pub disable_clipboard: bool,
 
+    /// Disable extended clipboard pseudo-encoding support
+    #[arg(long)]
+    pub disable_extended_clipboard: bool,
+
     /// Genuine encoding types to advertise as supported to the server.
     ///
     /// At least one encoding should be specified.

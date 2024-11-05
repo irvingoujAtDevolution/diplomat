@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::{anyhow, Context};
+use anyhow::{anyhow, bail, Context};
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_core::{Decode, Encode, FindLength, IntoOwned, TypeTag, VncStr, WriteBuf};
 use ironvnc_rfbext_pdu::client::ClientCutTextExtended;
@@ -8,6 +8,8 @@ use ironvnc_rfbext_pdu::clipboard::{ActionsFlags, ClipboardFormat, ExtendedClipb
 use ironvnc_rfbext_pdu::server::ServerCutTextExtended;
 use ironvnc_rfc6143_pdu::clipboard::Rfc6143Clipboard;
 use ironvnc_session::{MessageHandler, SessionAction, SessionCtx, SessionEvent, SessionResult};
+
+struct ExtendedClipboardNegotiated;
 
 pub struct ServerCutTextHandler;
 
@@ -71,6 +73,8 @@ impl MessageHandler for ServerCutTextHandler {
             ),
             RfbExtClipboard::Extended(extended) => match extended {
                 ExtendedClipboard::Capabilities { formats, actions } => {
+                    ctx.extensions.insert(ExtendedClipboardNegotiated);
+
                     Clipboard::Extended(ironvnc_clipboard_types::ExtendedClipboard::Capabilities {
                         formats: {
                             let mut mapped = BTreeMap::new();
@@ -130,6 +134,7 @@ impl SessionAction for CutTextActionExtended {}
 
 pub fn on_cut_text_extended(
     CutTextActionExtended { clipboard }: CutTextActionExtended,
+    ctx: &mut SessionCtx,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
     let map_clipboard_format = |value: ironvnc_clipboard_types::ClipboardFormat| -> ClipboardFormat {
@@ -174,41 +179,47 @@ pub fn on_cut_text_extended(
         Clipboard::Text(text) => RfbExtClipboard::Rfc6143(Rfc6143Clipboard {
             text: VncStr::from(text),
         }),
-        Clipboard::Extended(extended) => match extended {
-            ironvnc_clipboard_types::ExtendedClipboard::Capabilities { formats, actions } => {
-                RfbExtClipboard::Extended(ExtendedClipboard::Capabilities {
-                    formats: {
-                        let mut mapped = BTreeMap::new();
-                        for (format, max_size) in formats {
-                            mapped.insert(map_clipboard_format(format), max_size);
-                        }
-                        mapped
-                    },
-                    actions: actions
-                        .iter()
-                        .copied()
-                        .map(map_action)
-                        .fold(ActionsFlags::empty(), |acc, value| acc | value),
-                })
+        Clipboard::Extended(extended) => {
+            if ctx.extensions.get::<ExtendedClipboardNegotiated>().is_none() {
+                bail!("Extended clipboard is not negotiated");
             }
-            ironvnc_clipboard_types::ExtendedClipboard::Request { formats } => {
-                RfbExtClipboard::Extended(ExtendedClipboard::Request {
-                    formats: map_formats(&formats),
-                })
+
+            match extended {
+                ironvnc_clipboard_types::ExtendedClipboard::Capabilities { formats, actions } => {
+                    RfbExtClipboard::Extended(ExtendedClipboard::Capabilities {
+                        formats: {
+                            let mut mapped = BTreeMap::new();
+                            for (format, max_size) in formats {
+                                mapped.insert(map_clipboard_format(format), max_size);
+                            }
+                            mapped
+                        },
+                        actions: actions
+                            .iter()
+                            .copied()
+                            .map(map_action)
+                            .fold(ActionsFlags::empty(), |acc, value| acc | value),
+                    })
+                }
+                ironvnc_clipboard_types::ExtendedClipboard::Request { formats } => {
+                    RfbExtClipboard::Extended(ExtendedClipboard::Request {
+                        formats: map_formats(&formats),
+                    })
+                }
+                ironvnc_clipboard_types::ExtendedClipboard::Peek => RfbExtClipboard::Extended(ExtendedClipboard::Peek),
+                ironvnc_clipboard_types::ExtendedClipboard::Notify { formats } => {
+                    RfbExtClipboard::Extended(ExtendedClipboard::Notify {
+                        formats: map_formats(&formats),
+                    })
+                }
+                ironvnc_clipboard_types::ExtendedClipboard::Provide { data, formats } => {
+                    RfbExtClipboard::Extended(ExtendedClipboard::Provide {
+                        formats: map_formats(&formats),
+                        data: data.into(),
+                    })
+                }
             }
-            ironvnc_clipboard_types::ExtendedClipboard::Peek => RfbExtClipboard::Extended(ExtendedClipboard::Peek),
-            ironvnc_clipboard_types::ExtendedClipboard::Notify { formats } => {
-                RfbExtClipboard::Extended(ExtendedClipboard::Notify {
-                    formats: map_formats(&formats),
-                })
-            }
-            ironvnc_clipboard_types::ExtendedClipboard::Provide { data, formats } => {
-                RfbExtClipboard::Extended(ExtendedClipboard::Provide {
-                    formats: map_formats(&formats),
-                    data: data.into(),
-                })
-            }
-        },
+        }
     };
 
     ClientCutTextExtended { clipboard }.encode_buf(out)?;
