@@ -388,8 +388,16 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                         }
                         Key::Character(unicode_characters) => {
                             unicode_characters.chars().for_each(|character| {
-                                let key = Keysym::from_char(character);
+                                let mut key = Keysym::from_char(character);
                                 if key != NO_SYMBOL {
+                                    if location == winit::keyboard::KeyLocation::Numpad {
+                                        if let Some(keypad_key) = convert_key_to_keypad_key(key) {
+                                            trace!("Re-mapped {key:?} to {keypad_key:?}");
+                                            key = keypad_key;
+                                        } else {
+                                            debug!("Cannot map {key:?} into a keypad key");
+                                        }
+                                    }
                                     debug!(is_down, ?unicode_characters, ?key, "Received a unicode key event");
                                     input_callback.on_event(InputEvent::Key { is_down, key });
                                 } else {
@@ -579,6 +587,52 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
     }
 }
 
+/// Converts keysyms to their keypad analogues, if any.
+fn convert_key_to_keypad_key(key: Keysym) -> Option<Keysym> {
+    match key {
+        Keysym::_0 => Some(Keysym::KP_0),
+        Keysym::_1 => Some(Keysym::KP_1),
+        Keysym::_2 => Some(Keysym::KP_2),
+        Keysym::_3 => Some(Keysym::KP_3),
+        Keysym::_4 => Some(Keysym::KP_4),
+        Keysym::_5 => Some(Keysym::KP_5),
+        Keysym::_6 => Some(Keysym::KP_6),
+        Keysym::_7 => Some(Keysym::KP_7),
+        Keysym::_8 => Some(Keysym::KP_8),
+        Keysym::_9 => Some(Keysym::KP_9),
+        Keysym::F1 => Some(Keysym::KP_F1),
+        Keysym::F2 => Some(Keysym::KP_F2),
+        Keysym::F3 => Some(Keysym::KP_F3),
+        Keysym::F4 => Some(Keysym::KP_F4),
+        Keysym::plus => Some(Keysym::KP_Add),
+        Keysym::minus => Some(Keysym::KP_Subtract),
+        Keysym::slash => Some(Keysym::KP_Divide),
+        Keysym::period => Some(Keysym::KP_Decimal),
+        Keysym::comma => Some(Keysym::KP_Separator),
+        Keysym::asterisk => Some(Keysym::KP_Multiply),
+        Keysym::equal => Some(Keysym::KP_Equal),
+        Keysym::Delete => Some(Keysym::KP_Delete),
+        Keysym::Insert => Some(Keysym::KP_Insert),
+        Keysym::Begin => Some(Keysym::KP_Begin),
+        Keysym::End => Some(Keysym::KP_End),
+        Keysym::Page_Up => Some(Keysym::KP_Page_Up),
+        Keysym::Page_Down => Some(Keysym::KP_Page_Down),
+        // Keysym::Page_Up has the same value, so it won't ever reach this.
+        // Keysym::Next => Some(Keysym::KP_Next),
+        // Keysym::Page_Down has the same value, so it won't ever match this.
+        // Keysym::Prior => Some(Keysym::KP_Prior),
+        Keysym::Up => Some(Keysym::KP_Up),
+        Keysym::Down => Some(Keysym::KP_Down),
+        Keysym::Right => Some(Keysym::KP_Right),
+        Keysym::Left => Some(Keysym::KP_Left),
+        Keysym::Home => Some(Keysym::KP_Home),
+        Keysym::Return => Some(Keysym::KP_Enter),
+        Keysym::Tab => Some(Keysym::KP_Tab),
+        Keysym::space => Some(Keysym::KP_Space),
+        _ => None,
+    }
+}
+
 /// Converts named keys to X11 keysym.
 ///
 /// Note that this function only converts special keys. Use Unicode characters for the remaining.
@@ -590,13 +644,16 @@ fn winit_named_key_to_x11_keysym_special_keys(
 
     let keysym = match named_key {
         NamedKey::Backspace => Keysym::BackSpace,
+        NamedKey::Tab if location == KeyLocation::Numpad => Keysym::KP_Tab,
         NamedKey::Tab => Keysym::Tab,
         NamedKey::Clear => Keysym::Clear,
+        NamedKey::Enter if location == KeyLocation::Numpad => Keysym::KP_Enter,
         NamedKey::Enter => Keysym::Return,
         NamedKey::Pause => Keysym::Pause,
         NamedKey::ScrollLock => Keysym::Scroll_Lock,
         NamedKey::PrintScreen => Keysym::Sys_Req,
         NamedKey::Escape => Keysym::Escape,
+        NamedKey::Delete if location == KeyLocation::Numpad => Keysym::KP_Delete,
         NamedKey::Delete => Keysym::Delete,
         NamedKey::Compose => Keysym::Multi_key,
         NamedKey::CodeInput => Keysym::Codeinput,
@@ -614,16 +671,25 @@ fn winit_named_key_to_x11_keysym_special_keys(
         NamedKey::ZenkakuHankaku => Keysym::Zenkaku_Hankaku,
         NamedKey::KanaMode => Keysym::Kana_Lock,
         NamedKey::Alphanumeric => Keysym::Eisu_Shift,
+        NamedKey::Home if location == KeyLocation::Numpad => Keysym::KP_Home,
         NamedKey::Home => Keysym::Home,
+        NamedKey::ArrowLeft if location == KeyLocation::Numpad => Keysym::KP_Left,
         NamedKey::ArrowLeft => Keysym::Left,
+        NamedKey::ArrowUp if location == KeyLocation::Numpad => Keysym::KP_Up,
         NamedKey::ArrowUp => Keysym::Up,
+        NamedKey::ArrowRight if location == KeyLocation::Numpad => Keysym::KP_Right,
         NamedKey::ArrowRight => Keysym::Right,
+        NamedKey::ArrowDown if location == KeyLocation::Numpad => Keysym::KP_Down,
         NamedKey::ArrowDown => Keysym::Down,
+        NamedKey::PageUp if location == KeyLocation::Numpad => Keysym::KP_Page_Up,
         NamedKey::PageUp => Keysym::Page_Up,
+        NamedKey::PageDown if location == KeyLocation::Numpad => Keysym::KP_Page_Down,
         NamedKey::PageDown => Keysym::Page_Down,
+        NamedKey::End if location == KeyLocation::Numpad => Keysym::KP_End,
         NamedKey::End => Keysym::End,
         NamedKey::Select => Keysym::Select,
         NamedKey::Execute => Keysym::Execute,
+        NamedKey::Insert if location == KeyLocation::Numpad => Keysym::KP_Insert,
         NamedKey::Insert => Keysym::Insert,
         NamedKey::Undo => Keysym::Undo,
         NamedKey::Redo => Keysym::Redo,
@@ -633,9 +699,13 @@ fn winit_named_key_to_x11_keysym_special_keys(
         NamedKey::Help => Keysym::Help,
         NamedKey::ModeChange => Keysym::Mode_switch,
         NamedKey::NumLock => Keysym::Num_Lock,
+        NamedKey::F1 if location == KeyLocation::Numpad => Keysym::KP_F1,
         NamedKey::F1 => Keysym::F1,
+        NamedKey::F2 if location == KeyLocation::Numpad => Keysym::KP_F2,
         NamedKey::F2 => Keysym::F2,
+        NamedKey::F3 if location == KeyLocation::Numpad => Keysym::KP_F3,
         NamedKey::F3 => Keysym::F3,
+        NamedKey::F4 if location == KeyLocation::Numpad => Keysym::KP_F4,
         NamedKey::F4 => Keysym::F4,
         NamedKey::F5 => Keysym::F5,
         NamedKey::F6 => Keysym::F6,
@@ -689,6 +759,7 @@ fn winit_named_key_to_x11_keysym_special_keys(
         NamedKey::Play => Keysym::_3270_Play,
         NamedKey::ExSel => Keysym::_3270_ExSelect,
         NamedKey::CrSel => Keysym::_3270_CursorSelect,
+        NamedKey::Space if location == KeyLocation::Numpad => Keysym::KP_Space,
         NamedKey::Space => Keysym::space,
         NamedKey::BrightnessUp => Keysym::XF86_MonBrightnessUp,
         NamedKey::BrightnessDown => Keysym::XF86_MonBrightnessDown,
