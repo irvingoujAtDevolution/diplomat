@@ -143,19 +143,14 @@ pub fn on_display_info_2(
         // and the display resolutions changed.
         ctx.extensions.insert(ReportNewDisplaysAvailableOnNextDisplayInfo2);
 
-        let old_scale_factor = ctx.current_display().scale_factor;
-        // if the server reported only on display, it's the current display.
+        // If the server reported only one display, it's the current display.
         if displays.len() == 1 {
             ctx.current_display_id = *displays.iter().next().expect("one item is present").0
         }
         ctx.displays.clone_from(&displays);
-        let new_scale_factor = displays.get(&ctx.current_display_id).unwrap().scale_factor;
 
-        // Request a new scale factor if needed.
-        if old_scale_factor != new_scale_factor {
-            ctx.current_display_mut().scale_factor =
-                update_screen_scaling_factor(ctx.current_display().scale_factor, ctx.resolution_quality, out)?;
-        }
+        ctx.current_display_mut().scale_factor =
+            update_screen_scaling_factor(ctx.current_display().scale_factor, ctx.resolution_quality, out)?;
     } else {
         update_current_display_information(display_info2, ctx, out)?;
 
@@ -228,7 +223,11 @@ pub fn on_display_info_2(
 
         lhs.len() == rhs.len()
             && lhs.iter().zip(rhs).all(|(l, r)| {
-                l.0 == r.0 && l.1.width == r.1.width && l.1.height == r.1.height && l.1.pixel_format == r.1.pixel_format
+                l.0 == r.0
+                    && l.1.width == r.1.width
+                    && l.1.height == r.1.height
+                    && l.1.pixel_format == r.1.pixel_format
+                    && l.1.scale_factor == r.1.scale_factor
             })
     }
 }
@@ -239,18 +238,22 @@ fn display_info2_to_display_ctx(display_info2: &ArdDisplayInfo2, ctx: &mut Sessi
 
     for display_info in display_info2.displays.iter() {
         let display = DisplayCtx {
-            width: if display_info.backing_scale_factor != 1.0 {
+            width: if ctx.resolution_quality == ResolutionQuality::High {
                 display_info.backing_width()
             } else {
                 display_info.width()
             },
-            height: if display_info.backing_scale_factor != 1.0 {
+            height: if ctx.resolution_quality == ResolutionQuality::High {
                 display_info.backing_height()
             } else {
                 display_info.height()
             },
             pixel_format,
-            scale_factor: display_info.scale_factor(),
+            scale_factor: if ctx.resolution_quality == ResolutionQuality::High {
+                1.0
+            } else {
+                display_info.scale_factor()
+            },
         };
 
         displays.insert(display_info.id, display);
@@ -299,7 +302,7 @@ fn update_current_display_information(
             };
 
             let current_scale_factor = ctx.current_display().scale_factor;
-            if ctx.resolution_quality != ResolutionQuality::High || current_scale_factor != 1.0 {
+            if ctx.resolution_quality != ResolutionQuality::High {
                 // Set the scale factor to the new remote resolution factor of the display
                 let new_scale_factor = current_ard_display.scale_factor();
                 if new_scale_factor != current_scale_factor {

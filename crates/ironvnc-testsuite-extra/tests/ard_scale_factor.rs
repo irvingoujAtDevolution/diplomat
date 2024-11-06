@@ -1,4 +1,5 @@
 use std::fmt::Debug;
+use std::ops::Index;
 
 use ironard_impl::{ArdPreset, ArdSetDisplayAction};
 use ironard_pdu::{ArdCursorPosition, ArdDisplay2, ArdDisplayInfo2, ArdSetServerScaling};
@@ -167,6 +168,129 @@ fn resolution_quality_high_implies_full_resolution() {
 }
 
 #[test]
+fn resolution_quality_high_scale_factor_2_screens() {
+    let width = 3840;
+    let height = 1080;
+    let (mut session, ready_to_process) = ard_session(ResolutionQuality::High, width, height);
+
+    let server_displays = ArdDisplayInfo2 {
+        version: 3,
+        global_display_width: 2880,
+        global_display_height: 1080,
+        global_backing_width: width,
+        global_backing_height: height,
+        id: 0,
+        flags: 0x06,
+        displays: vec![
+            ArdDisplay2 {
+                backing_scale_factor: 1.0,
+                scale_factor: 1.0,
+                id: 1,
+                top: 0,
+                left: 0,
+                bottom: 1080,
+                right: 1920,
+                backing_top: 0,
+                backing_left: 0,
+                backing_bottom: 1080,
+                backing_right: 1920,
+                flags: 0x01,
+                pixel_format: PixelFormat::BPP32_COMMON,
+            },
+            ArdDisplay2 {
+                backing_scale_factor: 2.0,
+                scale_factor: 1.0,
+                id: 2,
+                top: 0,
+                left: 1920,
+                bottom: 540,
+                right: 2880,
+                backing_top: 0,
+                backing_left: 1920,
+                backing_bottom: 1080,
+                backing_right: 3840,
+                flags: 0x0,
+                pixel_format: PixelFormat::BPP32_COMMON,
+            },
+        ],
+    };
+
+    let mut out = WriteBuf::new();
+    let rectangle_header = RectangleHeader {
+        x_position: 0,
+        y_position: 0,
+        width: 0,
+        height: 0,
+        encoding_type: ArdDisplayInfo2::ID,
+    };
+
+    let ready_to_process = session_digest_framebuffer_update(
+        &mut session,
+        rectangle_header,
+        server_displays.clone(),
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    let expected_scale_factor = 1.0;
+    assert_encoded_expected_message(
+        ArdSetServerScaling {
+            scaling_factor: expected_scale_factor,
+        },
+        &mut out,
+    );
+
+    let set_scaling_response = server_displays.clone();
+
+    let ready_to_process = session_digest_framebuffer_update(
+        &mut session,
+        rectangle_header,
+        set_scaling_response.clone(),
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    assert_eq!(session.ctx.displays.index(&0).scale_factor, expected_scale_factor);
+    assert_eq!(session.ctx.displays.index(&1).scale_factor, expected_scale_factor);
+    assert_eq!(session.ctx.displays.index(&2).scale_factor, expected_scale_factor);
+
+    out.clear();
+
+    // Set the display with scale factor 0.5.
+    let ready_to_process = session_perform_action(
+        &mut session,
+        ArdSetDisplayAction { display_id: 2 },
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    let ready_to_process = session_digest_framebuffer_update(
+        &mut session,
+        rectangle_header,
+        server_displays.clone(),
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    let _ = session_digest_framebuffer_update(
+        &mut session,
+        rectangle_header,
+        server_displays.clone(),
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    assert_eq!(session.ctx.displays.index(&0).scale_factor, expected_scale_factor);
+    assert_eq!(session.ctx.displays.index(&1).scale_factor, expected_scale_factor);
+    assert_eq!(session.ctx.displays.index(&2).scale_factor, expected_scale_factor);
+}
+
+#[test]
 fn resolution_quality_high_implies_full_resolution_after_resize() {
     let width = 1600;
     let height = 1200;
@@ -241,8 +365,8 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
             right: 800,
             backing_top: 0,
             backing_left: 0,
-            backing_bottom: 1600,
-            backing_right: 1200,
+            backing_bottom: 1200,
+            backing_right: 1600,
             flags: 0x01,
             pixel_format: PixelFormat::BPP32_COMMON,
         }],
@@ -549,8 +673,8 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
             right: 800,
             backing_top: 0,
             backing_left: 0,
-            backing_bottom: 1600,
-            backing_right: 1200,
+            backing_bottom: 1200,
+            backing_right: 1600,
             flags: 0x01,
             pixel_format: PixelFormat::BPP32_COMMON,
         }],
