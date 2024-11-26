@@ -13,6 +13,7 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
 };
+use ironvnc_idrac_pdu::client_messages::{IDracClientMessage, IDracKey2Message, IDracKeyEvent};
 use ironvnc_idrac_pdu::server_messages::IDracServerMessage;
 use ironvnc_rfbext_pdu::client::ClientCutTextExtended;
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
@@ -178,4 +179,7 @@ wrapper! {
         VmrcCursorPosition,
         VmrcLedState,
         IDracServerMessage<'a>,
+        IDracClientMessage<'a>,
+        IDracKey2Message,
+        IDracKeyEvent,
 }

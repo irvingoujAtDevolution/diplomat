@@ -14,6 +14,7 @@ use ironvencrypt_pdu::{
     VeNCryptSecuritySubtypeList,
 };
 use ironvnc_core::{Decode, FindLength, ReadCursor, StaticName};
+use ironvnc_idrac_pdu::client_messages::{IDracClientMessage, IDracKey2Message, IDracKeyEvent};
 use ironvnc_idrac_pdu::server_messages::IDracServerMessage;
 use ironvnc_rfbext_pdu::client::ClientCutTextExtended;
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
@@ -116,6 +117,9 @@ pub fn oracle(data: &[u8]) {
     decode::<VmrcCursorPosition>(data);
     decode::<VmrcLedState>(data);
     decode::<IDracServerMessage>(data);
+    decode::<IDracClientMessage>(data);
+    decode::<IDracKey2Message>(data);
+    decode::<IDracKeyEvent>(data);
 }
 
 fn decode<'de, M>(src: &'de [u8])

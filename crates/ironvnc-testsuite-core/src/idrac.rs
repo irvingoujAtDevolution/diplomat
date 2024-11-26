@@ -1,18 +1,44 @@
 use ironvnc_core::{GetHint, Hint, VncSlice};
+use ironvnc_idrac_pdu::client_messages::{
+    BootOperation, Chat as ClientChat, FocusOut, Heartbeat, IDracClientMessage, IDracKey2Message, IDracKeyEvent,
+    PowerOperation, SharingApproval, SharingRequest as ClientSharingRequest, UpdateStatistics, VFlashBoot, WindowClose,
+};
 use ironvnc_idrac_pdu::server_messages::{
     Chat as ServerChat, ClientExit, ClientListAuthKey, ConnectedClient, FirstBootDevice, FpsData, GracefulShutdown,
     HostPowerState, IDracServerMessage, Key2Request, KeyboardLedStatus, NewClientJoined, SessionIsShared,
-    SharingRequest, SharingRequestApproved, StatisticsData, SystemLockdown, VFlashBootSelection, VFlashPartitionList,
+    SharingRequest as ServerSharingRequest, SharingRequestApproved, StatisticsData, SystemLockdown,
+    VFlashBootSelection, VFlashPartitionList,
 };
 use ironvnc_idrac_pdu::{AccessMode, BootOption, PowerOption};
-use proptest::array::{uniform, uniform16, uniform32};
+use proptest::array::{uniform, uniform16, uniform24, uniform32};
 use proptest::collection::vec;
 use proptest::prelude::*;
 
-use crate::rfb::payload;
+use crate::rfb::{payload, vnc_string};
 
 pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
-    prop_oneof![payload(server_message()).prop_map(|(message, payload)| (message.hint(), payload)),].no_shrink()
+    prop_oneof![
+        payload(server_message()).prop_map(|(message, payload)| (message.hint(), payload)),
+        payload(client_message()).prop_map(|(message, payload)| (message.hint(), payload)),
+        payload(key2_message()).prop_map(|(message, payload)| (message.hint(), payload)),
+        payload(key_event()).prop_map(|(message, payload)| (message.hint(), payload)),
+    ]
+    .no_shrink()
+}
+
+pub fn client_message() -> impl Strategy<Value = IDracClientMessage<'static>> {
+    prop_oneof![
+        heartbeat().prop_map(IDracClientMessage::Heartbeat),
+        client_sharing_request().prop_map(IDracClientMessage::SharingRequest),
+        sharing_approval().prop_map(IDracClientMessage::SharingApproval),
+        power_operation().prop_map(IDracClientMessage::PowerOperation),
+        boot_operation().prop_map(IDracClientMessage::BootOperation),
+        client_chat().prop_map(IDracClientMessage::Chat),
+        vflash_boot().prop_map(IDracClientMessage::VFlashBoot),
+        update_statistics().prop_map(IDracClientMessage::UpdateStatistics),
+        focus_out().prop_map(IDracClientMessage::FocusOut),
+        window_close().prop_map(IDracClientMessage::WindowClose),
+    ]
 }
 
 pub fn server_message() -> impl Strategy<Value = IDracServerMessage<'static>> {
@@ -23,7 +49,7 @@ pub fn server_message() -> impl Strategy<Value = IDracServerMessage<'static>> {
         first_boot_device().prop_map(IDracServerMessage::FirstBootDevice),
         fps_data().prop_map(IDracServerMessage::FpsData),
         statistics_data().prop_map(IDracServerMessage::StatisticsData),
-        sharing_request().prop_map(IDracServerMessage::SharingRequest),
+        server_sharing_request().prop_map(IDracServerMessage::SharingRequest),
         sharing_request_approved().prop_map(IDracServerMessage::SharingRequestApproved),
         new_client_joined().prop_map(IDracServerMessage::NewClientJoined),
         client_exit().prop_map(IDracServerMessage::ClientExit),
@@ -143,8 +169,8 @@ pub fn statistics_data() -> impl Strategy<Value = StatisticsData> {
     })
 }
 
-pub fn sharing_request() -> impl Strategy<Value = SharingRequest> {
-    (any::<u32>(), user_name()).prop_map(|(sender_client_id, client_name)| SharingRequest {
+pub fn server_sharing_request() -> impl Strategy<Value = ServerSharingRequest> {
+    (any::<u32>(), user_name()).prop_map(|(sender_client_id, client_name)| ServerSharingRequest {
         sender_client_id,
         client_name,
     })
@@ -213,4 +239,61 @@ pub fn vflash_partition_list() -> impl Strategy<Value = VFlashPartitionList> {
 
 pub fn vflash_boot_selection() -> impl Strategy<Value = VFlashBootSelection> {
     vflash_label().prop_map(|label| VFlashBootSelection { label })
+}
+
+pub fn key2_message() -> impl Strategy<Value = IDracKey2Message> {
+    uniform24(any::<u8>()).prop_map(|key2| IDracKey2Message { key2 })
+}
+
+pub fn heartbeat() -> impl Strategy<Value = Heartbeat> {
+    Just(Heartbeat)
+}
+
+pub fn client_sharing_request() -> impl Strategy<Value = ClientSharingRequest> {
+    Just(ClientSharingRequest)
+}
+
+pub fn sharing_approval() -> impl Strategy<Value = SharingApproval> {
+    (access_mode(), any::<u32>()).prop_map(|(approval_type, client_id)| SharingApproval {
+        approval_type,
+        client_id,
+    })
+}
+
+pub fn power_operation() -> impl Strategy<Value = PowerOperation> {
+    power_option().prop_map(|power_option| PowerOperation { power_option })
+}
+
+pub fn boot_operation() -> impl Strategy<Value = BootOperation> {
+    boot_option().prop_map(|boot_option| BootOperation { boot_option })
+}
+
+pub fn client_chat() -> impl Strategy<Value = ClientChat<'static>> {
+    vec(any::<u8>(), 0..128).prop_map(|message| ClientChat {
+        message: VncSlice::from(message),
+    })
+}
+
+pub fn vflash_boot() -> impl Strategy<Value = VFlashBoot<'static>> {
+    vnc_string().prop_map(|id| VFlashBoot { id })
+}
+
+pub fn update_statistics() -> impl Strategy<Value = UpdateStatistics> {
+    any::<bool>().prop_map(|state| UpdateStatistics { state })
+}
+
+pub fn focus_out() -> impl Strategy<Value = FocusOut> {
+    Just(FocusOut)
+}
+
+pub fn window_close() -> impl Strategy<Value = WindowClose> {
+    Just(WindowClose)
+}
+
+pub fn key_event() -> impl Strategy<Value = IDracKeyEvent> {
+    (any::<bool>(), any::<u8>(), any::<u32>()).prop_map(|(down, led_status, keysym)| IDracKeyEvent {
+        down,
+        led_status,
+        keysym,
+    })
 }
