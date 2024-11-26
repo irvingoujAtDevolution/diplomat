@@ -16,7 +16,7 @@ impl FindLength for Chat<'_> {
         ensure_fixed_part_size!(in: bytes);
 
         let mut src = ReadCursor::new(bytes);
-        let message_len: usize = cast_int!(src.read_u16(), "message length")?;
+        let message_len = usize::from(src.read_u16());
 
         Ok(Some(Self::FIXED_PART_SIZE + message_len))
     }
@@ -42,6 +42,7 @@ impl<'a, 'de: 'a> Decode<'de> for Chat<'a> {
         ensure_fixed_part_size!(in: src);
 
         let message_len = cast_int!(src.read_u16(), "message len")?;
+        ensure_size!(in: src, size: message_len);
 
         Ok(Chat {
             message: VncSlice::from_slice(src.read_slice(message_len)),

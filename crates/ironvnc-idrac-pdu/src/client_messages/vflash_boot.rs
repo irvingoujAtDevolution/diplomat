@@ -40,8 +40,10 @@ impl<'a, 'de: 'a> Decode<'de> for VFlashBoot<'a> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let length = src.read_u8();
-        let id = src.read_slice(cast_int!(length, "length")?);
+        let length = usize::from(src.read_u8());
+        ensure_size!(in: src, size: length);
+
+        let id = src.read_slice(length);
 
         Ok(VFlashBoot {
             id: VncStr::from_slice(id),
