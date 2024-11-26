@@ -6,6 +6,7 @@ use ironvnc_core::{
 use crate::USER_NAME_LENGTH;
 
 const UTF16_CODE_POINT_SIZE: usize = 2;
+const UTF16_NULL_TERMINATOR: [u8; UTF16_CODE_POINT_SIZE] = [0; UTF16_CODE_POINT_SIZE];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chat<'a> {
@@ -23,16 +24,18 @@ impl FindLength for Chat<'_> {
         let mut src = ReadCursor::new(bytes);
         src.advance(Self::FIXED_PART_SIZE);
 
-        let remaining_bytes = src.len();
+        let null_terminator_idx = src
+            .remaining()
+            .chunks_exact(UTF16_CODE_POINT_SIZE)
+            .position(|codepoint| codepoint == UTF16_NULL_TERMINATOR);
 
-        for i in (0..remaining_bytes).step_by(UTF16_CODE_POINT_SIZE) {
-            // Check if UTF-16 character is null-terminator.
-            if src.read_u16() == 0 {
-                return Ok(Some(Self::FIXED_PART_SIZE + i + UTF16_CODE_POINT_SIZE));
-            }
+        if let Some(null_terminator_idx) = null_terminator_idx {
+            Ok(Some(
+                Self::FIXED_PART_SIZE + null_terminator_idx * UTF16_CODE_POINT_SIZE + UTF16_CODE_POINT_SIZE,
+            ))
+        } else {
+            Ok(None)
         }
-
-        Ok(None)
     }
 }
 
@@ -43,8 +46,7 @@ impl Encode for Chat<'_> {
         dst.write_u32(self.client_id);
         dst.write_array(&self.client_name);
         dst.write_slice(&self.message);
-        // Write UTF-16 null-terminator.
-        dst.write_array(&[0; UTF16_CODE_POINT_SIZE]);
+        dst.write_array(&UTF16_NULL_TERMINATOR);
 
         Ok(())
     }
@@ -61,33 +63,27 @@ impl<'a, 'de: 'a> Decode<'de> for Chat<'a> {
         let client_id = src.read_u32();
         let client_name = src.read_array();
 
-        let remaining_bytes = src.len();
-        let mut message = Vec::new();
-        let mut found_null = false;
+        let null_terminator_idx = src
+            .remaining()
+            .chunks_exact(UTF16_CODE_POINT_SIZE)
+            .position(|codepoint| codepoint == UTF16_NULL_TERMINATOR);
 
-        for _ in (0..remaining_bytes).step_by(UTF16_CODE_POINT_SIZE) {
-            let code_point = [src.read_u8(), src.read_u8()];
-            // Check if UTF-16 character is null-terminator.
-            if code_point == [0, 0] {
-                found_null = true;
-                break;
-            }
-
-            message.extend(code_point);
-        }
-
-        if !found_null {
+        let Some(null_terminator_idx) = null_terminator_idx else {
             return Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "message",
                 reason: "message does not contain a NULL-terminator",
             });
-        }
+        };
+
+        let message = src.read_slice(null_terminator_idx * UTF16_CODE_POINT_SIZE);
+        // Skip the NULL-terminator.
+        src.advance(UTF16_CODE_POINT_SIZE);
 
         Ok(Chat {
             client_id,
             client_name,
-            message: VncSlice::from(message),
+            message: VncSlice::from_slice(message),
         })
     }
 }
