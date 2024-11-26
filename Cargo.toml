@@ -37,6 +37,8 @@ ironvnc-connector = { version = "0.1", path = "crates/ironvnc-connector" }
 ironvnc-core = { version = "0.1", path = "crates/ironvnc-core" }
 ironvnc-fuzzing = { version = "0.0", path = "crates/ironvnc-fuzzing" }
 ironvnc-graphics = { version = "0.1", path = "crates/ironvnc-graphics" }
+ironvnc-idrac-pdu = { version = "0.1", path = "crates/ironvnc-idrac-pdu" }
+ironvnc-idrac-impl = { version = "0.1", path = "crates/ironvnc-idrac-impl" }
 ironvnc-input = { version = "0.1", path = "crates/ironvnc-input" }
 ironvnc-qemu-impl = { version = "0.1", path = "crates/ironvnc-qemu-impl" }
 ironvnc-qemu-pdu = { version = "0.1", path = "crates/ironvnc-qemu-pdu" }

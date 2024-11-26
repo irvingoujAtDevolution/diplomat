@@ -30,6 +30,10 @@ pub use ironvnc_core as core;
 pub use ironvnc_file_transfer as file_transfer;
 #[cfg(feature = "graphics")]
 pub use ironvnc_graphics as graphics;
+#[cfg(feature = "idrac-impl")]
+pub use ironvnc_idrac_impl as idrac_impl;
+#[cfg(feature = "idrac-pdu")]
+pub use ironvnc_idrac_pdu as idrac_pdu;
 #[cfg(feature = "input")]
 pub use ironvnc_input as input;
 #[cfg(feature = "qemu-impl")]

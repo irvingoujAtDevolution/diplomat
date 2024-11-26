@@ -1,0 +1,51 @@
+use ironvnc_core::{ensure_fixed_part_size, Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor};
+
+pub const VFLASH_LABEL_SIZE: usize = 6;
+const NUM_LABELS: usize = 16;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct VFlashPartitionList {
+    pub labels: [[u8; VFLASH_LABEL_SIZE]; NUM_LABELS],
+}
+
+impl FindLength for VFlashPartitionList {
+    const FIXED_PART_SIZE: usize = NUM_LABELS * VFLASH_LABEL_SIZE;
+
+    fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
+        Ok(Some(Self::FIXED_PART_SIZE))
+    }
+}
+
+impl Encode for VFlashPartitionList {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_fixed_part_size!(in: dst);
+
+        for label in &self.labels {
+            dst.write_array(label);
+        }
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        Self::FIXED_PART_SIZE
+    }
+}
+
+impl Decode<'_> for VFlashPartitionList {
+    fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
+        ensure_fixed_part_size!(in: src);
+
+        let mut labels = [[0; VFLASH_LABEL_SIZE]; NUM_LABELS];
+        for label in labels.iter_mut().take(NUM_LABELS) {
+            *label = src.read_array();
+        }
+
+        Ok(VFlashPartitionList { labels })
+    }
+}
+
+impl StaticName for VFlashPartitionList {
+    const NAME: &'static str = "VFlashPartitionList";
+}

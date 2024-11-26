@@ -27,6 +27,7 @@ ironvencrypt-impl.workspace = true
 ironvnc-connector.workspace = true
 ironvnc-core.workspace = true
 ironvnc-graphics.workspace = true
+ironvnc-idrac-pdu.workspace = true
 ironvnc-rfbext-pdu.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 ironvnc-session = { workspace = true, features = ["std"] }

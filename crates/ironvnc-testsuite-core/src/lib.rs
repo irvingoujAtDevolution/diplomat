@@ -26,6 +26,7 @@ use ironvnc_vmware_pdu::server_messages::{
 pub mod ard;
 pub mod connector;
 pub mod graphics;
+pub mod idrac;
 pub mod macros;
 pub mod rand;
 pub mod realvnc;

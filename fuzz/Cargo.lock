@@ -527,6 +527,7 @@ dependencies = [
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",
+ "ironvnc-idrac-pdu",
  "ironvnc-rfbext-impl",
  "ironvnc-rfbext-pdu",
  "ironvnc-rfc6143-impl",
@@ -543,6 +544,14 @@ dependencies = [
  "imgref",
  "ironvnc-core",
  "rgb",
+]
+
+[[package]]
+name = "ironvnc-idrac-pdu"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "ironvnc-core",
 ]
 
 [[package]]

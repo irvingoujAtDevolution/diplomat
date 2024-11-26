@@ -34,6 +34,8 @@ full = [
   "connector",
   "core",
   "graphics",
+  "idrac-pdu",
+  "idrac-impl",
   "input",
   "qemu-pdu",
   "qemu-impl",
@@ -61,6 +63,8 @@ vencrypt-impl = ["dep:ironvencrypt-impl"]
 connector = ["dep:ironvnc-connector"]
 core = ["dep:ironvnc-core"]
 graphics = ["dep:ironvnc-graphics"]
+idrac-pdu = ["dep:ironvnc-idrac-pdu"]
+idrac-impl = ["dep:ironvnc-idrac-impl"]
 input = ["dep:ironvnc-input"]
 qemu-pdu = ["dep:ironvnc-qemu-pdu"]
 qemu-impl = ["dep:ironvnc-qemu-impl"]
@@ -88,6 +92,8 @@ std = [
     "ironvnc-connector?/std",
     "ironvnc-core?/std",
     "ironvnc-graphics?/std",
+    "ironvnc-idrac-pdu?/std",
+    "ironvnc-idrac-impl?/std",
     "ironvnc-qemu-pdu?/std",
     "ironvnc-qemu-impl?/std",
     "ironvnc-rfbext-pdu?/std",
@@ -114,6 +120,8 @@ arbitrary = [
     "ironvencrypt-impl?/arbitrary",
     "ironvnc-core?/arbitrary",
     "ironvnc-graphics?/arbitrary",
+    "ironvnc-idrac-pdu?/arbitrary",
+    "ironvnc-idrac-impl/arbitrary",
     "ironvnc-qemu-pdu?/arbitrary",
     "ironvnc-qemu-impl?/arbitrary",
     "ironvnc-rfbext-pdu?/arbitrary",
@@ -140,6 +148,8 @@ ironvencrypt-impl = { workspace = true, optional = true }
 ironvnc-connector = { workspace = true, optional = true }
 ironvnc-core = { workspace = true, optional = true , features = ["bytes"]}
 ironvnc-graphics = { workspace = true, optional = true }
+ironvnc-idrac-pdu = { workspace = true, optional = true }
+ironvnc-idrac-impl = { workspace = true, optional = true }
 ironvnc-input = { workspace = true, optional = true }
 ironvnc-qemu-pdu = { workspace = true, optional = true }
 ironvnc-qemu-impl = { workspace = true, optional = true }

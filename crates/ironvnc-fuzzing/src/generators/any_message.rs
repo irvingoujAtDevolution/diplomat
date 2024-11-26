@@ -13,6 +13,7 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
     VeNCryptSecuritySubtypeList,
 };
+use ironvnc_idrac_pdu::server_messages::IDracServerMessage;
 use ironvnc_rfbext_pdu::client::ClientCutTextExtended;
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
@@ -176,4 +177,5 @@ wrapper! {
         VmrcKeyRepeatInfo,
         VmrcCursorPosition,
         VmrcLedState,
+        IDracServerMessage<'a>,
 }

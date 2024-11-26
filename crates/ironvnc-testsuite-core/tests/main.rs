@@ -25,4 +25,5 @@ mod regression;
 
 mod hextile;
 
+mod idrac;
 mod tight;
