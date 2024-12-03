@@ -230,7 +230,9 @@ impl SessionBuilder {
         let (writer_tx, writer_rx) = async_channel::bounded(10);
         spawn_local(writer_task(writer_rx, stream_writer));
 
-        let clipboard_backend = VncWebClipboard::new(ctx.clipboard_callbacks, input_event_tx.clone());
+        let clipboard_backend = ctx
+            .clipboard_callbacks
+            .map(|callbacks| VncWebClipboard::new(callbacks, input_event_tx.clone()));
 
         return Ok(Session {
             desktop_size: DesktopSize {
@@ -260,23 +262,24 @@ impl SessionBuilder {
             password: Option<Secret<String>>,
             requested_desktop_size: Option<DesktopSize>,
             render_canvas: HtmlCanvasElement,
-            clipboard_callbacks: JsClipboardCallbacks,
+            clipboard_callbacks: Option<JsClipboardCallbacks>,
             set_cursor_style_callback: JsSetCursorStyleCallback,
         }
 
         impl ConnectCtx {
             fn from_builder_inner(inner: &SessionBuilderInner) -> anyhow::Result<Self> {
-                let clipboard_callbacks = JsClipboardCallbacks {
-                    on_remote_clipboard_changed: inner
-                        .remote_clipboard_changed_callback
-                        .clone()
-                        .context("remote_clipboard_changed_callback missing")?,
-                    on_force_clipboard_update: inner
-                        .force_clipboard_update_callback
-                        .clone()
-                        .context("force_clipboard_update_callback missing")?,
-                    on_remote_received_format_list: inner.remote_received_format_list_callback.clone(),
-                };
+                let clipboard_callbacks = inner
+                    .remote_clipboard_changed_callback
+                    .as_ref()
+                    .cloned()
+                    .zip(inner.force_clipboard_update_callback.as_ref().cloned())
+                    .map(
+                        |(on_remote_clipboard_changed, on_force_clipboard_update)| JsClipboardCallbacks {
+                            on_remote_clipboard_changed,
+                            on_force_clipboard_update,
+                            on_remote_received_format_list: inner.remote_received_format_list_callback.clone(),
+                        },
+                    );
 
                 let set_cursor_style_callback = JsSetCursorStyleCallback {
                     set_cursor_style_callback: inner
@@ -347,7 +350,7 @@ struct RunCtx {
     connection_result: ConnectionResult,
     stream_reader: ReadHalf<ErasedReadWrite>,
     requested_desktop_size: Option<DesktopSize>,
-    clipboard_backend: VncWebClipboard,
+    clipboard_backend: Option<VncWebClipboard>,
     set_cursor_style_callback: JsSetCursorStyleCallback,
 }
 
@@ -387,7 +390,7 @@ impl Session {
             connection_result,
             &mut canvas,
             requested_desktop_size,
-            &mut clipboard_backend,
+            clipboard_backend.as_mut(),
             &set_cursor_style_callback,
         )
         .await
@@ -616,7 +619,7 @@ async fn ignite_session(
     connection_result: ConnectionResult,
     canvas: &mut Canvas,
     requested_desktop_size: Option<DesktopSize>,
-    clipboard_backend: &mut VncWebClipboard,
+    clipboard_backend: Option<&mut VncWebClipboard>,
     set_cursor_style_callback: &JsSetCursorStyleCallback,
 ) -> anyhow::Result<(ironvnc::session::Session, ReadyToProcess)> {
     let ConnectionResult {
@@ -702,7 +705,7 @@ async fn active_session(
     mut session: ironvnc::session::Session,
     mut ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
-    mut clipboard_backend: VncWebClipboard,
+    mut clipboard_backend: Option<VncWebClipboard>,
     set_cursor_style_callback: JsSetCursorStyleCallback,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
@@ -757,7 +760,9 @@ async fn active_session(
                                 .context("process touch wheel action")?
                         }
                         UiEvent::LocalClipboardChanged(transaction) => {
-                            clipboard_backend.on_local_clipboard_changed(transaction)?;
+                            if let Some(clipboard_backend) = &mut clipboard_backend {
+                                clipboard_backend.on_local_clipboard_changed(transaction)?;
+                            }
                             continue 'io_loop;
                         }
                         UiEvent::SendClipboardPdu(clipboard) => {
@@ -779,7 +784,7 @@ async fn active_session(
         let flow = poll_session_events(
             &mut session,
             &mut canvas,
-            &mut clipboard_backend,
+            clipboard_backend.as_mut(),
             &set_cursor_style_callback,
             &frame,
             &mut out,
@@ -820,7 +825,7 @@ enum SessionFlow {
 fn poll_session_events(
     session: &mut ironvnc::session::Session,
     canvas: &mut Canvas,
-    clipboard_backend: &mut VncWebClipboard,
+    mut clipboard_backend: Option<&mut VncWebClipboard>,
     set_cursor_style_callback: &JsSetCursorStyleCallback,
     frame: &[u8],
     out: &mut WriteBuf,
@@ -881,7 +886,9 @@ fn poll_session_events(
                 // Not applicable for web.
             }
             SessionEvent::Clipboard(clipboard) => {
-                clipboard_backend.on_process_clipboard_pdu(clipboard)?;
+                if let Some(backend) = clipboard_backend.as_deref_mut() {
+                    backend.on_process_clipboard_pdu(clipboard)?;
+                }
             }
             SessionEvent::Callback(callback) => {
                 callback.call(session, out).context("callback failure")?;
