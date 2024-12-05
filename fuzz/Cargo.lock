@@ -420,6 +420,7 @@ dependencies = [
  "cbc",
  "des",
  "ironultravnc-pdu",
+ "ironvnc-chat",
  "ironvnc-compression",
  "ironvnc-connector",
  "ironvnc-core",
@@ -460,6 +461,14 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "ironvnc-core",
+]
+
+[[package]]
+name = "ironvnc-chat"
+version = "0.1.0"
+dependencies = [
+ "ironvnc-core",
+ "ironvnc-session",
 ]
 
 [[package]]

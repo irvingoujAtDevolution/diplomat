@@ -1,3 +1,6 @@
+use alloc::borrow::Cow;
+use core::fmt::{Debug, Formatter};
+
 pub use chat::Chat;
 pub use client_exit::ClientExit;
 pub use client_list_auth_key::{ClientListAuthKey, ConnectedClient};
@@ -20,7 +23,8 @@ pub use system_lockdown::SystemLockdown;
 pub use vflash_boot_selection::VFlashBootSelection;
 pub use vflash_partition_list::VFlashPartitionList;
 
-use crate::IDRAC_MESSAGE_TYPE;
+use crate::server_messages::vflash_partition_list::VFLASH_LABEL_SIZE;
+use crate::{IDRAC_MESSAGE_TYPE, IP_ADDR_LENGTH, USER_NAME_LENGTH};
 
 mod chat;
 mod client_exit;
@@ -39,6 +43,27 @@ mod statistics_data;
 mod system_lockdown;
 mod vflash_boot_selection;
 mod vflash_partition_list;
+
+pub type UserName = IDracString<USER_NAME_LENGTH>;
+type IpAddress = IDracString<IP_ADDR_LENGTH>;
+type VFlashLabel = IDracString<VFLASH_LABEL_SIZE>;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct IDracString<const SIZE: usize>(pub [u8; SIZE]);
+
+impl<const SIZE: usize> IDracString<SIZE> {
+    pub fn to_str(&self) -> Cow<str> {
+        String::from_utf8_lossy(&self.0[..self.0.iter().position(|&c| c == 0).unwrap_or(self.0.len())])
+    }
+}
+
+impl<const SIZE: usize> Debug for IDracString<SIZE> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        write!(f, "iDracString({}", self.to_str())?;
+        write!(f, ")")
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct IDracServerMessageSubType(pub u8);
@@ -127,7 +152,7 @@ pub enum IDracServerMessage<'a> {
     SystemLockdown(SystemLockdown),
     GracefulShutdown(GracefulShutdown),
     Chat(Chat<'a>),
-    Key2RequestFromServer(Key2Request),
+    Key2Request(Key2Request),
     SessionIsShared(SessionIsShared),
     VFlashPartitionList(VFlashPartitionList),
     VFlashBootSelection(VFlashBootSelection),
@@ -149,7 +174,7 @@ impl IDracServerMessage<'_> {
             IDracServerMessage::SystemLockdown(_) => IDracServerMessageSubType::SYSTEM_LOCKDOWN,
             IDracServerMessage::GracefulShutdown(_) => IDracServerMessageSubType::GRACEFUL_SHUTDOWN,
             IDracServerMessage::Chat(_) => IDracServerMessageSubType::CHAT,
-            IDracServerMessage::Key2RequestFromServer(_) => IDracServerMessageSubType::KEY2_REQUEST_FROM_SERVER,
+            IDracServerMessage::Key2Request(_) => IDracServerMessageSubType::KEY2_REQUEST_FROM_SERVER,
             IDracServerMessage::SessionIsShared(_) => IDracServerMessageSubType::SESSION_IS_SHARED,
             IDracServerMessage::VFlashPartitionList(_) => IDracServerMessageSubType::VFLASH_PARTITION_LIST,
             IDracServerMessage::VFlashBootSelection(_) => IDracServerMessageSubType::VFLASH_BOOT_SELECTION,
@@ -177,7 +202,7 @@ impl GetHint for IDracServerMessage<'_> {
             IDracServerMessage::SystemLockdown(_) => &IDracServerMessageHint::SystemLockdown,
             IDracServerMessage::GracefulShutdown(_) => &IDracServerMessageHint::GracefulShutdown,
             IDracServerMessage::Chat(_) => &IDracServerMessageHint::Chat,
-            IDracServerMessage::Key2RequestFromServer(_) => &IDracServerMessageHint::Key2RequestFromServer,
+            IDracServerMessage::Key2Request(_) => &IDracServerMessageHint::Key2RequestFromServer,
             IDracServerMessage::SessionIsShared(_) => &IDracServerMessageHint::SessionIsShared,
             IDracServerMessage::VFlashPartitionList(_) => &IDracServerMessageHint::VFlashPartitionList,
             IDracServerMessage::VFlashBootSelection(_) => &IDracServerMessageHint::VFlashBootSelection,
@@ -249,9 +274,7 @@ impl EncodeBody for IDracServerMessage<'_> {
             IDracServerMessage::SystemLockdown(system_lockdown) => system_lockdown.encode_cursor(dst)?,
             IDracServerMessage::GracefulShutdown(graceful_shutdown) => graceful_shutdown.encode_cursor(dst)?,
             IDracServerMessage::Chat(chat) => chat.encode_cursor(dst)?,
-            IDracServerMessage::Key2RequestFromServer(key2_request_from_server) => {
-                key2_request_from_server.encode_cursor(dst)?
-            }
+            IDracServerMessage::Key2Request(key2_request_from_server) => key2_request_from_server.encode_cursor(dst)?,
             IDracServerMessage::SessionIsShared(session_is_shared) => session_is_shared.encode_cursor(dst)?,
             IDracServerMessage::VFlashPartitionList(vflash_partition_list) => {
                 vflash_partition_list.encode_cursor(dst)?
@@ -281,9 +304,7 @@ impl EncodeBody for IDracServerMessage<'_> {
             IDracServerMessage::SystemLockdown(system_lockdown) => system_lockdown.frame_length(),
             IDracServerMessage::GracefulShutdown(graceful_shutdown) => graceful_shutdown.frame_length(),
             IDracServerMessage::Chat(chat) => chat.frame_length(),
-            IDracServerMessage::Key2RequestFromServer(key2_request_from_server) => {
-                key2_request_from_server.frame_length()
-            }
+            IDracServerMessage::Key2Request(key2_request_from_server) => key2_request_from_server.frame_length(),
             IDracServerMessage::SessionIsShared(session_is_shared) => session_is_shared.frame_length(),
             IDracServerMessage::VFlashPartitionList(vflash_partition_list) => vflash_partition_list.frame_length(),
             IDracServerMessage::VFlashBootSelection(vflash_boot_selection) => vflash_boot_selection.frame_length(),
@@ -335,9 +356,9 @@ impl<'a, 'de: 'a> DecodeBody<'de> for IDracServerMessage<'a> {
                 GracefulShutdown::decode_cursor(src)?,
             )),
             IDracServerMessageSubType::CHAT => Ok(IDracServerMessage::Chat(Chat::decode_cursor(src)?)),
-            IDracServerMessageSubType::KEY2_REQUEST_FROM_SERVER => Ok(IDracServerMessage::Key2RequestFromServer(
-                Key2Request::decode_cursor(src)?,
-            )),
+            IDracServerMessageSubType::KEY2_REQUEST_FROM_SERVER => {
+                Ok(IDracServerMessage::Key2Request(Key2Request::decode_cursor(src)?))
+            }
             IDracServerMessageSubType::SESSION_IS_SHARED => Ok(IDracServerMessage::SessionIsShared(
                 SessionIsShared::decode_cursor(src)?,
             )),
@@ -390,8 +411,8 @@ impl IntoOwned for IDracServerMessage<'_> {
                 IDracServerMessage::GracefulShutdown(graceful_shutdown)
             }
             IDracServerMessage::Chat(chat) => IDracServerMessage::Chat(chat.into_owned()),
-            IDracServerMessage::Key2RequestFromServer(key2_request_from_server) => {
-                IDracServerMessage::Key2RequestFromServer(key2_request_from_server)
+            IDracServerMessage::Key2Request(key2_request_from_server) => {
+                IDracServerMessage::Key2Request(key2_request_from_server)
             }
             IDracServerMessage::SessionIsShared(session_is_shared) => {
                 IDracServerMessage::SessionIsShared(session_is_shared)

@@ -31,6 +31,7 @@ full = [
   "ultravnc-impl",
   "vencrypt-pdu",
   "vencrypt-impl",
+  "chat",
   "connector",
   "core",
   "graphics",
@@ -60,6 +61,7 @@ ultravnc-pdu = ["dep:ironultravnc-pdu"]
 ultravnc-impl = ["dep:ironultravnc-impl"]
 vencrypt-pdu = ["dep:ironvencrypt-pdu"]
 vencrypt-impl = ["dep:ironvencrypt-impl"]
+chat = ["dep:ironvnc-chat"]
 connector = ["dep:ironvnc-connector"]
 core = ["dep:ironvnc-core"]
 graphics = ["dep:ironvnc-graphics"]
@@ -89,6 +91,7 @@ std = [
     "ironultravnc-impl?/std",
     "ironvencrypt-pdu?/std",
     "ironvencrypt-impl?/std",
+    "ironvnc-chat?/std",
     "ironvnc-connector?/std",
     "ironvnc-core?/std",
     "ironvnc-graphics?/std",
@@ -145,6 +148,7 @@ ironultravnc-pdu = { workspace = true, optional = true }
 ironultravnc-impl = { workspace = true, optional = true }
 ironvencrypt-pdu = { workspace = true, optional = true }
 ironvencrypt-impl = { workspace = true, optional = true }
+ironvnc-chat = { workspace = true, optional = true }
 ironvnc-connector = { workspace = true, optional = true }
 ironvnc-core = { workspace = true, optional = true , features = ["bytes"]}
 ironvnc-graphics = { workspace = true, optional = true }

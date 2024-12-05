@@ -5,7 +5,7 @@ use ironvnc_idrac_pdu::client_messages::{
 };
 use ironvnc_idrac_pdu::server_messages::{
     Chat as ServerChat, ClientExit, ClientListAuthKey, ConnectedClient, FirstBootDevice, FpsData, GracefulShutdown,
-    HostPowerState, IDracServerMessage, Key2Request, KeyboardLedStatus, NewClientJoined, SessionIsShared,
+    HostPowerState, IDracServerMessage, IDracString, Key2Request, KeyboardLedStatus, NewClientJoined, SessionIsShared,
     SharingRequest as ServerSharingRequest, SharingRequestApproved, StatisticsData, SystemLockdown,
     VFlashBootSelection, VFlashPartitionList,
 };
@@ -56,27 +56,27 @@ pub fn server_message() -> impl Strategy<Value = IDracServerMessage<'static>> {
         system_lockdown().prop_map(IDracServerMessage::SystemLockdown),
         graceful_shutdown().prop_map(IDracServerMessage::GracefulShutdown),
         server_chat().prop_map(IDracServerMessage::Chat),
-        key2_request_from_server().prop_map(IDracServerMessage::Key2RequestFromServer),
+        key2_request_from_server().prop_map(IDracServerMessage::Key2Request),
         session_is_shared().prop_map(IDracServerMessage::SessionIsShared),
         vflash_partition_list().prop_map(IDracServerMessage::VFlashPartitionList),
         vflash_boot_selection().prop_map(IDracServerMessage::VFlashBootSelection),
     ]
 }
 
-fn user_name() -> impl Strategy<Value = [u8; 256]> {
-    uniform(any::<u8>())
+fn user_name() -> impl Strategy<Value = IDracString<256>> {
+    uniform(any::<u8>()).prop_map(IDracString)
 }
 
-fn ip_address() -> impl Strategy<Value = [u8; 64]> {
-    uniform(any::<u8>())
+fn ip_address() -> impl Strategy<Value = IDracString<64>> {
+    uniform(any::<u8>()).prop_map(IDracString)
 }
 
-fn vflash_label() -> impl Strategy<Value = [u8; 6]> {
-    uniform(any::<u8>())
+fn vflash_label() -> impl Strategy<Value = IDracString<6>> {
+    uniform(any::<u8>()).prop_map(IDracString)
 }
 
 pub fn connected_client() -> impl Strategy<Value = ConnectedClient> {
-    (any::<u32>(), uniform(any::<u8>()), ip_address()).prop_map(|(client_id, user_name, ip_address)| ConnectedClient {
+    (any::<u32>(), user_name(), ip_address()).prop_map(|(client_id, user_name, ip_address)| ConnectedClient {
         client_id,
         user_name,
         ip_address,
@@ -96,10 +96,10 @@ pub fn client_list_auth_key() -> impl Strategy<Value = ClientListAuthKey> {
         .prop_map(
             |(auth_key, key2, client_id, user_prev, user_name, mut ip_address, mut connected_clients)| {
                 if connected_clients.is_empty() {
-                    ip_address[63] = 0;
+                    ip_address.0[63] = 0;
                 } else {
                     let len = connected_clients.len();
-                    connected_clients[len - 1].ip_address[63] = 0;
+                    connected_clients[len - 1].ip_address.0[63] = 0;
                 }
 
                 ClientListAuthKey {

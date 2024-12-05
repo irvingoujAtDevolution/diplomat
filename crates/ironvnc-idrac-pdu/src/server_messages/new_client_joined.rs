@@ -1,13 +1,14 @@
 use ironvnc_core::{ensure_fixed_part_size, Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor};
 
+use crate::server_messages::{IDracString, IpAddress, UserName};
 use crate::{IP_ADDR_LENGTH, USER_NAME_LENGTH};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct NewClientJoined {
     pub client_id: u32,
-    pub client_name: [u8; USER_NAME_LENGTH],
-    pub ip_address: [u8; IP_ADDR_LENGTH],
+    pub client_name: UserName,
+    pub ip_address: IpAddress,
 }
 
 impl FindLength for NewClientJoined {
@@ -23,8 +24,8 @@ impl Encode for NewClientJoined {
         ensure_fixed_part_size!(in: dst);
 
         dst.write_u32(self.client_id);
-        dst.write_array(&self.client_name);
-        dst.write_array(&self.ip_address);
+        dst.write_array(&self.client_name.0);
+        dst.write_array(&self.ip_address.0);
 
         Ok(())
     }
@@ -40,8 +41,8 @@ impl<'a, 'de: 'a> Decode<'de> for NewClientJoined {
 
         Ok(NewClientJoined {
             client_id: src.read_u32(),
-            client_name: src.read_array(),
-            ip_address: src.read_array(),
+            client_name: IDracString(src.read_array()),
+            ip_address: IDracString(src.read_array()),
         })
     }
 }

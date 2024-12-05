@@ -6,7 +6,7 @@ use ironvnc_core::{
     check_body_fixed_part_size, ensure_body_fixed_part_size, impl_pdu_borrowing, BodyFindLength, Decode, DecodeBody,
     Encode, EncodeBody, Error, FindLength, GetHint, Hint, IntoOwned, ReadCursor, StaticName, TypeTag, WriteCursor,
 };
-pub use key2_message::{IDracKey2Message, IDracKey2MessageHint};
+pub use key2_message::{IDracKey2Message, IDracKey2MessageHint, Key2, KEY2_LENGTH};
 pub use key_event::{IDracKeyEvent, IDracKeyEventHint};
 pub use power_operation::PowerOperation;
 pub use sharing_approval::SharingApproval;

@@ -1,12 +1,14 @@
 use ironvnc_core::{ensure_fixed_part_size, Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor};
 
+use crate::server_messages::{IDracString, VFlashLabel};
+
 pub const VFLASH_LABEL_SIZE: usize = 6;
 const NUM_LABELS: usize = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct VFlashPartitionList {
-    pub labels: [[u8; VFLASH_LABEL_SIZE]; NUM_LABELS],
+    pub labels: [VFlashLabel; NUM_LABELS],
 }
 
 impl FindLength for VFlashPartitionList {
@@ -22,7 +24,7 @@ impl Encode for VFlashPartitionList {
         ensure_fixed_part_size!(in: dst);
 
         for label in &self.labels {
-            dst.write_array(label);
+            dst.write_array(&label.0);
         }
 
         Ok(())
@@ -37,9 +39,9 @@ impl Decode<'_> for VFlashPartitionList {
     fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let mut labels = [[0; VFLASH_LABEL_SIZE]; NUM_LABELS];
+        let mut labels = [IDracString([0; VFLASH_LABEL_SIZE]); NUM_LABELS];
         for label in labels.iter_mut().take(NUM_LABELS) {
-            *label = src.read_array();
+            *label = IDracString(src.read_array());
         }
 
         Ok(VFlashPartitionList { labels })

@@ -3,14 +3,15 @@ use ironvnc_core::{
     ReadCursor, StaticName, WriteCursor,
 };
 
+use crate::server_messages::{IDracString, IpAddress, UserName};
 use crate::{IP_ADDR_LENGTH, USER_NAME_LENGTH};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ConnectedClient {
     pub client_id: u32,
-    pub user_name: [u8; USER_NAME_LENGTH],
-    pub ip_address: [u8; IP_ADDR_LENGTH],
+    pub user_name: UserName,
+    pub ip_address: IpAddress,
 }
 
 impl ConnectedClient {
@@ -28,8 +29,8 @@ impl ConnectedClient {
         ensure_size!(in: dst, size: Self::FIXED_PART_SIZE + ip_addr_effective_len);
 
         dst.write_u32(self.client_id);
-        dst.write_array(&self.user_name);
-        dst.write_slice(&self.ip_address[..ip_addr_effective_len]);
+        dst.write_array(&self.user_name.0);
+        dst.write_slice(&self.ip_address.0[..ip_addr_effective_len]);
 
         Ok(())
     }
@@ -50,11 +51,11 @@ impl ConnectedClient {
 
         Ok(ConnectedClient {
             client_id: src.read_u32(),
-            user_name: src.read_array(),
+            user_name: IDracString(src.read_array()),
             ip_address: {
                 let mut ip_address = [0; IP_ADDR_LENGTH];
                 ip_address[..ip_addr_effective_len].copy_from_slice(src.read_slice(ip_addr_effective_len));
-                ip_address
+                IDracString(ip_address)
             },
         })
     }
@@ -70,8 +71,8 @@ pub struct ClientListAuthKey {
     pub key2: [u8; 32],
     pub client_id: u32,
     pub user_prev: u32,
-    pub user_name: [u8; USER_NAME_LENGTH],
-    pub ip_address: [u8; IP_ADDR_LENGTH],
+    pub user_name: UserName,
+    pub ip_address: IpAddress,
     pub connected_clients: Vec<ConnectedClient>,
 }
 
@@ -106,7 +107,7 @@ impl Encode for ClientListAuthKey {
         dst.write_array(&self.key2);
         dst.write_u32(self.client_id);
         dst.write_u32(self.user_prev);
-        dst.write_array(&self.user_name);
+        dst.write_array(&self.user_name.0);
         dst.write_u32(cast_int!(self.connected_clients.len(), "number of connected clients")?);
 
         // Server skips the last byte if it is the end of the message.
@@ -118,7 +119,7 @@ impl Encode for ClientListAuthKey {
             IP_ADDR_LENGTH
         };
 
-        dst.write_slice(&self.ip_address[..ip_addr_effective_len]);
+        dst.write_slice(&self.ip_address.0[..ip_addr_effective_len]);
 
         let mut iter = self.connected_clients.iter().peekable();
         while let Some(connected_client) = iter.next() {
@@ -184,8 +185,8 @@ impl Decode<'_> for ClientListAuthKey {
             key2,
             client_id,
             user_prev,
-            user_name,
-            ip_address,
+            user_name: IDracString(user_name),
+            ip_address: IDracString(ip_address),
             connected_clients,
         })
     }
@@ -200,16 +201,16 @@ impl arbitrary::Arbitrary<'_> for ClientListAuthKey {
     fn arbitrary(u: &mut arbitrary::Unstructured<'_>) -> arbitrary::Result<Self> {
         let connected_clients_num = u.arbitrary_len::<ConnectedClient>()?;
 
-        let mut ip_address: [u8; IP_ADDR_LENGTH] = u.arbitrary()?;
+        let mut ip_address: IDracString<IP_ADDR_LENGTH> = u.arbitrary()?;
         if connected_clients_num == 0 {
-            ip_address[IP_ADDR_LENGTH - 1] = 0;
+            ip_address.0[IP_ADDR_LENGTH - 1] = 0;
         }
 
         let mut connected_clients = Vec::with_capacity(connected_clients_num);
         for i in 0..connected_clients_num {
             let mut connected_client: ConnectedClient = u.arbitrary()?;
             if i + 1 == connected_clients_num {
-                connected_client.ip_address[IP_ADDR_LENGTH - 1] = 0;
+                connected_client.ip_address.0[IP_ADDR_LENGTH - 1] = 0;
             }
 
             connected_clients.push(connected_client);

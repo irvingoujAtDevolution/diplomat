@@ -3,6 +3,7 @@ use ironvnc_core::{
     ReadCursor, StaticName, VncSlice, WriteCursor,
 };
 
+use crate::server_messages::{IDracString, UserName};
 use crate::USER_NAME_LENGTH;
 
 const UTF16_CODE_POINT_SIZE: usize = 2;
@@ -11,8 +12,17 @@ const UTF16_NULL_TERMINATOR: [u8; UTF16_CODE_POINT_SIZE] = [0; UTF16_CODE_POINT_
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chat<'a> {
     pub client_id: u32,
-    pub client_name: [u8; USER_NAME_LENGTH],
+    pub client_name: UserName,
     pub message: VncSlice<'a>,
+}
+
+impl Chat<'_> {
+    pub fn message_codepoints(&self) -> Vec<u16> {
+        self.message
+            .chunks_exact(UTF16_CODE_POINT_SIZE)
+            .map(|codepoint| u16::from_be_bytes([codepoint[0], codepoint[1]]))
+            .collect()
+    }
 }
 
 impl FindLength for Chat<'_> {
@@ -44,7 +54,7 @@ impl Encode for Chat<'_> {
         ensure_size!(in: dst, size: self.frame_length());
 
         dst.write_u32(self.client_id);
-        dst.write_array(&self.client_name);
+        dst.write_array(&self.client_name.0);
         dst.write_slice(&self.message);
         dst.write_array(&UTF16_NULL_TERMINATOR);
 
@@ -82,7 +92,7 @@ impl<'a, 'de: 'a> Decode<'de> for Chat<'a> {
 
         Ok(Chat {
             client_id,
-            client_name,
+            client_name: IDracString(client_name),
             message: VncSlice::from_slice(message),
         })
     }

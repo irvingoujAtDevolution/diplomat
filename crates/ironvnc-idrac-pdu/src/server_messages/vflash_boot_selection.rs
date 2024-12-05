@@ -1,11 +1,12 @@
 use ironvnc_core::{ensure_fixed_part_size, Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor};
 
 use crate::server_messages::vflash_partition_list::VFLASH_LABEL_SIZE;
+use crate::server_messages::{IDracString, VFlashLabel};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct VFlashBootSelection {
-    pub label: [u8; 6],
+    pub label: VFlashLabel,
 }
 
 impl FindLength for VFlashBootSelection {
@@ -20,7 +21,7 @@ impl Encode for VFlashBootSelection {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_fixed_part_size!(in: dst);
 
-        dst.write_array(&self.label);
+        dst.write_array(&self.label.0);
 
         Ok(())
     }
@@ -35,7 +36,7 @@ impl Decode<'_> for VFlashBootSelection {
         ensure_fixed_part_size!(in: src);
 
         Ok(VFlashBootSelection {
-            label: src.read_array(),
+            label: IDracString(src.read_array()),
         })
     }
 }

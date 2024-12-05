@@ -2038,6 +2038,7 @@ dependencies = [
  "cbc",
  "des",
  "ironultravnc-pdu",
+ "ironvnc-chat",
  "ironvnc-compression",
  "ironvnc-connector",
  "ironvnc-core",
@@ -2095,6 +2096,7 @@ dependencies = [
  "ironultravnc-pdu",
  "ironvencrypt-impl",
  "ironvencrypt-pdu",
+ "ironvnc-chat",
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-file-transfer",
@@ -2124,6 +2126,14 @@ dependencies = [
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
  "tracing",
+]
+
+[[package]]
+name = "ironvnc-chat"
+version = "0.1.0"
+dependencies = [
+ "ironvnc-core",
+ "ironvnc-session",
 ]
 
 [[package]]
@@ -2249,8 +2259,12 @@ dependencies = [
 name = "ironvnc-idrac-impl"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "arbitrary",
+ "ironvnc-chat",
  "ironvnc-core",
+ "ironvnc-idrac-pdu",
+ "ironvnc-session",
  "tracing",
 ]
 
@@ -2434,6 +2448,8 @@ dependencies = [
  "ironvnc-core",
  "ironvnc-file-transfer",
  "ironvnc-fuzzing",
+ "ironvnc-idrac-impl",
+ "ironvnc-idrac-pdu",
  "ironvnc-rfbext-impl",
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",

@@ -1,8 +1,10 @@
 use std::collections::HashSet;
 use std::str::FromStr;
 
+use anyhow::anyhow;
 use clap::Parser;
 use ironvnc::core::{EncodingId, Secret};
+use ironvnc::idrac_pdu::AccessMode;
 use ironvnc::session::{DesktopSize, ResolutionQuality};
 
 #[derive(Parser, Debug)]
@@ -76,6 +78,23 @@ pub struct Args {
     /// Specific for VMware Remote Console.
     #[arg(long = "vmid")]
     pub vmid: Option<String>,
+
+    /// Specify whether to request a shared session when it is already in use.
+    ///
+    /// Specific for iDRAC.
+    #[arg(long, default_value = "true")]
+    pub request_shared_session: bool,
+
+    /// Specify the access mode granted when the other user requests a shared session.
+    ///
+    /// Possible values:
+    /// full - grant full access.
+    /// read - grant read-only access.
+    /// deny - deny access.
+    ///
+    /// Specific for iDRAC.
+    #[arg(long, value_parser = clap::value_parser!(ParsedAccessMode), default_value = "full")]
+    pub sharing_approval_mode: ParsedAccessMode,
 }
 
 impl Args {
@@ -173,6 +192,22 @@ impl From<GenuineEncoding> for EncodingId {
             GenuineEncoding::JpegHigh => EncodingId::JPEG_HIGH,
             GenuineEncoding::JpegLow => EncodingId::JPEG_LOW,
             GenuineEncoding::TightPng => EncodingId::TIGHT_PNG,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ParsedAccessMode(pub AccessMode);
+
+impl FromStr for ParsedAccessMode {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "full" => Ok(ParsedAccessMode(AccessMode::FULL_ACCESS)),
+            "read" => Ok(ParsedAccessMode(AccessMode::READ_ONLY_ACCESS)),
+            "deny" => Ok(ParsedAccessMode(AccessMode::DENY_ACCESS)),
+            _ => Err(anyhow!("unknown access mode: {s}")),
         }
     }
 }

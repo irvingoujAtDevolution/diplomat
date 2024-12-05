@@ -4,10 +4,13 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{bail, Context as _};
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
+use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, WriteBuf};
 use ironvnc::file_transfer::WinPathBuf;
 use ironvnc::graphics::{Framebuffer, ImgRegion};
+use ironvnc::idrac_impl::IDracPreset;
+use ironvnc::idrac_pdu::AccessMode;
 use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
 use ironvnc::rfc6143_impl::{
@@ -23,7 +26,7 @@ use ironvnc::ultravnc_impl::{
     CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
     FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
     FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction, RequestDrivesAction,
-    UltraChatAction, UltraDisplayMode, UltraPreset,
+    UltraDisplayMode, UltraPreset,
 };
 use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
@@ -57,6 +60,8 @@ pub struct SessionOptions {
     pub ultra_virtual_display: bool,
     pub resolution_quality: ResolutionQuality,
     pub is_vmrc: bool,
+    pub request_shared_session: bool,
+    pub sharing_approval_mode: AccessMode,
 }
 
 pub struct VncSession {
@@ -340,6 +345,11 @@ async fn ignite_session(
         .with_preset(rfc6143_preset)
         .with_preset(RfbextPreset)
         .with_preset(VmrcPreset)
+        .with_preset(IDracPreset::new(
+            [0; 24], // TODO: Get key from iDRAC authorization
+            options.request_shared_session,
+            options.sharing_approval_mode,
+        ))
         .with_encoding_filter(move |id| {
             let enabled = &options.enabled_encodings;
 
@@ -502,13 +512,13 @@ async fn active_session(
                         UiEvent::Chat(chat_event) => {
                             let action = match chat_event {
                                 ChatUiEvent::Open => {
-                                    UltraChatAction::Open
+                                    ChatAction::Open
                                 }
                                 ChatUiEvent::Close => {
-                                    UltraChatAction::Close
+                                    ChatAction::Close
                                 }
                                 ChatUiEvent::Message(message) => {
-                                    UltraChatAction::Message(message)
+                                    ChatAction::Message(message)
                                 }
                             };
 

@@ -6,11 +6,14 @@ use ironvnc_core::{
 use crate::IDRAC_MESSAGE_TYPE;
 
 const KEY2_MESSAGE_SUBTYPE: u8 = 179;
+pub const KEY2_LENGTH: usize = 24;
+
+pub type Key2 = [u8; KEY2_LENGTH];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct IDracKey2Message {
-    pub key2: [u8; 24],
+    pub key2: Key2,
 }
 
 impl TypeTag for IDracKey2Message {
@@ -22,7 +25,7 @@ impl StaticHint for IDracKey2Message {
 }
 
 impl BodyFindLength for IDracKey2Message {
-    const BODY_FIXED_PART_SIZE: usize = 1 /* message subtype */ + 24 /* key2 */ + 8 /* padding */;
+    const BODY_FIXED_PART_SIZE: usize = 1 /* message subtype */ + KEY2_LENGTH /* key2 */ + 8 /* padding */;
 
     fn find_body_length(_: &[u8]) -> Result<Option<usize>, Error> {
         Ok(Some(Self::BODY_FIXED_PART_SIZE))

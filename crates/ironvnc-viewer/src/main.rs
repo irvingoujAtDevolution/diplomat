@@ -140,5 +140,7 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         ultra_virtual_display: args.ultra_virtual_display,
         resolution_quality: args.resolution_quality,
         is_vmrc: args.vmid.is_some(),
+        request_shared_session: args.request_shared_session,
+        sharing_approval_mode: args.sharing_approval_mode.0,
     })
 }
