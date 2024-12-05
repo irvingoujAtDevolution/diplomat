@@ -17,11 +17,10 @@ pub struct Chat<'a> {
 }
 
 impl Chat<'_> {
-    pub fn message_codepoints(&self) -> Vec<u16> {
+    pub fn message_codepoints(&self) -> impl Iterator<Item = u16> + '_ {
         self.message
             .chunks_exact(UTF16_CODE_POINT_SIZE)
             .map(|codepoint| u16::from_be_bytes([codepoint[0], codepoint[1]]))
-            .collect()
     }
 }
 
