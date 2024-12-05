@@ -1,9 +1,8 @@
 use anyhow::{anyhow, Context};
-use base64::prelude::BASE64_STANDARD;
-use base64::Engine;
+use http::{HeaderName, HeaderValue};
 use ironvnc::core::Secret;
 use reqwest;
-use reqwest::{Client, StatusCode, Url};
+use reqwest::{Client, Url};
 use serde::de::Visitor;
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 
@@ -27,6 +26,10 @@ pub struct VmrcHttpsClient<VmrcClientState = SessionStart> {
     version: VCenterVersion,
 }
 
+impl<S> VmrcHttpsClient<S> {
+    const API_SESSION_ID_HEADER_NAME: HeaderName = HeaderName::from_static("vmware-api-session-id");
+}
+
 impl VmrcHttpsClient<SessionStart> {
     pub async fn start_session(
         host: String,
@@ -43,23 +46,14 @@ impl VmrcHttpsClient<SessionStart> {
             .join("rest/com/vmware/cis/session")
             .context("failed to join Url")?;
 
-        let header_value = format!(
-            "Basic {}",
-            BASE64_STANDARD.encode(format!("{}:{}", username, password.as_ref()))
-        );
-
         let res = client
             .post(url)
-            .header(reqwest::header::AUTHORIZATION, header_value)
+            .basic_auth(&username, Some(password.as_ref()))
             .send()
             .await
-            .context("failed to build session id request")?;
-
-        let status = res.status();
-
-        if status != StatusCode::OK {
-            return Err(anyhow!("start session request returned with status ({})", status,));
-        }
+            .context("failed to send session id request")?
+            .error_for_status()
+            .context("session start failed")?;
 
         let session_id = res
             .json::<SessionIdResponse>()
@@ -93,16 +87,15 @@ impl VmrcHttpsClient<VersionRequest> {
         let res = self
             .client
             .get(url)
-            .header("vmware-api-session-id", &self.session_id)
+            .header(
+                Self::API_SESSION_ID_HEADER_NAME,
+                HeaderValue::from_str(&self.session_id).context("invalid header value")?,
+            )
             .send()
             .await
-            .context("failed to build version request")?;
-
-        let status = res.status();
-
-        if status != StatusCode::OK {
-            return Err(anyhow!("check version request returned with status ({})", status,));
-        }
+            .context("failed to send version request")?
+            .error_for_status()
+            .context("version check failed")?;
 
         let version = res
             .json::<VCenterVersionResponse>()
@@ -147,18 +140,20 @@ impl VmrcHttpsClient<Ticketing> {
         let res = self
             .client
             .post(url)
-            .header("vmware-api-session-id", &self.session_id)
-            .header(reqwest::header::CONTENT_TYPE, "application/json; charset=utf-8")
+            .header(
+                Self::API_SESSION_ID_HEADER_NAME,
+                HeaderValue::from_str(&self.session_id).context("invalid header value")?,
+            )
+            .header(
+                reqwest::header::CONTENT_TYPE,
+                HeaderValue::from_static("application/json; charset=utf-8"),
+            )
             .body(body)
             .send()
             .await
-            .context("failed to build ticket request")?;
-
-        let status = res.status();
-
-        if status != StatusCode::CREATED {
-            return Err(anyhow!("ticket request returned with status ({})", status));
-        }
+            .context("failed to send ticket request")?
+            .error_for_status()
+            .context("ticket request failed")?;
 
         let ticket = res
             .json::<VmrcTicketResponse>()

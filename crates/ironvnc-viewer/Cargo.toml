@@ -39,7 +39,6 @@ time = { version = "0.3", default-features = false }
 http = { version = "1.1", default-features = false }
 serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }
 serde_json = { version = "1.0", default-features = false, features = ["alloc"] }
-base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json"] }
 transport = { git = "https://github.com/Devolutions/devolutions-gateway.git", rev = "fe0f9a6" }
