@@ -165,7 +165,7 @@ impl StaticHint for DhChallenge<'_> {
     const HINT: &'static dyn Hint = &DhAuthenticationPduHint::Challenge;
 }
 
-impl<'a> FindLength for DhChallenge<'a> {
+impl FindLength for DhChallenge<'_> {
     const FIXED_PART_SIZE: usize = 2 /* generator */ + 2 /* key len */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
@@ -177,7 +177,7 @@ impl<'a> FindLength for DhChallenge<'a> {
     }
 }
 
-impl<'a> Encode for DhChallenge<'a> {
+impl Encode for DhChallenge<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u16(self.generator);
 
@@ -272,7 +272,7 @@ impl StaticHint for DhResponse<'_> {
     const HINT: &'static dyn Hint = &DhAuthenticationPduHint::Response;
 }
 
-impl<'a> FindLength for DhResponse<'a> {
+impl FindLength for DhResponse<'_> {
     const FIXED_PART_SIZE: usize = 0;
 
     fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
@@ -282,7 +282,7 @@ impl<'a> FindLength for DhResponse<'a> {
     }
 }
 
-impl<'a> Encode for DhResponse<'a> {
+impl Encode for DhResponse<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         self.write(dst)
     }

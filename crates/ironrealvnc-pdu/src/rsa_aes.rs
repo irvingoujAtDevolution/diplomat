@@ -147,7 +147,7 @@ impl<'de> Decode<'de> for ChallengeExchange<'de> {
     }
 }
 
-impl<'a> Encode for ChallengeExchange<'a> {
+impl Encode for ChallengeExchange<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u16(cast_length!(
             self.challenge.len(),
@@ -371,7 +371,7 @@ impl Encode for RsaAesMessage<'_> {
 
 impl_pdu_borrowing!(RsaAesMessage, OwnedRsaAesMessage);
 
-impl<'a> IntoOwned for RsaAesMessage<'a> {
+impl IntoOwned for RsaAesMessage<'_> {
     type Owned = OwnedRsaAesMessage;
 
     fn into_owned(self) -> Self::Owned {

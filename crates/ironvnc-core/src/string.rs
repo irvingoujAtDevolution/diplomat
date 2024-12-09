@@ -165,7 +165,7 @@ impl<'a> arbitrary::Arbitrary<'a> for VncStr<'a> {
     }
 }
 
-impl<'a> Default for VncStr<'a> {
+impl Default for VncStr<'_> {
     fn default() -> Self {
         Self::new()
     }

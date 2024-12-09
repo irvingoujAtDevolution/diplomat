@@ -156,9 +156,9 @@ mod arbitrary_impl {
     use super::*;
 
     #[cfg(feature = "arbitrary")]
-    impl<'a> UltraSecurityHandshake {
+    impl UltraSecurityHandshake {
         pub fn arbitrary<H: UltraArbitraryHandshake>(
-            u: &mut Unstructured<'a>,
+            u: &mut Unstructured<'_>,
             security_selector: Box<dyn SecuritySelector>,
         ) -> Result<Self> {
             Ok(Self {

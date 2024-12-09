@@ -49,7 +49,7 @@ impl<'de> Decode<'de> for VmrcCacheUpdate<'de> {
     }
 }
 
-impl<'a> Encode for VmrcCacheUpdate<'a> {
+impl Encode for VmrcCacheUpdate<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 
@@ -198,7 +198,7 @@ impl<'de> CacheOperation<'de> {
     }
 }
 
-impl<'a> CacheOperation<'a> {
+impl CacheOperation<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match &self {
             CacheOperation::Init { length, cache_entries } => {

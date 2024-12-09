@@ -18,7 +18,7 @@ pub enum RfbExtClipboard<'a> {
 
 pub type OwnedRfbExtClipboard = RfbExtClipboard<'static>;
 
-impl<'a> FindLength for RfbExtClipboard<'a> {
+impl FindLength for RfbExtClipboard<'_> {
     const FIXED_PART_SIZE: usize = Rfc6143Clipboard::FIXED_PART_SIZE;
 
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
@@ -26,7 +26,7 @@ impl<'a> FindLength for RfbExtClipboard<'a> {
     }
 }
 
-impl<'a> Encode for RfbExtClipboard<'a> {
+impl Encode for RfbExtClipboard<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         match self {
             RfbExtClipboard::Rfc6143(vnc_clipboard) => vnc_clipboard.encode_cursor(dst),
@@ -58,7 +58,7 @@ impl<'a, 'de: 'a> Decode<'de> for RfbExtClipboard<'a> {
     }
 }
 
-impl<'a> IntoOwned for RfbExtClipboard<'a> {
+impl IntoOwned for RfbExtClipboard<'_> {
     type Owned = OwnedRfbExtClipboard;
 
     fn into_owned(self) -> Self::Owned {
@@ -105,14 +105,14 @@ pub enum ExtendedClipboard<'a> {
     },
 }
 
-impl<'a> ExtendedClipboard<'a> {
+impl ExtendedClipboard<'_> {
     const FIXED_PART_SIZE: usize = 4 /* flags */;
 
     /// Size of tag length of max size(unsolicited size) for each format
     const MAX_UNSOLICITED_SIZE_TAG_SIZE: usize = core::mem::size_of::<u32>();
 }
 
-impl<'a> Encode for ExtendedClipboard<'a> {
+impl Encode for ExtendedClipboard<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(name: "ExtendedClipboard", in: dst, size: RfbExtClipboard::FIXED_PART_SIZE + self.frame_length());
 
@@ -338,7 +338,7 @@ impl<'a, 'de: 'a> Decode<'de> for ExtendedClipboard<'a> {
     }
 }
 
-impl<'a> IntoOwned for ExtendedClipboard<'a> {
+impl IntoOwned for ExtendedClipboard<'_> {
     type Owned = ExtendedClipboard<'static>;
 
     fn into_owned(self) -> Self::Owned {

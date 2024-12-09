@@ -332,7 +332,7 @@ pub struct VeNCryptPlainCredentials<'a> {
 
 impl_pdu_borrowing!(VeNCryptPlainCredentials, VeNCryptPlainCredentialsOwned);
 
-impl<'a> IntoOwned for VeNCryptPlainCredentials<'a> {
+impl IntoOwned for VeNCryptPlainCredentials<'_> {
     type Owned = VeNCryptPlainCredentialsOwned;
 
     fn into_owned(self) -> Self::Owned {
@@ -361,7 +361,7 @@ impl FindLength for VeNCryptPlainCredentials<'_> {
     }
 }
 
-impl<'a> Encode for VeNCryptPlainCredentials<'a> {
+impl Encode for VeNCryptPlainCredentials<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u32(cast_length!(self.username.len(), "VeNCryptPlain", "username-length")?);
         dst.write_u32(cast_length!(self.password.len(), "VeNCryptPlain", "password-length")?);

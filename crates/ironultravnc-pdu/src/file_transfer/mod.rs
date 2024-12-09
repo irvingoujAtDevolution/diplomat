@@ -481,7 +481,7 @@ impl BodyFindLength for UltraFileTransferHeaderResponse {
     }
 }
 
-impl<'a, 'de: 'a> DecodeBody<'de> for UltraFileTransferHeaderResponse {
+impl<'de> DecodeBody<'de> for UltraFileTransferHeaderResponse {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 

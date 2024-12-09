@@ -72,7 +72,7 @@ impl IntoOwned for ArdCursorImageAlpha<'_> {
     }
 }
 
-impl<'a> Encode for ArdCursorImageAlpha<'a> {
+impl Encode for ArdCursorImageAlpha<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(name: "ArdCursorImageAlpha encode", in: dst, size: self.frame_length());
 
@@ -92,7 +92,7 @@ impl<'a> Encode for ArdCursorImageAlpha<'a> {
     }
 }
 
-impl<'a> Encoding for ArdCursorImageAlpha<'a> {
+impl Encoding for ArdCursorImageAlpha<'_> {
     const ID: EncodingId = EncodingId::ARD_CURSOR_IMAGE_ALPHA;
     const IS_PSEUDO: bool = true;
     const TAG_LENGTH: usize = 0;

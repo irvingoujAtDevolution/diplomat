@@ -175,7 +175,7 @@ impl<'de> Decode<'de> for MvsPrimaryHeader<'de> {
     }
 }
 
-impl<'a> Debug for MvsPrimaryHeader<'a> {
+impl Debug for MvsPrimaryHeader<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("MvsPrimaryHeader")
             .field("quality_high", &self.quality_high)

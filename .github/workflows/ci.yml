@@ -101,7 +101,7 @@ jobs:
             ./.cargo/local_root/bin
 
       - name: Prepare runner
-        run: sudo apt install wabt -v
+        run: cargo xtask check install -v
 
       - name: Check WASM
         run: cargo xtask check wasm -v

@@ -63,7 +63,7 @@ impl<'de> Decode<'de> for DesktopName<'de> {
     }
 }
 
-impl<'a> Encode for DesktopName<'a> {
+impl Encode for DesktopName<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 

@@ -101,7 +101,7 @@ impl FindLength for ArdDisplayInfo {
     }
 }
 
-impl<'de> Decode<'de> for ArdDisplayInfo {
+impl Decode<'_> for ArdDisplayInfo {
     fn decode_cursor(src: &mut ReadCursor) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -393,7 +393,7 @@ impl FindLength for ArdDisplayInfo2 {
     }
 }
 
-impl<'de> Decode<'de> for ArdDisplayInfo2 {
+impl Decode<'_> for ArdDisplayInfo2 {
     fn decode_cursor(src: &mut ReadCursor) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 

@@ -35,7 +35,7 @@ impl Encode for NewClientJoined {
     }
 }
 
-impl<'a, 'de: 'a> Decode<'de> for NewClientJoined {
+impl<'de> Decode<'de> for NewClientJoined {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 

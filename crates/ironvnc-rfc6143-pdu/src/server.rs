@@ -66,7 +66,7 @@ impl Pdu for FramebufferUpdate<'_> {}
 
 pub type OwnedFramebufferUpdate = FramebufferUpdate<'static>;
 
-impl<'a> ServerPdu for FramebufferUpdate<'a> {}
+impl ServerPdu for FramebufferUpdate<'_> {}
 
 impl IntoOwned for FramebufferUpdate<'_> {
     type Owned = OwnedFramebufferUpdate;
@@ -139,7 +139,7 @@ impl BodyFindLengthWithCtx for FramebufferUpdate<'_> {
     }
 }
 
-impl<'a> EncodeBody for FramebufferUpdate<'a> {
+impl EncodeBody for FramebufferUpdate<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 

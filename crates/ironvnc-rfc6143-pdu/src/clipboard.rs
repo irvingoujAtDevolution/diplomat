@@ -12,7 +12,7 @@ pub struct Rfc6143Clipboard<'a> {
 
 pub type OwnedClipboardRfc6143 = Rfc6143Clipboard<'static>;
 
-impl<'a> FindLength for Rfc6143Clipboard<'a> {
+impl FindLength for Rfc6143Clipboard<'_> {
     const FIXED_PART_SIZE: usize = 3 /* padding */ + 4 /* length */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
@@ -31,7 +31,7 @@ impl<'a> FindLength for Rfc6143Clipboard<'a> {
     }
 }
 
-impl<'a> Encode for Rfc6143Clipboard<'a> {
+impl Encode for Rfc6143Clipboard<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(name: "VncClipboardBody", in: dst, size: self.frame_length());
 
@@ -82,7 +82,7 @@ impl<'a, 'de: 'a> Decode<'de> for Rfc6143Clipboard<'a> {
     }
 }
 
-impl<'a> IntoOwned for Rfc6143Clipboard<'a> {
+impl IntoOwned for Rfc6143Clipboard<'_> {
     type Owned = OwnedClipboardRfc6143;
 
     fn into_owned(self) -> Self::Owned {

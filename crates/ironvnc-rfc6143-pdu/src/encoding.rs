@@ -99,7 +99,7 @@ pub struct CursorImage<'data> {
     bitmask_pos: usize,
 }
 
-impl<'a> CursorImage<'a> {
+impl CursorImage<'_> {
     pub fn pixels(&self) -> &[u8] {
         &self.data[0..self.bitmask_pos]
     }
