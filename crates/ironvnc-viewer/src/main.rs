@@ -8,7 +8,7 @@ use ironvnc_viewer::chat::NativeChatFactory;
 use ironvnc_viewer::cli::Args;
 use ironvnc_viewer::file_transfer_ui::NativeFileTransferUiFactory;
 use ironvnc_viewer::select_display::NativeDisplaySelectFactory;
-use ironvnc_viewer::session::{SessionOptions, VncSession};
+use ironvnc_viewer::session::{SessionOptions, TunnelSettings, VncSession};
 use rand_core::OsRng;
 
 fn main() -> anyhow::Result<()> {
@@ -28,7 +28,16 @@ fn main() -> anyhow::Result<()> {
     let password = args.password.clone();
     let wheel_speed_factor = args.wheel_speed_factor;
 
-    let vmid = args.vmid.clone();
+    let tunnel_settings = if let Some(vmid) = &args.vmid {
+        Some(TunnelSettings::Vmrc { vmid: vmid.to_owned() })
+    } else if args.force_ws_port.is_some() || args.force_firmware_v7.is_some() {
+        Some(TunnelSettings::Idrac {
+            force_ws_port: args.force_ws_port.unwrap_or(false),
+            force_firmware_v7: args.force_firmware_v7.unwrap_or(false),
+        })
+    } else {
+        None
+    };
 
     let enable_clipboard = !args.disable_clipboard;
 
@@ -38,7 +47,7 @@ fn main() -> anyhow::Result<()> {
         GenericAuthIdentity::new(username, password, Some(Box::<OsRng>::default())),
         args_to_session_options(args)?,
         wheel_speed_factor,
-        vmid,
+        tunnel_settings,
     );
     let ui_event_handler = vnc_session.ui_event_handler();
 

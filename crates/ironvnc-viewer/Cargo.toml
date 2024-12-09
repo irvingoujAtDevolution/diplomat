@@ -43,6 +43,8 @@ tokio-tungstenite = { version = "0.24", default-features = false, features = ["c
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json"] }
 transport = { git = "https://github.com/Devolutions/devolutions-gateway.git", rev = "fe0f9a6" }
 futures-util = "0.3"
+rand = { version = "0.8", default-features = false }
+form_urlencoded = { version = "1.2", default-features = false, features = ["alloc"] }
 
 zip = { version = "2.2", default-features = false, features = ["deflate"] }
 walkdir = "2.5"

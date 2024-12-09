@@ -50,6 +50,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use crate::certificate_verification;
 use crate::cli::IDracCommand;
 use crate::file_transfer::{NativeFileSystemProvider, NativeZipArchiver};
+use crate::idrac_https_client::IdracHttpsClient;
 use crate::security_selector::IronSecuritySelector;
 use crate::vmrc_https_client::VmrcHttpsClient;
 use crate::vnc_ui_event_handler::VncUiEventHandler;
@@ -76,7 +77,18 @@ pub struct VncSession {
     auth_identity: GenericAuthIdentity,
     options: SessionOptions,
     wheel_speed_factor: f32,
-    vmid: Option<String>,
+    tunnel_settings: Option<TunnelSettings>,
+}
+
+#[derive(Debug)]
+pub enum TunnelSettings {
+    Vmrc {
+        vmid: String,
+    },
+    Idrac {
+        force_ws_port: bool,
+        force_firmware_v7: bool,
+    },
 }
 
 impl VncSession {
@@ -86,7 +98,7 @@ impl VncSession {
         auth_identity: GenericAuthIdentity,
         options: SessionOptions,
         wheel_speed_factor: f32,
-        vmid: Option<String>,
+        tunnel_settings: Option<TunnelSettings>,
     ) -> Self {
         let (input_event_tx, input_event_rx) = mpsc::unbounded_channel();
 
@@ -98,7 +110,7 @@ impl VncSession {
             auth_identity,
             options,
             wheel_speed_factor,
-            vmid,
+            tunnel_settings,
         }
     }
 
@@ -117,12 +129,14 @@ impl VncSession {
             auth_identity,
             options,
             wheel_speed_factor,
-            vmid,
+            tunnel_settings,
         } = self;
 
         info!(%host, %port, "Connecting to server...");
 
-        let connect_result = connect(host, port, auth_identity, vmid).await.context("connect");
+        let connect_result = connect(host, port, auth_identity, tunnel_settings)
+            .await
+            .context("connect");
 
         let (connection_result, mut framed) = match connect_result {
             Ok(value) => value,
@@ -175,9 +189,9 @@ async fn connect(
     host: String,
     port: u16,
     auth_identity: GenericAuthIdentity,
-    vmid: Option<String>,
+    tunnel_settings: Option<TunnelSettings>,
 ) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>)> {
-    match vmid {
+    match tunnel_settings {
         None => {
             let stream = TcpStream::connect((host.clone(), port))
                 .await
@@ -188,34 +202,65 @@ async fn connect(
 
             connect_vnc(host, auth_identity, framed).await
         }
-        Some(vmid) => {
-            let https_client = VmrcHttpsClient::start_session(
-                host.clone(),
-                auth_identity
-                    .username
-                    .clone()
-                    .expect("username is required for VMRC authentication"),
-                auth_identity
-                    .password
-                    .clone()
-                    .expect("password is required for VMRC authentication"),
-                vmid,
-            )
-            .await
-            .context("failed starting session")?
-            .check_version()
-            .await
-            .context("failed checking version")?;
+        Some(tunnel_settings) => {
+            let ticket = match tunnel_settings {
+                TunnelSettings::Vmrc { vmid } => {
+                    let https_client = VmrcHttpsClient::start_session(
+                        host.clone(),
+                        auth_identity
+                            .username
+                            .clone()
+                            .expect("username is required for VMRC authentication"),
+                        auth_identity
+                            .password
+                            .clone()
+                            .expect("password is required for VMRC authentication"),
+                        vmid,
+                    )
+                    .await
+                    .context("failed starting session")?
+                    .check_version()
+                    .await
+                    .context("failed checking version")?;
 
-            let ticket = https_client
-                .acquire_web_mks_ticket()
-                .await
-                .context("failed acquiring ticket")?;
+                    https_client
+                        .acquire_web_mks_ticket()
+                        .await
+                        .context("failed acquiring ticket")?
+                }
+                TunnelSettings::Idrac {
+                    force_ws_port,
+                    force_firmware_v7,
+                } => {
+                    let http_client = IdracHttpsClient::get_kvm_session_info(
+                        host.clone(),
+                        port,
+                        auth_identity
+                            .username
+                            .clone()
+                            .expect("username is required for iDRAC authentication"),
+                        auth_identity
+                            .password
+                            .clone()
+                            .expect("password is required for iDRAC authentication"),
+                    )
+                    .await
+                    .context("failed getting iDRAC session info")?
+                    .get_tunnel_address(force_ws_port, force_firmware_v7)
+                    .await
+                    .context("failed getting tunnel address")?;
+
+                    // Can't make use of this variable for now, but it will be used in iDRAC messages.
+                    let _vcsid2 = http_client.vcsid2();
+
+                    http_client.ticket().to_owned()
+                }
+            };
 
             let mut req = ticket.into_client_request()?;
             req.headers_mut().insert(
                 reqwest::header::SEC_WEBSOCKET_PROTOCOL,
-                http::header::HeaderValue::from_str("binary")?,
+                http::header::HeaderValue::from_static("binary"),
             );
 
             let config = certificate_verification::danger::create_insecure_config();

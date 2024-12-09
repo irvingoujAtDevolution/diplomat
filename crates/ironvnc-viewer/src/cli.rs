@@ -98,6 +98,18 @@ pub struct Args {
 
     #[command(subcommand)]
     pub idrac_command: Option<IDracCommand>,
+
+    /// Force default for WebSocket port.
+    ///
+    /// Specific for iDRAC.
+    #[arg(long)]
+    pub force_ws_port: Option<bool>,
+
+    /// Force 7th version of firmware.
+    ///
+    /// Specific for iDRAC.
+    #[arg(long)]
+    pub force_firmware_v7: Option<bool>,
 }
 
 impl Args {
