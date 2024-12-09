@@ -25,6 +25,7 @@ ironvnc-core.workspace = true
 tracing.workspace = true
 ironvnc-chat.workspace = true
 ironvnc-idrac-pdu.workspace = true
+ironvnc-rfc6143-impl.workspace = true
 ironvnc-session.workspace = true
 anyhow = "1.0"
 arbitrary = { version = "1", features = ["derive"], optional = true }

@@ -2,9 +2,9 @@ use std::collections::HashSet;
 use std::str::FromStr;
 
 use anyhow::anyhow;
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use ironvnc::core::{EncodingId, Secret};
-use ironvnc::idrac_pdu::AccessMode;
+use ironvnc::idrac_pdu::{AccessMode, BootOption, PowerOption};
 use ironvnc::session::{DesktopSize, ResolutionQuality};
 
 #[derive(Parser, Debug)]
@@ -95,12 +95,67 @@ pub struct Args {
     /// Specific for iDRAC.
     #[arg(long, value_parser = clap::value_parser!(ParsedAccessMode), default_value = "full")]
     pub sharing_approval_mode: ParsedAccessMode,
+
+    #[command(subcommand)]
+    pub idrac_command: Option<IDracCommand>,
 }
 
 impl Args {
     pub fn parse() -> Self {
         <Self as Parser>::parse()
     }
+}
+
+#[derive(Subcommand, Debug)]
+pub enum IDracCommand {
+    /// Send `PowerOperation` message to the iDRAC server with the specified option.
+    PowerOperation {
+        /// Specify the power option.
+        ///
+        /// Possible values:
+        /// - graceful-shutdown
+        /// - off-system
+        /// - warm-boot
+        /// - cold-boot
+        /// - on-system
+        #[arg(long)]
+        option: ParsedPowerOption,
+    },
+    /// Send `BootOperation` message to the iDRAC server with the specified option.
+    BootOperation {
+        /// Specify the boot option.
+        ///
+        /// Possible values:
+        /// - normal
+        /// - pxe
+        /// - bios-setup
+        /// - local-floppy
+        /// - local-cd-dvd
+        /// - hdd
+        /// - virtual-floppy
+        /// - virtual-cd-dvd-iso
+        /// - local-sdcard
+        /// - lifecycle-controller
+        /// - bios-bootmanager
+        /// - uefi-devicepath
+        /// - uefi-http
+        /// - virtual-network-file-one
+        /// - virtual-network-file-two
+        #[arg(long)]
+        option: ParsedBootOption,
+    },
+    /// Send `VFlashBoot` message to the iDRAC server with the specified vflash id.
+    VFlashBoot {
+        /// Specify vflash id.
+        #[arg(long)]
+        id: String,
+    },
+    /// Send `UpdateStatistics` message to the iDRAC server with the specified state.
+    UpdateStatistics {
+        /// Specify state.
+        #[arg(long)]
+        state: bool,
+    },
 }
 
 #[derive(Clone)]
@@ -208,6 +263,52 @@ impl FromStr for ParsedAccessMode {
             "read" => Ok(ParsedAccessMode(AccessMode::READ_ONLY_ACCESS)),
             "deny" => Ok(ParsedAccessMode(AccessMode::DENY_ACCESS)),
             _ => Err(anyhow!("unknown access mode: {s}")),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ParsedPowerOption(pub PowerOption);
+
+impl FromStr for ParsedPowerOption {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "graceful-shutdown" => Ok(ParsedPowerOption(PowerOption::GRACEFUL_SHUTDOWN)),
+            "off-system" => Ok(ParsedPowerOption(PowerOption::OFF_SYSTEM)),
+            "warm-boot" => Ok(ParsedPowerOption(PowerOption::WARM_BOOT)),
+            "cold-boot" => Ok(ParsedPowerOption(PowerOption::COLD_BOOT)),
+            "on-system" => Ok(ParsedPowerOption(PowerOption::ON_SYSTEM)),
+            _ => Err(anyhow!("unknown power option: {s}")),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ParsedBootOption(pub BootOption);
+
+impl FromStr for ParsedBootOption {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "normal" => Ok(ParsedBootOption(BootOption::NORMAL)),
+            "pxe" => Ok(ParsedBootOption(BootOption::PXE)),
+            "bios-setup" => Ok(ParsedBootOption(BootOption::BIOS_SETUP)),
+            "local-floppy" => Ok(ParsedBootOption(BootOption::LOCAL_FLOPPY)),
+            "local-cd-dvd" => Ok(ParsedBootOption(BootOption::LOCAL_CD_DVD)),
+            "hdd" => Ok(ParsedBootOption(BootOption::HDD)),
+            "virtual_floppy" => Ok(ParsedBootOption(BootOption::VIRTUAL_FLOPPY)),
+            "virtual-cd-dvd-iso" => Ok(ParsedBootOption(BootOption::VIRTUAL_CD_DVD_ISO)),
+            "local-sdcard" => Ok(ParsedBootOption(BootOption::LOCAL_SDCARD)),
+            "lifecycle-controller" => Ok(ParsedBootOption(BootOption::LIFECYCLE_CONTROLLER)),
+            "bios-bootmanager" => Ok(ParsedBootOption(BootOption::BIOS_BOOTMANAGER)),
+            "uefi-devicepath" => Ok(ParsedBootOption(BootOption::UEFI_DEVICEPATH)),
+            "uefi-http" => Ok(ParsedBootOption(BootOption::UEFI_HTTP)),
+            "virtual-network-file-one" => Ok(ParsedBootOption(BootOption::VIRTUAL_NETWORK_FILE_ONE)),
+            "virtual-network-file-two" => Ok(ParsedBootOption(BootOption::VIRTUAL_NETWORK_FILE_TWO)),
+            _ => Err(anyhow!("unknown boot option: {s}")),
         }
     }
 }

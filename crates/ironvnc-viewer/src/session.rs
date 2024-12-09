@@ -9,7 +9,9 @@ use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity
 use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, WriteBuf};
 use ironvnc::file_transfer::WinPathBuf;
 use ironvnc::graphics::{Framebuffer, ImgRegion};
-use ironvnc::idrac_impl::IDracPreset;
+use ironvnc::idrac_impl::{
+    BootOperationAction, IDracPreset, PowerOperationAction, UpdateStatisticsAction, VFlashBootAction,
+};
 use ironvnc::idrac_pdu::AccessMode;
 use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
@@ -46,6 +48,7 @@ use tokio_tungstenite::tungstenite;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
 use crate::certificate_verification;
+use crate::cli::IDracCommand;
 use crate::file_transfer::{NativeFileSystemProvider, NativeZipArchiver};
 use crate::security_selector::IronSecuritySelector;
 use crate::vmrc_https_client::VmrcHttpsClient;
@@ -62,6 +65,7 @@ pub struct SessionOptions {
     pub is_vmrc: bool,
     pub request_shared_session: bool,
     pub sharing_approval_mode: AccessMode,
+    pub idrac_command: Option<IDracCommand>,
 }
 
 pub struct VncSession {
@@ -413,6 +417,19 @@ async fn ignite_session(
         };
 
         builder.set_desktop_size(desktop_size, flags);
+    }
+
+    if let Some(command) = options.idrac_command {
+        match command {
+            IDracCommand::PowerOperation { option } => {
+                builder.add_setup_action(PowerOperationAction { option: option.0 })
+            }
+            IDracCommand::BootOperation { option } => {
+                builder.add_setup_action(BootOperationAction { option: option.0 })
+            }
+            IDracCommand::VFlashBoot { id } => builder.add_setup_action(VFlashBootAction { id }),
+            IDracCommand::UpdateStatistics { state } => builder.add_setup_action(UpdateStatisticsAction { state }),
+        }
     }
 
     let (mut session, must_poll) = builder.build();

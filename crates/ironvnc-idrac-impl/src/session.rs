@@ -1,13 +1,16 @@
 use anyhow::Context;
 use ironvnc_chat::action::ChatAction;
-use ironvnc_core::{Decode, Encode, Error, FindLength, TypeTag, WriteBuf};
+use ironvnc_core::{Decode, Encode, Error, FindLength, TypeTag, VncSlice, VncStr, WriteBuf};
 use ironvnc_idrac_pdu::client_messages::{
-    Heartbeat, IDracClientMessage, IDracKey2Message, Key2, SharingApproval, SharingRequest,
+    BootOperation, Chat, FocusOut, Heartbeat, IDracClientMessage, IDracKey2Message, IDracKeyEvent, Key2,
+    PowerOperation, SharingApproval, SharingRequest, UpdateStatistics, VFlashBoot, WindowClose,
 };
 use ironvnc_idrac_pdu::server_messages::{GracefulShutdown, IDracServerMessage};
-use ironvnc_idrac_pdu::AccessMode;
+use ironvnc_idrac_pdu::{AccessMode, BootOption, PowerOption};
+use ironvnc_rfc6143_impl::KeyAction;
 use ironvnc_session::{
-    make_action_handler, ChatEvent, MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult,
+    make_action_handler, ChatEvent, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset,
+    SessionResult,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -34,7 +37,8 @@ impl IDracPreset {
     }
 }
 
-struct ChatActive;
+#[derive(Debug, PartialEq)]
+pub struct ChatActive;
 
 impl SessionPreset for IDracPreset {
     fn apply(&mut self, session: &mut Session) {
@@ -43,6 +47,14 @@ impl SessionPreset for IDracPreset {
         session.register_message_handler(IDracServerMessageHandler);
 
         session.register_action_handler(make_action_handler(on_chat_action));
+        session.register_action_handler(make_action_handler(on_power_operation_action));
+        session.register_action_handler(make_action_handler(on_boot_operation_action));
+        session.register_action_handler(make_action_handler(on_vflash_boot_action));
+        session.register_action_handler(make_action_handler(on_statistics_update_action));
+    }
+
+    fn post_apply(&mut self, session: &mut Session) {
+        session.register_action_handler(make_action_handler(on_key));
     }
 }
 
@@ -180,14 +192,104 @@ fn send_key2_message(key2: Key2, out: &mut WriteBuf) -> SessionResult<()> {
     Ok(())
 }
 
-fn on_chat_action(action: ChatAction, ctx: &mut SessionCtx) -> SessionResult<()> {
+fn on_chat_action(action: ChatAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
     match action {
-        ChatAction::Message(_message) => todo!(),
+        ChatAction::Message(message) => {
+            IDracClientMessage::Chat(Chat {
+                message: VncSlice::from_bytes(
+                    message
+                        .encode_utf16()
+                        .flat_map(|codepoint| codepoint.to_be_bytes())
+                        .collect(),
+                ),
+            })
+            .encode_buf(out)?;
+        }
         ChatAction::Close => {
             ctx.extensions.remove::<ChatActive>();
         }
         ChatAction::Open => (),
     }
+
+    Ok(())
+}
+
+#[derive(Clone)]
+pub struct PowerOperationAction {
+    pub option: PowerOption,
+}
+
+impl SessionAction for PowerOperationAction {}
+
+fn on_power_operation_action(
+    PowerOperationAction { option }: PowerOperationAction,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    IDracClientMessage::PowerOperation(PowerOperation { power_option: option }).encode_buf(out)?;
+
+    Ok(())
+}
+
+#[derive(Clone)]
+pub struct BootOperationAction {
+    pub option: BootOption,
+}
+
+impl SessionAction for BootOperationAction {}
+
+fn on_boot_operation_action(
+    BootOperationAction { option }: BootOperationAction,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    IDracClientMessage::BootOperation(BootOperation { boot_option: option }).encode_buf(out)?;
+
+    Ok(())
+}
+
+#[derive(Clone)]
+pub struct VFlashBootAction {
+    pub id: String,
+}
+
+impl SessionAction for VFlashBootAction {}
+
+fn on_vflash_boot_action(VFlashBootAction { id }: VFlashBootAction, out: &mut WriteBuf) -> SessionResult<()> {
+    IDracClientMessage::VFlashBoot(VFlashBoot { id: VncStr::from(id) }).encode_buf(out)?;
+
+    Ok(())
+}
+
+#[derive(Clone)]
+pub struct UpdateStatisticsAction {
+    pub state: bool,
+}
+
+impl SessionAction for UpdateStatisticsAction {}
+
+fn on_statistics_update_action(
+    UpdateStatisticsAction { state }: UpdateStatisticsAction,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    IDracClientMessage::UpdateStatistics(UpdateStatistics { state }).encode_buf(out)?;
+
+    Ok(())
+}
+
+fn on_key(KeyAction { is_down, key }: KeyAction, out: &mut WriteBuf) -> SessionResult<()> {
+    IDracKeyEvent {
+        down: is_down,
+        led_status: 0,
+        keysym: key.raw(),
+    }
+    .encode_buf(out)?;
+
+    Ok(())
+}
+
+// TODO: Invoke in finalize handler.
+fn _send_terminate_messages(out: &mut WriteBuf) -> SessionResult<()> {
+    IDracClientMessage::WindowClose(WindowClose).encode_buf(out)?;
+    IDracClientMessage::FocusOut(FocusOut).encode_buf(out)?;
 
     Ok(())
 }
