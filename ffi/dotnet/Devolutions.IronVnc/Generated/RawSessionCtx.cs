@@ -19,6 +19,9 @@ public partial struct SessionCtx
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionCtx_get_frame_buffer", ExactSpelling = true)]
     public static unsafe extern FrameBuffer* GetFrameBuffer(SessionCtx* self);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionCtx_get_displays", ExactSpelling = true)]
+    public static unsafe extern Displays* GetDisplays(SessionCtx* self);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionCtx_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(SessionCtx* self);
 }

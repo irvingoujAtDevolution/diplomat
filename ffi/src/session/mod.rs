@@ -110,11 +110,50 @@ pub mod ffi {
     }
 
     #[diplomat::opaque]
+    pub struct Displays(Vec<(u32, ironvnc::session::DisplayCtx)>);
+
+    impl Displays {
+        pub fn next(&mut self) -> Option<Box<DisplayCtxWithId>> {
+            self.0
+                .pop()
+                .map(|(id, display_ctx)| Box::new(DisplayCtxWithId { id, display_ctx }))
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct DisplayCtxWithId {
+        id: u32,
+        display_ctx: ironvnc::session::DisplayCtx,
+    }
+
+    impl DisplayCtxWithId {
+        pub fn get_id(&self) -> u32 {
+            self.id
+        }
+
+        pub fn get_width(&self) -> usize {
+            self.display_ctx.width
+        }
+
+        pub fn get_height(&self) -> usize {
+            self.display_ctx.height
+        }
+
+        pub fn get_scale_factor(&self) -> f64 {
+            self.display_ctx.scale_factor
+        }
+    }
+
+    #[diplomat::opaque]
     pub struct SessionCtx<'a>(pub &'a ironvnc::session::SessionCtx);
 
     impl<'a> SessionCtx<'a> {
         pub fn get_frame_buffer(&'a self) -> Box<FrameBuffer> {
             Box::new(FrameBuffer(self.0.framebuffer.to_owned()))
+        }
+
+        pub fn get_displays(&'a self) -> Box<Displays> {
+            Box::new(Displays(self.0.displays.clone().into_iter().collect()))
         }
     }
 }

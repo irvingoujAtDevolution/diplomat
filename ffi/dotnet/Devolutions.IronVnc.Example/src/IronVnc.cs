@@ -20,17 +20,13 @@ class IronVnc
     public event EventHandler<bool>? FrameBufferSetResizingEvent;
     public event EventHandler? ResolutionChangeEvent;
     public event EventHandler<ImgRegion>? FramebufferUpdatedEvent;
+    public event EventHandler<Displays>? NewDisplaysAvailableEvent;
 
     public Channel<UserEvent> userEventChannel = Channel.CreateUnbounded<UserEvent>();
 
     public IronVnc(IronVncConfig config)
     {
         Log.InitWithEnv();
-        var username = config.Username;
-        var password = config.Password;
-        var host = config.Host;
-
-
         this.username = config.Username;
         this.password = config.Password;
         this.host = config.Host;
@@ -68,7 +64,6 @@ class IronVnc
             var stateType = connectorState.GetEnumType();
             if (stateType == ClientConnectorStateEnum.ExchangeSecurity)
             {
-
                 Console.WriteLine("ExchangeSecurity");
             }
             else if (stateType == ClientConnectorStateEnum.TransportUpgrade)
@@ -80,12 +75,12 @@ class IronVnc
             {
                 Console.WriteLine("Connected");
                 var connectedResult = connectorState.GetConnected();
-                return ConnectResult.Connected(connectedResult);
+                var result = ConnectResult.Connected(connectedResult);
+                return result;
             }
             else
             {
                 Console.WriteLine($"Unknown state {stateType}");
-                continue;
             }
 
         }
@@ -199,19 +194,34 @@ class IronVnc
 
 
     public async Task<PollSessionEventResult> IgniteSession(
-        ClientConnectorStateConnected connected,
+        ConnectResult connectResult,
         ushort width,
         ushort height
     )
     {
         Console.WriteLine("Ignite session");
-        var serverInit = connected.GetServerInit();
+        var serverInit = connectResult.connected.GetServerInit();
         var builder = SessionBuilder.New(serverInit);
+        var protocolVersion = connectResult.connected.GetVersion()!;
+        var authenticatedData = connectResult.connected.GetAuthenticatedData();
+
         builder.WithDefaultEncoding();
-        builder.WithPreset(Preset.RFC6143);
-        builder.WithPreset(Preset.Rfbext);
-        builder.WithDefaultEncodingFilter();
+        builder.WithPreset(Preset.NewRfc6143());
+        builder.WithPreset(Preset.NewRfbext());
+        builder.WithDefaultEncodingFilter(protocolVersion);
         builder.WithDesktopSize(width, height);
+
+        if (protocolVersion.GetVersionConst() == ProtocolVersionConst.VArd)
+        {
+            if (authenticatedData == null)
+            {
+                throw new Exception("authenticated to ARD server, but session key is not set");
+            }
+            var ardPreset = Preset.NewArd(authenticatedData);
+            builder.WithPreset(ardPreset);
+            builder.WithSetupAction(SetupAction.NewSetViewerInfoAction());
+            builder.WithSetupAction(SetupAction.NewArdAutoPasteboardActionSync());
+        }
 
         var buildResult = builder.Build();
         var mustPoll = buildResult.GetMustPoll();
@@ -244,6 +254,12 @@ class IronVnc
             {
                 var frameBufferUpdated = sessionEvent.GetFramebufferUpdated();
                 var frameBuffer = session.GetCtx().GetFrameBuffer();
+
+                if (frameBufferUpdated.GetWidth() == 0)
+                {
+                    continue;
+                }
+
                 var img = frameBuffer.ToOwnedSubImage(
                     frameBufferUpdated.GetLeft(),
                     frameBufferUpdated.GetTop(),
@@ -280,6 +296,11 @@ class IronVnc
                 {
                     terminated = true
                 };
+            }
+            else if (type == SessionEventEnum.NewDisplaysAvailable)
+            {
+                var displays = session.Ctx.GetDisplays();
+                NewDisplaysAvailableEvent?.Invoke(this, displays);
             }
             else
             {

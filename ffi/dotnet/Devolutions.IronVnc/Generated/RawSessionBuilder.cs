@@ -23,13 +23,16 @@ public partial struct SessionBuilder
     public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithDefaultEncoding(SessionBuilder* self);
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionBuilder_with_preset", ExactSpelling = true)]
-    public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithPreset(SessionBuilder* self, Preset preset);
+    public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithPreset(SessionBuilder* self, Preset* preset);
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionBuilder_with_default_encoding_filter", ExactSpelling = true)]
-    public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithDefaultEncodingFilter(SessionBuilder* self);
+    public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithDefaultEncodingFilter(SessionBuilder* self, ProtocolVersion* protocolVersion);
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionBuilder_with_desktop_size", ExactSpelling = true)]
     public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithDesktopSize(SessionBuilder* self, ushort width, ushort height);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionBuilder_with_setup_action", ExactSpelling = true)]
+    public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithSetupAction(SessionBuilder* self, SetupAction* setUpAction);
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionBuilder_build", ExactSpelling = true)]
     public static unsafe extern SessionBuilderFfiResultBoxBuilderBuildResultBoxIronVncError Build(SessionBuilder* self);

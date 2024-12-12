@@ -73,8 +73,12 @@ public partial class SessionBuilder: IDisposable
             {
                 throw new ObjectDisposedException("SessionBuilder");
             }
-            Raw.Preset presetRaw;
-            presetRaw = (Raw.Preset)preset;
+            Raw.Preset* presetRaw;
+            presetRaw = preset.AsFFI();
+            if (presetRaw == null)
+            {
+                throw new ObjectDisposedException("Preset");
+            }
             Raw.SessionBuilderFfiResultVoidBoxIronVncError result = Raw.SessionBuilder.WithPreset(_inner, presetRaw);
             if (!result.isOk)
             {
@@ -84,7 +88,7 @@ public partial class SessionBuilder: IDisposable
     }
 
     /// <exception cref="IronVncException"></exception>
-    public void WithDefaultEncodingFilter()
+    public void WithDefaultEncodingFilter(ProtocolVersion protocolVersion)
     {
         unsafe
         {
@@ -92,7 +96,13 @@ public partial class SessionBuilder: IDisposable
             {
                 throw new ObjectDisposedException("SessionBuilder");
             }
-            Raw.SessionBuilderFfiResultVoidBoxIronVncError result = Raw.SessionBuilder.WithDefaultEncodingFilter(_inner);
+            Raw.ProtocolVersion* protocolVersionRaw;
+            protocolVersionRaw = protocolVersion.AsFFI();
+            if (protocolVersionRaw == null)
+            {
+                throw new ObjectDisposedException("ProtocolVersion");
+            }
+            Raw.SessionBuilderFfiResultVoidBoxIronVncError result = Raw.SessionBuilder.WithDefaultEncodingFilter(_inner, protocolVersionRaw);
             if (!result.isOk)
             {
                 throw new IronVncException(new IronVncError(result.Err));
@@ -110,6 +120,29 @@ public partial class SessionBuilder: IDisposable
                 throw new ObjectDisposedException("SessionBuilder");
             }
             Raw.SessionBuilderFfiResultVoidBoxIronVncError result = Raw.SessionBuilder.WithDesktopSize(_inner, width, height);
+            if (!result.isOk)
+            {
+                throw new IronVncException(new IronVncError(result.Err));
+            }
+        }
+    }
+
+    /// <exception cref="IronVncException"></exception>
+    public void WithSetupAction(SetupAction setUpAction)
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("SessionBuilder");
+            }
+            Raw.SetupAction* setUpActionRaw;
+            setUpActionRaw = setUpAction.AsFFI();
+            if (setUpActionRaw == null)
+            {
+                throw new ObjectDisposedException("SetupAction");
+            }
+            Raw.SessionBuilderFfiResultVoidBoxIronVncError result = Raw.SessionBuilder.WithSetupAction(_inner, setUpActionRaw);
             if (!result.isOk)
             {
                 throw new IronVncException(new IronVncError(result.Err));

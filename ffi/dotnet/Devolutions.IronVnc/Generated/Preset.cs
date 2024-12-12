@@ -11,10 +11,107 @@ namespace Devolutions.IronVnc;
 
 #nullable enable
 
-public enum Preset
+public partial class Preset: IDisposable
 {
-    RFC6143 = 0,
-    Rfbext = 1,
-    Ultra = 2,
-    Ard = 3,
+    private unsafe Raw.Preset* _inner;
+
+    /// <summary>
+    /// Creates a managed <c>Preset</c> from a raw handle.
+    /// </summary>
+    /// <remarks>
+    /// Safety: you should not build two managed objects using the same raw handle (may causes use-after-free and double-free).
+    /// <br/>
+    /// This constructor assumes the raw struct is allocated on Rust side.
+    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
+    /// </remarks>
+    public unsafe Preset(Raw.Preset* handle)
+    {
+        _inner = handle;
+    }
+
+    /// <returns>
+    /// A <c>Preset</c> allocated on Rust side.
+    /// </returns>
+    public static Preset NewRfc6143()
+    {
+        unsafe
+        {
+            Raw.Preset* retVal = Raw.Preset.NewRfc6143();
+            return new Preset(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Preset</c> allocated on Rust side.
+    /// </returns>
+    public static Preset NewRfbext()
+    {
+        unsafe
+        {
+            Raw.Preset* retVal = Raw.Preset.NewRfbext();
+            return new Preset(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Preset</c> allocated on Rust side.
+    /// </returns>
+    public static Preset NewUltra()
+    {
+        unsafe
+        {
+            Raw.Preset* retVal = Raw.Preset.NewUltra();
+            return new Preset(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Preset</c> allocated on Rust side.
+    /// </returns>
+    public static Preset NewArd(AuthenticatedData sessionKey)
+    {
+        unsafe
+        {
+            Raw.AuthenticatedData* sessionKeyRaw;
+            sessionKeyRaw = sessionKey.AsFFI();
+            if (sessionKeyRaw == null)
+            {
+                throw new ObjectDisposedException("AuthenticatedData");
+            }
+            Raw.Preset* retVal = Raw.Preset.NewArd(sessionKeyRaw);
+            return new Preset(retVal);
+        }
+    }
+
+    /// <summary>
+    /// Returns the underlying raw handle.
+    /// </summary>
+    public unsafe Raw.Preset* AsFFI()
+    {
+        return _inner;
+    }
+
+    /// <summary>
+    /// Destroys the underlying object immediately.
+    /// </summary>
+    public void Dispose()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                return;
+            }
+
+            Raw.Preset.Destroy(_inner);
+            _inner = null;
+
+            GC.SuppressFinalize(this);
+        }
+    }
+
+    ~Preset()
+    {
+        Dispose();
+    }
 }

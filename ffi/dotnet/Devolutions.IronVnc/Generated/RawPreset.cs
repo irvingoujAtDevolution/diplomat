@@ -11,10 +11,23 @@ namespace Devolutions.IronVnc.Raw;
 
 #nullable enable
 
-public enum Preset
+[StructLayout(LayoutKind.Sequential)]
+public partial struct Preset
 {
-    RFC6143 = 0,
-    Rfbext = 1,
-    Ultra = 2,
-    Ard = 3,
+    private const string NativeLib = "DevolutionsIronVnc";
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Preset_new_rfc6143", ExactSpelling = true)]
+    public static unsafe extern Preset* NewRfc6143();
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Preset_new_rfbext", ExactSpelling = true)]
+    public static unsafe extern Preset* NewRfbext();
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Preset_new_ultra", ExactSpelling = true)]
+    public static unsafe extern Preset* NewUltra();
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Preset_new_ard", ExactSpelling = true)]
+    public static unsafe extern Preset* NewArd(AuthenticatedData* sessionKey);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Preset_destroy", ExactSpelling = true)]
+    public static unsafe extern void Destroy(Preset* self);
 }

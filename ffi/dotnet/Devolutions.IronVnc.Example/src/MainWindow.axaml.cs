@@ -6,7 +6,6 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using System.Diagnostics;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using Image = Avalonia.Controls.Image;
 
@@ -55,14 +54,14 @@ public partial class MainWindow : Window
             throw new NotImplementedException();
         }
 
-        var ignitSessionResult = await ironVnc.IgniteSession(connectResult.connected!, (ushort)width, (ushort)height);
+        var ignitionSessionResult = await ironVnc.IgniteSession(connectResult, (ushort)width, (ushort)height);
 
-        if (ignitSessionResult.terminated)
+        if (ignitionSessionResult.terminated)
         {
-            throw new Exception("Iginte Session Failed");
+            throw new Exception("Ignite Session Failed");
         }
 
-        terminator = ironVnc.StartActiveSession(ignitSessionResult.readyToProcess!);
+        terminator = ironVnc.StartActiveSession(ignitionSessionResult.readyToProcess!);
     }
 
     private void RegisterServerEvents()
@@ -92,6 +91,22 @@ public partial class MainWindow : Window
                 canvas.Source = bitmap;
             });
         };
+
+        ironVnc.NewDisplaysAvailableEvent += (sender, displays) =>
+        {
+            var display = displays.Next();
+            var width = display.GetWidth();
+            var height = display.GetHeight();
+            Dispatcher.UIThread.Invoke(() =>
+            {
+                var bitmap = new WriteableBitmap(new PixelSize((int)width, (int)height),
+                    new Vector(96, 96),
+                    PixelFormat.Rgba8888, AlphaFormat.Opaque
+                );
+                canvas.Source = bitmap;
+            });
+        };
+
     }
 
     private void BeforeConnectSetup()
@@ -203,7 +218,7 @@ public partial class MainWindow : Window
             {
                 if (canvas is not { Source: WriteableBitmap writableBitmap })
                 {
-                    throw new InvalidOperationException("Canvas is not a writable bitmap");
+                    throw new Exception("Canvas source is not a WritableBitmap");  
                 }
 
                 using (var bitmap = writableBitmap.Lock())

@@ -40,6 +40,8 @@ public class IronVncConfig
         var username = Environment.GetEnvironmentVariable("IRONVNC_USERNAME");
         var password = Environment.GetEnvironmentVariable("IRONVNC_PASSWORD");
         var host = Environment.GetEnvironmentVariable("IRONVNC_HOST");
+        var port = Environment.GetEnvironmentVariable("IRONVNC_PORT");
+        port = port ?? "5900";
         for (int i = 0; i < args.Length; i++)
         {
             if (username == null && (args[i] == "--username" || args[i] == "-u"))
@@ -65,7 +67,7 @@ public class IronVncConfig
         Username = username;
         Password = password;
         Host = host;
-        Port = 5901;
+        Port = int.Parse(port);
         Console.WriteLine($"Configuration set username: {username}, password: {password}, host: {host}");
     }
 }

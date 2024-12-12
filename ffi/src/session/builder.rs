@@ -1,21 +1,73 @@
 use ffi::MustPoll;
 
+enum PresetInner {
+    RFC6143,
+    Rfbext,
+    Ultra,
+    Ard {
+        session_key: ironvnc::core::Secret<[u8; 16]>,
+    },
+}
+
+enum SetupActionInner {
+    SetViewerInfoAction,
+    ArdAutoPasteboardActionSync,
+    ArdAutoPasteboardActionManual,
+}
+
 #[diplomat::bridge]
 pub mod ffi {
     use super::encodings::DotnetEncodingSet;
+    use super::{PresetInner, SetupActionInner};
+    use crate::connector::security_handshake::ffi::AuthenticatedData;
     use crate::consume;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
+    use crate::rfc6143_pdu::ffi::ProtocolVersion;
     use crate::rfc6143_pdu::initialisation::ffi::OwnedServerInit;
     use crate::session::ffi::Session;
 
     #[diplomat::opaque]
     pub struct SessionBuilder(pub Option<ironvnc::session::SessionBuilder>);
 
-    pub enum Preset {
-        RFC6143,
-        Rfbext,
-        Ultra,
-        Ard,
+    #[diplomat::opaque]
+    pub struct Preset(PresetInner);
+
+    impl Preset {
+        pub fn new_rfc6143() -> Box<Preset> {
+            Box::new(Preset(PresetInner::RFC6143))
+        }
+
+        pub fn new_rfbext() -> Box<Preset> {
+            Box::new(Preset(PresetInner::Rfbext))
+        }
+
+        pub fn new_ultra() -> Box<Preset> {
+            Box::new(Preset(PresetInner::Ultra))
+        }
+
+        pub fn new_ard(session_key: &AuthenticatedData) -> Box<Preset> {
+            let ironvnc::connector::AuthenticatedData::ArdSessionKey(session_key) = &session_key.0;
+            Box::new(Preset(PresetInner::Ard {
+                session_key: session_key.clone(),
+            }))
+        }
+    }
+
+    #[diplomat::opaque]
+    pub struct SetupAction(SetupActionInner);
+
+    impl SetupAction {
+        pub fn new_set_viewer_info_action() -> Box<SetupAction> {
+            Box::new(SetupAction(SetupActionInner::SetViewerInfoAction))
+        }
+
+        pub fn new_ard_auto_pasteboard_action_sync() -> Box<SetupAction> {
+            Box::new(SetupAction(SetupActionInner::ArdAutoPasteboardActionSync))
+        }
+
+        pub fn new_ard_auto_pasteboard_action_manual() -> Box<SetupAction> {
+            Box::new(SetupAction(SetupActionInner::ArdAutoPasteboardActionManual))
+        }
     }
 
     impl SessionBuilder {
@@ -31,21 +83,28 @@ pub mod ffi {
             Ok(())
         }
 
-        pub fn with_preset(&mut self, preset: Preset) -> Result<(), Box<IronVncError>> {
+        pub fn with_preset(&mut self, preset: &Preset) -> Result<(), Box<IronVncError>> {
             let builder = consume!(self);
 
-            self.0 = Some(match preset {
-                Preset::RFC6143 => builder.with_preset(ironvnc::rfc6143_impl::rfc6143_preset),
-                Preset::Rfbext => builder.with_preset(ironvnc::rfbext_impl::RfbextPreset),
-                Preset::Ultra => builder.with_preset(ironvnc::ultravnc_impl::UltraPreset),
-                Preset::Ard => todo!("ARD preset cannot be added yet"),
+            self.0 = Some(match &preset.0 {
+                PresetInner::RFC6143 => builder.with_preset(ironvnc::rfc6143_impl::rfc6143_preset),
+                PresetInner::Rfbext => builder.with_preset(ironvnc::rfbext_impl::RfbextPreset),
+                PresetInner::Ultra => builder.with_preset(ironvnc::ultravnc_impl::UltraPreset),
+                PresetInner::Ard { session_key } => builder.with_preset(ironvnc::ard_impl::ArdPreset {
+                    session_key: session_key.clone(),
+                }),
             });
 
             Ok(())
         }
 
-        pub fn with_default_encoding_filter(&mut self) -> Result<(), Box<IronVncError>> {
+        pub fn with_default_encoding_filter(
+            &mut self,
+            protocol_version: &ProtocolVersion,
+        ) -> Result<(), Box<IronVncError>> {
             let builder = consume!(self);
+
+            let use_ard = protocol_version.0 == ironvnc::rfc6143_pdu::handshake::ProtocolVersion::V_ARD;
 
             self.0 = Some(builder.with_encoding_filter(move |id| {
                 match id {
@@ -53,7 +112,7 @@ pub mod ffi {
                     ironvnc::core::EncodingId::ARD_CURSOR_POSITION
                     | ironvnc::core::EncodingId::ARD_DISPLAY_INFO
                     | ironvnc::core::EncodingId::ARD_CURSOR_IMAGE_ALPHA
-                    | ironvnc::core::EncodingId::ARD_DISPLAY_INFO_2 => false,
+                    | ironvnc::core::EncodingId::ARD_DISPLAY_INFO_2 => use_ard,
 
                     // Allow everything else by default.
                     _ => true,
@@ -66,6 +125,23 @@ pub mod ffi {
             let builder = consume!(self);
 
             self.0 = Some(builder.with_desktop_size(ironvnc::session::DesktopSize { width, height }, 0));
+            Ok(())
+        }
+
+        pub fn with_setup_action(&mut self, set_up_action: &SetupAction) -> Result<(), Box<IronVncError>> {
+            let builder = consume!(self);
+            match set_up_action.0 {
+                SetupActionInner::SetViewerInfoAction => {
+                    self.0 = Some(builder.with_setup_action(ironvnc::ard_impl::SetViewerInfoAction))
+                }
+                SetupActionInner::ArdAutoPasteboardActionSync => {
+                    self.0 = Some(builder.with_setup_action(ironvnc::ard_impl::ArdAutoPasteboardAction::sync()))
+                }
+                SetupActionInner::ArdAutoPasteboardActionManual => {
+                    self.0 = Some(builder.with_setup_action(ironvnc::ard_impl::ArdAutoPasteboardAction::manual()))
+                }
+            }
+
             Ok(())
         }
 

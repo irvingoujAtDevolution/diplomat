@@ -10,9 +10,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../Devolutions.IronVnc/Devolutions.IronVnc.csproj" />
-    <Reference Include="DevolutionsIronVnc">
-      <HintPath>../../../dependencies/runtimes/win-x64/native/DevolutionsIronVnc.dll</HintPath>
-    </Reference>
   </ItemGroup>
 
   <ItemGroup>

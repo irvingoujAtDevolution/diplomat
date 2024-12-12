@@ -15,6 +15,14 @@ public partial class SessionCtx: IDisposable
 {
     private unsafe Raw.SessionCtx* _inner;
 
+    public Displays Displays
+    {
+        get
+        {
+            return GetDisplays();
+        }
+    }
+
     public FrameBuffer FrameBuffer
     {
         get
@@ -50,6 +58,22 @@ public partial class SessionCtx: IDisposable
             }
             Raw.FrameBuffer* retVal = Raw.SessionCtx.GetFrameBuffer(_inner);
             return new FrameBuffer(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Displays</c> allocated on Rust side.
+    /// </returns>
+    public Displays GetDisplays()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("SessionCtx");
+            }
+            Raw.Displays* retVal = Raw.SessionCtx.GetDisplays(_inner);
+            return new Displays(retVal);
         }
     }
 
