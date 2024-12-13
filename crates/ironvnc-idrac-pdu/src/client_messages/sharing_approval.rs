@@ -22,7 +22,7 @@ impl Encode for SharingApproval {
         ensure_fixed_part_size!(in: dst);
 
         dst.write_u8(self.approval_type.0);
-        dst.write_u32(self.client_id);
+        dst.write_u32_le(self.client_id);
 
         Ok(())
     }
@@ -38,7 +38,7 @@ impl Decode<'_> for SharingApproval {
 
         Ok(SharingApproval {
             approval_type: AccessMode(src.read_u8()),
-            client_id: src.read_u32(),
+            client_id: src.read_u32_le(),
         })
     }
 }

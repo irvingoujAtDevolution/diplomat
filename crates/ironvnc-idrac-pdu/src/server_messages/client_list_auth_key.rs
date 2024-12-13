@@ -28,7 +28,7 @@ impl ConnectedClient {
         };
         ensure_size!(in: dst, size: Self::FIXED_PART_SIZE + ip_addr_effective_len);
 
-        dst.write_u32(self.client_id);
+        dst.write_u32_le(self.client_id);
         dst.write_array(&self.user_name.0);
         dst.write_slice(&self.ip_address.0[..ip_addr_effective_len]);
 
@@ -50,7 +50,7 @@ impl ConnectedClient {
         ensure_size!(in: src, size: Self::FIXED_PART_SIZE + ip_addr_effective_len);
 
         Ok(ConnectedClient {
-            client_id: src.read_u32(),
+            client_id: src.read_u32_le(),
             user_name: IDracString(src.read_array()),
             ip_address: {
                 let mut ip_address = [0; IP_ADDR_LENGTH];
@@ -85,7 +85,7 @@ impl FindLength for ClientListAuthKey {
         let mut src = ReadCursor::new(bytes);
         src.advance(Self::FIXED_PART_SIZE - 4 /* number of connected clients */);
 
-        let num_connected_clients: usize = cast_int!(src.read_u32(), "number of connected clients")?;
+        let num_connected_clients: usize = cast_int!(src.read_u32_le(), "number of connected clients")?;
 
         // Server skips the last byte of the message, so we need to subtract 1 byte from the expected size.
         //
@@ -103,12 +103,12 @@ impl Encode for ClientListAuthKey {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 
-        dst.write_u32(self.auth_key);
+        dst.write_u32_le(self.auth_key);
         dst.write_array(&self.key2);
-        dst.write_u32(self.client_id);
-        dst.write_u32(self.user_prev);
+        dst.write_u32_le(self.client_id);
+        dst.write_u32_le(self.user_prev);
         dst.write_array(&self.user_name.0);
-        dst.write_u32(cast_int!(self.connected_clients.len(), "number of connected clients")?);
+        dst.write_u32_le(cast_int!(self.connected_clients.len(), "number of connected clients")?);
 
         // Server skips the last byte if it is the end of the message.
         //
@@ -144,12 +144,12 @@ impl Decode<'_> for ClientListAuthKey {
     fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let auth_key = src.read_u32();
+        let auth_key = src.read_u32_le();
         let key2 = src.read_array();
-        let client_id = src.read_u32();
-        let user_prev = src.read_u32();
+        let client_id = src.read_u32_le();
+        let user_prev = src.read_u32_le();
         let user_name = src.read_array();
-        let num_connected_clients = src.read_u32();
+        let num_connected_clients = src.read_u32_le();
 
         // Server skips the last byte if it is the end of the message.
         //

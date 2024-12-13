@@ -20,9 +20,9 @@ impl Encode for StatisticsData {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_fixed_part_size!(in: dst);
 
-        dst.write_u16(self.frame_rate);
-        dst.write_u16(self.compression);
-        dst.write_u16(self.packet_rate);
+        dst.write_u16_le(self.frame_rate);
+        dst.write_u16_le(self.compression);
+        dst.write_u16_le(self.packet_rate);
 
         Ok(())
     }
@@ -37,9 +37,9 @@ impl Decode<'_> for StatisticsData {
         ensure_fixed_part_size!(in: src);
 
         Ok(StatisticsData {
-            frame_rate: src.read_u16(),
-            compression: src.read_u16(),
-            packet_rate: src.read_u16(),
+            frame_rate: src.read_u16_le(),
+            compression: src.read_u16_le(),
+            packet_rate: src.read_u16_le(),
         })
     }
 }

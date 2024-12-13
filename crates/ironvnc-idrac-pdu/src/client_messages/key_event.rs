@@ -34,7 +34,7 @@ impl EncodeBody for IDracKeyEvent {
         dst.write_u8(cast_int!(self.down, "key is down")?);
         Padding::<1>::write(dst);
         dst.write_u8(self.led_status);
-        dst.write_u32(self.keysym);
+        dst.write_u32_le(self.keysym);
 
         Ok(())
     }
@@ -51,7 +51,7 @@ impl DecodeBody<'_> for IDracKeyEvent {
         let down = src.read_u8() != 0;
         Padding::<1>::read(src);
         let led_status = src.read_u8();
-        let keysym = src.read_u32();
+        let keysym = src.read_u32_le();
 
         Ok(IDracKeyEvent {
             down,

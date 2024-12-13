@@ -199,7 +199,7 @@ fn on_chat_action(action: ChatAction, ctx: &mut SessionCtx, out: &mut WriteBuf) 
                 message: VncSlice::from_bytes(
                     message
                         .encode_utf16()
-                        .flat_map(|codepoint| codepoint.to_be_bytes())
+                        .flat_map(|codepoint| codepoint.to_le_bytes())
                         .collect(),
                 ),
             })

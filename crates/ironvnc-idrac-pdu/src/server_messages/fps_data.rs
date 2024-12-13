@@ -18,7 +18,7 @@ impl Encode for FpsData {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_fixed_part_size!(in: dst);
 
-        dst.write_u16(self.frame_rate);
+        dst.write_u16_le(self.frame_rate);
 
         Ok(())
     }
@@ -33,7 +33,7 @@ impl Decode<'_> for FpsData {
         ensure_fixed_part_size!(in: src);
 
         Ok(FpsData {
-            frame_rate: src.read_u16(),
+            frame_rate: src.read_u16_le(),
         })
     }
 }

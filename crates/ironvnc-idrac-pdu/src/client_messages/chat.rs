@@ -16,7 +16,7 @@ impl FindLength for Chat<'_> {
         ensure_fixed_part_size!(in: bytes);
 
         let mut src = ReadCursor::new(bytes);
-        let message_len = usize::from(src.read_u16());
+        let message_len = usize::from(src.read_u16_le());
 
         Ok(Some(Self::FIXED_PART_SIZE + message_len))
     }
@@ -26,7 +26,7 @@ impl Encode for Chat<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 
-        dst.write_u16(cast_int!(self.message.len(), "message length")?);
+        dst.write_u16_le(cast_int!(self.message.len(), "message length")?);
         dst.write_slice(&self.message);
 
         Ok(())
@@ -41,7 +41,7 @@ impl<'a, 'de: 'a> Decode<'de> for Chat<'a> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let message_len = cast_int!(src.read_u16(), "message len")?;
+        let message_len = cast_int!(src.read_u16_le(), "message len")?;
         ensure_size!(in: src, size: message_len);
 
         Ok(Chat {

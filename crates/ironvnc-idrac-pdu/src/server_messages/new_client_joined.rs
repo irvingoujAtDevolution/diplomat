@@ -23,7 +23,7 @@ impl Encode for NewClientJoined {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_fixed_part_size!(in: dst);
 
-        dst.write_u32(self.client_id);
+        dst.write_u32_le(self.client_id);
         dst.write_array(&self.client_name.0);
         dst.write_array(&self.ip_address.0);
 
@@ -40,7 +40,7 @@ impl<'de> Decode<'de> for NewClientJoined {
         ensure_fixed_part_size!(in: src);
 
         Ok(NewClientJoined {
-            client_id: src.read_u32(),
+            client_id: src.read_u32_le(),
             client_name: IDracString(src.read_array()),
             ip_address: IDracString(src.read_array()),
         })

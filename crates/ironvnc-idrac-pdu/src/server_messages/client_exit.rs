@@ -18,7 +18,7 @@ impl Encode for ClientExit {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_fixed_part_size!(in: dst);
 
-        dst.write_u32(self.client_id);
+        dst.write_u32_le(self.client_id);
 
         Ok(())
     }
@@ -33,7 +33,7 @@ impl Decode<'_> for ClientExit {
         ensure_fixed_part_size!(in: src);
 
         Ok(ClientExit {
-            client_id: src.read_u32(),
+            client_id: src.read_u32_le(),
         })
     }
 }

@@ -184,7 +184,7 @@ fn idrac_server_message_handler_graceful_shutdown_no_response_from_client_reason
 fn idrac_server_message_handler_chat_client_opens_chat_and_write_message() {
     let decoded_message: String = String::from("Hello!");
     let encoded_ut16_message: VncSlice = VncSlice::from(vec![
-        0x00, 0x48, 0x00, 0x65, 0x00, 0x6C, 0x00, 0x6C, 0x00, 0x6F, 0x00, 0x21,
+        0x48, 0x00, 0x65, 0x00, 0x6C, 0x00, 0x6C, 0x00, 0x6F, 0x00, 0x21, 0x00,
     ]);
 
     let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
@@ -228,7 +228,7 @@ fn idrac_server_message_handler_key2_request_client_sends_vcsid2_key() {
 #[test]
 fn idrac_chat_action_message_client_sends_chat_message() {
     let test_message = String::from("Test");
-    let test_message_encoded = VncSlice::from_slice(&[0x00, 0x54, 0x00, 0x65, 0x00, 0x73, 0x00, 0x74]);
+    let test_message_encoded = VncSlice::from_slice(&[0x54, 0x00, 0x65, 0x00, 0x73, 0x00, 0x74, 0x00]);
 
     let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
     let mut out = WriteBuf::new();

@@ -20,7 +20,7 @@ impl Chat<'_> {
     pub fn message_codepoints(&self) -> impl Iterator<Item = u16> + '_ {
         self.message
             .chunks_exact(UTF16_CODE_POINT_SIZE)
-            .map(|codepoint| u16::from_be_bytes([codepoint[0], codepoint[1]]))
+            .map(|codepoint| u16::from_le_bytes([codepoint[0], codepoint[1]]))
     }
 }
 
@@ -52,7 +52,7 @@ impl Encode for Chat<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 
-        dst.write_u32(self.client_id);
+        dst.write_u32_le(self.client_id);
         dst.write_array(&self.client_name.0);
         dst.write_slice(&self.message);
         dst.write_array(&UTF16_NULL_TERMINATOR);
@@ -69,7 +69,7 @@ impl<'a, 'de: 'a> Decode<'de> for Chat<'a> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let client_id = src.read_u32();
+        let client_id = src.read_u32_le();
         let client_name = src.read_array();
 
         let null_terminator_idx = src

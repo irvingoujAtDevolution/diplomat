@@ -22,7 +22,7 @@ impl Encode for SharingRequest {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_fixed_part_size!(in: dst);
 
-        dst.write_u32(self.sender_client_id);
+        dst.write_u32_le(self.sender_client_id);
         dst.write_array(&self.client_name.0);
 
         Ok(())
@@ -38,7 +38,7 @@ impl Decode<'_> for SharingRequest {
         ensure_fixed_part_size!(in: src);
 
         Ok(SharingRequest {
-            sender_client_id: src.read_u32(),
+            sender_client_id: src.read_u32_le(),
             client_name: IDracString(src.read_array()),
         })
     }
