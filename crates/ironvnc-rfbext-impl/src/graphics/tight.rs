@@ -36,7 +36,7 @@ impl TightDecoder {
         let zlib_config = DecompressionConfig::default().with_header();
 
         let bpp = Tight::bytes_per_pixel(&pixel_format);
-        if bpp != 3 && bpp != 4 {
+        if bpp != 2 && bpp != 3 && bpp != 4 {
             return Err(Error::Other {
                 context: ErrorContext::new("unsupported  bytes per pixel value").with_reason(format!("bpp: {bpp}")),
             });
@@ -51,6 +51,16 @@ impl TightDecoder {
             } else {
                 |pixel_format: &PixelFormat, bytes: &[u8]| {
                     decode_pixel_from_bytes::<4, u32, LE>(pixel_format, bytes.try_into().unwrap())
+                }
+            }
+        } else if bpp == 2 {
+            if pixel_format.big_endian {
+                |pixel_format: &PixelFormat, bytes: &[u8]| {
+                    decode_pixel_from_bytes::<2, u16, BE>(pixel_format, bytes.try_into().unwrap())
+                }
+            } else {
+                |pixel_format: &PixelFormat, bytes: &[u8]| {
+                    decode_pixel_from_bytes::<2, u16, LE>(pixel_format, bytes.try_into().unwrap())
                 }
             }
         } else {
