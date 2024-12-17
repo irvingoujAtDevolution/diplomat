@@ -18,8 +18,9 @@ impl PixelsDecoder for VmrcCursorUpdateDecoder {
     fn decode(&mut self, raw_data: &[u8], region: Region, framebuffer: &mut Framebuffer) -> Result<(), Error> {
         validate_region(&region, framebuffer)?;
 
-        let size =
-            usize::from(self.decoder.pixel_format().bits_per_pixel.bytes_per_pixel()) * region.width * region.height;
+        let size = usize::from(self.decoder.source_pixel_format().bits_per_pixel.bytes_per_pixel())
+            * region.width
+            * region.height;
 
         let cursor_update = VmrcCursorUpdate::decode_cursor(raw_data, size)?;
 

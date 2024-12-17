@@ -4,7 +4,7 @@ use ironvnc_compression::zlib::{DecompressionConfig, Decompressor};
 use ironvnc_core::{ensure_size, Error, ErrorContext, PixelFormat, ReadCursor, StaticName, WriteBuf};
 use ironvnc_graphics::{validate_region, Framebuffer, PixelsDecoder, Region};
 use ironvnc_rfbext_pdu::encoding::{Tight, TightCompressionMethod, TightFilter};
-use ironvnc_rfc6143_impl::raw::{decode_pixel_from_bytes, BE, LE};
+use ironvnc_rfc6143_impl::raw::{decode_pixel_from_bytes, decode_pixel_from_bytes_scaled, BE, LE};
 use png::{Decoder, Transformations};
 use rgb::{ComponentMap, RGB, RGB8};
 use zune_jpeg::zune_core::colorspace::ColorSpace;
@@ -20,22 +20,27 @@ const BITS_PER_BYTE: usize = 8;
 // > If a wider rectangle is desired, it must be split into several rectangles and each one should be encoded separately.
 const TIGHT_MAX_SIZE: usize = 2048;
 
-type PixelsFromBytesFn = fn(&PixelFormat, &[u8]) -> RGB8;
+type PixelsFromBytesFn = fn(&PixelFormat, &PixelFormat, &[u8]) -> RGB8;
 
 #[derive(Debug)]
 pub struct TightDecoder {
     pixel_from_bytes_fn: PixelsFromBytesFn,
     bpp: usize,
     decompressors: [Decompressor; 4],
-    pixel_format: PixelFormat,
+    source_pixel_format: PixelFormat,
+    display_pixel_format: PixelFormat,
     zlib_buffer: WriteBuf,
 }
 
 impl TightDecoder {
-    pub fn new(pixel_format: PixelFormat) -> Result<Self, Error> {
+    /// Constructs a new [`TightDecoder`].
+    pub fn new_with_display_pixel_format(
+        source_pixel_format: PixelFormat,
+        display_pixel_format: PixelFormat,
+    ) -> Result<Self, Error> {
         let zlib_config = DecompressionConfig::default().with_header();
 
-        let bpp = Tight::bytes_per_pixel(&pixel_format);
+        let bpp = Tight::bytes_per_pixel(&source_pixel_format);
         if bpp != 2 && bpp != 3 && bpp != 4 {
             return Err(Error::Other {
                 context: ErrorContext::new("unsupported  bytes per pixel value").with_reason(format!("bpp: {bpp}")),
@@ -43,40 +48,70 @@ impl TightDecoder {
         }
         debug!("Tight decoder using {bpp} bytes per pixel");
 
-        let pixel_from_bytes_fn = if bpp == 4 {
-            if pixel_format.big_endian {
-                |pixel_format: &PixelFormat, bytes: &[u8]| {
-                    decode_pixel_from_bytes::<4, u32, BE>(pixel_format, bytes.try_into().unwrap())
-                }
-            } else {
-                |pixel_format: &PixelFormat, bytes: &[u8]| {
-                    decode_pixel_from_bytes::<4, u32, LE>(pixel_format, bytes.try_into().unwrap())
+        let pixel_from_bytes_fn = match (
+            source_pixel_format != display_pixel_format,
+            bpp,
+            source_pixel_format.big_endian,
+        ) {
+            (true, 4, true) => |source_pixel_format: &PixelFormat, display_pixel_format: &PixelFormat, bytes: &[u8]| {
+                decode_pixel_from_bytes_scaled::<4, u32, BE>(
+                    source_pixel_format,
+                    display_pixel_format,
+                    bytes.try_into().unwrap(),
+                )
+            },
+            (true, 4, false) => {
+                |source_pixel_format: &PixelFormat, display_pixel_format: &PixelFormat, bytes: &[u8]| {
+                    decode_pixel_from_bytes_scaled::<4, u32, LE>(
+                        source_pixel_format,
+                        display_pixel_format,
+                        bytes.try_into().unwrap(),
+                    )
                 }
             }
-        } else if bpp == 2 {
-            if pixel_format.big_endian {
-                |pixel_format: &PixelFormat, bytes: &[u8]| {
-                    decode_pixel_from_bytes::<2, u16, BE>(pixel_format, bytes.try_into().unwrap())
-                }
-            } else {
-                |pixel_format: &PixelFormat, bytes: &[u8]| {
-                    decode_pixel_from_bytes::<2, u16, LE>(pixel_format, bytes.try_into().unwrap())
+            (false, 4, true) => |source_pixel_format: &PixelFormat, _: &PixelFormat, bytes: &[u8]| {
+                decode_pixel_from_bytes::<4, u32, BE>(source_pixel_format, bytes.try_into().unwrap())
+            },
+            (false, 4, false) => |source_pixel_format: &PixelFormat, _: &PixelFormat, bytes: &[u8]| {
+                decode_pixel_from_bytes::<4, u32, LE>(source_pixel_format, bytes.try_into().unwrap())
+            },
+            (true, 2, true) => {
+                |source_pixel_format: &PixelFormat, destination_pixel_format: &PixelFormat, bytes: &[u8]| {
+                    decode_pixel_from_bytes_scaled::<2, u16, BE>(
+                        source_pixel_format,
+                        destination_pixel_format,
+                        bytes.try_into().unwrap(),
+                    )
                 }
             }
-        } else {
+            (true, 2, false) => {
+                |source_pixel_format: &PixelFormat, destination_pixel_format: &PixelFormat, bytes: &[u8]| {
+                    decode_pixel_from_bytes_scaled::<2, u16, LE>(
+                        source_pixel_format,
+                        destination_pixel_format,
+                        bytes.try_into().unwrap(),
+                    )
+                }
+            }
+            (false, 2, true) => |source_pixel_format: &PixelFormat, _: &PixelFormat, bytes: &[u8]| {
+                decode_pixel_from_bytes::<2, u16, BE>(source_pixel_format, bytes.try_into().unwrap())
+            },
+            (false, 2, false) => |source_pixel_format: &PixelFormat, _: &PixelFormat, bytes: &[u8]| {
+                decode_pixel_from_bytes::<2, u16, LE>(source_pixel_format, bytes.try_into().unwrap())
+            },
             // TPIXEL in use
-            |pixel_format: &PixelFormat, bytes: &[u8]| -> RGB8 {
-                if pixel_format.big_endian {
-                    decode_pixel_from_bytes::<4, u32, BE>(pixel_format, [bytes[0], bytes[1], bytes[2], 0])
-                } else {
-                    decode_pixel_from_bytes::<4, u32, LE>(pixel_format, [bytes[2], bytes[1], bytes[0], 0])
-                }
-            }
+            (_, _, true) => |source_pixel_format: &PixelFormat, _: &PixelFormat, bytes: &[u8]| -> RGB8 {
+                decode_pixel_from_bytes::<4, u32, BE>(source_pixel_format, [bytes[0], bytes[1], bytes[2], 0])
+            },
+            (_, _, false) => |source_pixel_format: &PixelFormat, _: &PixelFormat, bytes: &[u8]| -> RGB8 {
+                decode_pixel_from_bytes::<4, u32, LE>(source_pixel_format, [bytes[2], bytes[1], bytes[0], 0])
+            },
         };
 
         Ok(Self {
             bpp,
-            pixel_format,
+            source_pixel_format,
+            display_pixel_format,
             pixel_from_bytes_fn,
             decompressors: [
                 Decompressor::new(zlib_config),
@@ -86,6 +121,11 @@ impl TightDecoder {
             ],
             zlib_buffer: Default::default(),
         })
+    }
+
+    /// Constructs a new [`TightDecoder`] with [`PixelFormat::BPP32_COMMON`] as a display pixel format.
+    pub fn new(source_pixel_format: PixelFormat) -> Result<Self, Error> {
+        Self::new_with_display_pixel_format(source_pixel_format, PixelFormat::BPP32_COMMON)
     }
 
     fn read_tight_data<'a>(
@@ -136,7 +176,7 @@ impl TightDecoder {
         // > the second byte is the green component, and the third byte is the blue component of the pixel color value.
         ensure_size!(in: src, size: self.bpp);
         let bytes = src.read_slice(self.bpp);
-        let pixel = (self.pixel_from_bytes_fn)(&self.pixel_format, bytes);
+        let pixel = (self.pixel_from_bytes_fn)(&self.source_pixel_format, &self.display_pixel_format, bytes);
         framebuffer.fill_region_with_pixel(pixel, region);
 
         Ok(())
@@ -173,7 +213,7 @@ impl TightDecoder {
             context: ErrorContext::new("JPEG decoding failed").with_reason(err.to_string()),
         })?;
 
-        let pixel_from_bytes_fn = |_: &PixelFormat, bytes: &[u8]| -> RGB8 {
+        let pixel_from_bytes_fn = |_: &PixelFormat, _: &PixelFormat, bytes: &[u8]| -> RGB8 {
             RGB8 {
                 r: bytes[0],
                 g: bytes[1],
@@ -184,7 +224,8 @@ impl TightDecoder {
         let bpp = 3;
         draw_raw_pixels(
             &decoded,
-            self.pixel_format,
+            self.source_pixel_format,
+            self.display_pixel_format,
             pixel_from_bytes_fn,
             bpp,
             region,
@@ -218,7 +259,7 @@ impl TightDecoder {
         })?;
         buffer.truncate(info.buffer_size());
 
-        let pixel_from_bytes_fn = |_: &PixelFormat, bytes: &[u8]| -> RGB8 {
+        let pixel_from_bytes_fn = |_: &PixelFormat, _: &PixelFormat, bytes: &[u8]| -> RGB8 {
             RGB8 {
                 r: bytes[0],
                 g: bytes[1],
@@ -226,7 +267,15 @@ impl TightDecoder {
             }
         };
 
-        draw_raw_pixels(&buffer, self.pixel_format, pixel_from_bytes_fn, 4, region, framebuffer)?;
+        draw_raw_pixels(
+            &buffer,
+            self.source_pixel_format,
+            self.display_pixel_format,
+            pixel_from_bytes_fn,
+            4,
+            region,
+            framebuffer,
+        )?;
 
         Ok(())
     }
@@ -246,10 +295,19 @@ impl TightDecoder {
                 let expected_data_length = region.width * region.height * self.bpp;
                 let pixel_from_bytes_fn = self.pixel_from_bytes_fn;
                 let bpp = self.bpp;
-                let pixel_format = self.pixel_format;
+                let source_pixel_format = self.source_pixel_format;
+                let display_pixel_format = self.display_pixel_format;
 
                 let raw_pixels = self.read_tight_data(compressor_id, src, expected_data_length)?;
-                draw_raw_pixels(raw_pixels, pixel_format, pixel_from_bytes_fn, bpp, region, framebuffer)?;
+                draw_raw_pixels(
+                    raw_pixels,
+                    source_pixel_format,
+                    display_pixel_format,
+                    pixel_from_bytes_fn,
+                    bpp,
+                    region,
+                    framebuffer,
+                )?;
             }
             TightFilter::Palette => {
                 self.handler_palette_filter(compressor_id, src, region, framebuffer)?;
@@ -296,7 +354,7 @@ impl TightDecoder {
         ensure_size!(in: src, size: palette_size * self.bpp);
         for _ in 0..palette_size {
             let bytes = src.read_slice(self.bpp);
-            let pixel = (self.pixel_from_bytes_fn)(&self.pixel_format, bytes);
+            let pixel = (self.pixel_from_bytes_fn)(&self.source_pixel_format, &self.display_pixel_format, bytes);
             palette.push(pixel);
         }
 
@@ -329,7 +387,8 @@ impl TightDecoder {
         // > Such a technique does not affect uncompressed data size, but helps to compress photo-like images better.
         let expected_data_length = region.width * region.height * self.bpp;
         let pixel_from_bytes_fn = self.pixel_from_bytes_fn;
-        let pixel_format = self.pixel_format;
+        let source_pixel_format = self.source_pixel_format;
+        let destination_pixel_format = self.display_pixel_format;
         let bpp = self.bpp;
 
         let mut prev_row = [RGB8::default(); TIGHT_MAX_SIZE];
@@ -353,7 +412,11 @@ impl TightDecoder {
             // Special handling when x = 0.
             // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
             // > For pixels outside the current rectangle, V[i,j] is assumed to be zero (which is relevant for P[i,0] and P[0,j]).
-            let tmp = pixel_from_bytes_fn(&pixel_format, &data[(y * region.width) * bpp..][..bpp]);
+            let tmp = pixel_from_bytes_fn(
+                &source_pixel_format,
+                &destination_pixel_format,
+                &data[(y * region.width) * bpp..][..bpp],
+            );
             pixel = wrapping_add_pixels(tmp, prev_row[0]);
             pixels[y * region.width] = pixel;
             this_row[0] = pixel;
@@ -364,7 +427,11 @@ impl TightDecoder {
                 let prev_second = RGB::<i16>::from(prev_row[x]);
                 let est = (prev_second + RGB::<i16>::from(pixel) - prev_first).map(|c| c.clamp(0, 255) as u8);
 
-                let tmp = pixel_from_bytes_fn(&pixel_format, &data[(y * region.width + x) * bpp..][..bpp]);
+                let tmp = pixel_from_bytes_fn(
+                    &source_pixel_format,
+                    &destination_pixel_format,
+                    &data[(y * region.width + x) * bpp..][..bpp],
+                );
                 pixel = wrapping_add_pixels(tmp, est);
 
                 this_row[x] = pixel;
@@ -451,7 +518,8 @@ impl StaticName for TightDecoder {
 
 fn draw_raw_pixels(
     raw_pixels: &[u8],
-    pixel_format: PixelFormat,
+    source_pixel_format: PixelFormat,
+    display_pixel_format: PixelFormat,
     pixel_from_bytes_fn: PixelsFromBytesFn,
     bpp: usize,
     region: Region,
@@ -473,7 +541,7 @@ fn draw_raw_pixels(
     let mut pixels = Vec::with_capacity(src.len() / bpp);
     while !src.is_empty() {
         let bytes = src.read_slice(bpp);
-        let pixel = pixel_from_bytes_fn(&pixel_format, bytes);
+        let pixel = pixel_from_bytes_fn(&source_pixel_format, &display_pixel_format, bytes);
         pixels.push(pixel);
     }
 

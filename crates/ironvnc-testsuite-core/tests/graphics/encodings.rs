@@ -1,4 +1,5 @@
-use ironvnc_graphics::{PixelsDecoder, PixelsEncoder, Region};
+use ironvnc_core::PixelFormat;
+use ironvnc_graphics::{PixelsDecoder, PixelsEncoder, Region, RGB8};
 use ironvnc_rfbext_impl::{ZlibDecoder, ZlibEncoder};
 use ironvnc_rfc6143_impl::raw::{RawDecoder, RawEncoder};
 use ironvnc_testsuite_core::graphics::framebuffer_with_rectangle_and_pixel_format;
@@ -24,7 +25,9 @@ fn raw_encoding_roundtrip() {
         let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
 
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
-            assert_eq!(expected, actual);
+            // Raw encoding can be lossy with 16/15/8 bpp.
+            // So we have to check not whether they are identical, but rather close enough.
+            assert!(pixels_eq(expected, actual, find_allowed_errors(pixel_format)));
         }
     });
 }
@@ -50,7 +53,46 @@ fn zlib_encoding_roundtrip() {
         let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
 
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
-            assert_eq!(expected, actual);
+            // Raw encoding can be lossy with 16/15/8 bpp.
+            // So we have to check not whether they are identical, but rather close enough.
+            assert!(pixels_eq(expected, actual, find_allowed_errors(pixel_format)));
         }
     });
+}
+
+fn find_allowed_errors(destination_pixel_format: PixelFormat) -> RGB8 {
+    // The allowed error depends on:
+    //
+    //  a) The number of bits the format can hold
+    //  b) The number of bits the source format could hold
+    //
+    // TigerVNC reference: https://github.com/TigerVNC/tigervnc/blob/24a89098ffa13b33bc5bb712530e1e19ee948823/tests/unit/conv.cxx#L83C3-L90
+
+    // In tests, we use PixelFormat::BPP32_COMMON, so it's fine to have it hardcoded here.
+    let red_coding_bits = PixelFormat::BPP32_COMMON.red_max.trailing_ones();
+    let green_coding_bits = PixelFormat::BPP32_COMMON.green_max.trailing_ones();
+    let blue_coding_bits = PixelFormat::BPP32_COMMON.blue_max.trailing_ones();
+
+    let source_pixel_format = PixelFormat::BPP32_COMMON;
+    let source_red_bits = source_pixel_format.red_max.trailing_ones();
+    let source_green_bits = source_pixel_format.green_max.trailing_ones();
+    let source_blue_bits = source_pixel_format.blue_max.trailing_ones();
+
+    let destination_red_bits = destination_pixel_format.red_max.trailing_ones();
+    let destination_green_bits = destination_pixel_format.green_max.trailing_ones();
+    let destination_blue_bits = destination_pixel_format.blue_max.trailing_ones();
+
+    let red_error = (1 << (red_coding_bits - std::cmp::min(destination_red_bits, source_red_bits))) - 1;
+    let green_error = (1 << (green_coding_bits - std::cmp::min(destination_green_bits, source_green_bits))) - 1;
+    let blue_error = (1 << (blue_coding_bits - std::cmp::min(destination_blue_bits, source_blue_bits))) - 1;
+
+    RGB8::new(red_error, green_error, blue_error)
+}
+
+fn pixels_eq(actual: &[RGB8], expected: &[RGB8], epsilon: RGB8) -> bool {
+    actual.iter().zip(expected).all(|(actual, expected)| {
+        (i16::from(actual.r) - i16::from(expected.r)).abs() <= i16::from(epsilon.r)
+            && (i16::from(actual.g) - i16::from(expected.g)).abs() <= i16::from(epsilon.g)
+            && (i16::from(actual.b) - i16::from(expected.b)).abs() <= i16::from(epsilon.b)
+    })
 }

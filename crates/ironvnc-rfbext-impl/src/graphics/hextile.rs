@@ -58,7 +58,7 @@ impl HextileDecoder {
     ) -> Result<(), Error> {
         let Some(raw_length) = Raw::find_data_length(
             src.remaining(),
-            self.raw_decoder.pixel_format(),
+            self.raw_decoder.source_pixel_format(),
             cast_int!(tile_width, "Hextile decoder", "tile_width")?,
             cast_int!(tile_height, "Hextile decoder", "tile_width")?,
         )?
