@@ -71,7 +71,7 @@ fn ip_address() -> impl Strategy<Value = IDracString<64>> {
     uniform(any::<u8>()).prop_map(IDracString)
 }
 
-fn vflash_label() -> impl Strategy<Value = IDracString<6>> {
+fn vflash_label() -> impl Strategy<Value = IDracString<7>> {
     uniform(any::<u8>()).prop_map(IDracString)
 }
 
