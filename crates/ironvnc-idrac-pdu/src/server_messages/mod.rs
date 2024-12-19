@@ -9,8 +9,8 @@ pub use fps_data::FpsData;
 pub use graceful_shutdown::GracefulShutdown;
 pub use host_power_state::HostPowerState;
 use ironvnc_core::{
-    check_body_fixed_part_size, ensure_body_fixed_part_size, impl_pdu_borrowing, BodyFindLength, Decode, DecodeBody,
-    Encode, EncodeBody, Error, FindLength, GetHint, Hint, IntoOwned, ReadCursor, TypeTag, WriteCursor,
+    check_body_fixed_part_size, ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, Decode, DecodeBody, Encode,
+    EncodeBody, Error, FindLength, GetHint, Hint, ReadCursor, TypeTag, WriteCursor,
 };
 pub use key2_request::Key2Request;
 pub use keyboard_led_status::KeyboardLedStatus;
@@ -24,7 +24,7 @@ pub use vflash_boot_selection::VFlashBootSelection;
 pub use vflash_partition_list::VFlashPartitionList;
 
 use crate::server_messages::vflash_partition_list::VFLASH_LABEL_SIZE;
-use crate::{IDRAC_MESSAGE_TYPE, IP_ADDR_LENGTH, USER_NAME_LENGTH};
+use crate::{CHAT_MESSAGE_LENGTH, IDRAC_MESSAGE_TYPE, IP_ADDR_LENGTH, USER_NAME_LENGTH};
 
 mod chat;
 mod client_exit;
@@ -45,6 +45,7 @@ mod vflash_boot_selection;
 mod vflash_partition_list;
 
 pub type UserName = IDracString<USER_NAME_LENGTH>;
+pub type ChatMessage = IDracString<CHAT_MESSAGE_LENGTH>;
 type IpAddress = IDracString<IP_ADDR_LENGTH>;
 type VFlashLabel = IDracString<VFLASH_LABEL_SIZE>;
 
@@ -60,8 +61,7 @@ impl<const SIZE: usize> IDracString<SIZE> {
 
 impl<const SIZE: usize> Debug for IDracString<SIZE> {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
-        write!(f, "iDracString({}", self.to_str())?;
-        write!(f, ")")
+        write!(f, "iDracString({})", self.to_str())
     }
 }
 
@@ -138,7 +138,7 @@ impl Hint for IDracServerMessageHint {
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum IDracServerMessage<'a> {
+pub enum IDracServerMessage {
     ClientListAuthKey(ClientListAuthKey),
     KeyboardLedStatus(KeyboardLedStatus),
     HostPowerState(HostPowerState),
@@ -151,14 +151,14 @@ pub enum IDracServerMessage<'a> {
     ClientExit(ClientExit),
     SystemLockdown(SystemLockdown),
     GracefulShutdown(GracefulShutdown),
-    Chat(Chat<'a>),
+    Chat(Box<Chat>),
     Key2Request(Key2Request),
     SessionIsShared(SessionIsShared),
     VFlashPartitionList(VFlashPartitionList),
     VFlashBootSelection(VFlashBootSelection),
 }
 
-impl IDracServerMessage<'_> {
+impl IDracServerMessage {
     pub fn message_subtype(&self) -> IDracServerMessageSubType {
         match self {
             IDracServerMessage::ClientListAuthKey(_) => IDracServerMessageSubType::CLIENT_LIST_AUTH_KEY,
@@ -182,11 +182,11 @@ impl IDracServerMessage<'_> {
     }
 }
 
-impl TypeTag for IDracServerMessage<'_> {
+impl TypeTag for IDracServerMessage {
     const MESSAGE_TYPE: u8 = IDRAC_MESSAGE_TYPE;
 }
 
-impl GetHint for IDracServerMessage<'_> {
+impl GetHint for IDracServerMessage {
     fn hint(&self) -> &'static dyn Hint {
         match self {
             IDracServerMessage::ClientListAuthKey(_) => &IDracServerMessageHint::ClientListAuthKey,
@@ -210,7 +210,7 @@ impl GetHint for IDracServerMessage<'_> {
     }
 }
 
-impl BodyFindLength for IDracServerMessage<'_> {
+impl BodyFindLength for IDracServerMessage {
     const BODY_FIXED_PART_SIZE: usize = 1 /* message subtype */;
 
     fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
@@ -252,7 +252,7 @@ impl BodyFindLength for IDracServerMessage<'_> {
     }
 }
 
-impl EncodeBody for IDracServerMessage<'_> {
+impl EncodeBody for IDracServerMessage {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_body_fixed_part_size!(in: dst);
 
@@ -314,7 +314,7 @@ impl EncodeBody for IDracServerMessage<'_> {
     }
 }
 
-impl<'a, 'de: 'a> DecodeBody<'de> for IDracServerMessage<'a> {
+impl<'de> DecodeBody<'de> for IDracServerMessage {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
@@ -355,7 +355,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for IDracServerMessage<'a> {
             IDracServerMessageSubType::GRACEFUL_SHUTDOWN => Ok(IDracServerMessage::GracefulShutdown(
                 GracefulShutdown::decode_cursor(src)?,
             )),
-            IDracServerMessageSubType::CHAT => Ok(IDracServerMessage::Chat(Chat::decode_cursor(src)?)),
+            IDracServerMessageSubType::CHAT => Ok(IDracServerMessage::Chat(Box::new(Chat::decode_cursor(src)?))),
             IDracServerMessageSubType::KEY2_REQUEST_FROM_SERVER => {
                 Ok(IDracServerMessage::Key2Request(Key2Request::decode_cursor(src)?))
             }
@@ -377,52 +377,4 @@ impl<'a, 'de: 'a> DecodeBody<'de> for IDracServerMessage<'a> {
     }
 }
 
-impl_pdu_borrowing!(IDracServerMessage, OwnedIDracServerMessage);
-
-impl IntoOwned for IDracServerMessage<'_> {
-    type Owned = OwnedIDracServerMessage;
-
-    fn into_owned(self) -> Self::Owned {
-        match self {
-            IDracServerMessage::ClientListAuthKey(client_list_auth_key) => {
-                IDracServerMessage::ClientListAuthKey(client_list_auth_key)
-            }
-            IDracServerMessage::KeyboardLedStatus(keyboard_led_status) => {
-                IDracServerMessage::KeyboardLedStatus(keyboard_led_status)
-            }
-            IDracServerMessage::HostPowerState(host_power_state) => {
-                IDracServerMessage::HostPowerState(host_power_state)
-            }
-            IDracServerMessage::FirstBootDevice(first_boot_device) => {
-                IDracServerMessage::FirstBootDevice(first_boot_device)
-            }
-            IDracServerMessage::FpsData(fps_data) => IDracServerMessage::FpsData(fps_data),
-            IDracServerMessage::StatisticsData(statistics_data) => IDracServerMessage::StatisticsData(statistics_data),
-            IDracServerMessage::SharingRequest(sharing_request) => IDracServerMessage::SharingRequest(sharing_request),
-            IDracServerMessage::SharingRequestApproved(sharing_request_approved) => {
-                IDracServerMessage::SharingRequestApproved(sharing_request_approved)
-            }
-            IDracServerMessage::NewClientJoined(new_client_joined) => {
-                IDracServerMessage::NewClientJoined(new_client_joined)
-            }
-            IDracServerMessage::ClientExit(client_exit) => IDracServerMessage::ClientExit(client_exit),
-            IDracServerMessage::SystemLockdown(system_lockdown) => IDracServerMessage::SystemLockdown(system_lockdown),
-            IDracServerMessage::GracefulShutdown(graceful_shutdown) => {
-                IDracServerMessage::GracefulShutdown(graceful_shutdown)
-            }
-            IDracServerMessage::Chat(chat) => IDracServerMessage::Chat(chat.into_owned()),
-            IDracServerMessage::Key2Request(key2_request_from_server) => {
-                IDracServerMessage::Key2Request(key2_request_from_server)
-            }
-            IDracServerMessage::SessionIsShared(session_is_shared) => {
-                IDracServerMessage::SessionIsShared(session_is_shared)
-            }
-            IDracServerMessage::VFlashPartitionList(vflash_partition_list) => {
-                IDracServerMessage::VFlashPartitionList(vflash_partition_list)
-            }
-            IDracServerMessage::VFlashBootSelection(vflash_boot_selection) => {
-                IDracServerMessage::VFlashBootSelection(vflash_boot_selection)
-            }
-        }
-    }
-}
+impl_pdu_pod!(IDracServerMessage);

@@ -178,7 +178,7 @@ wrapper! {
         VmrcKeyRepeatInfo,
         VmrcCursorPosition,
         VmrcLedState,
-        IDracServerMessage<'a>,
+        IDracServerMessage,
         IDracClientMessage<'a>,
         IDracKey2Message,
         IDracKeyEvent,

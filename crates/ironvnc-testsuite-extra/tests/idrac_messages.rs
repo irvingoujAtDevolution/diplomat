@@ -1,4 +1,5 @@
 use core::fmt::Debug;
+use std::io::Write;
 
 use ironvnc_chat::action::ChatAction;
 use ironvnc_core::{DecodeOwned, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
@@ -183,20 +184,25 @@ fn idrac_server_message_handler_graceful_shutdown_no_response_from_client_reason
 #[test]
 fn idrac_server_message_handler_chat_client_opens_chat_and_write_message() {
     let decoded_message: String = String::from("Hello!");
-    let encoded_ut16_message: VncSlice = VncSlice::from(vec![
-        0x48, 0x00, 0x65, 0x00, 0x6C, 0x00, 0x6C, 0x00, 0x6F, 0x00, 0x21, 0x00,
-    ]);
+
+    let encoded_ut16_message = [0x48, 0x00, 0x65, 0x00, 0x6C, 0x00, 0x6C, 0x00, 0x6F, 0x00, 0x21, 0x00];
+
+    let mut idrac_chat_message = [0u8; 512];
+    let _ = idrac_chat_message
+        .as_mut_slice()
+        .write(encoded_ut16_message.as_slice())
+        .expect("have enough space");
 
     let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
     let session_events;
     let mut out = WriteBuf::new();
 
     // Server sends Chat message.
-    let server_message = IDracServerMessage::Chat(ServerChat {
+    let server_message = IDracServerMessage::Chat(Box::new(ServerChat {
         client_id: CLIENT_ID,
         client_name: CLIENT_NAME,
-        message: encoded_ut16_message,
-    });
+        message: IDracString(idrac_chat_message),
+    }));
     (_, session_events) = session_input_message(&mut session, server_message, ready_to_process, &mut out).unwrap();
 
     // Check whether client emits Open and Message ChatEvent.

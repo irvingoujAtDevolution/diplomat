@@ -41,7 +41,7 @@ pub fn client_message() -> impl Strategy<Value = IDracClientMessage<'static>> {
     ]
 }
 
-pub fn server_message() -> impl Strategy<Value = IDracServerMessage<'static>> {
+pub fn server_message() -> impl Strategy<Value = IDracServerMessage> {
     prop_oneof![
         client_list_auth_key().prop_map(IDracServerMessage::ClientListAuthKey),
         keyboard_led_status().prop_map(IDracServerMessage::KeyboardLedStatus),
@@ -55,7 +55,7 @@ pub fn server_message() -> impl Strategy<Value = IDracServerMessage<'static>> {
         client_exit().prop_map(IDracServerMessage::ClientExit),
         system_lockdown().prop_map(IDracServerMessage::SystemLockdown),
         graceful_shutdown().prop_map(IDracServerMessage::GracefulShutdown),
-        server_chat().prop_map(IDracServerMessage::Chat),
+        server_chat().prop_map(Box::new).prop_map(IDracServerMessage::Chat),
         key2_request_from_server().prop_map(IDracServerMessage::Key2Request),
         session_is_shared().prop_map(IDracServerMessage::SessionIsShared),
         vflash_partition_list().prop_map(IDracServerMessage::VFlashPartitionList),
@@ -64,6 +64,10 @@ pub fn server_message() -> impl Strategy<Value = IDracServerMessage<'static>> {
 }
 
 fn user_name() -> impl Strategy<Value = IDracString<256>> {
+    uniform(any::<u8>()).prop_map(IDracString)
+}
+
+fn chat_message() -> impl Strategy<Value = IDracString<512>> {
     uniform(any::<u8>()).prop_map(IDracString)
 }
 
@@ -213,15 +217,11 @@ pub fn graceful_shutdown() -> impl Strategy<Value = GracefulShutdown> {
     ]
 }
 
-pub fn server_chat() -> impl Strategy<Value = ServerChat<'static>> {
-    (any::<u32>(), user_name(), vec(1..=255u8, 0..64)).prop_map(|(client_id, client_name, mut message)| {
-        // Since this data represents the UTF-16 encoded string, we must ensure that its length is divisible by 2.
-        message.extend_from_within(..);
-        ServerChat {
-            client_id,
-            client_name,
-            message: VncSlice::from(message),
-        }
+pub fn server_chat() -> impl Strategy<Value = ServerChat> {
+    (any::<u32>(), user_name(), chat_message()).prop_map(|(client_id, client_name, message)| ServerChat {
+        client_id,
+        client_name,
+        message,
     })
 }
 

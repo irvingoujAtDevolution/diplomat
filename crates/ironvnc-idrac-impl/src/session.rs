@@ -121,10 +121,7 @@ impl MessageHandler for IDracServerMessageHandler {
                 }
             }
             IDracServerMessage::Chat(chat) => {
-                let message = char::decode_utf16(chat.message_codepoints())
-                    .map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER))
-                    .collect();
-
+                let message = chat.parse_message().collect();
                 debug!(
                     "Received Chat message from {:?}({}): {}",
                     chat.client_name, chat.client_id, message
