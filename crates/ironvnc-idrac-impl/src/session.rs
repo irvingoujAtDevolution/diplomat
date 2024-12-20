@@ -16,6 +16,7 @@ use ironvnc_session::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct IDracData {
     pub vcsid2: Key2,
+    pub client_id: Option<u32>,
     pub request_shared_session: bool,
     pub sharing_approval_mode: AccessMode,
 }
@@ -30,6 +31,7 @@ impl IDracPreset {
         IDracPreset {
             data: IDracData {
                 vcsid2,
+                client_id: None,
                 request_shared_session,
                 sharing_approval_mode,
             },
@@ -75,6 +77,12 @@ impl MessageHandler for IDracServerMessageHandler {
         match message {
             IDracServerMessage::ClientListAuthKey(client_list_auth_key) => {
                 debug!(?client_list_auth_key, "Received message");
+
+                let idrac_data = ctx
+                    .extensions
+                    .get_mut::<IDracData>()
+                    .context("IDracData must be present")?;
+                idrac_data.client_id = Some(client_list_auth_key.client_id);
             }
             IDracServerMessage::KeyboardLedStatus(keyboard_led_status) => {
                 debug!(?keyboard_led_status, "Received message");
@@ -121,6 +129,13 @@ impl MessageHandler for IDracServerMessageHandler {
                 }
             }
             IDracServerMessage::Chat(chat) => {
+                let idrac_data = ctx.extensions.get::<IDracData>().context("IDracData must be present")?;
+                if let Some(id) = idrac_data.client_id {
+                    if id == chat.client_id {
+                        return Ok(());
+                    }
+                }
+
                 let message = chat.parse_message().collect();
                 debug!(
                     "Received Chat message from {:?}({}): {}",
@@ -205,7 +220,9 @@ fn on_chat_action(action: ChatAction, ctx: &mut SessionCtx, out: &mut WriteBuf) 
         ChatAction::Close => {
             ctx.extensions.remove::<ChatActive>();
         }
-        ChatAction::Open => (),
+        ChatAction::Open => {
+            ctx.extensions.insert(ChatActive);
+        }
     }
 
     Ok(())

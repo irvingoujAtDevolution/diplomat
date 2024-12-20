@@ -23,6 +23,7 @@ use ironvnc_session::{ChatEvent, ReadyToProcess, Session, SessionAction, Session
 
 const DEFAULT_IDRAC_DATA: IDracData = IDracData {
     vcsid2: [0; 24],
+    client_id: Some(0),
     request_shared_session: true,
     sharing_approval_mode: AccessMode::FULL_ACCESS,
 };
@@ -91,6 +92,7 @@ fn session_perform_action(
 fn idrac_server_message_handler_session_is_shared_request_shared_session_option_is_true_client_sends_sharing_request() {
     let (mut session, ready_to_process) = session_bootstrap(IDracData {
         vcsid2: [0; 24],
+        client_id: Some(0),
         request_shared_session: true,
         sharing_approval_mode: AccessMode::FULL_ACCESS,
     });
@@ -108,6 +110,7 @@ fn idrac_server_message_handler_session_is_shared_request_shared_session_option_
 fn idrac_server_message_handler_session_is_shared_request_shared_session_option_is_false_client_terminates() {
     let (mut session, ready_to_process) = session_bootstrap(IDracData {
         vcsid2: [0; 24],
+        client_id: Some(0),
         request_shared_session: false,
         sharing_approval_mode: AccessMode::FULL_ACCESS,
     });
@@ -129,6 +132,7 @@ fn idrac_server_message_handler_sharing_request_sends_sharing_approval_with_spec
 
     let (mut session, ready_to_process) = session_bootstrap(IDracData {
         vcsid2: [0; 24],
+        client_id: Some(0),
         request_shared_session: true,
         sharing_approval_mode: approval_type,
     });
@@ -214,10 +218,41 @@ fn idrac_server_message_handler_chat_client_opens_chat_and_write_message() {
 }
 
 #[test]
+fn idrac_server_message_handler_chat_message_ignored_when_sender_id_self() {
+    let encoded_ut16_message = [0x48, 0x00, 0x65, 0x00, 0x6C, 0x00, 0x6C, 0x00, 0x6F, 0x00, 0x21, 0x00];
+    let client_id = 0;
+
+    let mut idrac_chat_message = [0u8; 512];
+    let _ = idrac_chat_message
+        .as_mut_slice()
+        .write(encoded_ut16_message.as_slice())
+        .expect("have enough space");
+
+    let (mut session, ready_to_process) = session_bootstrap(IDracData {
+        vcsid2: [0; 24],
+        client_id: Some(client_id),
+        request_shared_session: true,
+        sharing_approval_mode: AccessMode::FULL_ACCESS,
+    });
+    let session_events;
+    let mut out = WriteBuf::new();
+
+    let server_message = IDracServerMessage::Chat(Box::new(ServerChat {
+        client_id,
+        client_name: CLIENT_NAME,
+        message: IDracString(idrac_chat_message),
+    }));
+    (_, session_events) = session_input_message(&mut session, server_message, ready_to_process, &mut out).unwrap();
+
+    assert!(session_events.is_empty());
+}
+
+#[test]
 fn idrac_server_message_handler_key2_request_client_sends_vcsid2_key() {
     const VCSID2: [u8; 24] = [5; 24];
     let (mut session, ready_to_process) = session_bootstrap(IDracData {
         vcsid2: VCSID2,
+        client_id: Some(0),
         request_shared_session: true,
         sharing_approval_mode: AccessMode::FULL_ACCESS,
     });
