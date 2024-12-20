@@ -18,6 +18,6 @@ pub fn oracle(message: AnyMessage<'_>) {
 
         let round_tripped_message = AnyMessage::decode(message_name, &buf).expect("message");
 
-        assert_eq!(message, round_tripped_message);
+        pretty_assertions::assert_eq!(message, round_tripped_message);
     }
 }

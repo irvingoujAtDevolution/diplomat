@@ -158,7 +158,7 @@ where
 {
     let decoded = T::decode(original_payload).expect("message");
     let round_tripped_payload = decoded.encode_vec().expect("message payload");
-    assert_eq!(original_payload, round_tripped_payload);
+    pretty_assertions::assert_eq!(original_payload, round_tripped_payload);
 }
 
 pub fn assert_encode_decode_round_trip_property<T>(message: T)
@@ -174,5 +174,5 @@ where
 
     let round_tripped_message = T::decode_owned(&buf).expect("message");
 
-    assert_eq!(message, round_tripped_message, "round tripped message");
+    pretty_assertions::assert_eq!(message, round_tripped_message, "round tripped message");
 }

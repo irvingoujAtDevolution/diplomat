@@ -37,6 +37,7 @@ ironvnc-rfbext-impl.workspace = true
 ironvnc-vmware-pdu = { workspace = true, features = ["std"] }
 proptest = "1.5"
 rand_core = "0.6"
+pretty_assertions = "1.4"
 
 [dev-dependencies]
 ironard-mvs = { workspace = true, features = ["internal"] } # NOTE: avoid feature unification for "internal" gate

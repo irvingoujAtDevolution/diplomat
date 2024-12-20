@@ -24,7 +24,7 @@ pub fn oracle(message: FramebufferUpdateMessage<'_>) {
         assert_eq!(buf.len(), expected_length);
 
         let round_tripped_message = FramebufferUpdate::decode_with_context(&buf, context).expect("message");
-        assert_eq!(message.1, round_tripped_message);
+        pretty_assertions::assert_eq!(message.1, round_tripped_message);
     }
 }
 
