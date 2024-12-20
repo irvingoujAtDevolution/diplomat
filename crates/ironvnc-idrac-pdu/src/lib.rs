@@ -7,7 +7,7 @@ use core::fmt;
 pub mod client_messages;
 pub mod server_messages;
 
-const IDRAC_MESSAGE_TYPE: u8 = 247;
+pub const IDRAC_MESSAGE_TYPE: u8 = 247;
 
 const USER_NAME_LENGTH: usize = 256;
 const CHAT_MESSAGE_LENGTH: usize = 512;

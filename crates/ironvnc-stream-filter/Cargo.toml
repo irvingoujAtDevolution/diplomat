@@ -1,0 +1,30 @@
+[package]
+name = "ironvnc-stream-filter"
+version = "0.1.0"
+readme = "README.md"
+description = "This crate contains filters for FilteredStream"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+std = ["ironvnc-core/std"]
+
+[lib]
+doctest = false
+test = false
+
+[dependencies]
+ironvnc-core.workspace = true
+tracing.workspace = true
+ironvnc-async.workspace = true
+ironvnc-session.workspace = true
+ironvnc-idrac-pdu.workspace = true
+ironvnc-idrac-impl.workspace = true
+ironvnc-rfc6143-pdu.workspace = true
+anyhow = "1.0.94"

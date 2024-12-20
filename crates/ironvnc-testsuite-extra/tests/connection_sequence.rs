@@ -1,15 +1,12 @@
-use std::pin::Pin;
-use std::task::{Context, Poll};
 use std::time::Duration;
 
-use bytes::BytesMut;
 use ironultravnc_pdu::mslogon2::MsLogon2DhChallenge;
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_connector::{ClientConnector, GenericAuthIdentity};
-use ironvnc_core::{BitsPerPixel, Encode, GetHint, PixelFormat, Secret, SecurityType, VncStr};
+use ironvnc_core::{BitsPerPixel, PixelFormat, Secret, SecurityType, VncStr};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
@@ -20,61 +17,6 @@ use rand::rngs::StdRng;
 use rand_core::{OsRng, SeedableRng};
 use rsa::RsaPrivateKey;
 use rstest::rstest;
-
-struct MockStream {
-    idx: usize,
-    msg_queue: Vec<BytesMut>,
-}
-
-impl MockStream {
-    fn new() -> Self {
-        Self {
-            idx: 0,
-            msg_queue: Vec::new(),
-        }
-    }
-
-    fn with<M: Encode + GetHint>(mut self, message: M) -> Self {
-        let mut dst = BytesMut::new();
-        ironvnc_core::encode_frame(&message, &mut dst).unwrap_or_else(|_| panic!("{:?}", message.hint().as_str()));
-        self.msg_queue.push(dst);
-        self
-    }
-}
-
-impl AsyncRead for MockStream {
-    fn poll_read(mut self: Pin<&mut Self>, _cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<std::io::Result<()>> {
-        let idx = self.idx;
-
-        if let Some(message) = self.msg_queue.get_mut(idx) {
-            assert!(!message.is_empty());
-
-            let amount = std::cmp::min(buf.remaining(), message.len());
-            let to_copy = message.split_to(amount);
-            buf.put_slice(&to_copy);
-
-            if message.is_empty() {
-                self.idx += 1;
-            }
-        }
-
-        Poll::Ready(Ok(()))
-    }
-}
-
-impl AsyncWrite for MockStream {
-    fn poll_write(self: Pin<&mut Self>, _: &mut Context<'_>, buf: &[u8]) -> Poll<Result<usize, std::io::Error>> {
-        Poll::Ready(Ok(buf.len()))
-    }
-
-    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), std::io::Error>> {
-        Poll::Ready(Ok(()))
-    }
-
-    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Result<(), std::io::Error>> {
-        Poll::Ready(Ok(()))
-    }
-}
 
 mod security_selectors {
     use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
@@ -228,8 +170,12 @@ mod security_selectors {
 
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, PublicKeyExchange, RsaAesMessage};
 use ironultravnc_pdu::UltraAuthRepeat;
+use ironvnc_idrac_pdu::server_messages::{IDracServerMessage, KeyboardLedStatus};
+use ironvnc_idrac_pdu::AccessMode;
+use ironvnc_stream_filter::IdracFilter;
+use ironvnc_testsuite_extra::mock::MockStream;
+use ironvnc_tokio::{FilteredStream, LocalTokioFramed};
 use security_selectors::*;
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 fn server_init() -> OwnedServerInit {
     ServerInit {
@@ -839,7 +785,7 @@ async fn connect(#[case] test_case: TestCase) {
         ..
     } = test_case;
 
-    let mut framed = ironvnc_tokio::LocalTokioFramed::new(stream);
+    let mut framed = LocalTokioFramed::new(stream);
 
     let mut result = ironvnc_async::connector::connect(&mut framed, &mut connector)
         .await
@@ -862,5 +808,40 @@ async fn connect(#[case] test_case: TestCase) {
         result = ironvnc_async::connector::connect(&mut framed, &mut connector)
             .await
             .expect("connection result");
+    }
+}
+
+#[tokio::test]
+async fn connect_to_idrac() {
+    let mut filtered_stream = FilteredStream::new(
+        MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::NONE],
+            })
+            // iDRAC message that must be filtered out.
+            .with(IDracServerMessage::KeyboardLedStatus(KeyboardLedStatus {
+                led_status: 1,
+            }))
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+    );
+    filtered_stream.insert_filter(Box::new(IdracFilter::new([0; 24], true, AccessMode::FULL_ACCESS)));
+
+    let mut client_connector = ClientConnector::new(Default::default(), Box::new(NoSecuritySelector));
+
+    let mut framed = LocalTokioFramed::new(filtered_stream);
+
+    let result = ironvnc_async::connector::connect(&mut framed, &mut client_connector)
+        .await
+        .expect("connection result");
+
+    match result {
+        ConnectionState::Connected(result) => {
+            assert_eq!(result.version, ProtocolVersion::V3_8, "Version mismatch");
+            assert_eq!(result.security, SecurityType::NONE, "SecurityType mismatch");
+            assert_eq!(result.server_init, server_init(), "ServerInit mismatch");
+        }
+        _ => panic!("connection result must be connected"),
     }
 }

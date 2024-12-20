@@ -34,6 +34,8 @@ fn main() -> anyhow::Result<()> {
         Some(TunnelSettings::Idrac {
             force_ws_port: args.force_ws_port.unwrap_or(false),
             force_firmware_v7: args.force_firmware_v7.unwrap_or(false),
+            request_shared_session: args.request_shared_session,
+            sharing_approval_mode: args.sharing_approval_mode.0,
         })
     } else {
         None

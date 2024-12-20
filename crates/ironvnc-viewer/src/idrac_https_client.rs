@@ -1,7 +1,8 @@
-use anyhow::{anyhow, Context};
+use anyhow::{anyhow, bail, Context};
 use http::header::{ACCEPT, CONTENT_TYPE};
 use http::HeaderValue;
 use ironvnc::core::Secret;
+use ironvnc::idrac_pdu::client_messages::{Key2, KEY2_LENGTH};
 use rand::distributions::Alphanumeric;
 use rand::{thread_rng, Rng};
 use reqwest::{Client, Url};
@@ -52,7 +53,7 @@ pub struct IdracHttpsClient<IdracClientState = SessionStart> {
     password: Secret<String>,
     client: Client,
     temporary_credentials: TemporaryCredentials,
-    vcsid2: String,
+    vcsid2: Key2,
     ticket: String,
 }
 
@@ -100,7 +101,7 @@ impl IdracHttpsClient<SessionStart> {
             password,
             client,
             temporary_credentials,
-            vcsid2: String::new(),
+            vcsid2: Key2::default(),
             ticket: String::new(),
         })
     }
@@ -155,10 +156,17 @@ impl IdracHttpsClient<QueryRequest> {
         let query_params: std::collections::HashMap<String, String> =
             form_urlencoded::parse(query.as_bytes()).into_owned().collect();
 
-        let vcsid2 = query_params
+        let mut vcsid2 = [0u8; KEY2_LENGTH];
+
+        let vcsid2_query = query_params
             .get("VCSID2")
-            .context("unable to get 'vcsid' field in query")?
-            .to_owned();
+            .context("unable to get 'vcsid' field in query")?;
+
+        if vcsid2_query.len() < KEY2_LENGTH {
+            bail!("VCSID2 is smaller than 24 bytes")
+        }
+
+        vcsid2[..KEY2_LENGTH].copy_from_slice(&vcsid2_query.as_bytes()[..KEY2_LENGTH]);
 
         let ip = query_params.get("ip").context("unable to get 'ip' field in query")?;
 
@@ -192,8 +200,8 @@ impl IdracHttpsClient<QueryRequest> {
 }
 
 impl IdracHttpsClient<Ticketing> {
-    pub fn vcsid2(&self) -> &str {
-        self.vcsid2.as_ref()
+    pub fn vcsid2(&self) -> Key2 {
+        self.vcsid2
     }
 
     pub fn ticket(&self) -> &str {

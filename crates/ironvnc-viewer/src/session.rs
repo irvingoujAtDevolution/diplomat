@@ -1,8 +1,11 @@
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use anyhow::{bail, Context as _};
+use futures_util::future::Ready;
+use futures_util::sink::With;
+use futures_util::stream::Map;
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
 use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
@@ -12,6 +15,7 @@ use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::idrac_impl::{
     BootOperationAction, IDracPreset, PowerOperationAction, UpdateStatisticsAction, VFlashBootAction,
 };
+use ironvnc::idrac_pdu::client_messages::Key2;
 use ironvnc::idrac_pdu::AccessMode;
 use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
@@ -24,6 +28,7 @@ use ironvnc::session::{
     ChatEvent, ContentType, DesktopSize, DriveType, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll,
     ReadyToProcess, RemoteObjectType, ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
 };
+use ironvnc::stream_filter::IdracFilter;
 use ironvnc::ultravnc_impl::{
     CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
     FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
@@ -33,19 +38,19 @@ use ironvnc::ultravnc_impl::{
 use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_async::framed::Framed;
+use ironvnc_async::framed::StreamWrapper;
 use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FrontendHandle, InputEvent,
     RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
 };
-use ironvnc_tokio::{ErasedReadWrite, LocalTokioFramed, LocalTokioStream, TokioRa2Stream};
+use ironvnc_tokio::{ErasedReadWrite, FilteredStream, LocalTokioFramed, TokioRa2Stream};
 use smallvec::SmallVec;
 use time::OffsetDateTime;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
-use tokio_tungstenite::tungstenite;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::{tungstenite, MaybeTlsStream, WebSocketStream};
 
 use crate::certificate_verification;
 use crate::cli::IDracCommand;
@@ -81,14 +86,231 @@ pub struct VncSession {
 }
 
 #[derive(Debug)]
+/// Settings that are used to connect to a platform-specific tunnel.
 pub enum TunnelSettings {
-    Vmrc {
-        vmid: String,
-    },
+    /// VMRC tunnel settings.
+    Vmrc { vmid: String },
+    /// iDRAC tunnel settings.
     Idrac {
         force_ws_port: bool,
         force_firmware_v7: bool,
+        request_shared_session: bool,
+        sharing_approval_mode: AccessMode,
     },
+}
+
+type CompatWsType = With<
+    Map<
+        WebSocketStream<MaybeTlsStream<TcpStream>>,
+        fn(Result<tungstenite::Message, tungstenite::Error>) -> Result<transport::WsMessage, tungstenite::Error>,
+    >,
+    tungstenite::Message,
+    Vec<u8>,
+    Ready<Result<tungstenite::Message, tungstenite::Error>>,
+    fn(Vec<u8>) -> Ready<Result<tungstenite::Message, tungstenite::Error>>,
+>;
+
+impl TunnelSettings {
+    /// Connect to the platform-specific tunnel.
+    async fn connect_to_tunnel(
+        self,
+        host: String,
+        port: u16,
+        auth_identity: GenericAuthIdentity,
+    ) -> anyhow::Result<(
+        ConnectionResult,
+        LocalTokioFramed<ErasedReadWrite>,
+        Option<IdracConnectionResult>,
+    )> {
+        match self {
+            TunnelSettings::Vmrc { vmid } => {
+                let (connection_result, erased) = Self::connect_to_vmrc_tunnel(host, auth_identity, vmid).await?;
+
+                Ok((connection_result, erased, None))
+            }
+            TunnelSettings::Idrac {
+                force_ws_port,
+                force_firmware_v7,
+                request_shared_session,
+                sharing_approval_mode,
+            } => {
+                Self::connect_to_idrac_tunnel(
+                    host,
+                    port,
+                    auth_identity,
+                    force_ws_port,
+                    force_firmware_v7,
+                    request_shared_session,
+                    sharing_approval_mode,
+                )
+                .await
+            }
+        }
+    }
+
+    async fn connect_to_vmrc_tunnel(
+        host: String,
+        auth_identity: GenericAuthIdentity,
+        vmid: String,
+    ) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>)> {
+        let https_client = VmrcHttpsClient::start_session(
+            host.clone(),
+            auth_identity
+                .username
+                .clone()
+                .expect("username is required for VMRC authentication"),
+            auth_identity
+                .password
+                .clone()
+                .expect("password is required for VMRC authentication"),
+            vmid,
+        )
+        .await
+        .context("failed starting session")?
+        .check_version()
+        .await
+        .context("failed checking version")?;
+
+        let ticket = https_client
+            .acquire_web_mks_ticket()
+            .await
+            .context("failed acquiring ticket")?;
+
+        let ws_stream = Self::connect_to_ws(&ticket).await?;
+
+        let framed = LocalTokioFramed::new(ws_stream);
+
+        trace!("WSS connection established");
+
+        connect_vnc(host, auth_identity, framed).await
+    }
+
+    async fn connect_to_idrac_tunnel(
+        host: String,
+        port: u16,
+        auth_identity: GenericAuthIdentity,
+        force_ws_port: bool,
+        force_firmware_v7: bool,
+        request_shared_session: bool,
+        sharing_approval_mode: AccessMode,
+    ) -> anyhow::Result<(
+        ConnectionResult,
+        LocalTokioFramed<ErasedReadWrite>,
+        Option<IdracConnectionResult>,
+    )> {
+        let http_client = IdracHttpsClient::get_kvm_session_info(
+            host.clone(),
+            port,
+            auth_identity
+                .username
+                .clone()
+                .expect("username is required for iDRAC authentication"),
+            auth_identity
+                .password
+                .clone()
+                .expect("password is required for iDRAC authentication"),
+        )
+        .await
+        .context("failed getting iDRAC session info")?
+        .get_tunnel_address(force_ws_port, force_firmware_v7)
+        .await
+        .context("failed getting tunnel address")?;
+
+        let vcsid2 = http_client.vcsid2();
+
+        let ws_stream = Self::connect_to_ws(http_client.ticket()).await?;
+
+        // Create a FilteredStream, so we will be able to pass the VNC authentication
+        // without the risk of being interrupted by the iDRAC messages.
+        let mut filtered = FilteredStream::new(ws_stream);
+
+        let filter = Box::new(IdracFilter::new(vcsid2, request_shared_session, sharing_approval_mode));
+
+        filtered.insert_filter(filter);
+
+        let framed = LocalTokioFramed::new(filtered);
+
+        trace!("WSS connection established");
+
+        let (connection_result, erased) = connect_vnc(host, auth_identity, framed).await?;
+        let mut idrac_connection_result = None;
+
+        let erased = erased.into_inner_no_leftover();
+
+        // We have passed the VNC connection, so we can remove the filter.
+        let Ok(mut stream) = erased
+            .into_any()
+            .downcast::<FilteredStream<transport::WsStream<CompatWsType>>>()
+        else {
+            bail!("unable to downcast the stream");
+        };
+
+        if let Some(idrac_filter) = stream.filters_mut().get_mut(&IdracFilter::INTEREST) {
+            idrac_connection_result = Some(IdracConnectionResult {
+                vcsid2,
+                // Take the events that were fired in the filter, so we will be able to handle them in the main session.
+                events: idrac_filter.take_events(),
+            });
+        }
+        let stream = stream.into_inner();
+
+        let erased = LocalTokioFramed::new(Box::new(stream) as ErasedReadWrite);
+
+        Ok((connection_result, erased, idrac_connection_result))
+    }
+
+    async fn connect_to_ws(ticket: &str) -> anyhow::Result<transport::WsStream<CompatWsType>> {
+        let mut req = ticket.into_client_request()?;
+        req.headers_mut().insert(
+            reqwest::header::SEC_WEBSOCKET_PROTOCOL,
+            http::header::HeaderValue::from_static("binary"),
+        );
+
+        let config = certificate_verification::danger::create_insecure_config();
+
+        let config = tokio_tungstenite::Connector::Rustls(Arc::new(config));
+
+        let (ws_stream, _) = tokio_tungstenite::connect_async_tls_with_config(req, None, false, Some(config))
+            .await
+            .context("failed ws connection")?;
+
+        {
+            use futures_util::{future, SinkExt as _, StreamExt as _};
+
+            let compat: CompatWsType = ws_stream
+                .map(
+                    (|item| {
+                        item.map(|msg| match msg {
+                            tungstenite::Message::Text(s) => transport::WsMessage::Payload(s.into_bytes()),
+                            tungstenite::Message::Binary(data) => transport::WsMessage::Payload(data),
+                            tungstenite::Message::Ping(_) | tungstenite::Message::Pong(_) => {
+                                transport::WsMessage::Ignored
+                            }
+                            tungstenite::Message::Close(_) => transport::WsMessage::Close,
+                            tungstenite::Message::Frame(_) => {
+                                unreachable!("raw frames are never returned when reading")
+                            }
+                        })
+                    })
+                        as fn(
+                            Result<tungstenite::Message, tungstenite::Error>,
+                        ) -> Result<transport::WsMessage, tungstenite::Error>,
+                )
+                .with(
+                    (|item| future::ready(Ok(tungstenite::Message::Binary(item))))
+                        as fn(Vec<u8>) -> Ready<Result<tungstenite::Message, tungstenite::Error>>,
+                );
+
+            Ok(transport::WsStream::new(compat))
+        }
+    }
+}
+
+/// Useful data that is given during the connection to the iDRAC over a WebSocket
+/// which is used later in the session.
+struct IdracConnectionResult {
+    vcsid2: Key2,
+    events: VecDeque<SessionEvent>,
 }
 
 impl VncSession {
@@ -138,7 +360,7 @@ impl VncSession {
             .await
             .context("connect");
 
-        let (connection_result, mut framed) = match connect_result {
+        let (connection_result, mut framed, idrac_data) = match connect_result {
             Ok(value) => value,
             Err(error) => {
                 frontend_handle.emit_connection_failure(error);
@@ -161,9 +383,10 @@ impl VncSession {
         info!("Start active session");
 
         let run_session = || async {
-            let (session, ready_to_process) = ignite_session(&mut framed, &frontend_handle, connection_result, options)
-                .await
-                .context("ignite session")?;
+            let (session, ready_to_process) =
+                ignite_session(&mut framed, &frontend_handle, connection_result, options, idrac_data)
+                    .await
+                    .context("ignite session")?;
 
             active_session(
                 framed,
@@ -190,7 +413,11 @@ async fn connect(
     port: u16,
     auth_identity: GenericAuthIdentity,
     tunnel_settings: Option<TunnelSettings>,
-) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>)> {
+) -> anyhow::Result<(
+    ConnectionResult,
+    LocalTokioFramed<ErasedReadWrite>,
+    Option<IdracConnectionResult>,
+)> {
     match tunnel_settings {
         None => {
             let stream = TcpStream::connect((host.clone(), port))
@@ -200,112 +427,18 @@ async fn connect(
 
             trace!("TCP connection established");
 
-            connect_vnc(host, auth_identity, framed).await
+            let (connection_result, erased) = connect_vnc(host, auth_identity, framed).await?;
+
+            Ok((connection_result, erased, None))
         }
-        Some(tunnel_settings) => {
-            let ticket = match tunnel_settings {
-                TunnelSettings::Vmrc { vmid } => {
-                    let https_client = VmrcHttpsClient::start_session(
-                        host.clone(),
-                        auth_identity
-                            .username
-                            .clone()
-                            .expect("username is required for VMRC authentication"),
-                        auth_identity
-                            .password
-                            .clone()
-                            .expect("password is required for VMRC authentication"),
-                        vmid,
-                    )
-                    .await
-                    .context("failed starting session")?
-                    .check_version()
-                    .await
-                    .context("failed checking version")?;
-
-                    https_client
-                        .acquire_web_mks_ticket()
-                        .await
-                        .context("failed acquiring ticket")?
-                }
-                TunnelSettings::Idrac {
-                    force_ws_port,
-                    force_firmware_v7,
-                } => {
-                    let http_client = IdracHttpsClient::get_kvm_session_info(
-                        host.clone(),
-                        port,
-                        auth_identity
-                            .username
-                            .clone()
-                            .expect("username is required for iDRAC authentication"),
-                        auth_identity
-                            .password
-                            .clone()
-                            .expect("password is required for iDRAC authentication"),
-                    )
-                    .await
-                    .context("failed getting iDRAC session info")?
-                    .get_tunnel_address(force_ws_port, force_firmware_v7)
-                    .await
-                    .context("failed getting tunnel address")?;
-
-                    // Can't make use of this variable for now, but it will be used in iDRAC messages.
-                    let _vcsid2 = http_client.vcsid2();
-
-                    http_client.ticket().to_owned()
-                }
-            };
-
-            let mut req = ticket.into_client_request()?;
-            req.headers_mut().insert(
-                reqwest::header::SEC_WEBSOCKET_PROTOCOL,
-                http::header::HeaderValue::from_static("binary"),
-            );
-
-            let config = certificate_verification::danger::create_insecure_config();
-
-            let config = tokio_tungstenite::Connector::Rustls(Arc::new(config));
-
-            let (ws_stream, _) = tokio_tungstenite::connect_async_tls_with_config(req, None, false, Some(config))
-                .await
-                .context("failed ws connection")?;
-
-            let ws_stream = {
-                use futures_util::{future, SinkExt as _, StreamExt as _};
-
-                let compat = ws_stream
-                    .map(|item| {
-                        item.map(|msg| match msg {
-                            tungstenite::Message::Text(s) => transport::WsMessage::Payload(s.into_bytes()),
-                            tungstenite::Message::Binary(data) => transport::WsMessage::Payload(data),
-                            tungstenite::Message::Ping(_) | tungstenite::Message::Pong(_) => {
-                                transport::WsMessage::Ignored
-                            }
-                            tungstenite::Message::Close(_) => transport::WsMessage::Close,
-                            tungstenite::Message::Frame(_) => {
-                                unreachable!("raw frames are never returned when reading")
-                            }
-                        })
-                    })
-                    .with(|item| future::ready(Ok::<_, tungstenite::Error>(tungstenite::Message::Binary(item))));
-
-                transport::WsStream::new(compat)
-            };
-
-            let framed = LocalTokioFramed::new(ws_stream);
-
-            trace!("WSS connection established");
-
-            connect_vnc(host, auth_identity, framed).await
-        }
+        Some(tunnel_settings) => tunnel_settings.connect_to_tunnel(host, port, auth_identity).await,
     }
 }
 
 async fn connect_vnc<S>(
     host: String,
     auth_identity: GenericAuthIdentity,
-    mut framed: Framed<LocalTokioStream<S>>,
+    mut framed: LocalTokioFramed<S>,
 ) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>)>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + 'static,
@@ -319,7 +452,6 @@ where
     let mut upgraded = match connection_state {
         ConnectionState::Connected(result) => {
             // No security upgrade required at the stream level, early exit.
-
             let stream = framed.into_inner_no_leftover();
             let erased = LocalTokioFramed::new(Box::new(stream) as ErasedReadWrite);
             return Ok((result, erased));
@@ -380,6 +512,7 @@ async fn ignite_session(
     frontend_handle: &FrontendHandle,
     connection_result: ConnectionResult,
     options: SessionOptions,
+    idrac_connection_result: Option<IdracConnectionResult>,
 ) -> anyhow::Result<(Session, ReadyToProcess)> {
     let ConnectionResult {
         version,
@@ -394,11 +527,6 @@ async fn ignite_session(
         .with_preset(rfc6143_preset)
         .with_preset(RfbextPreset)
         .with_preset(VmrcPreset)
-        .with_preset(IDracPreset::new(
-            [0; 24], // TODO: Get key from iDRAC authorization
-            options.request_shared_session,
-            options.sharing_approval_mode,
-        ))
         .with_encoding_filter(move |id| {
             let enabled = &options.enabled_encodings;
 
@@ -477,8 +605,22 @@ async fn ignite_session(
         }
     }
 
+    if let Some(result) = &idrac_connection_result {
+        builder.add_preset(IDracPreset::new(
+            result.vcsid2,
+            options.request_shared_session,
+            options.sharing_approval_mode,
+        ));
+    }
+
     let (mut session, must_poll) = builder.build();
     session.ctx.resolution_quality = options.resolution_quality;
+
+    if let Some(mut result) = idrac_connection_result {
+        while let Some(event) = result.events.pop_front() {
+            session.ctx.event_queue.enqueue(event)
+        }
+    };
 
     let mut out = WriteBuf::new();
 
@@ -512,7 +654,7 @@ async fn active_session(
         out.clear();
         let (frame, must_poll) = 'io_loop: loop {
             tokio::select! {
-                result = framed.read_frame(|src| session.find_frame_length(src, &ready_to_process))=> {
+                result = framed.read_frame(|src| session.find_frame_length(src, &ready_to_process)) => {
                     if let Some(frame) = result.context("read frame")? {
                         trace!(length = frame.len(), "Frame received");
 

@@ -21,5 +21,6 @@ ironvnc-connector = { workspace = true, features = ["std"] }
 ironrealvnc-pdu.workspace = true
 ironrealvnc-impl.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
+ironvnc-session.workspace = true
 bytes = "1.9"
 tracing.workspace = true

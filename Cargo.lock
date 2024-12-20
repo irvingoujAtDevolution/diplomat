@@ -2117,6 +2117,7 @@ dependencies = [
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
+ "ironvnc-stream-filter",
  "ironvnc-vmware-impl",
  "ironvnc-vmware-pdu",
 ]
@@ -2131,6 +2132,7 @@ dependencies = [
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
+ "ironvnc-session",
  "tracing",
 ]
 
@@ -2407,6 +2409,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironvnc-stream-filter"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ironvnc-async",
+ "ironvnc-core",
+ "ironvnc-idrac-impl",
+ "ironvnc-idrac-pdu",
+ "ironvnc-rfc6143-pdu",
+ "ironvnc-session",
+ "tracing",
+]
+
+[[package]]
 name = "ironvnc-testsuite-core"
 version = "0.0.0"
 dependencies = [
@@ -2465,6 +2481,7 @@ dependencies = [
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
+ "ironvnc-stream-filter",
  "ironvnc-tokio",
  "num-bigint-dig",
  "rand",

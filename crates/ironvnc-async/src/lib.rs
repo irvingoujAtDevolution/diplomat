@@ -7,3 +7,4 @@ pub mod connector;
 pub mod framed;
 
 pub mod codec;
+pub mod filter;

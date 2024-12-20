@@ -52,6 +52,8 @@ pub use ironvnc_rfc6143_impl as rfc6143_impl;
 pub use ironvnc_rfc6143_pdu as rfc6143_pdu;
 #[cfg(feature = "session")]
 pub use ironvnc_session as session;
+#[cfg(feature = "stream-filter")]
+pub use ironvnc_stream_filter as stream_filter;
 #[cfg(feature = "vmware-impl")]
 pub use ironvnc_vmware_impl as vmware_impl;
 #[cfg(feature = "vmware-pdu")]
