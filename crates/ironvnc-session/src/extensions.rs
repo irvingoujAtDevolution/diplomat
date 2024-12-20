@@ -1,9 +1,13 @@
 use alloc::boxed::Box;
 #[cfg(not(feature = "std"))]
+use alloc::collections::btree_map::IntoIter as IntoIterImpl;
+#[cfg(not(feature = "std"))]
 use alloc::collections::BTreeMap as Map;
 use core::any::TypeId;
 use core::fmt;
 use core::fmt::{Debug, Formatter};
+#[cfg(feature = "std")]
+use std::collections::hash_map::IntoIter as IntoIterImpl;
 #[cfg(feature = "std")]
 use std::collections::HashMap as Map;
 
@@ -101,6 +105,21 @@ impl Extensions {
     pub fn remove<T: AsAny + Send + Sync + 'static>(&mut self) -> Option<T> {
         let type_id = T::type_id();
         self.map.remove(&type_id).and_then(|ext| ext.downcast())
+    }
+}
+
+impl Extend<(TypeId, Extension)> for Extensions {
+    fn extend<T: IntoIterator<Item = (TypeId, Extension)>>(&mut self, iter: T) {
+        self.map.extend(iter)
+    }
+}
+
+impl IntoIterator for Extensions {
+    type Item = (TypeId, Extension);
+    type IntoIter = IntoIterImpl<TypeId, Extension>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.map.into_iter()
     }
 }
 

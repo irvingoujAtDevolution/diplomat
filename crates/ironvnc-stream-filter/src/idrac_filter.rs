@@ -7,7 +7,7 @@ use ironvnc_idrac_impl::IDracPreset;
 use ironvnc_idrac_pdu::client_messages::Key2;
 use ironvnc_idrac_pdu::{AccessMode, IDRAC_MESSAGE_TYPE};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
-use ironvnc_session::{MustPoll, ReadyToProcess, Session, SessionEvent};
+use ironvnc_session::{Extensions, MustPoll, ReadyToProcess, Session, SessionEvent};
 
 pub struct IdracFilter {
     session: Session,
@@ -90,6 +90,10 @@ impl StreamFilter for IdracFilter {
 
     fn take_events(&mut self) -> VecDeque<SessionEvent> {
         core::mem::take(&mut self.event_queue)
+    }
+
+    fn take_extensions(&mut self) -> Extensions {
+        core::mem::take(&mut self.session.ctx.extensions)
     }
 
     fn interest(&self) -> u8 {

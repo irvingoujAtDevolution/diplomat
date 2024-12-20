@@ -25,8 +25,8 @@ use ironvnc::rfc6143_impl::{
 use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{
-    ChatEvent, ContentType, DesktopSize, DriveType, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll,
-    ReadyToProcess, RemoteObjectType, ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
+    ChatEvent, ContentType, DesktopSize, DriveType, Extensions, FileTransferCtx, FileTransferEvent, FileTransferKind,
+    MustPoll, ReadyToProcess, RemoteObjectType, ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
 };
 use ironvnc::stream_filter::IdracFilter;
 use ironvnc::ultravnc_impl::{
@@ -249,6 +249,7 @@ impl TunnelSettings {
             idrac_connection_result = Some(IdracConnectionResult {
                 vcsid2,
                 // Take the events that were fired in the filter, so we will be able to handle them in the main session.
+                extensions: idrac_filter.take_extensions(),
                 events: idrac_filter.take_events(),
             });
         }
@@ -310,6 +311,7 @@ impl TunnelSettings {
 /// which is used later in the session.
 struct IdracConnectionResult {
     vcsid2: Key2,
+    extensions: Extensions,
     events: VecDeque<SessionEvent>,
 }
 
@@ -617,6 +619,8 @@ async fn ignite_session(
     session.ctx.resolution_quality = options.resolution_quality;
 
     if let Some(mut result) = idrac_connection_result {
+        session.ctx.extensions.extend(result.extensions);
+
         while let Some(event) = result.events.pop_front() {
             session.ctx.event_queue.enqueue(event)
         }
