@@ -5,6 +5,6 @@ extern crate tracing;
 
 mod session;
 pub use session::{
-    BootOperationAction, ChatActive, IDracData, IDracPreset, PowerOperationAction, UpdateStatisticsAction,
+    BootOperationAction, ChatActive, IDracContext, IDracPreset, PowerOperationAction, UpdateStatisticsAction,
     VFlashBootAction,
 };

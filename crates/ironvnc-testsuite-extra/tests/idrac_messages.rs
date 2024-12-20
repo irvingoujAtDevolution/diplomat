@@ -4,7 +4,7 @@ use std::io::Write;
 use ironvnc_chat::action::ChatAction;
 use ironvnc_core::{DecodeOwned, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
 use ironvnc_idrac_impl::{
-    BootOperationAction, ChatActive, IDracData, IDracPreset, PowerOperationAction, UpdateStatisticsAction,
+    BootOperationAction, ChatActive, IDracContext, IDracPreset, PowerOperationAction, UpdateStatisticsAction,
     VFlashBootAction,
 };
 use ironvnc_idrac_pdu::client_messages::{
@@ -21,7 +21,7 @@ use ironvnc_rfc6143_impl::KeyAction;
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use ironvnc_session::{ChatEvent, ReadyToProcess, Session, SessionAction, SessionEvent, SessionResult};
 
-const DEFAULT_IDRAC_DATA: IDracData = IDracData {
+const DEFAULT_IDRAC_CONTEXT: IDracContext = IDracContext {
     vcsid2: [0; 24],
     client_id: Some(0),
     request_shared_session: true,
@@ -30,14 +30,14 @@ const DEFAULT_IDRAC_DATA: IDracData = IDracData {
 const CLIENT_ID: u32 = 1;
 const CLIENT_NAME: UserName = IDracString([1; 256]);
 
-fn session_bootstrap(idrac_data: IDracData) -> (Session, ReadyToProcess) {
+fn session_bootstrap(ctx: IDracContext) -> (Session, ReadyToProcess) {
     let (mut session, must_poll) = Session::builder(ServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
     })
-    .with_preset(IDracPreset { data: idrac_data })
+    .with_preset(IDracPreset { ctx })
     .build();
 
     let ready_to_process = session.poll_end(must_poll);
@@ -90,7 +90,7 @@ fn session_perform_action(
 
 #[test]
 fn idrac_server_message_handler_session_is_shared_request_shared_session_option_is_true_client_sends_sharing_request() {
-    let (mut session, ready_to_process) = session_bootstrap(IDracData {
+    let (mut session, ready_to_process) = session_bootstrap(IDracContext {
         vcsid2: [0; 24],
         client_id: Some(0),
         request_shared_session: true,
@@ -108,7 +108,7 @@ fn idrac_server_message_handler_session_is_shared_request_shared_session_option_
 
 #[test]
 fn idrac_server_message_handler_session_is_shared_request_shared_session_option_is_false_client_terminates() {
-    let (mut session, ready_to_process) = session_bootstrap(IDracData {
+    let (mut session, ready_to_process) = session_bootstrap(IDracContext {
         vcsid2: [0; 24],
         client_id: Some(0),
         request_shared_session: false,
@@ -130,7 +130,7 @@ fn idrac_server_message_handler_session_is_shared_request_shared_session_option_
 fn idrac_server_message_handler_sharing_request_sends_sharing_approval_with_specified_approval_type() {
     let approval_type = AccessMode::READ_ONLY_ACCESS;
 
-    let (mut session, ready_to_process) = session_bootstrap(IDracData {
+    let (mut session, ready_to_process) = session_bootstrap(IDracContext {
         vcsid2: [0; 24],
         client_id: Some(0),
         request_shared_session: true,
@@ -157,7 +157,7 @@ fn idrac_server_message_handler_sharing_request_sends_sharing_approval_with_spec
 
 #[test]
 fn idrac_server_message_handler_sharing_request_approved_deny_mode_client_terminates() {
-    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
+    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -174,7 +174,7 @@ fn idrac_server_message_handler_sharing_request_approved_deny_mode_client_termin
 
 #[test]
 fn idrac_server_message_handler_graceful_shutdown_no_response_from_client_reason_sends_heartbeat_message() {
-    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
+    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
     let mut out = WriteBuf::new();
 
     // Server sends GracefulShutdown message.
@@ -197,7 +197,7 @@ fn idrac_server_message_handler_chat_client_opens_chat_and_write_message() {
         .write(encoded_ut16_message.as_slice())
         .expect("have enough space");
 
-    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
+    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -228,7 +228,7 @@ fn idrac_server_message_handler_chat_message_ignored_when_sender_id_self() {
         .write(encoded_ut16_message.as_slice())
         .expect("have enough space");
 
-    let (mut session, ready_to_process) = session_bootstrap(IDracData {
+    let (mut session, ready_to_process) = session_bootstrap(IDracContext {
         vcsid2: [0; 24],
         client_id: Some(client_id),
         request_shared_session: true,
@@ -250,7 +250,7 @@ fn idrac_server_message_handler_chat_message_ignored_when_sender_id_self() {
 #[test]
 fn idrac_server_message_handler_key2_request_client_sends_vcsid2_key() {
     const VCSID2: [u8; 24] = [5; 24];
-    let (mut session, ready_to_process) = session_bootstrap(IDracData {
+    let (mut session, ready_to_process) = session_bootstrap(IDracContext {
         vcsid2: VCSID2,
         client_id: Some(0),
         request_shared_session: true,
@@ -271,7 +271,7 @@ fn idrac_chat_action_message_client_sends_chat_message() {
     let test_message = String::from("Test");
     let test_message_encoded = VncSlice::from_slice(&[0x54, 0x00, 0x65, 0x00, 0x73, 0x00, 0x74, 0x00]);
 
-    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
+    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
     let mut out = WriteBuf::new();
 
     // Perform ChatAction::Message.
@@ -294,7 +294,7 @@ fn idrac_chat_action_message_client_sends_chat_message() {
 
 #[test]
 fn idrac_chat_action_close_chat_active_ext_removes() {
-    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
+    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
     let mut out = WriteBuf::new();
 
     // Perform ChatAction::Close.
@@ -309,7 +309,7 @@ fn idrac_chat_action_close_chat_active_ext_removes() {
 fn idrac_power_operation_action_client_sends_power_operation_message() {
     let test_power_option = PowerOption::ON_SYSTEM;
 
-    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
+    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
     let mut out = WriteBuf::new();
 
     // Perform PowerOperationAction.
@@ -336,7 +336,7 @@ fn idrac_power_operation_action_client_sends_power_operation_message() {
 fn idrac_boot_operation_action_client_sends_boot_operation_message() {
     let test_boot_option = BootOption::NORMAL;
 
-    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
+    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
     let mut out = WriteBuf::new();
 
     // Perform BootOperationAction.
@@ -363,7 +363,7 @@ fn idrac_boot_operation_action_client_sends_boot_operation_message() {
 fn idrac_vflash_boot_action_client_sends_vflash_boot_message() {
     let test_vflash_id = String::from("id");
 
-    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
+    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
     let mut out = WriteBuf::new();
 
     // Perform VFlashBootAction.
@@ -390,7 +390,7 @@ fn idrac_vflash_boot_action_client_sends_vflash_boot_message() {
 fn idrac_update_statistics_action_client_sends_update_statistics_message() {
     let test_state = true;
 
-    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
+    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
     let mut out = WriteBuf::new();
 
     // Perform UpdateStatisticsAction.
@@ -414,7 +414,7 @@ fn idrac_key_action_client_sends_key_event_message() {
     let test_keysym = 1;
     let test_key_is_down = true;
 
-    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_DATA);
+    let (mut session, ready_to_process) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
     let mut out = WriteBuf::new();
 
     // Perform KeyAction.

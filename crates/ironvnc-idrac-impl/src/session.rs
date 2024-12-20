@@ -14,7 +14,7 @@ use ironvnc_session::{
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct IDracData {
+pub struct IDracContext {
     pub vcsid2: Key2,
     pub client_id: Option<u32>,
     pub request_shared_session: bool,
@@ -23,13 +23,13 @@ pub struct IDracData {
 
 #[derive(Debug)]
 pub struct IDracPreset {
-    pub data: IDracData,
+    pub ctx: IDracContext,
 }
 
 impl IDracPreset {
     pub fn new(vcsid2: Key2, request_shared_session: bool, sharing_approval_mode: AccessMode) -> IDracPreset {
         IDracPreset {
-            data: IDracData {
+            ctx: IDracContext {
                 vcsid2,
                 client_id: None,
                 request_shared_session,
@@ -44,7 +44,7 @@ pub struct ChatActive;
 
 impl SessionPreset for IDracPreset {
     fn apply(&mut self, session: &mut Session) {
-        session.ctx.extensions.insert(self.data);
+        session.ctx.extensions.insert(self.ctx);
 
         session.register_message_handler(IDracServerMessageHandler);
 
@@ -80,8 +80,8 @@ impl MessageHandler for IDracServerMessageHandler {
 
                 let idrac_data = ctx
                     .extensions
-                    .get_mut::<IDracData>()
-                    .context("IDracData must be present")?;
+                    .get_mut::<IDracContext>()
+                    .context("IDracContext must be present")?;
                 idrac_data.client_id = Some(client_list_auth_key.client_id);
             }
             IDracServerMessage::KeyboardLedStatus(keyboard_led_status) => {
@@ -102,8 +102,15 @@ impl MessageHandler for IDracServerMessageHandler {
             IDracServerMessage::SharingRequest(sharing_request) => {
                 debug!(?sharing_request, "Received message");
 
-                let idrac_data = ctx.extensions.get::<IDracData>().context("IDracData must be present")?;
-                send_sharing_approval(idrac_data.sharing_approval_mode, sharing_request.sender_client_id, out)?;
+                let idrac_context = ctx
+                    .extensions
+                    .get::<IDracContext>()
+                    .context("IDracContext must be present")?;
+                send_sharing_approval(
+                    idrac_context.sharing_approval_mode,
+                    sharing_request.sender_client_id,
+                    out,
+                )?;
             }
             IDracServerMessage::SharingRequestApproved(sharing_request_approved) => {
                 debug!(?sharing_request_approved, "Received message");
@@ -129,7 +136,10 @@ impl MessageHandler for IDracServerMessageHandler {
                 }
             }
             IDracServerMessage::Chat(chat) => {
-                let idrac_data = ctx.extensions.get::<IDracData>().context("IDracData must be present")?;
+                let idrac_data = ctx
+                    .extensions
+                    .get::<IDracContext>()
+                    .context("IDracContext must be present")?;
                 if let Some(id) = idrac_data.client_id {
                     if id == chat.client_id {
                         return Ok(());
@@ -151,14 +161,20 @@ impl MessageHandler for IDracServerMessageHandler {
             IDracServerMessage::Key2Request(key2_request) => {
                 debug!(?key2_request, "Received message");
 
-                let idrac_data = ctx.extensions.get::<IDracData>().context("IDracData must be present")?;
-                send_key2_message(idrac_data.vcsid2, out)?;
+                let idrac_context = ctx
+                    .extensions
+                    .get::<IDracContext>()
+                    .context("IDracContext must be present")?;
+                send_key2_message(idrac_context.vcsid2, out)?;
             }
             IDracServerMessage::SessionIsShared(session_is_shared) => {
                 debug!(?session_is_shared, "Received message");
 
-                let idrac_data = ctx.extensions.get::<IDracData>().context("IDracData must be present")?;
-                if idrac_data.request_shared_session {
+                let idrac_context = ctx
+                    .extensions
+                    .get::<IDracContext>()
+                    .context("IDracContext must be present")?;
+                if idrac_context.request_shared_session {
                     send_sharing_request(out)?;
                 } else {
                     ctx.event_queue.enqueue(SessionEvent::Terminate);
