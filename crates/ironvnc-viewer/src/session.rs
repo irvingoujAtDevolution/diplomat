@@ -618,12 +618,9 @@ async fn ignite_session(
     let (mut session, must_poll) = builder.build();
     session.ctx.resolution_quality = options.resolution_quality;
 
-    if let Some(mut result) = idrac_connection_result {
+    if let Some(result) = idrac_connection_result {
         session.ctx.extensions.extend(result.extensions);
-
-        while let Some(event) = result.events.pop_front() {
-            session.ctx.event_queue.enqueue(event)
-        }
+        session.ctx.event_queue.extend(result.events);
     };
 
     let mut out = WriteBuf::new();

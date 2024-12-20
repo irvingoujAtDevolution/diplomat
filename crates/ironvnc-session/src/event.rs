@@ -1,4 +1,5 @@
 use alloc::boxed::Box;
+use alloc::collections::vec_deque::IntoIter;
 use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 use core::fmt::{Debug, Formatter};
@@ -76,6 +77,21 @@ impl EventQueue {
 
     // Note that it’s not possible to pop events from the queue directly.
     // Instead, it is intended that the user will use the `Session::pop_event` method.
+}
+
+impl Extend<SessionEvent> for EventQueue {
+    fn extend<T: IntoIterator<Item = SessionEvent>>(&mut self, iter: T) {
+        self.inner.extend(iter);
+    }
+}
+
+impl IntoIterator for EventQueue {
+    type Item = SessionEvent;
+    type IntoIter = IntoIter<Self::Item>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.inner.into_iter()
+    }
 }
 
 /// Event fired by driving a [`Session`]
