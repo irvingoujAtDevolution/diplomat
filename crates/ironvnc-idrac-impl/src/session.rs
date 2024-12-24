@@ -306,9 +306,14 @@ fn on_statistics_update_action(
 }
 
 fn on_key(KeyAction { is_down, key }: KeyAction, out: &mut WriteBuf) -> SessionResult<()> {
+    // This value is hardcoded in FreeVNC. We do the same.
+    //
+    // FreeVNC reference: https://github.com/Devolutions/freevnc/blob/9a0c564450afb777346da1904e890a02dd6b1be4/libfreevnc/vnc.c#L1393
+    const IDRAC_LED_STATUS: u8 = 128;
+
     IDracKeyEvent {
         down: is_down,
-        led_status: 0,
+        led_status: IDRAC_LED_STATUS,
         keysym: key.raw(),
     }
     .encode_buf(out)?;

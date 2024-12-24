@@ -411,6 +411,8 @@ fn idrac_update_statistics_action_client_sends_update_statistics_message() {
 
 #[test]
 fn idrac_key_action_client_sends_key_event_message() {
+    const IDRAC_LED_STATUS: u8 = 128;
+
     let test_keysym = 1;
     let test_key_is_down = true;
 
@@ -433,7 +435,7 @@ fn idrac_key_action_client_sends_key_event_message() {
     assert_encoded_expected_message(
         IDracKeyEvent {
             down: test_key_is_down,
-            led_status: 0,
+            led_status: IDRAC_LED_STATUS,
             keysym: test_keysym,
         },
         &mut out,
