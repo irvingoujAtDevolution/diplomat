@@ -42,6 +42,6 @@ pretty_assertions = "1.4"
 [dev-dependencies]
 ironard-mvs = { workspace = true, features = ["internal"] } # NOTE: avoid feature unification for "internal" gate
 ironvnc-rfbext-impl = { workspace = true, features = ["std"] }
-rstest = "0.23"
+rstest = "0.24"
 bitreader = "0.3"
 wide = "0.7"
