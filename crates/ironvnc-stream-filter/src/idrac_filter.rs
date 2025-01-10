@@ -7,7 +7,7 @@ use ironvnc_idrac_impl::IDracPreset;
 use ironvnc_idrac_pdu::client_messages::Key2;
 use ironvnc_idrac_pdu::{AccessMode, IDRAC_MESSAGE_TYPE};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
-use ironvnc_session::{Extensions, MustPoll, ReadyToProcess, Session, SessionEvent};
+use ironvnc_session::{MustPoll, ReadyToProcess, Session, SessionBuilder, SessionEvent};
 
 pub struct IdracFilter {
     session: Session,
@@ -37,16 +37,20 @@ impl IdracFilter {
         }
     }
 
+    fn take_events(&mut self) -> VecDeque<SessionEvent> {
+        core::mem::take(&mut self.event_queue)
+    }
+
     fn poll_session_events(
         session: &mut Session,
         must_poll: MustPoll,
         event_queue: &mut VecDeque<SessionEvent>,
-    ) -> anyhow::Result<ReadyToProcess> {
+    ) -> ReadyToProcess {
         while let Some(event) = session.pop_event(&must_poll) {
             event_queue.push_back(event)
         }
 
-        Ok(session.poll_end(must_poll))
+        session.poll_end(must_poll)
     }
 }
 
@@ -70,9 +74,7 @@ impl StreamFilter for IdracFilter {
                 .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err.to_string()))?;
 
             let ready_to_process =
-                IdracFilter::poll_session_events(&mut self.session, must_poll, &mut self.event_queue)
-                    .context("handle session events")
-                    .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err.to_string()))?;
+                IdracFilter::poll_session_events(&mut self.session, must_poll, &mut self.event_queue);
 
             self.ready_to_process = Some(ready_to_process);
         };
@@ -82,18 +84,27 @@ impl StreamFilter for IdracFilter {
 
     fn find_length(&self, bytes: &[u8]) -> std::io::Result<Option<usize>> {
         if let Some(ready_to_process) = &self.ready_to_process {
-            Ok(self.session.find_frame_length(bytes, ready_to_process)?)
-        } else {
-            Ok(None)
+            return Ok(self.session.find_frame_length(bytes, ready_to_process)?);
         }
+
+        Ok(None)
     }
 
-    fn take_events(&mut self) -> VecDeque<SessionEvent> {
-        core::mem::take(&mut self.event_queue)
-    }
+    fn take_virtual_session(&mut self) -> Session {
+        let mut session = std::mem::replace(
+            &mut self.session,
+            SessionBuilder::new(ServerInit {
+                framebuffer_width: 1,
+                framebuffer_height: 1,
+                pixel_format: PixelFormat::BPP32_COMMON,
+                name: "".into(),
+            })
+            .build()
+            .0,
+        );
+        session.ctx.event_queue.extend(self.take_events());
 
-    fn take_extensions(&mut self) -> Extensions {
-        core::mem::take(&mut self.session.ctx.extensions)
+        session
     }
 
     fn interest(&self) -> u8 {

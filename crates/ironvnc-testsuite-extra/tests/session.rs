@@ -1,0 +1,49 @@
+use ironvnc_core::PixelFormat;
+use ironvnc_idrac_impl::transfer_session_state;
+use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use ironvnc_session::{SessionBuilder, SessionEvent};
+
+#[test]
+fn transfer_session_state_successfully() {
+    #[derive(Debug, PartialEq)]
+    struct ExtFrom;
+    #[derive(Debug, PartialEq)]
+    struct ExtTo;
+
+    let (mut session_from, _) = SessionBuilder::new(ServerInit {
+        framebuffer_width: 1,
+        framebuffer_height: 1,
+        pixel_format: PixelFormat::BPP32_COMMON,
+        name: "".into(),
+    })
+    .build();
+
+    let (mut session_to, _) = SessionBuilder::new(ServerInit {
+        framebuffer_width: 1,
+        framebuffer_height: 1,
+        pixel_format: PixelFormat::BPP32_COMMON,
+        name: "".into(),
+    })
+    .build();
+
+    session_to.ctx.extensions.insert(ExtTo);
+
+    session_from.ctx.extensions.insert(ExtFrom);
+    session_from.ctx.event_queue.enqueue(SessionEvent::PointerHidden);
+
+    transfer_session_state(&mut session_from, &mut session_to);
+
+    let mut events_iter = core::mem::take(&mut session_to.ctx.event_queue).into_iter();
+    // Check whether extensions and events were not override.
+    assert!(session_to.ctx.extensions.get::<ExtTo>().is_some());
+    // After building, session has two `Callback` events.
+    assert!(matches!(events_iter.next().unwrap(), SessionEvent::Callback(_)));
+    assert!(matches!(events_iter.next().unwrap(), SessionEvent::Callback(_)));
+
+    // Check whether state was transferred.
+    assert!(session_to.ctx.extensions.get::<ExtFrom>().is_some());
+
+    assert!(matches!(events_iter.next().unwrap(), SessionEvent::Callback(_)));
+    assert!(matches!(events_iter.next().unwrap(), SessionEvent::Callback(_)));
+    assert_eq!(events_iter.next().unwrap(), SessionEvent::PointerHidden);
+}

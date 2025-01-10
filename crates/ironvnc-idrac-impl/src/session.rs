@@ -328,3 +328,8 @@ fn _send_terminate_messages(out: &mut WriteBuf) -> SessionResult<()> {
 
     Ok(())
 }
+
+pub fn transfer_session_state(from: &mut Session, to: &mut Session) {
+    to.ctx.event_queue.extend(core::mem::take(&mut from.ctx.event_queue));
+    to.ctx.extensions.extend(core::mem::take(&mut from.ctx.extensions));
+}

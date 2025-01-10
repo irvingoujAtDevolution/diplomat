@@ -1,4 +1,4 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -13,7 +13,8 @@ use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, Writ
 use ironvnc::file_transfer::WinPathBuf;
 use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::idrac_impl::{
-    BootOperationAction, IDracPreset, PowerOperationAction, UpdateStatisticsAction, VFlashBootAction,
+    transfer_session_state, BootOperationAction, IDracPreset, PowerOperationAction, UpdateStatisticsAction,
+    VFlashBootAction,
 };
 use ironvnc::idrac_pdu::client_messages::Key2;
 use ironvnc::idrac_pdu::AccessMode;
@@ -25,8 +26,8 @@ use ironvnc::rfc6143_impl::{
 use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{
-    ChatEvent, ContentType, DesktopSize, DriveType, Extensions, FileTransferCtx, FileTransferEvent, FileTransferKind,
-    MustPoll, ReadyToProcess, RemoteObjectType, ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
+    ChatEvent, ContentType, DesktopSize, DriveType, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll,
+    ReadyToProcess, RemoteObjectType, ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
 };
 use ironvnc::stream_filter::IdracFilter;
 use ironvnc::ultravnc_impl::{
@@ -248,9 +249,7 @@ impl TunnelSettings {
         if let Some(idrac_filter) = stream.filters_mut().get_mut(&IdracFilter::INTEREST) {
             idrac_connection_result = Some(IdracConnectionResult {
                 vcsid2,
-                // Take the events that were fired in the filter, so we will be able to handle them in the main session.
-                extensions: idrac_filter.take_extensions(),
-                events: idrac_filter.take_events(),
+                session: idrac_filter.take_virtual_session(),
             });
         }
         let stream = stream.into_inner();
@@ -311,8 +310,7 @@ impl TunnelSettings {
 /// which is used later in the session.
 struct IdracConnectionResult {
     vcsid2: Key2,
-    extensions: Extensions,
-    events: VecDeque<SessionEvent>,
+    session: Session,
 }
 
 impl VncSession {
@@ -618,9 +616,8 @@ async fn ignite_session(
     let (mut session, must_poll) = builder.build();
     session.ctx.resolution_quality = options.resolution_quality;
 
-    if let Some(result) = idrac_connection_result {
-        session.ctx.extensions.extend(result.extensions);
-        session.ctx.event_queue.extend(result.events);
+    if let Some(mut result) = idrac_connection_result {
+        transfer_session_state(&mut result.session, &mut session);
     };
 
     let mut out = WriteBuf::new();

@@ -17,6 +17,7 @@ mod connection_sequence;
 mod filtered_stream;
 mod fuzz_regression;
 mod idrac_messages;
+mod session;
 mod ultra_file_transfer;
 
 #[test]
