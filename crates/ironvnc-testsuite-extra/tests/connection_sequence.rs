@@ -15,8 +15,10 @@ use ironvnc_rfc6143_pdu::handshake::{
 };
 use ironvnc_rfc6143_pdu::initialisation::{OwnedServerInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge};
+use num_bigint_dig::BigUint;
 use rand::rngs::StdRng;
 use rand_core::{OsRng, SeedableRng};
+use rsa::RsaPrivateKey;
 use rstest::rstest;
 
 struct MockStream {
@@ -83,6 +85,7 @@ mod security_selectors {
     use ironvnc_rfbext_impl::DhSecurityHandshake;
     use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
     use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
+    use rsa::RsaPrivateKey;
 
     macro_rules! create_security_selector {
         ($name:ident, $security:ty, $security_type:expr) => {
@@ -181,7 +184,9 @@ mod security_selectors {
     }
 
     #[derive(Debug)]
-    pub struct RsaAesSecuritySelector;
+    pub struct RsaAesSecuritySelector {
+        pub(crate) client_key: RsaPrivateKey,
+    }
 
     impl SecuritySelector for RsaAesSecuritySelector {
         fn select_security(
@@ -192,7 +197,11 @@ mod security_selectors {
         ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
             if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
                 Some(Box::new(
-                    RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
+                    RsaAesNeSecurityHandshake::new_with_client_key(
+                        auth_identity.try_into().ok()?,
+                        self.client_key.clone(),
+                    )
+                    .ok()?,
                 ))
             } else if types.contains(&SecurityType::RSA_AES) {
                 Some(Box::new(
@@ -204,7 +213,9 @@ mod security_selectors {
         }
 
         fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
-            Box::new(Self)
+            Box::new(Self {
+                client_key: self.client_key.clone(),
+            })
         }
     }
 
@@ -467,6 +478,44 @@ fn v38_mslogon2_security_case() -> TestCase {
 }
 
 fn v38_real_authentication_case() -> TestCase {
+    let n = BigUint::new(vec![
+        1096747835, 1333756510, 1116039644, 3709263624, 3440849682, 1554890988, 1722519199, 3114929843, 256759221,
+        645567894, 1919517351, 2257589955, 4041923416, 2063358026, 3820372635, 454414846, 3323465807, 3429138836,
+        4118508424, 2777595722, 941106664, 3880496507, 2616676931, 2190471745, 1109951096, 2428233093, 3861627626,
+        783883385, 4155662979, 2376192220, 2797438947, 2817986456, 3700076705, 2151279630, 3834852626, 1533642671,
+        605592448, 1515349868, 2734557975, 3526003590, 1471925286, 283279442, 1873406236, 1466447573, 1290051545,
+        2070096249, 3264843004, 3131539487, 1104469021, 1412262764, 3361137736, 268856248, 4083132009, 4013394721,
+        2219795723, 385814255, 3253043743, 900245955, 2114802281, 2768755466, 3492425711, 2971731106, 1308536974,
+        3210710794,
+    ]);
+    let e = BigUint::new(vec![65537]);
+    let d = BigUint::new(vec![
+        368742577, 2825376809, 2840126507, 1883571158, 1793147079, 1785741532, 1022540525, 2867196385, 1769036148,
+        3486263761, 3363770768, 68471813, 1811331166, 1817187415, 2663852077, 2764749858, 2243991573, 311783215,
+        2566055086, 728124408, 2288049328, 2374062069, 2991776633, 1824979746, 1236240641, 2521934179, 2942482482,
+        3665260266, 2312288114, 3275967009, 3179013205, 2972681329, 4197202893, 661126485, 325369335, 4111725573,
+        773249044, 756759051, 1685811356, 2071710082, 4048342162, 1674826065, 3418327379, 2605889997, 2573661983,
+        1990159534, 2970022474, 2645440763, 1260170954, 133731471, 11563125, 2750135906, 3612119898, 3535542031,
+        367087052, 849149729, 2661107320, 450288762, 4113806154, 2853007215, 1105756226, 2547180399, 1817927418,
+        2973497286,
+    ]);
+    let primes = vec![
+        BigUint::new(vec![
+            2944501097, 3875678928, 3387620006, 1721225896, 3957904844, 4126388698, 1427513487, 1243457210, 3867158926,
+            1753583723, 868044948, 283019286, 232032930, 3717915681, 3242539350, 205856955, 159871953, 437985495,
+            2184077688, 3114632029, 1437544135, 339092952, 313304535, 4161992025, 3015960928, 2270927272, 1370535765,
+            3384682983, 3662557620, 3912021220, 3962365884, 3654392917,
+        ]),
+        BigUint::new(vec![
+            2540716803, 553151058, 1780488820, 2660255230, 213031214, 1876270565, 1334164308, 2025551362, 917041315,
+            2310481282, 1588150357, 3860633226, 1692718790, 2919676096, 3227290860, 1164418102, 1998824725, 2128798145,
+            87337169, 698124314, 1174039460, 160492968, 891465309, 3118017317, 3805930612, 646190575, 2599755374,
+            3197792855, 3106864513, 149390893, 2478267335, 3773512637,
+        ]),
+    ];
+
+    let client_key = RsaPrivateKey::from_components(n, e, d, primes).expect("RSA private key");
+
     TestCase {
         stream: MockStream::new()
             .with(ProtocolVersion::V_REALVNC)
@@ -523,16 +572,18 @@ fn v38_real_authentication_case() -> TestCase {
             })
             .with(RsaAesMessage {
                 encrypted_message: [
-                    158, 63, 245, 38, 148, 15, 190, 43, 186, 177, 131, 106, 89, 63, 206, 67, 22, 238, 37, 6, 206, 61,
-                    50, 212, 253, 212, 214, 39, 39, 145, 191, 53, 227, 250, 37, 230,
+                    111, 93, 241, 119, 8, 177, 215, 53, 215, 242, 54, 87, 160, 166, 113, 117, 150, 245, 36, 241, 236,
+                    243, 114, 179, 199, 127, 244, 226, 110, 159, 11, 90, 182, 199, 212, 160,
                 ]
                 .as_slice()
                 .into(),
             })
             .with(RsaAesMessage {
-                encrypted_message: [105, 0, 82, 43, 55, 29, 97, 132, 96, 216, 141, 24, 153, 100, 171, 26, 23]
-                    .as_slice()
-                    .into(),
+                encrypted_message: [
+                    56, 207, 164, 131, 49, 117, 165, 80, 214, 250, 64, 238, 0, 138, 138, 246, 241,
+                ]
+                .as_slice()
+                .into(),
             })
             .with(SecurityResultV38::Ok)
             .with(server_init()),
@@ -543,7 +594,7 @@ fn v38_real_authentication_case() -> TestCase {
                 // Here we use the seeded random generator, so the generated values will be the same every time.
                 rand: Some(Box::new(StdRng::seed_from_u64(123))),
             },
-            Box::new(RsaAesSecuritySelector),
+            Box::new(RsaAesSecuritySelector { client_key }),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,

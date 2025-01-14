@@ -2466,8 +2466,10 @@ dependencies = [
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
  "ironvnc-tokio",
+ "num-bigint-dig",
  "rand",
  "rand_core",
+ "rsa",
  "rstest",
  "tokio",
 ]

@@ -41,8 +41,10 @@ ironvnc-idrac-pdu.workspace = true
 ironvnc-idrac-impl.workspace = true
 ironvnc-input.workspace = true
 bytes = "1.9"
+rsa = { version = "0.9", default-features = false }
 rand_core = { version = "0.6", features = ["getrandom"] }
 rand = "0.8.5"
 rstest = "0.24"
 tokio = { version = "1.43", features = ["rt", "macros"] }
+num-bigint-dig = { version = "0.8", default-features = false }
 anyhow = "1.0"

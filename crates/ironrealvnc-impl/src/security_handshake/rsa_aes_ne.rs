@@ -219,6 +219,10 @@ impl RsaAesNeSecurityHandshake {
             Error::new("failed to generate client RSA private key").with_reason(err.to_string().into())
         })?;
 
+        Self::new_with_client_key(identity, client_key)
+    }
+
+    pub fn new_with_client_key(identity: RsaAesNeAuthIdentity, client_key: RsaPrivateKey) -> Result<Self, Error> {
         Ok(Self {
             identity,
             context: None,
@@ -279,7 +283,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     ))?;
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The server generates a random number of 16 bytes and encrypts it with the client's public key.
-                // The EME-PKCS1-v1_5 padding algorithm is used. Th
+                // The EME-PKCS1-v1_5 padding algorithm is used.
                 // Then the server sends the encrypted random number.
                 // The server's random number is decrypted with the client's private key.
                 let ChallengeExchange { challenge } = ChallengeExchange::decode(input)?;
