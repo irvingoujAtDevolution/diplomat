@@ -15,7 +15,10 @@ fn raw_encoding(context: &mut EncodingContext<'_>) {
         ..
     } = context;
 
-    let mut decoder = RawDecoder::new(*pixel_format);
+    let Ok(mut decoder) = RawDecoder::new(*pixel_format) else {
+        return;
+    };
+
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -28,7 +31,11 @@ fn zlib_encoding(context: &mut EncodingContext<'_>) {
         ..
     } = context;
 
-    let mut decoder = ZlibDecoder::new(RawDecoder::new(*pixel_format));
+    let Ok(raw_decoder) = RawDecoder::new(*pixel_format) else {
+        return;
+    };
+
+    let mut decoder = ZlibDecoder::new(raw_decoder);
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -87,7 +94,11 @@ fn vmrc_cursor_encoding(context: &mut EncodingContext<'_>) {
         ..
     } = context;
 
-    let mut decoder = VmrcCursorUpdateDecoder::new(RawDecoder::new(*pixel_format));
+    let Ok(raw_decoder) = RawDecoder::new(*pixel_format) else {
+        return;
+    };
+
+    let mut decoder = VmrcCursorUpdateDecoder::new(raw_decoder);
     let _ = decoder.decode(data, *region, framebuffer);
 }
 

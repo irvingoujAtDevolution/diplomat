@@ -21,6 +21,7 @@ std = ["ironvnc-core/std"]
 arbitrary = ["std", "dep:arbitrary"]
 
 [dependencies]
+anyhow = "1.0"
 ironvnc-core.workspace = true
 tracing.workspace = true
 ironvnc-vmware-pdu.workspace = true

@@ -9,8 +9,8 @@ use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc_session::{
-    make_action_handler, make_message_handler, make_rectangle_handler, MessageHandler, Session, SessionCallback,
-    SessionCtx, SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
+    make_action_handler, make_message_handler, make_rectangle_handler, MessageHandler, Session, SessionCtx,
+    SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
 };
 
 use crate::graphics::HextileDecoder;
@@ -50,35 +50,37 @@ impl SessionPreset for RfbextPreset {
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::DESKTOP_NAME, on_desktop_name)));
 
         let pixel_format = session.ctx.current_display().pixel_format;
-        let raw_decoder = ironvnc_rfc6143_impl::raw::RawDecoder::new(pixel_format);
-        let zlib_decoder = graphics::ZlibDecoder::new(raw_decoder);
-        session.register_rectangle_handler((EncodingId::ZLIB, zlib_decoder));
 
-        session
-            .ctx
-            .event_queue
-            .enqueue(SessionEvent::Callback(SessionCallback::new(|session, _| {
-                let pixel_format = session.ctx.current_display().pixel_format;
-                let decoder = HextileDecoder::new(pixel_format).context("Hextile decoder initialization")?;
+        // FIXME(#730): Propagate the error if any of the decoders fails to be constructed.
+        match ironvnc_rfc6143_impl::raw::RawDecoder::new(pixel_format) {
+            Ok(raw_decoder) => {
+                let zlib_decoder = graphics::ZlibDecoder::new(raw_decoder);
+                session.register_rectangle_handler((EncodingId::ZLIB, zlib_decoder));
+            }
+            Err(err) => error!(%err, "Failed to initialize raw decoder"),
+        }
+
+        match HextileDecoder::new(pixel_format) {
+            Ok(decoder) => {
                 session.register_rectangle_handler((EncodingId::HEXTILE, decoder));
+            }
+            Err(err) => error!(%err, "Failed to initialize Hextile decoder"),
+        }
 
-                Ok(())
-            })));
-
-        session
-            .ctx
-            .event_queue
-            .enqueue(SessionEvent::Callback(SessionCallback::new(|session, _| {
-                let pixel_format = session.ctx.current_display().pixel_format;
-                let decoder = TightDecoder::new(pixel_format).context("Tight decoder initialization")?;
+        match TightDecoder::new(pixel_format) {
+            Ok(decoder) => {
                 session.register_rectangle_handler((EncodingId::TIGHT, decoder));
+            }
+            Err(err) => error!(%err, "Failed to initialize Tight decoder"),
+        }
 
-                // For TightDecoder is responsible for decoding TIGHT_PNG encoding as well.
-                let decoder = TightDecoder::new(pixel_format).context("TightPNG decoder initialization")?;
+        // For TightDecoder is responsible for decoding TIGHT_PNG encoding as well.
+        match TightDecoder::new(pixel_format) {
+            Ok(decoder) => {
                 session.register_rectangle_handler((EncodingId::TIGHT_PNG, decoder));
-
-                Ok(())
-            })));
+            }
+            Err(err) => error!(%err, "Failed to initialize TightPNG decoder"),
+        }
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::COPY_RECT, on_copy_rect)));
 

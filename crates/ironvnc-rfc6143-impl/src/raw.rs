@@ -17,21 +17,38 @@ use rgb::RGB8;
 /// [Raw encoding]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#raw-encoding
 #[derive(Debug, Clone)]
 pub struct RawDecoder {
+    // INVARIANT: the max values for `source_pixel_format` colors must be within the range of 1 to 255, inclusive.
     source_pixel_format: PixelFormat,
+    // INVARIANT: the max values for `display_pixel_format` colors must be within the range of 1 to 255, inclusive.
     display_pixel_format: PixelFormat,
 }
 
 impl RawDecoder {
     /// Constructs a new [`RawDecoder`].
-    pub fn new_with_display_pixel_format(source_pixel_format: PixelFormat, display_pixel_format: PixelFormat) -> Self {
-        Self {
+    pub fn new_with_display_pixel_format(
+        source_pixel_format: PixelFormat,
+        display_pixel_format: PixelFormat,
+    ) -> Result<Self, Error> {
+        if !source_pixel_format.is_well_defined() {
+            return Err(Error::Other {
+                context: ErrorContext::new("source pixel format max values must be in the range [1; 255]"),
+            });
+        }
+
+        if !display_pixel_format.is_well_defined() {
+            return Err(Error::Other {
+                context: ErrorContext::new("display pixel format max values must be in the range [1; 255]"),
+            });
+        }
+
+        Ok(Self {
             source_pixel_format,
             display_pixel_format,
-        }
+        })
     }
 
     /// Constructs a new [`RawDecoder`] with [`PixelFormat::BPP32_COMMON`] as a display pixel format.
-    pub fn new(source_pixel_format: PixelFormat) -> Self {
+    pub fn new(source_pixel_format: PixelFormat) -> Result<Self, Error> {
         Self::new_with_display_pixel_format(source_pixel_format, PixelFormat::BPP32_COMMON)
     }
 }

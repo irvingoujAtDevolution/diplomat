@@ -38,6 +38,18 @@ impl TightDecoder {
         source_pixel_format: PixelFormat,
         display_pixel_format: PixelFormat,
     ) -> Result<Self, Error> {
+        if !source_pixel_format.is_well_defined() {
+            return Err(Error::Other {
+                context: ErrorContext::new("source pixel format max values must be in the range [1; 255]"),
+            });
+        }
+
+        if !display_pixel_format.is_well_defined() {
+            return Err(Error::Other {
+                context: ErrorContext::new("display pixel format max values must be in the range [1; 255]"),
+            });
+        }
+
         let zlib_config = DecompressionConfig::default().with_header();
 
         let bpp = Tight::bytes_per_pixel(&source_pixel_format);

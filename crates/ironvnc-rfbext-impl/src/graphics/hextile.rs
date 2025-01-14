@@ -41,7 +41,7 @@ impl HextileDecoder {
         };
 
         Ok(Self {
-            raw_decoder: RawDecoder::new(pixel_format),
+            raw_decoder: RawDecoder::new(pixel_format)?,
             decode_pixel_fn,
             bytes_per_pixel: usize::from(pixel_format.bits_per_pixel.bytes_per_pixel()),
         })

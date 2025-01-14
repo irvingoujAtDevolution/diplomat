@@ -14,9 +14,13 @@ pub fn rfc6143_preset(session: &mut Session) {
     session.register_message_handler(make_message_handler(on_set_color_map_entries));
     session.register_message_handler(ServerCutTextHandler);
 
-    let raw_decoder = crate::raw::RawDecoder::new(session.ctx.current_display().pixel_format);
-    session.register_rectangle_handler((EncodingId::RAW, raw_decoder.clone()));
-    session.register_rectangle_handler(CursorImageDecoder::new(raw_decoder));
+    match crate::raw::RawDecoder::new(session.ctx.current_display().pixel_format) {
+        Ok(raw_decoder) => {
+            session.register_rectangle_handler((EncodingId::RAW, raw_decoder.clone()));
+            session.register_rectangle_handler(CursorImageDecoder::new(raw_decoder));
+        }
+        Err(err) => error!(%err, "Failed to initialize raw decoder"),
+    }
 
     session.register_action_handler(make_action_handler(on_key));
     session.register_action_handler(make_action_handler(on_pointer_move));

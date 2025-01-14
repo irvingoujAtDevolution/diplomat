@@ -57,29 +57,24 @@ impl SessionPreset for ArdPreset {
         session.register_action_handler(make_action_handler(on_set_clipboard_sync));
         session.register_action_handler(make_action_handler(on_ard_set_display_action));
 
-        let pixel_format = session
-            .ctx
-            .displays
-            .get(&session.ctx.current_display_id)
-            .expect("current display must be present")
-            .pixel_format;
+        let pixel_format = session.ctx.current_display().pixel_format;
 
-        let raw_decoder = RawDecoder::new(pixel_format);
-        session.register_rectangle_handler(ArdCursorImageDecoder::new(raw_decoder));
+        // Initializing the raw decode is a fallible operation.
+        match RawDecoder::new(pixel_format) {
+            Ok(raw_decoder) => {
+                session.register_rectangle_handler(ArdCursorImageDecoder::new(raw_decoder));
+            }
+            Err(err) => error!(%err, "Failed to initialize raw decoder"),
+        }
 
         // Initializing the MVS decoder is a fallible operation.
-        // Defer creation of the MVS decoder, and handle the failure as part of the session event handling.
-        session
-            .ctx
-            .event_queue
-            .enqueue(SessionEvent::Callback(SessionCallback::new(|session, _| {
-                let decoder = MvsDecoder::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height())
-                    .context("MVS decoder initialization")?;
+        match MvsDecoder::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height()) {
+            Ok(decoder) => {
                 let handler: MvsRectangleHandler = (EncodingId::ARD_MVS, decoder);
                 session.register_rectangle_handler(handler);
-
-                Ok(())
-            })));
+            }
+            Err(err) => error!(%err, "Failed to initialize MVS decoder"),
+        }
 
         session.register_message_handler(ArdServerDragEventHandler);
         session.register_message_handler(ArdServerClipboardResponseHandler);
