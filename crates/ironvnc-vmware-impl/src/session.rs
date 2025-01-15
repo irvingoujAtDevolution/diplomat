@@ -102,6 +102,9 @@ impl MessageHandler for ServerMessageHandler {
                 }
 
                 if caps.contains(VmrcServerCaps::REQUEST_RESOLUTION) {
+                    ctx.event_queue
+                        .enqueue(SessionEvent::FramebufferSetResizing { enabled: true });
+
                     ctx.event_queue.enqueue(SessionEvent::Callback(SessionCallback::new(
                         move |session: &mut Session, _: &mut WriteBuf| {
                             session.register_action_handler(make_action_handler(on_set_desktop_size));
