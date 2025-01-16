@@ -8,8 +8,8 @@ use ironvnc_idrac_impl::{
     VFlashBootAction,
 };
 use ironvnc_idrac_pdu::client_messages::{
-    BootOperation, Chat, Heartbeat, IDracClientMessage, IDracKey2Message, IDracKeyEvent, PowerOperation,
-    SharingApproval, SharingRequest as ClientSharingRequest, UpdateStatistics, VFlashBoot,
+    BootOperation, Chat, FocusOut, Heartbeat, IDracClientMessage, IDracKey2Message, IDracKeyEvent, PowerOperation,
+    SharingApproval, SharingRequest as ClientSharingRequest, UpdateStatistics, VFlashBoot, WindowClose,
 };
 use ironvnc_idrac_pdu::server_messages::{
     Chat as ServerChat, GracefulShutdown, IDracServerMessage, IDracString, Key2Request, SessionIsShared,
@@ -440,4 +440,15 @@ fn idrac_key_action_client_sends_key_event_message() {
         },
         &mut out,
     );
+}
+
+#[test]
+fn idrac_session_shutdown_client_sends_terminate_messages() {
+    let (session, _) = session_bootstrap(DEFAULT_IDRAC_CONTEXT);
+    let mut out = WriteBuf::new();
+
+    session.shutdown(&mut out).unwrap();
+
+    assert_encoded_expected_message(IDracClientMessage::WindowClose(WindowClose), &mut out);
+    assert_encoded_expected_message(IDracClientMessage::FocusOut(FocusOut), &mut out);
 }

@@ -53,6 +53,8 @@ impl SessionPreset for IDracPreset {
         session.register_action_handler(make_action_handler(on_boot_operation_action));
         session.register_action_handler(make_action_handler(on_vflash_boot_action));
         session.register_action_handler(make_action_handler(on_statistics_update_action));
+
+        session.add_shutdown_handler(on_shutdown);
     }
 
     fn post_apply(&mut self, session: &mut Session) {
@@ -321,8 +323,7 @@ fn on_key(KeyAction { is_down, key }: KeyAction, out: &mut WriteBuf) -> SessionR
     Ok(())
 }
 
-// TODO: Invoke in finalize handler.
-fn _send_terminate_messages(out: &mut WriteBuf) -> SessionResult<()> {
+fn on_shutdown(out: &mut WriteBuf) -> SessionResult<()> {
     IDracClientMessage::WindowClose(WindowClose).encode_buf(out)?;
     IDracClientMessage::FocusOut(FocusOut).encode_buf(out)?;
 

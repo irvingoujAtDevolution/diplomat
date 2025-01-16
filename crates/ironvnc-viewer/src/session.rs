@@ -640,13 +640,46 @@ async fn ignite_session(
 async fn active_session(
     mut framed: LocalTokioFramed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
-    mut input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
+    input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
     mut session: Session,
-    mut ready_to_process: ReadyToProcess,
+    ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
+    let session_result = active_session_impl(
+        &mut framed,
+        frontend_handle,
+        input_event_rx,
+        &mut session,
+        ready_to_process,
+        wheel_speed_factor,
+        &mut out,
+    )
+    .await;
+
+    let _ = session
+        .shutdown(&mut out)
+        .inspect_err(|error| error!(error = %error, "Error while shutting down session"));
+
+    // Flush any leftover output bytes.
+    let _ = framed
+        .write_all(out.filled())
+        .await
+        .inspect_err(|error| error!(error = %error, "Error while flushing leftover output bytes"));
+
+    session_result
+}
+
+async fn active_session_impl(
+    framed: &mut LocalTokioFramed<ErasedReadWrite>,
+    frontend_handle: &FrontendHandle,
+    mut input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
+    session: &mut Session,
+    mut ready_to_process: ReadyToProcess,
+    wheel_speed_factor: f32,
+    out: &mut WriteBuf,
+) -> anyhow::Result<()> {
     'main_loop: loop {
         // Reset "filled" cursor prior to re-using the buffer.
         out.clear();
@@ -656,7 +689,7 @@ async fn active_session(
                     if let Some(frame) = result.context("read frame")? {
                         trace!(length = frame.len(), "Frame received");
 
-                        let must_poll = session.process_frame(&frame, &mut out, ready_to_process).context("process frame")?;
+                        let must_poll = session.process_frame(&frame, out, ready_to_process).context("process frame")?;
 
                         break 'io_loop (frame, must_poll);
                     }
@@ -667,7 +700,7 @@ async fn active_session(
                     let must_poll = match input_event {
                         UiEvent::WindowResize { width, height } => {
                             session
-                                .process_action(SetDesktopSizeAction { width, height, flags: 0 }, &mut out, ready_to_process)
+                                .process_action(SetDesktopSizeAction { width, height, flags: 0 }, out, ready_to_process)
                                 .context("process set desktop size action")?
                         }
                         UiEvent::WindowClosed => {
@@ -679,32 +712,32 @@ async fn active_session(
                         }
                         UiEvent::Input(InputEvent::Key { is_down, key }) => {
                             session
-                                .process_action(KeyAction { is_down, key }, &mut out, ready_to_process)
+                                .process_action(KeyAction { is_down, key }, out, ready_to_process)
                                 .context("process key action")?
                         }
                         UiEvent::Input(InputEvent::PointerMoved { x, y }) => {
                             session
-                                .process_action(MovePointerAction { x, y }, &mut out, ready_to_process)
+                                .process_action(MovePointerAction { x, y }, out, ready_to_process)
                                 .context("process pointer move action")?
                         }
                         UiEvent::Input(InputEvent::MouseButton { is_down, button }) => {
                             session
-                                .process_action(MouseButtonAction { is_down, button }, &mut out, ready_to_process)
+                                .process_action(MouseButtonAction { is_down, button }, out, ready_to_process)
                                 .context("process mouse button action")?
                         }
                         UiEvent::Input(InputEvent::MouseWheelLine { delta_line_x, delta_line_y}) => {
                             session
-                                .process_action(MouseWheelAction { delta_line_x: delta_line_x * wheel_speed_factor, delta_line_y: delta_line_y * wheel_speed_factor}, &mut out, ready_to_process)
+                                .process_action(MouseWheelAction { delta_line_x: delta_line_x * wheel_speed_factor, delta_line_y: delta_line_y * wheel_speed_factor}, out, ready_to_process)
                                 .context("process mouse wheel action")?
                         }
                         UiEvent::Input(InputEvent::MouseWheelPixel { delta_pixel_x, delta_pixel_y, state}) => {
                             session
-                                .process_action(TouchWheelAction { delta_pixel_x: delta_pixel_x * wheel_speed_factor, delta_pixel_y: delta_pixel_y * wheel_speed_factor, state }, &mut out, ready_to_process)
+                                .process_action(TouchWheelAction { delta_pixel_x: delta_pixel_x * wheel_speed_factor, delta_pixel_y: delta_pixel_y * wheel_speed_factor, state }, out, ready_to_process)
                                 .context("process touch wheel action")?
                         }
                         UiEvent::Clipboard(clipboard) => {
                             session
-                                .process_action(CutTextActionExtended { clipboard }, &mut out, ready_to_process)
+                                .process_action(CutTextActionExtended { clipboard }, out, ready_to_process)
                                 .context("process clipboard pdu")?
                         }
                         UiEvent::FileDropped(path) => {
@@ -725,14 +758,14 @@ async fn active_session(
                             };
 
                             session
-                                .process_action(action, &mut out, ready_to_process)
+                                .process_action(action, out, ready_to_process)
                                 .context("process chat action")?
                         }
                         UiEvent::SetDisplay(display_id) => {
                             frontend_handle.emit_display_select_finish();
                             if session.ctx.current_display_id != display_id {
                                 session
-                                .process_action(ArdSetDisplayAction{ display_id }, &mut out, ready_to_process).context("process display setting action")?
+                                .process_action(ArdSetDisplayAction{ display_id }, out, ready_to_process).context("process display setting action")?
                             } else {
                                 continue;
                             }
@@ -768,28 +801,28 @@ async fn active_session(
                                                 fs_provider: Box::new(NativeFileSystemProvider),
                                                 zip_archiver: Box::new(NativeZipArchiver {}),
                                             },
-                                            &mut out,
+                                            out,
                                             ready_to_process,
                                         )
                                         .context("process a file transfer session open action")?
                                 },
                                 FileTransferUiEvent::Close => {
                                     session
-                                        .process_action(FileTransferSessionEndAction, &mut out, ready_to_process)
+                                        .process_action(FileTransferSessionEndAction, out, ready_to_process)
                                         .context("process a file transfer session close action")?
                                 },
                                 FileTransferUiEvent::ListDrives => {
                                     session
                                         .process_action(
                                             RequestDrivesAction,
-                                            &mut out,
+                                            out,
                                             ready_to_process,
                                         )
                                         .context("process request drives action")?
                                 },
                                 FileTransferUiEvent::OpenDrive(drive) => {
                                     session
-                                        .process_action(RequestDirectoryContentAction{ path: WinPathBuf::from(format!("{drive}:")) }, &mut out, ready_to_process)
+                                        .process_action(RequestDirectoryContentAction{ path: WinPathBuf::from(format!("{drive}:")) }, out, ready_to_process)
                                         .context("process request directory content action")?
                                 }
                                 FileTransferUiEvent::ChangeDirectory{parent, directory_name} => {
@@ -797,12 +830,12 @@ async fn active_session(
                                     path.push(directory_name);
 
                                     session
-                                        .process_action(RequestDirectoryContentAction{ path }, &mut out, ready_to_process)
+                                        .process_action(RequestDirectoryContentAction{ path }, out, ready_to_process)
                                         .context("process request directory content action")?
                                 }
                                 FileTransferUiEvent::ReloadCurrentDirectory(path) => {
                                     session
-                                        .process_action(RequestDirectoryContentAction{ path: WinPathBuf::from(path) }, &mut out, ready_to_process)
+                                        .process_action(RequestDirectoryContentAction{ path: WinPathBuf::from(path) }, out, ready_to_process)
                                         .context("process request directory content action")?
                                 }
                                 FileTransferUiEvent::UploadItem{file_path, dst_path, compression} => {
@@ -812,7 +845,7 @@ async fn active_session(
                                             dst_path: WinPathBuf::from(dst_path),
                                             compression,
                                             zip_archiver: Box::new(NativeZipArchiver {}),
-                                        }, &mut out, ready_to_process)
+                                        }, out, ready_to_process)
                                     .context("process file transfer upload file action")?
                                 }
                                 FileTransferUiEvent::DownloadFile{ parent, file_name, compression } => {
@@ -823,7 +856,7 @@ async fn active_session(
                                         .process_action(FileDownloadAction {
                                             path,
                                             compression,
-                                        }, &mut out, ready_to_process)
+                                        }, out, ready_to_process)
                                     .context("process file transfer upload file action")?
                                 }
                                 FileTransferUiEvent::DownloadDirectory{ parent, directory_name, compression } => {
@@ -834,7 +867,7 @@ async fn active_session(
                                         .process_action(DirectoryDownloadAction {
                                             path,
                                             compression,
-                                        }, &mut out, ready_to_process)
+                                        }, out, ready_to_process)
                                     .context("process file transfer upload file action")?
                                 }
                                 FileTransferUiEvent::RenameItem{ path, name, new_name } => {
@@ -846,7 +879,7 @@ async fn active_session(
 
                                     session
                                         .process_action(RenameRemoteItemAction { path, new_path, },
-                                        &mut out, ready_to_process)
+                                        out, ready_to_process)
                                     .context("process item rename action")?
                                 }
                                 FileTransferUiEvent::DeleteItem{ path, name } => {
@@ -855,7 +888,7 @@ async fn active_session(
 
                                     session
                                         .process_action(DeleteRemoteFileAction { path },
-                                        &mut out, ready_to_process)
+                                        out, ready_to_process)
                                     .context("process file delete action")?
                                 }
                                 FileTransferUiEvent::CreateDirectory{ parent, directory_name } => {
@@ -864,7 +897,7 @@ async fn active_session(
 
                                    session
                                         .process_action(CreateRemoteDirectoryAction { path },
-                                        &mut out, ready_to_process)
+                                        out, ready_to_process)
                                     .context("process directory create action")?
                                 }
                             }
@@ -873,9 +906,9 @@ async fn active_session(
 
                     break 'io_loop (bytes::Bytes::new(), must_poll);
                 }
-                true = ft_need_to_send_file_chunk(&session) => {
+                true = ft_need_to_send_file_chunk(session) => {
                     let must_poll = session
-                        .process_action(FileTransferSendNextChunkAction, &mut out, ready_to_process)
+                        .process_action(FileTransferSendNextChunkAction, out, ready_to_process)
                         .context("process send next file chunk action")?;
 
                     break 'io_loop (bytes::Bytes::new(), must_poll);
@@ -884,8 +917,8 @@ async fn active_session(
         };
 
         // Initial handling of any session event part enqueued during initialization.
-        let flow = poll_session_events(&mut session, frontend_handle, &frame, &mut out, must_poll)
-            .context("handle session events")?;
+        let flow =
+            poll_session_events(session, frontend_handle, &frame, out, must_poll).context("handle session events")?;
 
         // Send all the payload produced by the session handlers.
         framed.write_all(out.filled()).await?;
@@ -900,9 +933,6 @@ async fn active_session(
             break 'main_loop;
         }
     }
-
-    // Flush any leftover output bytes.
-    framed.write_all(out.filled()).await?;
 
     Ok(())
 }

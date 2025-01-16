@@ -1,4 +1,5 @@
 use alloc::boxed::Box;
+use alloc::vec::Vec;
 use core::any::TypeId;
 use core::str::FromStr;
 
@@ -14,7 +15,7 @@ use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, FramebufferUpdateContext};
 
 use crate::{
     ActionHandler, EventQueue, Extensions, FramebufferOp, FramebufferOpQueue, FramebufferUpdateHandler, IntoBox,
-    MessageHandler, RectangleHandler, SessionAction, SessionBuilder, SessionEvent, SessionResult,
+    MessageHandler, RectangleHandler, SessionAction, SessionBuilder, SessionEvent, SessionResult, ShutdownHandler,
 };
 
 pub const MAIN_SCREEN_ID: u32 = 0;
@@ -59,6 +60,7 @@ pub struct Session {
     rectangle_handlers: Map<EncodingId, Box<dyn RectangleHandler>>,
     action_handlers: Map<TypeId, Box<dyn ActionHandler>>,
     framebuffer_update_handler: Box<dyn FramebufferUpdateHandler>,
+    shutdown_handlers: Vec<ShutdownHandler>,
 }
 
 pub struct SessionCtx {
@@ -210,6 +212,7 @@ impl Session {
             rectangle_handlers: Map::new(),
             action_handlers: Map::new(),
             framebuffer_update_handler: Box::new(DefaultFramebufferUpdateHandler),
+            shutdown_handlers: Vec::new(),
         };
 
         (session, MustPoll { _priv: () })
@@ -274,6 +277,23 @@ impl Session {
     pub fn unregister_action_handler<A: SessionAction>(&mut self) -> Option<Box<dyn ActionHandler>> {
         let type_id = A::type_id();
         self.action_handlers.remove(&type_id)
+    }
+
+    /// Adds a new shutdown handler.
+    pub fn add_shutdown_handler<F>(&mut self, handler: F)
+    where
+        F: FnOnce(&mut WriteBuf) -> SessionResult<()> + 'static,
+    {
+        self.shutdown_handlers.push(Box::new(handler));
+    }
+
+    /// Performs session shutdown related operations.
+    pub fn shutdown(self, out: &mut WriteBuf) -> Result<(), Error> {
+        for handler in self.shutdown_handlers {
+            handler(out)?
+        }
+
+        Ok(())
     }
 
     /// Finds and returns the frame length by peeking at the first few bytes

@@ -5,6 +5,8 @@ use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 
 use crate::{Session, SessionCtx, SessionResult};
 
+pub type ShutdownHandler = alloc::boxed::Box<dyn FnOnce(&mut WriteBuf) -> SessionResult<()>>;
+
 pub trait MessageHandler {
     /// Returns the message type this handler is interested into
     fn interest(&self) -> u8;
