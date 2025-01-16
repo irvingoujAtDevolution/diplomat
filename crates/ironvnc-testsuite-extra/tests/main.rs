@@ -13,12 +13,14 @@ use ironvnc_core::WriteBuf;
 use ironvnc_session::{Extension, Session, SessionCallback, SessionResult};
 
 mod ard_scale_factor;
+mod common;
 mod connection_sequence;
 mod filtered_stream;
 mod fuzz_regression;
 mod idrac_messages;
 mod session;
 mod ultra_file_transfer;
+mod vmware_session;
 
 #[test]
 #[should_panic]
