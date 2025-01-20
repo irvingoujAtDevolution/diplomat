@@ -2404,6 +2404,7 @@ dependencies = [
  "ironvnc-rfc6143-pdu",
  "smallvec",
  "softbuffer",
+ "time",
  "tracing",
  "winit",
 ]

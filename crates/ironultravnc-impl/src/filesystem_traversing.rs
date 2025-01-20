@@ -76,9 +76,21 @@ pub(crate) fn handle_directory_packet(packet: DirectoryPacket, ctx: &mut Session
                             true => RemoteObjectType::Directory,
                             false => RemoteObjectType::File,
                         },
-                        creation_time: windows_to_unix_time(entry.creation_time)?,
-                        access_time: windows_to_unix_time(entry.access_time)?,
-                        write_time: windows_to_unix_time(entry.write_time)?,
+                        creation_time: windows_to_unix_time(cast_int!(
+                            entry.creation_time,
+                            "creation_time",
+                            "Windows to Unix time cast"
+                        )?),
+                        access_time: windows_to_unix_time(cast_int!(
+                            entry.access_time,
+                            "access_time",
+                            "Windows to Unix time cast"
+                        )?),
+                        write_time: windows_to_unix_time(cast_int!(
+                            entry.write_time,
+                            "write_time",
+                            "Windows to Unix time cast"
+                        )?),
                         size: entry.size,
                         name: entry.name.to_string(),
                     };
@@ -95,7 +107,7 @@ pub(crate) fn handle_directory_packet(packet: DirectoryPacket, ctx: &mut Session
                     )))
             }
 
-            fn windows_to_unix_time(file_time: u64) -> SessionResult<OffsetDateTime> {
+            fn windows_to_unix_time(file_time: i64) -> Option<OffsetDateTime> {
                 // A Windows file time is a 64-bit value that represents the number of 100-nanosecond intervals
                 // that have elapsed since 12:00 midnight, January 1, 1601 A.D. (C.E.) Coordinated Universal Time (UTC).
                 // Windows uses a file time to record when an application creates, accesses, or writes to a file.
@@ -104,13 +116,14 @@ pub(crate) fn handle_directory_packet(packet: DirectoryPacket, ctx: &mut Session
                 const WINDOWS_TO_UNIX_EPOCH_SECONDS: i64 = 11_644_473_600;
                 const HUNDRED_NANOSECONDS: i64 = 10_000_000;
 
-                let file_time: i64 = cast_int!(file_time, "file_time", "Windows to Unix time cast")?;
                 let seconds_since_windows_epoch = file_time / HUNDRED_NANOSECONDS;
-                let unix_timestamp = seconds_since_windows_epoch
-                    .checked_sub(WINDOWS_TO_UNIX_EPOCH_SECONDS)
-                    .unwrap_or(OffsetDateTime::UNIX_EPOCH.unix_timestamp());
+                let unix_timestamp = seconds_since_windows_epoch - WINDOWS_TO_UNIX_EPOCH_SECONDS;
 
-                Ok(OffsetDateTime::from_unix_timestamp(unix_timestamp).unwrap_or(OffsetDateTime::UNIX_EPOCH))
+                if unix_timestamp < 0 {
+                    return None;
+                }
+
+                OffsetDateTime::from_unix_timestamp(unix_timestamp).ok()
             }
         }
     }

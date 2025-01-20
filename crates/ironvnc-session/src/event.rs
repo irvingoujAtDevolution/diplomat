@@ -300,9 +300,9 @@ impl PartialEq for ContentType {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RemoteObject {
     pub ty: RemoteObjectType,
-    pub creation_time: OffsetDateTime,
-    pub access_time: OffsetDateTime,
-    pub write_time: OffsetDateTime,
+    pub creation_time: Option<OffsetDateTime>,
+    pub access_time: Option<OffsetDateTime>,
+    pub write_time: Option<OffsetDateTime>,
     pub size: u64,
     pub name: alloc::string::String,
 }

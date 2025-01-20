@@ -1,7 +1,7 @@
 use std::path::PathBuf;
-use std::time::SystemTime;
 
 use anyhow::Context;
+use time::OffsetDateTime;
 use winit::event_loop::ActiveEventLoop;
 
 use crate::window::{spawn_child_window, ChildWindow, Window};
@@ -46,34 +46,11 @@ pub struct RemoteDrive {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RemoteItem {
     pub ty: RemoteItemType,
-    pub creation_time: SystemTime,
-    pub access_time: SystemTime,
-    pub write_time: SystemTime,
+    pub creation_time: Option<OffsetDateTime>,
+    pub access_time: Option<OffsetDateTime>,
+    pub write_time: Option<OffsetDateTime>,
     pub size: u64,
     pub name: String,
-}
-
-impl RemoteItem {
-    const SIZE_UNITS: [&'static str; 3] = ["KB", "MB", "GB"];
-
-    pub fn format_file_size(&self) -> String {
-        if self.ty != RemoteItemType::File {
-            return String::default();
-        }
-
-        let mut size = (self.size + 1023) / 1024;
-        let mut unit = Self::SIZE_UNITS[0];
-
-        for i in 1..Self::SIZE_UNITS.len() {
-            if size < 1024 {
-                break;
-            }
-            size = (size + 1023) / 1024;
-            unit = Self::SIZE_UNITS[i];
-        }
-
-        format!("{} {}", size, unit)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -6,7 +6,7 @@ use iced_core::Length;
 use iced_winit::runtime::Program;
 use ironvnc_softbuffer::{RemoteDrive, RemoteItem, RemoteItemType};
 use time::macros::format_description;
-use time::{OffsetDateTime, UtcOffset};
+use time::UtcOffset;
 use tracing::warn;
 
 use crate::custom_elements::{green_progress_bar, selected_button};
@@ -128,25 +128,14 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
                 column(self.current_directory.entries.iter().map(|file_data| {
                     let file_name = text(file_data.name.to_owned()).width(Length::FillPortion(6));
 
-                    let write_date: OffsetDateTime = file_data.write_time.into();
-                    // If unable to get UTC offset from the system, fallback to no UTC offset.
-                    let write_date = write_date.to_offset(UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC));
-                    let date_format = format_description!(
-                        "[month padding:none]/[day padding:none]/[year] [hour padding:none repr:12]:[minute] [period]"
-                    );
-                    let file_write_date = text(
-                        write_date
-                            .format(date_format)
-                            .expect("Failed to format the file's last modify date."),
-                    )
-                    .width(Length::FillPortion(3));
+                    let file_write_time = text(format_file_write_time(file_data)).width(Length::FillPortion(3));
 
-                    let file_size = text(file_data.format_file_size())
+                    let file_size = text(format_file_size(file_data))
                         .align_y(iced_core::alignment::Vertical::Center)
                         .width(Length::FillPortion(1));
 
                     let mut entry: Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> = button(
-                        row!(file_name, file_write_date, file_size).align_y(iced_core::alignment::Vertical::Center),
+                        row!(file_name, file_write_time, file_size).align_y(iced_core::alignment::Vertical::Center),
                     )
                     .on_press(FileTransferUiMessage::Select(file_data.clone()))
                     .width(Length::Fill);
@@ -406,5 +395,42 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
         );
 
         container(content).into()
+    }
+}
+
+pub fn format_file_size(item: &RemoteItem) -> String {
+    const SIZE_UNITS: [&str; 3] = ["KB", "MB", "GB"];
+
+    if item.ty != RemoteItemType::File {
+        return String::default();
+    }
+
+    let mut size = (item.size + 1023) / 1024;
+    let mut unit = SIZE_UNITS[0];
+
+    for size_unit in SIZE_UNITS.iter().skip(1) {
+        if size < 1024 {
+            break;
+        }
+        size = (size + 1023) / 1024;
+        unit = size_unit;
+    }
+
+    format!("{} {}", size, unit)
+}
+
+pub fn format_file_write_time(item: &RemoteItem) -> String {
+    if let Some(write_time) = item.write_time {
+        // If unable to get UTC offset from the system, fallback to no UTC offset.
+        let write_time = write_time.to_offset(UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC));
+        let date_format = format_description!(
+            "[month padding:none]/[day padding:none]/[year] [hour padding:none repr:12]:[minute] [period]"
+        );
+
+        write_time
+            .format(date_format)
+            .expect("failed to format file's write time")
+    } else {
+        String::default()
     }
 }

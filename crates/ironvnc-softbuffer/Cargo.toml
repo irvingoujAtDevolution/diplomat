@@ -27,3 +27,4 @@ softbuffer = "0.4"
 winit = { version = "0.30" }
 anyhow = "1"
 smallvec = "1.13"
+time = "0.3"

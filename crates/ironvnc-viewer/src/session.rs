@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
 
 use anyhow::{bail, Context as _};
 use futures_util::future::Ready;
@@ -46,7 +45,6 @@ use ironvnc_softbuffer::{
 };
 use ironvnc_tokio::{ErasedReadWrite, FilteredStream, LocalTokioFramed, TokioRa2Stream};
 use smallvec::SmallVec;
-use time::OffsetDateTime;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
@@ -1091,10 +1089,6 @@ fn poll_session_events(
                 }
                 FileTransferEvent::ReceivedContent(content) => match content {
                     ContentType::DirectoryContent { path, entries } => {
-                        let offset_date_time_to_system_time = |time: OffsetDateTime| -> SystemTime {
-                            SystemTime::UNIX_EPOCH + Duration::from_secs(time.unix_timestamp() as u64)
-                        };
-
                         let entries = entries
                             .iter()
                             .map(|entry| ironvnc_softbuffer::RemoteItem {
@@ -1102,9 +1096,9 @@ fn poll_session_events(
                                     RemoteObjectType::Directory => ironvnc_softbuffer::RemoteItemType::Directory,
                                     RemoteObjectType::File => ironvnc_softbuffer::RemoteItemType::File,
                                 },
-                                creation_time: offset_date_time_to_system_time(entry.creation_time),
-                                access_time: offset_date_time_to_system_time(entry.access_time),
-                                write_time: offset_date_time_to_system_time(entry.write_time),
+                                creation_time: entry.creation_time,
+                                access_time: entry.access_time,
+                                write_time: entry.write_time,
                                 size: entry.size,
                                 name: entry.name.to_string(),
                             })
