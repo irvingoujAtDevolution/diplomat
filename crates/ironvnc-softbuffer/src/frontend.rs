@@ -7,7 +7,7 @@ use ironvnc_clipboard::CliprdrProxyTx;
 use ironvnc_input::{Keysym, NO_SYMBOL};
 use softbuffer::Surface;
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalPosition, LogicalSize};
+use winit::dpi::{LogicalPosition, LogicalSize, PhysicalSize};
 use winit::event::{self, KeyEvent, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, NativeKey};
@@ -25,8 +25,8 @@ use crate::{
     SelectRemoteDisplayEvent,
 };
 
-const MIN_LOGICAL_WIDTH: u32 = 128;
-const MIN_LOGICAL_HEIGHT: u32 = 128;
+const MIN_PHYSICAL_WIDTH: u32 = 128;
+const MIN_PHYSICAL_HEIGHT: u32 = 128;
 
 const CHAT_WINDOW_WIDTH: u16 = 800;
 const CHAT_WINDOW_HEIGHT: u16 = 600;
@@ -127,11 +127,6 @@ impl Frontend {
     }
 }
 
-fn get_window_logical_size(window: &Window) -> LogicalSize<u32> {
-    let physical_size = window.inner_size();
-    physical_size.to_logical(window.scale_factor())
-}
-
 impl ApplicationHandler<RemoteEvent> for FrontendState {
     fn resumed(&mut self, _: &ActiveEventLoop) {
         self.window.set_resizable(false);
@@ -148,24 +143,24 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
 
         match event {
             RemoteEvent::FramebufferUpdate(regions) => {
-                let logical_size = get_window_logical_size(&self.window);
+                let physical_size = self.window.inner_size();
 
                 // We can have width and height equal 0 if window is minimized.
-                if logical_size.width == 0 || logical_size.height == 0 {
+                if physical_size.width == 0 || physical_size.height == 0 {
                     return;
                 }
 
                 self.surface
                     .resize(
-                        NonZeroU32::new(logical_size.width).unwrap(),
-                        NonZeroU32::new(logical_size.height).unwrap(),
+                        NonZeroU32::new(physical_size.width).unwrap(),
+                        NonZeroU32::new(physical_size.height).unwrap(),
                     )
                     .unwrap();
 
                 let mut dst = self.surface.buffer_mut().expect("surface buffer");
 
                 // NOTE: Since softbuffer is using u32, we really mean the width, not the stride
-                let surface_width = usize::try_from(logical_size.width).unwrap();
+                let surface_width = usize::try_from(physical_size.width).unwrap();
 
                 for region in &regions {
                     for (dst_row, src_row) in dst
@@ -240,20 +235,15 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                 self.window.set_resizable(resizable);
             }
             RemoteEvent::ResolutionChange { width, height } => {
-                let current_logical_size =
-                    LogicalSize::<u32>::from_physical(self.window.inner_size(), self.window.scale_factor());
+                let current_size = self.window.inner_size();
 
                 let width = width.try_into().expect("width won't exceed u32::MAX (4294967295)");
                 let height = height.try_into().expect("height won't exceed u32::MAX (4294967295)");
-                let new_logical_size = LogicalSize::new(width, height);
+                let new_size = PhysicalSize::new(width, height);
 
                 // Do nothing if the current size is identical.
-                if new_logical_size != current_logical_size {
-                    let _ = self.window.request_inner_size(new_logical_size);
-
-                    self.surface
-                        .resize(NonZeroU32::new(width).unwrap(), NonZeroU32::new(height).unwrap())
-                        .unwrap();
+                if new_size != current_size {
+                    let _ = self.window.request_inner_size(new_size);
 
                     reconfigure_window_min_max(self.window.deref());
                 }
@@ -264,7 +254,7 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
             } => {
                 let _ = self
                     .window
-                    .request_inner_size(LogicalSize::new(framebuffer_width, framebuffer_height));
+                    .request_inner_size(PhysicalSize::new(framebuffer_width, framebuffer_height));
             }
             RemoteEvent::Chat(event) => {
                 if let Err(err) = handle_chat_event(
@@ -321,12 +311,25 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                     let logical_size = LogicalSize::<u32>::from_physical(physical_size, self.window.scale_factor());
                     debug!(?physical_size, ?logical_size, "Resized");
 
-                    let width: u16 = logical_size.width.try_into().unwrap();
-                    let height: u16 = logical_size.height.try_into().unwrap();
+                    let width: u16 = physical_size.width.try_into().unwrap();
+                    let height: u16 = physical_size.height.try_into().unwrap();
 
                     reconfigure_window_min_max(self.window.deref());
 
                     input_callback.on_event(UiEvent::WindowResize { width, height });
+                }
+                WindowEvent::ScaleFactorChanged {
+                    mut inner_size_writer, ..
+                } => {
+                    let current_size = self.window.inner_size();
+
+                    // Keep physical window dimensions constant since the Surface buffer is written in the physical pixels, not logical.
+                    match inner_size_writer
+                        .request_inner_size(PhysicalSize::new(current_size.width, current_size.height))
+                    {
+                        Ok(_) => (),
+                        Err(err) => *exit_result_ref = Err(anyhow::Error::new(err)),
+                    }
                 }
                 WindowEvent::CloseRequested => event_loop.exit(),
                 WindowEvent::DroppedFile(path) => {
@@ -828,7 +831,7 @@ fn reconfigure_window_min_max(window: &Window) {
     // as `winit` have max_inner_size equal to min_inner_size by default (confirmed on Wayland), so the resize range is 0.
     if let Some(monitor) = window.current_monitor() {
         window.set_max_inner_size(Some(monitor.size()));
-        window.set_min_inner_size(Some(LogicalSize::new(MIN_LOGICAL_WIDTH, MIN_LOGICAL_HEIGHT)));
+        window.set_min_inner_size(Some(PhysicalSize::new(MIN_PHYSICAL_WIDTH, MIN_PHYSICAL_HEIGHT)));
     }
 }
 
