@@ -34,16 +34,13 @@ impl FileTransferWindow for NativeFileTransferWindow {
                     }))
             }
             FileTransferWindowContent::FileTransferStatus(status) => match status {
-                FileTransferStatus::Started => self
-                    .file_transfer_ui
-                    .queue_message(FileTransferUiMessage::FileTransferStateChanged(FileTransferState::Idle)),
                 FileTransferStatus::InProgress(progress) => {
                     self.file_transfer_ui
                         .queue_message(FileTransferUiMessage::FileTransferStateChanged(
                             FileTransferState::Ongoing { progress },
                         ))
                 }
-                FileTransferStatus::Finished => self
+                FileTransferStatus::Idle => self
                     .file_transfer_ui
                     .queue_message(FileTransferUiMessage::FileTransferStateChanged(FileTransferState::Idle)),
             },

@@ -52,6 +52,7 @@ pub enum FileTransferUiMessage {
 #[derive(Debug, Clone, PartialEq)]
 pub enum FileTransferState {
     Idle,
+    Pending,
     Ongoing { progress: f32 },
 }
 
@@ -292,6 +293,7 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
             FileTransferUiMessage::ItemDropped(path) => {
                 if !self.current_directory.directory_path.is_empty() {
                     if self.file_transfer_progress == FileTransferState::Idle {
+                        self.file_transfer_progress = FileTransferState::Pending;
                         self.file_transfer_ui.upload_item(
                             path,
                             self.current_directory.directory_path.clone(),
@@ -305,6 +307,8 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
                 }
             }
             FileTransferUiMessage::DownloadItem(item) => {
+                self.file_transfer_progress = FileTransferState::Pending;
+
                 let parent = self.current_directory.directory_path.clone();
                 match item.ty {
                     RemoteItemType::Directory => {

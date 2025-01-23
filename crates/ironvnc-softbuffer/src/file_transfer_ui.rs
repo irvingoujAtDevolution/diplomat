@@ -79,9 +79,8 @@ pub enum FileTransferContent {
 
 #[derive(PartialEq)]
 pub enum FileTransferStatus {
-    Started,
     InProgress(f32),
-    Finished,
+    Idle,
 }
 
 pub(crate) fn spawn_file_transfer_ui_window(

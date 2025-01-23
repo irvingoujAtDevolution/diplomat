@@ -1046,7 +1046,6 @@ fn poll_session_events(
                         transferred_bytes: 0,
                         kind,
                     });
-                    frontend_handle.emit_file_transfer_status(FileTransferStatus::Started);
                 }
                 FileTransferEvent::TransferredChunk { size } => {
                     if let Some(file_transfer_ctx) = &mut session.ctx.file_transfer_ctx {
@@ -1072,7 +1071,7 @@ fn poll_session_events(
 
                     session.ctx.file_transfer_ctx = None;
 
-                    frontend_handle.emit_file_transfer_status(FileTransferStatus::Finished);
+                    frontend_handle.emit_file_transfer_status(FileTransferStatus::Idle);
 
                     // After the file transfer ends, we need to send FramebufferUpdateRequest to the server,
                     // so it continues to send graphical updates.
@@ -1081,7 +1080,7 @@ fn poll_session_events(
                 FileTransferEvent::FileTransferFailed { error } => {
                     error!(?error, "File transfer finished with an error");
 
-                    frontend_handle.emit_file_transfer_status(FileTransferStatus::Finished);
+                    frontend_handle.emit_file_transfer_status(FileTransferStatus::Idle);
 
                     session.ctx.file_transfer_ctx = None;
 
