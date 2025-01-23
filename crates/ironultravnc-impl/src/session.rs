@@ -7,11 +7,14 @@ use ironultravnc_pdu::file_transfer::{
     FileStatus, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferHeaderResponse,
     UltraFileTransferVersion,
 };
-use ironvnc_core::{cast_int, cast_length, Decode, Encode, Error, FindLength, TypeTag, VncStr, WriteBuf};
+use ironvnc_core::{cast_int, cast_length, Decode, Encode, EncodingId, Error, FindLength, TypeTag, VncStr, WriteBuf};
 use ironvnc_file_transfer::{FileSystemProvider, WinPath, WinPathBuf, ZipArchiver};
+use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
+use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
     make_action_handler, FileTransferCommand, FileTransferCommandStatus, FileTransferEvent, FileTransferKind,
-    MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset, SessionResult,
+    FramebufferUpdateHandler, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset,
+    SessionResult,
 };
 
 use crate::chat::{on_client_chat_action, UltraChatMessageHandler};
@@ -24,6 +27,17 @@ pub struct UltraPreset;
 
 impl SessionPreset for UltraPreset {
     fn apply(&mut self, session: &mut Session) {
+        // The UltraVNC server has an issue when sometimes it does not send a full initial framebuffer
+        // update resulting in visual artifacts.
+        // If the initial framebuffer is not full, we request a full framebuffer update again
+        // with the incremental value set to 0, to prevent artifacts.
+        session.register_request_update_handler(UltraFramebufferUpdate {
+            incremental: false,
+            initial_framebuffer: true,
+            framebuffer_width: session.ctx.framebuffer.width(),
+            framebuffer_height: session.ctx.framebuffer.height(),
+        });
+
         session.register_message_handler(UltraFileTransferHandler);
         session.register_action_handler(make_action_handler(on_session_open));
         session.register_action_handler(make_action_handler(on_session_end));
@@ -332,6 +346,55 @@ fn file_transfer_failed(ctx: &mut SessionCtx, error: anyhow::Error) -> SessionRe
         }));
 
     Ok(())
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+struct UltraFramebufferUpdate {
+    incremental: bool,
+    initial_framebuffer: bool,
+    framebuffer_width: usize,
+    framebuffer_height: usize,
+}
+
+impl FramebufferUpdateHandler for UltraFramebufferUpdate {
+    fn request_update(&self, session: &Session, out: &mut WriteBuf) -> Result<usize, Error> {
+        FramebufferUpdateRequest {
+            incremental: self.incremental,
+            x_position: 0,
+            y_position: 0,
+            width: cast_int!(session.ctx.framebuffer.width(), "FramebufferUpdateRequest", "width")?,
+            height: cast_int!(session.ctx.framebuffer.height(), "FramebufferUpdateRequest", "height")?,
+        }
+        .encode_buf(out)
+    }
+
+    fn on_framebuffer_update(&mut self, _: &[u8], update: &FramebufferUpdate<'_>) {
+        if self.initial_framebuffer {
+            self.incremental = false;
+
+            for rectangle in &update.rectangles {
+                let header = rectangle.header;
+
+                // https://github.com/rfbproto/rfbproto/blob/d1d7091e46fbacf9a72f69a1cb06bf06b9589493/rfbproto.rst#extendeddesktopsize-pseudo-encoding
+                // A consequence of this is that a client must not respond to an ExtendedDesktopSize
+                // rectangle by sending a FramebufferUpdateRequest with incremental set to zero.
+                // Doing so would make the system go into an infinite loop.
+                if header.encoding_type == EncodingId::EXTENDED_DESKTOP_SIZE {
+                    self.incremental = true;
+                    return;
+                }
+
+                // If we received a full framebuffer update, we can set incremental to true.
+                if usize::from(header.width) == self.framebuffer_width
+                    && usize::from(header.height) == self.framebuffer_height
+                {
+                    self.initial_framebuffer = false;
+                    self.incremental = true;
+                    break;
+                }
+            }
+        }
+    }
 }
 
 /// An action to download a file or a folder from the server.
