@@ -31,7 +31,8 @@ impl CompressionLevel {
     }
 
     pub fn fast() -> Self {
-        CompressionLevel::Level1
+        // `zlib-rs` barely compress data with the first compression level, so we need to use the second one.
+        CompressionLevel::Level2
     }
 
     pub fn none() -> Self {
@@ -139,7 +140,8 @@ impl Default for CompressionConfig {
         Self {
             header_included: false,
             flush_compress: FlushCompress::Finish,
-            compression_level: CompressionLevel::fast(),
+            // `zlib-rs` barely compress data with the first compression level, so we need to use the second one.
+            compression_level: CompressionLevel::Level2,
             output_buffer_size: CHUNK_SIZE,
         }
     }
