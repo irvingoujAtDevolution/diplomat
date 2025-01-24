@@ -27,4 +27,4 @@ ironvnc-session.workspace = true
 ironvnc-idrac-pdu.workspace = true
 ironvnc-idrac-impl.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
-anyhow = "1.0.94"
+anyhow = "1.0.95"

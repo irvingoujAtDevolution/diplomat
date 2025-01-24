@@ -32,7 +32,7 @@ ironvnc-clipboard-types.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 rgb = { version = "0.8", default-features = false }
-imgref = "1.10"
+imgref = "1.11"
 
 # for the VNC authentication security type
 ecb = "0.1"

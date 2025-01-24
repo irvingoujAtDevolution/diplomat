@@ -19,7 +19,7 @@ harness = true
 [dependencies]
 ironvnc-core.workspace = true
 bytes = "1.9"
-tokio = { version = "1.42", features = ["rt", "macros"] }
+tokio = { version = "1.43", features = ["rt", "macros"] }
 
 [dev-dependencies]
 ironvnc-rfc6143-pdu.workspace = true
