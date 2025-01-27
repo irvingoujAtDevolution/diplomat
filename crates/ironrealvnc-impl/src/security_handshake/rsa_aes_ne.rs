@@ -127,7 +127,7 @@ fn arbitrary_private_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<R
     check_if_data_is_valid_for_big_uint(&e)?;
 
     let d: Vec<u32> = u.arbitrary::<Vec<u32>>()?;
-    check_if_data_is_valid_for_big_uint(&e)?;
+    check_if_data_is_valid_for_big_uint(&d)?;
 
     let primes = u.arbitrary::<Vec<Vec<u32>>>()?;
     for prime in primes.iter() {
