@@ -25,6 +25,6 @@ diplomat-runtime = "0.8"
 ironvnc = { workspace = true, features = ["full"] }
 ironvnc-clipboard-types = { workspace = true }
 rand_core = { version = "0.6", features = ["getrandom"] }
-thiserror = "1.0"
+thiserror = "2.0"
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
