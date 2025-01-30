@@ -40,8 +40,8 @@ use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::StreamWrapper;
 use ironvnc_softbuffer::{
-    ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FrontendHandle, InputEvent,
-    RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
+    ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FileTransferUiSettings, FrontendHandle,
+    InputEvent, RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
 };
 use ironvnc_tokio::{ErasedReadWrite, FilteredStream, LocalTokioFramed, TokioRa2Stream};
 use smallvec::SmallVec;
@@ -578,6 +578,13 @@ async fn ignite_session(
 
     if security == SecurityType::ULTRA {
         builder.add_preset(UltraPreset);
+        frontend_handle.emit_file_transfer_update_ui_settings(FileTransferUiSettings {
+            // Canceling the file transfer process and closing the file transfer window during an active transfer
+            // are not allowed due to the UltraVNC server issue.
+            // The server does not process incoming messages during the transfer,
+            // making it impossible to stop the file transfer using `Abort` message.
+            cancel_transfer: false,
+        });
     }
 
     if let Some(desktop_size) = options.requested_desktop_size {

@@ -111,6 +111,10 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
         }
     }
 
+    pub fn is_file_transfer_ongoing(&self) -> bool {
+        matches!(self.file_transfer_progress, FileTransferState::Ongoing { .. })
+    }
+
     fn list_drives(&self) -> Column<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         column(self.drives.iter().map(|drive| {
             button(text(drive.letter.to_string()).align_x(iced::alignment::Horizontal::Center))

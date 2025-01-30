@@ -58,6 +58,11 @@ impl FileTransferWindow for NativeFileTransferWindow {
 
         Ok(())
     }
+
+    fn is_file_transfer_ongoing(&self) -> bool {
+        let file_transfer = self.file_transfer_ui.application_view();
+        file_transfer.is_file_transfer_ongoing()
+    }
 }
 
 impl ChildWindow for NativeFileTransferWindow {

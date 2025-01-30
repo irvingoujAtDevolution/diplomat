@@ -14,15 +14,13 @@ use winit::keyboard::{Key, NativeKey};
 pub use winit::raw_window_handle::RawWindowHandle;
 use winit::window::{Window, WindowId};
 
-use crate::file_transfer_ui::{
-    handle_file_transfer_ui_event, spawn_file_transfer_ui_window, FileTransferUiFactory, FileTransferWindow,
-};
+use crate::file_transfer_ui::FileTransferUiFactory;
 use crate::handle::{FrontendHandle, RemoteEvent};
 use crate::input_event::{UiEvent, UiEventCallback};
 use crate::window::{spawn_child_window, ChatFactory, SelectDisplayFactory};
 use crate::{
-    Chat, ChatRemoteEvent, ChatUiEvent, FileTransferUiEvent, InputEvent, RemoteDisplay, SelectDisplay,
-    SelectRemoteDisplayEvent,
+    Chat, ChatRemoteEvent, ChatUiEvent, FileTransferUi, FileTransferUiEvent, InputEvent, RemoteDisplay, SelectDisplay,
+    SelectRemoteDisplayEvent, UpdateSettingsEvent,
 };
 
 const MIN_PHYSICAL_WIDTH: u32 = 128;
@@ -40,7 +38,7 @@ struct FrontendState {
     input_callback: Option<UiEventCallback>,
     chat: Option<Box<dyn Chat>>,
     select_display: Option<Box<dyn SelectDisplay>>,
-    file_transfer_ui: Option<Box<dyn FileTransferWindow>>,
+    file_transfer_ui: FileTransferUi,
     cursor_visible: bool,
     chat_factory: Option<Box<dyn ChatFactory>>,
     select_display_factory: Option<Box<dyn SelectDisplayFactory>>,
@@ -82,7 +80,7 @@ impl Frontend {
                 input_callback: None,
                 chat: None,
                 select_display: None,
-                file_transfer_ui: None,
+                file_transfer_ui: FileTransferUi::default(),
                 cursor_visible: false,
                 chat_factory: None,
                 select_display_factory: None,
@@ -280,10 +278,13 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                 }
             }
             RemoteEvent::FileTransfer(event) => {
-                if let Err(err) = handle_file_transfer_ui_event(&mut self.file_transfer_ui, event) {
+                if let Err(err) = self.file_transfer_ui.handle_file_transfer_ui_event(event) {
                     *exit_result_ref = Err(err);
                 }
             }
+            RemoteEvent::UpdateSettings(event) => match event {
+                UpdateSettingsEvent::FileTransferUi(settings) => self.file_transfer_ui.settings = settings,
+            },
         }
 
         if input_callback.is_closed() {
@@ -363,15 +364,14 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                                     }
                                 } else if key == Keysym::F2 && self.select_display.is_none() {
                                     input_callback.on_event(UiEvent::SelectDisplaysRequested);
-                                } else if key == Keysym::F3 && self.file_transfer_ui.is_none() {
+                                } else if key == Keysym::F3 && self.file_transfer_ui.window.is_none() {
                                     if let Some(file_transfer_ui_factory) = self.file_transfer_ui_factory.as_ref() {
-                                        match spawn_file_transfer_ui_window(
+                                        match self.file_transfer_ui.spawn_file_transfer_ui_window(
                                             &self.window,
                                             event_loop,
                                             file_transfer_ui_factory.as_ref(),
                                         ) {
-                                            Ok(spawned_file_transfer_ui) => {
-                                                self.file_transfer_ui = Some(spawned_file_transfer_ui);
+                                            Ok(()) => {
                                                 input_callback
                                                     .on_event(UiEvent::FileTransferUi(FileTransferUiEvent::Open));
                                                 input_callback
@@ -534,19 +534,25 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
             }
         } else if self
             .file_transfer_ui
+            .window
             .as_ref()
             .is_some_and(|file_transfer_ui| window_id == file_transfer_ui.window_id())
         {
             let file_transfer_ui_app = self
                 .file_transfer_ui
+                .window
                 .as_mut()
                 .expect("should be safe to unwrap() since we checked that chat isn't None above");
 
             let resl = if event == WindowEvent::CloseRequested {
-                let resl = file_transfer_ui_app.process_window_event(event);
-                input_callback.on_event(UiEvent::FileTransferUi(FileTransferUiEvent::Close));
-                self.file_transfer_ui = None;
-                resl
+                if file_transfer_ui_app.is_file_transfer_ongoing() && !self.file_transfer_ui.settings.cancel_transfer {
+                    Ok(())
+                } else {
+                    let resl = file_transfer_ui_app.process_window_event(event);
+                    input_callback.on_event(UiEvent::FileTransferUi(FileTransferUiEvent::Close));
+                    self.file_transfer_ui.window = None;
+                    resl
+                }
             } else {
                 file_transfer_ui_app.process_window_event(event)
             };
@@ -568,7 +574,7 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
             }
         }
 
-        if let Some(file_transfer_ui) = self.file_transfer_ui.as_mut() {
+        if let Some(file_transfer_ui) = self.file_transfer_ui.window.as_mut() {
             if let Err(err) = file_transfer_ui.poll_events() {
                 *exit_result_ref = Err(err);
             }

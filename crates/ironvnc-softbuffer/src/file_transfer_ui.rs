@@ -12,6 +12,7 @@ const FILE_TRANSFER_UI_WINDOW_HEIGHT: u16 = 600;
 pub trait FileTransferWindow: ChildWindow {
     fn content_update(&mut self, content: FileTransferWindowContent) -> anyhow::Result<()>;
     fn upload_file(&mut self, path: PathBuf) -> anyhow::Result<()>;
+    fn is_file_transfer_ongoing(&self) -> bool;
 }
 
 pub trait FileTransferUiFactory {
@@ -83,50 +84,76 @@ pub enum FileTransferStatus {
     Idle,
 }
 
-pub(crate) fn spawn_file_transfer_ui_window(
-    parent: &Window,
-    event_loop: &ActiveEventLoop,
-    file_transfer_ui_factory: &dyn FileTransferUiFactory,
-) -> anyhow::Result<Box<dyn FileTransferWindow>> {
-    let file_transfer_ui_window = spawn_child_window(
-        parent,
-        FILE_TRANSFER_UI_WINDOW_WIDTH,
-        FILE_TRANSFER_UI_WINDOW_HEIGHT,
-        event_loop,
-        "IronVNC File Transfer UI",
-    )
-    .context("failed to spawn a file transfer UI window")?;
-
-    file_transfer_ui_factory
-        .create(file_transfer_ui_window)
-        .context("failed to create a file transfer UI window")
+#[derive(Debug, Default, Copy, Clone, PartialEq)]
+pub struct FileTransferUiSettings {
+    pub cancel_transfer: bool,
 }
 
-pub(crate) fn handle_file_transfer_ui_event(
-    mut file_transfer_ui: &mut Option<Box<dyn FileTransferWindow>>,
-    event: FileTransferRemoteEvent,
-) -> anyhow::Result<()> {
-    if let Some(file_transfer_ui) = &mut file_transfer_ui {
-        match event {
-            FileTransferRemoteEvent::ContentUpdate(content) => match content {
-                FileTransferContent::CurrentDirectory {
-                    directory_path,
-                    entries,
-                } => file_transfer_ui.content_update(FileTransferWindowContent::Files {
-                    directory_path,
-                    entries,
-                })?,
-                FileTransferContent::Drives { entries } => {
-                    file_transfer_ui.content_update(FileTransferWindowContent::Drives { entries })?
-                }
-                FileTransferContent::FileTransferStatus(status) => {
-                    file_transfer_ui.content_update(FileTransferWindowContent::FileTransferStatus(status))?
-                }
-            },
-            FileTransferRemoteEvent::UploadFile(path) => file_transfer_ui.upload_file(path)?,
-        }
-
-        file_transfer_ui.poll_events()?
+impl FileTransferUiSettings {
+    pub fn new() -> Self {
+        Self::default()
     }
-    Ok(())
+
+    pub fn with_cancel_transfer(mut self) -> Self {
+        self.cancel_transfer = true;
+        self
+    }
+}
+
+#[derive(Default)]
+pub struct FileTransferUi {
+    pub window: Option<Box<dyn FileTransferWindow>>,
+    pub settings: FileTransferUiSettings,
+}
+
+impl FileTransferUi {
+    pub(crate) fn spawn_file_transfer_ui_window(
+        &mut self,
+        parent: &Window,
+        event_loop: &ActiveEventLoop,
+        file_transfer_ui_factory: &dyn FileTransferUiFactory,
+    ) -> anyhow::Result<()> {
+        let file_transfer_ui_window = spawn_child_window(
+            parent,
+            FILE_TRANSFER_UI_WINDOW_WIDTH,
+            FILE_TRANSFER_UI_WINDOW_HEIGHT,
+            event_loop,
+            "IronVNC File Transfer UI",
+        )
+        .context("failed to spawn a file transfer UI window")?;
+
+        self.window = Some(
+            file_transfer_ui_factory
+                .create(file_transfer_ui_window)
+                .context("failed to create a file transfer UI window")?,
+        );
+
+        Ok(())
+    }
+
+    pub(crate) fn handle_file_transfer_ui_event(&mut self, event: FileTransferRemoteEvent) -> anyhow::Result<()> {
+        if let Some(file_transfer_ui) = &mut self.window {
+            match event {
+                FileTransferRemoteEvent::ContentUpdate(content) => match content {
+                    FileTransferContent::CurrentDirectory {
+                        directory_path,
+                        entries,
+                    } => file_transfer_ui.content_update(FileTransferWindowContent::Files {
+                        directory_path,
+                        entries,
+                    })?,
+                    FileTransferContent::Drives { entries } => {
+                        file_transfer_ui.content_update(FileTransferWindowContent::Drives { entries })?
+                    }
+                    FileTransferContent::FileTransferStatus(status) => {
+                        file_transfer_ui.content_update(FileTransferWindowContent::FileTransferStatus(status))?
+                    }
+                },
+                FileTransferRemoteEvent::UploadFile(path) => file_transfer_ui.upload_file(path)?,
+            }
+
+            file_transfer_ui.poll_events()?
+        }
+        Ok(())
+    }
 }

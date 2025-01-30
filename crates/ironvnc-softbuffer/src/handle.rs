@@ -7,7 +7,7 @@ use ironvnc_graphics::ImgRegion;
 use smallvec::SmallVec;
 use winit::event_loop::EventLoopProxy;
 
-use crate::{FileTransferContent, FileTransferRemoteEvent, FileTransferStatus};
+use crate::{FileTransferContent, FileTransferRemoteEvent, FileTransferStatus, FileTransferUiSettings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum FrontendStatus {
@@ -61,6 +61,7 @@ pub(crate) enum RemoteEvent {
     Chat(ChatRemoteEvent),
     SelectDisplay(SelectRemoteDisplayEvent),
     FileTransfer(FileTransferRemoteEvent),
+    UpdateSettings(UpdateSettingsEvent),
     Terminated(anyhow::Result<()>),
 }
 
@@ -179,6 +180,12 @@ impl FrontendHandle {
         self.send_event_impl(RemoteEvent::FileTransfer(FileTransferRemoteEvent::UploadFile(path)))
     }
 
+    pub fn emit_file_transfer_update_ui_settings(&self, settings: FileTransferUiSettings) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::UpdateSettings(UpdateSettingsEvent::FileTransferUi(
+            settings,
+        )))
+    }
+
     fn send_event_impl(&self, event: RemoteEvent) -> FrontendStatus {
         match self.proxy.send_event(event) {
             Ok(()) => FrontendStatus::Running,
@@ -208,4 +215,8 @@ pub struct RemoteDisplay {
     pub width: usize,
     pub height: usize,
     pub scale_factor: f64,
+}
+
+pub enum UpdateSettingsEvent {
+    FileTransferUi(FileTransferUiSettings),
 }

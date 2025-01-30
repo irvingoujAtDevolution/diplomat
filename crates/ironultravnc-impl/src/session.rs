@@ -44,7 +44,6 @@ impl SessionPreset for UltraPreset {
         session.register_action_handler(make_action_handler(on_file_download));
         session.register_action_handler(make_action_handler(on_directory_download));
         session.register_action_handler(make_action_handler(on_file_transfer_upload));
-        session.register_action_handler(make_action_handler(on_file_transfer_abort_action));
         session.register_action_handler(make_action_handler(on_send_next_file_chunk));
         session.register_action_handler(make_action_handler(on_create_remote_directory_action));
         session.register_action_handler(make_action_handler(on_delete_remote_file_action));
@@ -324,18 +323,6 @@ fn abort_file_transfer_session(ctx: &mut SessionCtx, out: &mut WriteBuf) -> Sess
     Ok(())
 }
 
-fn file_transfer_finished(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
-    abort_file_transfer_session(ctx, out)?;
-
-    // Since the file transfer is finished, enable FramebufferUpdateRequest's.
-    ctx.continuous_updates = false;
-
-    ctx.event_queue
-        .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished {}));
-
-    Ok(())
-}
-
 fn file_transfer_failed(ctx: &mut SessionCtx, error: anyhow::Error) -> SessionResult<()> {
     // Since the file transfer is finished, enable FramebufferUpdateRequest's.
     ctx.continuous_updates = false;
@@ -585,24 +572,6 @@ fn on_send_next_file_chunk_impl(ctx: &mut SessionCtx, out: &mut WriteBuf) -> Ses
 
         ctx.event_queue
             .enqueue(SessionEvent::FileTransfer(FileTransferEvent::TransferredChunk { size }));
-    }
-
-    Ok(())
-}
-
-/// An action to abort an ongoing file transfer.
-#[derive(Copy, Clone)]
-pub struct FileTransferAbortAction;
-
-impl SessionAction for FileTransferAbortAction {}
-
-fn on_file_transfer_abort_action(
-    _: FileTransferAbortAction,
-    ctx: &mut SessionCtx,
-    out: &mut WriteBuf,
-) -> SessionResult<()> {
-    if let Err(err) = file_transfer_finished(ctx, out) {
-        file_transfer_failed(ctx, anyhow!("failed to open a file transfer session: {err}"))?;
     }
 
     Ok(())

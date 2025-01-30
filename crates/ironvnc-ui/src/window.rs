@@ -64,6 +64,10 @@ impl<P: Program<Renderer = TinySkiaRenderer>> IcedWindow<P> {
         self.window.id()
     }
 
+    pub fn application_view(&self) -> &P {
+        self.state.program()
+    }
+
     fn viewport(&self) -> Viewport {
         let physical_size = self.window.inner_size();
         Viewport::with_physical_size(

@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context};
 use ironultravnc_impl::{
-    ultra_file_transfer_chunk_checksum, DirectoryDownloadAction, FileDownloadAction, FileTransferAbortAction,
-    FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
-    FileTransferUploadAction, UltraFileTransferCtx, UltraPreset, ULTRA_FT_BLOCK_SIZE,
+    ultra_file_transfer_chunk_checksum, DirectoryDownloadAction, FileDownloadAction, FileTransferSendNextChunkAction,
+    FileTransferSessionEndAction, FileTransferSessionOpenAction, FileTransferUploadAction, UltraFileTransferCtx,
+    UltraPreset, ULTRA_FT_BLOCK_SIZE,
 };
 use ironultravnc_pdu::file_transfer::UltraFileTransfer::SessionEnd;
 use ironultravnc_pdu::file_transfer::{
@@ -1031,76 +1031,6 @@ fn verify_file_packets(
     }
 
     Ok(ready_to_process)
-}
-
-#[test]
-fn transfer_ends_after_abort_action() {
-    let (mut session, mut ready_to_process) =
-        session_bootstrap(InMemoryFileSystemProvider::default(), MockZipArchiver::default());
-    let mut session_events;
-    let mut out = WriteBuf::new();
-
-    let path = r"C:\Users\user\Desktop\test";
-    let compression = false;
-
-    (ready_to_process, _) = session_perform_action(
-        &mut session,
-        FileDownloadAction {
-            path: WinPathBuf::from(path),
-            compression,
-        },
-        ready_to_process,
-        &mut out,
-    )
-    .unwrap();
-
-    {
-        let expected_message = UltraFileTransfer::FileTransferRequest(FileTransferRequest {
-            compression,
-            path: VncStr::from_slice(path.as_bytes()),
-        });
-
-        assert_encoded_expected_message(expected_message, &mut out);
-    }
-
-    let msg = UltraFileTransfer::FileHeader(FileHeader {
-        path: VncStr::from_slice(path.as_bytes()),
-        status: FileStatus::Opened {
-            size: 0,
-            timestamp: None,
-        },
-    });
-
-    (ready_to_process, session_events) = session_input_message(&mut session, msg, ready_to_process, &mut out).unwrap();
-    out.clear();
-    {
-        let expected = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "test".to_string(),
-            size: 0,
-            kind: FileTransferKind::Download,
-        });
-
-        assert_eq!(expected, session_events[0]);
-    }
-
-    (_, session_events) =
-        session_perform_action(&mut session, FileTransferAbortAction, ready_to_process, &mut out).unwrap();
-
-    {
-        let expected_message = UltraFileTransfer::Abort(Abort {
-            permission: 0,
-            version: UltraFileTransferVersion::V3,
-        });
-        assert_encoded_expected_message(expected_message, &mut out);
-
-        assert_eq!(
-            SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished),
-            session_events[0],
-        );
-    }
-
-    let ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
-    assert!(!ctx.is_session_running());
 }
 
 #[test]
