@@ -1,3 +1,3 @@
 # IronVNC Viewer
 
-Basic CLI application for testing purposes.
+Portable VNC viewer without GPU acceleration.

@@ -1,7 +1,8 @@
 [package]
 name = "ironvnc-tokio"
 version = "0.1.0"
-description = "ironvnc-async traits implementation above Tokio’s traits"
+readme = "README.md"
+description = "ironvnc-async traits implementation leveraging Tokio’s traits"
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true

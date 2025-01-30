@@ -6,6 +6,7 @@ Tests for extra tier crates:
 - ironvnc-rfbext-impl
 - ironvnc-qemu-impl
 - ironvnc-vmware-impl
+- ironvnc-idrac-impl
 - ironrealvnc-impl
 - irontightvnc-impl
 - ironultravnc-impl

@@ -1,12 +1,12 @@
 use std::path::PathBuf;
 
 use anyhow::Context;
-use ironvnc_iced::{
-    Color, FileTransferState, FileTransferUi, FileTransferUiContent, FileTransferUiMessage, IcedWindow, Theme,
-};
 use ironvnc_softbuffer::{
     ChildWindow, FileTransferStatus, FileTransferUiFactory, FileTransferWindow, FileTransferWindowContent, Window,
     WindowEvent, WindowId,
+};
+use ironvnc_ui::{
+    Color, FileTransferState, FileTransferUi, FileTransferUiContent, FileTransferUiMessage, IcedWindow, Theme,
 };
 
 use crate::vnc_ui_event_handler::VncUiEventHandler;

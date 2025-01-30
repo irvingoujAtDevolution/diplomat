@@ -1,5 +1,5 @@
 [package]
-name = "ironvnc-iced"
+name = "ironvnc-ui"
 version = "0.1.0"
 readme = "README.md"
 description = "UI elements implementation via iced-rs"

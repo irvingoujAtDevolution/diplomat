@@ -1,7 +1,7 @@
-use ironvnc_iced::{Color, DisplaySelectUi, IcedWindow, Theme};
 use ironvnc_softbuffer::{
     ChildWindow, RemoteDisplay, SelectDisplay, SelectDisplayFactory, Window, WindowEvent, WindowId,
 };
+use ironvnc_ui::{Color, DisplaySelectUi, IcedWindow, Theme};
 
 use crate::vnc_ui_event_handler::VncUiEventHandler;
 

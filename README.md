@@ -40,7 +40,12 @@ A collection of Rust crates providing an implementation of the Virtual Network C
 - `ironvnc-qemu-impl`: QEMU VNC session preset and authentication methods implementation.
 - `ironvnc-vmware-pdu`: PDU encoding and decoding for VMware VNC.
 - `ironvnc-vmware-impl`: VMware VNC session preset and authentication methods implementation.
+- `ironvnc-idrac-pdu`: PDU encoding and decoding for iDRAC.
+- `ironvnc-idrac-impl`: iDRAC session preset and authentication methods implementation.
 - `ironvnc-async`: Provides `Future`s wrapping the connector state machines conveniently.
+- `ironvnc-tokio`: Provides ironvnc-async traits implementation leveraging Tokio’s traits.
+- `ironvnc-futures`: Provides ironvnc-async traits implementation leveraging futures’s traits.
+- `ironvnc-stream-filter`: Provides filters for `FilteredStream`.
 - `ironvnc-softbuffer`: `softbuffer`-based frontend for IronVNC viewer.
 - `ironvnc-viewer`: Portable VNC viewer without GPU acceleration.
 - `ironvnc-web`: WebAssembly high-level bindings targeting web browsers.
@@ -48,6 +53,10 @@ A collection of Rust crates providing an implementation of the Virtual Network C
 - `ironvnc-testsuite-extra`: IronVNC test suite for extra tier.
 - `ironvnc-fuzzing`: Provides test case generators and oracles for use with fuzzing.
 - `ironvnc-fuzz` (`fuzz` folder): Fuzz targets (or harnesses).
+- `ironvnc-clipboard-types`: Provides types for implementing a clipboard.
+- `ironvnc-clipboard`: Provides clipboard implementation for IronVNC clients.
+- `ironvnc-compression`: Provides a set of common compression algorithms for VNC protocol implementation.
+- `ironvnc-chat`: Provides structs for implementing a chat.
 - `ironvnc-file-transfer`: Provides file transfer-related traits.
 - `ironvnc-ui`: UI elements implemented via [iced-rs](https://github.com/iced-rs/iced).
 
@@ -66,45 +75,104 @@ flowchart RL
 		%% Foundational
 		ironvnc-core
 		ironvnc-input
-		ironvnc-graphics --> ironvnc-core
-		ironvnc-rfc6143-pdu --> ironvnc-core
-		ironvnc-connector --> ironvnc-rfc6143-pdu
-		ironvnc-session --> ironvnc-rfc6143-pdu
+		ironvnc-graphics
+        ironvnc-clipboard-types
+		ironvnc-rfc6143-pdu
 		ironvnc-rfc6143-impl --> ironvnc-rfc6143-pdu
+		ironvnc-session --> ironvnc-rfc6143-pdu
+		ironvnc-connector --> ironvnc-rfc6143-pdu
 
 		%% Other "pdu" crates
-		ironard-pdu --> ironvnc-core
-		ironvnc-rfbext-pdu --> ironvnc-core
-		ironvnc-qemu-pdu --> ironvnc-core
-		ironvnc-vmware-pdu --> ironvnc-core
-		ironrealvnc-pdu --> ironvnc-core
-		irontightvnc-pdu --> ironvnc-core
-		ironultravnc-pdu --> ironvnc-core
-		ironvencrypt-pdu --> ironvnc-core
-
-		%% Codecs
-		ironard-mvs --> ironvnc-graphics
+		ironard-pdu
+		ironultravnc-pdu
+		irontightvnc-pdu
+		ironvnc-idrac-pdu
+		ironvnc-rfbext-pdu
+		ironvnc-qemu-pdu
+		ironvnc-vmware-pdu
+		ironrealvnc-pdu
+		ironvencrypt-pdu
 	end
 
 	subgraph Extra tier
 		subgraph Impls
-			ironard-impl -->  ironard-mvs & ironard-pdu & ironvnc-rfc6143-impl
+			ironard-impl --> ironard-pdu
+			irontightvnc-impl --> irontightvnc-pdu
+			ironultravnc-impl --> ironultravnc-pdu
+			ironvnc-idrac-impl --> ironvnc-idrac-pdu
 			ironvnc-rfbext-impl --> ironvnc-rfbext-pdu
 			ironvnc-qemu-impl --> ironvnc-qemu-pdu
 			ironvnc-vmware-impl --> ironvnc-vmware-pdu
-			ironrealvnc-impl --> ironrealvnc-pdu
-			irontightvnc-impl --> irontightvnc-pdu
-			ironultravnc-impl --> ironultravnc-pdu
+			ironrealvnc-impl --> ironrealvnc-pdu			
 			ironvencrypt-impl --> ironvencrypt-pdu
 		end
 
-		Impls --> ironvnc-session & ironvnc-connector
+		subgraph Codecs
+			ironard-mvs --> ironvnc-graphics
+		end
 
-		ironvnc-async --> ironvnc-connector & ironvnc-session
-		ironvnc-softbuffer --> ironvnc-input
+		ironvnc-file-transfer
+        ironvnc-clipboard --> ironvnc-clipboard-types
+		ironvnc-compression
+		ironvnc-async
+		ironvnc-chat
+		ironvnc-connector
+		ironvnc-tokio
+        ironvnc-futures
 	end
 
-	ironvnc-viewer --> ironvnc-async & ironvnc-softbuffer & Impls
+    subgraph Native viewer
+		ironvnc-stream-filter
+        ironvnc-softbuffer --> ironvnc-input & ironvnc-graphics
+        ironvnc-ui --> ironvnc-softbuffer
+    	ironvnc-viewer --> ironvnc-tokio & ironvnc-stream-filter & ironvnc-softbuffer & ironvnc-ui & Impls
+    end
+
+    subgraph Web
+        ironvnc-web --> ironvnc-futures & Impls
+    end
+
+	%% Connections
+	ironvencrypt-pdu --> ironvnc-core
+	ironrealvnc-pdu --> ironvnc-core
+	ironvnc-vmware-pdu --> ironvnc-core
+	ironvnc-qemu-pdu --> ironvnc-core
+	ironvnc-rfbext-pdu --> ironvnc-core
+	irontightvnc-pdu --> ironvnc-core
+	ironultravnc-pdu --> ironvnc-core
+	ironvnc-compression --> ironvnc-core
+	ironvnc-file-transfer --> ironvnc-core
+	ironvnc-idrac-pdu --> ironvnc-core
+	ironard-pdu --> ironvnc-core
+	ironvnc-rfc6143-pdu --> ironvnc-core
+	ironvnc-graphics --> ironvnc-core
+
+	ironard-impl --> ironard-mvs
+
+	ironultravnc-impl --> ironvnc-chat
+	ironvnc-idrac-impl --> ironvnc-chat
+
+	irontightvnc-impl --> ironvnc-file-transfer
+	ironultravnc-impl --> ironvnc-file-transfer
+
+	ironvnc-rfbext-impl --> ironvnc-compression
+	ironultravnc-impl --> ironvnc-compression
+	ironard-impl --> ironvnc-compression
+
+	ironvnc-futures --> ironvnc-async
+	ironvnc-tokio --> ironvnc-async
+
+	ironvnc-async --> ironvnc-connector
+	Impls --> ironvnc-connector
+
+	Impls --> ironvnc-session
+	ironvnc-chat --> ironvnc-session
+	ironvnc-async --> ironvnc-session
+	ironvnc-stream-filter --> ironvnc-session
+
+	ironvnc-web --> ironvnc-clipboard
+	ironvnc-viewer --> ironvnc-clipboard
+	ironvnc-softbuffer --> ironvnc-clipboard
 ```
 
 This approach results in a highly decoupled, parallel-compilable code and healthy compile times.

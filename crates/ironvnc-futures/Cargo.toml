@@ -1,7 +1,8 @@
 [package]
 name = "ironvnc-futures"
 version = "0.1.0"
-description = "ironvnc-async traits implementation above futures’s traits"
+readme = "README.md"
+description = "ironvnc-async traits implementation leveraging futures’s traits"
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true

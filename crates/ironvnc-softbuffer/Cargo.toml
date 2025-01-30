@@ -16,12 +16,10 @@ doctest = false
 test = false
 
 [dependencies]
-ironvnc-core.workspace = true
 ironvnc-clipboard.workspace = true
 ironvnc-clipboard-types.workspace = true
 ironvnc-graphics.workspace = true
 ironvnc-input.workspace = true
-ironvnc-rfc6143-pdu.workspace = true
 tracing.workspace = true
 softbuffer = "0.4"
 winit = { version = "0.30" }

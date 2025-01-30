@@ -1,7 +1,7 @@
 use ironvnc_clipboard::ClientClipboardMessageSender;
 use ironvnc_clipboard_types::Clipboard;
-use ironvnc_iced::{ClientChatMessageSender, DisplaySelector, FileTransferUiMessageSender};
 use ironvnc_softbuffer::{ChatUiEvent, FileTransferUiEvent, UiEvent};
+use ironvnc_ui::{ClientChatMessageSender, DisplaySelector, FileTransferUiMessageSender};
 use tokio::sync::mpsc;
 
 #[derive(Clone)]

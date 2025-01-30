@@ -1,6 +1,8 @@
 [package]
 name = "ironvnc-clipboard-types"
 version = "0.1.0"
+readme = "README.md"
+description = "Provides types for implementing a clipboard"
 edition.workspace = true
 license.workspace = true
 homepage.workspace = true

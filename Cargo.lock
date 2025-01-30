@@ -2393,20 +2393,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ironvnc-iced"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "iced",
- "iced_core",
- "iced_tiny_skia",
- "iced_winit",
- "ironvnc-softbuffer",
- "time",
- "tracing",
-]
-
-[[package]]
 name = "ironvnc-idrac-impl"
 version = "0.1.0"
 dependencies = [
@@ -2540,10 +2526,8 @@ dependencies = [
  "anyhow",
  "ironvnc-clipboard",
  "ironvnc-clipboard-types",
- "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",
- "ironvnc-rfc6143-pdu",
  "smallvec",
  "softbuffer",
  "time",
@@ -2652,6 +2636,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironvnc-ui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "iced",
+ "iced_core",
+ "iced_tiny_skia",
+ "iced_winit",
+ "ironvnc-softbuffer",
+ "time",
+ "tracing",
+]
+
+[[package]]
 name = "ironvnc-viewer"
 version = "0.1.0"
 dependencies = [
@@ -2665,9 +2663,9 @@ dependencies = [
  "ironvnc-async",
  "ironvnc-clipboard",
  "ironvnc-clipboard-types",
- "ironvnc-iced",
  "ironvnc-softbuffer",
  "ironvnc-tokio",
+ "ironvnc-ui",
  "native-dialog",
  "rand",
  "rand_core",
@@ -2675,7 +2673,6 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
- "time",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
@@ -2691,7 +2688,6 @@ dependencies = [
 name = "ironvnc-vmware-impl"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "arbitrary",
  "bitflags 2.8.0",
  "ironvnc-core",

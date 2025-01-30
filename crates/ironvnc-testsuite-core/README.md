@@ -13,6 +13,7 @@ Tests for core tier crates:
 - ironvnc-rfbext-pdu
 - ironvnc-qemu-pdu
 - ironvnc-vmware-pdu
+- ironvnc-idrac-pdu
 - ironrealvnc-pdu
 - irontightvnc-pdu
 - ironultravnc-pdu

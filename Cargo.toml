@@ -54,7 +54,7 @@ ironvnc = { version = "0.1", path = "crates/ironvnc" }
 ironvnc-vmware-impl = { version = "0.1", path = "crates/ironvnc-vmware-impl" }
 ironvnc-vmware-pdu = { version = "0.1", path = "crates/ironvnc-vmware-pdu" }
 ironvnc-file-transfer = { version = "0.1", path = "crates/ironvnc-file-transfer" }
-ironvnc-iced = { version = "0.1", path = "crates/ironvnc-ui" }
+ironvnc-ui = { version = "0.1", path = "crates/ironvnc-ui" }
 
 tracing = "0.1"
 

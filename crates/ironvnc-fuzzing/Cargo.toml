@@ -2,7 +2,8 @@
 name = "ironvnc-fuzzing"
 version = "0.0.0"
 edition = "2021"
-description = "Provides test case generators and oracles for use with IronVNC fuzzing"
+readme = "README.md"
+description = "Provides test case generators and oracles for using fuzzing on IronVNC types"
 publish = false
 
 [lib]
