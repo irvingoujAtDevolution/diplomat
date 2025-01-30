@@ -3,75 +3,11 @@ use std::ops::Index;
 
 use ironard_impl::{ArdPreset, ArdSetDisplayAction};
 use ironard_pdu::{ArdCursorPosition, ArdDisplay2, ArdDisplayInfo2, ArdSetServerScaling};
-use ironvnc_core::{
-    define_encoding_set, DecodeOwned, Encode, Encoding, PixelFormat, Rectangle, RectangleHeader, VncSlice,
-    WellDefinedPdu, WriteBuf, WriteCursor,
-};
+use ironvnc_core::{define_encoding_set, Encoding, PixelFormat, RectangleHeader, WriteBuf};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
-use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
-use ironvnc_session::{ReadyToProcess, ResolutionQuality, Session, SessionAction, SessionResult};
+use ironvnc_session::{ReadyToProcess, ResolutionQuality, Session};
 
-fn session_digest_framebuffer_update<E: Encoding + Encode>(
-    session: &mut Session,
-    header: RectangleHeader,
-    encoding_message: E,
-    ready_to_process: ReadyToProcess,
-    out: &mut WriteBuf,
-) -> SessionResult<ReadyToProcess> {
-    let payload = encoding_message.encode_vec().unwrap();
-    let mut encoding_data = vec![0; payload.len() + E::TAG_LENGTH];
-    let mut cursor = WriteCursor::new(&mut encoding_data);
-    E::write_data(&mut cursor, &payload).unwrap();
-
-    let message = FramebufferUpdate {
-        rectangles: vec![Rectangle {
-            header,
-            encoding_data: VncSlice::from(encoding_data),
-        }],
-    };
-
-    let frame = message.encode_vec()?;
-    let must_poll = session.process_frame(&frame, out, ready_to_process)?;
-
-    let mut session_events = Vec::new();
-    while let Some(event) = session.pop_event(&must_poll) {
-        session_events.push(event);
-    }
-
-    let ready_to_process = session.poll_end(must_poll);
-    Ok(ready_to_process)
-}
-
-fn assert_encoded_expected_message<'a, T: WellDefinedPdu<'a> + Debug + PartialEq + DecodeOwned>(
-    expected_message: T,
-    out: &mut WriteBuf,
-) {
-    let decoded = T::decode_owned(out.filled()).unwrap();
-    assert_eq!(expected_message, decoded);
-    let decoded_length = decoded.frame_length();
-
-    let leftover = out.filled()[decoded_length..].to_vec();
-    out.clear();
-    out.write_slice(&leftover);
-}
-
-fn session_perform_action(
-    session: &mut Session,
-    action: impl SessionAction,
-    ready_to_process: ReadyToProcess,
-    out: &mut WriteBuf,
-) -> SessionResult<ReadyToProcess> {
-    let must_poll = session.process_action(action, out, ready_to_process)?;
-
-    let mut session_events = Vec::new();
-    while let Some(event) = session.pop_event(&must_poll) {
-        session_events.push(event);
-    }
-
-    let ready_to_process = session.poll_end(must_poll);
-
-    Ok(ready_to_process)
-}
+use crate::common::{assert_encoded_expected_message, session_digest_framebuffer_update, session_perform_action};
 
 fn ard_session(resolution_quality: ResolutionQuality, width: u16, height: u16) -> (Session, ReadyToProcess) {
     define_encoding_set! {
@@ -139,7 +75,7 @@ fn resolution_quality_high_implies_full_resolution() {
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -224,7 +160,7 @@ fn resolution_quality_high_scale_factor_2_screens() {
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_displays.clone(),
@@ -243,7 +179,7 @@ fn resolution_quality_high_scale_factor_2_screens() {
 
     let set_scaling_response = server_displays.clone();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         set_scaling_response.clone(),
@@ -259,7 +195,7 @@ fn resolution_quality_high_scale_factor_2_screens() {
     out.clear();
 
     // Set the display with scale factor 0.5.
-    let ready_to_process = session_perform_action(
+    let (ready_to_process, _) = session_perform_action(
         &mut session,
         ArdSetDisplayAction { display_id: 2 },
         ready_to_process,
@@ -267,7 +203,7 @@ fn resolution_quality_high_scale_factor_2_screens() {
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_displays.clone(),
@@ -330,7 +266,7 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -372,7 +308,7 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
         }],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         set_scaling_response,
@@ -410,7 +346,7 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
         }],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         resize_message.clone(),
@@ -419,7 +355,7 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         resize_message,
@@ -491,7 +427,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dp
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -500,7 +436,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dp
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration,
@@ -511,7 +447,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dp
 
     // Since FramebufferOp is applied only in the next message,
     // we need to digest any message to the session to get framebuffer resized.
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         RectangleHeader {
             x_position: 0,
@@ -558,7 +494,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dp
         }],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         resize_message.clone(),
@@ -567,7 +503,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dp
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         resize_message,
@@ -638,7 +574,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -680,7 +616,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
         }],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         set_scaling_response,
@@ -730,7 +666,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -739,7 +675,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration,
@@ -811,7 +747,7 @@ fn resolution_quality_low_implies_scaled_resolution() {
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -904,7 +840,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -946,7 +882,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
         }],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         set_scaling_response,
@@ -981,7 +917,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
         }],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         resize_message,
@@ -1015,7 +951,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
         }],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         resize_message,
@@ -1103,7 +1039,7 @@ fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_d
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -1112,7 +1048,7 @@ fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_d
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration,
@@ -1123,7 +1059,7 @@ fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_d
 
     // Since FramebufferOp is applied only in the next message,
     // we need to digest any message to the session to get framebuffer resized.
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         RectangleHeader {
             x_position: 0,
@@ -1178,7 +1114,7 @@ fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_d
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -1187,7 +1123,7 @@ fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_d
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -1256,7 +1192,7 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
         }],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration.clone(),
@@ -1265,7 +1201,7 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration,
@@ -1274,7 +1210,7 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         RectangleHeader {
             x_position: 0,
@@ -1330,7 +1266,7 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
         encoding_type: ArdDisplayInfo2::ID,
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         resize_message.clone(),
@@ -1339,7 +1275,7 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         resize_message.clone(),
@@ -1424,7 +1360,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_global_screen() {
         ],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         server_screens_configuration,
@@ -1475,7 +1411,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_global_screen() {
         ],
     };
 
-    let ready_to_process =
+    let (ready_to_process, _) =
         session_digest_framebuffer_update(&mut session, rectangle_header, response, ready_to_process, &mut out)
             .unwrap();
 
@@ -1558,7 +1494,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
         ],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         global_screen_configuration.clone(),
@@ -1609,7 +1545,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
         ],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         global_screen_response.clone(),
@@ -1618,7 +1554,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         RectangleHeader {
             x_position: 0,
@@ -1641,7 +1577,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
     assert_eq!(session.ctx.current_display().height, height);
 
     // Switch to the first display
-    let ready_to_process = session_perform_action(
+    let (ready_to_process, _) = session_perform_action(
         &mut session,
         ArdSetDisplayAction { display_id: 1 },
         ready_to_process,
@@ -1691,7 +1627,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
         ],
     };
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         display_info2.clone(),
@@ -1699,7 +1635,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
         &mut out,
     )
     .unwrap();
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         display_info2,
@@ -1708,7 +1644,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         RectangleHeader {
             x_position: 0,
@@ -1731,7 +1667,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
     assert_eq!(session.ctx.current_display().height, height);
 
     // Switch back to the global screen
-    let ready_to_process = session_perform_action(
+    let (ready_to_process, _) = session_perform_action(
         &mut session,
         ArdSetDisplayAction { display_id: 0 },
         ready_to_process,
@@ -1739,7 +1675,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         global_screen_configuration,
@@ -1748,7 +1684,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
     )
     .unwrap();
 
-    let ready_to_process = session_digest_framebuffer_update(
+    let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
         global_screen_response,

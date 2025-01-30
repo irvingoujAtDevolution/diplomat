@@ -1,8 +1,7 @@
-use core::fmt::Debug;
 use std::io::Write;
 
 use ironvnc_chat::action::ChatAction;
-use ironvnc_core::{DecodeOwned, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
+use ironvnc_core::{PixelFormat, VncSlice, VncStr, WriteBuf};
 use ironvnc_idrac_impl::{
     BootOperationAction, ChatActive, IDracContext, IDracPreset, PowerOperationAction, UpdateStatisticsAction,
     VFlashBootAction,
@@ -19,7 +18,9 @@ use ironvnc_idrac_pdu::{AccessMode, BootOption, PowerOption};
 use ironvnc_input::Keysym;
 use ironvnc_rfc6143_impl::KeyAction;
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
-use ironvnc_session::{ChatEvent, ReadyToProcess, Session, SessionAction, SessionEvent, SessionResult};
+use ironvnc_session::{ChatEvent, ReadyToProcess, Session, SessionEvent};
+
+use crate::common::{assert_encoded_expected_message, session_input_message, session_perform_action};
 
 const DEFAULT_IDRAC_CONTEXT: IDracContext = IDracContext {
     vcsid2: [0; 24],
@@ -42,50 +43,6 @@ fn session_bootstrap(ctx: IDracContext) -> (Session, ReadyToProcess) {
 
     let ready_to_process = session.poll_end(must_poll);
     (session, ready_to_process)
-}
-
-fn session_input_message<'a>(
-    session: &mut Session,
-    message: impl WellDefinedPdu<'a>,
-    ready_to_process: ReadyToProcess,
-    out: &mut WriteBuf,
-) -> SessionResult<(ReadyToProcess, Vec<SessionEvent>)> {
-    let frame = message.encode_vec()?;
-    let must_poll = session.process_frame(&frame, out, ready_to_process)?;
-
-    let mut session_events = Vec::new();
-    while let Some(event) = session.pop_event(&must_poll) {
-        session_events.push(event);
-    }
-
-    let ready_to_process = session.poll_end(must_poll);
-    Ok((ready_to_process, session_events))
-}
-
-fn assert_encoded_expected_message<'a, T: WellDefinedPdu<'a> + Debug + PartialEq + DecodeOwned>(
-    expected_message: T,
-    out: &mut WriteBuf,
-) {
-    let decoded = T::decode_owned(out.filled()).unwrap();
-    assert_eq!(expected_message, decoded);
-
-    let leftover = out.filled()[decoded.frame_length()..].to_vec();
-    out.clear();
-    out.write_slice(&leftover);
-}
-
-fn session_perform_action(
-    session: &mut Session,
-    action: impl SessionAction,
-    ready_to_process: ReadyToProcess,
-    out: &mut WriteBuf,
-) -> SessionResult<ReadyToProcess> {
-    let must_poll = session.process_action(action, out, ready_to_process)?;
-
-    while session.pop_event(&must_poll).is_some() {}
-
-    let ready_to_process = session.poll_end(must_poll);
-    Ok(ready_to_process)
 }
 
 #[test]

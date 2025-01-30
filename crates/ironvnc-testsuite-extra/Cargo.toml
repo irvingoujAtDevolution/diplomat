@@ -32,11 +32,13 @@ ironvencrypt-pdu.workspace = true
 ironvencrypt-impl.workspace = true
 ironultravnc-pdu.workspace = true
 ironvnc-rfbext-impl.workspace = true
+ironvnc-rfbext-pdu.workspace = true
 ironvnc-connector.workspace = true
 ironvnc-chat.workspace = true
 ironvnc-async.workspace = true
 ironvnc-tokio.workspace = true
 ironvnc-fuzzing.workspace = true
+ironvnc-graphics.workspace = true
 ironvnc-session.workspace = true
 ironultravnc-impl = { workspace = true, features = ["std"] }
 ironvnc-file-transfer.workspace = true

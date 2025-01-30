@@ -16,17 +16,17 @@ use ironultravnc_pdu::file_transfer::{
     UltraFileTransferVersion,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
-use ironvnc_core::{Decode, Encode, PixelFormat, VncSlice, VncStr, WellDefinedPdu, WriteBuf};
+use ironvnc_core::{Decode, Encode, PixelFormat, VncSlice, VncStr, WriteBuf};
 use ironvnc_file_transfer::{
     Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,
     StorageRead, StorageRename, StorageWrite, WinPathBuf, ZipArchiver,
 };
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
-use ironvnc_session::{
-    FileTransferEvent, FileTransferKind, ReadyToProcess, Session, SessionAction, SessionEvent, SessionResult,
-};
+use ironvnc_session::{FileTransferEvent, FileTransferKind, ReadyToProcess, Session, SessionEvent, SessionResult};
 use rand_core::{OsRng, RngCore};
 use rstest::rstest;
+
+use crate::common::{assert_encoded_expected_message, session_input_message, session_perform_action};
 
 const SMALL_FILE_SIZE: usize = ULTRA_FT_BLOCK_SIZE / 2;
 const BIG_FILE_SIZE: usize = 4 * ULTRA_FT_BLOCK_SIZE + ULTRA_FT_BLOCK_SIZE / 2;
@@ -232,51 +232,6 @@ impl ZipArchiver for FailingZipArchiver {
     }
 }
 
-fn session_perform_action(
-    session: &mut Session,
-    action: impl SessionAction,
-    ready_to_process: ReadyToProcess,
-    out: &mut WriteBuf,
-) -> SessionResult<(ReadyToProcess, Vec<SessionEvent>)> {
-    let must_poll = session.process_action(action, out, ready_to_process)?;
-
-    let mut session_events = Vec::new();
-    while let Some(event) = session.pop_event(&must_poll) {
-        session_events.push(event);
-    }
-
-    let ready_to_process = session.poll_end(must_poll);
-
-    Ok((ready_to_process, session_events))
-}
-
-fn session_input_message<'a>(
-    session: &mut Session,
-    msg: impl WellDefinedPdu<'a>,
-    ready_to_process: ReadyToProcess,
-    out: &mut WriteBuf,
-) -> SessionResult<(ReadyToProcess, Vec<SessionEvent>)> {
-    let frame = msg.encode_vec()?;
-    let must_poll = session.process_frame(&frame, out, ready_to_process)?;
-
-    let mut session_events = Vec::new();
-    while let Some(event) = session.pop_event(&must_poll) {
-        session_events.push(event);
-    }
-
-    let ready_to_process = session.poll_end(must_poll);
-    Ok((ready_to_process, session_events))
-}
-
-fn file_transfer_assert_encoded_expected_message(expected_message: UltraFileTransfer, out: &mut WriteBuf) {
-    let decoded = UltraFileTransfer::decode(out.filled()).unwrap();
-    assert_eq!(expected_message, decoded);
-
-    let leftover = out.filled()[decoded.frame_length()..].to_vec();
-    out.clear();
-    out.write_slice(&leftover);
-}
-
 pub fn random_data(size: usize) -> Vec<u8> {
     let mut buf = vec![0; size];
 
@@ -424,7 +379,7 @@ fn session_bootstrap(
     )
     .unwrap();
 
-    file_transfer_assert_encoded_expected_message(
+    assert_encoded_expected_message(
         UltraFileTransfer::Abort(Abort {
             permission: 0,
             version: UltraFileTransferVersion::V3,
@@ -440,7 +395,7 @@ fn session_bootstrap(
     )
     .unwrap();
 
-    file_transfer_assert_encoded_expected_message(UltraFileTransfer::SessionStart, &mut out);
+    assert_encoded_expected_message(UltraFileTransfer::SessionStart, &mut out);
 
     assert_eq!(
         session_events[0],
@@ -491,7 +446,7 @@ fn file_download(#[case] case: FileDownloadTestCase) {
             path: VncStr::from_slice(path.as_bytes()),
         });
 
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     let msg = UltraFileTransfer::FileHeader(FileHeader {
@@ -512,7 +467,7 @@ fn file_download(#[case] case: FileDownloadTestCase) {
 
     {
         if let Some(checksums) = checksums {
-            file_transfer_assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
+            assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
         }
 
         let expected_message = UltraFileTransferHeaderResponse::accept(payload_size.try_into().unwrap())
@@ -582,7 +537,7 @@ fn directory_download() {
             path: VncStr::from_slice(request_path.as_bytes()),
         });
 
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     let msg = UltraFileTransfer::FileHeader(FileHeader {
@@ -603,7 +558,7 @@ fn directory_download() {
 
     {
         if let Some(checksums) = checksums {
-            file_transfer_assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
+            assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
         }
 
         let expected_message = UltraFileTransferHeaderResponse::accept(payload_size.try_into().unwrap())
@@ -864,7 +819,7 @@ fn file_upload(#[case] case: FileUploadTestCase) {
                 }),
             },
         });
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     {
@@ -910,7 +865,7 @@ fn file_upload(#[case] case: FileUploadTestCase) {
         )
         .unwrap();
 
-        file_transfer_assert_encoded_expected_message(UltraFileTransfer::Eof, &mut out);
+        assert_encoded_expected_message(UltraFileTransfer::Eof, &mut out);
 
         assert_eq!(
             SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished),
@@ -969,7 +924,7 @@ fn directory_upload() {
                 }),
             },
         });
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     {
@@ -1015,7 +970,7 @@ fn directory_upload() {
         )
         .unwrap();
 
-        file_transfer_assert_encoded_expected_message(UltraFileTransfer::Eof, &mut out);
+        assert_encoded_expected_message(UltraFileTransfer::Eof, &mut out);
 
         assert_eq!(
             SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished),
@@ -1105,7 +1060,7 @@ fn transfer_ends_after_abort_action() {
             path: VncStr::from_slice(path.as_bytes()),
         });
 
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     let msg = UltraFileTransfer::FileHeader(FileHeader {
@@ -1136,7 +1091,7 @@ fn transfer_ends_after_abort_action() {
             permission: 0,
             version: UltraFileTransferVersion::V3,
         });
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
 
         assert_eq!(
             SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished),
@@ -1175,7 +1130,7 @@ fn transfer_ends_after_server_sent_abort() {
             path: VncStr::from_slice(path.as_bytes()),
         });
 
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     let msg = UltraFileTransfer::FileHeader(FileHeader {
@@ -1240,7 +1195,7 @@ fn download_ends_if_server_failed_to_open_the_file() {
             path: VncStr::from_slice(path.as_bytes()),
         });
 
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     let msg = UltraFileTransfer::FileHeader(FileHeader {
@@ -1287,7 +1242,7 @@ fn transfer_ends_if_client_fails_to_create_the_file() {
             path: VncStr::from_slice(path.as_bytes()),
         });
 
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     let msg = UltraFileTransfer::FileHeader(FileHeader {
@@ -1352,7 +1307,7 @@ fn upload_ends_if_server_failed_to_create_the_file() {
                 }),
             },
         });
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     {
@@ -1473,7 +1428,7 @@ fn upload_aborts_if_client_fails_to_zip_directory() {
     )
     .unwrap();
 
-    file_transfer_assert_encoded_expected_message(
+    assert_encoded_expected_message(
         UltraFileTransfer::Abort(Abort {
             permission: 0,
             version: UltraFileTransferVersion::V3,
@@ -1527,7 +1482,7 @@ fn download_ends_if_client_fails_to_unzip_directory() {
             path: VncStr::from_slice(request_path.as_bytes()),
         });
 
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     let msg = UltraFileTransfer::FileHeader(FileHeader {
@@ -1548,7 +1503,7 @@ fn download_ends_if_client_fails_to_unzip_directory() {
 
     {
         if let Some(checksums) = checksums {
-            file_transfer_assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
+            assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
         }
 
         let expected_message = UltraFileTransferHeaderResponse::accept(payload_size.try_into().unwrap())
@@ -1607,7 +1562,7 @@ fn start_session_with_not_available_file_transfer() -> (Session, ReadyToProcess)
     )
     .unwrap();
 
-    file_transfer_assert_encoded_expected_message(
+    assert_encoded_expected_message(
         UltraFileTransfer::Abort(Abort {
             permission: 0,
             version: UltraFileTransferVersion::V3,
@@ -1715,7 +1670,7 @@ fn session_end_stop_file_transfer() {
             path: VncStr::from_slice(path.as_bytes()),
         });
 
-        file_transfer_assert_encoded_expected_message(expected_message, &mut out);
+        assert_encoded_expected_message(expected_message, &mut out);
     }
 
     let msg = UltraFileTransfer::FileHeader(FileHeader {
@@ -1730,7 +1685,7 @@ fn session_end_stop_file_transfer() {
 
     {
         if let Some(checksums) = checksums {
-            file_transfer_assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
+            assert_encoded_expected_message(UltraFileTransfer::FileChecksums(checksums), &mut out);
         }
 
         let expected_message = UltraFileTransferHeaderResponse::accept(payload_size.try_into().unwrap())
@@ -1756,7 +1711,7 @@ fn session_end_stop_file_transfer() {
     (_, session_events) =
         session_perform_action(&mut session, FileTransferSessionEndAction, ready_to_process, &mut out).unwrap();
 
-    file_transfer_assert_encoded_expected_message(SessionEnd, &mut out);
+    assert_encoded_expected_message(SessionEnd, &mut out);
 
     assert_eq!(
         session_events[0],
