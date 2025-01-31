@@ -3,10 +3,16 @@ name = "encoding-decoder"
 version = "0.0.0"
 publish = false
 description = "Small binary for testing different encodings implementation"
+edition = "2021"
+
+[lib]
+doctest = false
+test = false
 
 [dependencies]
-ironvnc-rfbext-impl = { path = "../../crates/ironvnc-rfbext-impl", features = ["std"] }
-ironvnc-rfc6143-impl = { path = "../../crates/ironvnc-rfc6143-impl", features = ["std"] }
-ironvnc-graphics = { path = "../../crates/ironvnc-graphics" }
-ironard-mvs = { path = "../../crates/ironard-mvs" }
-ironvnc-core = { path = "../../crates/ironvnc-core" }
+ironvnc-rfbext-impl = { path = "../../crates/ironvnc-rfbext-impl", default-features = false }
+ironvnc-rfc6143-impl = { path = "../../crates/ironvnc-rfc6143-impl", default-features = false }
+ironvnc-graphics = { path = "../../crates/ironvnc-graphics", default-features = false }
+ironard-mvs = { path = "../../crates/ironard-mvs", default-features = false }
+ironvnc-core = { path = "../../crates/ironvnc-core", default-features = false }
+

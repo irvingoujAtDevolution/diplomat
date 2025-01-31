@@ -27,6 +27,18 @@ impl ZlibDecoder {
             zlib_decompressor: zlib::Decompressor::new(zlib::DecompressionConfig::default().with_header()),
         }
     }
+
+    /// Performs the equivalent of replacing the decompression state of the inner [zlib decompressor][`flate2::mem::Decompress`]
+    /// with a freshly allocated copy.
+    ///
+    /// This function may not allocate memory, though, and attempts to reuse any
+    /// previously existing resources.
+    ///
+    /// The argument provided here indicates whether the reset state will
+    /// attempt to decode a zlib header first or not.
+    pub fn reset(&mut self, zlib_header: bool) {
+        self.zlib_decompressor.reset(zlib_header)
+    }
 }
 
 impl PixelsDecoder for ZlibDecoder {

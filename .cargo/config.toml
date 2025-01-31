@@ -1,2 +1,8 @@
 [alias]
 xtask = "run --package xtask --"
+
+[target.wasm32-wasi]
+rustflags = ["-Ctarget-feature=+simd128,+bulk-memory"]
+
+[target.wasm32-unknown-unknown]
+rustflags = ["-Ctarget-feature=+simd128,+bulk-memory"]

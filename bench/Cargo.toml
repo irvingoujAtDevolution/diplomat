@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["encoding-decoder"]
+members = [ "encoding-decoder", "wasm"]
 
 [profile.release]
 debug = 1

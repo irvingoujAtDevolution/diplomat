@@ -1,0 +1,46 @@
+<html>
+<head>
+    <meta content="text/html;charset=utf-8" http-equiv="Content-Type"/>
+    <style>
+
+        body {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        thead td {
+            font-weight: bold;
+        }
+        table td {
+            border: 1px solid black;
+            padding: 10px;
+        }
+    </style>
+    <script src='index.js' type=module async></script>
+</head>
+<body>
+
+<h1>IronVNC WASM benchmark</h1>
+
+<p>
+    Metrics: Mean +- RME.
+</p>
+
+<table>
+    <thead>
+    <tr>
+        <td>Benchmark</td>
+        <td>Result</td>
+    </tr>
+    </thead>
+    <tbody>
+    <tr>
+        <td>
+            Zlib decode routine
+        </td>
+
+        <td class='bm' id='zlib_decode_routine_n_times'></td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>

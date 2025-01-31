@@ -1,0 +1,3 @@
+# `#![feature(test)]` can be used with a nightly toolchain only
+[toolchain]
+channel = "nightly"
