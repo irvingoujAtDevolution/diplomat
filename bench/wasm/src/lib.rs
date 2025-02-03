@@ -77,7 +77,7 @@ impl ZlibInfo {
     #[wasm_bindgen(constructor)]
     pub fn new() -> ZlibInfo {
         let framebuffer = Framebuffer::new(WIDTH, HEIGHT, COLOR_DARK);
-        let directory: Dir = include_dir!("$IRONVNC_BENCH_ZLIB_UPDATES_DIR");
+        let directory: Dir = include_dir!("$IRONVNC_BENCH_UPDATES_DIR");
         let updates = load_updates_from_dir(directory);
         let decoder = Box::new(ZlibDecoder::new(
             RawDecoder::new(PixelFormat::BPP32_COMMON).expect("RawDecoder"),
