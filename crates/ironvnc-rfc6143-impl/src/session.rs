@@ -1,3 +1,4 @@
+use anyhow::Context;
 use ironvnc_core::{self, Decode as _, Encode as _, EncodingId, FindLength as _, TypeTag as _, VncStr, WriteBuf};
 use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_pdu::client::{ClientCutText, KeyEvent, MouseButtonMask, PointerEvent};
@@ -9,18 +10,15 @@ use ironvnc_session::{
 
 use crate::cursor::CursorImageDecoder;
 
-pub fn rfc6143_preset(session: &mut Session) {
+pub fn rfc6143_preset(session: &mut Session) -> SessionResult<()> {
     session.register_message_handler(make_message_handler(on_bell));
     session.register_message_handler(make_message_handler(on_set_color_map_entries));
     session.register_message_handler(ServerCutTextHandler);
 
-    match crate::raw::RawDecoder::new(session.ctx.current_display().pixel_format) {
-        Ok(raw_decoder) => {
-            session.register_rectangle_handler((EncodingId::RAW, raw_decoder.clone()));
-            session.register_rectangle_handler(CursorImageDecoder::new(raw_decoder));
-        }
-        Err(err) => error!(%err, "Failed to initialize raw decoder"),
-    }
+    let raw_decoder = crate::raw::RawDecoder::new(session.ctx.current_display().pixel_format)
+        .context("failed to initialize Raw decoder")?;
+    session.register_rectangle_handler((EncodingId::RAW, raw_decoder.clone()));
+    session.register_rectangle_handler(CursorImageDecoder::new(raw_decoder));
 
     session.register_action_handler(make_action_handler(on_key));
     session.register_action_handler(make_action_handler(on_pointer_move));
@@ -28,6 +26,8 @@ pub fn rfc6143_preset(session: &mut Session) {
     session.register_action_handler(make_action_handler(on_mouse_wheel));
     session.register_action_handler(make_action_handler(on_touch_wheel));
     session.register_action_handler(make_action_handler(on_cut_text));
+
+    Ok(())
 }
 
 pub fn on_bell(_: Bell) -> SessionResult<()> {

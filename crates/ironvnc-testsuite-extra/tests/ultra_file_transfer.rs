@@ -361,7 +361,8 @@ fn session_bootstrap(
         name: "".into(),
     })
     .with_preset(UltraPreset)
-    .build();
+    .build()
+    .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
     let mut ready_to_process = session.poll_end(must_poll);
     let session_events;
@@ -1474,7 +1475,8 @@ fn start_session_with_not_available_file_transfer() -> (Session, ReadyToProcess)
         name: "".into(),
     })
     .with_preset(UltraPreset)
-    .build();
+    .build()
+    .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
     let mut ready_to_process = session.poll_end(must_poll);
     let session_events;

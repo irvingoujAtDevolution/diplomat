@@ -148,7 +148,7 @@ pub mod ffi {
         pub fn build(&mut self) -> Result<Box<BuilderBuildResult>, Box<IronVncError>> {
             let builder = consume!(self);
 
-            let (session, must_poll) = builder.build();
+            let (session, must_poll) = builder.build()?;
 
             Ok(Box::new(BuilderBuildResult {
                 session: Some(session),

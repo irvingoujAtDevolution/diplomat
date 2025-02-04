@@ -27,7 +27,8 @@ fn ard_session(resolution_quality: ResolutionQuality, width: u16, height: u16) -
     .with_preset(ArdPreset {
         session_key: Default::default(),
     })
-    .build();
+    .build()
+    .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
     session.ctx.resolution_quality = resolution_quality;
 

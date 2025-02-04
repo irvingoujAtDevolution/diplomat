@@ -44,7 +44,7 @@ pub struct ArdPreset {
 }
 
 impl SessionPreset for ArdPreset {
-    fn apply(&mut self, session: &mut Session) {
+    fn apply(&mut self, session: &mut Session) -> SessionResult<()> {
         session.ctx.extensions.insert(ArdInputEncryptor {
             session_key: self.session_key.clone(),
             last_event_time: None,
@@ -57,30 +57,23 @@ impl SessionPreset for ArdPreset {
         session.register_action_handler(make_action_handler(on_set_clipboard_sync));
         session.register_action_handler(make_action_handler(on_ard_set_display_action));
 
-        let pixel_format = session.ctx.current_display().pixel_format;
+        session.register_rectangle_handler(ArdCursorImageDecoder::new(
+            RawDecoder::new(session.ctx.current_display().pixel_format).context("failed to initialize Raw decoder")?,
+        ));
 
-        // Initializing the raw decode is a fallible operation.
-        match RawDecoder::new(pixel_format) {
-            Ok(raw_decoder) => {
-                session.register_rectangle_handler(ArdCursorImageDecoder::new(raw_decoder));
-            }
-            Err(err) => error!(%err, "Failed to initialize raw decoder"),
-        }
-
-        // Initializing the MVS decoder is a fallible operation.
-        match MvsDecoder::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height()) {
-            Ok(decoder) => {
-                let handler: MvsRectangleHandler = (EncodingId::ARD_MVS, decoder);
-                session.register_rectangle_handler(handler);
-            }
-            Err(err) => error!(%err, "Failed to initialize MVS decoder"),
-        }
+        session.register_rectangle_handler((
+            EncodingId::ARD_MVS,
+            MvsDecoder::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height())
+                .context("failed to initialize MVS decoder")?,
+        ));
 
         session.register_message_handler(ArdServerDragEventHandler);
         session.register_message_handler(ArdServerClipboardResponseHandler);
         session.register_message_handler(ArdStateChangeHandler);
 
         session.ctx.extensions.insert(WaitForInitialDisplayInfo2);
+
+        Ok(())
     }
 
     fn post_apply(&mut self, session: &mut Session) {

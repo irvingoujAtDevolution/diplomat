@@ -618,7 +618,7 @@ async fn ignite_session(
         ));
     }
 
-    let (mut session, must_poll) = builder.build();
+    let (mut session, must_poll) = builder.build().context("SessionBuilder::build failed")?;
     session.ctx.resolution_quality = options.resolution_quality;
 
     if let Some(mut result) = idrac_connection_result {

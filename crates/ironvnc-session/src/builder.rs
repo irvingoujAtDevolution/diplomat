@@ -1,6 +1,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
+use anyhow::Context;
 use ironvnc_core::{cast_int, Encode as _, EncodingId, EncodingSet, RectangleHeader, WriteBuf};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, SetEncodings};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
@@ -126,7 +127,7 @@ impl SessionBuilder {
     ///
     /// The frame lock token type ensure that any event which may have been enqueued by the presets is pumped prior to
     /// processing any message from the server.
-    pub fn build(mut self) -> (Session, MustPoll) {
+    pub fn build(mut self) -> SessionResult<(Session, MustPoll)> {
         let mut session = self.session;
 
         self.presets
@@ -136,7 +137,10 @@ impl SessionBuilder {
         defer_encoding_advertising(&mut session, self.encoding_filter);
         defer_request_initial_framebuffer_update(&mut session);
 
-        self.presets.iter_mut().for_each(|preset| preset.apply(&mut session));
+        self.presets
+            .iter_mut()
+            .try_for_each(|preset| preset.apply(&mut session))
+            .context("failed to apply presets to session")?;
 
         self.presets
             .iter_mut()
@@ -162,7 +166,7 @@ impl SessionBuilder {
             .into_iter()
             .for_each(|action| process_setup_action(&mut session, action));
 
-        (session, self.must_poll)
+        Ok((session, self.must_poll))
     }
 }
 
@@ -173,8 +177,10 @@ pub trait SessionPreset {
     }
 
     /// Regular apply step
-    fn apply(&mut self, session: &mut Session) {
+    fn apply(&mut self, session: &mut Session) -> SessionResult<()> {
         let _ = session;
+
+        Ok(())
     }
 
     /// Apply after regular apply step
@@ -185,10 +191,12 @@ pub trait SessionPreset {
 
 impl<F> SessionPreset for F
 where
-    F: FnMut(&mut Session),
+    F: FnMut(&mut Session) -> SessionResult<()>,
 {
-    fn apply(&mut self, session: &mut Session) {
-        self(session)
+    fn apply(&mut self, session: &mut Session) -> SessionResult<()> {
+        self(session)?;
+
+        Ok(())
     }
 }
 

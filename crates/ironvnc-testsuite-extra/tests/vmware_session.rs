@@ -35,7 +35,8 @@ fn session_bootstrap() -> (Session, ReadyToProcess) {
     })
     .with_encoding_set(VmrcEncodingSet)
     .with_preset(VmrcPreset)
-    .build();
+    .build()
+    .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
     let ready_to_process = session.poll_end(must_poll);
 

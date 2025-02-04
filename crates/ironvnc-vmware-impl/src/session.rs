@@ -1,3 +1,4 @@
+use anyhow::Context;
 use ironvnc_core::{cast_int, Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf};
 use ironvnc_input::TouchPhase;
 use ironvnc_rfc6143_impl::raw::RawDecoder;
@@ -24,7 +25,7 @@ use crate::input::{VmrcKeyboard, VmrcMouseButtonMask};
 pub struct VmrcPreset;
 
 impl SessionPreset for VmrcPreset {
-    fn apply(&mut self, session: &mut Session) {
+    fn apply(&mut self, session: &mut Session) -> SessionResult<()> {
         session.register_message_handler(ServerMessageHandler);
         session.register_rectangle_handler(make_rectangle_handler((
             EncodingId::VMWARE_UPDATE_CACHE,
@@ -34,14 +35,13 @@ impl SessionPreset for VmrcPreset {
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
         session.register_rectangle_handler(make_rectangle_handler(on_led_state));
 
-        match RawDecoder::new(session.ctx.current_display().pixel_format) {
-            Ok(raw_decoder) => {
-                session.register_rectangle_handler(VmrcCursorUpdateDecoder::new(raw_decoder));
-            }
-            Err(err) => error!(%err, "Failed to initialize raw decoder"),
-        }
+        session.register_rectangle_handler(VmrcCursorUpdateDecoder::new(
+            RawDecoder::new(session.ctx.current_display().pixel_format).context("failed to initialize Raw decoder")?,
+        ));
 
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_state));
+
+        Ok(())
     }
 }
 

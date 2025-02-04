@@ -16,7 +16,8 @@ fn transfer_session_state_successfully() {
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
     })
-    .build();
+    .build()
+    .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
     let (mut session_to, _) = SessionBuilder::new(ServerInit {
         framebuffer_width: 1,
@@ -24,7 +25,8 @@ fn transfer_session_state_successfully() {
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
     })
-    .build();
+    .build()
+    .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
     session_to.ctx.extensions.insert(ExtTo);
 

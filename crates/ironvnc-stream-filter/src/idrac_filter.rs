@@ -27,7 +27,8 @@ impl IdracFilter {
             name: "iDRAC WebSocket stream filter".into(),
         })
         .with_preset(IDracPreset::new(vcsid2, request_shared_session, sharing_approval_mode))
-        .build();
+        .build()
+        .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
         let ready_to_process = Some(session.poll_end(must_poll));
         Self {
@@ -100,6 +101,7 @@ impl StreamFilter for IdracFilter {
                 name: "".into(),
             })
             .build()
+            .expect("SessionBuilder::build shouldn't fail with valid parameters")
             .0,
         );
         session.ctx.event_queue.extend(self.take_events());

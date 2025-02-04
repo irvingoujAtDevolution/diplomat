@@ -20,7 +20,7 @@ use crate::{graphics, on_cut_text_extended, ServerCutTextHandler, TightDecoder};
 pub struct RfbextPreset;
 
 impl SessionPreset for RfbextPreset {
-    fn apply(&mut self, session: &mut Session) {
+    fn apply(&mut self, session: &mut Session) -> SessionResult<()> {
         // With EXTENDED_DESKTOP_SIZE we can get notifications from the server about remote screen layout
         // changes and adjusts client's windows size respectively.
         //
@@ -51,36 +51,28 @@ impl SessionPreset for RfbextPreset {
 
         let pixel_format = session.ctx.current_display().pixel_format;
 
-        // FIXME(#730): Propagate the error if any of the decoders fails to be constructed.
-        match ironvnc_rfc6143_impl::raw::RawDecoder::new(pixel_format) {
-            Ok(raw_decoder) => {
-                let zlib_decoder = graphics::ZlibDecoder::new(raw_decoder);
-                session.register_rectangle_handler((EncodingId::ZLIB, zlib_decoder));
-            }
-            Err(err) => error!(%err, "Failed to initialize raw decoder"),
-        }
+        session.register_rectangle_handler((
+            EncodingId::ZLIB,
+            graphics::ZlibDecoder::new(
+                ironvnc_rfc6143_impl::raw::RawDecoder::new(pixel_format).context("failed to initialize Raw decoder")?,
+            ),
+        ));
 
-        match HextileDecoder::new(pixel_format) {
-            Ok(decoder) => {
-                session.register_rectangle_handler((EncodingId::HEXTILE, decoder));
-            }
-            Err(err) => error!(%err, "Failed to initialize Hextile decoder"),
-        }
+        session.register_rectangle_handler((
+            EncodingId::HEXTILE,
+            HextileDecoder::new(pixel_format).context("failed to initialize Hextile decoder")?,
+        ));
 
-        match TightDecoder::new(pixel_format) {
-            Ok(decoder) => {
-                session.register_rectangle_handler((EncodingId::TIGHT, decoder));
-            }
-            Err(err) => error!(%err, "Failed to initialize Tight decoder"),
-        }
+        session.register_rectangle_handler((
+            EncodingId::TIGHT,
+            TightDecoder::new(pixel_format).context("failed to initialize Tight decoder")?,
+        ));
 
         // For TightDecoder is responsible for decoding TIGHT_PNG encoding as well.
-        match TightDecoder::new(pixel_format) {
-            Ok(decoder) => {
-                session.register_rectangle_handler((EncodingId::TIGHT_PNG, decoder));
-            }
-            Err(err) => error!(%err, "Failed to initialize TightPNG decoder"),
-        }
+        session.register_rectangle_handler((
+            EncodingId::TIGHT_PNG,
+            TightDecoder::new(pixel_format).context("failed to initialize TightPNG decoder")?,
+        ));
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::COPY_RECT, on_copy_rect)));
 
@@ -93,6 +85,8 @@ impl SessionPreset for RfbextPreset {
 
         session.register_message_handler(make_message_handler(on_end_of_continuous_updates));
         session.register_message_handler(FenceHandler);
+
+        Ok(())
     }
 
     fn post_apply(&mut self, session: &mut Session) {

@@ -59,7 +59,8 @@ fn decorate_action_handler() {
 
         Ok(())
     }))
-    .build();
+    .build()
+    .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
     let ready_to_process = session.poll_end(must_poll);
 

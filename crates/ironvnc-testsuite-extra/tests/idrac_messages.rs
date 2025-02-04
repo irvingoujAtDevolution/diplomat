@@ -39,7 +39,8 @@ fn session_bootstrap(ctx: IDracContext) -> (Session, ReadyToProcess) {
         name: "".into(),
     })
     .with_preset(IDracPreset { ctx })
-    .build();
+    .build()
+    .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
     let ready_to_process = session.poll_end(must_poll);
     (session, ready_to_process)

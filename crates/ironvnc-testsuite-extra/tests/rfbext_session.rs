@@ -36,7 +36,8 @@ fn session_bootstrap(width: u16, height: u16) -> (Session, ReadyToProcess) {
     })
     .with_encoding_set(RfbExtEncodingSet)
     .with_preset(RfbextPreset)
-    .build();
+    .build()
+    .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
     let mut out = WriteBuf::new();
 

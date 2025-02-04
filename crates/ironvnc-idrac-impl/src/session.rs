@@ -43,7 +43,7 @@ impl IDracPreset {
 pub struct ChatActive;
 
 impl SessionPreset for IDracPreset {
-    fn apply(&mut self, session: &mut Session) {
+    fn apply(&mut self, session: &mut Session) -> SessionResult<()> {
         session.ctx.extensions.insert(self.ctx);
 
         session.register_message_handler(IDracServerMessageHandler);
@@ -55,6 +55,8 @@ impl SessionPreset for IDracPreset {
         session.register_action_handler(make_action_handler(on_statistics_update_action));
 
         session.add_shutdown_handler(on_shutdown);
+
+        Ok(())
     }
 
     fn post_apply(&mut self, session: &mut Session) {

@@ -26,7 +26,7 @@ use crate::{FtDownloadContext, FtUploadContext, TransferStatus, UltraFileTransfe
 pub struct UltraPreset;
 
 impl SessionPreset for UltraPreset {
-    fn apply(&mut self, session: &mut Session) {
+    fn apply(&mut self, session: &mut Session) -> SessionResult<()> {
         // The UltraVNC server has an issue when sometimes it does not send a full initial framebuffer
         // update resulting in visual artifacts.
         // If the initial framebuffer is not full, we request a full framebuffer update again
@@ -53,6 +53,8 @@ impl SessionPreset for UltraPreset {
         session.register_message_handler(UltraChatMessageHandler);
         session.register_action_handler(make_action_handler(on_request_drives_action));
         session.register_action_handler(make_action_handler(on_request_directory_content_action));
+
+        Ok(())
     }
 }
 
