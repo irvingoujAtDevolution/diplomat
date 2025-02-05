@@ -390,7 +390,7 @@ impl Tight {
     // > The Tight encoding makes use of a new type TPIXEL (Tight pixel). This is the same as a PIXEL for the agreed pixel format,
     // > except where true-colour-flag is non-zero, bits-per-pixel is 32, depth is 24 and all of the bits making up the red, green and
     // > blue intensities are exactly 8 bits wide.
-    const TPIXEL_SIZE: usize = 3;
+    pub const TPIXEL_SIZE: usize = 3;
     pub const FILTER_ID_MASK: u8 = 0x40;
     pub const MIN_COMPRESSED_SIZE: usize = 12;
 

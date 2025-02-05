@@ -1,48 +1,19 @@
-use ironvnc_core::{
-    cast_int, ensure_size, BitsPerPixel, Encoding, Error, ErrorContext, PixelFormat, ReadCursor, StaticName,
-};
+use ironvnc_core::{cast_int, ensure_size, Encoding, Error, ErrorContext, PixelFormat, ReadCursor, StaticName};
 use ironvnc_graphics::{validate_region, Framebuffer, PixelsDecoder, Region, COLOR_DARK, RGB8};
 use ironvnc_rfbext_pdu::encoding::{HextileTileType, HEXTILE_TILE_SIZE};
-use ironvnc_rfc6143_impl::raw::{RawDecoder, BE, LE};
+use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_rfc6143_pdu::encoding::Raw;
-
-type DecodePixelFn = fn(&RawDecoder, &mut ReadCursor) -> RGB8;
 
 #[derive(Debug, Clone)]
 pub struct HextileDecoder {
     raw_decoder: RawDecoder,
-    decode_pixel_fn: DecodePixelFn,
     bytes_per_pixel: usize,
 }
 
 impl HextileDecoder {
     pub fn new(pixel_format: PixelFormat) -> Result<Self, Error> {
-        let decode_pixel_fn = match pixel_format.bits_per_pixel {
-            BitsPerPixel::Bpp8 => {
-                return Err(Error::Other {
-                    context: ErrorContext::new("8 bits per pixel is unsupported")
-                        .with_reason("color maps are not supported"),
-                });
-            }
-            BitsPerPixel::Bpp16 => {
-                if pixel_format.big_endian {
-                    RawDecoder::decode_pixel::<2, u16, BE>
-                } else {
-                    RawDecoder::decode_pixel::<2, u16, LE>
-                }
-            }
-            BitsPerPixel::Bpp32 => {
-                if pixel_format.big_endian {
-                    RawDecoder::decode_pixel::<4, u32, BE>
-                } else {
-                    RawDecoder::decode_pixel::<4, u32, LE>
-                }
-            }
-        };
-
         Ok(Self {
             raw_decoder: RawDecoder::new(pixel_format)?,
-            decode_pixel_fn,
             bytes_per_pixel: usize::from(pixel_format.bits_per_pixel.bytes_per_pixel()),
         })
     }
@@ -100,7 +71,7 @@ impl HextileDecoder {
         for _ in 0..sub_rects_count {
             if is_coloured {
                 ensure_size!(in: src, size: self.bytes_per_pixel);
-                *foreground_color = (self.decode_pixel_fn)(&self.raw_decoder, src);
+                *foreground_color = self.raw_decoder.decode_pixel(src);
             }
 
             let u8_low_part = |num: u8| -> u8 { num & 0x0F };
@@ -176,7 +147,7 @@ impl PixelsDecoder for HextileDecoder {
             } else {
                 if sub_encoding.contains(HextileTileType::BACKGROUND_SPECIFIED) {
                     ensure_size!(in: src, size: self.bytes_per_pixel);
-                    background_color = (self.decode_pixel_fn)(&self.raw_decoder, &mut src);
+                    background_color = self.raw_decoder.decode_pixel(&mut src);
                 }
 
                 framebuffer.fill_region_with_pixel(
@@ -191,7 +162,7 @@ impl PixelsDecoder for HextileDecoder {
 
                 if sub_encoding.contains(HextileTileType::FOREGROUND_SPECIFIED) {
                     ensure_size!(in: src, size: self.bytes_per_pixel);
-                    foreground_color = (self.decode_pixel_fn)(&self.raw_decoder, &mut src);
+                    foreground_color = self.raw_decoder.decode_pixel(&mut src);
                 }
 
                 if sub_encoding.contains(HextileTileType::ANY_SUBRECTS) {
