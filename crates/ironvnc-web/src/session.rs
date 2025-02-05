@@ -669,7 +669,7 @@ async fn ignite_session(
         )
     }
 
-    let (mut session, must_poll) = builder.build().context("SessionBuilder::build failed")?;
+    let (mut session, must_poll) = builder.build().context("session initialization failed")?;
 
     let mut out = WriteBuf::new();
 
