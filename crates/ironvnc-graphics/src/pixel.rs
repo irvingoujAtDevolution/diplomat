@@ -1,4 +1,5 @@
-use std::ops::BitOrAssign;
+use alloc::vec::Vec;
+use core::ops::BitOrAssign;
 
 use ironvnc_core::{BitsPerPixel, Error, ErrorContext, PixelFormat, ReadCursor};
 use rgb::RGB8;
