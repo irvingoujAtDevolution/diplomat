@@ -5,6 +5,10 @@ use ironard_pdu::{
     ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
+use irontightvnc_pdu::{
+    SecuritySubtypeList, SelectCapability, TightSecuritySubtype, TightTunnelCapability, TightUnixLoginCredentials,
+    TunnelList,
+};
 use ironultravnc_pdu::chat::UltraChatMessage;
 use ironultravnc_pdu::file_transfer::{Drives, FileData, UltraFileTransfer, UltraFileTransferHeaderResponse};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
@@ -82,6 +86,12 @@ pub fn oracle(data: &[u8]) {
     decode::<VeNCryptSecuritySubtype>(data);
     decode::<VeNCryptSecuritySubtypeList>(data);
     decode::<VeNCryptPlainCredentials>(data);
+    decode::<TightTunnelCapability>(data);
+    decode::<TunnelList>(data);
+    decode::<TightSecuritySubtype>(data);
+    decode::<SecuritySubtypeList>(data);
+    decode::<SelectCapability>(data);
+    decode::<TightUnixLoginCredentials>(data);
     decode::<Screen>(data);
     decode::<ExtendedDesktopSize>(data);
     decode::<SetDesktopSize>(data);

@@ -5,6 +5,7 @@ use ironvnc::realvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
 use ironvnc::rfbext_impl::DhSecurityHandshake;
 use ironvnc::rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
+use ironvnc::tightvnc_impl::TightSecurityHandshake;
 use ironvnc::ultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
 use ironvnc::vencrypt_impl::VeNCryptSecurityHandshake;
 
@@ -28,6 +29,8 @@ impl SecuritySelector for WebSecuritySelector {
             Some(Box::new(
                 RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
             ))
+        } else if types.contains(&SecurityType::TIGHT) {
+            Some(Box::new(TightSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
             Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {

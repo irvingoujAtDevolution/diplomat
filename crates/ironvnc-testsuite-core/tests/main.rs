@@ -13,17 +13,14 @@ mod ard;
 mod connector;
 mod core;
 mod graphics;
+mod hextile;
+mod idrac;
 mod mvs;
 mod realvnc;
+mod regression;
 mod rfb;
 mod session;
+mod tight;
 mod ultra;
 mod vencrypt;
 mod vmrc;
-
-mod regression;
-
-mod hextile;
-
-mod idrac;
-mod tight;

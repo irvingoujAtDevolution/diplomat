@@ -1,0 +1,35 @@
+use irontightvnc_pdu::{
+    SecuritySubtypeList, SelectCapability, TightPduHint, TightSecuritySubtype, TightTunnelCapability,
+    TightUnixLoginCredentials, TightUnixLoginCredentialsHint, TunnelList,
+};
+use ironvnc_testsuite_core::{assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, tight};
+use proptest::prelude::*;
+
+encode_decode_round_trip_tests! {
+    generator_module: tight,
+    tight_tunnel_capability;
+    tight_tunnel_list;
+    tight_security_subtype;
+    tight_security_subtype_list;
+    tight_select_capability;
+    tight_unix_login_credentials;
+}
+
+#[test]
+fn decode_encode_round_trip() {
+    proptest!(|((hint, payload) in tight::any_payload())| {
+        if let Some(hint) = ironvnc_core::hint_downcast::<TightPduHint>(hint) {
+            match hint {
+                TightPduHint::TunnelCapability => assert_decode_encode_round_trip_property::<TightTunnelCapability>(&payload),
+                TightPduHint::TunnelList => assert_decode_encode_round_trip_property::<TunnelList>(&payload),
+                TightPduHint::SecuritySubtype => assert_decode_encode_round_trip_property::<TightSecuritySubtype>(&payload),
+                TightPduHint::SecuritySubtypeList => assert_decode_encode_round_trip_property::<SecuritySubtypeList>(&payload),
+                TightPduHint::SelectCapability => assert_decode_encode_round_trip_property::<SelectCapability>(&payload),
+            }
+        } else if ironvnc_core::hint_is::<TightUnixLoginCredentialsHint>(hint) {
+            assert_decode_encode_round_trip_property::<TightUnixLoginCredentials>(&payload)
+        } else {
+            panic!("Unexpected PDU hint type: {hint:?}");
+        }
+    })
+}

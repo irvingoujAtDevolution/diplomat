@@ -834,7 +834,7 @@ fn tight_gradient() {
     ];
     decoder.decode(&data, region, &mut framebuffer).unwrap();
 
-    let expected_desktop_decoded = include_bytes!("../test_data/hextile/hextile-gradient-test-expected.bin");
+    let expected_desktop_decoded = include_bytes!("../../test_data/hextile/hextile-gradient-test-expected.bin");
     let expected = expected_desktop_decoded.as_rgb();
 
     assert_eq!(expected, *framebuffer.buffer().buf());

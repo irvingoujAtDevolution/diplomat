@@ -1,0 +1,35 @@
+use irontightvnc_pdu::{
+    SecuritySubtypeList, SelectCapability, TightPduHint, TightSecuritySubtype, TightTunnelCapability,
+    TightUnixLoginCredentials, TightUnixLoginCredentialsHint, TunnelList,
+};
+use ironvnc_testsuite_core::{assert_consumed_equal_frame_length_property, frame_length_tests, tight};
+use proptest::prelude::*;
+
+frame_length_tests! {
+    generator_module: tight,
+    tight_tunnel_capability;
+    tight_tunnel_list;
+    tight_security_subtype;
+    tight_security_subtype_list;
+    tight_select_capability;
+    tight_unix_login_credentials;
+}
+
+#[test]
+fn consume_as_much_as_advertised() {
+    proptest!(|((hint, payload) in tight::any_payload())| {
+        if let Some(hint) = ironvnc_core::hint_downcast::<TightPduHint>(hint) {
+            match hint {
+                TightPduHint::TunnelCapability => assert_consumed_equal_frame_length_property::<TightTunnelCapability>(&payload),
+                TightPduHint::TunnelList => assert_consumed_equal_frame_length_property::<TunnelList>(&payload),
+                TightPduHint::SecuritySubtype => assert_consumed_equal_frame_length_property::<TightSecuritySubtype>(&payload),
+                TightPduHint::SecuritySubtypeList => assert_consumed_equal_frame_length_property::<SecuritySubtypeList>(&payload),
+                TightPduHint::SelectCapability => assert_consumed_equal_frame_length_property::<SelectCapability>(&payload),
+            }
+        } else if ironvnc_core::hint_is::<TightUnixLoginCredentialsHint>(hint) {
+            assert_consumed_equal_frame_length_property::<TightUnixLoginCredentials>(&payload)
+        } else {
+            panic!("Unexpected PDU hint type: {hint:?}");
+        }
+    })
+}

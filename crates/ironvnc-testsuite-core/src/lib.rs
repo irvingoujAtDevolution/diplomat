@@ -3,6 +3,7 @@
 use ironard_impl::{AskToControlSecurityHandshake, AskToObserveSecurityHandshake};
 use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
 use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
+use irontightvnc_impl::TightSecurityHandshake;
 use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
 use ironvencrypt_impl::VeNCryptSecurityHandshake;
 use ironvnc_connector::{GenericAuthIdentity, SecurityHandshake, SecuritySelector};
@@ -31,6 +32,7 @@ pub mod macros;
 pub mod rand;
 pub mod realvnc;
 pub mod rfb;
+pub mod tight;
 pub mod ultra;
 pub mod vencrypt;
 pub mod vmrc;
@@ -87,6 +89,8 @@ impl SecuritySelector for TestCoreSecuritySelector {
             Some(Box::new(
                 RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
             ))
+        } else if types.contains(&SecurityType::TIGHT) {
+            Some(Box::new(TightSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
             Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {

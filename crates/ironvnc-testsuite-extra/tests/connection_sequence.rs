@@ -20,6 +20,7 @@ use rstest::rstest;
 
 mod security_selectors {
     use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
+    use irontightvnc_impl::TightSecurityHandshake;
     use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
     use ironvencrypt_impl::VeNCryptSecurityHandshake;
     use ironvnc_connector::{GenericAuthIdentity, SecurityHandshake, SecuritySelector};
@@ -166,9 +167,12 @@ mod security_selectors {
         VeNCryptSecurityHandshake,
         SecurityType::VENCRYPT
     );
+
+    create_security_selector!(TightSecuritySelector, TightSecurityHandshake, SecurityType::TIGHT);
 }
 
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, PublicKeyExchange, RsaAesMessage};
+use irontightvnc_pdu::{SecuritySubtypeList, TightSecuritySubtype, TunnelList};
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvnc_idrac_pdu::server_messages::{IDracServerMessage, KeyboardLedStatus};
 use ironvnc_idrac_pdu::AccessMode;
@@ -760,6 +764,330 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
     }
 }
 
+fn v38_tight_none_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::None],
+            })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: server_init(),
+            authenticated_data: None,
+        },
+    }
+}
+
+fn v38_tight_vnc_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VncAuth],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: server_init(),
+            authenticated_data: None,
+        },
+    }
+}
+
+fn v38_tight_unix_login_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::UnixLoginAuth],
+            })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: server_init(),
+            authenticated_data: None,
+        },
+    }
+}
+
+fn v38_tight_vencrypt_none_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::None],
+            })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: server_init(),
+            authenticated_data: None,
+        },
+    }
+}
+
+fn v38_tight_vencrypt_vnc_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::Vnc],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: server_init(),
+            authenticated_data: None,
+        },
+    }
+}
+
+fn v38_tight_vencrypt_plain_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::Plain],
+            })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: server_init(),
+            authenticated_data: None,
+        },
+    }
+}
+
+fn v38_tight_vencrypt_x509_none_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::X509None],
+            })
+            .with(VeNCryptAcknowledgment { ack: 1 })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: server_init(),
+            authenticated_data: None,
+        },
+    }
+}
+
+fn v38_tight_vencrypt_x509_vnc_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::X509Vnc],
+            })
+            .with(VeNCryptAcknowledgment { ack: 1 })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: server_init(),
+            authenticated_data: None,
+        },
+    }
+}
+
+fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::X509Plain],
+            })
+            .with(VeNCryptAcknowledgment { ack: 1 })
+            .with(SecurityResultV38::Ok)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: server_init(),
+            authenticated_data: None,
+        },
+    }
+}
+
 #[rstest]
 #[timeout(Duration::from_millis(100))]
 #[case::v38_no_security(v38_no_security_case())]
@@ -776,6 +1104,15 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
 #[case::v38_vencrypt_x509_vnc_security(v38_vencrypt_x509_vnc_security_case())]
 #[case::v38_vencrypt_x509_plain_security(v38_vencrypt_x509_plain_security_case())]
 #[case::v38_real_authentication(v38_real_authentication_case())]
+#[case::v38_tight_none_security(v38_tight_none_security_case())]
+#[case::v38_tight_vnc_security(v38_tight_vnc_security_case())]
+#[case::v38_tight_unix_login_security(v38_tight_unix_login_security_case())]
+#[case::v38_tight_vencrypt_none_security(v38_tight_vencrypt_none_security_case())]
+#[case::v38_tight_vencrypt_vnc_security(v38_tight_vencrypt_vnc_security_case())]
+#[case::v38_tight_vencrypt_plain_security(v38_tight_vencrypt_plain_security_case())]
+#[case::v38_tight_vencrypt_x509_none_security(v38_tight_vencrypt_x509_none_security_case())]
+#[case::v38_tight_vencrypt_x509_vnc_security(v38_tight_vencrypt_x509_vnc_security_case())]
+#[case::v38_tight_vencrypt_x509_plain_security(v38_tight_vencrypt_x509_plain_security_case())]
 #[tokio::test]
 async fn connect(#[case] test_case: TestCase) {
     let TestCase {

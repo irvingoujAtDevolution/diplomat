@@ -419,6 +419,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "irontightvnc-impl"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "irontightvnc-pdu",
+ "ironvencrypt-impl",
+ "ironvnc-connector",
+ "ironvnc-core",
+ "ironvnc-rfc6143-impl",
+ "tracing",
+]
+
+[[package]]
+name = "irontightvnc-pdu"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "ironvnc-core",
+]
+
+[[package]]
 name = "ironultravnc-impl"
 version = "0.1.0"
 dependencies = [
@@ -537,6 +558,8 @@ dependencies = [
  "ironard-pdu",
  "ironrealvnc-impl",
  "ironrealvnc-pdu",
+ "irontightvnc-impl",
+ "irontightvnc-pdu",
  "ironultravnc-impl",
  "ironultravnc-pdu",
  "ironvencrypt-impl",

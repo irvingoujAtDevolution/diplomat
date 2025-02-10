@@ -1,4 +1,4 @@
-use core::fmt;
+use core::{fmt, mem};
 
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
@@ -15,6 +15,16 @@ impl<T: Zeroize> Secret<T> {
     /// Creates a new [`Secret`] instance with the provided `inner` value.
     pub fn new(inner: T) -> Self {
         Self(inner)
+    }
+
+    /// Maps inner value of type `T` to any type `V` that implements [`From<T>`].
+    pub fn map<V>(mut self) -> Secret<V>
+    where
+        V: Zeroize + From<T>,
+        T: Default,
+    {
+        let inner = mem::take(&mut self.0);
+        Secret::new(V::from(inner))
     }
 }
 

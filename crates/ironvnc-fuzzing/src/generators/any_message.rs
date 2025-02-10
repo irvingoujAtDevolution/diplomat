@@ -5,6 +5,10 @@ use ironard_pdu::{
     ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
+use irontightvnc_pdu::{
+    SecuritySubtypeList, SelectCapability, TightSecuritySubtype, TightTunnelCapability, TightUnixLoginCredentials,
+    TunnelList,
+};
 use ironultravnc_pdu::chat::UltraChatMessage;
 use ironultravnc_pdu::file_transfer::{UltraFileTransfer, UltraFileTransferHeaderResponse};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
@@ -142,6 +146,12 @@ wrapper! {
         VeNCryptSecuritySubtype,
         VeNCryptSecuritySubtypeList,
         VeNCryptPlainCredentials<'a>,
+        TightTunnelCapability,
+        TunnelList,
+        TightSecuritySubtype,
+        SecuritySubtypeList,
+        SelectCapability,
+        TightUnixLoginCredentials<'a>,
         Screen,
         ExtendedDesktopSize,
         SetDesktopSize,

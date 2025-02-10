@@ -31,6 +31,15 @@ pub struct VeNCryptAuthIdentity {
     password: Secret<String>,
 }
 
+impl VeNCryptAuthIdentity {
+    pub fn new(username: impl Into<String>, password: impl Into<Secret<String>>) -> Self {
+        Self {
+            username: username.into(),
+            password: password.into(),
+        }
+    }
+}
+
 impl TryFrom<&mut GenericAuthIdentity> for VeNCryptAuthIdentity {
     type Error = Error;
 
@@ -52,7 +61,7 @@ impl From<VeNCryptAuthIdentity> for VncAuthenticationAuthIdentity {
     fn from(value: VeNCryptAuthIdentity) -> Self {
         let VeNCryptAuthIdentity { password, .. } = value;
 
-        VncAuthenticationAuthIdentity::new(password.as_ref().clone().into_bytes())
+        VncAuthenticationAuthIdentity::new(password.map())
     }
 }
 
