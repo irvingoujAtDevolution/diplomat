@@ -23,6 +23,7 @@ use proptest::prelude::*;
 #[rustfmt::skip]
 pub use encoding::{encoding_data, encoding_id, rectangle};
 pub use clipboard::{client_cut_text, client_cut_text_extended, server_cut_text, server_cut_text_extended};
+use irontightvnc_pdu::{OwnedTightServerInit, TightClientMessage, TightEncoding, TightServerInit, TightServerMessage};
 pub use security::{dh_challenge, dh_response, vnc_authentication_challenge, vnc_authentication_response};
 
 mod clipboard;
@@ -58,6 +59,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(security_result_v33()).prop_map(|(_, payload)| (SecurityResultV33::HINT, payload)),
         payload(client_init()).prop_map(|(_, payload)| (ClientInit::HINT, payload)),
         payload(server_init()).prop_map(|(_, payload)| (ServerInit::HINT, payload)),
+        payload(tight_server_init()).prop_map(|(_, payload)| (TightServerInit::HINT, payload)),
         payload(set_pixel_format()).prop_map(|(_, payload)| (SetPixelFormat::HINT, payload)),
         payload(set_encodings()).prop_map(|(_, payload)| (SetEncodings::HINT, payload)),
         payload(framebuffer_update_request()).prop_map(|(_, payload)| (FramebufferUpdateRequest::HINT, payload)),
@@ -239,6 +241,78 @@ pub fn server_init() -> impl Strategy<Value = OwnedServerInit> {
                 name,
             },
         )
+}
+
+pub fn tight_server_message() -> impl Strategy<Value = TightServerMessage> {
+    prop_oneof![
+        Just(TightServerMessage::FileListData),
+        Just(TightServerMessage::FileDownloadData),
+        Just(TightServerMessage::FileUploadCancel),
+        Just(TightServerMessage::FileDownloadFailed),
+        Just(TightServerMessage::EndOfContinuousUpdates),
+        Just(TightServerMessage::GiiServerMessage),
+    ]
+}
+
+pub fn tight_client_message() -> impl Strategy<Value = TightClientMessage> {
+    prop_oneof![
+        Just(TightClientMessage::FileListRequest),
+        Just(TightClientMessage::FileDownloadRequest),
+        Just(TightClientMessage::FileUploadRequest),
+        Just(TightClientMessage::FileUploadData),
+        Just(TightClientMessage::FileDownloadCancel),
+        Just(TightClientMessage::FileUploadFailed),
+        Just(TightClientMessage::FileCreateDirectoryRequest),
+        Just(TightClientMessage::EnableContinuousUpdates),
+        Just(TightClientMessage::VideoRectangleSelection),
+        Just(TightClientMessage::GiiClientMessage),
+    ]
+}
+
+pub fn tight_encoding() -> impl Strategy<Value = TightEncoding> {
+    prop_oneof![
+        Just(TightEncoding::Raw),
+        Just(TightEncoding::CopyRect),
+        Just(TightEncoding::Rre),
+        Just(TightEncoding::CoRre),
+        Just(TightEncoding::Hextile),
+        Just(TightEncoding::ZLib),
+        Just(TightEncoding::Tight),
+        Just(TightEncoding::ZLibHex),
+        Just(TightEncoding::JPEGQualityLevel),
+        Just(TightEncoding::DesktopSize),
+        Just(TightEncoding::LastRect),
+        Just(TightEncoding::PointerPosition),
+        Just(TightEncoding::Cursor),
+        Just(TightEncoding::XCursor),
+        Just(TightEncoding::CompressionLevel),
+        Just(TightEncoding::Gii),
+        Just(TightEncoding::JPEGFineGrainedQualityLevel),
+        Just(TightEncoding::JPEGSubsamplingLevel),
+    ]
+}
+
+prop_compose! {
+    pub fn tight_server_init()
+        (
+            framebuffer_width in (1..u16::MAX).no_shrink(),
+            framebuffer_height in (1..u16::MAX).no_shrink(),
+            pixel_format in unsound_pixel_format(),
+            name in vnc_string(),
+            server_messages in vec(tight_server_message(), 0..10usize),
+            client_messages in vec(tight_client_message(), 0..20usize),
+            encodings in vec(tight_encoding(), 0..20usize),
+        ) -> OwnedTightServerInit {
+        TightServerInit {
+            framebuffer_width,
+            framebuffer_height,
+            pixel_format,
+            name,
+            server_messages,
+            client_messages,
+            encodings,
+        }
+    }
 }
 
 pub fn set_pixel_format() -> impl Strategy<Value = SetPixelFormat> {

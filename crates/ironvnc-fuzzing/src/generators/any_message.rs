@@ -6,8 +6,8 @@ use ironard_pdu::{
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use irontightvnc_pdu::{
-    SecuritySubtypeList, SelectCapability, TightSecuritySubtype, TightTunnelCapability, TightUnixLoginCredentials,
-    TunnelList,
+    SecuritySubtypeList, SelectCapability, TightSecuritySubtype, TightServerInit, TightTunnelCapability,
+    TightUnixLoginCredentials, TunnelList,
 };
 use ironultravnc_pdu::chat::UltraChatMessage;
 use ironultravnc_pdu::file_transfer::{UltraFileTransfer, UltraFileTransferHeaderResponse};
@@ -111,6 +111,7 @@ wrapper! {
         SecurityResultV33,
         ClientInit,
         ServerInit<'a>,
+        TightServerInit<'a>,
         VncAuthenticationChallenge,
         VncAuthenticationResponse,
         DhChallenge<'a>,

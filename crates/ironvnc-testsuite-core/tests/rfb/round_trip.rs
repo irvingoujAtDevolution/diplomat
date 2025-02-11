@@ -1,3 +1,4 @@
+use irontightvnc_pdu::{TightServerInit, TightServerInitPduHint};
 use ironvnc_core::{DecodeWithContext, Encode, FindLengthWithCtx, ReadCursor};
 use ironvnc_rfbext_pdu::client::ClientCutTextExtended;
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContinuousUpdates, EndOfContinuousUpdates};
@@ -67,6 +68,7 @@ encode_decode_round_trip_tests! {
     security_result_v33;
     client_init;
     server_init;
+    tight_server_init;
     set_pixel_format;
     set_encodings;
     framebuffer_update_request;
@@ -110,6 +112,8 @@ fn any_payload() {
                 InitPduHint::ClientInit => assert_decode_encode_round_trip_property::<ClientInit>(&payload),
                 InitPduHint::ServerInit => assert_decode_encode_round_trip_property::<ServerInit>(&payload),
             }
+        } else if ironvnc_core::hint_is::<TightServerInitPduHint>(hint) {
+            assert_decode_encode_round_trip_property::<TightServerInit>(&payload)
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ServerPduHint>(hint).copied() {
             match hint {
                 ServerPduHint::SetColorMapEntries => assert_decode_encode_round_trip_property::<SetColorMapEntries>(&payload),
