@@ -2328,6 +2328,7 @@ name = "ironvnc-connector"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
+ "ironrdp-error",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
  "rand_core",

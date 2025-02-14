@@ -17,8 +17,8 @@ use aes::cipher::{BlockEncryptMut, KeyInit};
 use aes::Aes128;
 use ecb::Encryptor as EcbEncryptor;
 use ironvnc_connector::{
-    expect_next_frame, write_random_bytes, AuthenticatedData, ConnectorResult, Error, GenericAuthIdentity,
-    NextFrameInfo, SecurityHandshake, Sequence, State, VncRand,
+    expect_next_frame, write_random_bytes, AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult,
+    GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence, State, VncRand,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
@@ -55,15 +55,19 @@ impl DhAuthIdentity {
         username: impl Into<Vec<u8>>,
         password: impl Into<Vec<u8>>,
         rand: Box<dyn VncRand>,
-    ) -> Result<Self, Error> {
+    ) -> ConnectorResult<Self> {
         let username = username.into();
         if username.len() > MAX_USERNAME_LEN {
-            return Err(Error::new("Username length can not be greater than 63 bytes"));
+            return Err(ConnectorError::bad_credentials(
+                "username length can not be greater than 63 bytes",
+            ));
         }
 
         let password = password.into();
         if password.len() > MAX_PASSWORD_LEN {
-            return Err(Error::new("Password length can not be greater than 63 bytes"));
+            return Err(ConnectorError::bad_credentials(
+                "password length can not be greater than 63 bytes",
+            ));
         }
 
         Ok(Self {
@@ -108,7 +112,7 @@ impl Debug for DhAuthIdentity {
 }
 
 impl TryFrom<&mut GenericAuthIdentity> for DhAuthIdentity {
-    type Error = Error;
+    type Error = ConnectorError;
 
     fn try_from(auth_identity: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
         let GenericAuthIdentity {
@@ -122,11 +126,13 @@ impl TryFrom<&mut GenericAuthIdentity> for DhAuthIdentity {
                 username.into_bytes(),
                 password.as_ref().as_bytes(),
                 rand.take()
-                    .ok_or_else(|| Error::new("random number generator is not provided"))?,
+                    .ok_or_else(|| ConnectorError::bad_credentials("random number generator is not provided"))?,
             )?),
-            (Some(_), None) => Err(Error::new("Username is not provided")),
-            (None, Some(_)) => Err(Error::new("Password is not provided")),
-            (None, None) => Err(Error::new("Username and password are not provided")),
+            (Some(_), None) => Err(ConnectorError::bad_credentials("username is not provided")),
+            (None, Some(_)) => Err(ConnectorError::bad_credentials("password is not provided")),
+            (None, None) => Err(ConnectorError::bad_credentials(
+                "username and password are not provided",
+            )),
         }
     }
 }
@@ -187,7 +193,7 @@ pub fn dh_authenticate(
     server_public_key: &[u8],
 ) -> ConnectorResult<(Vec<u8>, Vec<u8>)> {
     if modulus.is_empty() || modulus.iter().all(|item| *item == 0) {
-        return Err(Error::new("modulus is empty"));
+        return Err(ConnectorError::general("modulus is empty"));
     }
 
     let mut client_private_key = vec![0; key_len];
@@ -215,10 +221,10 @@ pub fn dh_authenticate(
 impl Sequence for DhSecurityHandshake {
     // http://cafbit.com/entry/apple_remote_desktop_quirks
     // ARD Authentication
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         match self.state {
             DhAuthenticationState::WaitForChallenge => {
-                let challenge = DhChallenge::decode(input)?;
+                let challenge = DhChallenge::decode(input).map_err(ConnectorError::payload)?;
                 let DhChallenge {
                     generator,
                     prime_modulus,
@@ -242,7 +248,7 @@ impl Sequence for DhSecurityHandshake {
                 type Aes128EcbEnc = EcbEncryptor<Aes128>;
                 let _ = Aes128EcbEnc::new(aes_key.as_slice().into())
                     .encrypt_padded_mut::<NoPadding>(&mut credentials, len)
-                    .map_err(|_| Error::new("AES128 padding error"))?;
+                    .map_err(|_| ConnectorError::general("AES128 padding error"))?;
 
                 self.session_key = Some(Secret::new(
                     aes_key.try_into().expect("MD5 checksum should be 16 bytes"),
@@ -252,13 +258,14 @@ impl Sequence for DhSecurityHandshake {
                     encrypted_credentials: credentials.as_slice().into(),
                     client_public_key: client_public_key.as_slice().into(),
                 }
-                .encode_buf(output)?;
+                .encode_buf(output)
+                .map_err(ConnectorError::payload)?;
 
                 self.state = DhAuthenticationState::Final;
 
                 Ok(written)
             }
-            DhAuthenticationState::Final => Err(Error::new("DH authentication is finished")),
+            DhAuthenticationState::Final => Err(ConnectorError::general("DH authentication is finished")),
         }
     }
 

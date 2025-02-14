@@ -5,8 +5,8 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_connector::{ClientConnector, GenericAuthIdentity};
-use ironvnc_core::{BitsPerPixel, PixelFormat, Secret, SecurityType, VncStr};
+use ironvnc_connector::{ClientConnector, ConnectorError, ConnectorErrorExt, ConnectorErrorKind, GenericAuthIdentity};
+use ironvnc_core::{BitsPerPixel, PixelFormat, Secret, SecurityType, VncStr, VncString};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
@@ -1180,5 +1180,353 @@ async fn connect_to_idrac() {
             assert_eq!(result.server_init, server_init(), "ServerInit mismatch");
         }
         _ => panic!("connection result must be connected"),
+    }
+}
+
+struct FailureTestCase {
+    stream: MockStream,
+    connector: ClientConnector,
+    result: ConnectorError,
+}
+
+fn v33_failed_case() -> FailureTestCase {
+    FailureTestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_3)
+            .with(SecurityChoiceV33::Success {
+                security_type: SecurityType::VNC_AUTHENTICATION,
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV33::Failed)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(VncAuthenticationSecuritySelector),
+        ),
+        result: ConnectorError::logon_failure("security handshake failed"),
+    }
+}
+
+fn v33_failed_too_many_attempts_case() -> FailureTestCase {
+    FailureTestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_3)
+            .with(SecurityChoiceV33::Success {
+                security_type: SecurityType::VNC_AUTHENTICATION,
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV33::FailedTooManyAttempts)
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(VncAuthenticationSecuritySelector),
+        ),
+        result: ConnectorError::new(
+            "security handshake failed because of too many attempts",
+            ConnectorErrorKind::LogonFailure(None),
+        ),
+    }
+}
+
+fn v38_failed_ultra_case() -> FailureTestCase {
+    let reason: VncString = "authentication rejected".into();
+    FailureTestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![
+                    SecurityType::ULTRA,
+                    SecurityType::from(117),
+                    SecurityType::VNC_AUTHENTICATION,
+                ],
+            })
+            .with(UltraAuthRepeat)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VNC_AUTHENTICATION],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Failed { reason: reason.clone() })
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(UltraSecuritySelector),
+        ),
+        result: ConnectorError::new(
+            "security handshake failed",
+            ConnectorErrorKind::WrongPassword(Some(reason)),
+        ),
+    }
+}
+
+fn v38_failed_too_many_attempts_ultra_case() -> FailureTestCase {
+    let reason: VncString = "authentication rejected".into();
+    FailureTestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![
+                    SecurityType::ULTRA,
+                    SecurityType::from(117),
+                    SecurityType::VNC_AUTHENTICATION,
+                ],
+            })
+            .with(UltraAuthRepeat)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VNC_AUTHENTICATION],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::FailedTooManyAttempts { reason: reason.clone() })
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(UltraSecuritySelector),
+        ),
+        result: ConnectorError::new(
+            "security handshake failed because of too many attempts",
+            ConnectorErrorKind::WrongPassword(Some(reason)),
+        ),
+    }
+}
+
+fn v38_failed_tight_case() -> FailureTestCase {
+    let reason: VncString = "Authentication failed".into();
+    FailureTestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VncAuth],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Failed { reason: reason.clone() })
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectorError::new(
+            "security handshake failed",
+            ConnectorErrorKind::WrongPassword(Some(reason)),
+        ),
+    }
+}
+
+fn v38_failed_too_many_attempts_tight_case() -> FailureTestCase {
+    let reason: VncString = "Authentication failed".into();
+    FailureTestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VncAuth],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::FailedTooManyAttempts { reason: reason.clone() })
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+        ),
+        result: ConnectorError::new(
+            "security handshake failed because of too many attempts",
+            ConnectorErrorKind::WrongPassword(Some(reason)),
+        ),
+    }
+}
+
+fn v38_failed_tiger_case() -> FailureTestCase {
+    let reason: VncString = "Authentication failed".into();
+    FailureTestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VENCRYPT],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::Vnc],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Failed { reason: reason.clone() })
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+        ),
+        result: ConnectorError::new(
+            "security handshake failed",
+            ConnectorErrorKind::WrongPassword(Some(reason)),
+        ),
+    }
+}
+
+fn v38_failed_too_many_attempts_tiger_case() -> FailureTestCase {
+    let reason: VncString = "Authentication failed".into();
+    FailureTestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VENCRYPT],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::Vnc],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::FailedTooManyAttempts { reason: reason.clone() })
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+        ),
+        result: ConnectorError::new(
+            "security handshake failed because of too many attempts",
+            ConnectorErrorKind::WrongPassword(Some(reason)),
+        ),
+    }
+}
+
+fn v38_failed_unknown_case() -> FailureTestCase {
+    let reason: VncString = "Some unknown message".into();
+    FailureTestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VENCRYPT],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::Vnc],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Failed { reason: reason.clone() })
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+        ),
+        result: ConnectorError::new(
+            "security handshake failed",
+            ConnectorErrorKind::LogonFailure(Some(reason)),
+        ),
+    }
+}
+
+fn v38_failed_too_many_attempts_unknown_case() -> FailureTestCase {
+    let reason: VncString = "Some unknown message".into();
+    FailureTestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VENCRYPT],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::Vnc],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::FailedTooManyAttempts { reason: reason.clone() })
+            .with(server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: Some("username".into()),
+                password: Some(Secret::new("password".into())),
+                rand: Some(Box::<OsRng>::default()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+        ),
+        result: ConnectorError::new(
+            "security handshake failed because of too many attempts",
+            ConnectorErrorKind::LogonFailure(Some(reason)),
+        ),
+    }
+}
+
+#[rstest]
+#[timeout(Duration::from_millis(100))]
+#[case::v33_failed(v33_failed_case())]
+#[case::v33_failed_too_many_attempts(v33_failed_too_many_attempts_case())]
+#[case::v38_failed_ultra(v38_failed_ultra_case())]
+#[case::v38_failed_too_many_attempts_ultra(v38_failed_too_many_attempts_ultra_case())]
+#[case::v38_failed_tiger(v38_failed_tiger_case())]
+#[case::v38_failed_too_many_attempts_tiger(v38_failed_too_many_attempts_tiger_case())]
+#[case::v38_failed_tight(v38_failed_tight_case())]
+#[case::v38_failed_too_many_attempts_tight(v38_failed_too_many_attempts_tight_case())]
+#[case::v38_failed_unknown(v38_failed_unknown_case())]
+#[case::v38_failed_too_many_attempts_unknown(v38_failed_too_many_attempts_unknown_case())]
+#[tokio::test]
+async fn connection_failed(#[case] test_case: FailureTestCase) {
+    let FailureTestCase {
+        stream,
+        mut connector,
+        result: expected_result,
+        ..
+    } = test_case;
+
+    let mut framed = LocalTokioFramed::new(stream);
+
+    match ironvnc_async::connector::connect(&mut framed, &mut connector).await {
+        Ok(_) => unreachable!("connect must end with error"),
+        Err(err) => {
+            assert_eq!(format!("{}", err), format!("{}", expected_result))
+        }
     }
 }

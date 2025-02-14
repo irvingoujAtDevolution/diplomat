@@ -13,8 +13,8 @@ use ironrealvnc_pdu::rsa_aes::{
     HASH_SIZE,
 };
 use ironvnc_connector::{
-    expect_next_frame, Error, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence, State,
-    TransportUpgradeTypeContext, VncRand,
+    expect_next_frame, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
+    SecurityHandshake, Sequence, State, TransportUpgradeTypeContext, VncRand,
 };
 use ironvnc_core::{cast_length, Decode, Encode, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf};
 use num_bigint_dig::BigUint;
@@ -57,7 +57,7 @@ impl Debug for RsaAesNeAuthIdentity {
 }
 
 impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
-    type Error = Error;
+    type Error = ConnectorError;
 
     fn try_from(value: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
         let GenericAuthIdentity {
@@ -68,15 +68,15 @@ impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
         } = value;
 
         Ok(Self {
-            username: username
-                .take()
-                .ok_or(Error::new("username is required for RSA-AES authentication"))?,
-            password: password
-                .take()
-                .ok_or(Error::new("password is required for RSA-AES authentication"))?,
-            rand: rand
-                .take()
-                .ok_or_else(|| Error::new("random generator is required for RSA-AEX authentication"))?,
+            username: username.take().ok_or(ConnectorError::bad_credentials(
+                "username is required for RSA-AES authentication",
+            ))?,
+            password: password.take().ok_or(ConnectorError::bad_credentials(
+                "password is required for RSA-AES authentication",
+            ))?,
+            rand: rand.take().ok_or_else(|| {
+                ConnectorError::bad_credentials("random generator is required for RSA-AEX authentication")
+            })?,
         })
     }
 }
@@ -214,15 +214,14 @@ pub struct RsaAesNeSecurityHandshake {
 }
 
 impl RsaAesNeSecurityHandshake {
-    pub fn new(mut identity: RsaAesNeAuthIdentity) -> Result<Self, Error> {
-        let client_key = RsaPrivateKey::new(&mut identity.rand.as_mut(), RSA_KEY_SIZE).map_err(|err| {
-            Error::new("failed to generate client RSA private key").with_reason(err.to_string().into())
-        })?;
+    pub fn new(mut identity: RsaAesNeAuthIdentity) -> ConnectorResult<Self> {
+        let client_key = RsaPrivateKey::new(&mut identity.rand.as_mut(), RSA_KEY_SIZE)
+            .map_err(|err| ConnectorError::reason("failed to generate client RSA private key", err.to_string()))?;
 
         Self::new_with_client_key(identity, client_key)
     }
 
-    pub fn new_with_client_key(identity: RsaAesNeAuthIdentity, client_key: RsaPrivateKey) -> Result<Self, Error> {
+    pub fn new_with_client_key(identity: RsaAesNeAuthIdentity, client_key: RsaPrivateKey) -> ConnectorResult<Self> {
         Ok(Self {
             identity,
             context: None,
@@ -236,17 +235,18 @@ impl RsaAesNeSecurityHandshake {
 }
 
 impl Sequence for RsaAesNeSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         match &mut self.state {
             RsaAesNeAuthState::PublicKeyExchange(client_key) => {
-                let PublicKeyExchangeStateData { client_key } = client_key.take().ok_or(Error::new(
-                    "RSA-AES authentication failed: state is PublicKeyExchange, but state related data is missing",
+                let PublicKeyExchangeStateData { client_key } = client_key.take().ok_or(ConnectorError::reason(
+                    "RSA-AES authentication failed",
+                    "state is PublicKeyExchange, but state related data is missing",
                 ))?;
 
                 let PublicKeyExchange {
                     modulus,
                     public_exponent,
-                } = PublicKeyExchange::decode(input)?;
+                } = PublicKeyExchange::decode(input).map_err(ConnectorError::payload)?;
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // After this security type is selected, the server sends its RSA public key. The public key, i.e.,
                 // the modulus and the public exponent, are big-endian unsigned integers.
@@ -256,7 +256,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     BigUint::from_bytes_be(public_exponent.as_bytes()),
                 )
                 .map_err(|err| {
-                    Error::new("failed to create server RSA public key from parts").with_reason(err.to_string().into())
+                    ConnectorError::reason("failed to create server RSA public key from parts", err.to_string())
                 })?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
@@ -267,7 +267,8 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     modulus: client_key.n().to_bytes_be().into(),
                     public_exponent: calculate_public_exponent(&client_key).into(),
                 }
-                .encode_buf(output)?;
+                .encode_buf(output)
+                .map_err(ConnectorError::payload)?;
 
                 self.state = RsaAesNeAuthState::ChallengeExchange(Box::new(Some(ChallengeExchangeStateData {
                     server_key,
@@ -278,28 +279,28 @@ impl Sequence for RsaAesNeSecurityHandshake {
             }
             RsaAesNeAuthState::ChallengeExchange(challenge_exchange) => {
                 let ChallengeExchangeStateData { client_key, server_key } =
-                    challenge_exchange.take().ok_or(Error::new(
-                        "RSA-AES authentication failed: state is ChallengeExchange, but state related data is missed",
+                    challenge_exchange.take().ok_or(ConnectorError::reason(
+                        "RSA-AES authentication failed",
+                        "state is ChallengeExchange, but state related data is missed",
                     ))?;
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The server generates a random number of 16 bytes and encrypts it with the client's public key.
                 // The EME-PKCS1-v1_5 padding algorithm is used.
                 // Then the server sends the encrypted random number.
                 // The server's random number is decrypted with the client's private key.
-                let ChallengeExchange { challenge } = ChallengeExchange::decode(input)?;
+                let ChallengeExchange { challenge } =
+                    ChallengeExchange::decode(input).map_err(ConnectorError::payload)?;
                 let server_random = client_key
                     .decrypt(Pkcs1v15Encrypt, challenge.as_bytes())
-                    .map_err(|err| {
-                        Error::new("failed to decrypt server challenge").with_reason(err.to_string().into())
-                    })?;
+                    .map_err(|err| ConnectorError::reason("failed to decrypt server challenge", err.to_string()))?;
 
                 if server_random.len() != RANDOM_SIZE {
-                    return Err(Error::new("invalid server challenge").with_reason(
+                    return Err(ConnectorError::reason(
+                        "invalid server challenge",
                         format!(
                             "server challenge have to be 16 bytes, but got challenge with {} bytes",
                             server_random.len()
-                        )
-                        .into(),
+                        ),
                     ));
                 }
 
@@ -315,12 +316,13 @@ impl Sequence for RsaAesNeSecurityHandshake {
 
                 let client_challenge = server_key
                     .encrypt(&mut self.identity.rand.as_mut(), Pkcs1v15Encrypt, &client_random)
-                    .map_err(|_| Error::new("failed to encrypt client random with server public key"))?;
+                    .map_err(|_| ConnectorError::general("failed to encrypt client random with server public key"))?;
 
                 let written = ChallengeExchange {
                     challenge: VncSlice::from_slice(&client_challenge),
                 }
-                .encode_buf(output)?;
+                .encode_buf(output)
+                .map_err(ConnectorError::payload)?;
 
                 self.state = RsaAesNeAuthState::HashExchange(Box::new(Some(HashExchangeStateData {
                     client_random,
@@ -337,8 +339,9 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     server_random,
                     server_key,
                     client_key,
-                } = hash_exchange.take().ok_or(Error::new(
-                    "RSA-AES authentication failed: state is HashExchange, but state related data is missed",
+                } = hash_exchange.take().ok_or(ConnectorError::reason(
+                    "RSA-AES authentication failed",
+                    "state is HashExchange, but state related data is missed",
                 ))?;
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // Now both random numbers are known by both sides.
@@ -368,23 +371,25 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // ```
                 // Note that ServerPublicKey is of ceil(server-key-length / 8) * 2 + 4 bytes and ClientPublicKey is of ceil(client-key-length / 8) * 2 + 4 bytes.
 
-                let message = RsaAesMessage::decode(input)?;
-                let decoded_hash = context.decrypt(message)?;
+                let message = RsaAesMessage::decode(input).map_err(ConnectorError::payload)?;
+                let decoded_hash = context.decrypt(message).map_err(ConnectorError::payload)?;
 
-                let HashExchange { hash: server_hash } = HashExchange::decode(&decoded_hash)?;
+                let HashExchange { hash: server_hash } =
+                    HashExchange::decode(&decoded_hash).map_err(ConnectorError::payload)?;
 
                 //  https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 //  After decrypting the client hash, the server should compare the received client hash with the one it computes itself.
                 //  Vice versa.
-                let server_hash_precompute: [u8; HASH_SIZE] = compute_hash(&server_key, &client_key)?;
+                let server_hash_precompute: [u8; HASH_SIZE] =
+                    compute_hash(&server_key, &client_key).map_err(ConnectorError::payload)?;
 
                 if server_hash_precompute != server_hash {
-                    return Err(Error::new("Server hash verification failed").with_reason(
+                    return Err(ConnectorError::reason(
+                        "server hash verification failed",
                         format!(
                             "precomputed server hash doesn't match server's one(precomputed: {:02X?}, actual: {:02X?})",
                             server_hash_precompute, server_hash
-                        )
-                        .into(),
+                        ),
                     ));
                 }
 
@@ -393,16 +398,17 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // ```
                 //  ClientHash = SHA1(ClientPublicKey || ServerPublicKey)
                 // ```
-                let client_hash = compute_hash(&client_key, &server_key)?;
+                let client_hash = compute_hash(&client_key, &server_key).map_err(ConnectorError::payload)?;
 
                 let encrypted_client_hash = context
                     .encrypt(&client_hash)
-                    .map_err(|err| Error::new("failed to encrypt client hash").with_reason(err.to_string().into()))?;
+                    .map_err(|err| ConnectorError::reason("failed to encrypt client hash", err.to_string()))?;
 
                 let written = RsaAesMessage {
                     encrypted_message: encrypted_client_hash.into(),
                 }
-                .encode_buf(output)?;
+                .encode_buf(output)
+                .map_err(ConnectorError::payload)?;
 
                 self.state = RsaAesNeAuthState::CredentialsExchange;
                 self.context = Some(context);
@@ -410,15 +416,16 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 Ok(written)
             }
             RsaAesNeAuthState::CredentialsExchange => {
-                let context = self.context.as_mut().ok_or(Error::new(
-                    "RSA-AES authentication failed: state is CredentialsExchange, but state related data is missed",
+                let context = self.context.as_mut().ok_or(ConnectorError::reason(
+                    "RSA-AES authentication failed",
+                    "state is CredentialsExchange, but state related data is missed",
                 ))?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The server sends the subtype to let client know what credentials are needed.
-                let message = RsaAesMessage::decode(input)?;
-                let message = context.decrypt(message)?;
-                let credentials_subtype = CredentialsSubtype::decode(&message)?;
+                let message = RsaAesMessage::decode(input).map_err(ConnectorError::payload)?;
+                let message = context.decrypt(message).map_err(ConnectorError::payload)?;
+                let credentials_subtype = CredentialsSubtype::decode(&message).map_err(ConnectorError::payload)?;
 
                 let mut credentials = Vec::with_capacity(
                     1 /* length-username */ + self.identity.username.len() + 1 /* length-password */ + self.identity.password.as_ref().len(),
@@ -434,7 +441,8 @@ impl Sequence for RsaAesNeSecurityHandshake {
                             self.identity.username.len().min(usize::from(u8::MAX)),
                             "Credentials",
                             "password size"
-                        )?;
+                        )
+                        .map_err(ConnectorError::payload)?;
 
                         credentials.push(username_size);
 
@@ -451,7 +459,8 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     self.identity.password.as_ref().len().min(usize::from(u8::MAX)),
                     "Credentials",
                     "password size"
-                )?;
+                )
+                .map_err(ConnectorError::payload)?;
                 credentials.push(password_size);
 
                 let (password, _) = self
@@ -462,12 +471,13 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     .split_at(usize::from(password_size));
                 credentials.extend_from_slice(password);
 
-                let encrypted_credentials = context.encrypt(&credentials)?;
+                let encrypted_credentials = context.encrypt(&credentials).map_err(ConnectorError::payload)?;
 
                 let written = RsaAesMessage {
                     encrypted_message: encrypted_credentials.into(),
                 }
-                .encode_buf(output)?;
+                .encode_buf(output)
+                .map_err(ConnectorError::payload)?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // After that the server continues with the encrypted SecurityResult message.
@@ -475,7 +485,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
 
                 Ok(written)
             }
-            RsaAesNeAuthState::Final => Err(Error::new("RSA-AES authentication is finished")),
+            RsaAesNeAuthState::Final => Err(ConnectorError::general("RSA-AES authentication is finished")),
         }
     }
 

@@ -1,4 +1,4 @@
-use ironvnc_connector::{AuthenticatedData, Error, NextFrameInfo, SecurityHandshake, Sequence, State};
+use ironvnc_connector::{AuthenticatedData, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State};
 use ironvnc_core::{SecurityType, WriteBuf};
 use ironvnc_rfbext_impl::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake};
 
@@ -20,7 +20,7 @@ impl AskToControlSecurityHandshake {
 }
 
 impl Sequence for AskToControlSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         self.dh.step(input, output)
     }
 

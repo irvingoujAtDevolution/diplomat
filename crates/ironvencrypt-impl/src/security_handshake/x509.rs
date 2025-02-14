@@ -1,7 +1,10 @@
 use core::any::Any;
 
 use ironvencrypt_pdu::VeNCryptSecuritySubtype;
-use ironvnc_connector::{Error, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade};
+use ironvnc_connector::{
+    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
+    TransportUpgrade,
+};
 use ironvnc_core::WriteBuf;
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
 
@@ -72,7 +75,7 @@ impl VeNCryptX509Handshake {
 }
 
 impl Sequence for VeNCryptX509Handshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         let (written, next_state) = match &self.state {
             VeNCryptX509State::TransportUpgrade => (0, VeNCryptX509State::TransportUpgrade),
             VeNCryptX509State::Handshake => {
@@ -99,7 +102,9 @@ impl Sequence for VeNCryptX509Handshake {
 
                 (written, next_state)
             }
-            VeNCryptX509State::Final => return Err(Error::new("VeNCrypt TLS authentication has finished")),
+            VeNCryptX509State::Final => {
+                return Err(ConnectorError::general("VeNCrypt TLS authentication has finished"))
+            }
         };
 
         self.state = next_state;

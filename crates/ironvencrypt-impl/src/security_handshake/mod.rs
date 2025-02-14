@@ -10,8 +10,8 @@ use core::mem;
 
 use ironvencrypt_pdu::*;
 use ironvnc_connector::{
-    expect_next_frame, ConnectorResult, Error, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence, State,
-    TransportUpgrade,
+    expect_next_frame, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
+    SecurityHandshake, Sequence, State, TransportUpgrade,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
@@ -41,18 +41,18 @@ impl VeNCryptAuthIdentity {
 }
 
 impl TryFrom<&mut GenericAuthIdentity> for VeNCryptAuthIdentity {
-    type Error = Error;
+    type Error = ConnectorError;
 
     fn try_from(value: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
         let GenericAuthIdentity { username, password, .. } = value;
 
         Ok(Self {
-            username: username
-                .take()
-                .ok_or(Error::new("username is required for VeNCrypt authentication"))?,
-            password: password
-                .take()
-                .ok_or(Error::new("password is required for VeNCrypt authentication"))?,
+            username: username.take().ok_or(ConnectorError::bad_credentials(
+                "username is required for VeNCrypt authentication",
+            ))?,
+            password: password.take().ok_or(ConnectorError::bad_credentials(
+                "password is required for VeNCrypt authentication",
+            ))?,
         })
     }
 }
@@ -167,29 +167,27 @@ impl VeNCryptSecurityHandshake {
 }
 
 impl Sequence for VeNCryptSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         let (written, next_state) = match mem::take(&mut self.state) {
             VeNCryptAuthState::VersionExchange => {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
                 // After VeNCrypt security type is selected server sends the highest version of VeNCrypt it can support.
-                let version = VeNCryptProtocolVersion::decode(input)?;
+                let version = VeNCryptProtocolVersion::decode(input).map_err(ConnectorError::payload)?;
 
                 debug!(?version, "Received");
                 if version.major_version != VENCRYPT_SUPPORTED_MAJOR_VERSION
                     && version.minor_version != VENCRYPT_SUPPORTED_MINOR_VERSION
                 {
-                    return Err(Error::new("Unsupported VeNCrypt version").with_reason(
-                        format!(
-                            "{VENCRYPT_SUPPORTED_MAJOR_VERSION}.{VENCRYPT_SUPPORTED_MINOR_VERSION} is only supported version, but got {}.{}",
-                            version.major_version, version.minor_version
-                        )
-                        .into(),
+                    return Err(ConnectorError::reason("Unsupported VeNCrypt version", format!(
+                        "{VENCRYPT_SUPPORTED_MAJOR_VERSION}.{VENCRYPT_SUPPORTED_MINOR_VERSION} is only supported version, but got {}.{}",
+                        version.major_version, version.minor_version
+                    )
                     ));
                 }
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
                 // Then client sends back the highest VeNCrypt version it can support, up to version that it received from the server.
-                let written = version.encode_buf(output)?;
+                let written = version.encode_buf(output).map_err(ConnectorError::payload)?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
                 // After that server sends one byte response which indicates if everything is OK.
@@ -205,12 +203,16 @@ impl Sequence for VeNCryptSecurityHandshake {
                 next_state,
                 expected_ack,
             } => {
-                let ack = VeNCryptAcknowledgment::decode(input)?;
+                let ack = VeNCryptAcknowledgment::decode(input).map_err(ConnectorError::payload)?;
 
                 debug!(?ack, "Received");
                 if ack.ack != expected_ack {
-                    return Err(Error::new(
-                        "VeNCrypt acknowledgment is not equal to expected{expected_ack}",
+                    return Err(ConnectorError::reason(
+                        "VeNCrypt acknowledgment",
+                        format!(
+                            "server's acknowledgment ({}) is not equal to expected ({})",
+                            ack.ack, expected_ack
+                        ),
                     ));
                 }
 
@@ -219,23 +221,23 @@ impl Sequence for VeNCryptSecurityHandshake {
             VeNCryptAuthState::SecuritySubtypeList => {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
                 // Then server sends list of supported VeNCrypt subtypes.
-                let subtypes = VeNCryptSecuritySubtypeList::decode(input)?;
+                let subtypes = VeNCryptSecuritySubtypeList::decode(input).map_err(ConnectorError::payload)?;
                 debug!(?subtypes, "Server offered security types");
 
-                let identity = self
-                    .identity
-                    .take()
-                    .ok_or(Error::new("No authentication identity for VeNCrypt handshake"))?;
+                let identity = self.identity.take().ok_or(ConnectorError::general(
+                    "no authentication identity for VeNCrypt handshake",
+                ))?;
 
-                let handshake = vencrypt_security_select(&subtypes.security_subtypes, identity)
-                    .ok_or(Error::new("server did not send any supported VeNCrypt security type"))?;
+                let handshake = vencrypt_security_select(&subtypes.security_subtypes, identity).ok_or(
+                    ConnectorError::general("server did not send any supported VeNCrypt security type"),
+                )?;
 
                 let security_subtype = handshake.security_type();
                 debug!(%security_subtype, "Selected VeNCrypt security type");
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
                 // After that client selects one VeNCrypt subtype and sends back the number of that type.
-                let written = security_subtype.encode_buf(output)?;
+                let written = security_subtype.encode_buf(output).map_err(ConnectorError::payload)?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#vencrypt
                 // For TLS and X509 subtypes, the server then sends a one byte response which indicates if everything is OK.
@@ -270,11 +272,11 @@ impl Sequence for VeNCryptSecurityHandshake {
                 (written, next_state)
             }
             VeNCryptAuthState::TransportUpgrade { .. } => {
-                return Err(Error::new(
+                return Err(ConnectorError::general(
                     "VeNCrypt authentication failed: transport hasn't been upgraded",
                 ))
             }
-            VeNCryptAuthState::Final => return Err(Error::new("VeNCrypt authentication has finished")),
+            VeNCryptAuthState::Final => return Err(ConnectorError::general("VeNCrypt authentication has finished")),
         };
 
         self.state = next_state;

@@ -38,12 +38,20 @@ impl From<ironvnc::core::Error> for Box<ffi::IronVncError> {
     }
 }
 
-impl From<ironvnc::connector::Error> for Box<ffi::IronVncError> {
-    fn from(error: ironvnc::connector::Error) -> Self {
-        let repr = format!("{}", error);
+impl From<ironvnc::connector::ConnectorError> for Box<ffi::IronVncError> {
+    fn from(value: ironvnc::connector::ConnectorError) -> Self {
+        let kind = match value.kind {
+            ironvnc::connector::ConnectorErrorKind::Payload(err) => return err.into(),
+            ironvnc::connector::ConnectorErrorKind::BadCredentials => ffi::IronVncErrorKind::ConnectorError,
+            ironvnc::connector::ConnectorErrorKind::LogonFailure(_) => ffi::IronVncErrorKind::ConnectorError,
+            ironvnc::connector::ConnectorErrorKind::WrongPassword(_) => ffi::IronVncErrorKind::ConnectorError,
+            ironvnc::connector::ConnectorErrorKind::Reason(_) => ffi::IronVncErrorKind::Generic,
+            ironvnc::connector::ConnectorErrorKind::General => ffi::IronVncErrorKind::Generic,
+        };
+
         Box::new(ffi::IronVncError(IronVncErrorInner {
-            repr,
-            kind: ffi::IronVncErrorKind::ConnectorError,
+            repr: value.context.to_owned(),
+            kind,
         }))
     }
 }

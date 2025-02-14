@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 
 use ironvnc_connector::{
-    Error, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade, TransportUpgradeTypeContext,
+    ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade, TransportUpgradeTypeContext,
 };
 use ironvnc_core::{SecurityType, WriteBuf};
 
@@ -32,7 +32,7 @@ pub struct RsaAesSecurityHandshake {
 }
 
 impl RsaAesSecurityHandshake {
-    pub fn new(auth: RsaAesNeAuthIdentity) -> Result<Self, Error> {
+    pub fn new(auth: RsaAesNeAuthIdentity) -> ConnectorResult<Self> {
         Ok(Self {
             handshake: RsaAesNeSecurityHandshake::new(auth)?,
         })
@@ -40,7 +40,7 @@ impl RsaAesSecurityHandshake {
 }
 
 impl Sequence for RsaAesSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         self.handshake.step(input, output)
     }
 

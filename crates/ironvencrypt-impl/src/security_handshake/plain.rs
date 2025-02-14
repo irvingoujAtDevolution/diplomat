@@ -1,7 +1,9 @@
 use core::any::Any;
 
 use ironvencrypt_pdu::{VeNCryptPlainCredentials, VeNCryptSecuritySubtype};
-use ironvnc_connector::{Error, NextFrameInfo, SecurityHandshake, Sequence, State};
+use ironvnc_connector::{
+    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
+};
 use ironvnc_core::{Encode, WriteBuf};
 
 use crate::security_handshake::VeNCryptAuthIdentity;
@@ -48,20 +50,21 @@ impl VeNCryptPlainSecurityHandshake {
 }
 
 impl Sequence for VeNCryptPlainSecurityHandshake {
-    fn step(&mut self, _input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, _input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         match &self.state {
             VeNCryptPlainState::Credentials => {
                 let written = VeNCryptPlainCredentials {
                     username: self.identity.username.as_str().into(),
                     password: self.identity.password.as_ref().as_str().into(),
                 }
-                .encode_buf(output)?;
+                .encode_buf(output)
+                .map_err(ConnectorError::payload)?;
 
                 self.state = VeNCryptPlainState::Final;
 
                 Ok(written)
             }
-            VeNCryptPlainState::Final => Err(Error::new("VeNCrypt Plain authentication has finished")),
+            VeNCryptPlainState::Final => Err(ConnectorError::general("VeNCrypt Plain authentication has finished")),
         }
     }
 

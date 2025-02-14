@@ -99,7 +99,6 @@ fn security_exchange() {
                 //# protocol version).
 
                 assert_eq!(e.context, "connection failed");
-                assert!(e.reason.is_some());
             }
         }
     })

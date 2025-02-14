@@ -9,7 +9,10 @@ use ironvnc_rfc6143_pdu::handshake::{
 };
 use ironvnc_rfc6143_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
 
-use crate::{AuthenticatedData, Error, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade, VncRand};
+use crate::{
+    AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence,
+    State, TransportUpgrade, VncRand,
+};
 
 #[derive(Default, Debug)]
 pub enum ClientConnectorState {
@@ -225,22 +228,22 @@ impl ClientConnector {
         self.state = next_state;
     }
 
-    pub fn step_no_input(&mut self, out: &mut WriteBuf) -> Result<usize, Error> {
+    pub fn step_no_input(&mut self, out: &mut WriteBuf) -> ConnectorResult<usize> {
         self.step(&[], out)
     }
 }
 
 impl Sequence for ClientConnector {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         let (written, next_state) = match core::mem::take(&mut self.state) {
-            ClientConnectorState::Failed => return Err(Error::new("connector in failed state")),
+            ClientConnectorState::Failed => return Err(ConnectorError::general("connector in failed state")),
 
             ClientConnectorState::ExchangeVersion => {
                 //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
                 //# Handshaking begins by the server sending the client a ProtocolVersion
                 //# message.  This lets the client know which is the highest RFB protocol
                 //# version number supported by the server.
-                let server_version = ProtocolVersion::decode(input)?;
+                let server_version = ProtocolVersion::decode(input).map_err(ConnectorError::payload)?;
 
                 debug!(%server_version, "Received");
 
@@ -285,7 +288,7 @@ impl Sequence for ClientConnector {
                 //# a similar message giving the version number of the protocol that
                 //# should actually be used (which may be different to that quoted by the
                 //# server).
-                let written = selected_version.encode_buf(output)?;
+                let written = selected_version.encode_buf(output).map_err(ConnectorError::payload)?;
 
                 (
                     written,
@@ -299,13 +302,16 @@ impl Sequence for ClientConnector {
                 //# Once the protocol version has been decided, the server and client
                 //# must agree on the type of security to be used on the connection.
 
-                let security_types = decode_security_types(input, version)?;
+                let security_types =
+                    decode_security_types(input, version).map_err(|err| ConnectorError::general(err.context))?;
 
                 let Some(handshake) =
                     self.security_selector
                         .select_security(&security_types, version, &mut self.auth_identity)
                 else {
-                    return Err(Error::new("server did not send any supported security type"));
+                    return Err(ConnectorError::general(
+                        "server did not send any supported security type",
+                    ));
                 };
 
                 let security_type = handshake.security_type();
@@ -350,22 +356,27 @@ impl Sequence for ClientConnector {
                 (written, next_state)
             }
             ClientConnectorState::TransportUpgrade { .. } => {
-                return Err(Error::new("Authentication failed: transport hasn't been upgraded"))
+                return Err(ConnectorError::general(
+                    "Authentication failed: transport hasn't been upgraded",
+                ))
             }
             ClientConnectorState::WaitForSecurityResult {
                 version,
                 security,
                 authenticated_data,
             } => {
-                let mut encode_client_init = || -> Result<usize, Error> {
+                let mut encode_client_init = || -> ConnectorResult<usize> {
                     ClientInit { shared_flag: true }
                         .encode_buf(output)
                         .inspect(|message| debug!(?message, "Send"))
-                        .map_err(Error::from)
+                        .map_err(ConnectorError::payload)
                 };
 
                 if version >= ProtocolVersion::V3_8 {
-                    match SecurityResultV38::decode(input).inspect(|message| debug!(?message, "Received"))? {
+                    match SecurityResultV38::decode(input)
+                        .inspect(|message| debug!(?message, "Received"))
+                        .map_err(ConnectorError::payload)?
+                    {
                         SecurityResultV38::Ok => (
                             encode_client_init()?,
                             ClientConnectorState::WaitForServerInit {
@@ -375,15 +386,23 @@ impl Sequence for ClientConnector {
                             },
                         ),
                         SecurityResultV38::Failed { reason } => {
-                            return Err(Error::new("security handshake failed").with_reason(reason))
+                            return Err(ConnectorError::from_server_authentication_failure_reason(
+                                "security handshake failed",
+                                reason.into_owned(),
+                            ))
                         }
                         SecurityResultV38::FailedTooManyAttempts { reason } => {
-                            return Err(Error::new("security handshake failed because of too many attempts")
-                                .with_reason(reason))
+                            return Err(ConnectorError::from_server_authentication_failure_reason(
+                                "security handshake failed because of too many attempts",
+                                reason.into_owned(),
+                            ))
                         }
                     }
                 } else {
-                    match SecurityResultV33::decode(input).inspect(|message| debug!(?message, "Received"))? {
+                    match SecurityResultV33::decode(input)
+                        .inspect(|message| debug!(?message, "Received"))
+                        .map_err(ConnectorError::payload)?
+                    {
                         SecurityResultV33::Ok => (
                             encode_client_init()?,
                             ClientConnectorState::WaitForServerInit {
@@ -393,10 +412,12 @@ impl Sequence for ClientConnector {
                             },
                         ),
                         SecurityResultV33::Failed => {
-                            return Err(Error::new("security handshake failed"));
+                            return Err(ConnectorError::logon_failure("security handshake failed"));
                         }
                         SecurityResultV33::FailedTooManyAttempts => {
-                            return Err(Error::new("security handshake failed because of too many attempts"));
+                            return Err(ConnectorError::logon_failure(
+                                "security handshake failed because of too many attempts",
+                            ));
                         }
                     }
                 }
@@ -406,7 +427,7 @@ impl Sequence for ClientConnector {
                 security,
                 authenticated_data,
             } => {
-                let server_init = ServerInit::decode(input)?.into_owned();
+                let server_init = ServerInit::decode(input).map_err(ConnectorError::payload)?.into_owned();
 
                 debug!(message = ?server_init, "Received");
 
@@ -446,7 +467,7 @@ impl Sequence for ClientConnector {
                     },
                 )
             }
-            ClientConnectorState::Connected { .. } => return Err(Error::new("already connected")),
+            ClientConnectorState::Connected { .. } => return Err(ConnectorError::general("already connected")),
         };
 
         self.state = next_state;
@@ -484,19 +505,25 @@ impl Sequence for ClientConnector {
     }
 }
 
-pub fn decode_security_types(input: &[u8], version: ProtocolVersion) -> Result<Vec<SecurityType>, Error> {
+pub fn decode_security_types(input: &[u8], version: ProtocolVersion) -> ConnectorResult<Vec<SecurityType>> {
     let security_types = if version >= ProtocolVersion::V3_7 {
-        match SecurityListV37::decode(input).inspect(|message| debug!(?message, "Received"))? {
+        match SecurityListV37::decode(input)
+            .inspect(|message| debug!(?message, "Received"))
+            .map_err(ConnectorError::payload)?
+        {
             SecurityListV37::Success { security_types } => security_types,
             SecurityListV37::Failure { reason } => {
-                return Err(Error::new("connection failed").with_reason(reason));
+                return Err(ConnectorError::reason("connection failed", reason.into_owned()));
             }
         }
     } else {
-        match SecurityChoiceV33::decode(input).inspect(|message| debug!(?message, "Received"))? {
+        match SecurityChoiceV33::decode(input)
+            .inspect(|message| debug!(?message, "Received"))
+            .map_err(ConnectorError::payload)?
+        {
             SecurityChoiceV33::Success { security_type } => alloc::vec![security_type],
             SecurityChoiceV33::Failure { reason } => {
-                return Err(Error::new("connection failed").with_reason(reason));
+                return Err(ConnectorError::reason("connection failed", reason.into_owned()));
             }
         }
     };
@@ -508,7 +535,7 @@ pub fn encode_selected_security_type(
     output: &mut WriteBuf,
     security_type: SecurityType,
     version: ProtocolVersion,
-) -> Result<usize, Error> {
+) -> ConnectorResult<usize> {
     let written = if version >= ProtocolVersion::V3_7 {
         //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.2
         //# If the server listed at least one valid security type supported by
@@ -516,7 +543,8 @@ pub fn encode_selected_security_type(
         //# security type is to be used on the connection
         SecurityChoiceV37 { security_type }
             .encode_buf(output)
-            .inspect(|message| debug!(?message, "Send"))?
+            .inspect(|message| debug!(?message, "Send"))
+            .map_err(ConnectorError::payload)?
     } else {
         0
     };

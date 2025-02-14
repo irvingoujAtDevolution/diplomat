@@ -1,7 +1,9 @@
 use core::any::Any;
 
 use irontightvnc_pdu::{TightSecuritySubtype, TightUnixLoginCredentials};
-use ironvnc_connector::{Error, NextFrameInfo, SecurityHandshake, Sequence, State};
+use ironvnc_connector::{
+    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
+};
 use ironvnc_core::{Encode, WriteBuf};
 
 use crate::TightAuthIdentity;
@@ -48,20 +50,23 @@ impl TightUnixLoginSecurityHandshake {
 }
 
 impl Sequence for TightUnixLoginSecurityHandshake {
-    fn step(&mut self, _input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, _input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         match &self.state {
             TightUnixLoginAuthState::Credentials => {
                 let written = TightUnixLoginCredentials {
                     username: self.auth_identity.username.as_str().into(),
                     password: self.auth_identity.password.as_ref().as_str().into(),
                 }
-                .encode_buf(output)?;
+                .encode_buf(output)
+                .map_err(ConnectorError::payload)?;
 
                 self.state = TightUnixLoginAuthState::Final;
 
                 Ok(written)
             }
-            TightUnixLoginAuthState::Final => Err(Error::new("Tight Unix Login Authentication has finished")),
+            TightUnixLoginAuthState::Final => {
+                Err(ConnectorError::general("Tight Unix Login Authentication has finished"))
+            }
         }
     }
 

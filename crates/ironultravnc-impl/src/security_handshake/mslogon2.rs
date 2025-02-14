@@ -15,8 +15,8 @@ use ironultravnc_pdu::mslogon2::{
     MSLOGON_ENCRYPTED_USERNAME_SIZE,
 };
 use ironvnc_connector::{
-    expect_next_frame, write_random_bytes, Error, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence,
-    State, VncRand,
+    expect_next_frame, write_random_bytes, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity,
+    NextFrameInfo, SecurityHandshake, Sequence, State, VncRand,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfbext_impl::dh_authenticate;
@@ -52,7 +52,7 @@ impl Debug for MsLogon2AuthIdentity {
 }
 
 impl TryFrom<&mut GenericAuthIdentity> for MsLogon2AuthIdentity {
-    type Error = Error;
+    type Error = ConnectorError;
 
     fn try_from(value: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
         let GenericAuthIdentity {
@@ -63,15 +63,15 @@ impl TryFrom<&mut GenericAuthIdentity> for MsLogon2AuthIdentity {
         } = value;
 
         Ok(Self {
-            username: username
-                .take()
-                .ok_or(Error::new("username is required for MSLogon2 authentication"))?,
-            password: password
-                .take()
-                .ok_or(Error::new("password is required for MSLogon2 authentication"))?,
-            rand: rand
-                .take()
-                .ok_or_else(|| Error::new("random generator is required for MSLogon2 authentication"))?,
+            username: username.take().ok_or(ConnectorError::bad_credentials(
+                "username is required for MSLogon2 authentication",
+            ))?,
+            password: password.take().ok_or(ConnectorError::bad_credentials(
+                "password is required for MSLogon2 authentication",
+            ))?,
+            rand: rand.take().ok_or_else(|| {
+                ConnectorError::bad_credentials("random generator is required for MSLogon2 authentication")
+            })?,
         })
     }
 }
@@ -118,7 +118,7 @@ impl MsLogon2SecurityHandshake {
 }
 
 impl Sequence for MsLogon2SecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         match &self.state {
             MsLogon2AuthState::WaitForChallenge => {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id45
@@ -127,7 +127,7 @@ impl Sequence for MsLogon2SecurityHandshake {
                     generator,
                     public_value,
                     modulus,
-                } = MsLogon2DhChallenge::decode(input)?;
+                } = MsLogon2DhChallenge::decode(input).map_err(ConnectorError::payload)?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id45
                 // The client can then generate a shared secret from these values using the Diffie-Hellman algorithm.
@@ -186,12 +186,12 @@ impl Sequence for MsLogon2SecurityHandshake {
                 let encrypted_username =
                     DesCbcEncryptor::new(des_key.as_slice().into(), shared_secret.as_slice().into())
                         .encrypt_padded_mut::<NoPadding>(&mut username, MSLOGON_ENCRYPTED_USERNAME_SIZE)
-                        .map_err(|_| Error::new("Failed to encrypt password in DES-CBC mode"))?;
+                        .map_err(|_| ConnectorError::general("failed to encrypt password in DES-CBC mode"))?;
 
                 let encrypted_password =
                     DesCbcEncryptor::new(des_key.as_slice().into(), shared_secret.as_slice().into())
                         .encrypt_padded_mut::<NoPadding>(&mut password, MSLOGON_ENCRYPTED_PASSWORD_SIZE)
-                        .map_err(|_| Error::new("Failed to encrypt password in DES-CBC mode"))?;
+                        .map_err(|_| ConnectorError::general("failed to encrypt password in DES-CBC mode"))?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id45
                 // The client then sends the encrypted data, and its public value to the server.
@@ -200,13 +200,14 @@ impl Sequence for MsLogon2SecurityHandshake {
                     encrypted_username: encrypted_username.try_into().unwrap(),
                     encrypted_password: encrypted_password.try_into().unwrap(),
                 }
-                .encode_buf(output)?;
+                .encode_buf(output)
+                .map_err(ConnectorError::payload)?;
 
                 self.state = MsLogon2AuthState::Final;
 
                 Ok(written)
             }
-            MsLogon2AuthState::Final => Err(Error::new("MSLogon2 authentication is finished")),
+            MsLogon2AuthState::Final => Err(ConnectorError::general("MSLogon2 authentication is finished")),
         }
     }
 

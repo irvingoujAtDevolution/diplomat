@@ -10,7 +10,8 @@ use irontightvnc_pdu::{
 };
 use ironvencrypt_impl::{VeNCryptAuthIdentity, VeNCryptSecurityHandshake};
 use ironvnc_connector::{
-    expect_next_frame, Error, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade,
+    expect_next_frame, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
+    SecurityHandshake, Sequence, State, TransportUpgrade,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
@@ -27,18 +28,18 @@ pub struct TightAuthIdentity {
 }
 
 impl TryFrom<&mut GenericAuthIdentity> for TightAuthIdentity {
-    type Error = Error;
+    type Error = ConnectorError;
 
     fn try_from(value: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
         let GenericAuthIdentity { username, password, .. } = value;
 
         Ok(Self {
-            username: username
-                .take()
-                .ok_or(Error::new("username is required for Tight authentication"))?,
-            password: password
-                .take()
-                .ok_or(Error::new("password is required for Tight authentication"))?,
+            username: username.take().ok_or(ConnectorError::bad_credentials(
+                "username is required for Tight authentication",
+            ))?,
+            password: password.take().ok_or(ConnectorError::bad_credentials(
+                "password is required for Tight authentication",
+            ))?,
         })
     }
 }
@@ -147,12 +148,12 @@ impl TightSecurityHandshake {
 }
 
 impl Sequence for TightSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         let (next_state, written) = match mem::take(&mut self.state) {
             TightAuthState::TunnelList => {
                 // The server starts by sending a list of supported tunnels, in order of preference.
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#723tight-security-type
-                let tunnels = TunnelList::decode(input)?.tunnels;
+                let tunnels = TunnelList::decode(input).map_err(ConnectorError::payload)?.tunnels;
                 debug!(?tunnels, "Server offered tunnel capabilities");
 
                 let mut written = 0;
@@ -161,15 +162,17 @@ impl Sequence for TightSecurityHandshake {
                 // If number-of-tunnels is zero, the client must make no such request.
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#723tight-security-type
                 if !tunnels.is_empty() {
-                    let selected_tunnel = select_tunnel(&tunnels)
-                        .ok_or(Error::new("server did not send any supported tunnel capability"))?;
+                    let selected_tunnel = select_tunnel(&tunnels).ok_or(ConnectorError::general(
+                        "server did not send any supported tunnel capability",
+                    ))?;
 
                     debug!(%selected_tunnel, "Selected tunnel");
 
                     written = SelectCapability {
                         code: selected_tunnel.code(),
                     }
-                    .encode_buf(output)?;
+                    .encode_buf(output)
+                    .map_err(ConnectorError::payload)?;
                 }
 
                 let next_state = TightAuthState::SecuritySubtypeList;
@@ -179,7 +182,9 @@ impl Sequence for TightSecurityHandshake {
             TightAuthState::SecuritySubtypeList => {
                 // The server sends the list of supported authentication types, in order of preference.
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#723tight-security-type
-                let security_subtypes = SecuritySubtypeList::decode(input)?.security_subtypes;
+                let security_subtypes = SecuritySubtypeList::decode(input)
+                    .map_err(ConnectorError::payload)?
+                    .security_subtypes;
                 debug!(?security_subtypes, "Server offered security subtypes");
 
                 let mut written = 0;
@@ -188,7 +193,9 @@ impl Sequence for TightSecurityHandshake {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#723tight-security-type
                 let next_state = if !security_subtypes.is_empty() {
                     let handshake = select_security_subtype(&security_subtypes, mem::take(&mut self.auth_identity))
-                        .ok_or(Error::new("server did not send any supported security subtype"))?;
+                        .ok_or(ConnectorError::general(
+                            "server did not send any supported security subtype",
+                        ))?;
 
                     let security_subtype = handshake.security_type();
                     debug!(?security_subtype, "Selected security subtype");
@@ -196,7 +203,8 @@ impl Sequence for TightSecurityHandshake {
                     written = SelectCapability {
                         code: security_subtype.code(),
                     }
-                    .encode_buf(output)?;
+                    .encode_buf(output)
+                    .map_err(ConnectorError::payload)?;
 
                     if security_subtype == TightSecuritySubtype::None {
                         TightAuthState::Final
@@ -228,9 +236,11 @@ impl Sequence for TightSecurityHandshake {
                 (next_state, written)
             }
             TightAuthState::TransportUpgrade { .. } => {
-                return Err(Error::new("Tight authentication failed: transport hasn't been updated"))
+                return Err(ConnectorError::general(
+                    "Tight authentication failed: transport hasn't been updated",
+                ))
             }
-            TightAuthState::Final => return Err(Error::new("Tight authentication has finished")),
+            TightAuthState::Final => return Err(ConnectorError::general("Tight authentication has finished")),
         };
 
         self.state = next_state;
@@ -292,7 +302,7 @@ impl TightNoSecurityHandshake {
 }
 
 impl Sequence for TightNoSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         self.0.step(input, output)
     }
 
@@ -321,7 +331,7 @@ impl TightVncAuthenticationHandshake {
 }
 
 impl Sequence for TightVncAuthenticationHandshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         self.0.step(input, output)
     }
 
@@ -350,7 +360,7 @@ impl TightVeNCryptSecurityHandshake {
 }
 
 impl Sequence for TightVeNCryptSecurityHandshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         self.0.step(input, output)
     }
 

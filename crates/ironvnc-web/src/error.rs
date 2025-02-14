@@ -1,3 +1,4 @@
+use ironvnc::connector::{ConnectorError, ConnectorErrorKind};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -46,6 +47,24 @@ impl From<anyhow::Error> for IronRdpError {
         Self {
             kind: IronRdpErrorKind::General,
             source: e,
+        }
+    }
+}
+
+impl From<ConnectorError> for IronRdpError {
+    fn from(value: ConnectorError) -> Self {
+        let kind = match value.kind {
+            ConnectorErrorKind::Payload(_) => IronRdpErrorKind::General,
+            ConnectorErrorKind::Reason(_) => IronRdpErrorKind::General,
+            ConnectorErrorKind::BadCredentials => IronRdpErrorKind::General,
+            ConnectorErrorKind::LogonFailure(_) => IronRdpErrorKind::LogonFailure,
+            ConnectorErrorKind::WrongPassword(_) => IronRdpErrorKind::WrongPassword,
+            ConnectorErrorKind::General => IronRdpErrorKind::General,
+        };
+
+        Self {
+            kind,
+            source: anyhow::Error::new(value),
         }
     }
 }

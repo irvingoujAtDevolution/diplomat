@@ -240,6 +240,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "ironrdp-error"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d0b4a16ca91adeef52d1178cdd87baa713c34772e03d84ff3c399f538549476f"
+
+[[package]]
 name = "ironvnc-clipboard-types"
 version = "0.1.0"
 
@@ -255,6 +261,7 @@ dependencies = [
 name = "ironvnc-connector"
 version = "0.1.0"
 dependencies = [
+ "ironrdp-error",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
  "rand_core",

@@ -3,8 +3,8 @@ use core::any::Any;
 
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvnc_connector::{
-    decode_security_types, encode_selected_security_type, expect_next_frame, Error, GenericAuthIdentity, NextFrameInfo,
-    SecurityHandshake, SecuritySelector, Sequence, State,
+    decode_security_types, encode_selected_security_type, expect_next_frame, ConnectorError, ConnectorErrorExt,
+    ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, SecuritySelector, Sequence, State,
 };
 use ironvnc_core::{Decode, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityListV37};
@@ -18,7 +18,7 @@ pub use arbitrary_impl::*;
 pub struct UltraAuthIdentity(GenericAuthIdentity);
 
 impl TryFrom<&mut GenericAuthIdentity> for UltraAuthIdentity {
-    type Error = Error;
+    type Error = ConnectorError;
 
     fn try_from(auth_identity: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
         Ok(UltraAuthIdentity(GenericAuthIdentity {
@@ -83,10 +83,10 @@ impl UltraSecurityHandshake {
 }
 
 impl Sequence for UltraSecurityHandshake {
-    fn step(&mut self, input: &[u8], out: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], out: &mut WriteBuf) -> ConnectorResult<usize> {
         match &mut self.state {
             UltraSecurityHandshakeState::UltraAuthRepeat => {
-                let _ = UltraAuthRepeat::decode(input)?;
+                let _ = UltraAuthRepeat::decode(input).map_err(ConnectorError::payload)?;
 
                 self.state = UltraSecurityHandshakeState::SecurityExchange;
 
@@ -98,7 +98,9 @@ impl Sequence for UltraSecurityHandshake {
                 let handshake = self
                     .security_selector
                     .select_security(&security_types, self.version, &mut self.identity.0)
-                    .ok_or(Error::new("Ultra server did not send any supported security type"))?;
+                    .ok_or(ConnectorError::general(
+                        "Ultra server did not send any supported security type",
+                    ))?;
 
                 let security_type = handshake.security_type();
 
@@ -119,7 +121,7 @@ impl Sequence for UltraSecurityHandshake {
 
                 Ok(written)
             }
-            UltraSecurityHandshakeState::Finished => Err(Error::new("Ultra authentication is finished")),
+            UltraSecurityHandshakeState::Finished => Err(ConnectorError::general("Ultra authentication is finished")),
         }
     }
 

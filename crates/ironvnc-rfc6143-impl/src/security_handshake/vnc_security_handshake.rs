@@ -7,7 +7,8 @@ use des::cipher::{BlockEncryptMut, KeyInit};
 use des::Des;
 use ecb::Encryptor as EcbEncryptor;
 use ironvnc_connector::{
-    expect_next_frame, Error, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence, State,
+    expect_next_frame, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
+    SecurityHandshake, Sequence, State,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::security::{VncAuthenticationChallenge, VncAuthenticationResponse};
@@ -27,7 +28,7 @@ impl VncAuthenticationAuthIdentity {
 }
 
 impl TryFrom<&mut GenericAuthIdentity> for VncAuthenticationAuthIdentity {
-    type Error = Error;
+    type Error = ConnectorError;
 
     fn try_from(auth_identity: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
         if let Some(password) = auth_identity.password.take() {
@@ -35,7 +36,7 @@ impl TryFrom<&mut GenericAuthIdentity> for VncAuthenticationAuthIdentity {
                 password: password.as_ref().clone().into_bytes().into(),
             })
         } else {
-            Err(Error::new("Password is not provided"))
+            Err(ConnectorError::bad_credentials("password is not provided"))
         }
     }
 }
@@ -84,10 +85,10 @@ impl VncAuthenticationHandshake {
 }
 
 impl Sequence for VncAuthenticationHandshake {
-    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Error> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         match self.state {
             VncAuthenticationState::WaitForChallenge => {
-                let challenge = VncAuthenticationChallenge::decode(input)?;
+                let challenge = VncAuthenticationChallenge::decode(input).map_err(ConnectorError::payload)?;
 
                 type DesEcbEnc = EcbEncryptor<Des>;
 
@@ -115,15 +116,17 @@ impl Sequence for VncAuthenticationHandshake {
                 let response_len = response.len();
                 let _ = DesEcbEnc::new(key.as_ref().as_slice().into())
                     .encrypt_padded_mut::<NoPadding>(&mut response, response_len)
-                    .map_err(|_| Error::new("DES padding error"))?;
+                    .map_err(|_| ConnectorError::general("DES padding error"))?;
 
-                let written = VncAuthenticationResponse { response }.encode_buf(output)?;
+                let written = VncAuthenticationResponse { response }
+                    .encode_buf(output)
+                    .map_err(ConnectorError::payload)?;
 
                 self.state = VncAuthenticationState::Final;
 
                 Ok(written)
             }
-            VncAuthenticationState::Final => Err(Error::new("VNC authentication is finished")),
+            VncAuthenticationState::Final => Err(ConnectorError::general("VNC authentication is finished")),
         }
     }
 
