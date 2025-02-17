@@ -14,7 +14,7 @@ on:
 jobs:
   preflight:
     name: Preflight
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-latest
     outputs:
       dry-run: ${{ steps.get-dry-run.outputs.dry-run }}
       project-version: ${{ steps.get-version.outputs.project-version }}
@@ -162,7 +162,7 @@ jobs:
 
   publish:
     name: Publish NuGet package
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-latest
     environment: artifactory-publish
     if: needs.preflight.outputs.dry-run == 'false'
     needs:
