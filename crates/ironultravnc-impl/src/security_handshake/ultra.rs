@@ -8,12 +8,12 @@ use ironvnc_connector::{
     ServerInitDecoder, State,
 };
 use ironvnc_core::{Decode, SecurityType, WriteBuf};
+use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 use ironvnc_rfc6143_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityListV37};
 
 #[rustfmt::skip]
 #[cfg(feature = "arbitrary")]
 pub use arbitrary_impl::*;
-use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
