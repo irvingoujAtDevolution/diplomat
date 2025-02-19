@@ -1,6 +1,6 @@
 use irontightvnc_pdu::{
-    FileListRequest, SecuritySubtypeList, SelectCapability, TightFileTransferHint, TightPduHint, TightSecuritySubtype,
-    TightServerInit, TightServerInitPduHint, TightTunnelCapability, TightUnixLoginCredentials,
+    FileDownloadRequest, FileListRequest, SecuritySubtypeList, SelectCapability, TightFileTransferHint, TightPduHint,
+    TightSecuritySubtype, TightServerInit, TightServerInitPduHint, TightTunnelCapability, TightUnixLoginCredentials,
     TightUnixLoginCredentialsHint, TunnelList,
 };
 use ironvnc_testsuite_core::{assert_consumed_equal_frame_length_property, frame_length_tests, tight};
@@ -16,6 +16,7 @@ frame_length_tests! {
     tight_select_capability;
     tight_unix_login_credentials;
     file_list_request;
+    file_download_request;
 }
 
 #[test]
@@ -36,6 +37,7 @@ fn consume_as_much_as_advertised() {
         } else if let Some(hint) = ironvnc_core::hint_downcast::<TightFileTransferHint>(hint) {
             match hint {
                 TightFileTransferHint::FileListRequest => assert_consumed_equal_frame_length_property::<FileListRequest>(&payload),
+                TightFileTransferHint::FileDownloadRequest => assert_consumed_equal_frame_length_property::<FileDownloadRequest>(&payload),
             }
         }
         else {

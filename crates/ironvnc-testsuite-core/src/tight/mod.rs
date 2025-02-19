@@ -1,8 +1,8 @@
-pub use file_transfer::file_list_request;
+pub use file_transfer::{file_download_request, file_list_request};
 use irontightvnc_pdu::{
-    FileListRequest, OwnedTightServerInit, SecuritySubtypeList, SelectCapability, TightClientMessage, TightEncoding,
-    TightSecuritySubtype, TightServerInit, TightServerMessage, TightTunnelCapability, TightUnixLoginCredentials,
-    TunnelList,
+    FileDownloadRequest, FileListRequest, OwnedTightServerInit, SecuritySubtypeList, SelectCapability,
+    TightClientMessage, TightEncoding, TightSecuritySubtype, TightServerInit, TightServerMessage,
+    TightTunnelCapability, TightUnixLoginCredentials, TunnelList,
 };
 use ironvnc_core::{Hint, StaticHint};
 use proptest::collection::vec;
@@ -27,6 +27,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(tight_select_capability()).prop_map(|(_, payload)| (SelectCapability::HINT, payload)),
         payload(tight_unix_login_credentials()).prop_map(|(_, payload)| (TightUnixLoginCredentials::HINT, payload)),
         payload(file_list_request()).prop_map(|(_, payload)| (FileListRequest::HINT, payload)),
+        payload(file_download_request()).prop_map(|(_, payload)| (FileDownloadRequest::HINT, payload)),
     ]
     .no_shrink()
 }
