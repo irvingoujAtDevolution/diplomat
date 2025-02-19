@@ -79,10 +79,10 @@ impl SecurityTypeWeight {
             SecurityType::ARD_ASK_TO_OBSERVE => Some(4),
             SecurityType::DIFFIE_HELLMAN_AUTHENTICATION => Some(5),
             SecurityType::MSLOGONII_AUTHENTICATION => Some(6),
-            SecurityType::TIGHT => Some(7),
-            SecurityType::RSA_AES_UNENCRYPTED => Some(8),
-            SecurityType::RSA_AES => Some(9),
-            SecurityType::VENCRYPT => Some(10),
+            SecurityType::RSA_AES_UNENCRYPTED => Some(7),
+            SecurityType::RSA_AES => Some(8),
+            SecurityType::VENCRYPT => Some(9),
+            SecurityType::TIGHT => Some(10),
             _ => None, // Unknown security type
         };
 
@@ -98,10 +98,10 @@ impl SecurityTypeWeight {
             4 => Some(SecurityType::ARD_ASK_TO_OBSERVE),
             5 => Some(SecurityType::DIFFIE_HELLMAN_AUTHENTICATION),
             6 => Some(SecurityType::MSLOGONII_AUTHENTICATION),
-            7 => Some(SecurityType::TIGHT),
-            8 => Some(SecurityType::RSA_AES_UNENCRYPTED),
-            9 => Some(SecurityType::RSA_AES),
-            10 => Some(SecurityType::VENCRYPT),
+            7 => Some(SecurityType::RSA_AES_UNENCRYPTED),
+            8 => Some(SecurityType::RSA_AES),
+            9 => Some(SecurityType::VENCRYPT),
+            10 => Some(SecurityType::TIGHT),
             _ => None, // unknown security type
         }
     }

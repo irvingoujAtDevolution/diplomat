@@ -79,7 +79,9 @@ impl SecuritySelector for TestCoreSecuritySelector {
         version: ProtocolVersion,
         auth_identity: &mut GenericAuthIdentity,
     ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
-        if types.contains(&SecurityType::VENCRYPT) {
+        if types.contains(&SecurityType::TIGHT) {
+            Some(Box::new(TightSecurityHandshake::new(auth_identity.try_into().ok()?)))
+        } else if types.contains(&SecurityType::VENCRYPT) {
             Some(Box::new(VeNCryptSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::RSA_AES) {
             Some(Box::new(
@@ -89,8 +91,6 @@ impl SecuritySelector for TestCoreSecuritySelector {
             Some(Box::new(
                 RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
             ))
-        } else if types.contains(&SecurityType::TIGHT) {
-            Some(Box::new(TightSecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
             Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
         } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
