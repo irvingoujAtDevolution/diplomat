@@ -2,11 +2,11 @@ use core::any::Any;
 
 use ironvencrypt_pdu::VeNCryptSecuritySubtype;
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
-    TransportUpgrade,
+    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, ServerInitDecoder,
+    State, TransportUpgrade,
 };
 use ironvnc_core::WriteBuf;
-use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
+use ironvnc_rfc6143_impl::{NoSecurityHandshake, Rfc6143ServerInitDecoder, VncAuthenticationHandshake};
 
 use super::TlsTransportUpgradeType;
 use crate::VeNCryptPlainSecurityHandshake;
@@ -153,6 +153,10 @@ impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptX509Handshake {
             "VeNCryptTlsHandshake is not in TransportUpgrade state"
         );
         self.state = VeNCryptX509State::Handshake
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(Rfc6143ServerInitDecoder)
     }
 }
 

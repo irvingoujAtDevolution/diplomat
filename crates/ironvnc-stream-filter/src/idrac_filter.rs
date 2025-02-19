@@ -6,7 +6,7 @@ use ironvnc_core::{PixelFormat, WriteBuf};
 use ironvnc_idrac_impl::IDracPreset;
 use ironvnc_idrac_pdu::client_messages::Key2;
 use ironvnc_idrac_pdu::{AccessMode, IDRAC_MESSAGE_TYPE};
-use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use ironvnc_rfc6143_pdu::initialisation::Rfc6143ServerInit;
 use ironvnc_session::{MustPoll, ReadyToProcess, Session, SessionBuilder, SessionEvent};
 
 pub struct IdracFilter {
@@ -20,12 +20,12 @@ impl IdracFilter {
 
     pub fn new(vcsid2: Key2, request_shared_session: bool, sharing_approval_mode: AccessMode) -> Self {
         // iDRAC doesn't operate with FrameBuffers, so it's fine to go with some random values
-        let (mut session, must_poll) = Session::builder(ServerInit {
+        let (mut session, must_poll) = Session::builder(Box::new(Rfc6143ServerInit {
             framebuffer_width: 1,
             framebuffer_height: 1,
             pixel_format: PixelFormat::BPP32_COMMON,
             name: "iDRAC WebSocket stream filter".into(),
-        })
+        }))
         .with_preset(IDracPreset::new(vcsid2, request_shared_session, sharing_approval_mode))
         .build()
         .expect("SessionBuilder::build shouldn't fail with valid parameters");
@@ -94,12 +94,12 @@ impl StreamFilter for IdracFilter {
     fn take_virtual_session(&mut self) -> Session {
         let mut session = std::mem::replace(
             &mut self.session,
-            SessionBuilder::new(ServerInit {
+            SessionBuilder::new(Box::new(Rfc6143ServerInit {
                 framebuffer_width: 1,
                 framebuffer_height: 1,
                 pixel_format: PixelFormat::BPP32_COMMON,
                 name: "".into(),
-            })
+            }))
             .build()
             .expect("SessionBuilder::build shouldn't fail with valid parameters")
             .0,

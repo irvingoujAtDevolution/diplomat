@@ -4,7 +4,8 @@ use core::any::Any;
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvnc_connector::{
     decode_security_types, encode_selected_security_type, expect_next_frame, ConnectorError, ConnectorErrorExt,
-    ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, SecuritySelector, Sequence, State,
+    ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, SecuritySelector, Sequence,
+    ServerInitDecoder, State,
 };
 use ironvnc_core::{Decode, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityListV37};
@@ -12,6 +13,7 @@ use ironvnc_rfc6143_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, Securit
 #[rustfmt::skip]
 #[cfg(feature = "arbitrary")]
 pub use arbitrary_impl::*;
+use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -148,6 +150,10 @@ impl Sequence for UltraSecurityHandshake {
 impl SecurityHandshake<SecurityType> for UltraSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::ULTRA
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(Rfc6143ServerInitDecoder)
     }
 }
 

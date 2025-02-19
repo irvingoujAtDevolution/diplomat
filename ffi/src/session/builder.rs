@@ -23,7 +23,7 @@ pub mod ffi {
     use crate::consume;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
     use crate::rfc6143_pdu::ffi::ProtocolVersion;
-    use crate::rfc6143_pdu::initialisation::ffi::OwnedServerInit;
+    use crate::rfc6143_pdu::initialisation::ffi::ServerInit;
     use crate::session::ffi::Session;
 
     #[diplomat::opaque]
@@ -71,8 +71,8 @@ pub mod ffi {
     }
 
     impl SessionBuilder {
-        pub fn new(server_init: &OwnedServerInit) -> Box<SessionBuilder> {
-            let server_init = server_init.0.clone();
+        pub fn new(server_init: &ServerInit) -> Box<SessionBuilder> {
+            let server_init = server_init.0.boxed_clone();
             let builder = ironvnc::session::Session::builder(server_init);
             Box::new(SessionBuilder(Some(builder)))
         }

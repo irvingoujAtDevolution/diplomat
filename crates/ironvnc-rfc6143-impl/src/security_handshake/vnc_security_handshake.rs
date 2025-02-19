@@ -8,10 +8,12 @@ use des::Des;
 use ecb::Encryptor as EcbEncryptor;
 use ironvnc_connector::{
     expect_next_frame, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
-    SecurityHandshake, Sequence, State,
+    SecurityHandshake, Sequence, ServerInitDecoder, State,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::security::{VncAuthenticationChallenge, VncAuthenticationResponse};
+
+use crate::Rfc6143ServerInitDecoder;
 
 #[derive(Clone, Debug, Default)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -145,5 +147,9 @@ impl Sequence for VncAuthenticationHandshake {
 impl SecurityHandshake<SecurityType> for VncAuthenticationHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::VNC_AUTHENTICATION
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(Rfc6143ServerInitDecoder)
     }
 }

@@ -14,9 +14,10 @@ use ironrealvnc_pdu::rsa_aes::{
 };
 use ironvnc_connector::{
     expect_next_frame, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
-    SecurityHandshake, Sequence, State, TransportUpgradeTypeContext, VncRand,
+    SecurityHandshake, Sequence, ServerInitDecoder, State, TransportUpgradeTypeContext, VncRand,
 };
 use ironvnc_core::{cast_length, Decode, Encode, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf};
+use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 use num_bigint_dig::BigUint;
 use rsa::traits::PublicKeyParts;
 use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
@@ -551,6 +552,10 @@ fn compute_hash(
 impl SecurityHandshake<SecurityType> for RsaAesNeSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::RSA_AES_UNENCRYPTED
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(Rfc6143ServerInitDecoder)
     }
 }
 

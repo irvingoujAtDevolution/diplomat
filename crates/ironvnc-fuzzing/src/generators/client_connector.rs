@@ -1,17 +1,18 @@
 use arbitrary::{Arbitrary, Unstructured};
 use ironard_impl::{AskToControlSecurityHandshake, AskToObserveSecurityHandshake};
 use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
-use irontightvnc_impl::TightSecurityHandshake;
+use irontightvnc_impl::{TightSecurityHandshake, TightServerInitDecoder};
+use irontightvnc_pdu::TightServerInit;
 use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraArbitraryHandshake, UltraSecurityHandshake};
 use ironvencrypt_impl::VeNCryptSecurityHandshake;
 use ironvnc_connector::{
-    ClientConnector, ClientConnectorState, GenericAuthIdentity, SecurityHandshake, SecuritySelector,
+    ClientConnector, ClientConnectorState, GenericAuthIdentity, SecurityHandshake, SecuritySelector, ServerInitDecoder,
 };
 use ironvnc_core::{IntoOwned, SecurityType};
 use ironvnc_rfbext_impl::DhSecurityHandshake;
-use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
+use ironvnc_rfc6143_impl::{NoSecurityHandshake, Rfc6143ServerInitDecoder, VncAuthenticationHandshake};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
-use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use ironvnc_rfc6143_pdu::initialisation::{Rfc6143ServerInit, ServerInit};
 
 #[derive(Debug)]
 pub struct Input<'a> {
@@ -113,18 +114,20 @@ impl<'a> Arbitrary<'a> for ArbitraryClientConnectorState {
             4 => ClientConnectorState::WaitForSecurityResult {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 security: arbitrary::Arbitrary::arbitrary(u)?,
+                server_init_decoder: ArbitraryServerInitDecoder::arbitrary(u)?.0,
                 authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
             },
             5 => ClientConnectorState::WaitForServerInit {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 security: arbitrary::Arbitrary::arbitrary(u)?,
+                server_init_decoder: ArbitraryServerInitDecoder::arbitrary(u)?.0,
                 authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
             },
             6 => ClientConnectorState::Connected {
                 version: arbitrary::Arbitrary::arbitrary(u)?,
                 security: arbitrary::Arbitrary::arbitrary(u)?,
                 authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
-                server_init: ServerInit::arbitrary(u)?.into_owned(), // <- this can’t be automatically derived
+                server_init: ArbitraryServerInit::arbitrary(u)?.0,
             },
             _ => unreachable!(),
         };
@@ -195,6 +198,34 @@ impl UltraArbitraryHandshake for UltraArbitraryHandshakeGenerator {
             7 => Ok(Box::new(RsaAesSecurityHandshake::arbitrary(u)?)),
             8 => Ok(Box::new(MsLogon2SecurityHandshake::arbitrary(u)?)),
             9 => Ok(Box::new(VeNCryptSecurityHandshake::arbitrary(u)?)),
+            _ => unreachable!(),
+        }
+    }
+}
+
+struct ArbitraryServerInitDecoder(Box<dyn ServerInitDecoder>);
+
+impl<'a> Arbitrary<'a> for ArbitraryServerInitDecoder {
+    fn arbitrary(u: &mut Unstructured<'a>) -> arbitrary::Result<Self> {
+        match u.choose_index(2)? {
+            0 => Ok(ArbitraryServerInitDecoder(Box::new(Rfc6143ServerInitDecoder))),
+            1 => Ok(ArbitraryServerInitDecoder(Box::new(TightServerInitDecoder))),
+            _ => unreachable!(),
+        }
+    }
+}
+
+struct ArbitraryServerInit(Box<dyn ServerInit>);
+
+impl<'a> Arbitrary<'a> for ArbitraryServerInit {
+    fn arbitrary(u: &mut Unstructured<'a>) -> arbitrary::Result<Self> {
+        match u.choose_index(2)? {
+            0 => Ok(ArbitraryServerInit(Box::new(
+                Rfc6143ServerInit::arbitrary(u)?.into_owned(),
+            ))),
+            1 => Ok(ArbitraryServerInit(Box::new(
+                TightServerInit::arbitrary(u)?.into_owned(),
+            ))),
             _ => unreachable!(),
         }
     }

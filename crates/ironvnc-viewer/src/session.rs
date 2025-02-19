@@ -29,6 +29,8 @@ use ironvnc::session::{
     ReadyToProcess, RemoteObjectType, ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
 };
 use ironvnc::stream_filter::IdracFilter;
+use ironvnc::tightvnc_impl::TightPreset;
+use ironvnc::tightvnc_pdu::TightServerInit;
 use ironvnc::ultravnc_impl::{
     CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
     FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
@@ -367,15 +369,15 @@ impl VncSession {
         };
 
         info!(
-            server_name = %String::from_utf8_lossy(connection_result.server_init.name.as_bytes()),
+            server_name = %String::from_utf8_lossy(connection_result.server_init.name().as_bytes()),
             security_type = %connection_result.security,
             version = %connection_result.version,
             "Connected"
         );
 
         frontend_handle.emit_connected(
-            connection_result.server_init.framebuffer_width,
-            connection_result.server_init.framebuffer_height,
+            connection_result.server_init.framebuffer_width(),
+            connection_result.server_init.framebuffer_height(),
         );
 
         info!("Start active session");
@@ -520,7 +522,7 @@ async fn ignite_session(
         ..
     } = connection_result;
 
-    let mut builder = Session::builder(server_init)
+    let mut builder = Session::builder(server_init.boxed_clone())
         .with_encoding_set(crate::encodings::IronEncodingSet)
         .with_preset(rfc6143_preset)
         .with_preset(RfbextPreset)
@@ -576,15 +578,27 @@ async fn ignite_session(
         builder.add_setup_action(ArdAutoPasteboardAction::sync());
     }
 
-    if security == SecurityType::ULTRA {
-        builder.add_preset(UltraPreset);
-        frontend_handle.emit_file_transfer_update_ui_settings(FileTransferUiSettings {
-            // Canceling the file transfer process and closing the file transfer window during an active transfer
-            // are not allowed due to the UltraVNC server issue.
-            // The server does not process incoming messages during the transfer,
-            // making it impossible to stop the file transfer using `Abort` message.
-            cancel_transfer: false,
-        });
+    match security {
+        SecurityType::ULTRA => {
+            builder.add_preset(UltraPreset);
+            frontend_handle.emit_file_transfer_update_ui_settings(FileTransferUiSettings {
+                // Canceling the file transfer process and closing the file transfer window during an active transfer
+                // are not allowed due to the UltraVNC server issue.
+                // The server does not process incoming messages during the transfer,
+                // making it impossible to stop the file transfer using `Abort` message.
+                cancel_transfer: false,
+            });
+        }
+        SecurityType::TIGHT => {
+            builder.add_preset(TightPreset(
+                server_init
+                    .into_any_owned()
+                    .downcast_ref::<TightServerInit>()
+                    .expect("TightServerInit is expected")
+                    .clone(),
+            ));
+        }
+        _ => {}
     }
 
     if let Some(desktop_size) = options.requested_desktop_size {

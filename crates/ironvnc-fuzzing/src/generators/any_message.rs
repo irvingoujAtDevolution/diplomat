@@ -33,7 +33,7 @@ use ironvnc_rfc6143_pdu::client::{
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_rfc6143_pdu::initialisation::{ClientInit, ServerInit};
+use ironvnc_rfc6143_pdu::initialisation::{ClientInit, Rfc6143ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 use ironvnc_vmware_pdu::client_messages::VmrcClientMessage;
@@ -110,7 +110,7 @@ wrapper! {
         SecurityResultV38<'a>,
         SecurityResultV33,
         ClientInit,
-        ServerInit<'a>,
+        Rfc6143ServerInit<'a>,
         TightServerInit<'a>,
         VncAuthenticationChallenge,
         VncAuthenticationResponse,

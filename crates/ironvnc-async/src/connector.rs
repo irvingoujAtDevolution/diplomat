@@ -7,15 +7,15 @@ use ironvnc_connector::{
 };
 use ironvnc_core::{SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
-use ironvnc_rfc6143_pdu::initialisation::OwnedServerInit;
+use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
 use crate::framed::{Framed, FramedRead, FramedWrite};
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 pub struct ConnectionResult {
     pub version: ProtocolVersion,
     pub security: SecurityType,
-    pub server_init: OwnedServerInit,
+    pub server_init: Box<dyn ServerInit>,
     pub authenticated_data: Option<AuthenticatedData>,
 }
 
@@ -92,7 +92,7 @@ where
                 return Ok(ConnectionState::Connected(ConnectionResult {
                     version: *version,
                     security: *security,
-                    server_init: server_init.clone(),
+                    server_init: server_init.as_ref().boxed_clone(),
                     authenticated_data: authenticated_data.clone(),
                 }));
             }

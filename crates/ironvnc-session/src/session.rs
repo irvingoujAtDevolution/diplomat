@@ -164,16 +164,16 @@ impl FramebufferUpdateHandler for DefaultFramebufferUpdateHandler {
 }
 
 impl Session {
-    pub fn builder(server_init: ServerInit<'_>) -> SessionBuilder {
+    pub fn builder(server_init: Box<dyn ServerInit>) -> SessionBuilder {
         SessionBuilder::new(server_init)
     }
 
-    pub(crate) fn new(encoding_set: Box<dyn EncodingSet>, server_init: ServerInit<'_>) -> (Self, MustPoll) {
+    pub(crate) fn new(encoding_set: Box<dyn EncodingSet>, server_init: Box<dyn ServerInit>) -> (Self, MustPoll) {
         let session = Self {
             ctx: SessionCtx {
                 framebuffer: Framebuffer::new(
-                    usize::from(server_init.framebuffer_width),
-                    usize::from(server_init.framebuffer_height),
+                    usize::from(server_init.framebuffer_width()),
+                    usize::from(server_init.framebuffer_height()),
                     COLOR_DARK,
                 ),
                 encoding_set,
@@ -189,7 +189,7 @@ impl Session {
                 event_queue: EventQueue::default(),
                 framebuffer_ops: FramebufferOpQueue::default(),
                 extensions: Extensions::new(),
-                server_name: server_init.name.into_owned(),
+                server_name: VncString::from(server_init.name().as_bytes().to_vec()),
                 file_transfer_available: false,
                 file_transfer_ctx: None,
                 displays: {
@@ -198,9 +198,9 @@ impl Session {
                         MAIN_SCREEN_ID,
                         DisplayCtx {
                             scale_factor: 1.0,
-                            pixel_format: server_init.pixel_format,
-                            width: usize::from(server_init.framebuffer_width),
-                            height: usize::from(server_init.framebuffer_height),
+                            pixel_format: server_init.pixel_format(),
+                            width: usize::from(server_init.framebuffer_width()),
+                            height: usize::from(server_init.framebuffer_height()),
                         },
                     );
                     map

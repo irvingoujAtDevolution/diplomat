@@ -11,11 +11,12 @@ use irontightvnc_pdu::{
 use ironvencrypt_impl::{VeNCryptAuthIdentity, VeNCryptSecurityHandshake};
 use ironvnc_connector::{
     expect_next_frame, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
-    SecurityHandshake, Sequence, State, TransportUpgrade,
+    SecurityHandshake, Sequence, ServerInitDecoder, State, TransportUpgrade,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
 
+use crate::initialization::TightServerInitDecoder;
 use crate::security_handshake::unix_login::TightUnixLoginSecurityHandshake;
 
 type TightSecuritySubtypeHandshake = Box<dyn SecurityHandshake<TightSecuritySubtype>>;
@@ -206,7 +207,7 @@ impl Sequence for TightSecurityHandshake {
                     .encode_buf(output)
                     .map_err(ConnectorError::payload)?;
 
-                    if security_subtype == TightSecuritySubtype::None {
+                    if security_subtype == TightSecuritySubtype::NONE {
                         TightAuthState::Final
                     } else {
                         TightAuthState::SecurityHandshake { handshake }
@@ -290,6 +291,10 @@ impl SecurityHandshake<SecurityType> for TightSecurityHandshake {
             state
         }
     }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(TightServerInitDecoder)
+    }
 }
 
 #[derive(Debug)]
@@ -317,7 +322,11 @@ impl Sequence for TightNoSecurityHandshake {
 
 impl SecurityHandshake<TightSecuritySubtype> for TightNoSecurityHandshake {
     fn security_type(&self) -> TightSecuritySubtype {
-        TightSecuritySubtype::None
+        TightSecuritySubtype::NONE
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(TightServerInitDecoder)
     }
 }
 
@@ -346,7 +355,11 @@ impl Sequence for TightVncAuthenticationHandshake {
 
 impl SecurityHandshake<TightSecuritySubtype> for TightVncAuthenticationHandshake {
     fn security_type(&self) -> TightSecuritySubtype {
-        TightSecuritySubtype::VncAuth
+        TightSecuritySubtype::VNC_AUTHENTICATION
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(TightServerInitDecoder)
     }
 }
 
@@ -375,7 +388,7 @@ impl Sequence for TightVeNCryptSecurityHandshake {
 
 impl SecurityHandshake<TightSecuritySubtype> for TightVeNCryptSecurityHandshake {
     fn security_type(&self) -> TightSecuritySubtype {
-        TightSecuritySubtype::VeNCrypt
+        TightSecuritySubtype::VENCRYPT
     }
 
     fn transport_upgrade_type(&mut self) -> Option<Box<dyn TransportUpgrade>> {
@@ -384,6 +397,10 @@ impl SecurityHandshake<TightSecuritySubtype> for TightVeNCryptSecurityHandshake 
 
     fn mark_transport_as_upgraded(&mut self) {
         self.0.mark_transport_as_upgraded()
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(TightServerInitDecoder)
     }
 }
 
@@ -397,19 +414,19 @@ fn select_security_subtype(
 ) -> Option<TightSecuritySubtypeHandshake> {
     // Since the server sends security subtypes in order of preference, we should select the first supported one.
     for subtype in security_subtypes {
-        match subtype {
-            TightSecuritySubtype::None => return Some(Box::new(TightNoSecurityHandshake::new())),
-            TightSecuritySubtype::VncAuth => {
+        match *subtype {
+            TightSecuritySubtype::NONE => return Some(Box::new(TightNoSecurityHandshake::new())),
+            TightSecuritySubtype::VNC_AUTHENTICATION => {
                 return Some(Box::new(TightVncAuthenticationHandshake::new(
                     VncAuthenticationHandshake::new(identity.into()),
                 )))
             }
-            TightSecuritySubtype::VeNCrypt => {
+            TightSecuritySubtype::VENCRYPT => {
                 return Some(Box::new(TightVeNCryptSecurityHandshake::new(
                     VeNCryptSecurityHandshake::new(identity.into()),
                 )))
             }
-            TightSecuritySubtype::UnixLoginAuth => {
+            TightSecuritySubtype::UNIX_LOGIN_AUTHENTICATION => {
                 return Some(Box::new(TightUnixLoginSecurityHandshake::new(identity)))
             }
             _ => (),

@@ -3,15 +3,15 @@ use alloc::fmt::Debug;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use ironvnc_core::{Decode, Encode, IntoOwned, Secret, SecurityType, WriteBuf};
+use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_rfc6143_pdu::initialisation::{ClientInit, OwnedServerInit, ServerInit};
+use ironvnc_rfc6143_pdu::initialisation::{ClientInit, ServerInit};
 
 use crate::{
     AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence,
-    State, TransportUpgrade, VncRand,
+    ServerInitDecoder, State, TransportUpgrade, VncRand,
 };
 
 #[derive(Default, Debug)]
@@ -36,17 +36,19 @@ pub enum ClientConnectorState {
     WaitForSecurityResult {
         version: ProtocolVersion,
         security: SecurityType,
+        server_init_decoder: Box<dyn ServerInitDecoder>,
         authenticated_data: Option<AuthenticatedData>,
     },
     WaitForServerInit {
         version: ProtocolVersion,
         security: SecurityType,
+        server_init_decoder: Box<dyn ServerInitDecoder>,
         authenticated_data: Option<AuthenticatedData>,
     },
     Connected {
         version: ProtocolVersion,
         security: SecurityType,
-        server_init: OwnedServerInit,
+        server_init: Box<dyn ServerInit>,
         authenticated_data: Option<AuthenticatedData>,
     },
 }
@@ -179,9 +181,9 @@ impl ClientConnector {
         }
     }
 
-    pub fn server_init(&self) -> Option<&OwnedServerInit> {
+    pub fn server_init(&self) -> Option<Box<dyn ServerInit>> {
         if let ClientConnectorState::Connected { server_init, .. } = &self.state {
-            Some(server_init)
+            Some(server_init.boxed_clone())
         } else {
             None
         }
@@ -215,6 +217,7 @@ impl ClientConnector {
                 SecurityType::RSA_AES => ClientConnectorState::WaitForSecurityResult {
                     version,
                     security,
+                    server_init_decoder: handshake.server_init_decoder(),
                     authenticated_data: None,
                 },
                 other => {
@@ -324,6 +327,7 @@ impl Sequence for ClientConnector {
                     ClientConnectorState::WaitForSecurityResult {
                         version,
                         security: security_type,
+                        server_init_decoder: handshake.server_init_decoder(),
                         authenticated_data: None,
                     }
                 } else {
@@ -347,6 +351,7 @@ impl Sequence for ClientConnector {
                     ClientConnectorState::WaitForSecurityResult {
                         version,
                         security,
+                        server_init_decoder: handshake.server_init_decoder(),
                         authenticated_data: handshake.authenticated_data(),
                     }
                 } else {
@@ -363,6 +368,7 @@ impl Sequence for ClientConnector {
             ClientConnectorState::WaitForSecurityResult {
                 version,
                 security,
+                server_init_decoder,
                 authenticated_data,
             } => {
                 let mut encode_client_init = || -> ConnectorResult<usize> {
@@ -382,6 +388,7 @@ impl Sequence for ClientConnector {
                             ClientConnectorState::WaitForServerInit {
                                 version,
                                 security,
+                                server_init_decoder,
                                 authenticated_data,
                             },
                         ),
@@ -408,6 +415,7 @@ impl Sequence for ClientConnector {
                             ClientConnectorState::WaitForServerInit {
                                 version,
                                 security,
+                                server_init_decoder,
                                 authenticated_data,
                             },
                         ),
@@ -425,9 +433,10 @@ impl Sequence for ClientConnector {
             ClientConnectorState::WaitForServerInit {
                 version,
                 security,
+                server_init_decoder,
                 authenticated_data,
             } => {
-                let server_init = ServerInit::decode(input).map_err(ConnectorError::payload)?.into_owned();
+                let server_init = server_init_decoder.decode(input).map_err(ConnectorError::payload)?;
 
                 debug!(message = ?server_init, "Received");
 
@@ -435,25 +444,27 @@ impl Sequence for ClientConnector {
                 // It doesn’t make sense to shift more bits than a single pixel can hold.
                 // Rationale: it would eliminate the color component completely.
                 // This is something we would like to know about, but not bad enough for a fatal error.
-                if server_init.pixel_format.red_shift >= server_init.pixel_format.bits_per_pixel.as_u8() {
+                let pixel_format = server_init.pixel_format();
+
+                if pixel_format.red_shift >= pixel_format.bits_per_pixel.as_u8() {
                     warn!(
                         "server advertised red shift ({}) >= BPP ({})",
-                        server_init.pixel_format.red_shift,
-                        server_init.pixel_format.bits_per_pixel.as_u8(),
+                        pixel_format.red_shift,
+                        pixel_format.bits_per_pixel.as_u8(),
                     );
                 }
-                if server_init.pixel_format.green_shift >= server_init.pixel_format.bits_per_pixel.as_u8() {
+                if pixel_format.green_shift >= pixel_format.bits_per_pixel.as_u8() {
                     warn!(
                         "server advertised green shift ({}) >= BPP ({})",
-                        server_init.pixel_format.red_shift,
-                        server_init.pixel_format.bits_per_pixel.as_u8(),
+                        pixel_format.red_shift,
+                        pixel_format.bits_per_pixel.as_u8(),
                     );
                 }
-                if server_init.pixel_format.blue_shift >= server_init.pixel_format.bits_per_pixel.as_u8() {
+                if pixel_format.blue_shift >= pixel_format.bits_per_pixel.as_u8() {
                     warn!(
                         "server advertised blue shift ({}) >= BPP ({})",
-                        server_init.pixel_format.red_shift,
-                        server_init.pixel_format.bits_per_pixel.as_u8(),
+                        pixel_format.red_shift,
+                        pixel_format.bits_per_pixel.as_u8(),
                     );
                 }
 
@@ -495,7 +506,10 @@ impl Sequence for ClientConnector {
                     Some(expect_next_frame!(SecurityResultV33))
                 }
             }
-            ClientConnectorState::WaitForServerInit { .. } => Some(expect_next_frame!(ServerInit)),
+            ClientConnectorState::WaitForServerInit {
+                ref server_init_decoder,
+                ..
+            } => server_init_decoder.next_frame_info(),
             ClientConnectorState::Connected { .. } => None,
         }
     }

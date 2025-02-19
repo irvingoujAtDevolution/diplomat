@@ -1,10 +1,26 @@
 //! Initialisation messages
 
+use core::any::Any;
 use core::fmt;
+use core::fmt::Debug;
 
 use ironvnc_core::{
     Decode, Encode, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint, VncStr, WriteCursor,
 };
+
+pub trait ServerInit: Send + Sync + Debug {
+    fn framebuffer_width(&self) -> u16;
+
+    fn framebuffer_height(&self) -> u16;
+
+    fn pixel_format(&self) -> PixelFormat;
+
+    fn name(&self) -> &VncStr;
+
+    fn boxed_clone(&self) -> Box<dyn ServerInit>;
+
+    fn into_any_owned(self: Box<Self>) -> Box<dyn Any>;
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum InitPduHint {
@@ -88,31 +104,57 @@ impl<'de> Decode<'de> for ClientInit {
 /// and the name associated with the desktop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct ServerInit<'a> {
+pub struct Rfc6143ServerInit<'a> {
     pub framebuffer_width: u16,
     pub framebuffer_height: u16,
     pub pixel_format: PixelFormat,
     pub name: VncStr<'a>,
 }
 
-impl_pdu_borrowing!(ServerInit, OwnedServerInit);
+impl_pdu_borrowing!(Rfc6143ServerInit, Rfc6143OwnedServerInit);
 
-impl IntoOwned for ServerInit<'_> {
-    type Owned = OwnedServerInit;
+impl IntoOwned for Rfc6143ServerInit<'_> {
+    type Owned = Rfc6143OwnedServerInit;
 
     fn into_owned(self) -> Self::Owned {
-        ServerInit {
+        Rfc6143ServerInit {
             name: self.name.into_owned(),
             ..self
         }
     }
 }
 
-impl StaticHint for ServerInit<'_> {
+impl ServerInit for Rfc6143ServerInit<'_> {
+    fn framebuffer_width(&self) -> u16 {
+        self.framebuffer_width
+    }
+
+    fn framebuffer_height(&self) -> u16 {
+        self.framebuffer_height
+    }
+
+    fn pixel_format(&self) -> PixelFormat {
+        self.pixel_format
+    }
+
+    fn name(&self) -> &VncStr {
+        &self.name
+    }
+
+    fn boxed_clone(&self) -> Box<dyn ServerInit> {
+        Box::new(self.clone().into_owned())
+    }
+
+    fn into_any_owned(self: Box<Self>) -> Box<dyn Any> {
+        Box::new(self.into_owned())
+    }
+}
+
+impl StaticHint for Rfc6143ServerInit<'_> {
     const HINT: &'static dyn Hint = &InitPduHint::ServerInit;
 }
 
-impl FindLength for ServerInit<'_> {
+impl FindLength for Rfc6143ServerInit<'_> {
     const FIXED_PART_SIZE: usize = 2 /* width */ + 2 /* height */ + PixelFormat::SIZE /* pixel-format */ + 4 /* name length */;
 
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
@@ -122,7 +164,7 @@ impl FindLength for ServerInit<'_> {
     }
 }
 
-impl Encode for ServerInit<'_> {
+impl Encode for Rfc6143ServerInit<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u16(self.framebuffer_width);
         dst.write_u16(self.framebuffer_height);
@@ -139,7 +181,7 @@ impl Encode for ServerInit<'_> {
     }
 }
 
-impl<'de> Decode<'de> for ServerInit<'de> {
+impl<'de> Decode<'de> for Rfc6143ServerInit<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,

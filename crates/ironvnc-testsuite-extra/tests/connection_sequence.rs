@@ -10,7 +10,7 @@ use ironvnc_core::{BitsPerPixel, PixelFormat, Secret, SecurityType, VncStr, VncS
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_rfc6143_pdu::initialisation::{OwnedServerInit, ServerInit};
+use ironvnc_rfc6143_pdu::initialisation::{Rfc6143OwnedServerInit, Rfc6143ServerInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge};
 use num_bigint_dig::BigUint;
 use rand::rngs::StdRng;
@@ -172,7 +172,10 @@ mod security_selectors {
 }
 
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, PublicKeyExchange, RsaAesMessage};
-use irontightvnc_pdu::{SecuritySubtypeList, TightSecuritySubtype, TunnelList};
+use irontightvnc_pdu::{
+    OwnedTightServerInit, SecuritySubtypeList, TightClientMessage, TightEncoding, TightSecuritySubtype,
+    TightServerInit, TightServerMessage, TunnelList,
+};
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvnc_idrac_pdu::server_messages::{IDracServerMessage, KeyboardLedStatus};
 use ironvnc_idrac_pdu::AccessMode;
@@ -181,8 +184,8 @@ use ironvnc_testsuite_extra::mock::MockStream;
 use ironvnc_tokio::{FilteredStream, LocalTokioFramed};
 use security_selectors::*;
 
-fn server_init() -> OwnedServerInit {
-    ServerInit {
+fn rfc6143_server_init() -> Rfc6143OwnedServerInit {
+    Rfc6143ServerInit {
         framebuffer_width: 600,
         framebuffer_height: 600,
         pixel_format: PixelFormat {
@@ -201,6 +204,56 @@ fn server_init() -> OwnedServerInit {
     }
 }
 
+fn tight_server_init() -> OwnedTightServerInit {
+    TightServerInit {
+        framebuffer_width: 600,
+        framebuffer_height: 600,
+        pixel_format: PixelFormat {
+            bits_per_pixel: BitsPerPixel::Bpp32,
+            depth: 24,
+            big_endian: false,
+            true_color: true,
+            red_max: 255,
+            green_max: 255,
+            blue_max: 255,
+            red_shift: 16,
+            green_shift: 8,
+            blue_shift: 0,
+        },
+        name: VncStr::from_static(b"name"),
+        server_messages: vec![
+            TightServerMessage::FILE_LIST_DATA,
+            TightServerMessage::FILE_DOWNLOAD_DATA,
+            TightServerMessage::FILE_UPLOAD_CANCEL,
+            TightServerMessage::FILE_DOWNLOAD_FAILED,
+        ],
+        client_messages: vec![
+            TightClientMessage::FILE_LIST_REQUEST,
+            TightClientMessage::FILE_DOWNLOAD_REQUEST,
+            TightClientMessage::FILE_UPLOAD_REQUEST,
+            TightClientMessage::FILE_UPLOAD_DATA,
+            TightClientMessage::FILE_DOWNLOAD_CANCEL,
+            TightClientMessage::FILE_UPLOAD_FAILED,
+        ],
+        encodings: vec![
+            TightEncoding::COPYRECT,
+            TightEncoding::RRE,
+            TightEncoding::CORRE,
+            TightEncoding::HEXTILE,
+            TightEncoding::ZLIB,
+            TightEncoding::ZLIBHEX,
+            TightEncoding::TIGHT,
+            TightEncoding::COMPRESSION_LEVEL,
+            TightEncoding::JPEG_QUALITY_LEVEL,
+            TightEncoding::X_CURSOR,
+            TightEncoding::CURSOR,
+            TightEncoding::POINTER_POSITION,
+            TightEncoding::LASTRECT,
+            TightEncoding::DESKTOP_SIZE,
+        ],
+    }
+}
+
 struct TestCase {
     stream: MockStream,
     connector: ClientConnector,
@@ -215,12 +268,12 @@ fn v38_no_security_case() -> TestCase {
                 security_types: vec![SecurityType::NONE],
             })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(Default::default(), Box::new(NoSecuritySelector)),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::NONE,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -234,12 +287,12 @@ fn v33_no_security_case() -> TestCase {
                 security_type: SecurityType::NONE,
             })
             .with(SecurityResultV33::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(Default::default(), Box::new(NoSecuritySelector)),
         result: ConnectionResult {
             version: ProtocolVersion::V3_3,
             security: SecurityType::NONE,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -254,7 +307,7 @@ fn v33_vnc_authentication_security_case() -> TestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV33::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: None,
@@ -266,7 +319,7 @@ fn v33_vnc_authentication_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_3,
             security: SecurityType::VNC_AUTHENTICATION,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -281,7 +334,7 @@ fn v38_vnc_authentication_security_case() -> TestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: None,
@@ -293,7 +346,7 @@ fn v38_vnc_authentication_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VNC_AUTHENTICATION,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -335,7 +388,7 @@ fn v3_889_dh_security_case() -> TestCase {
                 .into(),
             })
             .with(SecurityResultV33::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -347,7 +400,7 @@ fn v3_889_dh_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V_ARD,
             security: SecurityType::DIFFIE_HELLMAN_AUTHENTICATION,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -370,7 +423,7 @@ fn v38_ultra_authentication() -> TestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: None,
@@ -382,7 +435,7 @@ fn v38_ultra_authentication() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::ULTRA,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -409,7 +462,7 @@ fn v38_mslogon2_security_case() -> TestCase {
                 public_value: [0, 0, 0, 0, 0x0e, 0x12, 0xd0, 0xf5],
             })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -421,7 +474,7 @@ fn v38_mslogon2_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::ULTRA,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -536,7 +589,7 @@ fn v38_real_authentication_case() -> TestCase {
                 .into(),
             })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -549,7 +602,7 @@ fn v38_real_authentication_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::RSA_AES_UNENCRYPTED,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -571,7 +624,7 @@ fn v38_vencrypt_none_security_case() -> TestCase {
                 security_subtypes: vec![VeNCryptSecuritySubtype::None],
             })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -583,7 +636,7 @@ fn v38_vencrypt_none_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -606,7 +659,7 @@ fn v38_vencrypt_vnc_security_case() -> TestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -618,7 +671,7 @@ fn v38_vencrypt_vnc_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -640,7 +693,7 @@ fn v38_vencrypt_plain_security_case() -> TestCase {
                 security_subtypes: vec![VeNCryptSecuritySubtype::Plain],
             })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -652,7 +705,7 @@ fn v38_vencrypt_plain_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -675,7 +728,7 @@ fn v38_vencrypt_x509_none_security_case() -> TestCase {
             })
             .with(VeNCryptAcknowledgment { ack: 1 })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -687,7 +740,7 @@ fn v38_vencrypt_x509_none_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -711,7 +764,7 @@ fn v38_vencrypt_x509_vnc_security_case() -> TestCase {
             .with(VeNCryptAcknowledgment { ack: 1 })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -723,7 +776,7 @@ fn v38_vencrypt_x509_vnc_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -746,7 +799,7 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
             })
             .with(VeNCryptAcknowledgment { ack: 1 })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -758,7 +811,7 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::VENCRYPT,
-            server_init: server_init(),
+            server_init: Box::new(rfc6143_server_init()),
             authenticated_data: None,
         },
     }
@@ -773,10 +826,10 @@ fn v38_tight_none_security_case() -> TestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::None],
+                security_subtypes: vec![TightSecuritySubtype::NONE],
             })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(tight_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -788,7 +841,7 @@ fn v38_tight_none_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::TIGHT,
-            server_init: server_init(),
+            server_init: Box::new(tight_server_init()),
             authenticated_data: None,
         },
     }
@@ -803,11 +856,11 @@ fn v38_tight_vnc_security_case() -> TestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::VncAuth],
+                security_subtypes: vec![TightSecuritySubtype::VNC_AUTHENTICATION],
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(tight_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -819,7 +872,7 @@ fn v38_tight_vnc_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::TIGHT,
-            server_init: server_init(),
+            server_init: Box::new(tight_server_init()),
             authenticated_data: None,
         },
     }
@@ -834,10 +887,10 @@ fn v38_tight_unix_login_security_case() -> TestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::UnixLoginAuth],
+                security_subtypes: vec![TightSecuritySubtype::UNIX_LOGIN_AUTHENTICATION],
             })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(tight_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -849,7 +902,7 @@ fn v38_tight_unix_login_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::TIGHT,
-            server_init: server_init(),
+            server_init: Box::new(tight_server_init()),
             authenticated_data: None,
         },
     }
@@ -864,7 +917,7 @@ fn v38_tight_vencrypt_none_security_case() -> TestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+                security_subtypes: vec![TightSecuritySubtype::VENCRYPT],
             })
             .with(VeNCryptProtocolVersion {
                 major_version: 0,
@@ -875,7 +928,7 @@ fn v38_tight_vencrypt_none_security_case() -> TestCase {
                 security_subtypes: vec![VeNCryptSecuritySubtype::None],
             })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(tight_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -887,7 +940,7 @@ fn v38_tight_vencrypt_none_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::TIGHT,
-            server_init: server_init(),
+            server_init: Box::new(tight_server_init()),
             authenticated_data: None,
         },
     }
@@ -902,7 +955,7 @@ fn v38_tight_vencrypt_vnc_security_case() -> TestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+                security_subtypes: vec![TightSecuritySubtype::VENCRYPT],
             })
             .with(VeNCryptProtocolVersion {
                 major_version: 0,
@@ -914,7 +967,7 @@ fn v38_tight_vencrypt_vnc_security_case() -> TestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(tight_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -926,7 +979,7 @@ fn v38_tight_vencrypt_vnc_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::TIGHT,
-            server_init: server_init(),
+            server_init: Box::new(tight_server_init()),
             authenticated_data: None,
         },
     }
@@ -941,7 +994,7 @@ fn v38_tight_vencrypt_plain_security_case() -> TestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+                security_subtypes: vec![TightSecuritySubtype::VENCRYPT],
             })
             .with(VeNCryptProtocolVersion {
                 major_version: 0,
@@ -952,7 +1005,7 @@ fn v38_tight_vencrypt_plain_security_case() -> TestCase {
                 security_subtypes: vec![VeNCryptSecuritySubtype::Plain],
             })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(tight_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -964,7 +1017,7 @@ fn v38_tight_vencrypt_plain_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::TIGHT,
-            server_init: server_init(),
+            server_init: Box::new(tight_server_init()),
             authenticated_data: None,
         },
     }
@@ -979,7 +1032,7 @@ fn v38_tight_vencrypt_x509_none_security_case() -> TestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+                security_subtypes: vec![TightSecuritySubtype::VENCRYPT],
             })
             .with(VeNCryptProtocolVersion {
                 major_version: 0,
@@ -991,7 +1044,7 @@ fn v38_tight_vencrypt_x509_none_security_case() -> TestCase {
             })
             .with(VeNCryptAcknowledgment { ack: 1 })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(tight_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -1003,7 +1056,7 @@ fn v38_tight_vencrypt_x509_none_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::TIGHT,
-            server_init: server_init(),
+            server_init: Box::new(tight_server_init()),
             authenticated_data: None,
         },
     }
@@ -1018,7 +1071,7 @@ fn v38_tight_vencrypt_x509_vnc_security_case() -> TestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+                security_subtypes: vec![TightSecuritySubtype::VENCRYPT],
             })
             .with(VeNCryptProtocolVersion {
                 major_version: 0,
@@ -1031,7 +1084,7 @@ fn v38_tight_vencrypt_x509_vnc_security_case() -> TestCase {
             .with(VeNCryptAcknowledgment { ack: 1 })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(tight_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -1043,7 +1096,7 @@ fn v38_tight_vencrypt_x509_vnc_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::TIGHT,
-            server_init: server_init(),
+            server_init: Box::new(tight_server_init()),
             authenticated_data: None,
         },
     }
@@ -1058,7 +1111,7 @@ fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::VeNCrypt],
+                security_subtypes: vec![TightSecuritySubtype::VENCRYPT],
             })
             .with(VeNCryptProtocolVersion {
                 major_version: 0,
@@ -1070,7 +1123,7 @@ fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
             })
             .with(VeNCryptAcknowledgment { ack: 1 })
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(tight_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -1082,7 +1135,7 @@ fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::TIGHT,
-            server_init: server_init(),
+            server_init: Box::new(tight_server_init()),
             authenticated_data: None,
         },
     }
@@ -1134,7 +1187,28 @@ async fn connect(#[case] test_case: TestCase) {
                 // Don't compare AuthenticatedData since It's computed using random data and so is different every run.
                 assert_eq!(result.version, expected_result.version, "Version mismatch");
                 assert_eq!(result.security, expected_result.security, "SecurityType mismatch");
-                assert_eq!(result.server_init, expected_result.server_init, "ServerInit mismatch");
+
+                assert_eq!(
+                    result.server_init.framebuffer_width(),
+                    expected_result.server_init.framebuffer_width(),
+                    "ServerInit framebuffer width mismatch"
+                );
+                assert_eq!(
+                    result.server_init.framebuffer_height(),
+                    expected_result.server_init.framebuffer_height(),
+                    "ServerInit framebuffer height mismatch"
+                );
+                assert_eq!(
+                    result.server_init.pixel_format(),
+                    expected_result.server_init.pixel_format(),
+                    "ServerInit pixel format mismatch"
+                );
+                assert_eq!(
+                    result.server_init.name(),
+                    expected_result.server_init.name(),
+                    "ServerInit name mismatch"
+                );
+
                 break;
             }
             ConnectionState::TransportUpgrade(_) => {
@@ -1150,6 +1224,7 @@ async fn connect(#[case] test_case: TestCase) {
 
 #[tokio::test]
 async fn connect_to_idrac() {
+    let expected_server_init = rfc6143_server_init();
     let mut filtered_stream = FilteredStream::new(
         MockStream::new()
             .with(ProtocolVersion::V3_8)
@@ -1161,7 +1236,7 @@ async fn connect_to_idrac() {
                 led_status: 1,
             }))
             .with(SecurityResultV38::Ok)
-            .with(server_init()),
+            .with(expected_server_init.clone()),
     );
     filtered_stream.insert_filter(Box::new(IdracFilter::new([0; 24], true, AccessMode::FULL_ACCESS)));
 
@@ -1177,7 +1252,27 @@ async fn connect_to_idrac() {
         ConnectionState::Connected(result) => {
             assert_eq!(result.version, ProtocolVersion::V3_8, "Version mismatch");
             assert_eq!(result.security, SecurityType::NONE, "SecurityType mismatch");
-            assert_eq!(result.server_init, server_init(), "ServerInit mismatch");
+
+            assert_eq!(
+                result.server_init.framebuffer_width(),
+                expected_server_init.framebuffer_width(),
+                "ServerInit framebuffer width mismatch"
+            );
+            assert_eq!(
+                result.server_init.framebuffer_height(),
+                expected_server_init.framebuffer_height(),
+                "ServerInit framebuffer height mismatch"
+            );
+            assert_eq!(
+                result.server_init.pixel_format(),
+                expected_server_init.pixel_format(),
+                "ServerInit pixel format mismatch"
+            );
+            assert_eq!(
+                result.server_init.name(),
+                expected_server_init.name(),
+                "ServerInit name mismatch"
+            );
         }
         _ => panic!("connection result must be connected"),
     }
@@ -1198,7 +1293,7 @@ fn v33_failed_case() -> FailureTestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV33::Failed)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: None,
@@ -1220,7 +1315,7 @@ fn v33_failed_too_many_attempts_case() -> FailureTestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV33::FailedTooManyAttempts)
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: None,
@@ -1254,7 +1349,7 @@ fn v38_failed_ultra_case() -> FailureTestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Failed { reason: reason.clone() })
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: None,
@@ -1288,7 +1383,7 @@ fn v38_failed_too_many_attempts_ultra_case() -> FailureTestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::FailedTooManyAttempts { reason: reason.clone() })
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: None,
@@ -1314,11 +1409,11 @@ fn v38_failed_tight_case() -> FailureTestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::VncAuth],
+                security_subtypes: vec![TightSecuritySubtype::VNC_AUTHENTICATION],
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Failed { reason: reason.clone() })
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -1344,11 +1439,11 @@ fn v38_failed_too_many_attempts_tight_case() -> FailureTestCase {
             })
             .with(TunnelList { tunnels: vec![] })
             .with(SecuritySubtypeList {
-                security_subtypes: vec![TightSecuritySubtype::VncAuth],
+                security_subtypes: vec![TightSecuritySubtype::VNC_AUTHENTICATION],
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::FailedTooManyAttempts { reason: reason.clone() })
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -1382,7 +1477,7 @@ fn v38_failed_tiger_case() -> FailureTestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Failed { reason: reason.clone() })
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -1416,7 +1511,7 @@ fn v38_failed_too_many_attempts_tiger_case() -> FailureTestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::FailedTooManyAttempts { reason: reason.clone() })
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -1450,7 +1545,7 @@ fn v38_failed_unknown_case() -> FailureTestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::Failed { reason: reason.clone() })
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -1484,7 +1579,7 @@ fn v38_failed_too_many_attempts_unknown_case() -> FailureTestCase {
             })
             .with(VncAuthenticationChallenge { challenge: [1; 16] })
             .with(SecurityResultV38::FailedTooManyAttempts { reason: reason.clone() })
-            .with(server_init()),
+            .with(rfc6143_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),

@@ -43,47 +43,35 @@ impl Hint for TightPduHint {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum TightTunnelCapability {
-    NoTunnel,
-}
+pub struct TightTunnelCapability(i32, [u8; 4], [u8; 8]);
 
 impl TightTunnelCapability {
-    fn try_from(code: i32, vendor: &[u8; 4], signature: &[u8; 8]) -> Result<Self, Error> {
+    pub const NO_TUNNEL: Self = Self(0, *TGHT_VENDOR, *NO_TUNNEL_SIGNATURE);
+
+    fn from(code: i32, vendor: &[u8; 4], signature: &[u8; 8]) -> Self {
         // Note that the code is not the only thing identifying a capability.
         // The client must ensure that all members of the structure match before using the capability.
         //
         // Reference: https://github.com/rfbproto/rfbproto/blob/f2ccc7e458a9f0937a703094697c8b097396b7f8/rfbproto.rst#tight-security-type
-        match (code, vendor, signature) {
-            (0, TGHT_VENDOR, NO_TUNNEL_SIGNATURE) => Ok(TightTunnelCapability::NoTunnel),
-            _ => Err(Error::InvalidMessage {
-                name: "TunnelCapability",
-                field: "tunnel",
-                reason: "unknown tunnel capability value",
-            }),
-        }
+        Self(code, *vendor, *signature)
     }
 
     pub fn code(&self) -> i32 {
-        match self {
-            TightTunnelCapability::NoTunnel => 0,
-        }
+        self.0
     }
 
     fn vendor(&self) -> &[u8; 4] {
-        match self {
-            TightTunnelCapability::NoTunnel => TGHT_VENDOR,
-        }
+        &self.1
     }
 
     fn signature(&self) -> &[u8; 8] {
-        match self {
-            TightTunnelCapability::NoTunnel => NO_TUNNEL_SIGNATURE,
-        }
+        &self.2
     }
 
-    fn name(&self) -> &str {
+    fn name(self) -> Option<&'static str> {
         match self {
-            TightTunnelCapability::NoTunnel => "NO TUNNEL",
+            Self::NO_TUNNEL => Some("NO TUNNEL"),
+            _ => None,
         }
     }
 }
@@ -126,7 +114,7 @@ impl Decode<'_> for TightTunnelCapability {
         let vendor = src.read_array::<4>();
         let signature = src.read_array::<8>();
 
-        TightTunnelCapability::try_from(code, &vendor, &signature)
+        Ok(TightTunnelCapability::from(code, &vendor, &signature))
     }
 }
 
@@ -138,7 +126,7 @@ impl Debug for TightTunnelCapability {
 
 impl Display for TightTunnelCapability {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.name())
+        write!(f, "{}", self.name().unwrap_or("OTHER"))
     }
 }
 
@@ -206,77 +194,45 @@ impl Decode<'_> for TunnelList {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum TightSecuritySubtype {
-    None,
-    VncAuth,
-    VeNCrypt,
-    SASL, // Not supported
-    UnixLoginAuth,
-    ExternalAuth, // Not supported
-}
+pub struct TightSecuritySubtype(i32, [u8; 4], [u8; 8]);
 
 impl TightSecuritySubtype {
-    fn try_from(code: i32, vendor: &[u8; 4], signature: &[u8; 8]) -> Result<Self, Error> {
+    pub const NONE: Self = Self(1, *STDV_VENDOR, *NONE_AUTH_SIGNATURE);
+    pub const VNC_AUTHENTICATION: Self = Self(2, *STDV_VENDOR, *VNC_AUTH_SIGNATURE);
+    pub const VENCRYPT: Self = Self(19, *VENC_VENDOR, *VENCRYPT_SIGNATURE);
+    pub const SASL: Self = Self(20, *GTKV_VENDOR, *SASL_SIGNATURE); // Not supported
+    pub const UNIX_LOGIN_AUTHENTICATION: Self = Self(129, *TGHT_VENDOR, *UNIX_LOGIN_AUTH_SIGNATURE);
+    pub const EXTERNAL_AUTHENTICATION: Self = Self(130, *TGHT_VENDOR, *EXTERNAL_AUTH_SIGNATURE); // Not supported
+
+    fn from(code: i32, vendor: &[u8; 4], signature: &[u8; 8]) -> Self {
         // Note that the code is not the only thing identifying a capability.
         // The client must ensure that all members of the structure match before using the capability.
         //
         // Reference: https://github.com/rfbproto/rfbproto/blob/f2ccc7e458a9f0937a703094697c8b097396b7f8/rfbproto.rst#tight-security-type
-        match (code, vendor, signature) {
-            (1, STDV_VENDOR, NONE_AUTH_SIGNATURE) => Ok(TightSecuritySubtype::None),
-            (2, STDV_VENDOR, VNC_AUTH_SIGNATURE) => Ok(TightSecuritySubtype::VncAuth),
-            (19, VENC_VENDOR, VENCRYPT_SIGNATURE) => Ok(TightSecuritySubtype::VeNCrypt),
-            (20, GTKV_VENDOR, SASL_SIGNATURE) => Ok(TightSecuritySubtype::SASL),
-            (129, TGHT_VENDOR, UNIX_LOGIN_AUTH_SIGNATURE) => Ok(TightSecuritySubtype::UnixLoginAuth),
-            (130, TGHT_VENDOR, EXTERNAL_AUTH_SIGNATURE) => Ok(TightSecuritySubtype::ExternalAuth),
-            _ => Err(Error::InvalidMessage {
-                name: "TightSecurityCapability",
-                field: "security subtype",
-                reason: "unknown security subtype value",
-            }),
-        }
+        Self(code, *vendor, *signature)
     }
 
     pub fn code(&self) -> i32 {
-        match self {
-            TightSecuritySubtype::None => 1,
-            TightSecuritySubtype::VncAuth => 2,
-            TightSecuritySubtype::VeNCrypt => 19,
-            TightSecuritySubtype::SASL => 20,
-            TightSecuritySubtype::UnixLoginAuth => 129,
-            TightSecuritySubtype::ExternalAuth => 130,
-        }
+        self.0
     }
 
     fn vendor(&self) -> &[u8; 4] {
-        match self {
-            TightSecuritySubtype::None => STDV_VENDOR,
-            TightSecuritySubtype::VncAuth => STDV_VENDOR,
-            TightSecuritySubtype::VeNCrypt => VENC_VENDOR,
-            TightSecuritySubtype::SASL => GTKV_VENDOR,
-            TightSecuritySubtype::UnixLoginAuth => TGHT_VENDOR,
-            TightSecuritySubtype::ExternalAuth => TGHT_VENDOR,
-        }
+        &self.1
     }
 
     fn signature(&self) -> &[u8; 8] {
-        match self {
-            TightSecuritySubtype::None => NONE_AUTH_SIGNATURE,
-            TightSecuritySubtype::VncAuth => VNC_AUTH_SIGNATURE,
-            TightSecuritySubtype::VeNCrypt => VENCRYPT_SIGNATURE,
-            TightSecuritySubtype::SASL => SASL_SIGNATURE,
-            TightSecuritySubtype::UnixLoginAuth => UNIX_LOGIN_AUTH_SIGNATURE,
-            TightSecuritySubtype::ExternalAuth => EXTERNAL_AUTH_SIGNATURE,
-        }
+        &self.2
     }
 
-    fn name(&self) -> &str {
+    fn name(self) -> Option<&'static str> {
         match self {
-            TightSecuritySubtype::None => "NONE",
-            TightSecuritySubtype::VncAuth => "VNC AUTHENTICATION",
-            TightSecuritySubtype::VeNCrypt => "VENCRYPT",
-            TightSecuritySubtype::SASL => "SASL",
-            TightSecuritySubtype::UnixLoginAuth => "TIGHT UNIX LOGIN AUTHENTICATION",
-            TightSecuritySubtype::ExternalAuth => "EXTERNAL AUTHENTICATION",
+            Self::NONE => Some("NONE"),
+            Self::VNC_AUTHENTICATION => Some("VNC AUTHENTICATION"),
+            Self::VENCRYPT => Some("VENCRYPT"),
+            Self::SASL => Some("SASL"),
+            Self::UNIX_LOGIN_AUTHENTICATION => Some("TIGHT UNIX LOGIN AUTHENTICATION"),
+            Self::EXTERNAL_AUTHENTICATION => Some("EXTERNAL AUTHENTICATION"),
+            _ => None,
         }
     }
 }
@@ -319,7 +275,7 @@ impl Decode<'_> for TightSecuritySubtype {
         let vendor = src.read_array::<4>();
         let signature = src.read_array::<8>();
 
-        TightSecuritySubtype::try_from(code, &vendor, &signature)
+        Ok(TightSecuritySubtype::from(code, &vendor, &signature))
     }
 }
 
@@ -331,7 +287,7 @@ impl Debug for TightSecuritySubtype {
 
 impl Display for TightSecuritySubtype {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.name())
+        write!(f, "{}", self.name().unwrap_or("OTHER"))
     }
 }
 

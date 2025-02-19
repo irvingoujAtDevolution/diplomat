@@ -2,11 +2,12 @@ use core::any::Any;
 
 use irontightvnc_pdu::{TightSecuritySubtype, TightUnixLoginCredentials};
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
+    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, ServerInitDecoder,
+    State,
 };
 use ironvnc_core::{Encode, WriteBuf};
 
-use crate::TightAuthIdentity;
+use crate::{TightAuthIdentity, TightServerInitDecoder};
 
 #[derive(Debug, Default)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -84,6 +85,10 @@ impl Sequence for TightUnixLoginSecurityHandshake {
 
 impl SecurityHandshake<TightSecuritySubtype> for TightUnixLoginSecurityHandshake {
     fn security_type(&self) -> TightSecuritySubtype {
-        TightSecuritySubtype::UnixLoginAuth
+        TightSecuritySubtype::UNIX_LOGIN_AUTHENTICATION
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(TightServerInitDecoder)
     }
 }

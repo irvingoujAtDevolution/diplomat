@@ -4,7 +4,7 @@ use ironvnc_core::{
 };
 use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction};
-use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use ironvnc_rfc6143_pdu::initialisation::Rfc6143OwnedServerInit;
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{ReadyToProcess, Session, SessionBuilder, SessionEvent, SetDesktopSizeAction};
 use ironvnc_vmware_impl::VmrcPreset;
@@ -27,12 +27,12 @@ fn session_bootstrap() -> (Session, ReadyToProcess) {
         }
     }
 
-    let (mut session, must_poll) = SessionBuilder::new(ServerInit {
+    let (mut session, must_poll) = SessionBuilder::new(Box::new(Rfc6143OwnedServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
-    })
+    }))
     .with_encoding_set(VmrcEncodingSet)
     .with_preset(VmrcPreset)
     .build()

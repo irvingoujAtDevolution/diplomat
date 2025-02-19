@@ -1,9 +1,11 @@
 use alloc::boxed::Box;
 
 use ironvnc_connector::{
-    ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade, TransportUpgradeTypeContext,
+    ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, ServerInitDecoder, State, TransportUpgrade,
+    TransportUpgradeTypeContext,
 };
 use ironvnc_core::{SecurityType, WriteBuf};
+use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 
 use super::Ra2Context;
 use crate::security_handshake::{RsaAesNeAuthIdentity, RsaAesNeSecurityHandshake};
@@ -66,5 +68,9 @@ impl SecurityHandshake<SecurityType> for RsaAesSecurityHandshake {
         } else {
             None
         }
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(Rfc6143ServerInitDecoder)
     }
 }

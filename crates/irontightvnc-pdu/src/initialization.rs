@@ -1,10 +1,12 @@
 use alloc::vec::Vec;
-use core::fmt::Debug;
+use core::any::Any;
+use core::fmt::{Debug, Display, Formatter};
 
 use ironvnc_core::{
     cast_length, check_size, decode_string, encode_string, ensure_size, impl_pdu_borrowing, Decode, Encode, Error,
     FindLength, Hint, IntoOwned, Padding, PixelFormat, ReadCursor, StaticHint, VncStr, WriteCursor,
 };
+use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
 const TGHT_VENDOR: &[u8; 4] = b"TGHT";
 const GGI_VENDOR: &[u8; 4] = b"GGI_";
@@ -58,275 +60,205 @@ impl Hint for TightServerInitPduHint {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum TightServerMessage {
-    FileListData,
-    FileDownloadData,
-    FileUploadCancel,
-    FileDownloadFailed,
-    EndOfContinuousUpdates,
-    GiiServerMessage,
-}
+pub struct TightServerMessage(i32, [u8; 4], [u8; 8]);
 
 impl TightServerMessage {
     const FIXED_PART_SIZE: usize = 4 /* code */ + 4 /* vendor */ + 8 /* signature */;
 
-    fn try_from(code: i32, vendor: &[u8; 4], signature: &[u8; 8]) -> Result<Self, Error> {
-        match (code, vendor, signature) {
-            (130, TGHT_VENDOR, FILE_LIST_DATA_SIGNATURE) => Ok(Self::FileListData),
-            (131, TGHT_VENDOR, FILE_DOWNLOAD_DATA_SIGNATURE) => Ok(Self::FileDownloadData),
-            (132, TGHT_VENDOR, FILE_UPLOAD_CANCEL_SIGNATURE) => Ok(Self::FileUploadCancel),
-            (133, TGHT_VENDOR, FILE_DOWNLOAD_FAILED_SIGNATURE) => Ok(Self::FileDownloadFailed),
-            (150, TGHT_VENDOR, END_OF_CONTINUOUS_UPDATES_SIGNATURE) => Ok(Self::EndOfContinuousUpdates),
-            (253, GGI_VENDOR, GII_SERVER_MESSAGE_SIGNATURE) => Ok(Self::GiiServerMessage),
-            _ => Err(Error::InvalidMessage {
-                name: "ServerMessage",
-                field: "message",
-                reason: "unknown server message value",
-            }),
-        }
+    pub const FILE_LIST_DATA: Self = Self(130, *TGHT_VENDOR, *FILE_LIST_DATA_SIGNATURE);
+    pub const FILE_DOWNLOAD_DATA: Self = Self(131, *TGHT_VENDOR, *FILE_DOWNLOAD_DATA_SIGNATURE);
+    pub const FILE_UPLOAD_CANCEL: Self = Self(132, *TGHT_VENDOR, *FILE_UPLOAD_CANCEL_SIGNATURE);
+    pub const FILE_DOWNLOAD_FAILED: Self = Self(133, *TGHT_VENDOR, *FILE_DOWNLOAD_FAILED_SIGNATURE);
+    pub const END_OF_CONTINUOUS_UPDATES: Self = Self(150, *TGHT_VENDOR, *END_OF_CONTINUOUS_UPDATES_SIGNATURE);
+    pub const GII_SERVER_MESSAGE: Self = Self(253, *GGI_VENDOR, *GII_SERVER_MESSAGE_SIGNATURE);
+
+    fn from(code: i32, vendor: &[u8; 4], signature: &[u8; 8]) -> Self {
+        Self(code, *vendor, *signature)
     }
 
     fn code(&self) -> i32 {
-        match self {
-            TightServerMessage::FileListData => 130,
-            TightServerMessage::FileDownloadData => 131,
-            TightServerMessage::FileUploadCancel => 132,
-            TightServerMessage::FileDownloadFailed => 133,
-            TightServerMessage::EndOfContinuousUpdates => 150,
-            TightServerMessage::GiiServerMessage => 253,
-        }
+        self.0
     }
 
     fn vendor(&self) -> &[u8; 4] {
-        match self {
-            TightServerMessage::FileListData
-            | TightServerMessage::FileDownloadData
-            | TightServerMessage::FileUploadCancel
-            | TightServerMessage::FileDownloadFailed
-            | TightServerMessage::EndOfContinuousUpdates => TGHT_VENDOR,
-            TightServerMessage::GiiServerMessage => GGI_VENDOR,
-        }
+        &self.1
     }
 
     fn signature(&self) -> &[u8; 8] {
+        &self.2
+    }
+
+    fn name(self) -> Option<&'static str> {
         match self {
-            TightServerMessage::FileListData => FILE_LIST_DATA_SIGNATURE,
-            TightServerMessage::FileDownloadData => FILE_DOWNLOAD_DATA_SIGNATURE,
-            TightServerMessage::FileUploadCancel => FILE_UPLOAD_CANCEL_SIGNATURE,
-            TightServerMessage::FileDownloadFailed => FILE_DOWNLOAD_FAILED_SIGNATURE,
-            TightServerMessage::EndOfContinuousUpdates => END_OF_CONTINUOUS_UPDATES_SIGNATURE,
-            TightServerMessage::GiiServerMessage => GII_SERVER_MESSAGE_SIGNATURE,
+            Self::FILE_LIST_DATA => Some("FILE LIST DATA"),
+            Self::FILE_DOWNLOAD_DATA => Some("FILE DOWNLOAD DATA"),
+            Self::FILE_UPLOAD_CANCEL => Some("FILE UPLOAD CANCEL"),
+            Self::FILE_DOWNLOAD_FAILED => Some("FILE DOWNLOAD FAILED"),
+            Self::END_OF_CONTINUOUS_UPDATES => Some("END OF CONTINUOUS UPDATES"),
+            Self::GII_SERVER_MESSAGE => Some("GII SERVER MESSAGE"),
+            _ => None,
         }
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum TightClientMessage {
-    FileListRequest,
-    FileDownloadRequest,
-    FileUploadRequest,
-    FileUploadData,
-    FileDownloadCancel,
-    FileUploadFailed,
-    FileCreateDirectoryRequest,
-    EnableContinuousUpdates,
-    VideoRectangleSelection,
-    GiiClientMessage,
+impl Debug for TightServerMessage {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        <Self as Display>::fmt(self, f)
+    }
 }
+
+impl Display for TightServerMessage {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.name().unwrap_or("OTHER"))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct TightClientMessage(i32, [u8; 4], [u8; 8]);
 
 impl TightClientMessage {
     const FIXED_PART_SIZE: usize = 4 /* code */ + 4 /* vendor */ + 8 /* signature */;
 
-    fn try_from(code: i32, vendor: &[u8; 4], signature: &[u8; 8]) -> Result<Self, Error> {
-        match (code, vendor, signature) {
-            (130, TGHT_VENDOR, FILE_LIST_REQUEST_SIGNATURE) => Ok(Self::FileListRequest),
-            (131, TGHT_VENDOR, FILE_DOWNLOAD_REQUEST_SIGNATURE) => Ok(Self::FileDownloadRequest),
-            (132, TGHT_VENDOR, FILE_UPLOAD_REQUEST_SIGNATURE) => Ok(Self::FileUploadRequest),
-            (133, TGHT_VENDOR, FILE_UPLOAD_DATA_SIGNATURE) => Ok(Self::FileUploadData),
-            (134, TGHT_VENDOR, FILE_DOWNLOAD_CANCEL_SIGNATURE) => Ok(Self::FileDownloadCancel),
-            (135, TGHT_VENDOR, FILE_UPLOAD_FAILED_SIGNATURE) => Ok(Self::FileUploadFailed),
-            (136, TGHT_VENDOR, FILE_CREATE_DIRECTORY_REQUEST_SIGNATURE) => Ok(Self::FileCreateDirectoryRequest),
-            (150, TGHT_VENDOR, ENABLE_CONTINUOUS_UPDATES_SIGNATURE) => Ok(Self::EnableContinuousUpdates),
-            (151, TGHT_VENDOR, VIDEO_RECTANGLE_SELECTION_SIGNATURE) => Ok(Self::VideoRectangleSelection),
-            (253, GGI_VENDOR, GII_CLIENT_MESSAGE_SIGNATURE) => Ok(Self::GiiClientMessage),
-            _ => Err(Error::InvalidMessage {
-                name: "ClientMessage",
-                field: "message",
-                reason: "unknown client message value",
-            }),
-        }
+    pub const FILE_LIST_REQUEST: Self = Self(130, *TGHT_VENDOR, *FILE_LIST_REQUEST_SIGNATURE);
+    pub const FILE_DOWNLOAD_REQUEST: Self = Self(131, *TGHT_VENDOR, *FILE_DOWNLOAD_REQUEST_SIGNATURE);
+    pub const FILE_UPLOAD_REQUEST: Self = Self(132, *TGHT_VENDOR, *FILE_UPLOAD_REQUEST_SIGNATURE);
+    pub const FILE_UPLOAD_DATA: Self = Self(133, *TGHT_VENDOR, *FILE_UPLOAD_DATA_SIGNATURE);
+    pub const FILE_DOWNLOAD_CANCEL: Self = Self(134, *TGHT_VENDOR, *FILE_DOWNLOAD_CANCEL_SIGNATURE);
+    pub const FILE_UPLOAD_FAILED: Self = Self(135, *TGHT_VENDOR, *FILE_UPLOAD_FAILED_SIGNATURE);
+    pub const FILE_CREATE_DIRECTORY_REQUEST: Self = Self(136, *TGHT_VENDOR, *FILE_CREATE_DIRECTORY_REQUEST_SIGNATURE);
+    pub const ENABLE_CONTINUOUS_UPDATES: Self = Self(150, *TGHT_VENDOR, *ENABLE_CONTINUOUS_UPDATES_SIGNATURE);
+    pub const VIDEO_RECTANGLE_SELECTION: Self = Self(151, *TGHT_VENDOR, *VIDEO_RECTANGLE_SELECTION_SIGNATURE);
+    pub const GII_CLIENT_MESSAGE: Self = Self(253, *GGI_VENDOR, *GII_CLIENT_MESSAGE_SIGNATURE);
+
+    fn from(code: i32, vendor: &[u8; 4], signature: &[u8; 8]) -> Self {
+        Self(code, *vendor, *signature)
     }
 
     fn code(&self) -> i32 {
-        match self {
-            TightClientMessage::FileListRequest => 130,
-            TightClientMessage::FileDownloadRequest => 131,
-            TightClientMessage::FileUploadRequest => 132,
-            TightClientMessage::FileUploadData => 133,
-            TightClientMessage::FileDownloadCancel => 134,
-            TightClientMessage::FileUploadFailed => 135,
-            TightClientMessage::FileCreateDirectoryRequest => 136,
-            TightClientMessage::EnableContinuousUpdates => 150,
-            TightClientMessage::VideoRectangleSelection => 151,
-            TightClientMessage::GiiClientMessage => 253,
-        }
+        self.0
     }
 
     fn vendor(&self) -> &[u8; 4] {
-        match self {
-            TightClientMessage::FileListRequest
-            | TightClientMessage::FileDownloadRequest
-            | TightClientMessage::FileUploadRequest
-            | TightClientMessage::FileUploadData
-            | TightClientMessage::FileDownloadCancel
-            | TightClientMessage::FileUploadFailed
-            | TightClientMessage::FileCreateDirectoryRequest
-            | TightClientMessage::EnableContinuousUpdates
-            | TightClientMessage::VideoRectangleSelection => TGHT_VENDOR,
-            TightClientMessage::GiiClientMessage => GGI_VENDOR,
-        }
+        &self.1
     }
 
     fn signature(&self) -> &[u8; 8] {
+        &self.2
+    }
+
+    fn name(self) -> Option<&'static str> {
         match self {
-            TightClientMessage::FileListRequest => FILE_LIST_REQUEST_SIGNATURE,
-            TightClientMessage::FileDownloadRequest => FILE_DOWNLOAD_REQUEST_SIGNATURE,
-            TightClientMessage::FileUploadRequest => FILE_UPLOAD_REQUEST_SIGNATURE,
-            TightClientMessage::FileUploadData => FILE_UPLOAD_DATA_SIGNATURE,
-            TightClientMessage::FileDownloadCancel => FILE_DOWNLOAD_CANCEL_SIGNATURE,
-            TightClientMessage::FileUploadFailed => FILE_UPLOAD_FAILED_SIGNATURE,
-            TightClientMessage::FileCreateDirectoryRequest => FILE_CREATE_DIRECTORY_REQUEST_SIGNATURE,
-            TightClientMessage::EnableContinuousUpdates => ENABLE_CONTINUOUS_UPDATES_SIGNATURE,
-            TightClientMessage::VideoRectangleSelection => VIDEO_RECTANGLE_SELECTION_SIGNATURE,
-            TightClientMessage::GiiClientMessage => GII_CLIENT_MESSAGE_SIGNATURE,
+            Self::FILE_LIST_REQUEST => Some("FILE LIST REQUEST"),
+            Self::FILE_DOWNLOAD_REQUEST => Some("FILE DOWNLOAD REQUEST"),
+            Self::FILE_UPLOAD_REQUEST => Some("FILE UPLOAD REQUEST"),
+            Self::FILE_UPLOAD_DATA => Some("FILE UPLOAD DATA"),
+            Self::FILE_DOWNLOAD_CANCEL => Some("FILE DOWNLOAD CANCEL"),
+            Self::FILE_UPLOAD_FAILED => Some("FILE UPLOAD FAILED"),
+            Self::FILE_CREATE_DIRECTORY_REQUEST => Some("FILE CREATE DIRECTORY REQUEST"),
+            Self::ENABLE_CONTINUOUS_UPDATES => Some("ENABLE CONTINUOUS UPDATES"),
+            Self::VIDEO_RECTANGLE_SELECTION => Some("VIDEO RECTANGLE SELECTION"),
+            Self::GII_CLIENT_MESSAGE => Some("GII CLIENT MESSAGE"),
+            _ => None,
         }
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum TightEncoding {
-    Raw,
-    CopyRect,
-    Rre,
-    CoRre,
-    Hextile,
-    ZLib,
-    Tight,
-    ZLibHex,
-    JPEGQualityLevel,
-    DesktopSize,
-    LastRect,
-    PointerPosition,
-    Cursor,
-    XCursor,
-    CompressionLevel,
-    Gii,
-    JPEGFineGrainedQualityLevel,
-    JPEGSubsamplingLevel,
+impl Debug for TightClientMessage {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        <Self as Display>::fmt(self, f)
+    }
 }
+
+impl Display for TightClientMessage {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.name().unwrap_or("OTHER"))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct TightEncoding(i32, [u8; 4], [u8; 8]);
 
 impl TightEncoding {
     const FIXED_PART_SIZE: usize = 4 /* code */ + 4 /* vendor */ + 8 /* signature */;
 
-    fn try_from(code: i32, vendor: &[u8; 4], signature: &[u8; 8]) -> Result<Self, Error> {
-        match (code, vendor, signature) {
-            (0, STDV_VENDOR, RAW_ENCODING_SIGNATURE) => Ok(Self::Raw),
-            (1, STDV_VENDOR, COPYRECT_ENCODING_SIGNATURE) => Ok(Self::CopyRect),
-            (2, STDV_VENDOR, RRE_ENCODING_SIGNATURE) => Ok(Self::Rre),
-            (4, STDV_VENDOR, CORRE_ENCODING_SIGNATURE) => Ok(Self::CoRre),
-            (5, STDV_VENDOR, HEXTILE_ENCODING_SIGNATURE) => Ok(Self::Hextile),
-            (6, TRDV_VENDOR, ZLIB_ENCODING_SIGNATURE) => Ok(Self::ZLib),
-            (7, TGHT_VENDOR, TIGHT_ENCODING_SIGNATURE) => Ok(Self::Tight),
-            (8, TRDV_VENDOR, ZLIBHEX_ENCODING_SIGNATURE) => Ok(Self::ZLibHex),
-            (-32, TGHT_VENDOR, JPEG_QUALITY_LEVEL_PSEUDO_ENCODING_SIGNATURE) => Ok(Self::JPEGQualityLevel),
-            (-223, TGHT_VENDOR, DESKTOP_SIZE_PSEUDO_ENCODING_SIGNATURE) => Ok(Self::DesktopSize),
-            (-224, TGHT_VENDOR, LASTRECT_PSEUDO_ENCODING_SIGNATURE) => Ok(Self::LastRect),
-            (-232, TGHT_VENDOR, POINTER_POSITION_SIGNATURE) => Ok(Self::PointerPosition),
-            (-239, TGHT_VENDOR, CURSOR_PSEUDO_ENCODING_SIGNATURE) => Ok(Self::Cursor),
-            (-240, TGHT_VENDOR, X_CURSOR_PSEUDO_ENCODING_SIGNATURE) => Ok(Self::XCursor),
-            (-256, TGHT_VENDOR, COMPRESSION_LEVEL_PSEUDO_ENCODING_SIGNATURE) => Ok(Self::CompressionLevel),
-            (-305, GGI_VENDOR, GII_PSEUDO_ENCODING_SIGNATURE) => Ok(Self::Gii),
-            (-512, TRBO_VENDOR, JPEG_FINE_GRAINED_QUALITY_LEVEL_PSEUDO_ENCODING_SIGNATURE) => {
-                Ok(Self::JPEGFineGrainedQualityLevel)
-            }
-            (-768, TRBO_VENDOR, JPEG_SUBSAMPLING_LEVEL_PSEUDO_ENCODING_SIGNATURE) => Ok(Self::JPEGSubsamplingLevel),
-            _ => Err(Error::InvalidMessage {
-                name: "Encoding",
-                field: "encoding",
-                reason: "unknown encoding value",
-            }),
-        }
+    pub const RAW: Self = Self(0, *STDV_VENDOR, *RAW_ENCODING_SIGNATURE);
+    pub const COPYRECT: Self = Self(1, *STDV_VENDOR, *COPYRECT_ENCODING_SIGNATURE);
+    pub const RRE: Self = Self(2, *STDV_VENDOR, *RRE_ENCODING_SIGNATURE);
+    pub const CORRE: Self = Self(4, *STDV_VENDOR, *CORRE_ENCODING_SIGNATURE);
+    pub const HEXTILE: Self = Self(5, *STDV_VENDOR, *HEXTILE_ENCODING_SIGNATURE);
+    pub const ZLIB: Self = Self(6, *TRDV_VENDOR, *ZLIB_ENCODING_SIGNATURE);
+    pub const TIGHT: Self = Self(7, *TGHT_VENDOR, *TIGHT_ENCODING_SIGNATURE);
+    pub const ZLIBHEX: Self = Self(8, *TRDV_VENDOR, *ZLIBHEX_ENCODING_SIGNATURE);
+    pub const JPEG_QUALITY_LEVEL: Self = Self(-32, *TGHT_VENDOR, *JPEG_QUALITY_LEVEL_PSEUDO_ENCODING_SIGNATURE);
+    pub const DESKTOP_SIZE: Self = Self(-223, *TGHT_VENDOR, *DESKTOP_SIZE_PSEUDO_ENCODING_SIGNATURE);
+    pub const LASTRECT: Self = Self(-224, *TGHT_VENDOR, *LASTRECT_PSEUDO_ENCODING_SIGNATURE);
+    pub const POINTER_POSITION: Self = Self(-232, *TGHT_VENDOR, *POINTER_POSITION_SIGNATURE);
+    pub const CURSOR: Self = Self(-239, *TGHT_VENDOR, *CURSOR_PSEUDO_ENCODING_SIGNATURE);
+    pub const X_CURSOR: Self = Self(-240, *TGHT_VENDOR, *X_CURSOR_PSEUDO_ENCODING_SIGNATURE);
+    pub const COMPRESSION_LEVEL: Self = Self(-256, *TGHT_VENDOR, *COMPRESSION_LEVEL_PSEUDO_ENCODING_SIGNATURE);
+    pub const GII: Self = Self(-305, *GGI_VENDOR, *GII_PSEUDO_ENCODING_SIGNATURE);
+    pub const JPEG_FINE_GRAINED_QUALITY_LEVEL: Self = Self(
+        -512,
+        *TRBO_VENDOR,
+        *JPEG_FINE_GRAINED_QUALITY_LEVEL_PSEUDO_ENCODING_SIGNATURE,
+    );
+    pub const JPEG_SUBSAMPLING_LEVEL: Self =
+        Self(-768, *TRBO_VENDOR, *JPEG_SUBSAMPLING_LEVEL_PSEUDO_ENCODING_SIGNATURE);
+
+    fn from(code: i32, vendor: &[u8; 4], signature: &[u8; 8]) -> Self {
+        Self(code, *vendor, *signature)
     }
 
     fn code(&self) -> i32 {
-        match self {
-            TightEncoding::Raw => 0,
-            TightEncoding::CopyRect => 1,
-            TightEncoding::Rre => 2,
-            TightEncoding::CoRre => 4,
-            TightEncoding::Hextile => 5,
-            TightEncoding::ZLib => 6,
-            TightEncoding::Tight => 7,
-            TightEncoding::ZLibHex => 8,
-            TightEncoding::JPEGQualityLevel => -32,
-            TightEncoding::DesktopSize => -223,
-            TightEncoding::LastRect => -224,
-            TightEncoding::PointerPosition => -232,
-            TightEncoding::Cursor => -239,
-            TightEncoding::XCursor => -240,
-            TightEncoding::CompressionLevel => -256,
-            TightEncoding::Gii => -305,
-            TightEncoding::JPEGFineGrainedQualityLevel => -512,
-            TightEncoding::JPEGSubsamplingLevel => -768,
-        }
+        self.0
     }
 
     fn vendor(&self) -> &[u8; 4] {
-        match self {
-            TightEncoding::Raw
-            | TightEncoding::CopyRect
-            | TightEncoding::Rre
-            | TightEncoding::CoRre
-            | TightEncoding::Hextile => STDV_VENDOR,
-            TightEncoding::ZLib | TightEncoding::ZLibHex => TRDV_VENDOR,
-            TightEncoding::Tight
-            | TightEncoding::JPEGQualityLevel
-            | TightEncoding::DesktopSize
-            | TightEncoding::LastRect
-            | TightEncoding::PointerPosition
-            | TightEncoding::Cursor
-            | TightEncoding::XCursor
-            | TightEncoding::CompressionLevel => TGHT_VENDOR,
-            TightEncoding::Gii => GGI_VENDOR,
-            TightEncoding::JPEGFineGrainedQualityLevel | TightEncoding::JPEGSubsamplingLevel => TRBO_VENDOR,
-        }
+        &self.1
     }
 
     fn signature(&self) -> &[u8; 8] {
+        &self.2
+    }
+
+    fn name(self) -> Option<&'static str> {
         match self {
-            TightEncoding::Raw => RAW_ENCODING_SIGNATURE,
-            TightEncoding::CopyRect => COPYRECT_ENCODING_SIGNATURE,
-            TightEncoding::Rre => RRE_ENCODING_SIGNATURE,
-            TightEncoding::CoRre => CORRE_ENCODING_SIGNATURE,
-            TightEncoding::Hextile => HEXTILE_ENCODING_SIGNATURE,
-            TightEncoding::ZLib => ZLIB_ENCODING_SIGNATURE,
-            TightEncoding::Tight => TIGHT_ENCODING_SIGNATURE,
-            TightEncoding::ZLibHex => ZLIBHEX_ENCODING_SIGNATURE,
-            TightEncoding::JPEGQualityLevel => JPEG_QUALITY_LEVEL_PSEUDO_ENCODING_SIGNATURE,
-            TightEncoding::DesktopSize => DESKTOP_SIZE_PSEUDO_ENCODING_SIGNATURE,
-            TightEncoding::LastRect => LASTRECT_PSEUDO_ENCODING_SIGNATURE,
-            TightEncoding::PointerPosition => POINTER_POSITION_SIGNATURE,
-            TightEncoding::Cursor => CURSOR_PSEUDO_ENCODING_SIGNATURE,
-            TightEncoding::XCursor => X_CURSOR_PSEUDO_ENCODING_SIGNATURE,
-            TightEncoding::CompressionLevel => COMPRESSION_LEVEL_PSEUDO_ENCODING_SIGNATURE,
-            TightEncoding::Gii => GII_PSEUDO_ENCODING_SIGNATURE,
-            TightEncoding::JPEGFineGrainedQualityLevel => JPEG_FINE_GRAINED_QUALITY_LEVEL_PSEUDO_ENCODING_SIGNATURE,
-            TightEncoding::JPEGSubsamplingLevel => JPEG_SUBSAMPLING_LEVEL_PSEUDO_ENCODING_SIGNATURE,
+            Self::RAW => Some("RAW"),
+            Self::COPYRECT => Some("COPYRECT"),
+            Self::RRE => Some("RRE"),
+            Self::CORRE => Some("CORRE"),
+            Self::HEXTILE => Some("HEXTILE"),
+            Self::ZLIB => Some("ZLIB"),
+            Self::TIGHT => Some("TIGHT"),
+            Self::ZLIBHEX => Some("ZLIBHEX"),
+            Self::JPEG_QUALITY_LEVEL => Some("JPEG_QUALITY_LEVEL"),
+            Self::DESKTOP_SIZE => Some("DESKTOP_SIZE"),
+            Self::LASTRECT => Some("LASTRECT"),
+            Self::POINTER_POSITION => Some("POINTER_POSITION"),
+            Self::CURSOR => Some("CURSOR"),
+            Self::X_CURSOR => Some("X_CURSOR"),
+            Self::COMPRESSION_LEVEL => Some("COMPRESSION_LEVEL"),
+            Self::GII => Some("GII"),
+            Self::JPEG_FINE_GRAINED_QUALITY_LEVEL => Some("JPEG_FINE_GRAINED_QUALITY_LEVEL"),
+            Self::JPEG_SUBSAMPLING_LEVEL => Some("JPEG_SUBSAMPLING_LEVEL"),
+            _ => None,
         }
+    }
+}
+
+impl Debug for TightEncoding {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        <Self as Display>::fmt(self, f)
+    }
+}
+
+impl Display for TightEncoding {
+    fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.name().unwrap_or("OTHER"))
     }
 }
 
@@ -357,6 +289,32 @@ impl IntoOwned for TightServerInit<'_> {
             name: self.name.into_owned(),
             ..self
         }
+    }
+}
+
+impl ServerInit for TightServerInit<'_> {
+    fn framebuffer_width(&self) -> u16 {
+        self.framebuffer_width
+    }
+
+    fn framebuffer_height(&self) -> u16 {
+        self.framebuffer_height
+    }
+
+    fn pixel_format(&self) -> PixelFormat {
+        self.pixel_format
+    }
+
+    fn name(&self) -> &VncStr {
+        &self.name
+    }
+
+    fn boxed_clone(&self) -> Box<dyn ServerInit> {
+        Box::new(self.clone().into_owned())
+    }
+
+    fn into_any_owned(self: Box<Self>) -> Box<dyn Any> {
+        Box::new(self.into_owned())
     }
 }
 
@@ -464,33 +422,33 @@ impl<'a> Decode<'a> for TightServerInit<'a> {
 
         let mut server_messages = Vec::with_capacity(server_messages_count * TightServerMessage::FIXED_PART_SIZE);
         for _ in 0..server_messages_count {
-            server_messages.push(TightServerMessage::try_from(
+            server_messages.push(TightServerMessage::from(
                 src.read_i32(),
                 &src.read_array::<4>(),
                 &src.read_array::<8>(),
-            )?);
+            ));
         }
 
         ensure_size!(in: src, size: client_messages_count * TightClientMessage::FIXED_PART_SIZE);
 
         let mut client_messages = Vec::with_capacity(client_messages_count * TightClientMessage::FIXED_PART_SIZE);
         for _ in 0..client_messages_count {
-            client_messages.push(TightClientMessage::try_from(
+            client_messages.push(TightClientMessage::from(
                 src.read_i32(),
                 &src.read_array::<4>(),
                 &src.read_array::<8>(),
-            )?);
+            ));
         }
 
         ensure_size!(in: src, size: encodings_count * TightEncoding::FIXED_PART_SIZE);
 
         let mut encodings = Vec::with_capacity(encodings_count * TightEncoding::FIXED_PART_SIZE);
         for _ in 0..encodings_count {
-            encodings.push(TightEncoding::try_from(
+            encodings.push(TightEncoding::from(
                 src.read_i32(),
                 &src.read_array::<4>(),
                 &src.read_array::<8>(),
-            )?);
+            ));
         }
 
         Ok(Self {

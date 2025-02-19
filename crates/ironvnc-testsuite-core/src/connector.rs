@@ -6,7 +6,7 @@ use proptest::prelude::*;
 use proptest::strategy::LazyJust;
 
 use crate::rand::DummyRand;
-use crate::rfb::{protocol_version, server_init, valid_security_type_v37};
+use crate::rfb::{protocol_version, server_init, server_init_decoder, valid_security_type_v37};
 use crate::TestCoreSecuritySelector;
 
 pub fn security_handshake() -> impl Strategy<Value = Box<dyn SecurityHandshake<SecurityType>>> {
@@ -36,23 +36,25 @@ pub fn security_handshake_state() -> impl Strategy<Value = ClientConnectorState>
 }
 
 pub fn wait_for_security_result_state() -> impl Strategy<Value = ClientConnectorState> {
-    (protocol_version(), valid_security_type_v37()).prop_map(|(version, security)| {
-        ClientConnectorState::WaitForSecurityResult {
+    (protocol_version(), valid_security_type_v37(), server_init_decoder()).prop_map(
+        |(version, security, server_init_decoder)| ClientConnectorState::WaitForSecurityResult {
             version,
             security,
+            server_init_decoder,
             authenticated_data: None,
-        }
-    })
+        },
+    )
 }
 
 pub fn wait_for_server_init_state() -> impl Strategy<Value = ClientConnectorState> {
-    (protocol_version(), valid_security_type_v37()).prop_map(|(version, security)| {
-        ClientConnectorState::WaitForServerInit {
+    (protocol_version(), valid_security_type_v37(), server_init_decoder()).prop_map(
+        |(version, security, server_init_decoder)| ClientConnectorState::WaitForServerInit {
             version,
             security,
+            server_init_decoder,
             authenticated_data: None,
-        }
-    })
+        },
+    )
 }
 
 pub fn connected_state() -> impl Strategy<Value = ClientConnectorState> {

@@ -1,11 +1,11 @@
 #[diplomat::bridge]
 pub mod ffi {
     use crate::connector::client::ffi::TransportUpgrade;
-    use crate::connector::security_handshake::ffi::{AuthenticatedData, SecurityHandshake};
+    use crate::connector::security_handshake::ffi::{AuthenticatedData, SecurityHandshake, ServerInitDecoder};
     use crate::core::security::ffi::SecurityType;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
     use crate::rfc6143_pdu::ffi::ProtocolVersion;
-    use crate::rfc6143_pdu::initialisation::ffi::OwnedServerInit;
+    use crate::rfc6143_pdu::initialisation::ffi::ServerInit;
 
     #[diplomat::opaque]
     pub struct ClientConnectorState<'a>(pub &'a ironvnc::connector::ClientConnectorState);
@@ -67,7 +67,7 @@ pub mod ffi {
                     version: *version,
                     security: *security,
                     authenticated_data: authenticated_data.clone(),
-                    server_init: server_init.clone(),
+                    server_init: server_init.as_ref().boxed_clone(),
                 })),
                 _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
             }
@@ -131,6 +131,7 @@ pub mod ffi {
     pub struct ClientConnectorStateWaitForSecurityResult {
         version: ironvnc::rfc6143_pdu::handshake::ProtocolVersion,
         security: ironvnc::core::SecurityType,
+        server_init_decoder: Box<dyn ironvnc::connector::ServerInitDecoder>,
         authenticated_data: Option<ironvnc::connector::AuthenticatedData>,
     }
 
@@ -141,6 +142,10 @@ pub mod ffi {
 
         pub fn get_security(&self) -> Box<SecurityType> {
             Box::new(SecurityType(self.security))
+        }
+
+        pub fn get_server_init_decoder(&self) -> Box<ServerInitDecoder> {
+            Box::new(ServerInitDecoder(self.server_init_decoder.boxed_clone()))
         }
 
         pub fn get_authenticated_data(&self) -> Option<Box<AuthenticatedData>> {
@@ -154,6 +159,7 @@ pub mod ffi {
     pub struct ClientConnectorStateWaitForServerInit {
         version: ironvnc::rfc6143_pdu::handshake::ProtocolVersion,
         security: ironvnc::core::SecurityType,
+        server_init_decoder: Box<dyn ironvnc::connector::ServerInitDecoder>,
         authenticated_data: Option<ironvnc::connector::AuthenticatedData>,
     }
 
@@ -164,6 +170,10 @@ pub mod ffi {
 
         pub fn get_security(&self) -> Box<SecurityType> {
             Box::new(SecurityType(self.security))
+        }
+
+        pub fn get_server_init_decoder(&self) -> Box<ServerInitDecoder> {
+            Box::new(ServerInitDecoder(self.server_init_decoder.boxed_clone()))
         }
 
         pub fn get_authenticated_data(&self) -> Option<Box<AuthenticatedData>> {
@@ -178,7 +188,7 @@ pub mod ffi {
         version: ironvnc::rfc6143_pdu::handshake::ProtocolVersion,
         security: ironvnc::core::SecurityType,
         authenticated_data: Option<ironvnc::connector::AuthenticatedData>,
-        server_init: ironvnc::rfc6143_pdu::initialisation::OwnedServerInit,
+        server_init: Box<dyn ironvnc::rfc6143_pdu::initialisation::ServerInit>,
     }
 
     impl ClientConnectorStateConnected {
@@ -196,8 +206,8 @@ pub mod ffi {
                 .map(|data| Box::new(AuthenticatedData(data)))
         }
 
-        pub fn get_server_init(&self) -> Box<OwnedServerInit> {
-            Box::new(OwnedServerInit(self.server_init.clone()))
+        pub fn get_server_init(&self) -> Box<ServerInit> {
+            Box::new(ServerInit(self.server_init.boxed_clone()))
         }
     }
 }

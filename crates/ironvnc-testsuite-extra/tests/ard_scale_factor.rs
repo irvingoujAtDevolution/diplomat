@@ -4,7 +4,7 @@ use std::ops::Index;
 use ironard_impl::{ArdPreset, ArdSetDisplayAction};
 use ironard_pdu::{ArdCursorPosition, ArdDisplay2, ArdDisplayInfo2, ArdSetServerScaling};
 use ironvnc_core::{define_encoding_set, Encoding, PixelFormat, RectangleHeader, WriteBuf};
-use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use ironvnc_rfc6143_pdu::initialisation::Rfc6143OwnedServerInit;
 use ironvnc_session::{ReadyToProcess, ResolutionQuality, Session};
 
 use crate::common::{assert_encoded_expected_message, session_digest_framebuffer_update, session_perform_action};
@@ -17,12 +17,12 @@ fn ard_session(resolution_quality: ResolutionQuality, width: u16, height: u16) -
         }
     }
 
-    let (mut session, must_poll) = Session::builder(ServerInit {
+    let (mut session, must_poll) = Session::builder(Box::new(Rfc6143OwnedServerInit {
         framebuffer_width: width,
         framebuffer_height: height,
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
-    })
+    }))
     .with_encoding_set(ArdScaleFactorEncodingSet)
     .with_preset(ArdPreset {
         session_key: Default::default(),

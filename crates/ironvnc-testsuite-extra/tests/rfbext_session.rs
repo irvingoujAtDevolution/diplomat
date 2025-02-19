@@ -9,7 +9,7 @@ use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, Screen, SetDesktopSize};
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
-use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use ironvnc_rfc6143_pdu::initialisation::Rfc6143OwnedServerInit;
 use ironvnc_session::{ReadyToProcess, Session, SessionEvent, SetDesktopSizeAction};
 
 use crate::common::{
@@ -28,12 +28,12 @@ fn session_bootstrap(width: u16, height: u16) -> (Session, ReadyToProcess) {
         }
     }
 
-    let (mut session, must_poll) = Session::builder(ServerInit {
+    let (mut session, must_poll) = Session::builder(Box::new(Rfc6143OwnedServerInit {
         framebuffer_width: width,
         framebuffer_height: height,
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
-    })
+    }))
     .with_encoding_set(RfbExtEncodingSet)
     .with_preset(RfbextPreset)
     .build()

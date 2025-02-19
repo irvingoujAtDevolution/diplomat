@@ -17,7 +17,7 @@ use ironvnc_idrac_pdu::server_messages::{
 use ironvnc_idrac_pdu::{AccessMode, BootOption, PowerOption};
 use ironvnc_input::Keysym;
 use ironvnc_rfc6143_impl::KeyAction;
-use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use ironvnc_rfc6143_pdu::initialisation::Rfc6143ServerInit;
 use ironvnc_session::{ChatEvent, ReadyToProcess, Session, SessionEvent};
 
 use crate::common::{assert_encoded_expected_message, session_input_message, session_perform_action};
@@ -32,12 +32,12 @@ const CLIENT_ID: u32 = 1;
 const CLIENT_NAME: UserName = IDracString([1; 256]);
 
 fn session_bootstrap(ctx: IDracContext) -> (Session, ReadyToProcess) {
-    let (mut session, must_poll) = Session::builder(ServerInit {
+    let (mut session, must_poll) = Session::builder(Box::new(Rfc6143ServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
-    })
+    }))
     .with_preset(IDracPreset { ctx })
     .build()
     .expect("SessionBuilder::build shouldn't fail with valid parameters");

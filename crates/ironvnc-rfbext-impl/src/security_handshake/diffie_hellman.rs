@@ -18,9 +18,10 @@ use aes::Aes128;
 use ecb::Encryptor as EcbEncryptor;
 use ironvnc_connector::{
     expect_next_frame, write_random_bytes, AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult,
-    GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence, State, VncRand,
+    GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence, ServerInitDecoder, State, VncRand,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
+use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 use ironvnc_rfc6143_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
 use num_bigint_dig::BigUint;
 
@@ -288,5 +289,9 @@ impl SecurityHandshake<SecurityType> for DhSecurityHandshake {
 
     fn authenticated_data(&self) -> Option<AuthenticatedData> {
         self.session_key.clone().map(AuthenticatedData::ArdSessionKey)
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(Rfc6143ServerInitDecoder)
     }
 }

@@ -16,12 +16,14 @@ mod security_handshake;
 pub use security_handshake::*;
 
 mod rand;
+mod server_init_decoder;
 use core::any::Any;
 use core::fmt;
 use core::fmt::Debug;
 
 use ironvnc_core::{Hint, VncString, WriteBuf};
 pub use rand::*;
+pub use server_init_decoder::*;
 
 pub trait State: Send + Sync + Debug {
     fn name(&self) -> &'static str;

@@ -23,6 +23,7 @@ arbitrary = ["std", "dep:arbitrary", "dep:rand_core", "ironvnc-connector/arbitra
 [dependencies]
 ironvnc-core.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
+ironvnc-rfc6143-impl.workspace = true
 ironvnc-rfbext-impl.workspace = true
 ironultravnc-pdu.workspace = true
 ironvnc-chat.workspace = true

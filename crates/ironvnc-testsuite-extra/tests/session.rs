@@ -1,6 +1,6 @@
 use ironvnc_core::PixelFormat;
 use ironvnc_idrac_impl::transfer_session_state;
-use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use ironvnc_rfc6143_pdu::initialisation::Rfc6143OwnedServerInit;
 use ironvnc_session::{SessionBuilder, SessionEvent};
 
 #[test]
@@ -10,21 +10,21 @@ fn transfer_session_state_successfully() {
     #[derive(Debug, PartialEq)]
     struct ExtTo;
 
-    let (mut session_from, _) = SessionBuilder::new(ServerInit {
+    let (mut session_from, _) = SessionBuilder::new(Box::new(Rfc6143OwnedServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
-    })
+    }))
     .build()
     .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
-    let (mut session_to, _) = SessionBuilder::new(ServerInit {
+    let (mut session_to, _) = SessionBuilder::new(Box::new(Rfc6143OwnedServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
-    })
+    }))
     .build()
     .expect("SessionBuilder::build shouldn't fail with valid parameters");
 

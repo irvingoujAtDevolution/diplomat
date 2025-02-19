@@ -1,6 +1,9 @@
-use ironvnc_connector::{AuthenticatedData, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State};
+use ironvnc_connector::{
+    AuthenticatedData, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, ServerInitDecoder, State,
+};
 use ironvnc_core::{SecurityType, WriteBuf};
 use ironvnc_rfbext_impl::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake};
+use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 
 pub type AskToControlState = DhAuthenticationState;
 pub type AskToControlAuthIdentity = DhAuthIdentity;
@@ -40,5 +43,9 @@ impl SecurityHandshake<SecurityType> for AskToControlSecurityHandshake {
 
     fn authenticated_data(&self) -> Option<AuthenticatedData> {
         self.dh.authenticated_data()
+    }
+
+    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
+        Box::new(Rfc6143ServerInitDecoder)
     }
 }

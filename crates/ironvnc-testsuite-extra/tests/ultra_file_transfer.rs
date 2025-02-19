@@ -21,7 +21,7 @@ use ironvnc_file_transfer::{
     Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,
     StorageRead, StorageRename, StorageWrite, WinPathBuf, ZipArchiver,
 };
-use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use ironvnc_rfc6143_pdu::initialisation::Rfc6143ServerInit;
 use ironvnc_session::{FileTransferEvent, FileTransferKind, ReadyToProcess, Session, SessionEvent, SessionResult};
 use rand_core::{OsRng, RngCore};
 use rstest::rstest;
@@ -354,12 +354,12 @@ fn session_bootstrap(
     fs_provider: impl FileSystemProvider + 'static,
     zip_archiver: impl ZipArchiver + 'static,
 ) -> (Session, ReadyToProcess) {
-    let (mut session, must_poll) = Session::builder(ServerInit {
+    let (mut session, must_poll) = Session::builder(Box::new(Rfc6143ServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
-    })
+    }))
     .with_preset(UltraPreset)
     .build()
     .expect("SessionBuilder::build shouldn't fail with valid parameters");
@@ -1468,12 +1468,12 @@ fn download_ends_if_client_fails_to_unzip_directory() {
 }
 
 fn start_session_with_not_available_file_transfer() -> (Session, ReadyToProcess) {
-    let (mut session, must_poll) = Session::builder(ServerInit {
+    let (mut session, must_poll) = Session::builder(Box::new(Rfc6143ServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
         pixel_format: PixelFormat::BPP32_COMMON,
         name: "".into(),
-    })
+    }))
     .with_preset(UltraPreset)
     .build()
     .expect("SessionBuilder::build shouldn't fail with valid parameters");

@@ -27,7 +27,7 @@ pub struct SessionBuilder {
 }
 
 impl SessionBuilder {
-    pub fn new(server_init: ServerInit<'_>) -> Self {
+    pub fn new(server_init: Box<dyn ServerInit>) -> Self {
         let default_encoding_set = Box::new(ironvnc_rfc6143_pdu::encoding::Raw);
         let (session, must_poll) = Session::new(default_encoding_set, server_init);
 

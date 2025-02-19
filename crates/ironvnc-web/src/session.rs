@@ -220,7 +220,7 @@ impl SessionBuilder {
         let (connection_result, stream) = connect(ws, ctx.destination, auth_identity).await?;
 
         info!(
-            server_name = %String::from_utf8_lossy(connection_result.server_init.name.as_bytes()),
+            server_name = %String::from_utf8_lossy(connection_result.server_init.name().as_bytes()),
             security_type = %connection_result.security,
             version = %connection_result.version,
             "Connected"
@@ -236,8 +236,8 @@ impl SessionBuilder {
 
         return Ok(Session {
             desktop_size: DesktopSize {
-                width: connection_result.server_init.framebuffer_width,
-                height: connection_result.server_init.framebuffer_height,
+                width: connection_result.server_init.framebuffer_width(),
+                height: connection_result.server_init.framebuffer_height(),
             },
             writer_tx,
             input_event_tx,
@@ -376,8 +376,8 @@ impl Session {
 
         let mut canvas = Canvas::new(
             self.render_canvas.clone(),
-            u32::from(connection_result.server_init.framebuffer_width),
-            u32::from(connection_result.server_init.framebuffer_height),
+            u32::from(connection_result.server_init.framebuffer_width()),
+            u32::from(connection_result.server_init.framebuffer_height()),
         )
         .context("canvas initialization")?;
 

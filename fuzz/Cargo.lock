@@ -409,6 +409,7 @@ dependencies = [
  "ironrealvnc-pdu",
  "ironvnc-connector",
  "ironvnc-core",
+ "ironvnc-rfc6143-impl",
  "num-bigint-dig",
  "rand_core",
  "rsa",
@@ -434,6 +435,8 @@ dependencies = [
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-rfc6143-impl",
+ "ironvnc-rfc6143-pdu",
+ "ironvnc-session",
  "tracing",
 ]
 
@@ -443,6 +446,7 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "ironvnc-core",
+ "ironvnc-rfc6143-pdu",
 ]
 
 [[package]]
@@ -461,6 +465,7 @@ dependencies = [
  "ironvnc-core",
  "ironvnc-file-transfer",
  "ironvnc-rfbext-impl",
+ "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
  "rand_core",

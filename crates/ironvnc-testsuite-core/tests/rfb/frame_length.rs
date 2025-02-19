@@ -1,4 +1,3 @@
-use irontightvnc_pdu::{TightServerInit, TightServerInitPduHint};
 use ironvnc_core::{Encode, ReadCursor};
 use ironvnc_rfbext_pdu::client::ClientCutTextExtended;
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContinuousUpdates, EndOfContinuousUpdates};
@@ -15,7 +14,7 @@ use ironvnc_rfc6143_pdu::handshake::{
     HandshakePduHint, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33,
     SecurityResultV38,
 };
-use ironvnc_rfc6143_pdu::initialisation::{ClientInit, InitPduHint, ServerInit};
+use ironvnc_rfc6143_pdu::initialisation::{ClientInit, InitPduHint, Rfc6143ServerInit};
 use ironvnc_rfc6143_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
     VncAuthenticationResponse,
@@ -59,10 +58,8 @@ fn consume_as_much_as_advertised() {
         } else if let Some(hint) = ironvnc_core::hint_downcast::<InitPduHint>(hint).copied() {
             match hint {
                 InitPduHint::ClientInit => assert_consumed_equal_frame_length_property::<ClientInit>(&payload),
-                InitPduHint::ServerInit => assert_consumed_equal_frame_length_property::<ServerInit>(&payload),
+                InitPduHint::ServerInit => assert_consumed_equal_frame_length_property::<Rfc6143ServerInit>(&payload),
             }
-        } else if ironvnc_core::hint_is::<TightServerInitPduHint>(hint) {
-            assert_consumed_equal_frame_length_property::<TightServerInit>(&payload)
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ServerPduHint>(hint).copied() {
             match hint {
                 ServerPduHint::SetColorMapEntries => assert_consumed_equal_frame_length_property::<SetColorMapEntries>(&payload),
@@ -128,8 +125,7 @@ frame_length_tests! {
     security_result_v38;
     security_result_v33;
     client_init;
-    server_init;
-    tight_server_init;
+    rfc6143_server_init;
     set_pixel_format;
     set_encodings;
     framebuffer_update_request;

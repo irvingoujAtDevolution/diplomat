@@ -2,5 +2,5 @@
 pub mod ffi {
 
     #[diplomat::opaque]
-    pub struct OwnedServerInit(pub ironvnc::rfc6143_pdu::initialisation::OwnedServerInit);
+    pub struct ServerInit(pub Box<dyn ironvnc::rfc6143_pdu::initialisation::ServerInit>);
 }
