@@ -3,10 +3,12 @@
 
 extern crate alloc;
 
+mod file_transfer;
 mod initialization;
 mod security;
 mod unix_login;
 
+pub use file_transfer::*;
 pub use initialization::*;
 pub use security::*;
 pub use unix_login::*;

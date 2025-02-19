@@ -1,5 +1,6 @@
+pub use file_transfer::file_list_request;
 use irontightvnc_pdu::{
-    OwnedTightServerInit, SecuritySubtypeList, SelectCapability, TightClientMessage, TightEncoding,
+    FileListRequest, OwnedTightServerInit, SecuritySubtypeList, SelectCapability, TightClientMessage, TightEncoding,
     TightSecuritySubtype, TightServerInit, TightServerMessage, TightTunnelCapability, TightUnixLoginCredentials,
     TunnelList,
 };
@@ -13,6 +14,7 @@ pub use security::{
 
 use crate::rfb::{payload, unsound_pixel_format, vnc_string};
 
+mod file_transfer;
 mod security;
 
 pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
@@ -24,6 +26,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(tight_security_subtype_list()).prop_map(|(_, payload)| (SecuritySubtypeList::HINT, payload)),
         payload(tight_select_capability()).prop_map(|(_, payload)| (SelectCapability::HINT, payload)),
         payload(tight_unix_login_credentials()).prop_map(|(_, payload)| (TightUnixLoginCredentials::HINT, payload)),
+        payload(file_list_request()).prop_map(|(_, payload)| (FileListRequest::HINT, payload)),
     ]
     .no_shrink()
 }
