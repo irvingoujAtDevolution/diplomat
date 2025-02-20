@@ -1,4 +1,7 @@
-use irontightvnc_pdu::{FileDownloadRequest, FileListRequest, OwnedFileDownloadRequest, OwnedFileListRequest};
+use irontightvnc_pdu::{
+    FileDownloadRequest, FileListRequest, FileUploadRequest, OwnedFileDownloadRequest, OwnedFileListRequest,
+    OwnedFileUploadRequest,
+};
 use proptest::prelude::*;
 
 use crate::rfb::vnc_string;
@@ -24,6 +27,21 @@ prop_compose! {
         filename in vnc_string()
     ) -> OwnedFileDownloadRequest {
         FileDownloadRequest {
+            compressed_level,
+            position,
+            filename
+        }
+    }
+}
+
+prop_compose! {
+        pub fn file_upload_request()
+    (
+        compressed_level in 0..10u8,
+        position in any::<u32>(),
+        filename in vnc_string()
+    ) -> OwnedFileUploadRequest {
+        FileUploadRequest {
             compressed_level,
             position,
             filename
