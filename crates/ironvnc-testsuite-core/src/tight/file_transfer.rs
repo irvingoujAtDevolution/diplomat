@@ -1,10 +1,21 @@
 use irontightvnc_pdu::{
-    FileDownloadRequest, FileListRequest, FileUploadRequest, OwnedFileDownloadRequest, OwnedFileListRequest,
-    OwnedFileUploadRequest,
+    FileData, FileDownloadRequest, FileListRequest, FileUploadData, FileUploadRequest, ModTime,
+    OwnedFileDownloadRequest, OwnedFileListRequest, OwnedFileUploadData, OwnedFileUploadRequest,
 };
+use ironvnc_core::VncSlice;
+use proptest::collection::vec;
 use proptest::prelude::*;
 
 use crate::rfb::vnc_string;
+
+fn file_data() -> impl Strategy<Value = FileData<'static>> {
+    prop_oneof![
+        vec(any::<u8>(), 1..=128)
+            .prop_map(VncSlice::from)
+            .prop_map(FileData::FileContent),
+        any::<u32>().prop_map(ModTime).prop_map(FileData::ModTime),
+    ]
+}
 
 prop_compose! {
     pub fn file_list_request()
@@ -35,7 +46,7 @@ prop_compose! {
 }
 
 prop_compose! {
-        pub fn file_upload_request()
+    pub fn file_upload_request()
     (
         compressed_level in 0..10u8,
         position in any::<u32>(),
@@ -46,5 +57,15 @@ prop_compose! {
             position,
             filename
         }
+    }
+}
+
+prop_compose! {
+    pub fn file_upload_data()
+    (
+        compressed_level in 0..10u8,
+        file_data in file_data(),
+    ) -> OwnedFileUploadData {
+        FileUploadData::new(compressed_level, file_data).expect("file content size is less than u16::MAX")
     }
 }

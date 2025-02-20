@@ -6,7 +6,7 @@ use ironard_pdu::{
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use irontightvnc_pdu::{
-    FileDownloadRequest, FileListRequest, FileUploadRequest, SecuritySubtypeList, SelectCapability,
+    FileDownloadRequest, FileListRequest, FileUploadData, FileUploadRequest, SecuritySubtypeList, SelectCapability,
     TightSecuritySubtype, TightServerInit, TightTunnelCapability, TightUnixLoginCredentials, TunnelList,
 };
 use ironultravnc_pdu::chat::UltraChatMessage;
@@ -156,6 +156,7 @@ wrapper! {
         FileListRequest<'a>,
         FileDownloadRequest<'a>,
         FileUploadRequest<'a>,
+        FileUploadData<'a>,
         Screen,
         ExtendedDesktopSize,
         SetDesktopSize,

@@ -1,5 +1,5 @@
 use irontightvnc_pdu::{
-    FileDownloadRequest, FileListRequest, FileUploadRequest, SecuritySubtypeList, SelectCapability,
+    FileDownloadRequest, FileListRequest, FileUploadData, FileUploadRequest, SecuritySubtypeList, SelectCapability,
     TightFileTransferHint, TightPduHint, TightSecuritySubtype, TightServerInit, TightServerInitPduHint,
     TightTunnelCapability, TightUnixLoginCredentials, TightUnixLoginCredentialsHint, TunnelList,
 };
@@ -18,6 +18,7 @@ encode_decode_round_trip_tests! {
     file_list_request;
     file_download_request;
     file_upload_request;
+    file_upload_data;
 }
 
 #[test]
@@ -40,6 +41,7 @@ fn decode_encode_round_trip() {
                 TightFileTransferHint::FileListRequest => assert_decode_encode_round_trip_property::<FileListRequest>(&payload),
                 TightFileTransferHint::FileDownloadRequest => assert_decode_encode_round_trip_property::<FileDownloadRequest>(&payload),
                 TightFileTransferHint::FileUploadRequest => assert_decode_encode_round_trip_property::<FileUploadRequest>(&payload),
+                TightFileTransferHint::FileUploadData => assert_decode_encode_round_trip_property::<FileUploadData>(&payload),
             }
         }
         else {
