@@ -1,9 +1,11 @@
+pub use file_download_cancel::{FileDownloadCancel, OwnedFileDownloadCancel};
 pub use file_download_request::{FileDownloadRequest, OwnedFileDownloadRequest};
 pub use file_list_request::{FileListRequest, OwnedFileListRequest};
 pub use file_upload_data::{FileData, FileUploadData, ModTime, OwnedFileUploadData};
 pub use file_upload_request::{FileUploadRequest, OwnedFileUploadRequest};
 use ironvnc_core::Hint;
 
+mod file_download_cancel;
 mod file_download_request;
 mod file_list_request;
 mod file_upload_data;
@@ -15,6 +17,7 @@ pub enum TightFileTransferHint {
     FileDownloadRequest,
     FileUploadRequest,
     FileUploadData,
+    FileDownloadCancel,
 }
 
 impl Hint for TightFileTransferHint {
@@ -24,6 +27,7 @@ impl Hint for TightFileTransferHint {
             TightFileTransferHint::FileDownloadRequest => "FileDownloadRequest",
             TightFileTransferHint::FileUploadRequest => "FileUploadRequest",
             TightFileTransferHint::FileUploadData => "FileUploadData",
+            TightFileTransferHint::FileDownloadCancel => "FileDownloadCancel",
         }
     }
 }

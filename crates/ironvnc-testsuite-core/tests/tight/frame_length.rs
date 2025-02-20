@@ -1,7 +1,8 @@
 use irontightvnc_pdu::{
-    FileDownloadRequest, FileListRequest, FileUploadData, FileUploadRequest, SecuritySubtypeList, SelectCapability,
-    TightFileTransferHint, TightPduHint, TightSecuritySubtype, TightServerInit, TightServerInitPduHint,
-    TightTunnelCapability, TightUnixLoginCredentials, TightUnixLoginCredentialsHint, TunnelList,
+    FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData, FileUploadRequest, SecuritySubtypeList,
+    SelectCapability, TightFileTransferHint, TightPduHint, TightSecuritySubtype, TightServerInit,
+    TightServerInitPduHint, TightTunnelCapability, TightUnixLoginCredentials, TightUnixLoginCredentialsHint,
+    TunnelList,
 };
 use ironvnc_testsuite_core::{assert_consumed_equal_frame_length_property, frame_length_tests, tight};
 use proptest::prelude::*;
@@ -19,6 +20,7 @@ frame_length_tests! {
     file_download_request;
     file_upload_request;
     file_upload_data;
+    file_download_cancel;
 }
 
 #[test]
@@ -42,6 +44,7 @@ fn consume_as_much_as_advertised() {
                 TightFileTransferHint::FileDownloadRequest => assert_consumed_equal_frame_length_property::<FileDownloadRequest>(&payload),
                 TightFileTransferHint::FileUploadRequest => assert_consumed_equal_frame_length_property::<FileUploadRequest>(&payload),
                 TightFileTransferHint::FileUploadData => assert_consumed_equal_frame_length_property::<FileUploadData>(&payload),
+                TightFileTransferHint::FileDownloadCancel => assert_consumed_equal_frame_length_property::<FileDownloadCancel>(&payload),
             }
         }
         else {

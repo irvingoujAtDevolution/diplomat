@@ -1,8 +1,10 @@
-pub use file_transfer::{file_download_request, file_list_request, file_upload_data, file_upload_request};
+pub use file_transfer::{
+    file_download_cancel, file_download_request, file_list_request, file_upload_data, file_upload_request,
+};
 use irontightvnc_pdu::{
-    FileDownloadRequest, FileListRequest, FileUploadData, FileUploadRequest, OwnedTightServerInit, SecuritySubtypeList,
-    SelectCapability, TightClientMessage, TightEncoding, TightSecuritySubtype, TightServerInit, TightServerMessage,
-    TightTunnelCapability, TightUnixLoginCredentials, TunnelList,
+    FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData, FileUploadRequest, OwnedTightServerInit,
+    SecuritySubtypeList, SelectCapability, TightClientMessage, TightEncoding, TightSecuritySubtype, TightServerInit,
+    TightServerMessage, TightTunnelCapability, TightUnixLoginCredentials, TunnelList,
 };
 use ironvnc_core::{Hint, StaticHint};
 use proptest::collection::vec;
@@ -30,6 +32,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(file_download_request()).prop_map(|(_, payload)| (FileDownloadRequest::HINT, payload)),
         payload(file_upload_request()).prop_map(|(_, payload)| (FileUploadRequest::HINT, payload)),
         payload(file_upload_data()).prop_map(|(_, payload)| (FileUploadData::HINT, payload)),
+        payload(file_download_cancel()).prop_map(|(_, payload)| (FileDownloadCancel::HINT, payload)),
     ]
     .no_shrink()
 }
