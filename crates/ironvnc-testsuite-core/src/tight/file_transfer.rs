@@ -24,10 +24,7 @@ prop_compose! {
         flags in any::<u8>(),
         dirname in vnc_string()
     ) -> OwnedFileListRequest {
-        FileListRequest {
-            flags,
-            dirname
-        }
+        FileListRequest::new(flags, dirname).expect("dirname size is less than 256 bytes")
     }
 }
 
@@ -38,11 +35,11 @@ prop_compose! {
         position in any::<u32>(),
         filename in vnc_string()
     ) -> OwnedFileDownloadRequest {
-        FileDownloadRequest {
+        FileDownloadRequest::new(
             compressed_level,
             position,
             filename
-        }
+        ).expect("filename size is less than 256 bytes")
     }
 }
 
@@ -53,11 +50,11 @@ prop_compose! {
         position in any::<u32>(),
         filename in vnc_string()
     ) -> OwnedFileUploadRequest {
-        FileUploadRequest {
+        FileUploadRequest::new(
             compressed_level,
             position,
             filename
-        }
+        ).expect("filename size is less than 261 bytes")
     }
 }
 

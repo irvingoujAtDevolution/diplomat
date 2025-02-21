@@ -21,10 +21,30 @@ use crate::file_transfer::TightFileTransferHint;
 ///
 /// [Source]: https://github.com/TurboVNC/tightvnc/blob/a235bae328c12fd1c3aed6f3f034a37a6ffbbd22/vnc_winsrc/rfb/rfbproto.h#L1139-L1144
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct FileListRequest<'a> {
-    pub flags: u8,
-    pub dirname: VncStr<'a>,
+    flags: u8,
+    dirname: VncStr<'a>,
+}
+
+impl<'a> FileListRequest<'a> {
+    pub fn new(flags: u8, dirname: VncStr<'a>) -> Result<Self, Error> {
+        if dirname.len() > 255 {
+            return Err(Error::InvalidMessage {
+                name: "FileListRequest",
+                field: "dirname",
+                reason: "dirname size is greater than 255 bytes",
+            });
+        }
+
+        Ok(FileListRequest { flags, dirname })
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for FileListRequest<'a> {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        FileListRequest::new(u.arbitrary()?, u.arbitrary()?).map_err(|_| arbitrary::Error::IncorrectFormat)
+    }
 }
 
 impl TypeTag for FileListRequest<'_> {

@@ -22,11 +22,36 @@ use crate::TightFileTransferHint;
 ///
 /// [Source]: https://github.com/TurboVNC/tightvnc/blob/a235bae328c12fd1c3aed6f3f034a37a6ffbbd22/vnc_winsrc/rfb/rfbproto.h#L1166-L1172
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct FileUploadRequest<'a> {
-    pub compressed_level: u8,
-    pub position: u32,
-    pub filename: VncStr<'a>,
+    compressed_level: u8,
+    position: u32,
+    filename: VncStr<'a>,
+}
+
+impl<'a> FileUploadRequest<'a> {
+    pub fn new(compressed_level: u8, position: u32, filename: VncStr<'a>) -> Result<Self, Error> {
+        if filename.len() > 260 {
+            return Err(Error::InvalidMessage {
+                name: "FileUploadRequest",
+                field: "filename",
+                reason: "filename size is greater than 260 bytes",
+            });
+        }
+
+        Ok(FileUploadRequest {
+            compressed_level,
+            position,
+            filename,
+        })
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for FileUploadRequest<'a> {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        FileUploadRequest::new(u.arbitrary()?, u.arbitrary()?, u.arbitrary()?)
+            .map_err(|_| arbitrary::Error::IncorrectFormat)
+    }
 }
 
 impl TypeTag for FileUploadRequest<'_> {

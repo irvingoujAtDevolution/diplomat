@@ -22,11 +22,36 @@ use crate::TightFileTransferHint;
 ///
 /// [Source]: https://github.com/TurboVNC/tightvnc/blob/a235bae328c12fd1c3aed6f3f034a37a6ffbbd22/vnc_winsrc/rfb/rfbproto.h#L1152-L1158
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct FileDownloadRequest<'a> {
-    pub compressed_level: u8,
-    pub position: u32,
-    pub filename: VncStr<'a>,
+    compressed_level: u8,
+    position: u32,
+    filename: VncStr<'a>,
+}
+
+impl<'a> FileDownloadRequest<'a> {
+    pub fn new(compressed_level: u8, position: u32, filename: VncStr<'a>) -> Result<Self, Error> {
+        if filename.len() > 255 {
+            return Err(Error::InvalidMessage {
+                name: "FileDownloadRequest",
+                field: "filename",
+                reason: "filename size is greater than 255 bytes",
+            });
+        }
+
+        Ok(FileDownloadRequest {
+            compressed_level,
+            position,
+            filename,
+        })
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for FileDownloadRequest<'a> {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        FileDownloadRequest::new(u.arbitrary()?, u.arbitrary()?, u.arbitrary()?)
+            .map_err(|_| arbitrary::Error::IncorrectFormat)
+    }
 }
 
 impl TypeTag for FileDownloadRequest<'_> {
