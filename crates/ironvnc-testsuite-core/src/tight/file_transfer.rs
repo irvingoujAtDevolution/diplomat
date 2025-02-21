@@ -1,7 +1,7 @@
 use irontightvnc_pdu::{
-    FileData, FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData, FileUploadRequest, ModTime,
-    OwnedFileDownloadCancel, OwnedFileDownloadRequest, OwnedFileListRequest, OwnedFileUploadData,
-    OwnedFileUploadRequest,
+    FileData, FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData, FileUploadFailed,
+    FileUploadRequest, ModTime, OwnedFileDownloadCancel, OwnedFileDownloadRequest, OwnedFileListRequest,
+    OwnedFileUploadData, OwnedFileUploadFailed, OwnedFileUploadRequest,
 };
 use ironvnc_core::VncSlice;
 use proptest::collection::vec;
@@ -74,6 +74,17 @@ prop_compose! {
         reason in vnc_string()
     ) -> OwnedFileDownloadCancel {
         FileDownloadCancel {
+            reason,
+        }
+    }
+}
+
+prop_compose! {
+    pub fn file_upload_failed()
+    (
+        reason in vnc_string()
+    ) -> OwnedFileUploadFailed {
+        FileUploadFailed {
             reason,
         }
     }
