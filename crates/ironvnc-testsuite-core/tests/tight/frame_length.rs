@@ -1,6 +1,6 @@
 use irontightvnc_pdu::{
-    FileCreateDirRequest, FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData, FileUploadFailed,
-    FileUploadRequest, SecuritySubtypeList, SelectCapability, TightFileTransferHint, TightPduHint,
+    FileCreateDirRequest, FileDownloadCancel, FileDownloadRequest, FileListData, FileListRequest, FileUploadData,
+    FileUploadFailed, FileUploadRequest, SecuritySubtypeList, SelectCapability, TightFileTransferHint, TightPduHint,
     TightSecuritySubtype, TightServerInit, TightServerInitPduHint, TightTunnelCapability, TightUnixLoginCredentials,
     TightUnixLoginCredentialsHint, TunnelList,
 };
@@ -23,6 +23,7 @@ frame_length_tests! {
     file_download_cancel;
     file_upload_failed;
     file_create_dir_request;
+    file_list_data;
 }
 
 #[test]
@@ -49,6 +50,7 @@ fn consume_as_much_as_advertised() {
                 TightFileTransferHint::FileDownloadCancel => assert_consumed_equal_frame_length_property::<FileDownloadCancel>(&payload),
                 TightFileTransferHint::FileUploadFailed => assert_consumed_equal_frame_length_property::<FileUploadFailed>(&payload),
                 TightFileTransferHint::FileCreateDirRequest => assert_consumed_equal_frame_length_property::<FileCreateDirRequest>(&payload),
+                TightFileTransferHint::FileListData => assert_consumed_equal_frame_length_property::<FileListData>(&payload),
             }
         }
         else {

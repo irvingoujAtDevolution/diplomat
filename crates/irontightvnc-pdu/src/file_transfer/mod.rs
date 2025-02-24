@@ -1,6 +1,7 @@
 pub use file_create_dir_request::{FileCreateDirRequest, OwnedFileCreateDirRequest};
 pub use file_download_cancel::{FileDownloadCancel, OwnedFileDownloadCancel};
 pub use file_download_request::{FileDownloadRequest, OwnedFileDownloadRequest};
+pub use file_list_data::{FileListData, OwnedFileListData, SizeData};
 pub use file_list_request::{FileListRequest, OwnedFileListRequest};
 pub use file_upload_data::{FileData, FileUploadData, ModTime, OwnedFileUploadData};
 pub use file_upload_failed::{FileUploadFailed, OwnedFileUploadFailed};
@@ -10,6 +11,7 @@ use ironvnc_core::Hint;
 mod file_create_dir_request;
 mod file_download_cancel;
 mod file_download_request;
+mod file_list_data;
 mod file_list_request;
 mod file_upload_data;
 mod file_upload_failed;
@@ -28,6 +30,7 @@ pub enum TightFileTransferHint {
     FileDownloadCancel,
     FileUploadFailed,
     FileCreateDirRequest,
+    FileListData,
 }
 
 impl Hint for TightFileTransferHint {
@@ -40,6 +43,7 @@ impl Hint for TightFileTransferHint {
             TightFileTransferHint::FileDownloadCancel => "FileDownloadCancel",
             TightFileTransferHint::FileUploadFailed => "FileUploadFailed",
             TightFileTransferHint::FileCreateDirRequest => "FileCreateDirRequest",
+            TightFileTransferHint::FileListData => "FileListData",
         }
     }
 }

@@ -11,6 +11,7 @@ use proptest::collection::vec;
 use proptest::prelude::{prop, Just, Strategy};
 use proptest::prop_oneof;
 
+use crate::common::filename;
 use crate::rfb::vnc_string;
 
 pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
@@ -120,12 +121,6 @@ fn file_transfer_access() -> impl Strategy<Value = FileTransferAccess> {
 fn file_header() -> impl Strategy<Value = OwnedFileHeader> {
     (filename(), prop_oneof![file_status_opened(), Just(FileStatus::Failed),])
         .prop_map(|(path, status)| FileHeader { path, status })
-}
-
-fn filename() -> impl Strategy<Value = VncString> {
-    vec(prop::char::range('A', 'z').prop_map(|char| char as u8), 0..128)
-        .prop_map_into()
-        .no_shrink()
 }
 
 fn file_status_opened() -> impl Strategy<Value = FileStatus> {

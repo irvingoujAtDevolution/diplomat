@@ -6,8 +6,8 @@ use ironard_pdu::{
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use irontightvnc_pdu::{
-    FileCreateDirRequest, FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData, FileUploadFailed,
-    FileUploadRequest, SecuritySubtypeList, SelectCapability, TightSecuritySubtype, TightServerInit,
+    FileCreateDirRequest, FileDownloadCancel, FileDownloadRequest, FileListData, FileListRequest, FileUploadData,
+    FileUploadFailed, FileUploadRequest, SecuritySubtypeList, SelectCapability, TightSecuritySubtype, TightServerInit,
     TightTunnelCapability, TightUnixLoginCredentials, TunnelList,
 };
 use ironultravnc_pdu::chat::UltraChatMessage;
@@ -161,6 +161,7 @@ wrapper! {
         FileDownloadCancel<'a>,
         FileUploadFailed<'a>,
         FileCreateDirRequest<'a>,
+        FileListData<'a>,
         Screen,
         ExtendedDesktopSize,
         SetDesktopSize,

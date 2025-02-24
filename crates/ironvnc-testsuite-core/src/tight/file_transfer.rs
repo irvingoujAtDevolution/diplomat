@@ -1,12 +1,14 @@
 use irontightvnc_pdu::{
-    FileCreateDirRequest, FileData, FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData,
-    FileUploadFailed, FileUploadRequest, ModTime, OwnedFileCreateDirRequest, OwnedFileDownloadCancel,
-    OwnedFileDownloadRequest, OwnedFileListRequest, OwnedFileUploadData, OwnedFileUploadFailed, OwnedFileUploadRequest,
+    FileCreateDirRequest, FileData, FileDownloadCancel, FileDownloadRequest, FileListData, FileListRequest,
+    FileUploadData, FileUploadFailed, FileUploadRequest, ModTime, OwnedFileCreateDirRequest, OwnedFileDownloadCancel,
+    OwnedFileDownloadRequest, OwnedFileListData, OwnedFileListRequest, OwnedFileUploadData, OwnedFileUploadFailed,
+    OwnedFileUploadRequest, SizeData,
 };
 use ironvnc_core::VncSlice;
 use proptest::collection::vec;
 use proptest::prelude::*;
 
+use crate::common::filename;
 use crate::rfb::vnc_string;
 
 fn file_data() -> impl Strategy<Value = FileData<'static>> {
@@ -22,7 +24,7 @@ prop_compose! {
     pub fn file_list_request()
     (
         flags in any::<u8>(),
-        dirname in vnc_string()
+        dirname in filename()
     ) -> OwnedFileListRequest {
         FileListRequest::new(flags, dirname).expect("dirname size is less than 256 bytes")
     }
@@ -33,7 +35,7 @@ prop_compose! {
     (
         compressed_level in 0..10u8,
         position in any::<u32>(),
-        filename in vnc_string()
+        filename in filename()
     ) -> OwnedFileDownloadRequest {
         FileDownloadRequest::new(
             compressed_level,
@@ -48,7 +50,7 @@ prop_compose! {
     (
         compressed_level in 0..10u8,
         position in any::<u32>(),
-        filename in vnc_string()
+        filename in filename()
     ) -> OwnedFileUploadRequest {
         FileUploadRequest::new(
             compressed_level,
@@ -93,8 +95,37 @@ prop_compose! {
 prop_compose! {
     pub fn file_create_dir_request()
     (
-        dirname in vnc_string()
+        dirname in filename()
     ) -> OwnedFileCreateDirRequest {
         FileCreateDirRequest::new(dirname).expect("dirname size is less than 256 bytes")
+    }
+}
+
+prop_compose! {
+    pub fn size_data()
+    (
+        size in any::<u32>(),
+        data in any::<u32>(),
+    ) -> SizeData {
+        SizeData {
+            size,
+            data,
+        }
+    }
+}
+
+prop_compose! {
+    pub fn file_list_data()
+    (num_files in 0..128usize)
+    (
+        flags in any::<u8>(),
+        size_data in vec(size_data(), num_files),
+        filenames in vec(filename(), num_files)
+    ) -> OwnedFileListData {
+        FileListData::new(
+            flags,
+            size_data,
+            filenames,
+        ).expect("filenames summary length is less than u16::MAX")
     }
 }
