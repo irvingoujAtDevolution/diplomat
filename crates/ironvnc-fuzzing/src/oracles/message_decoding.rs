@@ -6,9 +6,9 @@ use ironard_pdu::{
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use irontightvnc_pdu::{
-    FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData, FileUploadFailed, FileUploadRequest,
-    SecuritySubtypeList, SelectCapability, TightSecuritySubtype, TightServerInit, TightTunnelCapability,
-    TightUnixLoginCredentials, TunnelList,
+    FileCreateDirRequest, FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData, FileUploadFailed,
+    FileUploadRequest, SecuritySubtypeList, SelectCapability, TightSecuritySubtype, TightServerInit,
+    TightTunnelCapability, TightUnixLoginCredentials, TunnelList,
 };
 use ironultravnc_pdu::chat::UltraChatMessage;
 use ironultravnc_pdu::file_transfer::{Drives, FileData, UltraFileTransfer, UltraFileTransferHeaderResponse};
@@ -100,6 +100,7 @@ pub fn oracle(data: &[u8]) {
     decode::<FileUploadData>(data);
     decode::<FileDownloadCancel>(data);
     decode::<FileUploadFailed>(data);
+    decode::<FileCreateDirRequest>(data);
     decode::<Screen>(data);
     decode::<ExtendedDesktopSize>(data);
     decode::<SetDesktopSize>(data);

@@ -4,6 +4,7 @@ use ironvnc_core::{
     WriteCursor,
 };
 
+use crate::file_transfer::MAX_PATH;
 use crate::TightFileTransferHint;
 
 /// Tight file transfer message extracted from [TightVNC Server source code][Source]
@@ -30,7 +31,7 @@ pub struct FileDownloadRequest<'a> {
 
 impl<'a> FileDownloadRequest<'a> {
     pub fn new(compressed_level: u8, position: u32, filename: VncStr<'a>) -> Result<Self, Error> {
-        if filename.len() > 255 {
+        if filename.len() > MAX_PATH {
             return Err(Error::InvalidMessage {
                 name: "FileDownloadRequest",
                 field: "filename",

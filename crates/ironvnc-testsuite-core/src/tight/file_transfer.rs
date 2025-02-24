@@ -1,7 +1,7 @@
 use irontightvnc_pdu::{
-    FileData, FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData, FileUploadFailed,
-    FileUploadRequest, ModTime, OwnedFileDownloadCancel, OwnedFileDownloadRequest, OwnedFileListRequest,
-    OwnedFileUploadData, OwnedFileUploadFailed, OwnedFileUploadRequest,
+    FileCreateDirRequest, FileData, FileDownloadCancel, FileDownloadRequest, FileListRequest, FileUploadData,
+    FileUploadFailed, FileUploadRequest, ModTime, OwnedFileCreateDirRequest, OwnedFileDownloadCancel,
+    OwnedFileDownloadRequest, OwnedFileListRequest, OwnedFileUploadData, OwnedFileUploadFailed, OwnedFileUploadRequest,
 };
 use ironvnc_core::VncSlice;
 use proptest::collection::vec;
@@ -87,5 +87,14 @@ prop_compose! {
         FileUploadFailed {
             reason,
         }
+    }
+}
+
+prop_compose! {
+    pub fn file_create_dir_request()
+    (
+        dirname in vnc_string()
+    ) -> OwnedFileCreateDirRequest {
+        FileCreateDirRequest::new(dirname).expect("dirname size is less than 256 bytes")
     }
 }
