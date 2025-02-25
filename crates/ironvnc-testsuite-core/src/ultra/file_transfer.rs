@@ -11,7 +11,7 @@ use proptest::collection::vec;
 use proptest::prelude::{prop, Just, Strategy};
 use proptest::prop_oneof;
 
-use crate::common::filename;
+use crate::fs::filename;
 use crate::rfb::vnc_string;
 
 pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {

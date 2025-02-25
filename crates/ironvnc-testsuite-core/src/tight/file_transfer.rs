@@ -8,7 +8,7 @@ use ironvnc_core::VncSlice;
 use proptest::collection::vec;
 use proptest::prelude::*;
 
-use crate::common::filename;
+use crate::fs::filename;
 use crate::rfb::vnc_string;
 
 fn file_data() -> impl Strategy<Value = FileData<'static>> {
