@@ -1,8 +1,9 @@
 use irontightvnc_pdu::{
-    FileCreateDirRequest, FileDownloadCancel, FileDownloadData, FileDownloadRequest, FileListData, FileListRequest,
-    FileUploadCancel, FileUploadData, FileUploadFailed, FileUploadRequest, SecuritySubtypeList, SelectCapability,
-    TightFileTransferHint, TightPduHint, TightSecuritySubtype, TightServerInit, TightServerInitPduHint,
-    TightTunnelCapability, TightUnixLoginCredentials, TightUnixLoginCredentialsHint, TunnelList,
+    FileCreateDirRequest, FileDownloadCancel, FileDownloadData, FileDownloadFailed, FileDownloadRequest, FileListData,
+    FileListRequest, FileUploadCancel, FileUploadData, FileUploadFailed, FileUploadRequest, SecuritySubtypeList,
+    SelectCapability, TightFileTransferHint, TightPduHint, TightSecuritySubtype, TightServerInit,
+    TightServerInitPduHint, TightTunnelCapability, TightUnixLoginCredentials, TightUnixLoginCredentialsHint,
+    TunnelList,
 };
 use ironvnc_testsuite_core::{assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, tight};
 use proptest::prelude::*;
@@ -26,6 +27,7 @@ encode_decode_round_trip_tests! {
     file_list_data;
     file_download_data;
     file_upload_cancel;
+    file_download_failed;
 }
 
 #[test]
@@ -55,6 +57,7 @@ fn decode_encode_round_trip() {
                 TightFileTransferHint::FileListData => assert_decode_encode_round_trip_property::<FileListData>(&payload),
                 TightFileTransferHint::FileDownloadData => assert_decode_encode_round_trip_property::<FileDownloadData>(&payload),
                 TightFileTransferHint::FileUploadCancel => assert_decode_encode_round_trip_property::<FileUploadCancel>(&payload),
+                TightFileTransferHint::FileDownloadFailed => assert_decode_encode_round_trip_property::<FileDownloadFailed>(&payload),
             }
         }
         else {
