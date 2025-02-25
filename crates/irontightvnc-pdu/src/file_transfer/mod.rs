@@ -5,6 +5,7 @@ pub use file_download_data::{FileDownloadData, OwnedFileDownloadData};
 pub use file_download_request::{FileDownloadRequest, OwnedFileDownloadRequest};
 pub use file_list_data::{FileListData, OwnedFileListData, SizeData};
 pub use file_list_request::{FileListRequest, OwnedFileListRequest};
+pub use file_upload_cancel::{FileUploadCancel, OwnedFileUploadCancel};
 pub use file_upload_data::{FileUploadData, OwnedFileUploadData};
 pub use file_upload_failed::{FileUploadFailed, OwnedFileUploadFailed};
 pub use file_upload_request::{FileUploadRequest, OwnedFileUploadRequest};
@@ -17,6 +18,7 @@ mod file_download_data;
 mod file_download_request;
 mod file_list_data;
 mod file_list_request;
+mod file_upload_cancel;
 mod file_upload_data;
 mod file_upload_failed;
 mod file_upload_request;
@@ -36,6 +38,7 @@ pub enum TightFileTransferHint {
     FileCreateDirRequest,
     FileListData,
     FileDownloadData,
+    FileUploadCancel,
 }
 
 impl Hint for TightFileTransferHint {
@@ -50,6 +53,7 @@ impl Hint for TightFileTransferHint {
             TightFileTransferHint::FileCreateDirRequest => "FileCreateDirRequest",
             TightFileTransferHint::FileListData => "FileListData",
             TightFileTransferHint::FileDownloadData => "FileDownloadData",
+            TightFileTransferHint::FileUploadCancel => "FileUploadCancel",
         }
     }
 }
