@@ -1,8 +1,8 @@
 use irontightvnc_pdu::{
-    FileCreateDirRequest, FileData, FileDownloadCancel, FileDownloadRequest, FileListData, FileListRequest,
-    FileUploadData, FileUploadFailed, FileUploadRequest, ModTime, OwnedFileCreateDirRequest, OwnedFileDownloadCancel,
-    OwnedFileDownloadRequest, OwnedFileListData, OwnedFileListRequest, OwnedFileUploadData, OwnedFileUploadFailed,
-    OwnedFileUploadRequest, SizeData,
+    FileCreateDirRequest, FileData, FileDownloadCancel, FileDownloadData, FileDownloadRequest, FileListData,
+    FileListRequest, FileUploadData, FileUploadFailed, FileUploadRequest, ModTime, OwnedFileCreateDirRequest,
+    OwnedFileDownloadCancel, OwnedFileDownloadData, OwnedFileDownloadRequest, OwnedFileListData, OwnedFileListRequest,
+    OwnedFileUploadData, OwnedFileUploadFailed, OwnedFileUploadRequest, SizeData,
 };
 use ironvnc_core::VncSlice;
 use proptest::collection::vec;
@@ -127,5 +127,15 @@ prop_compose! {
             size_data,
             filenames,
         ).expect("filenames summary length is less than u16::MAX")
+    }
+}
+
+prop_compose! {
+    pub fn file_download_data()
+    (
+        compress_level in 0..10u8,
+        file_data in file_data()
+    ) -> OwnedFileDownloadData {
+        FileDownloadData::new(compress_level, file_data).expect("file content size is less than u16::MAX")
     }
 }

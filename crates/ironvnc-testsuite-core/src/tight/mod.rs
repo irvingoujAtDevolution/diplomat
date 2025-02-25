@@ -1,10 +1,10 @@
 pub use file_transfer::{
-    file_create_dir_request, file_download_cancel, file_download_request, file_list_data, file_list_request,
-    file_upload_data, file_upload_failed, file_upload_request,
+    file_create_dir_request, file_download_cancel, file_download_data, file_download_request, file_list_data,
+    file_list_request, file_upload_data, file_upload_failed, file_upload_request,
 };
 use irontightvnc_pdu::{
-    FileCreateDirRequest, FileDownloadCancel, FileDownloadRequest, FileListData, FileListRequest, FileUploadData,
-    FileUploadFailed, FileUploadRequest, OwnedTightServerInit, SecuritySubtypeList, SelectCapability,
+    FileCreateDirRequest, FileDownloadCancel, FileDownloadData, FileDownloadRequest, FileListData, FileListRequest,
+    FileUploadData, FileUploadFailed, FileUploadRequest, OwnedTightServerInit, SecuritySubtypeList, SelectCapability,
     TightClientMessage, TightEncoding, TightSecuritySubtype, TightServerInit, TightServerMessage,
     TightTunnelCapability, TightUnixLoginCredentials, TunnelList,
 };
@@ -38,6 +38,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(file_upload_failed()).prop_map(|(_, payload)| (FileUploadFailed::HINT, payload)),
         payload(file_create_dir_request()).prop_map(|(_, payload)| (FileCreateDirRequest::HINT, payload)),
         payload(file_list_data()).prop_map(|(_, payload)| (FileListData::HINT, payload)),
+        payload(file_download_data()).prop_map(|(_, payload)| (FileDownloadData::HINT, payload)),
     ]
     .no_shrink()
 }
