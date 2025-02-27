@@ -1,5 +1,5 @@
 use ironvnc_core::{
-    cast_int, ensure_fixed_part_size, Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor,
+    Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor, cast_int, ensure_fixed_part_size,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

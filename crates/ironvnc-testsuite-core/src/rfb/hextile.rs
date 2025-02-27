@@ -1,4 +1,4 @@
-use ironvnc_rfbext_pdu::encoding::{HextileTileType, HEXTILE_TILE_SIZE};
+use ironvnc_rfbext_pdu::encoding::{HEXTILE_TILE_SIZE, HextileTileType};
 use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::prop_oneof;

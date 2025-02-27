@@ -177,8 +177,8 @@ use irontightvnc_pdu::{
     TightServerInit, TightServerMessage, TunnelList,
 };
 use ironultravnc_pdu::UltraAuthRepeat;
-use ironvnc_idrac_pdu::server_messages::{IDracServerMessage, KeyboardLedStatus};
 use ironvnc_idrac_pdu::AccessMode;
+use ironvnc_idrac_pdu::server_messages::{IDracServerMessage, KeyboardLedStatus};
 use ironvnc_stream_filter::IdracFilter;
 use ironvnc_testsuite_extra::mock::MockStream;
 use ironvnc_tokio::{FilteredStream, LocalTokioFramed};

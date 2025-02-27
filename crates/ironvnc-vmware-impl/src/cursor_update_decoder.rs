@@ -1,5 +1,5 @@
 use ironvnc_core::{EncodingId, Error, RectangleHeader, WriteBuf};
-use ironvnc_graphics::{validate_region, Framebuffer, PixelsDecoder, Region, RGB8, RGBA8};
+use ironvnc_graphics::{Framebuffer, PixelsDecoder, RGB8, RGBA8, Region, validate_region};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_session::{RectangleHandler, SessionCtx, SessionEvent, SessionResult};
 use ironvnc_vmware_pdu::server_messages::VmrcCursorUpdate;

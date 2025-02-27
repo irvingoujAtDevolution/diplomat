@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::{anyhow, bail, Context};
+use anyhow::{Context, anyhow, bail};
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_core::{Decode, Encode, FindLength, IntoOwned, TypeTag, VncStr, WriteBuf};
 use ironvnc_rfbext_pdu::client::ClientCutTextExtended;

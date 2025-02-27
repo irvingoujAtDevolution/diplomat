@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use iced::widget::{column, container, scrollable, text_input, Text};
+use iced::widget::{Text, column, container, scrollable, text_input};
 use iced::{Element, Task, Theme};
 use iced_core::{Color, Length};
 use iced_winit::runtime::Program;

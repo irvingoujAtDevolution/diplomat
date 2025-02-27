@@ -1,9 +1,9 @@
 mod file_transfer;
 mod mslogon2;
 
+use ironultravnc_pdu::UltraAuthRepeat;
 use ironultravnc_pdu::chat::{OwnedUltraChatMessage, UltraChatCommand};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
-use ironultravnc_pdu::UltraAuthRepeat;
 use ironvnc_core::{GetHint, Hint, StaticHint as _};
 use proptest::prelude::Strategy;
 use proptest::prop_oneof;

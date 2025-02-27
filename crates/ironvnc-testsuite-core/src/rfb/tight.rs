@@ -66,8 +66,10 @@ fn tight_palette_filter_strategy(
             )
         })
         .prop_flat_map(move |(palette_size, palette)| {
-            let mut out = vec![u8::try_from(palette_size - 1)
-                .expect("It's safe to unwrap because palette can't be more than 96 bytes")];
+            let mut out = vec![
+                u8::try_from(palette_size - 1)
+                    .expect("It's safe to unwrap because palette can't be more than 96 bytes"),
+            ];
             out.extend_from_slice(&palette);
 
             let indexes_length = if palette_size == 2 {

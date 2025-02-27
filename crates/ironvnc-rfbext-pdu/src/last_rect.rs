@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    impl_pdu_pod, Decode, Encode, Encoding, EncodingId, Error, FindLength, Hint, PixelFormat, ReadCursor, StaticHint,
-    WriteCursor,
+    Decode, Encode, Encoding, EncodingId, Error, FindLength, Hint, PixelFormat, ReadCursor, StaticHint, WriteCursor,
+    impl_pdu_pod,
 };
 
 #[derive(Debug, Copy, Clone)]

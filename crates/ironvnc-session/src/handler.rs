@@ -40,7 +40,7 @@ pub trait ActionHandler {
     ///
     /// `action` is an "interaction event", typically input from the end user (e.g.: keyboard input, etc).
     fn handle(&mut self, ctx: &mut SessionCtx, action: &mut dyn SessionAction, out: &mut WriteBuf)
-        -> SessionResult<()>;
+    -> SessionResult<()>;
 }
 
 pub trait FramebufferUpdateHandler {

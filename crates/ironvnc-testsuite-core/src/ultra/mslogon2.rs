@@ -1,5 +1,5 @@
 use ironultravnc_pdu::mslogon2::{
-    MsLogon2DhChallenge, MsLogon2Response, MSLOGON_ENCRYPTED_PASSWORD_SIZE, MSLOGON_ENCRYPTED_USERNAME_SIZE,
+    MSLOGON_ENCRYPTED_PASSWORD_SIZE, MSLOGON_ENCRYPTED_USERNAME_SIZE, MsLogon2DhChallenge, MsLogon2Response,
 };
 use proptest::collection::vec;
 use proptest::prelude::any;

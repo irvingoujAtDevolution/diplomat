@@ -10,8 +10,8 @@ use irontightvnc_pdu::{
 };
 use ironvencrypt_impl::{VeNCryptAuthIdentity, VeNCryptSecurityHandshake};
 use ironvnc_connector::{
-    expect_next_frame, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
-    SecurityHandshake, Sequence, ServerInitDecoder, State, TransportUpgrade,
+    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    Sequence, ServerInitDecoder, State, TransportUpgrade, expect_next_frame,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
@@ -239,7 +239,7 @@ impl Sequence for TightSecurityHandshake {
             TightAuthState::TransportUpgrade { .. } => {
                 return Err(ConnectorError::general(
                     "Tight authentication failed: transport hasn't been updated",
-                ))
+                ));
             }
             TightAuthState::Final => return Err(ConnectorError::general("Tight authentication has finished")),
         };
@@ -419,15 +419,15 @@ fn select_security_subtype(
             TightSecuritySubtype::VNC_AUTHENTICATION => {
                 return Some(Box::new(TightVncAuthenticationHandshake::new(
                     VncAuthenticationHandshake::new(identity.into()),
-                )))
+                )));
             }
             TightSecuritySubtype::VENCRYPT => {
                 return Some(Box::new(TightVeNCryptSecurityHandshake::new(
                     VeNCryptSecurityHandshake::new(identity.into()),
-                )))
+                )));
             }
             TightSecuritySubtype::UNIX_LOGIN_AUTHENTICATION => {
-                return Some(Box::new(TightUnixLoginSecurityHandshake::new(identity)))
+                return Some(Box::new(TightUnixLoginSecurityHandshake::new(identity)));
             }
             _ => (),
         };

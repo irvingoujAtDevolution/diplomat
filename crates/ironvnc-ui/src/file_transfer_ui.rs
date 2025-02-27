@@ -1,12 +1,12 @@
 use iced::widget::{
-    button, checkbox, column, container, progress_bar, row, scrollable, text, text_input, Button, Column, Scrollable,
+    Button, Column, Scrollable, button, checkbox, column, container, progress_bar, row, scrollable, text, text_input,
 };
 use iced::{Task, Theme};
 use iced_core::Length;
 use iced_winit::runtime::Program;
 use ironvnc_softbuffer::{RemoteDrive, RemoteItem, RemoteItemType};
-use time::macros::format_description;
 use time::UtcOffset;
+use time::macros::format_description;
 use tracing::warn;
 
 use crate::custom_elements::{green_progress_bar, selected_button};
@@ -242,8 +242,10 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
     }
 
     fn compression_checkbox(&self) -> Column<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
-        column!(checkbox(COMPRESSION_CHECKBOX_TEXT, self.compression)
-            .on_toggle(FileTransferUiMessage::CompressionCheckboxToggled))
+        column!(
+            checkbox(COMPRESSION_CHECKBOX_TEXT, self.compression)
+                .on_toggle(FileTransferUiMessage::CompressionCheckboxToggled)
+        )
         .padding(8)
         .align_x(iced::alignment::Horizontal::Center)
     }
@@ -387,10 +389,12 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
         content = match &self.input_state {
             InputState::Invisible => content,
             InputState::Rename { new_name: name } | InputState::Create { name } => content.push(
-                row!(text_input("File name...", name)
-                    .on_input(FileTransferUiMessage::InputChanged)
-                    .padding(8)
-                    .size(12))
+                row!(
+                    text_input("File name...", name)
+                        .on_input(FileTransferUiMessage::InputChanged)
+                        .padding(8)
+                        .size(12)
+                )
                 .spacing(10),
             ),
         };

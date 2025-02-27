@@ -3,7 +3,7 @@ use ironvnc_graphics::PixelsDecoder;
 
 #[test]
 pub fn check_mvs_regressions() {
-    use ironvnc_testsuite_core::ard::mvs_regressions_data::{mvs_regressions, MvsRegressionContext};
+    use ironvnc_testsuite_core::ard::mvs_regressions_data::{MvsRegressionContext, mvs_regressions};
 
     for regression in mvs_regressions() {
         let MvsRegressionContext {

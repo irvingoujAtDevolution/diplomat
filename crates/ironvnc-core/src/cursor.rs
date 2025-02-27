@@ -123,12 +123,12 @@ impl<'a> ReadCursor<'a> {
 
     /// Packs two 32-bit unsigned integers into a single 64-bit unsigned integer.
     fn pack_high_low_to_u64(high: u32, low: u32) -> u64 {
-        u64::from(high) << u32::BITS | u64::from(low)
+        (u64::from(high) << u32::BITS) | u64::from(low)
     }
 
     /// Packs two 32-bit integers into a single 64-bit integer.
     fn pack_high_low_to_i64(high: i32, low: i32) -> i64 {
-        i64::from(high) << i32::BITS | i64::from(low as u32)
+        (i64::from(high) << i32::BITS) | i64::from(low as u32)
     }
 
     /// Reads two 32-bit BE-encoded unsigned integers and packs them into one 64-bits unsigned integer.

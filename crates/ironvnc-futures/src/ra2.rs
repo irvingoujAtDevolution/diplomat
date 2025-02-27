@@ -3,7 +3,7 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use asynchronous_codec::Framed;
-use futures_util::{ready, AsyncRead, AsyncWrite, Sink, Stream};
+use futures_util::{AsyncRead, AsyncWrite, Sink, Stream, ready};
 use ironvnc_async::codec::Ra2Codec;
 
 use crate::codec::FuturesRa2Codec;

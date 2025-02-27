@@ -1,6 +1,6 @@
 use anyhow::Context as _;
 use ironvnc_core::{
-    cast_int, Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, WriteBuf,
+    Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, WriteBuf, cast_int,
 };
 use ironvnc_graphics::Region;
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
@@ -9,12 +9,12 @@ use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::fence::{Fence, FenceFlags};
 use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize, ExtendedDesktopStatus, Screen, SetDesktopSize};
 use ironvnc_session::{
-    make_action_handler, make_message_handler, make_rectangle_handler, MessageHandler, Session, SessionCtx,
-    SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
+    MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
+    make_action_handler, make_message_handler, make_rectangle_handler,
 };
 
 use crate::graphics::HextileDecoder;
-use crate::{graphics, on_cut_text_extended, ServerCutTextHandler, TightDecoder};
+use crate::{ServerCutTextHandler, TightDecoder, graphics, on_cut_text_extended};
 
 #[derive(Default, Clone, Copy, Debug)]
 pub struct RfbextPreset;

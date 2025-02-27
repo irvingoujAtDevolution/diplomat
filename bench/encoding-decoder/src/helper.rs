@@ -2,7 +2,7 @@ use std::{fs, io};
 
 use ironard_mvs::MvsDecoder;
 use ironvnc_core::PixelFormat;
-use ironvnc_graphics::{Framebuffer, PixelsDecoder, COLOR_DARK};
+use ironvnc_graphics::{COLOR_DARK, Framebuffer, PixelsDecoder};
 use ironvnc_rfbext_impl::{TightDecoder, ZlibDecoder};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 

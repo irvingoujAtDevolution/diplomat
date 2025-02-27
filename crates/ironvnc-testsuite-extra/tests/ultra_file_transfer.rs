@@ -3,8 +3,8 @@ use std::ffi::OsStr;
 use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 
-use anyhow::{bail, Context};
-use ironultravnc_impl::{ultra_file_transfer_chunk_checksum, UltraFileTransferCtx, UltraPreset, ULTRA_FT_BLOCK_SIZE};
+use anyhow::{Context, bail};
+use ironultravnc_impl::{ULTRA_FT_BLOCK_SIZE, UltraFileTransferCtx, UltraPreset, ultra_file_transfer_chunk_checksum};
 use ironultravnc_pdu::file_transfer::UltraFileTransfer::SessionEnd;
 use ironultravnc_pdu::file_transfer::{
     Abort, FileAcceptHeader, FileAcceptHeaderStatus, FileChecksums, FileHeader, FilePacket, FileStatus,

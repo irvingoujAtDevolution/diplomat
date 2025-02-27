@@ -1,7 +1,7 @@
 [package]
 name = "ironvnc-testsuite-extra"
 version = "0.0.0"
-edition = "2021"
+edition = "2024"
 readme = "README.md"
 description = "IronVNC test suite for extra tier"
 publish = false

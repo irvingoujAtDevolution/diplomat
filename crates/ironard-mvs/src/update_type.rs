@@ -3,8 +3,8 @@ use core::fmt::{Debug, Formatter};
 
 use bitreader::BitReader;
 use ironvnc_core::{
-    cast_length, check_fixed_part_size, ensure_fixed_part_size, Decode, Error, ErrorContext, FindLength, Hint,
-    ReadCursor, StaticHint, StaticName, VncString,
+    Decode, Error, ErrorContext, FindLength, Hint, ReadCursor, StaticHint, StaticName, VncString, cast_length,
+    check_fixed_part_size, ensure_fixed_part_size,
 };
 
 use crate::check_bitreader;

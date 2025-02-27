@@ -1,5 +1,5 @@
 use ironvnc_core::PixelFormat;
-use ironvnc_graphics::{PixelsDecoder, PixelsEncoder, Region, RGB8};
+use ironvnc_graphics::{PixelsDecoder, PixelsEncoder, RGB8, Region};
 use ironvnc_rfbext_impl::{ZlibDecoder, ZlibEncoder};
 use ironvnc_rfc6143_impl::raw::{RawDecoder, RawEncoder};
 use ironvnc_testsuite_core::graphics::framebuffer_with_rectangle_and_pixel_format;

@@ -1,17 +1,17 @@
 use bitreader::BitReader;
 use imgref::Img;
 use ironvnc_compression::zlib::{DecompressionConfig, Decompressor};
-use ironvnc_core::{ensure_size, Error, ErrorContext, PixelFormat, ReadCursor, StaticName, WriteBuf};
+use ironvnc_core::{Error, ErrorContext, PixelFormat, ReadCursor, StaticName, WriteBuf, ensure_size};
 use ironvnc_graphics::{
-    decode_pixel_from_bytes, get_decode_pixel_fn, validate_region, DecodePixelFn, Framebuffer, PixelsDecoder, Region,
-    BE, LE,
+    BE, DecodePixelFn, Framebuffer, LE, PixelsDecoder, Region, decode_pixel_from_bytes, get_decode_pixel_fn,
+    validate_region,
 };
 use ironvnc_rfbext_pdu::encoding::{Tight, TightCompressionMethod, TightFilter};
 use png::{Decoder, Transformations};
 use rgb::{ComponentMap, RGB, RGB8};
+use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
-use zune_jpeg::JpegDecoder;
 
 const STREAM_ID_MASK: u8 = 0x30;
 

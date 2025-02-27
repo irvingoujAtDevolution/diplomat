@@ -1,19 +1,20 @@
-use anyhow::{anyhow, Context as _};
+use anyhow::{Context as _, anyhow};
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor,
-    ArdClipboardItem, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdRequestClipboard, ArdScrollWheelEvent,
-    ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling,
-    ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID,
-    ARD_SCROLL_WHEEL_EVENT_ID, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
+    ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID, ARD_SCROLL_WHEEL_EVENT_ID, ArdAutoFrameUpdate,
+    ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem,
+    ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
+    ArdStateChangeEvent, ArdViewerInfo, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,
+    NSEVENT_PHASE_NONE,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_compression::zlib::{
     CompressionConfig, CompressionLevel, Compressor, DecompressionConfig, Decompressor, FlushCompress,
 };
 use ironvnc_core::{
-    cast_int, cast_length, Decode as _, Encode, EncodingId, Error, FindLength as _, Map, RectangleHeader, Secret,
-    StaticName, TypeTag as _, VncSlice, VncStr, WriteBuf,
+    Decode as _, Encode, EncodingId, Error, FindLength as _, Map, RectangleHeader, Secret, StaticName, TypeTag as _,
+    VncSlice, VncStr, WriteBuf, cast_int, cast_length,
 };
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
@@ -24,13 +25,14 @@ use ironvnc_rfc6143_impl::{
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc_rfc6143_pdu::server::{Bell, FramebufferUpdate, ServerCutText, SetColorMapEntries};
 use ironvnc_session::{
-    make_action_handler, make_rectangle_handler, DisplayCtx, FramebufferOp, MessageHandler, ResolutionQuality, Session,
-    SessionAction, SessionCallback, SessionCtx, SessionEvent, SessionPreset, SessionResult, MAIN_SCREEN_ID,
+    DisplayCtx, FramebufferOp, MAIN_SCREEN_ID, MessageHandler, ResolutionQuality, Session, SessionAction,
+    SessionCallback, SessionCtx, SessionEvent, SessionPreset, SessionResult, make_action_handler,
+    make_rectangle_handler,
 };
 
+use crate::AES128_KEY_LEN;
 use crate::cursor::ArdCursorImageDecoder;
 use crate::input_event::ArdInputEncryptor;
-use crate::AES128_KEY_LEN;
 
 // This limitation was discovered experimentally with ARD. A maximum of 15_026_411 characters/bytes could be transferred.
 // It is also worth noting that the server can accept a buffer of size 104_857_481 characters/bytes (after decompression).

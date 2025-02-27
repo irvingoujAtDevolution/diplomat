@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, Decode, Encode, Error, FindLength,
-    ReadCursor, StaticName, WriteCursor,
+    Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor, cast_length, check_fixed_part_size,
+    ensure_fixed_part_size, ensure_size,
 };
 
 use super::ContentParam;

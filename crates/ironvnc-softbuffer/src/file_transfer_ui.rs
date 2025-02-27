@@ -4,7 +4,7 @@ use anyhow::Context;
 use time::OffsetDateTime;
 use winit::event_loop::ActiveEventLoop;
 
-use crate::window::{spawn_child_window, ChildWindow, Window};
+use crate::window::{ChildWindow, Window, spawn_child_window};
 
 const FILE_TRANSFER_UI_WINDOW_WIDTH: u16 = 800;
 const FILE_TRANSFER_UI_WINDOW_HEIGHT: u16 = 600;

@@ -3,7 +3,7 @@ use ironvnc::core::VncStr;
 use ironvnc_clipboard::format::conversion::convert_to_vnc;
 use ironvnc_clipboard_types::{Clipboard, ClipboardFormat};
 
-use crate::clipboard::format::{format_kind_to_mime, mime_to_format_kind, ClientFormatsMapping, MIME_TEXT};
+use crate::clipboard::format::{ClientFormatsMapping, MIME_TEXT, format_kind_to_mime, mime_to_format_kind};
 use crate::clipboard::transaction::ClipboardContent;
 use crate::clipboard::{ClipboardTransaction, VncClipboardBackendImpl, VncWebClipboardCtx};
 

@@ -3,9 +3,9 @@
 //!
 //! TODO(@pacmancoder): Make shared package for `xtask`-related utilities.
 
-use xshell::{cmd, Shell};
+use xshell::{Shell, cmd};
 
-use crate::{local_bin, CARGO, LOCAL_CARGO_ROOT};
+use crate::{CARGO, LOCAL_CARGO_ROOT, local_bin};
 
 pub struct CargoInstallOptionsBuilder {
     options: CargoInstallOptions,

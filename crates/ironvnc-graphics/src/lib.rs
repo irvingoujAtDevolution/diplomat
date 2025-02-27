@@ -11,9 +11,9 @@ mod pointer;
 pub use crate::framebuffer::{ImgRegion, Framebuffer, Region, validate_region};
 pub use imgref::{Img, ImgExt, ImgRef, ImgRefMut, ImgVec};
 pub use pixel::{
-    decode_pixel_from_bytes, decode_pixel_from_bytes_scaled, decode_pixel_from_reader, decode_pixel_from_reader_scaled,
-    get_decode_pixel_fn, scale_pixel, DecodePixelFn, FromBytes, PixelsDecoder, PixelsEncoder, Primitive, ToBytes, BE,
-    LE,
+    BE, DecodePixelFn, FromBytes, LE, PixelsDecoder, PixelsEncoder, Primitive, ToBytes, decode_pixel_from_bytes,
+    decode_pixel_from_bytes_scaled, decode_pixel_from_reader, decode_pixel_from_reader_scaled, get_decode_pixel_fn,
+    scale_pixel,
 };
 pub use rgb::{FromSlice, RGB, RGB8, RGBA8};
 

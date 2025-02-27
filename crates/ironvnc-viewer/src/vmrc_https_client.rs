@@ -1,10 +1,10 @@
-use anyhow::{anyhow, Context};
+use anyhow::{Context, anyhow};
 use http::{HeaderName, HeaderValue};
 use ironvnc::core::Secret;
 use reqwest;
 use reqwest::{Client, Url};
 use serde::de::Visitor;
-use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
 use crate::certificate_verification;
 

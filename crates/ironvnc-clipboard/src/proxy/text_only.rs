@@ -7,7 +7,7 @@ use ironvnc_clipboard_types::Clipboard;
 use tracing::{debug, error, warn};
 
 use crate::proxy::ProxyImpl;
-use crate::{utf16_to_utf8_lossy, utf8_to_utf16_lossy};
+use crate::{utf8_to_utf16_lossy, utf16_to_utf8_lossy};
 
 /// Simple text-only clipboard proxy implementation. Uses rfc6143 clipboard messages to transfer
 /// data between client and server.

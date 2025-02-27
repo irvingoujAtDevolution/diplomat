@@ -8,7 +8,7 @@ use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
 use ironvencrypt_impl::VeNCryptSecurityHandshake;
 use ironvnc_connector::{GenericAuthIdentity, SecurityHandshake, SecuritySelector};
 use ironvnc_core::{
-    define_encoding_set, Decode, DecodeOwned, Encode, FindLength, ReadCursor, SecurityType, WriteCursor,
+    Decode, DecodeOwned, Encode, FindLength, ReadCursor, SecurityType, WriteCursor, define_encoding_set,
 };
 use ironvnc_rfbext_impl::DhSecurityHandshake;
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;

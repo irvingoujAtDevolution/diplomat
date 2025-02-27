@@ -34,18 +34,18 @@ use core::fmt::Debug;
 use bitreader::BitReader;
 use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
-use ironvnc_core::{cast_int, ensure_size, Decode, Error, ErrorContext, FindLength, ReadCursor};
-use ironvnc_graphics::{Framebuffer, Img, ImgExt, ImgRef, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
+use ironvnc_core::{Decode, Error, ErrorContext, FindLength, ReadCursor, cast_int, ensure_size};
+use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, Img, ImgExt, ImgRef, PixelsDecoder, RGB8, Region};
 use wide::i16x8;
 
 use crate::cache::MvsCache;
 use crate::constants::MVS_JPEG_TRANSPOSE_ORDER;
 use crate::golomb_rice::{expand_ac_rice_high, expand_ac_rice_low, expand_ac_special, expand_dc_rice};
-use crate::misc::{i16x8_array_from_slice, MVS_TILE_SIZE};
+use crate::misc::{MVS_TILE_SIZE, i16x8_array_from_slice};
 use crate::update_type::{
     MvsPartialHeader, MvsPrimaryHeader, MvsQuantizationHeader, MvsUpdateType, PartialTileType, PrimaryTileType,
 };
-use crate::ycbcr::{ycc2_67bit_to_rgb, SimdConstants, YCbCr};
+use crate::ycbcr::{SimdConstants, YCbCr, ycc2_67bit_to_rgb};
 
 const MVS_PRIMARY_END_MARKER: u8 = 0x6D;
 const MVS_PARTIAL_END_MARKER: u32 = 0x6D7673;
@@ -58,14 +58,12 @@ macro_rules! check_bitreader {
             context: ironvnc_core::ErrorContext::new($context).with_reason(alloc::string::ToString::to_string(&err)),
         })?
     }};
-    ($result:expr) => {{
-        check_bitreader!($result, "BitReader failed")
-    }};
+    ($result:expr) => {{ check_bitreader!($result, "BitReader failed") }};
 }
 
 pub(crate) use check_bitreader;
 
-use crate::misc::{create_multiplier_table, Tile};
+use crate::misc::{Tile, create_multiplier_table};
 
 #[derive(Debug, Copy, Clone)]
 struct PendingResizeCtx {
@@ -701,21 +699,9 @@ fn dct_calculate_ac_coefficients(
 
     /* AC high coefficients */
     let ac_factor_fn: fn(i16, i16) -> i16 = if fidelity_size >= 15 {
-        |coeff_index, fidelity_size| -> i16 {
-            if coeff_index < fidelity_size {
-                2
-            } else {
-                8
-            }
-        }
+        |coeff_index, fidelity_size| -> i16 { if coeff_index < fidelity_size { 2 } else { 8 } }
     } else {
-        |coeff_index, fidelity_size| -> i16 {
-            if coeff_index < fidelity_size {
-                8
-            } else {
-                16
-            }
-        }
+        |coeff_index, fidelity_size| -> i16 { if coeff_index < fidelity_size { 8 } else { 16 } }
     };
 
     while coeff_index < 6 {
@@ -859,11 +845,7 @@ fn mvs_partial_dct_read_new_coeff_one_bit(old_coeff: i8, reader: &mut BitReader)
             i16::from(old_coeff) + i16::from(bit)
         }
     } else if bit {
-        if check_bitreader!(reader.read_bool()) {
-            -1
-        } else {
-            1
-        }
+        if check_bitreader!(reader.read_bool()) { -1 } else { 1 }
     } else {
         0
     };

@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    cast_length, ensure_body_fixed_part_size, ensure_size, impl_pdu_pod, BodyFindLength, DecodeBody, EncodeBody, Error,
-    ErrorContext, Hint, Padding, ReadCursor, StaticHint, TypeTag, WriteCursor,
+    BodyFindLength, DecodeBody, EncodeBody, Error, ErrorContext, Hint, Padding, ReadCursor, StaticHint, TypeTag,
+    WriteCursor, cast_length, ensure_body_fixed_part_size, ensure_size, impl_pdu_pod,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -118,7 +118,7 @@ impl ArdViewerInfo {
             _ => {
                 return Err(Error::Other {
                     context: ErrorContext::new("no element at given index"),
-                })
+                });
             }
         };
 

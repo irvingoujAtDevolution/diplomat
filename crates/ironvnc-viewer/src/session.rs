@@ -1,31 +1,31 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use anyhow::{bail, Context as _};
+use anyhow::{Context as _, bail};
 use futures_util::future::Ready;
 use futures_util::sink::With;
 use futures_util::stream::Map;
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
 use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
-use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, WriteBuf};
+use ironvnc::core::{Encode, EncodingId, SecurityType, StaticName, WriteBuf, cast_int};
+use ironvnc::file_transfer::WinPathBuf;
 use ironvnc::file_transfer::actions::{
     CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
     FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
     FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction, RequestDrivesAction,
 };
-use ironvnc::file_transfer::WinPathBuf;
 use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::idrac_impl::{
-    transfer_session_state, BootOperationAction, IDracPreset, PowerOperationAction, UpdateStatisticsAction,
-    VFlashBootAction,
+    BootOperationAction, IDracPreset, PowerOperationAction, UpdateStatisticsAction, VFlashBootAction,
+    transfer_session_state,
 };
-use ironvnc::idrac_pdu::client_messages::Key2;
 use ironvnc::idrac_pdu::AccessMode;
+use ironvnc::idrac_pdu::client_messages::Key2;
 use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
 use ironvnc::rfc6143_impl::{
-    rfc6143_preset, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
+    KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction, rfc6143_preset,
 };
 use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
@@ -51,7 +51,7 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-use tokio_tungstenite::{tungstenite, MaybeTlsStream, WebSocketStream};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite};
 
 use crate::certificate_verification;
 use crate::cli::IDracCommand;
@@ -275,7 +275,7 @@ impl TunnelSettings {
             .context("failed ws connection")?;
 
         {
-            use futures_util::{future, SinkExt as _, StreamExt as _};
+            use futures_util::{SinkExt as _, StreamExt as _, future};
 
             let compat: CompatWsType = ws_stream
                 .map(
@@ -474,7 +474,6 @@ where
                 SecurityType::RSA_AES => {
                     let context = upgrade_type
                         .context()
-                        .take()
                         .context("RA2 context is missed. Can't do transport upgrade")?;
 
                     let Ok(context) = context.into_any().downcast::<Ra2Context>() else {

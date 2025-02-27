@@ -77,9 +77,7 @@ macro_rules! cast_length {
             reason: "too many elements",
         })
     }};
-    ($len:expr, $field:expr) => {{
-        $crate::cast_length!($len, <Self as $crate::StaticName>::NAME, $field)
-    }};
+    ($len:expr, $field:expr) => {{ $crate::cast_length!($len, <Self as $crate::StaticName>::NAME, $field) }};
 }
 
 /// Casts one numeric type into integer. Returns [`Error::InvalidMessage`] if conversion is unsuccessful.
@@ -94,9 +92,7 @@ macro_rules! cast_int {
             reason: "out of range integral type conversion",
         })
     }};
-    ($len:expr, $field:expr) => {{
-        $crate::cast_int!($len, <Self as $crate::StaticName>::NAME, $field)
-    }};
+    ($len:expr, $field:expr) => {{ $crate::cast_int!($len, <Self as $crate::StaticName>::NAME, $field) }};
 }
 
 /// Encodes a string length along its data. Useful helper when length and data are contiguous.
@@ -107,9 +103,7 @@ macro_rules! encode_string {
         $buf.write_u32(length);
         $buf.write_slice($string.as_bytes());
     }};
-    ($buf:expr, $string:expr, $field:expr) => {{
-        $crate::encode_string!($buf, $string, <Self as $crate::StaticName>::NAME, $field)
-    }};
+    ($buf:expr, $string:expr, $field:expr) => {{ $crate::encode_string!($buf, $string, <Self as $crate::StaticName>::NAME, $field) }};
 }
 
 /// Decodes a string length along its data. Useful helper when length and data are contiguous.

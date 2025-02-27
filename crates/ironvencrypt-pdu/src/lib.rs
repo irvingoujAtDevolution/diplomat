@@ -9,8 +9,9 @@ use core::fmt::{Debug, Display, Formatter};
 use core::mem::size_of;
 
 use ironvnc_core::{
-    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod, Decode,
-    Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, SecurityType, StaticHint, StaticName, VncStr, WriteCursor,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, SecurityType, StaticHint, StaticName, VncStr,
+    WriteCursor, cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing,
+    impl_pdu_pod,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]

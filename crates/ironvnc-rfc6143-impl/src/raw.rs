@@ -4,10 +4,10 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use imgref::{ImgRef, ImgRefMut};
-use ironvnc_core::{ensure_size, BitsPerPixel, Error, ErrorContext, PixelFormat, ReadCursor, WriteCursor};
+use ironvnc_core::{BitsPerPixel, Error, ErrorContext, PixelFormat, ReadCursor, WriteCursor, ensure_size};
 use ironvnc_graphics::{
-    get_decode_pixel_fn, scale_pixel, validate_region, DecodePixelFn, Framebuffer, PixelsDecoder, PixelsEncoder,
-    Primitive, Region, ToBytes, BE, LE,
+    BE, DecodePixelFn, Framebuffer, LE, PixelsDecoder, PixelsEncoder, Primitive, Region, ToBytes, get_decode_pixel_fn,
+    scale_pixel, validate_region,
 };
 use rgb::RGB8;
 

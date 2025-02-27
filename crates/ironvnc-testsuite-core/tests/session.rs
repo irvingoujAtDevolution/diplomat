@@ -29,7 +29,7 @@ fn extensions() {
 fn decorate_action_handler() {
     use ironvnc_core::WriteBuf;
     use ironvnc_rfc6143_pdu::initialisation::Rfc6143ServerInit;
-    use ironvnc_session::{make_action_handler, Session, SessionAction, SessionCtx};
+    use ironvnc_session::{Session, SessionAction, SessionCtx, make_action_handler};
 
     struct OracleExt {
         flags: u8,

@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    cast_int, check_fixed_part_size, ensure_fixed_part_size, ensure_size, Decode, Encode, Error, FindLength,
-    ReadCursor, StaticName, WriteCursor,
+    Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor, cast_int, check_fixed_part_size,
+    ensure_fixed_part_size, ensure_size,
 };
 
 use crate::server_messages::{IDracString, IpAddress, UserName};

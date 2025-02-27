@@ -1,4 +1,4 @@
-use ironvnc_core::{ensure_fixed_part_size, Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor};
+use ironvnc_core::{Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor, ensure_fixed_part_size};
 
 use crate::server_messages::vflash_partition_list::VFLASH_LABEL_SIZE;
 use crate::server_messages::{IDracString, VFlashLabel};

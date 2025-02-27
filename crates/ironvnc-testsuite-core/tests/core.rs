@@ -1,4 +1,4 @@
-use ironvnc_core::{assert_obj_safe, Encode, EncodeBody, EncodingSet, EncodingType, Hint};
+use ironvnc_core::{Encode, EncodeBody, EncodingSet, EncodingType, Hint, assert_obj_safe};
 
 #[test]
 fn encoding_type_is_object_safe() {

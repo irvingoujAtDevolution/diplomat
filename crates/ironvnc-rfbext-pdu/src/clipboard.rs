@@ -4,8 +4,8 @@ use core::fmt::{Debug, Formatter};
 
 use bitflags::bitflags;
 use ironvnc_core::{
-    cast_length, ensure_size, Decode, Encode, Error, ErrorContext, FindLength, IntoOwned, Padding, ReadCursor,
-    VncSlice, WriteCursor,
+    Decode, Encode, Error, ErrorContext, FindLength, IntoOwned, Padding, ReadCursor, VncSlice, WriteCursor,
+    cast_length, ensure_size,
 };
 use ironvnc_rfc6143_pdu::clipboard::Rfc6143Clipboard;
 
@@ -322,7 +322,7 @@ impl<'a, 'de: 'a> Decode<'de> for ExtendedClipboard<'a> {
                     name: "ExtendedClipboard",
                     field: "action",
                     reason: "unknown action value",
-                })
+                });
             }
         };
 

@@ -3,9 +3,9 @@ use core::any::Any;
 
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvnc_connector::{
-    decode_security_types, encode_selected_security_type, expect_next_frame, ConnectorError, ConnectorErrorExt,
-    ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake, SecuritySelector, Sequence,
-    ServerInitDecoder, State,
+    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    SecuritySelector, Sequence, ServerInitDecoder, State, decode_security_types, encode_selected_security_type,
+    expect_next_frame,
 };
 use ironvnc_core::{Decode, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
@@ -114,7 +114,7 @@ impl Sequence for UltraSecurityHandshake {
 
                 Ok(written)
             }
-            UltraSecurityHandshakeState::SecurityHandshake { ref mut handshake } => {
+            UltraSecurityHandshakeState::SecurityHandshake { handshake } => {
                 let written = handshake.step(input, out)?;
 
                 if handshake.state().is_terminal() {
@@ -137,7 +137,7 @@ impl Sequence for UltraSecurityHandshake {
                     Some(expect_next_frame!(SecurityChoiceV33))
                 }
             }
-            UltraSecurityHandshakeState::SecurityHandshake { ref handshake, .. } => handshake.next_frame_info(),
+            UltraSecurityHandshakeState::SecurityHandshake { handshake, .. } => handshake.next_frame_info(),
             UltraSecurityHandshakeState::Finished => None,
         }
     }

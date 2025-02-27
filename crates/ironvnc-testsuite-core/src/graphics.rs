@@ -7,7 +7,7 @@ use proptest::strategy::{Just, Strategy};
 
 use crate::rfb::true_color_pixel_format;
 
-pub fn color(pixel_format: &PixelFormat) -> impl Strategy<Value = RGB8> {
+pub fn color(pixel_format: &PixelFormat) -> impl Strategy<Value = RGB8> + use<> {
     (
         0..pixel_format.red_max,
         0..pixel_format.green_max,
@@ -22,7 +22,7 @@ pub fn color(pixel_format: &PixelFormat) -> impl Strategy<Value = RGB8> {
         })
 }
 
-pub fn pixels(pixel_format: &PixelFormat, width: usize, height: usize) -> impl Strategy<Value = ImgVec<RGB8>> {
+pub fn pixels(pixel_format: &PixelFormat, width: usize, height: usize) -> impl Strategy<Value = ImgVec<RGB8>> + use<> {
     vec(color(pixel_format), width * height).prop_map(move |pixels| ImgVec::new(pixels, width, height))
 }
 

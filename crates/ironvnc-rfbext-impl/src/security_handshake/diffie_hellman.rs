@@ -12,17 +12,17 @@ use alloc::vec::Vec;
 use core::any::Any;
 use core::fmt::Debug;
 
+use aes::Aes128;
 use aes::cipher::block_padding::NoPadding;
 use aes::cipher::{BlockEncryptMut, KeyInit};
-use aes::Aes128;
 use ecb::Encryptor as EcbEncryptor;
 use ironvnc_connector::{
-    expect_next_frame, write_random_bytes, AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult,
-    GenericAuthIdentity, NextFrameInfo, SecurityHandshake, Sequence, ServerInitDecoder, State, VncRand,
+    AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
+    SecurityHandshake, Sequence, ServerInitDecoder, State, VncRand, expect_next_frame, write_random_bytes,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
-use ironvnc_rfc6143_pdu::security::{DhChallenge, DhResponse, DH_CREDENTIALS_LEN};
+use ironvnc_rfc6143_pdu::security::{DH_CREDENTIALS_LEN, DhChallenge, DhResponse};
 use num_bigint_dig::BigUint;
 
 // Credentials are packed in plaintext into a 128-byte structure: { char[64] username, char[64] password }

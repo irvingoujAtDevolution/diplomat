@@ -363,7 +363,7 @@ impl Sequence for ClientConnector {
             ClientConnectorState::TransportUpgrade { .. } => {
                 return Err(ConnectorError::general(
                     "Authentication failed: transport hasn't been upgraded",
-                ))
+                ));
             }
             ClientConnectorState::WaitForSecurityResult {
                 version,
@@ -396,13 +396,13 @@ impl Sequence for ClientConnector {
                             return Err(ConnectorError::from_server_authentication_failure_reason(
                                 "security handshake failed",
                                 reason.into_owned(),
-                            ))
+                            ));
                         }
                         SecurityResultV38::FailedTooManyAttempts { reason } => {
                             return Err(ConnectorError::from_server_authentication_failure_reason(
                                 "security handshake failed because of too many attempts",
                                 reason.into_owned(),
-                            ))
+                            ));
                         }
                     }
                 } else {

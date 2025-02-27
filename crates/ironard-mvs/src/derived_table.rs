@@ -2,7 +2,7 @@ use alloc::format;
 use alloc::vec::Vec;
 
 use bitreader::BitReader;
-use ironvnc_core::{cast_int, cast_length, Error, ErrorContext};
+use ironvnc_core::{Error, ErrorContext, cast_int, cast_length};
 
 use crate::check_bitreader;
 use crate::constants::{MVS_HUFF_TABLE_BITS_AC_LUMINANCE, MVS_HUFF_TABLE_VAL_AC_LUMINANCE, MVS_JPEG_TRANSPOSE_ORDER};

@@ -1,5 +1,5 @@
 use irontightvnc_pdu::TightServerInit;
-use ironvnc_connector::{expect_next_frame, NextFrameInfo, ServerInitDecoder};
+use ironvnc_connector::{NextFrameInfo, ServerInitDecoder, expect_next_frame};
 use ironvnc_core::{DecodeOwned, Error};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 

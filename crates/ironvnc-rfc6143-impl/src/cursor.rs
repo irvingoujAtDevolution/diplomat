@@ -1,4 +1,4 @@
-use anyhow::{anyhow, Context};
+use anyhow::{Context, anyhow};
 use ironvnc_core::{EncodingId, ReadCursor, RectangleHeader};
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, PointerIcon, Region};
 use ironvnc_rfc6143_pdu::encoding::CursorImage;

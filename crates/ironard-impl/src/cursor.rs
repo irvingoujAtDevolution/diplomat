@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use anyhow::{anyhow, Context};
+use anyhow::{Context, anyhow};
 use ironard_pdu::ArdCursorImageAlpha;
 use ironvnc_compression::zlib;
 use ironvnc_core::{Decode, EncodingId, RectangleHeader, WriteBuf};

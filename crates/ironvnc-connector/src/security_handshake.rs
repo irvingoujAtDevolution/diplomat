@@ -3,8 +3,8 @@ use core::fmt::Debug;
 
 use ironvnc_core::{AsAny, Secret, SecurityType};
 
-use crate::server_init_decoder::ServerInitDecoder;
 use crate::Sequence;
+use crate::server_init_decoder::ServerInitDecoder;
 
 pub const AES128_KEY_LEN: usize = 128 / 8;
 

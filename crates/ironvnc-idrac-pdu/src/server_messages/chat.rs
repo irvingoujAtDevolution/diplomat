@@ -1,5 +1,5 @@
 use ironvnc_core::{
-    ensure_fixed_part_size, ensure_size, Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor,
+    Decode, Encode, Error, FindLength, ReadCursor, StaticName, WriteCursor, ensure_fixed_part_size, ensure_size,
 };
 
 use crate::server_messages::{ChatMessage, IDracString, UserName};

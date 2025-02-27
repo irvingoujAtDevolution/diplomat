@@ -120,7 +120,7 @@ fn init_clipboard_windows(
 fn setup_logger() {
     use std::panic;
 
-    use tracing_subscriber::{fmt, EnvFilter};
+    use tracing_subscriber::{EnvFilter, fmt};
 
     let filter = EnvFilter::try_from_env("IRONVNC_LOG").unwrap_or(EnvFilter::new(
         "info,ironvnc_clipboard=debug,ironvnc_viewer=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",

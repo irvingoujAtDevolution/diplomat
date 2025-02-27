@@ -4,8 +4,8 @@ use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_pdu::client::{ClientCutText, KeyEvent, MouseButtonMask, PointerEvent};
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 use ironvnc_session::{
-    make_action_handler, make_message_handler, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent,
-    SessionResult,
+    MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionResult, make_action_handler,
+    make_message_handler,
 };
 
 use crate::cursor::CursorImageDecoder;

@@ -17,7 +17,7 @@ use winit::window::{Window, WindowId};
 use crate::file_transfer_ui::FileTransferUiFactory;
 use crate::handle::{FrontendHandle, RemoteEvent};
 use crate::input_event::{UiEvent, UiEventCallback};
-use crate::window::{spawn_child_window, ChatFactory, SelectDisplayFactory};
+use crate::window::{ChatFactory, SelectDisplayFactory, spawn_child_window};
 use crate::{
     Chat, ChatRemoteEvent, ChatUiEvent, FileTransferUi, FileTransferUiEvent, InputEvent, RemoteDisplay, SelectDisplay,
     SelectRemoteDisplayEvent, UpdateSettingsEvent,

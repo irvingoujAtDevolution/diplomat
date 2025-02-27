@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    cast_length, check_size, ensure_fixed_part_size, ensure_size, Encode, Encoding, EncodingId, Error, ErrorContext,
-    GetHint, Hint, IntoOwned, Padding, PixelFormat, ReadCursor, StaticName, VncSlice, WriteCursor,
+    Encode, Encoding, EncodingId, Error, ErrorContext, GetHint, Hint, IntoOwned, Padding, PixelFormat, ReadCursor,
+    StaticName, VncSlice, WriteCursor, cast_length, check_size, ensure_fixed_part_size, ensure_size,
 };
 
 #[derive(Debug, Clone, PartialEq)]

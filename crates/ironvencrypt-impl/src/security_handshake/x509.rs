@@ -103,7 +103,7 @@ impl Sequence for VeNCryptX509Handshake {
                 (written, next_state)
             }
             VeNCryptX509State::Final => {
-                return Err(ConnectorError::general("VeNCrypt TLS authentication has finished"))
+                return Err(ConnectorError::general("VeNCrypt TLS authentication has finished"));
             }
         };
 

@@ -16,7 +16,7 @@ use proptest::{prop_compose, prop_oneof};
 use crate::rfb::{payload, pointer_event, vnc_string};
 
 mod display_info;
-pub use self::display_info::{ard_display, ard_display2, ard_display_info, ard_display_info2};
+pub use self::display_info::{ard_display, ard_display_info, ard_display_info2, ard_display2};
 
 pub mod mvs_regressions_data;
 

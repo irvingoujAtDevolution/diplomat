@@ -2,14 +2,14 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use anyhow::Context;
-use ironvnc_core::{cast_int, Encode as _, EncodingId, EncodingSet, RectangleHeader, WriteBuf};
+use ironvnc_core::{Encode as _, EncodingId, EncodingSet, RectangleHeader, WriteBuf, cast_int};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, SetEncodings};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
 use crate::desktop_size::DesktopSize;
 use crate::{
-    make_rectangle_handler, ActionHandler, FramebufferOp, MessageHandler, MustPoll, RectangleHandler, Session,
-    SessionAction, SessionCallback, SessionCtx, SessionEvent, SessionResult, SetDesktopSizeAction,
+    ActionHandler, FramebufferOp, MessageHandler, MustPoll, RectangleHandler, Session, SessionAction, SessionCallback,
+    SessionCtx, SessionEvent, SessionResult, SetDesktopSizeAction, make_rectangle_handler,
 };
 
 type EncodingFilterFn = Box<dyn FnMut(EncodingId) -> bool>;

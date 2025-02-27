@@ -8,7 +8,7 @@ pub mod format;
 #[cfg(feature = "cliprdr-proxy")]
 pub use ironrdp_cliprdr::backend::{ClipboardMessage as CliprdrMessage, ClipboardMessageProxy as CliprdrMessageSender};
 #[cfg(feature = "cliprdr-proxy")]
-pub use proxy::{cliprdr_proxy_channel, ClientClipboardMessageSender, CliprdrProxy, CliprdrProxyRx, CliprdrProxyTx};
+pub use proxy::{ClientClipboardMessageSender, CliprdrProxy, CliprdrProxyRx, CliprdrProxyTx, cliprdr_proxy_channel};
 #[cfg(all(windows, feature = "cliprdr-proxy"))]
 pub use win_clipboard::{WinClipboard, WinClipboardGuard};
 

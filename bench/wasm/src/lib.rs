@@ -2,10 +2,10 @@ extern crate alloc;
 
 use alloc::vec::Vec;
 
-use encoding_decoder::helper::{decode_routine, parse_rectangle_info_from_filename, Update};
-use include_dir::{include_dir, Dir};
+use encoding_decoder::helper::{Update, decode_routine, parse_rectangle_info_from_filename};
+use include_dir::{Dir, include_dir};
 use ironvnc_core::PixelFormat;
-use ironvnc_graphics::{Framebuffer, COLOR_DARK};
+use ironvnc_graphics::{COLOR_DARK, Framebuffer};
 use ironvnc_rfbext_impl::ZlibDecoder;
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use wasm_bindgen::prelude::*;

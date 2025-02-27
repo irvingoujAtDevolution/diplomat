@@ -1,5 +1,5 @@
 use ironvnc_core::{BitsPerPixel, PixelFormat};
-use ironvnc_graphics::{Framebuffer, PixelsDecoder, Region, COLOR_DARK, RGB8};
+use ironvnc_graphics::{COLOR_DARK, Framebuffer, PixelsDecoder, RGB8, Region};
 use ironvnc_rfbext_impl::HextileDecoder;
 
 pub const DEFAULT_PIXEL_FORMAT: PixelFormat = PixelFormat {

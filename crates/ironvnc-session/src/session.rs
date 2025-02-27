@@ -3,12 +3,12 @@ use alloc::vec::Vec;
 use core::any::TypeId;
 use core::str::FromStr;
 
-use anyhow::{anyhow, Context as _, Error};
+use anyhow::{Context as _, Error, anyhow};
 use ironvnc_core::{
-    cast_int, DecodeWithContext as _, Encode as _, EncodingId, EncodingSet, FindLengthWithCtx as _, Map, PixelFormat,
-    TypeTag as _, VncString, WriteBuf,
+    DecodeWithContext as _, Encode as _, EncodingId, EncodingSet, FindLengthWithCtx as _, Map, PixelFormat,
+    TypeTag as _, VncString, WriteBuf, cast_int,
 };
-use ironvnc_graphics::{Framebuffer, PointerIcon, COLOR_DARK};
+use ironvnc_graphics::{COLOR_DARK, Framebuffer, PointerIcon};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, MouseButtonMask};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, FramebufferUpdateContext};

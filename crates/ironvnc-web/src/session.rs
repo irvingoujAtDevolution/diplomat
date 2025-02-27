@@ -7,10 +7,10 @@ use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use anyhow::{anyhow, bail, Context as _};
+use anyhow::{Context as _, anyhow, bail};
 use futures_rustls::pki_types::ServerName;
 use futures_util::io::{ReadHalf, WriteHalf};
-use futures_util::{select, FutureExt as _};
+use futures_util::{FutureExt as _, select};
 use gloo_net::websocket;
 use gloo_net::websocket::futures::WebSocket;
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, SetViewerInfoAction};
@@ -21,7 +21,7 @@ use ironvnc::input::Keysym;
 use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
 use ironvnc::rfc6143_impl::{
-    rfc6143_preset, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
+    KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction, rfc6143_preset,
 };
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{MustPoll, ReadyToProcess, SessionEvent, SetDesktopSizeAction};
@@ -35,13 +35,13 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlCanvasElement;
 
+use crate::DesktopSize;
 use crate::canvas::Canvas;
 use crate::clipboard::{ClipboardTransaction, JsClipboardCallbacks, VncWebClipboard};
-use crate::cursor::{encode_cursor, CursorStyle, JsSetCursorStyleCallback};
+use crate::cursor::{CursorStyle, JsSetCursorStyleCallback, encode_cursor};
 use crate::error::{IronRdpError, IronRdpErrorKind};
 use crate::input::{InputEvent, InputTransaction};
 use crate::security_selector::WebSecuritySelector;
-use crate::DesktopSize;
 
 #[wasm_bindgen]
 #[derive(Clone, Default)]
@@ -558,7 +558,6 @@ async fn connect(
                 SecurityType::RSA_AES => {
                     let context = upgrade_type
                         .context()
-                        .take()
                         .context("RA2 context is missed. Can't do transport upgrade")?;
 
                     let Ok(context) = context.into_any().downcast::<Ra2Context>() else {

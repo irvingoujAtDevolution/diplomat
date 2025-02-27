@@ -58,9 +58,9 @@ impl ArdInputEncryptor {
     }
 
     fn encrypt_bytes_in_place(&self, bytes: &mut [u8]) -> SessionResult<()> {
+        use aes::Aes128;
         use aes::cipher::block_padding::NoPadding;
         use aes::cipher::{BlockEncryptMut, KeyInit};
-        use aes::Aes128;
         use ecb::Encryptor as EcbEncryptor;
 
         let len = bytes.len();

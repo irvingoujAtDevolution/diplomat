@@ -2,13 +2,13 @@ use ironultravnc_pdu::file_transfer::{
     Abort, CommandResponseStatus, CommandType, DirectoryContentRequest, DirectoryPacket, DirectoryParam, Drive,
     DriveType, Drives, FileAcceptHeader, FileAcceptHeaderStatus, FileChecksums, FileData, FileHeader, FilePacket,
     FileStatus, FileTransferAccess, FileTransferRequest, LocationRequest, OwnedCommandRequest, OwnedCommandResponse,
-    OwnedFileAcceptHeader, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket, OwnedUltraFileTransfer, SystemTime,
-    UltraFileTransfer, UltraFileTransferVersion, RENAME_COMMAND_PATHS_SEPARATOR,
+    OwnedFileAcceptHeader, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket, OwnedUltraFileTransfer,
+    RENAME_COMMAND_PATHS_SEPARATOR, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
 use ironvnc_core::{Encode, VncSlice, VncString};
 use proptest::arbitrary::any;
 use proptest::collection::vec;
-use proptest::prelude::{prop, Just, Strategy};
+use proptest::prelude::{Just, Strategy, prop};
 use proptest::prop_oneof;
 
 use crate::fs::filename;

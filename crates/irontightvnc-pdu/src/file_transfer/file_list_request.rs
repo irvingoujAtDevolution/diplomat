@@ -1,10 +1,9 @@
 use ironvnc_core::{
-    cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing,
     BodyFindLength, DecodeBody, EncodeBody, Error, Hint, IntoOwned, ReadCursor, StaticHint, TypeTag, VncStr,
-    WriteCursor,
+    WriteCursor, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing,
 };
 
-use crate::file_transfer::{TightFileTransferHint, MAX_PATH};
+use crate::file_transfer::{MAX_PATH, TightFileTransferHint};
 
 /// Tight file transfer message extracted from [TightVNC Server source code][Source]
 ///

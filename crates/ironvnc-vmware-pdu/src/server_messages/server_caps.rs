@@ -1,7 +1,7 @@
 use bitflags::bitflags;
 use ironvnc_core::{
-    ensure_fixed_part_size, Encode, Encoding, EncodingId, Error, ErrorContext, Hint, PixelFormat, ReadCursor,
-    StaticHint, StaticName, WriteCursor,
+    Encode, Encoding, EncodingId, Error, ErrorContext, Hint, PixelFormat, ReadCursor, StaticHint, StaticName,
+    WriteCursor, ensure_fixed_part_size,
 };
 
 bitflags! {

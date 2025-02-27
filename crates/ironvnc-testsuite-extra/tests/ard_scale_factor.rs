@@ -3,7 +3,7 @@ use std::ops::Index;
 
 use ironard_impl::{ArdPreset, ArdSetDisplayAction};
 use ironard_pdu::{ArdCursorPosition, ArdDisplay2, ArdDisplayInfo2, ArdSetServerScaling};
-use ironvnc_core::{define_encoding_set, Encoding, PixelFormat, RectangleHeader, WriteBuf};
+use ironvnc_core::{Encoding, PixelFormat, RectangleHeader, WriteBuf, define_encoding_set};
 use ironvnc_rfc6143_pdu::initialisation::Rfc6143OwnedServerInit;
 use ironvnc_session::{ReadyToProcess, ResolutionQuality, Session};
 

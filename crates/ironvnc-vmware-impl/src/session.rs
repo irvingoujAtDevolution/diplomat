@@ -1,13 +1,13 @@
 use anyhow::Context;
-use ironvnc_core::{cast_int, Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf};
+use ironvnc_core::{Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf, cast_int};
 use ironvnc_input::TouchPhase;
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction};
 use ironvnc_rfc6143_pdu::client::MouseButtonMask;
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
-    make_action_handler, make_rectangle_handler, FramebufferUpdateHandler, MessageHandler, Session, SessionCallback,
-    SessionCtx, SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
+    FramebufferUpdateHandler, MessageHandler, Session, SessionCallback, SessionCtx, SessionEvent, SessionPreset,
+    SessionResult, SetDesktopSizeAction, make_action_handler, make_rectangle_handler,
 };
 use ironvnc_vmware_pdu::client_messages::{
     AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, PointerEvent2, ResolutionRequest,

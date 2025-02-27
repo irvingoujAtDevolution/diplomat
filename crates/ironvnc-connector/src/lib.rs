@@ -17,6 +17,7 @@ pub use security_handshake::*;
 
 mod rand;
 mod server_init_decoder;
+use alloc::format;
 use core::any::Any;
 use core::fmt;
 use core::fmt::Debug;

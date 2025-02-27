@@ -1,12 +1,12 @@
 use core::fmt;
 
 use anyhow::Context as _;
-use xshell::{cmd, Shell};
+use xshell::{Shell, cmd};
 
-use crate::bin_install::{cargo_install, get_local_binary_path, is_installed, CargoInstallOptions};
+use crate::bin_install::{CargoInstallOptions, cargo_install, get_local_binary_path, is_installed};
 use crate::bin_version::{CARGO_FUZZ, CARGO_LLVM_COV, DUVET, NIGHTLY_TOOLCHAIN, TYPOS_CLI, WABT_VERSION};
 use crate::section::Section;
-use crate::{local_cargo_root, CARGO};
+use crate::{CARGO, local_cargo_root};
 
 const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
 const FUZZ_TARGETS: &[&str] = &[
@@ -16,8 +16,7 @@ const FUZZ_TARGETS: &[&str] = &[
     "framebuffer_update",
     "encodings",
 ];
-const COV_IGNORE_REGEX: &str =
-    "(xtask|crates/ironvnc-viewer|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing|crates/ironvnc-ui)";
+const COV_IGNORE_REGEX: &str = "(xtask|crates/ironvnc-viewer|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing|crates/ironvnc-ui)";
 const TESTSUITE_PACKAGES_ARGS: &[&str] = &["-p", "ironvnc-testsuite-core", "-p", "ironvnc-testsuite-extra"];
 
 pub fn check_install(sh: &Shell) -> anyhow::Result<()> {

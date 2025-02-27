@@ -9,8 +9,8 @@ use ironvnc_idrac_pdu::server_messages::{GracefulShutdown, IDracServerMessage};
 use ironvnc_idrac_pdu::{AccessMode, BootOption, PowerOption};
 use ironvnc_rfc6143_impl::KeyAction;
 use ironvnc_session::{
-    make_action_handler, ChatEvent, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset,
-    SessionResult,
+    ChatEvent, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset, SessionResult,
+    make_action_handler,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

@@ -1,7 +1,7 @@
 use bitflags::bitflags;
 use ironvnc_core::{
-    ensure_fixed_part_size, ensure_size, Encode, Error, ErrorContext, FindLength, Hint, ReadCursor, StaticHint,
-    StaticName, WriteCursor,
+    Encode, Error, ErrorContext, FindLength, Hint, ReadCursor, StaticHint, StaticName, WriteCursor,
+    ensure_fixed_part_size, ensure_size,
 };
 
 #[derive(Debug, Clone, PartialEq)]

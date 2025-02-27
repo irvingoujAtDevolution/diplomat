@@ -1,5 +1,5 @@
 use ironvnc_rfc6143_pdu::security::{
-    DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationResponse, DH_CREDENTIALS_LEN,
+    DH_CREDENTIALS_LEN, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationResponse,
 };
 use proptest::collection::vec;
 use proptest::prelude::{any, prop};

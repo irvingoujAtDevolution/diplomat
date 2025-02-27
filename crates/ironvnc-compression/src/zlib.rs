@@ -5,7 +5,7 @@
 
 pub use flate2::FlushCompress;
 use flate2::{Compress, Compression, Decompress, FlushDecompress, Status};
-use ironvnc_core::{cast_length, Error, ErrorContext, WriteBuf};
+use ironvnc_core::{Error, ErrorContext, WriteBuf, cast_length};
 
 const CHUNK_SIZE: usize = 1024;
 

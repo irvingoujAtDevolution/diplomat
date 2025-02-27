@@ -1,10 +1,10 @@
-use anyhow::{anyhow, bail, Context};
-use http::header::{ACCEPT, CONTENT_TYPE};
+use anyhow::{Context, anyhow, bail};
 use http::HeaderValue;
+use http::header::{ACCEPT, CONTENT_TYPE};
 use ironvnc::core::Secret;
-use ironvnc::idrac_pdu::client_messages::{Key2, KEY2_LENGTH};
+use ironvnc::idrac_pdu::client_messages::{KEY2_LENGTH, Key2};
 use rand::distributions::Alphanumeric;
-use rand::{thread_rng, Rng};
+use rand::{Rng, thread_rng};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use {form_urlencoded, reqwest};

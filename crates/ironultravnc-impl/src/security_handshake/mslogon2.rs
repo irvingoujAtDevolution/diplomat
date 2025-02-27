@@ -7,16 +7,16 @@ use core::fmt::{Debug, Formatter};
 
 use aes::cipher::KeyIvInit;
 use cbc::Encryptor as CbcEncryptor;
-use des::cipher::block_padding::NoPadding;
-use des::cipher::BlockEncryptMut;
 use des::Des;
+use des::cipher::BlockEncryptMut;
+use des::cipher::block_padding::NoPadding;
 use ironultravnc_pdu::mslogon2::{
-    MsLogon2DhChallenge, MsLogon2Response, MSLOGON_DH_KEY_SIZE, MSLOGON_ENCRYPTED_PASSWORD_SIZE,
-    MSLOGON_ENCRYPTED_USERNAME_SIZE,
+    MSLOGON_DH_KEY_SIZE, MSLOGON_ENCRYPTED_PASSWORD_SIZE, MSLOGON_ENCRYPTED_USERNAME_SIZE, MsLogon2DhChallenge,
+    MsLogon2Response,
 };
 use ironvnc_connector::{
-    expect_next_frame, write_random_bytes, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity,
-    NextFrameInfo, SecurityHandshake, Sequence, ServerInitDecoder, State, VncRand,
+    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    Sequence, ServerInitDecoder, State, VncRand, expect_next_frame, write_random_bytes,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfbext_impl::dh_authenticate;

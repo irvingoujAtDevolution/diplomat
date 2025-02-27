@@ -6,11 +6,11 @@ mod derived_table;
 use std::vec;
 
 use bitreader::BitReader;
-use ironard_mvs::constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
-use ironard_mvs::misc::{Tile, MVS_TILE_SIZE};
-use ironard_mvs::update_type::{MvsPrimaryHeader, PrimaryTileType};
 use ironard_mvs::MvsDecoder;
-use ironvnc_graphics::{Framebuffer, PixelsDecoder, Region, COLOR_DARK, COLOR_WHITE, RGB8};
+use ironard_mvs::constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
+use ironard_mvs::misc::{MVS_TILE_SIZE, Tile};
+use ironard_mvs::update_type::{MvsPrimaryHeader, PrimaryTileType};
+use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, PixelsDecoder, RGB8, Region};
 use rstest::rstest;
 use wide::i16x8;
 

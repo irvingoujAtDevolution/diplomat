@@ -1,5 +1,5 @@
 use ironvnc_core::{
-    cast_length, ensure_size, Decode, Encode, Error, FindLength, IntoOwned, ReadCursor, StaticName, VncStr, WriteCursor,
+    Decode, Encode, Error, FindLength, IntoOwned, ReadCursor, StaticName, VncStr, WriteCursor, cast_length, ensure_size,
 };
 
 use super::{ContentParam, UltraFileTransferSubHeader};
@@ -47,7 +47,7 @@ impl<'a, 'de: 'a> Decode<'de> for DirectoryContentRequest<'a> {
                     name: Self::NAME,
                     field: "content param",
                     reason: "unknown content param of directory content message",
-                })
+                });
             }
         };
 

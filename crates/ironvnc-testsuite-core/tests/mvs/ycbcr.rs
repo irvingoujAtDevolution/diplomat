@@ -1,5 +1,5 @@
 use ironard_mvs::misc::{create_multiplier_table, i16x8_array_from_slice};
-use ironard_mvs::ycbcr::{ycc2_67bit_to_rgb, SimdConstants, YCbCr};
+use ironard_mvs::ycbcr::{SimdConstants, YCbCr, ycc2_67bit_to_rgb};
 use ironvnc_graphics::RGB8;
 
 #[test]

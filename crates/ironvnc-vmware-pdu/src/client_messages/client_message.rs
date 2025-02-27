@@ -1,13 +1,13 @@
 use ironvnc_core::{
-    cast_int, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_pod,
     BodyFindLength, DecodeBody, Encode, EncodeBody, Error, ErrorContext, FindLength, GetHint, Hint, ReadCursor,
-    StaticName, TypeTag, WriteCursor,
+    StaticName, TypeTag, WriteCursor, cast_int, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size,
+    ensure_size, impl_pdu_pod,
 };
 
+use crate::VMRC_MESSAGE_TYPE;
 use crate::client_messages::{
     AudioAck, CacheInfo, ClientAcknowledge, ClientCaps, KeyEvent, PointerEvent2, ResolutionRequest,
 };
-use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]

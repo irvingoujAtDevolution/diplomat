@@ -7,16 +7,16 @@ use core::fmt::{Debug, Formatter};
 
 use aes::Aes128;
 use eax::aead::Aead;
-use eax::{aead, Eax, KeyInit};
+use eax::{Eax, KeyInit, aead};
 use ironrealvnc_pdu::rsa_aes::{
-    ChallengeExchange, CredentialsRequirement, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage,
-    HASH_SIZE,
+    ChallengeExchange, CredentialsRequirement, CredentialsSubtype, HASH_SIZE, HashExchange, PublicKeyExchange,
+    RsaAesMessage,
 };
 use ironvnc_connector::{
-    expect_next_frame, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
-    SecurityHandshake, Sequence, ServerInitDecoder, State, TransportUpgradeTypeContext, VncRand,
+    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    Sequence, ServerInitDecoder, State, TransportUpgradeTypeContext, VncRand, expect_next_frame,
 };
-use ironvnc_core::{cast_length, Decode, Encode, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf};
+use ironvnc_core::{Decode, Encode, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf, cast_length};
 use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 use num_bigint_dig::BigUint;
 use rsa::traits::PublicKeyParts;

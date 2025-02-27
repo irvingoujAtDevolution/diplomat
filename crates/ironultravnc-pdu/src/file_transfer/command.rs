@@ -1,12 +1,12 @@
 use core::mem;
 
 use ironvnc_core::{
-    check_fixed_part_size, ensure_size, impl_pdu_borrowing, Decode, Encode, Error, FindLength, Hint, IntoOwned,
-    ReadCursor, StaticHint, StaticName, VncStr, WriteCursor,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName, VncStr, WriteCursor,
+    check_fixed_part_size, ensure_size, impl_pdu_borrowing,
 };
 
-use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
 use crate::file_transfer::ContentParam;
+use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
 
 pub const RENAME_COMMAND_PATHS_SEPARATOR: u8 = b'*';
 
@@ -108,7 +108,7 @@ impl<'a, 'de: 'a> Decode<'de> for CommandRequest<'a> {
                     name: Self::NAME,
                     field: "content param",
                     reason: "unknown command type",
-                })
+                });
             }
         };
 
@@ -282,7 +282,7 @@ impl<'a, 'de: 'a> Decode<'de> for CommandResponse<'a> {
                     name: Self::NAME,
                     field: "content param",
                     reason: "unknown command type",
-                })
+                });
             }
         };
 
@@ -375,7 +375,7 @@ fn decode_rename_command_paths<'a>(body: &'a [u8], name: &'static str) -> Result
 
 /// `ty` must be `CommandType::Rename`, and both `item` and `new_path` must not contain `*`, otherwise an error is returned.
 fn validate_rename_command(ty: &CommandType, item: &VncStr, name: &'static str) -> Result<(), Error> {
-    if let CommandType::Rename { ref new_path } = ty {
+    if let CommandType::Rename { new_path } = ty {
         if item.contains(&RENAME_COMMAND_PATHS_SEPARATOR) {
             return Err(Error::InvalidMessage {
                 name,

@@ -1,26 +1,26 @@
 use alloc::string::{String, ToString};
 
-use anyhow::{anyhow, bail, Context};
+use anyhow::{Context, anyhow, bail};
 use ironultravnc_pdu::file_transfer::{
     Abort, CommandRequest, CommandResponseStatus, CommandType, FileAcceptHeader, FileAcceptHeaderStatus, FileHeader,
     FileStatus, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferHeaderResponse,
     UltraFileTransferVersion,
 };
-use ironvnc_core::{cast_int, cast_length, Decode, Encode, EncodingId, Error, FindLength, TypeTag, VncStr, WriteBuf};
+use ironvnc_core::{Decode, Encode, EncodingId, Error, FindLength, TypeTag, VncStr, WriteBuf, cast_int, cast_length};
+use ironvnc_file_transfer::WinPath;
 use ironvnc_file_transfer::actions::{
     CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
     FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
     FileTransferUploadAction, RenameRemoteItemAction,
 };
-use ironvnc_file_transfer::WinPath;
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
-    make_action_handler, FileTransferCommand, FileTransferCommandStatus, FileTransferEvent, FileTransferKind,
-    FramebufferUpdateHandler, MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult,
+    FileTransferCommand, FileTransferCommandStatus, FileTransferEvent, FileTransferKind, FramebufferUpdateHandler,
+    MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult, make_action_handler,
 };
 
-use crate::chat::{on_client_chat_action, UltraChatMessageHandler};
+use crate::chat::{UltraChatMessageHandler, on_client_chat_action};
 use crate::filesystem_traversing::{
     handle_directory_packet, on_request_directory_content_action, on_request_drives_action,
 };

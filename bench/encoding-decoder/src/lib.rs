@@ -10,10 +10,7 @@ const HEIGHT: usize = 900;
 #[bench]
 fn bench_decode(b: &mut test::Bencher) {
     let codec = core::env!("IRONVNC_BENCH_CODEC", "IRONVNC_BENCH_CODEC must be set");
-    let updates_folder = core::env!(
-        "IRONVNC_BENCH_UPDATES_DIR",
-        "IRONVNC_BENCH_UPDATES_DIR must be set"
-    );
+    let updates_folder = core::env!("IRONVNC_BENCH_UPDATES_DIR", "IRONVNC_BENCH_UPDATES_DIR must be set");
 
     if codec == crate::helper::ZLIB_CODEC_NAME {
         // I can't down-cast [`Box<dyn PixelsDecoder`] without changes to the traits,

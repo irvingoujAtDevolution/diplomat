@@ -1,7 +1,7 @@
 use bitflags::bitflags;
 use ironvnc_core::{
-    cast_int, cast_length, check_size, ensure_size, Encoding, EncodingId, Error, ErrorContext, PixelFormat, ReadCursor,
-    StaticName, WriteCursor,
+    Encoding, EncodingId, Error, ErrorContext, PixelFormat, ReadCursor, StaticName, WriteCursor, cast_int, cast_length,
+    check_size, ensure_size,
 };
 use ironvnc_rfc6143_pdu::encoding::Raw;
 

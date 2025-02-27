@@ -10,8 +10,8 @@ use core::mem;
 
 use ironvencrypt_pdu::*;
 use ironvnc_connector::{
-    expect_next_frame, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
-    SecurityHandshake, Sequence, ServerInitDecoder, State, TransportUpgrade,
+    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    Sequence, ServerInitDecoder, State, TransportUpgrade, expect_next_frame,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::{
@@ -180,10 +180,12 @@ impl Sequence for VeNCryptSecurityHandshake {
                 if version.major_version != VENCRYPT_SUPPORTED_MAJOR_VERSION
                     && version.minor_version != VENCRYPT_SUPPORTED_MINOR_VERSION
                 {
-                    return Err(ConnectorError::reason("Unsupported VeNCrypt version", format!(
-                        "{VENCRYPT_SUPPORTED_MAJOR_VERSION}.{VENCRYPT_SUPPORTED_MINOR_VERSION} is only supported version, but got {}.{}",
-                        version.major_version, version.minor_version
-                    )
+                    return Err(ConnectorError::reason(
+                        "Unsupported VeNCrypt version",
+                        format!(
+                            "{VENCRYPT_SUPPORTED_MAJOR_VERSION}.{VENCRYPT_SUPPORTED_MINOR_VERSION} is only supported version, but got {}.{}",
+                            version.major_version, version.minor_version
+                        ),
                     ));
                 }
 
@@ -276,7 +278,7 @@ impl Sequence for VeNCryptSecurityHandshake {
             VeNCryptAuthState::TransportUpgrade { .. } => {
                 return Err(ConnectorError::general(
                     "VeNCrypt authentication failed: transport hasn't been upgraded",
-                ))
+                ));
             }
             VeNCryptAuthState::Final => return Err(ConnectorError::general("VeNCrypt authentication has finished")),
         };

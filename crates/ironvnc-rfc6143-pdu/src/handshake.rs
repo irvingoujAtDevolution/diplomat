@@ -359,7 +359,7 @@ impl Encode for SecurityChoiceV33<'_> {
                             name: Self::NAME,
                             field: "security-type",
                             reason: "expected security-type to be non-zero (non-invalid)",
-                        })
+                        });
                     }
                     value @ 1..=2 => u32::from(value),
                     3.. => {
@@ -367,7 +367,7 @@ impl Encode for SecurityChoiceV33<'_> {
                             name: Self::NAME,
                             field: "security-type",
                             reason: "may only take the value 0, 1 or 2",
-                        })
+                        });
                     }
                 };
 
@@ -405,7 +405,7 @@ impl<'de> Decode<'de> for SecurityChoiceV33<'de> {
                     name: Self::NAME,
                     field: "security-type",
                     reason: "may only take the value 0, 1 or 2",
-                })
+                });
             }
         };
 

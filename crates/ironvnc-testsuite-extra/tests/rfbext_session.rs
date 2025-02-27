@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 
-use ironvnc_core::{define_encoding_set, Encoding, PixelFormat, RectangleHeader, VncSlice, VncStr, WriteBuf};
-use ironvnc_graphics::{Region, RGB8};
+use ironvnc_core::{Encoding, PixelFormat, RectangleHeader, VncSlice, VncStr, WriteBuf, define_encoding_set};
+use ironvnc_graphics::{RGB8, Region};
 use ironvnc_rfbext_impl::RfbextPreset;
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdates, EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;

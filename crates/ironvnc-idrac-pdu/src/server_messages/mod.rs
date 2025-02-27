@@ -9,8 +9,8 @@ pub use fps_data::FpsData;
 pub use graceful_shutdown::GracefulShutdown;
 pub use host_power_state::HostPowerState;
 use ironvnc_core::{
-    check_body_fixed_part_size, ensure_body_fixed_part_size, impl_pdu_pod, BodyFindLength, Decode, DecodeBody, Encode,
-    EncodeBody, Error, FindLength, GetHint, Hint, ReadCursor, TypeTag, WriteCursor,
+    BodyFindLength, Decode, DecodeBody, Encode, EncodeBody, Error, FindLength, GetHint, Hint, ReadCursor, TypeTag,
+    WriteCursor, check_body_fixed_part_size, ensure_body_fixed_part_size, impl_pdu_pod,
 };
 pub use key2_request::Key2Request;
 pub use keyboard_led_status::KeyboardLedStatus;
@@ -240,7 +240,7 @@ impl BodyFindLength for IDracServerMessage {
                 return Err(Error::UnexpectedMessageType {
                     name: "message subtype",
                     got: message_subtype.0,
-                })
+                });
             }
         };
 

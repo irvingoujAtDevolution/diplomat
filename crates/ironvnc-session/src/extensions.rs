@@ -1,15 +1,15 @@
 use alloc::boxed::Box;
 #[cfg(not(feature = "std"))]
-use alloc::collections::btree_map::IntoIter as IntoIterImpl;
-#[cfg(not(feature = "std"))]
 use alloc::collections::BTreeMap as Map;
+#[cfg(not(feature = "std"))]
+use alloc::collections::btree_map::IntoIter as IntoIterImpl;
 use core::any::TypeId;
 use core::fmt;
 use core::fmt::{Debug, Formatter};
 #[cfg(feature = "std")]
-use std::collections::hash_map::IntoIter as IntoIterImpl;
-#[cfg(feature = "std")]
 use std::collections::HashMap as Map;
+#[cfg(feature = "std")]
+use std::collections::hash_map::IntoIter as IntoIterImpl;
 
 use ironvnc_core::AsAny;
 

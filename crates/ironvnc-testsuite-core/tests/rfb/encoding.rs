@@ -1,5 +1,5 @@
 use ironvnc_core::{EncodingType as _, OwnedRectangle, PixelFormat, WriteCursor};
-use ironvnc_testsuite_core::{rfb, TestEncoding};
+use ironvnc_testsuite_core::{TestEncoding, rfb};
 use proptest::prelude::*;
 
 /// Checks that `Encoding::TAG_LENGTH`, `Encoding::find_data_length` and `Encoding::write_data` agree with each other.

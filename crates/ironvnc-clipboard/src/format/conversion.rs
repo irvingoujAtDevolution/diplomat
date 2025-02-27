@@ -3,7 +3,7 @@ use ironrdp_cliprdr_format::html::{cf_html_to_plain_html, plain_html_to_cf_html}
 use ironvnc_clipboard_types::ClipboardFormat;
 
 use crate::format::FormatKind;
-use crate::{utf16_to_utf8_lossy, utf8_to_utf16_lossy};
+use crate::{utf8_to_utf16_lossy, utf16_to_utf8_lossy};
 
 pub fn convert_to_vnc(source_kind: FormatKind, target_kind: ClipboardFormat, data: &[u8]) -> anyhow::Result<Vec<u8>> {
     match source_kind {

@@ -5,9 +5,9 @@ use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
 use proptest::prelude::*;
 use proptest::strategy::LazyJust;
 
+use crate::TestCoreSecuritySelector;
 use crate::rand::DummyRand;
 use crate::rfb::{protocol_version, server_init, server_init_decoder, valid_security_type_v37};
-use crate::TestCoreSecuritySelector;
 
 pub fn security_handshake() -> impl Strategy<Value = Box<dyn SecurityHandshake<SecurityType>>> {
     prop_oneof![

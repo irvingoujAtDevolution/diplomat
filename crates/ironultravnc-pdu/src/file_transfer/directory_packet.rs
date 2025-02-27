@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 
 use ironvnc_core::{
-    cast_int, cast_length, ensure_fixed_part_size, ensure_size, Decode, Encode, Error, FindLength, IntoOwned, Padding,
-    ReadCursor, StaticName, VncSlice, VncStr, WriteCursor,
+    Decode, Encode, Error, FindLength, IntoOwned, Padding, ReadCursor, StaticName, VncSlice, VncStr, WriteCursor,
+    cast_int, cast_length, ensure_fixed_part_size, ensure_size,
 };
 
 use super::{ContentParam, UltraFileTransferSubHeader};
@@ -183,7 +183,7 @@ impl<'de> Decode<'de> for Drive {
                     name: Self::NAME,
                     field: "drive_type",
                     reason: "unknown drive type",
-                })
+                });
             }
         };
 

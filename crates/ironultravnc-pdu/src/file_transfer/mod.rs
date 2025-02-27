@@ -6,9 +6,9 @@ pub use file_header::{FileHeader, FileStatus, OwnedFileHeader, SystemTime};
 pub use file_packet::{FilePacket, OwnedFilePacket};
 pub use file_transfer_request::FileTransferRequest;
 use ironvnc_core::{
-    check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod,
     BodyFindLength, Decode, DecodeBody, Encode, EncodeBody, Error, ErrorContext, FindLength, GetHint, Hint, IntoOwned,
-    ReadCursor, StaticHint, StaticName, TypeTag, WriteCursor,
+    ReadCursor, StaticHint, StaticName, TypeTag, WriteCursor, check_body_fixed_part_size, ensure_body_fixed_part_size,
+    ensure_size, impl_pdu_borrowing, impl_pdu_pod,
 };
 
 pub use crate::file_transfer::command::{
@@ -271,7 +271,7 @@ impl BodyFindLength for UltraFileTransfer<'_> {
                 return Err(Error::UnexpectedMessageType {
                     name: "content_type",
                     got: content_type.0,
-                })
+                });
             }
         };
 

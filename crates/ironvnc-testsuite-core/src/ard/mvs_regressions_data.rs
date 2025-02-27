@@ -1,4 +1,4 @@
-use ironvnc_graphics::{Framebuffer, ImgVec, Region, COLOR_DARK};
+use ironvnc_graphics::{COLOR_DARK, Framebuffer, ImgVec, Region};
 
 pub struct MvsRegressionContext {
     pub region: Region,

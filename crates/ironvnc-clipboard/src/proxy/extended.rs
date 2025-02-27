@@ -11,8 +11,8 @@ use tracing::{debug, error, info, warn};
 
 use crate::format::conversion::{convert_from_vnc, convert_to_vnc};
 use crate::format::encoding::decode_formats;
-use crate::proxy::format_mapping::{ClientFormatsMapping, ServerFormatsMapping};
 use crate::proxy::ProxyImpl;
+use crate::proxy::format_mapping::{ClientFormatsMapping, ServerFormatsMapping};
 
 /// This setting will limit the size of the data sent to the client to 20MB.
 const CLIENT_SIZE_LIMIT: usize = 1024 * 1024 * 20;

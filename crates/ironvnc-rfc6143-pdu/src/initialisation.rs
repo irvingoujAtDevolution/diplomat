@@ -1,5 +1,6 @@
 //! Initialisation messages
 
+use alloc::boxed::Box;
 use core::any::Any;
 use core::fmt;
 use core::fmt::Debug;

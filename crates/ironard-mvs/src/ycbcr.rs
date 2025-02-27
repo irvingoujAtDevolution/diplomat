@@ -1,10 +1,10 @@
-use ironvnc_core::{cast_int, Error};
+use ironvnc_core::{Error, cast_int};
 use ironvnc_graphics::{Img, RGB8};
 use wide::{i16x8, u8x16};
 
+use crate::MVS_TILE_SIZE;
 use crate::constants::{MVS_CB_B_TAB, MVS_CB_G_TAB, MVS_CR_G_TAB, MVS_CR_R_TAB, MVS_Y_CB_CR_RANGE};
 use crate::misc::i16x8_array_from_slice;
-use crate::MVS_TILE_SIZE;
 
 #[derive(Debug)]
 pub struct SimdConstants {

@@ -3,7 +3,7 @@ name = "encoding-decoder"
 version = "0.0.0"
 publish = false
 description = "Small binary for testing different encodings implementation"
-edition = "2021"
+edition = "2024"
 
 [lib]
 doctest = false

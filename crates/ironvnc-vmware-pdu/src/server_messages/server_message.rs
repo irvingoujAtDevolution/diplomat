@@ -1,12 +1,12 @@
 use ironvnc_core::{
-    cast_int, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing,
     BodyFindLength, DecodeBody, Encode, EncodeBody, Error, ErrorContext, FindLength, GetHint, Hint, IntoOwned,
-    ReadCursor, StaticName, TypeTag, WriteCursor,
+    ReadCursor, StaticName, TypeTag, WriteCursor, cast_int, cast_length, check_body_fixed_part_size,
+    ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing,
 };
 
+use crate::VMRC_MESSAGE_TYPE;
 use crate::server_messages::heartbeat::Heartbeat;
 use crate::server_messages::{Audio, AudioMixer, SessionClose, VmrcServerCaps};
-use crate::VMRC_MESSAGE_TYPE;
 
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]

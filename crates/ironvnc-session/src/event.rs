@@ -1,6 +1,6 @@
 use alloc::boxed::Box;
-use alloc::collections::vec_deque::IntoIter;
 use alloc::collections::VecDeque;
+use alloc::collections::vec_deque::IntoIter;
 use alloc::vec::Vec;
 use core::fmt::{Debug, Formatter};
 

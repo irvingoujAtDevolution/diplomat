@@ -1,7 +1,7 @@
 #![allow(dead_code)] // FIXME: Warnings because of stubbed functions and codepaths
 #![allow(unused_variables)] // FIXME: Currently all stubbed, just to maintain the ABI with IronRDP WASM module
 
-use ironvnc::input::{Keysym, MouseButton, TouchPhase, NO_SYMBOL};
+use ironvnc::input::{Keysym, MouseButton, NO_SYMBOL, TouchPhase};
 use smallvec::SmallVec;
 use wasm_bindgen::prelude::*;
 
