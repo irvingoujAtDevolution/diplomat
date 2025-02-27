@@ -19,4 +19,3 @@ pub use security_handshake::*;
 mod chat;
 
 mod filesystem_traversing;
-pub use filesystem_traversing::*;

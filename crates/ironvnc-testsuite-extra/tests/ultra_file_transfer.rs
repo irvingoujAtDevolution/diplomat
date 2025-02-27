@@ -4,11 +4,7 @@ use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context};
-use ironultravnc_impl::{
-    ultra_file_transfer_chunk_checksum, DirectoryDownloadAction, FileDownloadAction, FileTransferSendNextChunkAction,
-    FileTransferSessionEndAction, FileTransferSessionOpenAction, FileTransferUploadAction, UltraFileTransferCtx,
-    UltraPreset, ULTRA_FT_BLOCK_SIZE,
-};
+use ironultravnc_impl::{ultra_file_transfer_chunk_checksum, UltraFileTransferCtx, UltraPreset, ULTRA_FT_BLOCK_SIZE};
 use ironultravnc_pdu::file_transfer::UltraFileTransfer::SessionEnd;
 use ironultravnc_pdu::file_transfer::{
     Abort, FileAcceptHeader, FileAcceptHeaderStatus, FileChecksums, FileHeader, FilePacket, FileStatus,
@@ -17,6 +13,10 @@ use ironultravnc_pdu::file_transfer::{
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
 use ironvnc_core::{Decode, Encode, PixelFormat, VncSlice, VncStr, WriteBuf};
+use ironvnc_file_transfer::actions::{
+    DirectoryDownloadAction, FileDownloadAction, FileTransferSendNextChunkAction, FileTransferSessionEndAction,
+    FileTransferSessionOpenAction, FileTransferUploadAction,
+};
 use ironvnc_file_transfer::{
     Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,
     StorageRead, StorageRename, StorageWrite, WinPathBuf, ZipArchiver,

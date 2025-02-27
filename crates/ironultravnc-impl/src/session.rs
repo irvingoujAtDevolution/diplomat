@@ -1,4 +1,3 @@
-use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 
 use anyhow::{anyhow, bail, Context};
@@ -8,13 +7,17 @@ use ironultravnc_pdu::file_transfer::{
     UltraFileTransferVersion,
 };
 use ironvnc_core::{cast_int, cast_length, Decode, Encode, EncodingId, Error, FindLength, TypeTag, VncStr, WriteBuf};
-use ironvnc_file_transfer::{FileSystemProvider, WinPath, WinPathBuf, ZipArchiver};
+use ironvnc_file_transfer::actions::{
+    CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
+    FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
+    FileTransferUploadAction, RenameRemoteItemAction,
+};
+use ironvnc_file_transfer::WinPath;
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
     make_action_handler, FileTransferCommand, FileTransferCommandStatus, FileTransferEvent, FileTransferKind,
-    FramebufferUpdateHandler, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset,
-    SessionResult,
+    FramebufferUpdateHandler, MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult,
 };
 
 use crate::chat::{on_client_chat_action, UltraChatMessageHandler};
@@ -386,17 +389,6 @@ impl FramebufferUpdateHandler for UltraFramebufferUpdate {
     }
 }
 
-/// An action to download a file or a folder from the server.
-#[derive(Debug, Clone)]
-pub struct FileDownloadAction {
-    /// A full path to the file on the server side.
-    pub path: WinPathBuf,
-    /// Whether download file compressed.
-    pub compression: bool,
-}
-
-impl SessionAction for FileDownloadAction {}
-
 pub fn on_file_download(
     FileDownloadAction { path, compression }: FileDownloadAction,
     ctx: &mut SessionCtx,
@@ -419,17 +411,6 @@ pub fn on_file_download(
 
     Ok(())
 }
-
-/// An action to download a directory from the server.
-#[derive(Debug, Clone)]
-pub struct DirectoryDownloadAction {
-    /// A full path to the directory on the server side.
-    pub path: WinPathBuf,
-    /// Whether download directory compressed.
-    pub compression: bool,
-}
-
-impl SessionAction for DirectoryDownloadAction {}
 
 pub fn on_directory_download(
     DirectoryDownloadAction { path, compression }: DirectoryDownloadAction,
@@ -472,23 +453,6 @@ pub fn on_directory_download(
     Ok(())
 }
 
-/// An action to start a file upload to the server
-#[derive(Clone)]
-pub struct FileTransferUploadAction {
-    /// Local path to the file.
-    pub path: WinPathBuf,
-    /// A full path to the place on the server side where to transfer the file.
-    pub dst_path: WinPathBuf,
-    /// Whether send file compressed.
-    ///
-    /// Note: if fie is already compressed, it's send as is.
-    pub compression: bool,
-    /// A zip archiver used for compressing files before transferring of a directory.
-    pub zip_archiver: Box<dyn ZipArchiver>,
-}
-
-impl SessionAction for FileTransferUploadAction {}
-
 fn on_file_transfer_upload(
     FileTransferUploadAction {
         path,
@@ -527,13 +491,6 @@ fn on_file_transfer_upload(
 
     Ok(())
 }
-
-/// An action to send next file chunk to the server.
-/// The caller side is responsible to drive file sending progress.
-#[derive(Clone)]
-pub struct FileTransferSendNextChunkAction;
-
-impl SessionAction for FileTransferSendNextChunkAction {}
 
 fn on_send_next_file_chunk(
     _: FileTransferSendNextChunkAction,
@@ -601,17 +558,6 @@ fn try_to_open_session(ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResul
     Ok(())
 }
 
-/// An action to open a file transfer session with UltraVNC server.
-/// During session open, server sends if file transfer is available. No transfer will be possible
-/// if it is not available. A file transfer session must be opened before any download/upload.
-#[derive(Clone)]
-pub struct FileTransferSessionOpenAction {
-    pub fs_provider: Box<dyn FileSystemProvider>,
-    pub zip_archiver: Box<dyn ZipArchiver>,
-}
-
-impl SessionAction for FileTransferSessionOpenAction {}
-
 fn on_session_open(
     FileTransferSessionOpenAction {
         fs_provider,
@@ -639,13 +585,6 @@ fn on_session_open(
     Ok(())
 }
 
-/// An action to end file transfer session.
-/// If there's any file transfer ongoing at the time, it will be finished first.
-#[derive(Copy, Clone)]
-pub struct FileTransferSessionEndAction;
-
-impl SessionAction for FileTransferSessionEndAction {}
-
 fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
     let file_transfer_ctx = ctx
         .extensions
@@ -669,15 +608,6 @@ fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &m
     Ok(())
 }
 
-/// Ask server to create a directory at given path.
-#[derive(Clone)]
-pub struct CreateRemoteDirectoryAction {
-    /// Path to the new directory.
-    pub path: WinPathBuf,
-}
-
-impl SessionAction for CreateRemoteDirectoryAction {}
-
 fn on_create_remote_directory_action(
     CreateRemoteDirectoryAction { path }: CreateRemoteDirectoryAction,
     out: &mut WriteBuf,
@@ -693,15 +623,6 @@ fn on_create_remote_directory_action(
     Ok(())
 }
 
-/// Ask server to delete a file at the given path.
-#[derive(Clone)]
-pub struct DeleteRemoteFileAction {
-    /// Path to the file to delete.
-    pub path: WinPathBuf,
-}
-
-impl SessionAction for DeleteRemoteFileAction {}
-
 fn on_delete_remote_file_action(
     DeleteRemoteFileAction { path }: DeleteRemoteFileAction,
     out: &mut WriteBuf,
@@ -716,22 +637,6 @@ fn on_delete_remote_file_action(
 
     Ok(())
 }
-
-/// Ask server to rename an item.
-///
-/// Although, it's defined like "rename" in _UltraVNC_ file transfer protocol,
-/// the server uses [`MoveFile`] to rename, so it should be possible to move a file with this action.
-///
-/// [MoveFile]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefile
-#[derive(Clone)]
-pub struct RenameRemoteItemAction {
-    /// Path to a file or directory to rename.
-    pub path: WinPathBuf,
-    /// New path for the item.
-    pub new_path: WinPathBuf,
-}
-
-impl SessionAction for RenameRemoteItemAction {}
 
 fn on_rename_remote_item_action(
     RenameRemoteItemAction { path, new_path }: RenameRemoteItemAction,

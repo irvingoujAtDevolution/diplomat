@@ -9,6 +9,11 @@ use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction,
 use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{cast_int, Encode, EncodingId, SecurityType, StaticName, WriteBuf};
+use ironvnc::file_transfer::actions::{
+    CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
+    FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
+    FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction, RequestDrivesAction,
+};
 use ironvnc::file_transfer::WinPathBuf;
 use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::idrac_impl::{
@@ -31,12 +36,7 @@ use ironvnc::session::{
 use ironvnc::stream_filter::IdracFilter;
 use ironvnc::tightvnc_impl::TightPreset;
 use ironvnc::tightvnc_pdu::TightServerInit;
-use ironvnc::ultravnc_impl::{
-    CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
-    FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
-    FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction, RequestDrivesAction,
-    UltraDisplayMode, UltraPreset,
-};
+use ironvnc::ultravnc_impl::{UltraDisplayMode, UltraPreset};
 use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};

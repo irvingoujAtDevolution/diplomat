@@ -3,10 +3,9 @@ use ironultravnc_pdu::file_transfer::{
     UltraFileTransfer,
 };
 use ironvnc_core::{cast_int, Encode, IntoOwned, VncStr, WriteBuf};
-use ironvnc_file_transfer::WinPathBuf;
+use ironvnc_file_transfer::actions::{RequestDirectoryContentAction, RequestDrivesAction};
 use ironvnc_session::{
-    ContentType, FileTransferEvent, RemoteObject, RemoteObjectType, SessionAction, SessionCtx, SessionEvent,
-    SessionResult,
+    ContentType, FileTransferEvent, RemoteObject, RemoteObjectType, SessionCtx, SessionEvent, SessionResult,
 };
 use time::OffsetDateTime;
 
@@ -131,26 +130,11 @@ pub(crate) fn handle_directory_packet(packet: DirectoryPacket, ctx: &mut Session
     Ok(())
 }
 
-/// An action to request list of drives of the server.
-#[derive(Debug, Clone)]
-pub struct RequestDrivesAction;
-
-impl SessionAction for RequestDrivesAction {}
-
 pub(crate) fn on_request_drives_action(_: RequestDrivesAction, out: &mut WriteBuf) -> SessionResult<()> {
     UltraFileTransfer::DirectoryContentRequest(DirectoryContentRequest(LocationRequest::DrivesList)).encode_buf(out)?;
 
     Ok(())
 }
-
-/// An action to request list of files of the directory on the server.
-#[derive(Debug, Clone)]
-pub struct RequestDirectoryContentAction {
-    /// Path to the directory.
-    pub path: WinPathBuf,
-}
-
-impl SessionAction for RequestDirectoryContentAction {}
 
 pub(crate) fn on_request_directory_content_action(
     RequestDirectoryContentAction { path }: RequestDirectoryContentAction,
