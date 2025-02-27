@@ -2174,6 +2174,7 @@ dependencies = [
  "ironvencrypt-impl",
  "ironvnc-connector",
  "ironvnc-core",
+ "ironvnc-file-transfer",
  "ironvnc-rfc6143-impl",
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
@@ -2185,6 +2186,7 @@ name = "irontightvnc-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
+ "bitflags 2.8.0",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
 ]

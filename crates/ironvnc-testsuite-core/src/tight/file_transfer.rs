@@ -3,7 +3,7 @@ use irontightvnc_pdu::{
     FileListData, FileListRequest, FileUploadCancel, FileUploadData, FileUploadFailed, FileUploadRequest, ModTime,
     OwnedFileCreateDirRequest, OwnedFileDownloadCancel, OwnedFileDownloadData, OwnedFileDownloadFailed,
     OwnedFileDownloadRequest, OwnedFileListData, OwnedFileListRequest, OwnedFileUploadCancel, OwnedFileUploadData,
-    OwnedFileUploadFailed, OwnedFileUploadRequest, SizeData,
+    OwnedFileUploadFailed, OwnedFileUploadRequest, SizeData, TightFileListFlags,
 };
 use ironvnc_core::VncSlice;
 use proptest::collection::vec;
@@ -27,7 +27,7 @@ prop_compose! {
         flags in any::<u8>(),
         dirname in filename()
     ) -> OwnedFileListRequest {
-        FileListRequest::new(flags, dirname).expect("dirname size is less than 256 bytes")
+        FileListRequest::new(TightFileListFlags::from_bits_retain(flags), dirname).expect("dirname size is less than 256 bytes")
     }
 }
 
@@ -124,7 +124,7 @@ prop_compose! {
         filenames in vec(filename(), num_files)
     ) -> OwnedFileListData {
         FileListData::new(
-            flags,
+            TightFileListFlags::from_bits_retain(flags),
             size_data,
             filenames,
         ).expect("filenames summary length is less than u16::MAX")

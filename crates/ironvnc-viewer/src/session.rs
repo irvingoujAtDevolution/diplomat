@@ -589,13 +589,13 @@ async fn ignite_session(
             });
         }
         SecurityType::TIGHT => {
-            builder.add_preset(TightPreset(
-                server_init
-                    .into_any_owned()
-                    .downcast_ref::<TightServerInit>()
-                    .expect("TightServerInit is expected")
-                    .clone(),
-            ));
+            let server_init = server_init
+                .into_any_owned()
+                .downcast_ref::<TightServerInit>()
+                .expect("TightServerInit is expected")
+                .clone();
+
+            builder.add_preset(TightPreset::new(server_init));
         }
         _ => {}
     }

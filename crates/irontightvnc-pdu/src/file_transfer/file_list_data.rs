@@ -5,6 +5,7 @@ use ironvnc_core::{
 };
 
 use crate::TightFileTransferHint;
+use crate::file_transfer::file_list_request::TightFileListFlags;
 
 /// Tight file transfer structure extracted from [TightVNC Server source code][Source]
 ///
@@ -95,14 +96,14 @@ impl Hint for SizeDataHint {
 /// [Source]: https://github.com/TurboVNC/tightvnc/blob/a235bae328c12fd1c3aed6f3f034a37a6ffbbd22/vnc_winsrc/rfb/rfbproto.h#L910-L918
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileListData<'a> {
-    flags: u8,
+    flags: TightFileListFlags,
     data_size: u16,
     size_data: Vec<SizeData>,
     filenames: Vec<VncStr<'a>>,
 }
 
 impl<'a> FileListData<'a> {
-    pub fn new(flags: u8, size_data: Vec<SizeData>, filenames: Vec<VncStr<'a>>) -> Result<Self, Error> {
+    pub fn new(flags: TightFileListFlags, size_data: Vec<SizeData>, filenames: Vec<VncStr<'a>>) -> Result<Self, Error> {
         Ok(Self {
             flags,
             data_size: cast_length!(filenames_summary_length(&filenames), "data size")?,
@@ -163,7 +164,7 @@ impl EncodeBody for FileListData<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
-        dst.write_u8(self.flags);
+        dst.write_u8(self.flags.bits());
         dst.write_u16(cast_length!(self.size_data.len(), "num files")?);
         dst.write_u16(self.data_size);
         dst.write_u16(cast_length!(
@@ -195,7 +196,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for FileListData<'a> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
-        let flags = src.read_u8();
+        let flags = TightFileListFlags::from_bits_retain(src.read_u8());
         let num_files = src.read_u16();
         let data_size = src.read_u16();
         let compressed_size = cast_length!(src.read_u16(), "compressed size")?;

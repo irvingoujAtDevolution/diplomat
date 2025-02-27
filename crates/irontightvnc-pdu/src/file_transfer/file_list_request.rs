@@ -1,9 +1,21 @@
+use bitflags::bitflags;
 use ironvnc_core::{
     BodyFindLength, DecodeBody, EncodeBody, Error, Hint, IntoOwned, ReadCursor, StaticHint, TypeTag, VncStr,
     WriteCursor, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing,
 };
 
 use crate::file_transfer::{MAX_PATH, TightFileTransferHint};
+
+bitflags! {
+    #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
+    #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+    pub struct TightFileListFlags: u8 {
+        const ERROR = 0x80;
+        const SHOW_ONLY_DIRS = 0x10;
+
+        const _ = !0;
+    }
+}
 
 /// Tight file transfer message extracted from [TightVNC Server source code][Source]
 ///
@@ -21,12 +33,12 @@ use crate::file_transfer::{MAX_PATH, TightFileTransferHint};
 /// [Source]: https://github.com/TurboVNC/tightvnc/blob/a235bae328c12fd1c3aed6f3f034a37a6ffbbd22/vnc_winsrc/rfb/rfbproto.h#L1139-L1144
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileListRequest<'a> {
-    flags: u8,
+    flags: TightFileListFlags,
     dirname: VncStr<'a>,
 }
 
 impl<'a> FileListRequest<'a> {
-    pub fn new(flags: u8, dirname: VncStr<'a>) -> Result<Self, Error> {
+    pub fn new(flags: TightFileListFlags, dirname: VncStr<'a>) -> Result<Self, Error> {
         if dirname.len() > MAX_PATH {
             return Err(Error::InvalidMessage {
                 name: "FileListRequest",
@@ -72,7 +84,7 @@ impl EncodeBody for FileListRequest<'_> {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.body_length());
 
-        dst.write_u8(self.flags);
+        dst.write_u8(self.flags.bits());
         dst.write_u16(cast_length!(self.dirname.len(), "dirname size")?);
         dst.write_slice(self.dirname.as_bytes());
 
@@ -88,7 +100,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for FileListRequest<'a> {
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_body_fixed_part_size!(in: src);
 
-        let flags = src.read_u8();
+        let flags = TightFileListFlags::from_bits_retain(src.read_u8());
         let dirname_size = cast_length!(src.read_u16(), "dirname size")?;
 
         ensure_size!(in: src, size: dirname_size);

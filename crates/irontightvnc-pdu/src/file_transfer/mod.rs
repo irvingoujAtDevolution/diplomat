@@ -5,7 +5,7 @@ pub use file_download_data::{FileDownloadData, OwnedFileDownloadData};
 pub use file_download_failed::{FileDownloadFailed, OwnedFileDownloadFailed};
 pub use file_download_request::{FileDownloadRequest, OwnedFileDownloadRequest};
 pub use file_list_data::{FileListData, OwnedFileListData, SizeData};
-pub use file_list_request::{FileListRequest, OwnedFileListRequest};
+pub use file_list_request::{FileListRequest, OwnedFileListRequest, TightFileListFlags};
 pub use file_upload_cancel::{FileUploadCancel, OwnedFileUploadCancel};
 pub use file_upload_data::{FileUploadData, OwnedFileUploadData};
 pub use file_upload_failed::{FileUploadFailed, OwnedFileUploadFailed};
