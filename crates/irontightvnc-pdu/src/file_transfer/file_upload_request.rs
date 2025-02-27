@@ -10,7 +10,7 @@ use crate::TightFileTransferHint;
 ///
 /// This is _client_ to _server_ message that requests the upload of the specified file to the server.
 ///
-/// ```not_rust
+/// ```с
 /// typedef struct _rfbFileUploadRequestMsg {
 ///     CARD8 type;
 ///     CARD8 compressedLevel;

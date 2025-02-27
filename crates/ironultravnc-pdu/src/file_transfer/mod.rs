@@ -126,7 +126,7 @@ impl Hint for UltraFileTransferHint {
 }
 
 /// _Ultra_ file transfer message extracted from [_Ultra_ source code][Source].
-/// ```not_rust
+/// ```с
 /// typedef struct _rfbFileTransferMsg {
 ///     CARD8 type;         /* always rfbFileTransfer */
 ///     CARD8 contentType;  // See defines below

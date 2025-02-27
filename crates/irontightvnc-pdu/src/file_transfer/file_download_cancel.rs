@@ -10,7 +10,7 @@ use crate::TightFileTransferHint;
 ///
 /// This is _client_ to _server_ message that notifies the server that client requests to cancel the file downloading process.
 ///
-/// ```not_rust
+/// ```с
 /// typedef struct _rfbFileDownloadCancelMsg {
 ///     CARD8 type;
 ///     CARD8 unused;

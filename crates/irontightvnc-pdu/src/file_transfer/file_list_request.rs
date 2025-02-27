@@ -10,7 +10,7 @@ use crate::file_transfer::{TightFileTransferHint, MAX_PATH};
 ///
 /// This is _client_ to _server_ message that requests the content of the specified location on the server side.
 ///
-/// ```not_rust
+/// ```с
 /// typedef struct _rfbFileListRequestMsg {
 ///     CARD8 type;
 ///     CARD8 flags;

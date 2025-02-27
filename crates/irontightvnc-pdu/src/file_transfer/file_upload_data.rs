@@ -10,7 +10,7 @@ use crate::{FileData, ModTime, TightFileTransferHint};
 ///
 /// This is _client_ to _server_ message that sends the specified file data portion to the server.
 ///
-/// ```not_rust
+/// ```с
 /// typedef struct _rfbFileUploadDataMsg {
 ///     CARD8 type;
 ///     CARD8 compressedLevel;

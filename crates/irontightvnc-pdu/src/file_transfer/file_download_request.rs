@@ -11,7 +11,7 @@ use crate::TightFileTransferHint;
 ///
 /// This is _client_ to _server_ message that requests the download of the specified file from the server.
 ///
-/// ```not_rust
+/// ```с
 /// typedef struct _rfbFileDownloadRequestMsg {
 ///     CARD8 type;
 ///     CARD8 compressedLevel;

@@ -10,7 +10,7 @@ use crate::TightFileTransferHint;
 ///
 /// This structure contains the file's size and data.
 ///
-/// ```not_rust
+/// ```с
 /// typedef struct tagFTSIZEDATA
 /// {
 ///     unsigned int size;
@@ -80,7 +80,7 @@ impl Hint for SizeDataHint {
 /// This message is server response to the [`FileListRequest`](crate::FileListRequest) message.
 /// It contains information about the content of the requested location on the server.
 ///
-/// ```not_rust
+/// ```с
 /// typedef struct _rfbFileListDataMsg {
 ///     CARD8 type;
 ///     CARD8 flags;

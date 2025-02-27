@@ -10,7 +10,7 @@ use crate::TightFileTransferHint;
 ///
 /// This is _server_ to _client_ message that notifies the client that an error occurred while downloading file.
 ///
-/// ```not_rust
+/// ```с
 /// typedef struct _rfbFileDownloadFailedMsg {
 ///     CARD8 type;
 ///     CARD8 unused;

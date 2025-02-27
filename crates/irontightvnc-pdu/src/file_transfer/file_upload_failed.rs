@@ -10,7 +10,7 @@ use crate::TightFileTransferHint;
 ///
 /// This is _client_ to _server_ message that notifies that an error occurred while uploading file to the server.
 ///
-/// ```not_rust
+/// ```с
 /// typedef struct _rfbFileUploadFailedMsg {
 ///     CARD8 type;
 ///     CARD8 unused;
