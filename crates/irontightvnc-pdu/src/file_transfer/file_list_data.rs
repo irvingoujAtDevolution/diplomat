@@ -111,6 +111,18 @@ impl<'a> FileListData<'a> {
             filenames,
         })
     }
+
+    pub fn flags(&self) -> TightFileListFlags {
+        self.flags
+    }
+
+    pub fn size_data(&self) -> &[SizeData] {
+        &self.size_data
+    }
+
+    pub fn filenames(&self) -> &[VncStr] {
+        &self.filenames
+    }
 }
 
 #[cfg(feature = "arbitrary")]

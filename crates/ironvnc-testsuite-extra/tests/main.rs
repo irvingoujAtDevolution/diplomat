@@ -20,6 +20,7 @@ mod fuzz_regression;
 mod idrac_messages;
 mod rfbext_session;
 mod session;
+mod tight_file_transfer;
 mod ultra_file_transfer;
 mod vmware_session;
 #[test]

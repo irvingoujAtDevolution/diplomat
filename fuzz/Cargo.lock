@@ -429,6 +429,7 @@ dependencies = [
 name = "irontightvnc-impl"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "arbitrary",
  "irontightvnc-pdu",
  "ironvencrypt-impl",
