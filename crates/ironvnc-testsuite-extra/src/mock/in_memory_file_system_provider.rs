@@ -171,23 +171,23 @@ pub struct FailingFileSystemAPIProvider;
 
 impl FileSystemProvider for FailingFileSystemAPIProvider {
     fn create_storage(&self, file_name: &str) -> anyhow::Result<FileTransferStorage> {
-        bail!("Failed to create {file_name}");
+        bail!("failed to create {file_name}");
     }
 
     fn open_storage(&self, path: &str) -> anyhow::Result<FileTransferStorage> {
-        bail!("Failed to open {path}");
+        bail!("failed to open {path}");
     }
 
     fn remove_storage(&self, storage: &mut FileTransferStorage) -> SessionResult<()> {
-        bail!("Failed to remove {:?}", storage.path());
+        bail!("failed to remove {:?}", storage.path());
     }
 
     fn create_directory(&self, name: &str) -> SessionResult<Box<dyn Container>> {
-        bail!("Failed to create {name}");
+        bail!("failed to create {name}");
     }
 
     fn open_directory(&self, path: &str) -> SessionResult<Box<dyn Container>> {
-        bail!("Failed to open {path}");
+        bail!("failed to open {path}");
     }
 
     fn is_directory(&self, path: &str) -> bool {
@@ -195,7 +195,7 @@ impl FileSystemProvider for FailingFileSystemAPIProvider {
     }
 
     fn join(&self, parent: &str, path: &str) -> SessionResult<String> {
-        bail!("Failed to join {parent} with {path}");
+        bail!("failed to join {parent} with {path}");
     }
 
     fn file_name<'a>(&self, _path: &'a str) -> Option<&'a str> {

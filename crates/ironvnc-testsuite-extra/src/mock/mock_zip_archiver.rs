@@ -35,11 +35,11 @@ pub struct FailingZipArchiver;
 
 impl ZipArchiver for FailingZipArchiver {
     fn zip_directory(&mut self, _: Box<dyn Container>, file_name: &str) -> SessionResult<FileTransferStorage> {
-        bail!("Failed to zip {:?}", file_name);
+        bail!("failed to zip {:?}", file_name);
     }
 
     fn unzip_directory(&mut self, _: &[u8], directory: Box<dyn Container>) -> SessionResult<()> {
-        bail!("Failed to unzip {:?}", directory.path());
+        bail!("failed to unzip {:?}", directory.path());
     }
 
     fn boxed_clone(&self) -> Box<dyn ZipArchiver> {

@@ -381,7 +381,7 @@ fn file_download_ends_if_client_fails_to_create_storage() {
 
     {
         let expected_message = FileDownloadCancel {
-            reason: VncStr::from("Failed to create test.txt"),
+            reason: VncStr::from("failed to create test.txt"),
         };
         assert_encoded_expected_message(expected_message, &mut out);
     }
