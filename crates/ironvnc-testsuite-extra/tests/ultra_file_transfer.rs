@@ -1,9 +1,5 @@
 use std::borrow::Cow;
-use std::ffi::OsStr;
-use std::fmt::Debug;
-use std::path::{Path, PathBuf};
 
-use anyhow::{Context, bail};
 use ironultravnc_impl::{ULTRA_FT_BLOCK_SIZE, UltraFileTransferCtx, UltraPreset, ultra_file_transfer_chunk_checksum};
 use ironultravnc_pdu::file_transfer::UltraFileTransfer::SessionEnd;
 use ironultravnc_pdu::file_transfer::{
@@ -13,16 +9,16 @@ use ironultravnc_pdu::file_transfer::{
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
 use ironvnc_core::{Decode, Encode, PixelFormat, VncSlice, VncStr, WriteBuf};
-use ironvnc_file_transfer::actions::{
+use ironvnc_file_transfer::action::{
     DirectoryDownloadAction, FileDownloadAction, FileTransferSendNextChunkAction, FileTransferSessionEndAction,
     FileTransferSessionOpenAction, FileTransferUploadAction,
 };
-use ironvnc_file_transfer::{
-    Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,
-    StorageRead, StorageRename, StorageWrite, WinPathBuf, ZipArchiver,
-};
+use ironvnc_file_transfer::{FileSystemProvider, WinPathBuf, ZipArchiver};
 use ironvnc_rfc6143_pdu::initialisation::Rfc6143ServerInit;
 use ironvnc_session::{FileTransferEvent, FileTransferKind, ReadyToProcess, Session, SessionEvent, SessionResult};
+use ironvnc_testsuite_extra::mock::{
+    FailingFileSystemAPIProvider, FailingZipArchiver, InMemoryFileSystemProvider, InMemoryStorage, MockZipArchiver,
+};
 use rand_core::{OsRng, RngCore};
 use rstest::rstest;
 
@@ -36,201 +32,6 @@ const HOST_PATH: &str = r"D:\";
 
 #[cfg(not(windows))]
 const HOST_PATH: &str = "/home/user/";
-
-#[derive(Debug, Default, Clone)]
-struct InMemoryFileSystemProvider {
-    storage: InMemoryStorage,
-}
-
-impl FileSystemProvider for InMemoryFileSystemProvider {
-    fn create_storage(&self, _: &str) -> anyhow::Result<FileTransferStorage> {
-        Ok(Box::new(self.storage.clone()))
-    }
-
-    fn open_storage(&self, _: &str) -> anyhow::Result<FileTransferStorage> {
-        Ok(Box::new(self.storage.clone()))
-    }
-
-    fn remove_storage(&self, _: &mut FileTransferStorage) -> SessionResult<()> {
-        Ok(())
-    }
-
-    fn create_directory(&self, name: &str) -> SessionResult<Box<dyn Container>> {
-        Ok(Box::new(Folder {
-            path: PathBuf::from(name),
-        }))
-    }
-
-    fn open_directory(&self, path: &str) -> SessionResult<Box<dyn Container>> {
-        Ok(Box::new(Folder {
-            path: PathBuf::from(path),
-        }))
-    }
-
-    fn is_directory(&self, path: &str) -> bool {
-        path.ends_with("dir")
-    }
-
-    fn join(&self, parent: &str, path: &str) -> SessionResult<String> {
-        Ok(Path::new(parent)
-            .join(path)
-            .to_str()
-            .with_context(|| format!("failed to join {parent} with {path}"))?
-            .to_owned())
-    }
-
-    fn file_name<'a>(&self, path: &'a str) -> Option<&'a str> {
-        Path::new(path).file_name().and_then(OsStr::to_str)
-    }
-
-    fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
-        Box::new(self.clone())
-    }
-}
-
-#[derive(Debug, Default, Clone)]
-struct Folder {
-    path: PathBuf,
-}
-
-impl Container for Folder {
-    fn path(&self) -> Option<String> {
-        self.path.as_path().as_os_str().to_str().map(ToString::to_string)
-    }
-
-    fn file_name(&self) -> Option<String> {
-        self.path.file_name().and_then(OsStr::to_str).map(ToString::to_string)
-    }
-
-    fn boxed_clone(&self) -> Box<dyn Container> {
-        Box::new(Folder {
-            path: self.path.clone(),
-        })
-    }
-}
-
-#[derive(Debug, Default, Clone)]
-struct InMemoryStorage {
-    buffer: WriteBuf,
-    pos: usize,
-}
-
-impl InMemoryStorage {
-    fn new(buffer: WriteBuf) -> Self {
-        InMemoryStorage { buffer, pos: 0 }
-    }
-}
-
-impl StorageRead for InMemoryStorage {
-    fn read_exact(&mut self, dst: &mut [u8]) -> anyhow::Result<()> {
-        let available = usize::min(dst.len(), self.buffer.filled_len() - self.pos);
-        if available < dst.len() {
-            bail!(
-                "trying to read more bytes than available(available: {available}, buffer size: {})",
-                dst.len()
-            );
-        }
-
-        dst[..].copy_from_slice(&self.buffer.filled()[self.pos..][..available]);
-        self.pos += available;
-
-        Ok(())
-    }
-
-    fn read_to_end(&mut self, dst: &mut WriteBuf) -> SessionResult<()> {
-        let available = self.buffer.filled_len() - self.pos;
-        dst.write_slice(&self.buffer.filled()[self.pos..][..available]);
-        self.pos += available;
-
-        Ok(())
-    }
-}
-
-impl StorageWrite for InMemoryStorage {
-    fn write_all(&mut self, src: &[u8]) -> SessionResult<()> {
-        self.buffer.write_slice(src);
-
-        Ok(())
-    }
-}
-
-impl StorageAdvance for InMemoryStorage {
-    fn advance(&mut self, _: usize) -> SessionResult<usize> {
-        Ok(0)
-    }
-
-    fn rewind(&mut self) -> SessionResult<()> {
-        self.pos = 0;
-
-        Ok(())
-    }
-}
-
-impl StorageRename for InMemoryStorage {}
-
-impl Storage for InMemoryStorage {
-    fn set_times(&mut self, _: FileTimes) -> SessionResult<()> {
-        Ok(())
-    }
-
-    fn modified(&self) -> SessionResult<OffsetDateTime> {
-        Ok(OffsetDateTime::UNIX_EPOCH)
-    }
-
-    fn size(&self) -> SessionResult<usize> {
-        Ok(self.buffer.filled_len())
-    }
-
-    fn path(&self) -> SessionResult<String> {
-        Ok(r"C:\Users\user\Desktop\test".to_string())
-    }
-
-    fn parent(&self) -> SessionResult<String> {
-        Ok(r"C:\Users\user\Desktop".to_owned())
-    }
-}
-
-#[derive(Debug, Default, Clone)]
-struct MockZipArchiver {
-    buffer: WriteBuf,
-}
-
-impl MockZipArchiver {
-    fn new(buffer: WriteBuf) -> Self {
-        MockZipArchiver { buffer }
-    }
-}
-
-impl ZipArchiver for MockZipArchiver {
-    fn zip_directory(&mut self, _: Box<dyn Container>, _: &str) -> SessionResult<FileTransferStorage> {
-        Ok(Box::new(InMemoryStorage::new(self.buffer.clone())))
-    }
-
-    fn unzip_directory(&mut self, _: &[u8], _: Box<dyn Container>) -> SessionResult<()> {
-        Ok(())
-    }
-
-    fn boxed_clone(&self) -> Box<dyn ZipArchiver> {
-        Box::new(self.clone())
-    }
-}
-
-#[derive(Debug, Default, Clone)]
-struct FailingZipArchiver;
-
-impl ZipArchiver for FailingZipArchiver {
-    fn zip_directory(&mut self, _: Box<dyn Container>, file_name: &str) -> SessionResult<FileTransferStorage> {
-        bail!("Failed to zip {:?}", file_name);
-    }
-
-    fn unzip_directory(&mut self, _: &[u8], directory: Box<dyn Container>) -> SessionResult<()> {
-        bail!("Failed to unzip {:?}", directory.path());
-    }
-
-    fn boxed_clone(&self) -> Box<dyn ZipArchiver> {
-        Box::new(self.clone())
-    }
-}
 
 pub fn random_data(size: usize) -> Vec<u8> {
     let mut buf = vec![0; size];
@@ -434,6 +235,8 @@ fn file_download(#[case] case: FileDownloadTestCase) {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
+            // Not used in UltraVNC
+            file_size: 0,
             compression,
         },
         ready_to_process,
@@ -635,7 +438,7 @@ fn verify_written_data(session: &Session, expected_payload: &WriteBuf) {
     let storage = ft_ctx.storage().unwrap();
     let storage = storage.as_ref().as_any().downcast_ref::<InMemoryStorage>().unwrap();
 
-    assert_eq!(expected_payload.filled(), storage.buffer.filled())
+    assert_eq!(expected_payload.filled(), storage.filled())
 }
 
 #[derive(Default)]
@@ -1048,6 +851,8 @@ fn transfer_ends_after_server_sent_abort() {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
+            // Not used in UltraVNC
+            file_size: 0,
             compression,
         },
         ready_to_process,
@@ -1113,6 +918,8 @@ fn download_ends_if_server_failed_to_open_the_file() {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
+            // Not used in UltraVNC
+            file_size: 0,
             compression,
         },
         ready_to_process,
@@ -1160,6 +967,8 @@ fn transfer_ends_if_client_fails_to_create_the_file() {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
+            // Not used in UltraVNC
+            file_size: 0,
             compression,
         },
         ready_to_process,
@@ -1265,47 +1074,6 @@ fn upload_ends_if_server_failed_to_create_the_file() {
 
 #[test]
 fn upload_ends_if_client_fails_to_open_the_file() {
-    #[derive(Debug, Copy, Clone)]
-    struct FailingFileSystemAPIProvider;
-
-    impl FileSystemProvider for FailingFileSystemAPIProvider {
-        fn create_storage(&self, file_name: &str) -> anyhow::Result<FileTransferStorage> {
-            bail!("Failed to create {file_name}");
-        }
-
-        fn open_storage(&self, path: &str) -> anyhow::Result<FileTransferStorage> {
-            bail!("Failed to open {path}");
-        }
-
-        fn remove_storage(&self, storage: &mut FileTransferStorage) -> SessionResult<()> {
-            bail!("Failed to remove {:?}", storage.path());
-        }
-
-        fn create_directory(&self, name: &str) -> SessionResult<Box<dyn Container>> {
-            bail!("Failed to create {name}");
-        }
-
-        fn open_directory(&self, path: &str) -> SessionResult<Box<dyn Container>> {
-            bail!("Failed to open {path}");
-        }
-
-        fn is_directory(&self, path: &str) -> bool {
-            path.ends_with("dir")
-        }
-
-        fn join(&self, parent: &str, path: &str) -> SessionResult<String> {
-            bail!("Failed to join {parent} with {path}");
-        }
-
-        fn file_name<'a>(&self, _path: &'a str) -> Option<&'a str> {
-            None
-        }
-
-        fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
-            Box::new(FailingFileSystemAPIProvider)
-        }
-    }
-
     let (mut session, ready_to_process) = session_bootstrap(FailingFileSystemAPIProvider, MockZipArchiver::default());
     let session_events;
     let mut out = WriteBuf::new();
@@ -1530,6 +1298,8 @@ fn cannot_start_file_download_if_not_available() {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
+            // Not used in UltraVNC
+            file_size: 0,
             compression: false,
         },
         ready_to_process,
@@ -1589,6 +1359,8 @@ fn session_end_stop_file_transfer() {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
+            // Not used in UltraVNC
+            file_size: 0,
             compression,
         },
         ready_to_process,

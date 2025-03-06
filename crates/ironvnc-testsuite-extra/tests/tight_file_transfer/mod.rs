@@ -1,11 +1,15 @@
+mod file_download;
 mod file_list;
 
 use core::fmt::Debug;
 
-use irontightvnc_impl::{TightPreset, TightServerSupportedMessages};
+use irontightvnc_impl::{TightFileTransferCtx, TightPreset, TightServerSupportedMessages};
 use irontightvnc_pdu::{TightClientMessage, TightServerInit, TightServerMessage};
 use ironvnc_core::{DecodeOwned, PixelFormat, WellDefinedPdu, WriteBuf};
-use ironvnc_session::{ReadyToProcess, Session, SessionAction, SessionEvent, SessionResult};
+use ironvnc_file_transfer::FileSystemProvider;
+use ironvnc_file_transfer::action::FileTransferSessionOpenAction;
+use ironvnc_session::{FileTransferEvent, ReadyToProcess, Session, SessionAction, SessionEvent, SessionResult};
+use ironvnc_testsuite_extra::mock::MockZipArchiver;
 
 const FILE_TRANSFER_SUPPORTED: TightServerSupportedMessages = TightServerSupportedMessages {
     file_list_request: true,
@@ -21,7 +25,10 @@ const FILE_TRANSFER_SUPPORTED: TightServerSupportedMessages = TightServerSupport
     file_download_failed: true,
 };
 
-fn session_bootstrap(supported_messages: TightServerSupportedMessages) -> (Session, ReadyToProcess) {
+fn session_bootstrap(
+    supported_messages: TightServerSupportedMessages,
+    fs_provider: impl FileSystemProvider + 'static,
+) -> (Session, ReadyToProcess) {
     let mut server_messages = vec![];
     let mut client_messages = vec![];
 
@@ -72,7 +79,27 @@ fn session_bootstrap(supported_messages: TightServerSupportedMessages) -> (Sessi
     .build()
     .unwrap();
 
-    let ready_to_process = session.poll_end(must_poll);
+    let mut ready_to_process = session.poll_end(must_poll);
+    let session_events;
+    let mut out = WriteBuf::new();
+
+    (ready_to_process, session_events) = session_perform_action(
+        &mut session,
+        FileTransferSessionOpenAction {
+            fs_provider: Box::new(fs_provider),
+            zip_archiver: Box::new(MockZipArchiver::default()),
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    assert!(session.ctx.extensions.get::<TightFileTransferCtx>().is_some());
+    assert_eq!(
+        SessionEvent::FileTransfer(FileTransferEvent::SessionOpened),
+        session_events[0]
+    );
+
     (session, ready_to_process)
 }
 

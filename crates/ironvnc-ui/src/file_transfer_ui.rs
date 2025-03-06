@@ -24,7 +24,7 @@ pub trait FileTransferUiMessageSender {
     fn change_directory(&self, parent: String, directory_name: String);
     fn reload_current_directory(&self, directory_path: String);
     fn upload_item(&self, file_path: String, dst_path: String, compression: bool);
-    fn download_file(&self, parent: String, file_name: String, compression: bool);
+    fn download_file(&self, parent: String, file_name: String, file_size: u64, compression: bool);
     fn download_directory(&self, parent: String, directory_name: String, compression: bool);
     fn delete_item(&self, path: String, name: String);
     fn create_directory(&self, parent: String, directory_name: String);
@@ -321,7 +321,10 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
                         self.file_transfer_ui
                             .download_directory(parent, item.name, self.compression)
                     }
-                    RemoteItemType::File => self.file_transfer_ui.download_file(parent, item.name, self.compression),
+                    RemoteItemType::File => {
+                        self.file_transfer_ui
+                            .download_file(parent, item.name, item.size, self.compression)
+                    }
                 }
             }
             FileTransferUiMessage::CompressionCheckboxToggled(value) => self.compression = value,

@@ -4,7 +4,7 @@
 mod win_path;
 pub use win_path::*;
 
-pub mod actions;
+pub mod action;
 
 mod win_path_buf;
 pub use win_path_buf::*;

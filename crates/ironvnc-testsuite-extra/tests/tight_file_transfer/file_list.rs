@@ -1,8 +1,9 @@
 use irontightvnc_pdu::{FileCreateDirRequest, FileListData, FileListRequest, SizeData, TightFileListFlags};
 use ironvnc_core::{VncStr, WriteBuf};
-use ironvnc_file_transfer::actions::{CreateRemoteDirectoryAction, RequestDirectoryContentAction, RequestDrivesAction};
+use ironvnc_file_transfer::action::{CreateRemoteDirectoryAction, RequestDirectoryContentAction, RequestDrivesAction};
 use ironvnc_file_transfer::{OffsetDateTime, WinPathBuf};
 use ironvnc_session::{ContentType, Drive, DriveType, FileTransferEvent, RemoteObject, RemoteObjectType, SessionEvent};
+use ironvnc_testsuite_extra::mock::InMemoryFileSystemProvider;
 
 use crate::tight_file_transfer::{
     FILE_TRANSFER_SUPPORTED, assert_encoded_expected_message, session_bootstrap, session_input_message,
@@ -11,7 +12,8 @@ use crate::tight_file_transfer::{
 
 #[test]
 fn file_list_request_succeeded() {
-    let (mut session, mut ready_to_process) = session_bootstrap(FILE_TRANSFER_SUPPORTED);
+    let (mut session, mut ready_to_process) =
+        session_bootstrap(FILE_TRANSFER_SUPPORTED, InMemoryFileSystemProvider::default());
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -85,7 +87,8 @@ fn file_list_request_succeeded() {
 
 #[test]
 fn file_list_request_failed() {
-    let (mut session, mut ready_to_process) = session_bootstrap(FILE_TRANSFER_SUPPORTED);
+    let (mut session, mut ready_to_process) =
+        session_bootstrap(FILE_TRANSFER_SUPPORTED, InMemoryFileSystemProvider::default());
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -124,7 +127,8 @@ fn file_list_request_failed() {
 
 #[test]
 fn file_list_request_drives_succeeded() {
-    let (mut session, mut ready_to_process) = session_bootstrap(FILE_TRANSFER_SUPPORTED);
+    let (mut session, mut ready_to_process) =
+        session_bootstrap(FILE_TRANSFER_SUPPORTED, InMemoryFileSystemProvider::default());
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -173,7 +177,8 @@ fn file_list_request_drives_succeeded() {
 
 #[test]
 fn file_create_dir_request() {
-    let (mut session, ready_to_process) = session_bootstrap(FILE_TRANSFER_SUPPORTED);
+    let (mut session, ready_to_process) =
+        session_bootstrap(FILE_TRANSFER_SUPPORTED, InMemoryFileSystemProvider::default());
     let mut out = WriteBuf::new();
 
     let requested_dirname = r"C:\test";

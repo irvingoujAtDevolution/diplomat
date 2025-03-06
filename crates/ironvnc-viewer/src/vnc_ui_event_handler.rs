@@ -86,12 +86,13 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
             .inspect_err(|error| error!(error = %error, "Error while sending file send message to the session"));
     }
 
-    fn download_file(&self, parent: String, file_name: String, compression: bool) {
+    fn download_file(&self, parent: String, file_name: String, file_size: u64, compression: bool) {
         let _ = self
             .tx
             .send(UiEvent::FileTransferUi(FileTransferUiEvent::DownloadFile {
                 parent,
                 file_name,
+                file_size,
                 compression,
             }))
             .inspect_err(|error| error!(error = %error, "Error while sending file download message to the session"));

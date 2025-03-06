@@ -1,14 +1,22 @@
+use anyhow::{Context, anyhow, bail};
 use irontightvnc_pdu::{
-    FileCreateDirRequest, FileListData, FileListRequest, TightClientMessage, TightFileListFlags, TightServerInit,
-    TightServerMessage,
+    FileCreateDirRequest, FileDownloadData, FileDownloadFailed, FileDownloadRequest, FileListData, FileListRequest,
+    TightClientMessage, TightFileListFlags, TightServerInit, TightServerMessage,
 };
-use ironvnc_core::{BodyFindLength, Decode, Encode, Error, StaticName, TypeTag, VncStr, WriteBuf, cast_int};
-use ironvnc_file_transfer::OffsetDateTime;
-use ironvnc_file_transfer::actions::{CreateRemoteDirectoryAction, RequestDirectoryContentAction, RequestDrivesAction};
+use ironvnc_core::{
+    BodyFindLength, Decode, Encode, Error, StaticName, TypeTag, VncStr, WriteBuf, cast_int, cast_length,
+};
+use ironvnc_file_transfer::action::{
+    CreateRemoteDirectoryAction, FileDownloadAction, FileTransferAbortAction, FileTransferSessionEndAction,
+    FileTransferSessionOpenAction, RequestDirectoryContentAction, RequestDrivesAction,
+};
+use ironvnc_file_transfer::{OffsetDateTime, WinPath};
 use ironvnc_session::{
-    ContentType, Drive, DriveType, FileTransferEvent, MessageHandler, RemoteObject, RemoteObjectType, Session,
-    SessionCtx, SessionEvent, SessionPreset, SessionResult, make_action_handler,
+    ContentType, Drive, DriveType, FileTransferEvent, FileTransferKind, MessageHandler, RemoteObject, RemoteObjectType,
+    Session, SessionCtx, SessionEvent, SessionPreset, SessionResult, make_action_handler,
 };
+
+use crate::file_transfer::{FileDownloadCtx, FileTransferStatus, TightFileTransferCtx};
 
 #[derive(Debug, Default)]
 pub struct TightServerSupportedMessages {
@@ -76,10 +84,26 @@ impl SessionPreset for TightPreset {
         if self.supported_messages.file_list_data {
             session.register_message_handler(FileListDataHandler);
         }
+        if self.supported_messages.file_download_data {
+            session.register_message_handler(FileDownloadDataHandler);
+        }
+        if self.supported_messages.file_download_failed {
+            session.register_message_handler(FileDownloadFailedHandler);
+        }
+
+        session.register_action_handler(make_action_handler(on_session_open));
+        session.register_action_handler(make_action_handler(on_session_end));
 
         if self.supported_messages.file_list_request {
             session.register_action_handler(make_action_handler(on_request_directory_content_action));
             session.register_action_handler(make_action_handler(on_request_drives_action));
+        }
+        if self.supported_messages.file_download_request {
+            session.register_action_handler(make_action_handler(on_file_download_action));
+        }
+
+        if self.supported_messages.file_download_cancel {
+            session.register_action_handler(make_action_handler(on_file_transfer_abort_action));
         }
 
         // Although TightVNC Server doesn't advertise this message as supported, it has an implementation.
@@ -154,7 +178,7 @@ impl MessageHandler for FileListDataHandler {
                     )));
             }
             None => {
-                // Format of drive: "C:<NULL>".
+                // Format of the drive: "C:<NULL>".
                 let mut drives = Vec::with_capacity(message.filenames().len());
                 for filename in message.filenames() {
                     drives.push(Drive {
@@ -172,6 +196,158 @@ impl MessageHandler for FileListDataHandler {
 
         Ok(())
     }
+}
+
+struct FileDownloadDataHandler;
+
+impl MessageHandler for FileDownloadDataHandler {
+    fn interest(&self) -> u8 {
+        131
+    }
+
+    fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
+        FileDownloadRequest::find_body_length(bytes)
+    }
+
+    fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {
+        let file_transfer_ctx = ctx
+            .extensions
+            .get_mut::<TightFileTransferCtx>()
+            .context("received FileDownloadData message without presented FileTransferCtx")?;
+
+        match &file_transfer_ctx.status {
+            // If it's the first file data message, we need to create a download context.
+            FileTransferStatus::DownloadPending { path, size } => {
+                let size: usize = cast_length!(*size, "file size")?;
+
+                let file_name = WinPath::new(path)
+                    .file_name()
+                    .with_context(|| anyhow!("`{path}` is not valid path"))?;
+
+                let file_download_ctx =
+                    match FileDownloadCtx::new(file_name, size, file_transfer_ctx.fs_provider.boxed_clone()) {
+                        Ok(ctx) => ctx,
+                        Err(err) => {
+                            file_transfer_ctx.file_transfer_cancel(&err.to_string(), out)?;
+
+                            ctx.event_queue.enqueue(SessionEvent::FileTransfer(
+                                FileTransferEvent::FileTransferFailed { error: err },
+                            ));
+
+                            return Ok(());
+                        }
+                    };
+
+                ctx.event_queue
+                    .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
+                        file_name: file_name.to_string(),
+                        size,
+                        kind: FileTransferKind::Download,
+                    }));
+
+                file_transfer_ctx.status = FileTransferStatus::ActiveDownload(file_download_ctx);
+            }
+            FileTransferStatus::ActiveDownload(_) => (),
+            // There could be a situation where a FileDownloadCancel message is sent, but the client still
+            // receives FileData packets that were previously sent by the server.
+            FileTransferStatus::Idle => return Ok(()),
+        };
+
+        let FileTransferStatus::ActiveDownload(file_download_ctx) = &mut file_transfer_ctx.status else {
+            bail!("server sent FileDownloadData message, but there isn't an active download");
+        };
+
+        let file_download_data = FileDownloadData::decode(frame)?;
+        debug!(?file_download_data, "Received");
+
+        let event = match file_download_ctx.handle_file_data(file_download_data) {
+            Ok(written) => {
+                if written == 0 {
+                    file_transfer_ctx.status = FileTransferStatus::Idle;
+                    SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished)
+                } else {
+                    SessionEvent::FileTransfer(FileTransferEvent::TransferredChunk { size: written })
+                }
+            }
+            Err(err) => {
+                file_transfer_ctx.file_transfer_cancel(&err.to_string(), out)?;
+
+                SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { error: err })
+            }
+        };
+
+        ctx.event_queue.enqueue(event);
+
+        Ok(())
+    }
+}
+
+impl StaticName for FileDownloadDataHandler {
+    const NAME: &'static str = "FileDownloadDataHandler";
+}
+
+struct FileDownloadFailedHandler;
+
+impl MessageHandler for FileDownloadFailedHandler {
+    fn interest(&self) -> u8 {
+        133
+    }
+
+    fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
+        FileDownloadFailed::find_body_length(bytes)
+    }
+
+    fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
+        let file_transfer_ctx = ctx
+            .extensions
+            .get_mut::<TightFileTransferCtx>()
+            .context("FileTransferCtx must be present")?;
+
+        let message = FileDownloadFailed::decode(frame)?;
+        debug!(?message, "Received");
+
+        file_transfer_ctx.status = FileTransferStatus::Idle;
+
+        ctx.event_queue
+            .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed {
+                error: anyhow!(message.reason.to_string()),
+            }));
+
+        Ok(())
+    }
+}
+
+fn on_session_open(
+    FileTransferSessionOpenAction { fs_provider, .. }: FileTransferSessionOpenAction,
+    ctx: &mut SessionCtx,
+) -> SessionResult<()> {
+    ctx.extensions.insert(TightFileTransferCtx {
+        status: FileTransferStatus::Idle,
+        fs_provider,
+    });
+
+    ctx.event_queue
+        .enqueue(SessionEvent::FileTransfer(FileTransferEvent::SessionOpened));
+
+    Ok(())
+}
+
+fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let mut file_transfer_ctx = ctx
+        .extensions
+        .remove::<TightFileTransferCtx>()
+        .context("FileTransferCtx must be present")?;
+
+    if file_transfer_ctx.is_active_file_transfer() {
+        file_transfer_ctx.file_transfer_cancel("User canceled file transfer", out)?;
+    }
+
+    ctx.event_queue
+        .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished));
+    ctx.event_queue
+        .enqueue(SessionEvent::FileTransfer(FileTransferEvent::SessionEnded));
+
+    Ok(())
 }
 
 fn on_request_directory_content_action(
@@ -214,6 +390,52 @@ fn on_create_remote_directory_action(
     FileCreateDirRequest::new(VncStr::from(normalized_path.to_string()))?.encode_buf(out)?;
 
     debug!(?path, "Requested to create a directory");
+
+    Ok(())
+}
+
+fn on_file_download_action(
+    FileDownloadAction { path, file_size, .. }: FileDownloadAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let file_transfer_context = ctx
+        .extensions
+        .get_mut::<TightFileTransferCtx>()
+        .context("FileTransferCtx must be present")?;
+
+    file_transfer_context.status = FileTransferStatus::DownloadPending {
+        path: path.to_string(),
+        size: file_size,
+    };
+
+    // TightVNC Server requires a leading slash in the path.
+    let mut normalized_path = "/".to_owned();
+    normalized_path.push_str(&path.normalize().to_string());
+
+    FileDownloadRequest::new(0, 0, VncStr::from(normalized_path))?.encode_buf(out)?;
+
+    debug!(?path, "Requested to download a file");
+
+    Ok(())
+}
+
+fn on_file_transfer_abort_action(
+    _: FileTransferAbortAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let file_transfer_context = ctx
+        .extensions
+        .get_mut::<TightFileTransferCtx>()
+        .context("FileTransferCtx must be present")?;
+
+    file_transfer_context.file_transfer_cancel("User canceled file download", out)?;
+
+    ctx.event_queue
+        .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished));
+
+    debug!("File transfer canceled");
 
     Ok(())
 }

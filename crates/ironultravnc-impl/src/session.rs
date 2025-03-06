@@ -8,7 +8,7 @@ use ironultravnc_pdu::file_transfer::{
 };
 use ironvnc_core::{Decode, Encode, EncodingId, Error, FindLength, TypeTag, VncStr, WriteBuf, cast_int, cast_length};
 use ironvnc_file_transfer::WinPath;
-use ironvnc_file_transfer::actions::{
+use ironvnc_file_transfer::action::{
     CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
     FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
     FileTransferUploadAction, RenameRemoteItemAction,
@@ -390,7 +390,7 @@ impl FramebufferUpdateHandler for UltraFramebufferUpdate {
 }
 
 pub fn on_file_download(
-    FileDownloadAction { path, compression }: FileDownloadAction,
+    FileDownloadAction { path, compression, .. }: FileDownloadAction,
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {

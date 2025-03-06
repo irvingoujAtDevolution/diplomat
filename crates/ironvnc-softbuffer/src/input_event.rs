@@ -111,6 +111,7 @@ pub enum FileTransferUiEvent {
     DownloadFile {
         parent: String,
         file_name: String,
+        file_size: u64,
         compression: bool,
     },
     DownloadDirectory {
@@ -118,6 +119,7 @@ pub enum FileTransferUiEvent {
         directory_name: String,
         compression: bool,
     },
+    CancelFileTransfer,
     DeleteItem {
         path: String,
         name: String,

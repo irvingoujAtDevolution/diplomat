@@ -13,3 +13,6 @@ pub use initialization::*;
 
 mod session;
 pub use session::*;
+
+mod file_transfer;
+pub use file_transfer::*;

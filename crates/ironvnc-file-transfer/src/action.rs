@@ -7,6 +7,8 @@ use crate::{FileSystemProvider, WinPathBuf, ZipArchiver};
 pub struct FileDownloadAction {
     /// A full path to the file on the server side.
     pub path: WinPathBuf,
+    /// A size of the file (useful for TightVNC)
+    pub file_size: u64,
     /// Whether download file compressed.
     pub compression: bool,
 }
@@ -47,6 +49,12 @@ impl SessionAction for FileTransferUploadAction {}
 pub struct FileTransferSendNextChunkAction;
 
 impl SessionAction for FileTransferSendNextChunkAction {}
+
+/// An action to abort an ongoing file transfer.
+#[derive(Copy, Clone)]
+pub struct FileTransferAbortAction;
+
+impl SessionAction for FileTransferAbortAction {}
 
 /// An action to open a file transfer session with UltraVNC server.
 /// During session open, server sends if file transfer is available. No transfer will be possible

@@ -10,10 +10,11 @@ use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{Encode, EncodingId, SecurityType, StaticName, WriteBuf, cast_int};
 use ironvnc::file_transfer::WinPathBuf;
-use ironvnc::file_transfer::actions::{
+use ironvnc::file_transfer::action::{
     CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
-    FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
-    FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction, RequestDrivesAction,
+    FileTransferAbortAction, FileTransferSendNextChunkAction, FileTransferSessionEndAction,
+    FileTransferSessionOpenAction, FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction,
+    RequestDrivesAction,
 };
 use ironvnc::graphics::{Framebuffer, ImgRegion};
 use ironvnc::idrac_impl::{
@@ -866,13 +867,14 @@ async fn active_session_impl(
                                         }, out, ready_to_process)
                                     .context("process file transfer upload file action")?
                                 }
-                                FileTransferUiEvent::DownloadFile{ parent, file_name, compression } => {
+                                FileTransferUiEvent::DownloadFile{ parent, file_name, file_size, compression } => {
                                     let mut path = WinPathBuf::from(parent);
                                     path.push(&file_name);
 
                                     session
                                         .process_action(FileDownloadAction {
                                             path,
+                                            file_size,
                                             compression,
                                         }, out, ready_to_process)
                                     .context("process file transfer upload file action")?
@@ -887,6 +889,11 @@ async fn active_session_impl(
                                             compression,
                                         }, out, ready_to_process)
                                     .context("process file transfer upload file action")?
+                                }
+                                FileTransferUiEvent::CancelFileTransfer => {
+                                    session
+                                        .process_action(FileTransferAbortAction, out, ready_to_process)
+                                        .context("process cancel file transfer action")?
                                 }
                                 FileTransferUiEvent::RenameItem{ path, name, new_name } => {
                                     let mut new_path = WinPathBuf::from(path.clone());
