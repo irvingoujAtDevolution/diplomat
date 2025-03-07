@@ -206,3 +206,109 @@ impl FileSystemProvider for FailingFileSystemAPIProvider {
         Box::new(FailingFileSystemAPIProvider)
     }
 }
+
+#[derive(Debug, Default, Clone)]
+pub struct FileSystemProviderWithFailingStorage {
+    pub storage: FailingStorage,
+}
+
+impl FileSystemProvider for FileSystemProviderWithFailingStorage {
+    fn create_storage(&self, _: &str) -> anyhow::Result<FileTransferStorage> {
+        Ok(Box::new(self.storage.clone()))
+    }
+
+    fn open_storage(&self, _: &str) -> anyhow::Result<FileTransferStorage> {
+        Ok(Box::new(self.storage.clone()))
+    }
+
+    fn remove_storage(&self, _: &mut FileTransferStorage) -> SessionResult<()> {
+        Ok(())
+    }
+
+    fn create_directory(&self, name: &str) -> SessionResult<Box<dyn Container>> {
+        Ok(Box::new(Folder {
+            path: PathBuf::from(name),
+        }))
+    }
+
+    fn open_directory(&self, path: &str) -> SessionResult<Box<dyn Container>> {
+        Ok(Box::new(Folder {
+            path: PathBuf::from(path),
+        }))
+    }
+
+    fn is_directory(&self, path: &str) -> bool {
+        path.ends_with("dir")
+    }
+
+    fn join(&self, parent: &str, path: &str) -> SessionResult<String> {
+        Ok(Path::new(parent)
+            .join(path)
+            .to_str()
+            .with_context(|| format!("failed to join {parent} with {path}"))?
+            .to_owned())
+    }
+
+    fn file_name<'a>(&self, path: &'a str) -> Option<&'a str> {
+        Path::new(path).file_name().and_then(OsStr::to_str)
+    }
+
+    fn boxed_clone(&self) -> Box<dyn FileSystemProvider> {
+        Box::new(self.clone())
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct FailingStorage {
+    pub size: usize,
+}
+
+impl StorageRead for FailingStorage {
+    fn read_exact(&mut self, _: &mut [u8]) -> SessionResult<()> {
+        bail!("failed to read");
+    }
+
+    fn read_to_end(&mut self, _: &mut WriteBuf) -> SessionResult<()> {
+        bail!("failed to read");
+    }
+}
+
+impl StorageWrite for FailingStorage {
+    fn write_all(&mut self, _: &[u8]) -> SessionResult<()> {
+        bail!("failed to write");
+    }
+}
+
+impl StorageAdvance for FailingStorage {
+    fn advance(&mut self, _: usize) -> SessionResult<usize> {
+        bail!("failed to advance");
+    }
+
+    fn rewind(&mut self) -> SessionResult<()> {
+        bail!("failed to rewind");
+    }
+}
+
+impl StorageRename for FailingStorage {}
+
+impl Storage for FailingStorage {
+    fn set_times(&mut self, _: FileTimes) -> SessionResult<()> {
+        bail!("failed to set times");
+    }
+
+    fn modified(&self) -> SessionResult<OffsetDateTime> {
+        Ok(OffsetDateTime::UNIX_EPOCH)
+    }
+
+    fn size(&self) -> SessionResult<usize> {
+        Ok(self.size)
+    }
+
+    fn path(&self) -> SessionResult<String> {
+        bail!("failed to get path");
+    }
+
+    fn parent(&self) -> SessionResult<String> {
+        bail!("failed to get parent");
+    }
+}

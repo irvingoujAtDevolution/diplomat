@@ -1,8 +1,10 @@
-use anyhow::bail;
-use irontightvnc_pdu::{FileData, FileDownloadCancel, FileDownloadData};
-use ironvnc_core::{Encode, StaticName, VncStr, WriteBuf, cast_int};
+use anyhow::{Context, bail};
+use irontightvnc_pdu::{FileData, FileDownloadCancel, FileDownloadData, FileUploadData, FileUploadFailed, ModTime};
+use ironvnc_core::{Encode, StaticName, VncSlice, VncStr, WriteBuf, cast_int};
 use ironvnc_file_transfer::{FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime};
 use ironvnc_session::SessionResult;
+
+const FILE_CHUNK_SIZE: usize = 8192;
 
 pub struct TightFileTransferCtx {
     pub status: FileTransferStatus,
@@ -22,6 +24,12 @@ impl TightFileTransferCtx {
                 }
                 .encode_buf(out)?;
             }
+            FileTransferStatus::ActiveUpload(_) => {
+                FileUploadFailed {
+                    reason: VncStr::from(reason),
+                }
+                .encode_buf(out)?;
+            }
             FileTransferStatus::Idle => {
                 bail!("file transfer cancel function was called, but there isn't active file transfer")
             }
@@ -35,6 +43,7 @@ impl TightFileTransferCtx {
     pub fn storage(&self) -> Option<&FileTransferStorage> {
         match &self.status {
             FileTransferStatus::ActiveDownload(file_download_ctx) => Some(&file_download_ctx.storage),
+            FileTransferStatus::ActiveUpload(file_upload_ctx) => Some(&file_upload_ctx.storage),
             _ => None,
         }
     }
@@ -45,6 +54,7 @@ pub enum FileTransferStatus {
     #[default]
     Idle,
     ActiveDownload(FileDownloadCtx),
+    ActiveUpload(FileUploadCtx),
     DownloadPending {
         path: String,
         size: u64,
@@ -94,4 +104,68 @@ impl FileDownloadCtx {
 
 impl StaticName for FileDownloadCtx {
     const NAME: &'static str = "FileDownloadCtx";
+}
+
+#[derive(Debug)]
+pub struct FileUploadCtx {
+    file_name: String,
+    remaining_bytes: usize,
+    mod_time: u32,
+    read_buffer: Vec<u8>,
+    storage: FileTransferStorage,
+}
+
+impl FileUploadCtx {
+    pub fn new(fs_provider: Box<dyn FileSystemProvider>, path: &str) -> SessionResult<Self> {
+        let storage = if fs_provider.is_directory(path) {
+            bail!("directory uploading is not supported");
+        } else {
+            fs_provider
+                .open_storage(path)
+                .with_context(|| format!("failed to open {path}"))?
+        };
+
+        let file_name = fs_provider
+            .file_name(path)
+            .with_context(|| format!("failed to get file name from {path}"))?;
+
+        Ok(FileUploadCtx {
+            file_name: file_name.to_owned(),
+            remaining_bytes: storage.size()?,
+            mod_time: cast_int!(storage.modified()?.unix_timestamp(), "mod time")?,
+            read_buffer: vec![0; FILE_CHUNK_SIZE],
+            storage,
+        })
+    }
+
+    pub fn send_next_file_chunk(&mut self, out: &mut WriteBuf) -> SessionResult<usize> {
+        let size = usize::min(self.remaining_bytes, FILE_CHUNK_SIZE);
+
+        let file_data = if size > 0 {
+            let chunk = &mut self.read_buffer[..size];
+            self.storage.read_exact(chunk)?;
+
+            self.remaining_bytes -= size;
+
+            FileData::FileContent(VncSlice::from_slice(chunk))
+        } else {
+            FileData::ModTime(ModTime(self.mod_time))
+        };
+
+        FileUploadData::new(0, file_data)?.encode_buf(out)?;
+
+        Ok(size)
+    }
+
+    pub fn file_name(&self) -> &str {
+        &self.file_name
+    }
+
+    pub fn size(&self) -> usize {
+        self.remaining_bytes
+    }
+}
+
+impl StaticName for FileUploadCtx {
+    const NAME: &'static str = "FileUploadCtx";
 }

@@ -12,12 +12,10 @@ use ironvnc_testsuite_extra::mock::{FailingFileSystemAPIProvider, InMemoryFileSy
 use rstest::rstest;
 
 use crate::tight_file_transfer::{
-    FILE_TRANSFER_SUPPORTED, assert_encoded_expected_message, session_bootstrap, session_input_message,
-    session_perform_action,
+    FILE_DATA_CHUNK_SIZE, FILE_TRANSFER_SUPPORTED, assert_encoded_expected_message, session_bootstrap,
+    session_input_message, session_perform_action,
 };
 use crate::ultra_file_transfer::random_data;
-
-const FILE_DATA_CHUNK_SIZE: usize = 8192;
 
 struct FileDownloadTestCase {
     file_data: Vec<FileDownloadData<'static>>,
@@ -212,7 +210,7 @@ fn file_download_ends_after_abort_action() {
 
     {
         let expected_message = FileDownloadCancel {
-            reason: VncStr::from("User canceled file download"),
+            reason: VncStr::from("User canceled file transfer"),
         };
         assert_encoded_expected_message(expected_message, &mut out);
 
@@ -339,8 +337,6 @@ fn file_download_ends_after_session_end_action() {
             session_events[1]
         );
     }
-
-    assert!(session.ctx.extensions.get::<TightFileTransferCtx>().is_none());
 }
 
 #[test]

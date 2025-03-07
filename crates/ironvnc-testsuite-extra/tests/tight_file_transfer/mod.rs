@@ -1,5 +1,6 @@
 mod file_download;
 mod file_list;
+mod file_upload;
 
 use core::fmt::Debug;
 
@@ -10,6 +11,8 @@ use ironvnc_file_transfer::FileSystemProvider;
 use ironvnc_file_transfer::action::FileTransferSessionOpenAction;
 use ironvnc_session::{FileTransferEvent, ReadyToProcess, Session, SessionAction, SessionEvent, SessionResult};
 use ironvnc_testsuite_extra::mock::MockZipArchiver;
+
+const FILE_DATA_CHUNK_SIZE: usize = 8192;
 
 const FILE_TRANSFER_SUPPORTED: TightServerSupportedMessages = TightServerSupportedMessages {
     file_list_request: true,

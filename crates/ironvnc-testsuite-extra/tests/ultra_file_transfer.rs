@@ -16,6 +16,7 @@ use ironvnc_file_transfer::action::{
 use ironvnc_file_transfer::{FileSystemProvider, WinPathBuf, ZipArchiver};
 use ironvnc_rfc6143_pdu::initialisation::Rfc6143ServerInit;
 use ironvnc_session::{FileTransferEvent, FileTransferKind, ReadyToProcess, Session, SessionEvent, SessionResult};
+use ironvnc_testsuite_extra::HOST_PATH;
 use ironvnc_testsuite_extra::mock::{
     FailingFileSystemAPIProvider, FailingZipArchiver, InMemoryFileSystemProvider, InMemoryStorage, MockZipArchiver,
 };
@@ -26,12 +27,6 @@ use crate::common::{assert_encoded_expected_message, session_input_message, sess
 
 const SMALL_FILE_SIZE: usize = ULTRA_FT_BLOCK_SIZE / 2;
 const BIG_FILE_SIZE: usize = 4 * ULTRA_FT_BLOCK_SIZE + ULTRA_FT_BLOCK_SIZE / 2;
-
-#[cfg(windows)]
-const HOST_PATH: &str = r"D:\";
-
-#[cfg(not(windows))]
-const HOST_PATH: &str = "/home/user/";
 
 pub fn random_data(size: usize) -> Vec<u8> {
     let mut buf = vec![0; size];

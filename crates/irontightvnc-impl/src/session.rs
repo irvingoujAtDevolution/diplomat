@@ -1,14 +1,13 @@
 use anyhow::{Context, anyhow, bail};
 use irontightvnc_pdu::{
     FileCreateDirRequest, FileDownloadData, FileDownloadFailed, FileDownloadRequest, FileListData, FileListRequest,
-    TightClientMessage, TightFileListFlags, TightServerInit, TightServerMessage,
+    FileUploadCancel, FileUploadRequest, TightClientMessage, TightFileListFlags, TightServerInit, TightServerMessage,
 };
-use ironvnc_core::{
-    BodyFindLength, Decode, Encode, Error, StaticName, TypeTag, VncStr, WriteBuf, cast_int, cast_length,
-};
+use ironvnc_core::{Decode, Encode, Error, FindLength, StaticName, TypeTag, VncStr, WriteBuf, cast_int, cast_length};
 use ironvnc_file_transfer::action::{
-    CreateRemoteDirectoryAction, FileDownloadAction, FileTransferAbortAction, FileTransferSessionEndAction,
-    FileTransferSessionOpenAction, RequestDirectoryContentAction, RequestDrivesAction,
+    CreateRemoteDirectoryAction, FileDownloadAction, FileTransferAbortAction, FileTransferSendNextChunkAction,
+    FileTransferSessionEndAction, FileTransferSessionOpenAction, FileTransferUploadAction,
+    RequestDirectoryContentAction, RequestDrivesAction,
 };
 use ironvnc_file_transfer::{OffsetDateTime, WinPath};
 use ironvnc_session::{
@@ -16,7 +15,7 @@ use ironvnc_session::{
     Session, SessionCtx, SessionEvent, SessionPreset, SessionResult, make_action_handler,
 };
 
-use crate::file_transfer::{FileDownloadCtx, FileTransferStatus, TightFileTransferCtx};
+use crate::{FileDownloadCtx, FileTransferStatus, FileUploadCtx, TightFileTransferCtx};
 
 #[derive(Debug, Default)]
 pub struct TightServerSupportedMessages {
@@ -90,6 +89,9 @@ impl SessionPreset for TightPreset {
         if self.supported_messages.file_download_failed {
             session.register_message_handler(FileDownloadFailedHandler);
         }
+        if self.supported_messages.file_upload_cancel {
+            session.register_message_handler(FileUploadCancelHandler);
+        }
 
         session.register_action_handler(make_action_handler(on_session_open));
         session.register_action_handler(make_action_handler(on_session_end));
@@ -101,9 +103,14 @@ impl SessionPreset for TightPreset {
         if self.supported_messages.file_download_request {
             session.register_action_handler(make_action_handler(on_file_download_action));
         }
-
-        if self.supported_messages.file_download_cancel {
+        if self.supported_messages.file_download_cancel || self.supported_messages.file_upload_failed {
             session.register_action_handler(make_action_handler(on_file_transfer_abort_action));
+        }
+        if self.supported_messages.file_upload_request {
+            session.register_action_handler(make_action_handler(on_file_transfer_upload_action));
+        }
+        if self.supported_messages.file_upload_data {
+            session.register_action_handler(make_action_handler(on_file_transfer_send_next_chunk_action));
         }
 
         // Although TightVNC Server doesn't advertise this message as supported, it has an implementation.
@@ -128,7 +135,7 @@ impl MessageHandler for FileListDataHandler {
     }
 
     fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
-        FileListData::find_body_length(bytes)
+        FileListData::find_frame_length(bytes)
     }
 
     fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
@@ -202,11 +209,11 @@ struct FileDownloadDataHandler;
 
 impl MessageHandler for FileDownloadDataHandler {
     fn interest(&self) -> u8 {
-        131
+        FileDownloadData::MESSAGE_TYPE
     }
 
     fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
-        FileDownloadRequest::find_body_length(bytes)
+        FileDownloadRequest::find_frame_length(bytes)
     }
 
     fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {
@@ -251,6 +258,9 @@ impl MessageHandler for FileDownloadDataHandler {
             // There could be a situation where a FileDownloadCancel message is sent, but the client still
             // receives FileData packets that were previously sent by the server.
             FileTransferStatus::Idle => return Ok(()),
+            FileTransferStatus::ActiveUpload(_) => {
+                bail!("server sent FileDownloadData message, but there is active file upload")
+            }
         };
 
         let FileTransferStatus::ActiveDownload(file_download_ctx) = &mut file_transfer_ctx.status else {
@@ -290,11 +300,11 @@ struct FileDownloadFailedHandler;
 
 impl MessageHandler for FileDownloadFailedHandler {
     fn interest(&self) -> u8 {
-        133
+        FileDownloadFailed::MESSAGE_TYPE
     }
 
     fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
-        FileDownloadFailed::find_body_length(bytes)
+        FileDownloadFailed::find_frame_length(bytes)
     }
 
     fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
@@ -311,6 +321,37 @@ impl MessageHandler for FileDownloadFailedHandler {
         ctx.event_queue
             .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed {
                 error: anyhow!(message.reason.to_string()),
+            }));
+
+        Ok(())
+    }
+}
+
+struct FileUploadCancelHandler;
+
+impl MessageHandler for FileUploadCancelHandler {
+    fn interest(&self) -> u8 {
+        FileUploadCancel::MESSAGE_TYPE
+    }
+
+    fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
+        FileUploadCancel::find_frame_length(bytes)
+    }
+
+    fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
+        let file_transfer_ctx = ctx
+            .extensions
+            .get_mut::<TightFileTransferCtx>()
+            .context("FileTransferCtx must be present")?;
+
+        let message = FileUploadCancel::decode(frame)?;
+        debug!(?message, "Received");
+
+        file_transfer_ctx.status = FileTransferStatus::Idle;
+
+        ctx.event_queue
+            .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed {
+                error: anyhow!("server requested file upload cancel: {}", message.reason),
             }));
 
         Ok(())
@@ -430,12 +471,89 @@ fn on_file_transfer_abort_action(
         .get_mut::<TightFileTransferCtx>()
         .context("FileTransferCtx must be present")?;
 
-    file_transfer_context.file_transfer_cancel("User canceled file download", out)?;
+    file_transfer_context.file_transfer_cancel("User canceled file transfer", out)?;
 
     ctx.event_queue
         .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished));
 
     debug!("File transfer canceled");
+
+    Ok(())
+}
+
+fn on_file_transfer_upload_action(
+    FileTransferUploadAction { path, dst_path, .. }: FileTransferUploadAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let file_transfer_ctx = ctx
+        .extensions
+        .get_mut::<TightFileTransferCtx>()
+        .context("FileTransferCtx must be present")?;
+
+    let file_upload_ctx = match FileUploadCtx::new(file_transfer_ctx.fs_provider.boxed_clone(), path.as_str()) {
+        Ok(ctx) => ctx,
+        Err(err) => {
+            ctx.event_queue
+                .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed {
+                    error: err,
+                }));
+
+            return Ok(());
+        }
+    };
+
+    let file_name = file_upload_ctx.file_name();
+
+    // TightVNC Server requires a leading slash in the path.
+    let dst_full_path = format!(r"/{}\{}", dst_path, file_name);
+
+    FileUploadRequest::new(0, 0, VncStr::from(dst_full_path))?.encode_buf(out)?;
+
+    ctx.event_queue
+        .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
+            file_name: file_name.to_owned(),
+            size: file_upload_ctx.size(),
+            kind: FileTransferKind::Upload,
+        }));
+
+    file_transfer_ctx.status = FileTransferStatus::ActiveUpload(file_upload_ctx);
+
+    Ok(())
+}
+
+fn on_file_transfer_send_next_chunk_action(
+    _: FileTransferSendNextChunkAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let file_transfer_ctx = ctx
+        .extensions
+        .get_mut::<TightFileTransferCtx>()
+        .context("FileTransferCtx must be present")?;
+
+    let FileTransferStatus::ActiveUpload(file_upload_ctx) = &mut file_transfer_ctx.status else {
+        bail!("file transfer status must be `Active Upload`");
+    };
+
+    let event = match file_upload_ctx.send_next_file_chunk(out) {
+        Ok(chunk_size) => {
+            if chunk_size == 0 {
+                file_transfer_ctx.status = FileTransferStatus::Idle;
+
+                SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished)
+            } else {
+                SessionEvent::FileTransfer(FileTransferEvent::TransferredChunk { size: chunk_size })
+            }
+        }
+        Err(err) => {
+            file_transfer_ctx.file_transfer_cancel(&err.to_string(), out)?;
+
+            SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { error: err })
+        }
+    };
+
+    ctx.event_queue.enqueue(event);
 
     Ok(())
 }

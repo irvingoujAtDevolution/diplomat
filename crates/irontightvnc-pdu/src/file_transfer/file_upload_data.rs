@@ -41,6 +41,10 @@ impl<'a> FileUploadData<'a> {
             file_data,
         })
     }
+
+    pub fn file_data(&self) -> &FileData {
+        &self.file_data
+    }
 }
 
 #[cfg(feature = "arbitrary")]
