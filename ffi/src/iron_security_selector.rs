@@ -1,5 +1,5 @@
 use ironvnc::ard_impl::{AskToControlSecurityHandshake, AskToObserveSecurityHandshake};
-use ironvnc::connector::{GenericAuthIdentity, SecurityHandshake, SecuritySelector};
+use ironvnc::connector::{ConnectorResult, GenericAuthIdentity, SecurityHandshake, SecuritySelector};
 use ironvnc::core::SecurityType;
 use ironvnc::realvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
 use ironvnc::rfbext_impl::DhSecurityHandshake;
@@ -19,46 +19,48 @@ impl SecuritySelector for IronSecuritySelector {
         types: &[SecurityType],
         version: ProtocolVersion,
         auth_identity: &mut GenericAuthIdentity,
-    ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
+    ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
         debug!(?types, ?version, ?auth_identity, "Selecting security type");
-        let best_weight = types.iter().filter_map(SecurityTypeWeight::from).max()?;
+        let security_type = types
+            .iter()
+            .filter_map(SecurityTypeWeight::from)
+            .max()
+            .and_then(SecurityTypeWeight::into_security_type);
 
-        let security_type = best_weight.to_security_type()?;
         debug!(?security_type, "Selected security type");
         let handshake: Box<dyn SecurityHandshake<SecurityType>> = match security_type {
-            SecurityType::RSA_AES => Box::new(RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?),
-            SecurityType::RSA_AES_UNENCRYPTED => {
-                Box::new(RsaAesNeSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?)
+            Some(SecurityType::RSA_AES) => Box::new(RsaAesSecurityHandshake::new(auth_identity.try_into()?)?),
+            Some(SecurityType::RSA_AES_UNENCRYPTED) => {
+                Box::new(RsaAesNeSecurityHandshake::new(auth_identity.try_into()?)?)
             }
-            SecurityType::TIGHT => Box::new(TightSecurityHandshake::new(auth_identity.try_into().ok()?)),
-            SecurityType::MSLOGONII_AUTHENTICATION => {
-                Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?))
+            Some(SecurityType::TIGHT) => Box::new(TightSecurityHandshake::new(auth_identity.try_into()?)),
+            Some(SecurityType::MSLOGONII_AUTHENTICATION) => {
+                Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into()?))
             }
-            SecurityType::DIFFIE_HELLMAN_AUTHENTICATION => {
-                auth_identity.username.as_ref()?;
-
-                Box::new(DhSecurityHandshake::new(auth_identity.try_into().ok()?))
+            Some(SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) => {
+                Box::new(DhSecurityHandshake::new(auth_identity.try_into()?))
             }
-            SecurityType::ARD_ASK_TO_OBSERVE => {
-                auth_identity.username.as_ref()?;
-                Box::new(AskToObserveSecurityHandshake::new(auth_identity.try_into().ok()?))
+            Some(SecurityType::ARD_ASK_TO_OBSERVE) => {
+                Box::new(AskToObserveSecurityHandshake::new(auth_identity.try_into()?))
             }
-            SecurityType::ARD_ASK_TO_CONTROL => {
-                Box::new(AskToControlSecurityHandshake::new(auth_identity.try_into().ok()?))
+            Some(SecurityType::ARD_ASK_TO_CONTROL) => {
+                Box::new(AskToControlSecurityHandshake::new(auth_identity.try_into()?))
             }
-            SecurityType::ULTRA => Box::new(UltraSecurityHandshake::new(
-                auth_identity.try_into().ok()?,
+            Some(SecurityType::ULTRA) => Box::new(UltraSecurityHandshake::new(
+                auth_identity.try_into()?,
                 self.boxed_clone(),
                 version,
             )),
-            SecurityType::VENCRYPT => Box::new(VeNCryptSecurityHandshake::new(auth_identity.try_into().ok()?)),
-            SecurityType::VNC_AUTHENTICATION => {
-                Box::new(VncAuthenticationHandshake::new(auth_identity.try_into().ok()?))
+            Some(SecurityType::VENCRYPT) => Box::new(VeNCryptSecurityHandshake::new(auth_identity.try_into()?)),
+            Some(SecurityType::VNC_AUTHENTICATION) => {
+                Box::new(VncAuthenticationHandshake::new(auth_identity.try_into()?))
             }
-            SecurityType::NONE => Box::new(NoSecurityHandshake),
-            _ => return None, // Unknown security type
+            Some(SecurityType::NONE) => Box::new(NoSecurityHandshake),
+            _ => {
+                return Ok(None);
+            }
         };
-        Some(handshake)
+        Ok(Some(handshake))
     }
 
     fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
@@ -89,7 +91,7 @@ impl SecurityTypeWeight {
         val.map(Self)
     }
 
-    fn to_security_type(&self) -> Option<SecurityType> {
+    fn into_security_type(self) -> Option<SecurityType> {
         match self.0 {
             0 => Some(SecurityType::NONE),
             1 => Some(SecurityType::VNC_AUTHENTICATION),

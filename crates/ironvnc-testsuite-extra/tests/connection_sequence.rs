@@ -23,7 +23,7 @@ mod security_selectors {
     use irontightvnc_impl::TightSecurityHandshake;
     use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
     use ironvencrypt_impl::VeNCryptSecurityHandshake;
-    use ironvnc_connector::{GenericAuthIdentity, SecurityHandshake, SecuritySelector};
+    use ironvnc_connector::{ConnectorResult, GenericAuthIdentity, SecurityHandshake, SecuritySelector};
     use ironvnc_core::SecurityType;
     use ironvnc_rfbext_impl::DhSecurityHandshake;
     use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
@@ -41,11 +41,11 @@ mod security_selectors {
                     types: &[SecurityType],
                     _: ProtocolVersion,
                     auth_identity: &mut GenericAuthIdentity,
-                ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
+                ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
                     if types.contains(&$security_type) {
-                        Some(Box::new(<$security>::new(auth_identity.try_into().ok()?)))
+                        Ok(Some(Box::new(<$security>::new(auth_identity.try_into()?))))
                     } else {
-                        None
+                        Ok(None)
                     }
                 }
 
@@ -56,7 +56,28 @@ mod security_selectors {
         };
     }
 
-    create_security_selector!(NoSecuritySelector, NoSecurityHandshake, SecurityType::NONE);
+    #[derive(Debug)]
+    pub struct NoSecuritySelector;
+
+    impl SecuritySelector for NoSecuritySelector {
+        fn select_security(
+            &self,
+            types: &[SecurityType],
+            _: ProtocolVersion,
+            auth_identity: &mut GenericAuthIdentity,
+        ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
+            if types.contains(&SecurityType::NONE) {
+                Ok(Some(Box::new(NoSecurityHandshake::new(auth_identity))))
+            } else {
+                Ok(None)
+            }
+        }
+
+        fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+            Box::new(Self)
+        }
+    }
+
     create_security_selector!(
         VncAuthenticationSecuritySelector,
         VncAuthenticationHandshake,
@@ -77,19 +98,19 @@ mod security_selectors {
             types: &[SecurityType],
             version: ProtocolVersion,
             auth_identity: &mut GenericAuthIdentity,
-        ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
+        ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
             if types.contains(&SecurityType::ULTRA) {
-                Some(Box::new(UltraSecurityHandshake::new(
-                    auth_identity.try_into().ok()?,
+                Ok(Some(Box::new(UltraSecurityHandshake::new(
+                    auth_identity.try_into()?,
                     self.boxed_clone(),
                     version,
-                )))
+                ))))
             } else if types.contains(&SecurityType::VNC_AUTHENTICATION) {
-                Some(Box::new(VncAuthenticationHandshake::new(
-                    auth_identity.try_into().ok()?,
-                )))
+                Ok(Some(Box::new(VncAuthenticationHandshake::new(
+                    auth_identity.try_into()?,
+                ))))
             } else {
-                None
+                Ok(None)
             }
         }
 
@@ -107,17 +128,19 @@ mod security_selectors {
             types: &[SecurityType],
             version: ProtocolVersion,
             auth_identity: &mut GenericAuthIdentity,
-        ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
+        ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
             if types.contains(&SecurityType::ULTRA) {
-                Some(Box::new(UltraSecurityHandshake::new(
-                    auth_identity.try_into().ok()?,
+                Ok(Some(Box::new(UltraSecurityHandshake::new(
+                    auth_identity.try_into()?,
                     self.boxed_clone(),
                     version,
-                )))
+                ))))
             } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
-                Some(Box::new(MsLogon2SecurityHandshake::new(auth_identity.try_into().ok()?)))
+                Ok(Some(Box::new(MsLogon2SecurityHandshake::new(
+                    auth_identity.try_into()?,
+                ))))
             } else {
-                None
+                Ok(None)
             }
         }
 
@@ -137,21 +160,16 @@ mod security_selectors {
             types: &[SecurityType],
             _: ProtocolVersion,
             auth_identity: &mut GenericAuthIdentity,
-        ) -> Option<Box<dyn SecurityHandshake<SecurityType>>> {
+        ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
             if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
-                Some(Box::new(
-                    RsaAesNeSecurityHandshake::new_with_client_key(
-                        auth_identity.try_into().ok()?,
-                        self.client_key.clone(),
-                    )
-                    .ok()?,
-                ))
+                Ok(Some(Box::new(RsaAesNeSecurityHandshake::new_with_client_key(
+                    auth_identity.try_into()?,
+                    self.client_key.clone(),
+                )?)))
             } else if types.contains(&SecurityType::RSA_AES) {
-                Some(Box::new(
-                    RsaAesSecurityHandshake::new(auth_identity.try_into().ok()?).ok()?,
-                ))
+                Ok(Some(Box::new(RsaAesSecurityHandshake::new(auth_identity.try_into()?)?)))
             } else {
-                None
+                Ok(None)
             }
         }
 

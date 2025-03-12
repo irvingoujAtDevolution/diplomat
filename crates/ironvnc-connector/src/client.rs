@@ -308,14 +308,12 @@ impl Sequence for ClientConnector {
                 let security_types =
                     decode_security_types(input, version).map_err(|err| ConnectorError::general(err.context))?;
 
-                let Some(handshake) =
-                    self.security_selector
-                        .select_security(&security_types, version, &mut self.auth_identity)
-                else {
-                    return Err(ConnectorError::general(
+                let handshake = self
+                    .security_selector
+                    .select_security(&security_types, version, &mut self.auth_identity)?
+                    .ok_or(ConnectorError::general(
                         "server did not send any supported security type",
-                    ));
-                };
+                    ))?;
 
                 let security_type = handshake.security_type();
 
@@ -572,7 +570,7 @@ pub trait SecuritySelector: Send + Sync + Debug {
         types: &[SecurityType],
         version: ProtocolVersion,
         auth_identity: &mut GenericAuthIdentity,
-    ) -> Option<Box<dyn SecurityHandshake<SecurityType>>>; // QUESTION: Why shouldn't  we return an Result?
+    ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>>;
 
     fn boxed_clone(&self) -> Box<dyn SecuritySelector>;
 }

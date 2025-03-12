@@ -99,7 +99,7 @@ impl Sequence for UltraSecurityHandshake {
 
                 let handshake = self
                     .security_selector
-                    .select_security(&security_types, self.version, &mut self.identity.0)
+                    .select_security(&security_types, self.version, &mut self.identity.0)?
                     .ok_or(ConnectorError::general(
                         "Ultra server did not send any supported security type",
                     ))?;
