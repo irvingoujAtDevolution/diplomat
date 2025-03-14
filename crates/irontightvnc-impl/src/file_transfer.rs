@@ -19,6 +19,8 @@ impl TightFileTransferCtx {
     pub fn file_transfer_cancel(&mut self, reason: &str, out: &mut WriteBuf) -> SessionResult<()> {
         match &self.status {
             FileTransferStatus::DownloadPending { .. } | FileTransferStatus::ActiveDownload(_) => {
+                self.remove_downloaded_file()?;
+
                 FileDownloadCancel {
                     reason: VncStr::from(reason),
                 }
@@ -38,6 +40,15 @@ impl TightFileTransferCtx {
         self.status = FileTransferStatus::Idle;
 
         Ok(())
+    }
+
+    pub fn remove_downloaded_file(&mut self) -> SessionResult<()> {
+        match &mut self.status {
+            FileTransferStatus::ActiveDownload(FileDownloadCtx { storage, .. }) => {
+                self.fs_provider.remove_storage(storage)
+            }
+            _ => Ok(()),
+        }
     }
 
     pub fn storage(&self) -> Option<&FileTransferStorage> {

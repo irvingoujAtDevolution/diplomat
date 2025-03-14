@@ -316,6 +316,8 @@ impl MessageHandler for FileDownloadFailedHandler {
         let message = FileDownloadFailed::decode(frame)?;
         debug!(?message, "Received");
 
+        file_transfer_ctx.remove_downloaded_file()?;
+
         file_transfer_ctx.status = FileTransferStatus::Idle;
 
         ctx.event_queue
