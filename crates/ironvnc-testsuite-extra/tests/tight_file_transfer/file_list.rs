@@ -62,12 +62,21 @@ fn file_list_request_succeeded() {
             SessionEvent::FileTransfer(FileTransferEvent::ReceivedContent(ContentType::DirectoryContent {
                 path: requested_dirname.to_owned(),
                 entries: vec![
+                    // The client adds a `..` directory to enable navigation to the parent directory.
+                    RemoteObject {
+                        ty: RemoteObjectType::Directory,
+                        creation_time: None,
+                        access_time: None,
+                        write_time: None,
+                        size: None,
+                        name: "..".to_string(),
+                    },
                     RemoteObject {
                         ty: RemoteObjectType::Directory,
                         creation_time: OffsetDateTime::from_unix_timestamp(test_dir_mod_time_unix as i64).ok(),
                         access_time: OffsetDateTime::from_unix_timestamp(test_dir_mod_time_unix as i64).ok(),
                         write_time: OffsetDateTime::from_unix_timestamp(test_dir_mod_time_unix as i64).ok(),
-                        size: u32::MAX as u64,
+                        size: Some(u32::MAX as u64),
                         name: "test_dir".to_string(),
                     },
                     RemoteObject {
@@ -75,7 +84,7 @@ fn file_list_request_succeeded() {
                         creation_time: OffsetDateTime::from_unix_timestamp(test_file_mod_time_unix as i64).ok(),
                         access_time: OffsetDateTime::from_unix_timestamp(test_file_mod_time_unix as i64).ok(),
                         write_time: OffsetDateTime::from_unix_timestamp(test_file_mod_time_unix as i64).ok(),
-                        size: 1024u64,
+                        size: Some(1024u64),
                         name: "test_file".to_string(),
                     },
                 ],

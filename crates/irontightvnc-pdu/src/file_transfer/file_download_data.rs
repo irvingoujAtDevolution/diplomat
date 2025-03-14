@@ -98,7 +98,8 @@ impl EncodeBody for FileDownloadData<'_> {
             FileData::ModTime(mod_time) => {
                 // Compressed size is 0 when the message with mod time is sent.
                 dst.write_u16(0);
-                dst.write_u32(mod_time.0);
+                // The TightVNC server sends the `mod time` in LE byte order.
+                dst.write_u32_le(mod_time.0);
             }
         }
 
@@ -124,7 +125,8 @@ impl<'a, 'de: 'a> DecodeBody<'de> for FileDownloadData<'a> {
 
         let file_data = if real_size == compressed_size && compressed_size == 0 {
             ensure_size!(in: src, size: ModTime::SIZE);
-            FileData::ModTime(ModTime(src.read_u32()))
+            // The TightVNC server sends the `mod time` in LE byte order.
+            FileData::ModTime(ModTime(src.read_u32_le()))
         } else {
             ensure_size!(in: src, size: compressed_size);
             FileData::FileContent(VncSlice::from_slice(src.read_slice(compressed_size)))

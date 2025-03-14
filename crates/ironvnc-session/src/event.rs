@@ -303,7 +303,7 @@ pub struct RemoteObject {
     pub creation_time: Option<OffsetDateTime>,
     pub access_time: Option<OffsetDateTime>,
     pub write_time: Option<OffsetDateTime>,
-    pub size: u64,
+    pub size: Option<u64>,
     pub name: alloc::string::String,
 }
 

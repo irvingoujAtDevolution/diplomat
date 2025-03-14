@@ -4,7 +4,7 @@ use iced::widget::{
 use iced::{Task, Theme};
 use iced_core::Length;
 use iced_winit::runtime::Program;
-use ironvnc_softbuffer::{RemoteDrive, RemoteItem, RemoteItemType};
+use ironvnc_softbuffer::{FileTransferUiSettings, RemoteDrive, RemoteItem, RemoteItemType};
 use time::UtcOffset;
 use time::macros::format_description;
 use tracing::warn;
@@ -17,6 +17,7 @@ const CREATE_BUTTON_TEXT: &str = "Create Directory";
 const DOWNLOAD_BUTTON_TEXT: &str = "Download";
 const DELETE_BUTTON_TEXT: &str = "Delete";
 const RENAME_BUTTON_TEXT: &str = "Rename";
+const CANCEL_BUTTON_TEXT: &str = "Cancel";
 const COMPRESSION_CHECKBOX_TEXT: &str = "Compression";
 
 pub trait FileTransferUiMessageSender {
@@ -29,6 +30,7 @@ pub trait FileTransferUiMessageSender {
     fn delete_item(&self, path: String, name: String);
     fn create_directory(&self, parent: String, directory_name: String);
     fn rename_item(&self, path: String, name: String, new_name: String);
+    fn cancel_file_transfer(&self);
 }
 
 #[derive(Debug, Clone)]
@@ -47,6 +49,8 @@ pub enum FileTransferUiMessage {
     RenameItem,
     ChangeInputState(InputState),
     InputChanged(String),
+    CancelFileTransfer,
+    SetSettings(FileTransferUiSettings),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -95,6 +99,7 @@ pub struct FileTransferUi<S: FileTransferUiMessageSender> {
     compression: bool,
     file_transfer_progress: FileTransferState,
     input_state: InputState,
+    ui_settings: FileTransferUiSettings,
     file_transfer_ui: S,
 }
 
@@ -107,6 +112,7 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
             compression: true,
             file_transfer_progress: FileTransferState::Idle,
             input_state: InputState::Invisible,
+            ui_settings: FileTransferUiSettings::default(),
             file_transfer_ui,
         }
     }
@@ -131,19 +137,22 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
         scrollable(
             container(
                 column(self.current_directory.entries.iter().map(|file_data| {
-                    let file_name = text(file_data.name.to_owned()).width(Length::FillPortion(6));
+                    let mut row = row![text(file_data.name.clone()).width(Length::FillPortion(6))];
 
-                    let file_write_time = text(format_file_write_time(file_data)).width(Length::FillPortion(3));
+                    // Conditionally add last modified time column
+                    if self.ui_settings.last_modified_time {
+                        row = row.push(text(format_file_write_time(file_data)).width(Length::FillPortion(3)));
+                    }
 
-                    let file_size = text(format_file_size(file_data))
-                        .align_y(iced_core::alignment::Vertical::Center)
-                        .width(Length::FillPortion(1));
+                    row = row.push(
+                        text(format_file_size(file_data))
+                            .align_y(iced_core::alignment::Vertical::Center)
+                            .width(Length::FillPortion(1)),
+                    );
 
-                    let mut entry: Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> = button(
-                        row!(file_name, file_write_time, file_size).align_y(iced_core::alignment::Vertical::Center),
-                    )
-                    .on_press(FileTransferUiMessage::Select(file_data.clone()))
-                    .width(Length::Fill);
+                    let mut entry: Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> = button(row)
+                        .on_press(FileTransferUiMessage::Select(file_data.clone()))
+                        .width(Length::Fill);
 
                     if self.selected.as_ref() == Some(file_data) {
                         entry = entry.style(selected_button);
@@ -172,6 +181,11 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
 
     fn create_directory_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         let mut create_button = button(text(CREATE_BUTTON_TEXT)).padding(8);
+
+        if !self.ui_settings.create_remote_directory {
+            return create_button;
+        }
+
         if self.file_transfer_progress == FileTransferState::Idle
             && self.selected.is_none()
             && !self.current_directory.directory_path.is_empty()
@@ -195,7 +209,15 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
     fn download_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         let mut download_button = button(text(DOWNLOAD_BUTTON_TEXT)).padding(8);
 
+        if !self.ui_settings.download_file {
+            return download_button;
+        }
+
         if let Some(file_data) = &self.selected {
+            if !self.ui_settings.download_directory && file_data.ty == RemoteItemType::Directory {
+                return download_button;
+            }
+
             if file_data.name != PARENT_DIR_NAME
                 && self.file_transfer_progress == FileTransferState::Idle
                 && self.input_state == InputState::Invisible
@@ -208,6 +230,10 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
 
     fn delete_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         let mut delete_button = button(text(DELETE_BUTTON_TEXT)).padding(8);
+
+        if !self.ui_settings.delete_remote_directory {
+            return delete_button;
+        }
 
         if let Some(file_data) = &self.selected {
             if file_data.name != PARENT_DIR_NAME
@@ -222,6 +248,11 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
 
     fn rename_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         let mut rename_button = button(text(RENAME_BUTTON_TEXT)).padding(8);
+
+        if !self.ui_settings.rename_remote_directory {
+            return rename_button;
+        }
+
         if let Some(file_data) = &self.selected {
             if self.file_transfer_progress == FileTransferState::Idle && file_data.name != PARENT_DIR_NAME {
                 match self.input_state {
@@ -241,13 +272,25 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
         rename_button
     }
 
+    fn cancel_transfer_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
+        let cancel_button = button(text(CANCEL_BUTTON_TEXT));
+
+        if !self.ui_settings.cancel_transfer {
+            return cancel_button;
+        }
+
+        cancel_button.on_press(FileTransferUiMessage::CancelFileTransfer)
+    }
+
     fn compression_checkbox(&self) -> Column<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
-        column!(
-            checkbox(COMPRESSION_CHECKBOX_TEXT, self.compression)
-                .on_toggle(FileTransferUiMessage::CompressionCheckboxToggled)
-        )
-        .padding(8)
-        .align_x(iced::alignment::Horizontal::Center)
+        let mut checkbox = checkbox(COMPRESSION_CHECKBOX_TEXT, self.compression);
+        if self.ui_settings.compression {
+            checkbox = checkbox.on_toggle(FileTransferUiMessage::CompressionCheckboxToggled)
+        }
+
+        column!(checkbox)
+            .padding(8)
+            .align_x(iced::alignment::Horizontal::Center)
     }
 }
 
@@ -297,19 +340,23 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
                 }
             },
             FileTransferUiMessage::ItemDropped(path) => {
-                if !self.current_directory.directory_path.is_empty() {
-                    if self.file_transfer_progress == FileTransferState::Idle {
-                        self.file_transfer_progress = FileTransferState::Pending;
-                        self.file_transfer_ui.upload_item(
-                            path,
-                            self.current_directory.directory_path.clone(),
-                            self.compression,
-                        );
+                if self.ui_settings.upload_file {
+                    if !self.current_directory.directory_path.is_empty() {
+                        if self.file_transfer_progress == FileTransferState::Idle {
+                            self.file_transfer_progress = FileTransferState::Pending;
+                            self.file_transfer_ui.upload_item(
+                                path,
+                                self.current_directory.directory_path.clone(),
+                                self.compression,
+                            );
+                        } else {
+                            warn!("File transfer is in progress. Wait until it completes");
+                        }
                     } else {
-                        warn!("File transfer is in progress. Wait until it completes");
+                        warn!("Before sending the file to the server, select the directory where you want to save it");
                     }
                 } else {
-                    warn!("Before sending the file to the server, select the directory where you want to save it");
+                    warn!("File upload is not supported");
                 }
             }
             FileTransferUiMessage::DownloadItem(item) => {
@@ -322,8 +369,12 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
                             .download_directory(parent, item.name, self.compression)
                     }
                     RemoteItemType::File => {
-                        self.file_transfer_ui
-                            .download_file(parent, item.name, item.size, self.compression)
+                        if let Some(size) = item.size {
+                            self.file_transfer_ui
+                                .download_file(parent, item.name, size, self.compression)
+                        } else {
+                            warn!("Cannot download a file with an unknown size")
+                        }
                     }
                 }
             }
@@ -363,6 +414,12 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
                     let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
                 }
             }
+            FileTransferUiMessage::SetSettings(settings) => {
+                self.ui_settings = settings;
+            }
+            FileTransferUiMessage::CancelFileTransfer => {
+                self.file_transfer_ui.cancel_file_transfer();
+            }
         }
 
         Task::none()
@@ -386,7 +443,14 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
         content = content.push(buttons);
 
         if let FileTransferState::Ongoing { progress } = self.file_transfer_progress {
-            content = content.push(row!(progress_bar(0.0..=100.0, progress).style(green_progress_bar)).padding(10))
+            content = content.push(
+                row!(
+                    progress_bar(0.0..=100.0, progress).style(green_progress_bar),
+                    self.cancel_transfer_button()
+                )
+                .spacing(10)
+                .padding(10),
+            )
         };
 
         content = match &self.input_state {
@@ -420,7 +484,11 @@ pub fn format_file_size(item: &RemoteItem) -> String {
         return String::default();
     }
 
-    let mut size = (item.size + 1023) / 1024;
+    let Some(size) = item.size else {
+        return String::default();
+    };
+
+    let mut size = (size + 1023) / 1024;
     let mut unit = SIZE_UNITS[0];
 
     for size_unit in SIZE_UNITS.iter().skip(1) {

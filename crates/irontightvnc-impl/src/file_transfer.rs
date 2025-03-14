@@ -1,12 +1,14 @@
 use anyhow::{Context, bail};
 use irontightvnc_pdu::{FileData, FileDownloadCancel, FileDownloadData, FileUploadData, FileUploadFailed, ModTime};
 use ironvnc_core::{Encode, StaticName, VncSlice, VncStr, WriteBuf, cast_int};
-use ironvnc_file_transfer::{FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime};
+use ironvnc_file_transfer::{FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, WinPathBuf};
 use ironvnc_session::SessionResult;
 
 const FILE_CHUNK_SIZE: usize = 8192;
 
 pub struct TightFileTransferCtx {
+    pub current_dir: WinPathBuf,
+    pub requested_dir: Option<WinPathBuf>,
     pub status: FileTransferStatus,
     pub fs_provider: Box<dyn FileSystemProvider>,
 }

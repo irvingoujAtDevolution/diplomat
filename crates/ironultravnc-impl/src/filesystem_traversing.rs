@@ -90,7 +90,7 @@ pub(crate) fn handle_directory_packet(packet: DirectoryPacket, ctx: &mut Session
                             "write_time",
                             "Windows to Unix time cast"
                         )?),
-                        size: entry.size,
+                        size: Some(entry.size),
                         name: entry.name.to_string(),
                     };
 

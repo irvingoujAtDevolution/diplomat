@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 use ironvnc_softbuffer::{
-    ChildWindow, FileTransferStatus, FileTransferUiFactory, FileTransferWindow, FileTransferWindowContent, Window,
-    WindowEvent, WindowId,
+    ChildWindow, FileTransferStatus, FileTransferUiFactory, FileTransferUiSettings, FileTransferWindow,
+    FileTransferWindowContent, Window, WindowEvent, WindowId,
 };
 use ironvnc_ui::{
     Color, FileTransferState, FileTransferUi, FileTransferUiContent, FileTransferUiMessage, IcedWindow, Theme,
@@ -59,6 +59,13 @@ impl FileTransferWindow for NativeFileTransferWindow {
         Ok(())
     }
 
+    fn update_ui_settings(&mut self, settings: FileTransferUiSettings) -> anyhow::Result<()> {
+        self.file_transfer_ui
+            .queue_message(FileTransferUiMessage::SetSettings(settings));
+
+        Ok(())
+    }
+
     fn is_file_transfer_ongoing(&self) -> bool {
         let file_transfer = self.file_transfer_ui.application_view();
         file_transfer.is_file_transfer_ongoing()
@@ -101,13 +108,18 @@ impl NativeFileTransferUiFactory {
 }
 
 impl FileTransferUiFactory for NativeFileTransferUiFactory {
-    fn create(&self, window: Window) -> anyhow::Result<Box<dyn FileTransferWindow>> {
-        let iced_window = IcedWindow::new(
+    fn create(
+        &self,
+        window: Window,
+        ui_settings: FileTransferUiSettings,
+    ) -> anyhow::Result<Box<dyn FileTransferWindow>> {
+        let mut iced_window = IcedWindow::new(
             FileTransferUi::new(self.vnc_ui_event_handler.clone()),
             Theme::Dracula,
             window,
             Color::from_rgb8(43, 42, 51),
         )?;
+        iced_window.queue_message(FileTransferUiMessage::SetSettings(ui_settings));
         Ok(Box::new(NativeFileTransferWindow {
             file_transfer_ui: iced_window,
         }))

@@ -138,6 +138,13 @@ impl FileTransferUiMessageSender for VncUiEventHandler {
             }))
             .inspect_err(|error| error!(error = %error, "Error while sending rename message to the session"));
     }
+
+    fn cancel_file_transfer(&self) {
+        let _ = self
+            .tx
+            .send(UiEvent::FileTransferUi(FileTransferUiEvent::CancelFileTransfer))
+            .inspect_err(|error| error!(error = %error, "Error while sending cancel message to the session"));
+    }
 }
 
 impl From<VncUiEventHandler> for ironvnc_softbuffer::UiEventCallback {

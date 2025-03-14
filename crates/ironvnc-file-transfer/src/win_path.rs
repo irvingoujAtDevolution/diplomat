@@ -102,3 +102,11 @@ impl<'a> From<&'a str> for &'a WinPath {
         WinPath::new(value)
     }
 }
+
+impl ToOwned for WinPath {
+    type Owned = WinPathBuf;
+
+    fn to_owned(&self) -> Self::Owned {
+        WinPathBuf::from(&self.inner)
+    }
+}

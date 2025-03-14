@@ -581,13 +581,14 @@ async fn ignite_session(
     match security {
         SecurityType::ULTRA => {
             builder.add_preset(UltraPreset);
-            frontend_handle.emit_file_transfer_update_ui_settings(FileTransferUiSettings {
-                // Canceling the file transfer process and closing the file transfer window during an active transfer
-                // are not allowed due to the UltraVNC server issue.
-                // The server does not process incoming messages during the transfer,
-                // making it impossible to stop the file transfer using `Abort` message.
-                cancel_transfer: false,
-            });
+            frontend_handle.emit_file_transfer_update_ui_settings(
+                FileTransferUiSettings::all()
+                    // Canceling the file transfer process and closing the file transfer window during an active transfer
+                    // are not allowed due to the UltraVNC server issue.
+                    // The server does not process incoming messages during the transfer,
+                    // making it impossible to stop the file transfer using `Abort` message.
+                    .with_cancel_transfer(false),
+            );
         }
         SecurityType::TIGHT => {
             let server_init = server_init
@@ -596,7 +597,34 @@ async fn ignite_session(
                 .expect("TightServerInit is expected")
                 .clone();
 
-            builder.add_preset(TightPreset::new(server_init));
+            let preset = TightPreset::new(server_init);
+
+            let file_transfer_ui_settings = FileTransferUiSettings::new()
+                .with_download_file(preset.supported_messages.file_download_request)
+                .with_upload_file(
+                    preset.supported_messages.file_upload_request && preset.supported_messages.file_upload_data,
+                )
+                .with_cancel_transfer(
+                    preset.supported_messages.file_download_cancel && preset.supported_messages.file_upload_failed,
+                )
+                // TightVNC doesn't advertise this message as supported, but it has an implementation.
+                // Therefore, we will enable the UI button to allow creating remote directory.
+                .with_create_remote_directory(true)
+                // The TightVNC Server has an error in the logic used to convert Windows time format to the UNIX time format,
+                // specifically for the file list. So, the mod time data provided is incorrect.
+                // We specify this incorrect mod time for the entry for consistency, but it won't be used in the UI.
+                //
+                // Explanation: [here](conversion) server converts Windows time into Unix.
+                // And then, [here](setting) sets the data from HighPart. But after conversion, the mod time is located in LowPart.
+                // So the server will send us 0 because HighPart is empty.
+                //
+                // [conversion]: https://github.com/TurboVNC/tightvnc/blob/main/vnc_winsrc/winvnc/vncClient.cpp#L1295-L1297
+                // [setting]: https://github.com/TurboVNC/tightvnc/blob/main/vnc_winsrc/winvnc/vncClient.cpp#L1302
+                .with_last_modified_time(false);
+
+            frontend_handle.emit_file_transfer_update_ui_settings(file_transfer_ui_settings);
+
+            builder.add_preset(preset);
         }
         _ => {}
     }

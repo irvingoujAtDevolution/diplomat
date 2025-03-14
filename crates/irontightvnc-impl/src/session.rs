@@ -3,13 +3,13 @@ use irontightvnc_pdu::{
     FileCreateDirRequest, FileDownloadData, FileDownloadFailed, FileDownloadRequest, FileListData, FileListRequest,
     FileUploadCancel, FileUploadRequest, TightClientMessage, TightFileListFlags, TightServerInit, TightServerMessage,
 };
-use ironvnc_core::{Decode, Encode, Error, FindLength, StaticName, TypeTag, VncStr, WriteBuf, cast_int, cast_length};
+use ironvnc_core::{Decode, Encode, Error, FindLength, StaticName, TypeTag, VncStr, WriteBuf, cast_length};
 use ironvnc_file_transfer::action::{
     CreateRemoteDirectoryAction, FileDownloadAction, FileTransferAbortAction, FileTransferSendNextChunkAction,
     FileTransferSessionEndAction, FileTransferSessionOpenAction, FileTransferUploadAction,
     RequestDirectoryContentAction, RequestDrivesAction,
 };
-use ironvnc_file_transfer::{OffsetDateTime, WinPath};
+use ironvnc_file_transfer::{OffsetDateTime, WinPath, WinPathBuf};
 use ironvnc_session::{
     ContentType, Drive, DriveType, FileTransferEvent, FileTransferKind, MessageHandler, RemoteObject, RemoteObjectType,
     Session, SessionCtx, SessionEvent, SessionPreset, SessionResult, make_action_handler,
@@ -17,7 +17,10 @@ use ironvnc_session::{
 
 use crate::{FileDownloadCtx, FileTransferStatus, FileUploadCtx, TightFileTransferCtx};
 
-#[derive(Debug, Default)]
+const DRIVE_LIST_REQUEST_PATH: &str = "/";
+const PARENT_DIR_PATH: &str = "..";
+
+#[derive(Debug, Clone, Copy, Default)]
 pub struct TightServerSupportedMessages {
     pub file_list_request: bool,
     pub file_download_request: bool,
@@ -36,10 +39,6 @@ impl TightServerSupportedMessages {
     pub fn new() -> Self {
         Self::default()
     }
-}
-
-struct RequestDirectoryContent {
-    path: String,
 }
 
 #[derive(Debug)]
@@ -139,6 +138,11 @@ impl MessageHandler for FileListDataHandler {
     }
 
     fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], _: &mut WriteBuf) -> SessionResult<()> {
+        let file_transfer_ctx = ctx
+            .extensions
+            .get_mut::<TightFileTransferCtx>()
+            .context("received FileListData message without presented FileTransferCtx")?;
+
         let message = FileListData::decode(frame)?;
         debug!(?message, "Received");
 
@@ -153,38 +157,8 @@ impl MessageHandler for FileListDataHandler {
             return Ok(());
         }
 
-        match ctx.extensions.remove::<RequestDirectoryContent>() {
-            Some(directory_content) => {
-                let mut entries = Vec::with_capacity(message.size_data().len());
-                for (size_data, filename) in message.size_data().iter().zip(message.filenames()) {
-                    let entry_mod_time =
-                        OffsetDateTime::from_unix_timestamp(cast_int!(size_data.data, "timestamp")?).ok();
-
-                    let entry = RemoteObject {
-                        ty: if size_data.size == u32::MAX {
-                            RemoteObjectType::Directory
-                        } else {
-                            RemoteObjectType::File
-                        },
-                        creation_time: entry_mod_time,
-                        access_time: entry_mod_time,
-                        write_time: entry_mod_time,
-                        size: cast_int!(size_data.size, "file size")?,
-                        name: filename.to_string(),
-                    };
-
-                    entries.push(entry);
-                }
-
-                ctx.event_queue
-                    .enqueue(SessionEvent::FileTransfer(FileTransferEvent::ReceivedContent(
-                        ContentType::DirectoryContent {
-                            path: directory_content.path,
-                            entries,
-                        },
-                    )));
-            }
-            None => {
+        if let Some(dir) = file_transfer_ctx.requested_dir.take() {
+            if dir.as_str() == DRIVE_LIST_REQUEST_PATH {
                 // Format of the drive: "C:<NULL>".
                 let mut drives = Vec::with_capacity(message.filenames().len());
                 for filename in message.filenames() {
@@ -198,7 +172,52 @@ impl MessageHandler for FileListDataHandler {
                     .enqueue(SessionEvent::FileTransfer(FileTransferEvent::ReceivedContent(
                         ContentType::DrivesContent(drives),
                     )));
+            } else {
+                let parent_dir = dir.parent();
+
+                let num_entries = message.size_data().len() + usize::from(parent_dir.is_some());
+                let mut entries = Vec::with_capacity(num_entries);
+
+                if parent_dir.is_some() {
+                    entries.push(RemoteObject {
+                        ty: RemoteObjectType::Directory,
+                        creation_time: None,
+                        access_time: None,
+                        write_time: None,
+                        size: None,
+                        name: PARENT_DIR_PATH.to_string(),
+                    })
+                }
+
+                for (size_data, filename) in message.size_data().iter().zip(message.filenames()) {
+                    let entry_mod_time = OffsetDateTime::from_unix_timestamp(i64::from(size_data.data)).ok();
+
+                    let entry = RemoteObject {
+                        ty: if size_data.size == u32::MAX {
+                            RemoteObjectType::Directory
+                        } else {
+                            RemoteObjectType::File
+                        },
+                        creation_time: entry_mod_time,
+                        access_time: entry_mod_time,
+                        write_time: entry_mod_time,
+                        size: Some(u64::from(size_data.size)),
+                        name: filename.to_string(),
+                    };
+
+                    entries.push(entry);
+                }
+
+                ctx.event_queue
+                    .enqueue(SessionEvent::FileTransfer(FileTransferEvent::ReceivedContent(
+                        ContentType::DirectoryContent {
+                            path: dir.to_string(),
+                            entries,
+                        },
+                    )));
             }
+
+            file_transfer_ctx.current_dir = dir;
         }
 
         Ok(())
@@ -213,14 +232,18 @@ impl MessageHandler for FileDownloadDataHandler {
     }
 
     fn find_frame_length(&self, _: &SessionCtx, bytes: &[u8]) -> Result<Option<usize>, Error> {
-        FileDownloadRequest::find_frame_length(bytes)
+        FileDownloadData::find_frame_length(bytes)
     }
 
     fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()> {
-        let file_transfer_ctx = ctx
-            .extensions
-            .get_mut::<TightFileTransferCtx>()
-            .context("received FileDownloadData message without presented FileTransferCtx")?;
+        let file_transfer_ctx = ctx.extensions.get_mut::<TightFileTransferCtx>();
+
+        // If the session is closed during an active file downloading, some packets may still arrive.
+        // These packets should be ignored.
+        let Some(file_transfer_ctx) = file_transfer_ctx else {
+            info!("FileDownloadData message received after file transfer session has been closed.");
+            return Ok(());
+        };
 
         match &file_transfer_ctx.status {
             // If it's the first file data message, we need to create a download context.
@@ -268,7 +291,7 @@ impl MessageHandler for FileDownloadDataHandler {
         };
 
         let file_download_data = FileDownloadData::decode(frame)?;
-        debug!(?file_download_data, "Received");
+        debug!("Received FileDownloadData");
 
         let event = match file_download_ctx.handle_file_data(file_download_data) {
             Ok(written) => {
@@ -346,6 +369,12 @@ impl MessageHandler for FileUploadCancelHandler {
             .get_mut::<TightFileTransferCtx>()
             .context("FileTransferCtx must be present")?;
 
+        // If the server encounters an error, it may send multiple messages in response to previously sent FileData messages.
+        if let FileTransferStatus::Idle = file_transfer_ctx.status {
+            info!("FileUploadCancel message received, but the file transfer is already canceled");
+            return Ok(());
+        }
+
         let message = FileUploadCancel::decode(frame)?;
         debug!(?message, "Received");
 
@@ -365,6 +394,8 @@ fn on_session_open(
     ctx: &mut SessionCtx,
 ) -> SessionResult<()> {
     ctx.extensions.insert(TightFileTransferCtx {
+        current_dir: WinPathBuf::new(),
+        requested_dir: None,
         status: FileTransferStatus::Idle,
         fs_provider,
     });
@@ -383,10 +414,10 @@ fn on_session_end(_: FileTransferSessionEndAction, ctx: &mut SessionCtx, out: &m
 
     if file_transfer_ctx.is_active_file_transfer() {
         file_transfer_ctx.file_transfer_cancel("User canceled file transfer", out)?;
+        ctx.event_queue
+            .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished));
     }
 
-    ctx.event_queue
-        .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferFinished));
     ctx.event_queue
         .enqueue(SessionEvent::FileTransfer(FileTransferEvent::SessionEnded));
 
@@ -398,24 +429,46 @@ fn on_request_directory_content_action(
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
-    ctx.extensions
-        .insert(RequestDirectoryContent { path: path.to_string() });
+    let file_transfer_ctx = ctx
+        .extensions
+        .get_mut::<TightFileTransferCtx>()
+        .context("FileTransferCtx must be present")?;
+
+    if file_transfer_ctx.requested_dir.is_some() {
+        warn!("Directory content was requested, but the server has not responded to the previous content request yet.");
+        return Ok(());
+    }
 
     let flags = TightFileListFlags::empty();
 
     // TightVNC Server requires a leading slash in the path.
-    let mut normalized_path = "/".to_owned();
-    normalized_path.push_str(&path.normalize().to_string());
+    let mut formatted_path = "/".to_owned();
+    let normalized_path = path.normalize();
+    formatted_path.push_str(normalized_path.as_str());
 
-    FileListRequest::new(flags, VncStr::from(normalized_path))?.encode_buf(out)?;
+    FileListRequest::new(flags, VncStr::from(formatted_path))?.encode_buf(out)?;
+
+    file_transfer_ctx.requested_dir = Some(normalized_path);
 
     debug!(?path, "Requested the directory content");
 
     Ok(())
 }
 
-fn on_request_drives_action(_: RequestDrivesAction, out: &mut WriteBuf) -> SessionResult<()> {
-    FileListRequest::new(TightFileListFlags::empty(), VncStr::from("/"))?.encode_buf(out)?;
+fn on_request_drives_action(_: RequestDrivesAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let file_transfer_ctx = ctx
+        .extensions
+        .get_mut::<TightFileTransferCtx>()
+        .context("FileTransferCtx must be present")?;
+
+    if file_transfer_ctx.requested_dir.is_some() {
+        warn!("Drive list was requested, but the server has not responded to the previous content request yet.");
+        return Ok(());
+    }
+
+    file_transfer_ctx.requested_dir = Some(WinPathBuf::from(DRIVE_LIST_REQUEST_PATH));
+
+    FileListRequest::new(TightFileListFlags::empty(), VncStr::from(DRIVE_LIST_REQUEST_PATH))?.encode_buf(out)?;
 
     debug!("Requested drives");
 
@@ -428,9 +481,9 @@ fn on_create_remote_directory_action(
 ) -> SessionResult<()> {
     // TightVNC Server requires a leading slash in the path.
     let mut normalized_path = "/".to_owned();
-    normalized_path.push_str(&path.normalize().to_string());
+    normalized_path.push_str(path.normalize().as_str());
 
-    FileCreateDirRequest::new(VncStr::from(normalized_path.to_string()))?.encode_buf(out)?;
+    FileCreateDirRequest::new(VncStr::from(normalized_path))?.encode_buf(out)?;
 
     debug!(?path, "Requested to create a directory");
 
@@ -454,7 +507,7 @@ fn on_file_download_action(
 
     // TightVNC Server requires a leading slash in the path.
     let mut normalized_path = "/".to_owned();
-    normalized_path.push_str(&path.normalize().to_string());
+    normalized_path.push_str(path.normalize().as_str());
 
     FileDownloadRequest::new(0, 0, VncStr::from(normalized_path))?.encode_buf(out)?;
 

@@ -283,7 +283,9 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                 }
             }
             RemoteEvent::UpdateSettings(event) => match event {
-                UpdateSettingsEvent::FileTransferUi(settings) => self.file_transfer_ui.settings = settings,
+                UpdateSettingsEvent::FileTransferUi(settings) => {
+                    self.file_transfer_ui.settings = settings;
+                }
             },
         }
 

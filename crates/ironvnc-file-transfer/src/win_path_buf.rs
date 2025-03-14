@@ -1,3 +1,5 @@
+use core::borrow::Borrow;
+
 use crate::WinPath;
 
 ///  An owned, mutable Windows path (akin to [`String`]).
@@ -68,6 +70,12 @@ impl core::ops::Deref for WinPathBuf {
 
 impl AsRef<WinPath> for WinPathBuf {
     fn as_ref(&self) -> &WinPath {
+        WinPath::new(self.inner.as_str())
+    }
+}
+
+impl Borrow<WinPath> for WinPathBuf {
+    fn borrow(&self) -> &WinPath {
         WinPath::new(self.inner.as_str())
     }
 }
