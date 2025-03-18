@@ -1114,6 +1114,22 @@ fn poll_session_events(
                         frontend_handle.emit_file_transfer_status(FileTransferStatus::InProgress(completeness));
                     }
                 }
+                // The `winit` crate, which is used to dispatch events to the frontend, has an issue when processing
+                // a large batch of events. When the event queue becomes overloaded, `winit` may fail to emit
+                // all events to the handler and some events remains stuck in the queue.
+                // This results in delayed event processing, where the application is always lagging behind the latest events.
+                // The `EventLoop` struggles to catch up, and this state persists for the entire runtime of the application.
+                // The corresponding issue in `winit` - https://github.com/rust-windowing/winit/issues/4096
+                //
+                // This issue is related to the delta file transfer, where the server sends many messages almost simultaneously,
+                // flooding the event loop.
+                // To resolve this, we emit a `DeltaChunk` event instead of `TransferredChunk` for delta packets.
+                // This ensures that events will not overwhelm the event loop, because we don't emit any frontend events here.
+                FileTransferEvent::DeltaTransfer { size } => {
+                    if let Some(file_transfer_ctx) = &mut session.ctx.file_transfer_ctx {
+                        file_transfer_ctx.transferred_bytes += size;
+                    }
+                }
                 FileTransferEvent::FileTransferFinished {} => {
                     let file_transfer_ctx = session
                         .ctx

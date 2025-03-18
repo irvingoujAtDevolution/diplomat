@@ -3,7 +3,7 @@ use alloc::string::{String, ToString};
 use anyhow::{Context, anyhow, bail};
 use ironultravnc_pdu::file_transfer::{
     Abort, CommandRequest, CommandResponseStatus, CommandType, FileAcceptHeader, FileAcceptHeaderStatus, FileHeader,
-    FileStatus, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferHeaderResponse,
+    FilePacket, FileStatus, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferHeaderResponse,
     UltraFileTransferVersion,
 };
 use ironvnc_core::{Decode, Encode, EncodingId, Error, FindLength, TypeTag, VncStr, WriteBuf, cast_int, cast_length};
@@ -150,12 +150,17 @@ impl MessageHandler for UltraFileTransferHandler {
                     bail!("server sent FilePacket, but there isn't an ongoing download");
                 };
 
+                let delta_packet = matches!(file_packet, FilePacket::Delta(_));
+
                 match file_transfer.write_file_chunk(file_packet) {
                     Ok(read) => {
-                        ctx.event_queue
-                            .enqueue(SessionEvent::FileTransfer(FileTransferEvent::TransferredChunk {
-                                size: read,
-                            }))
+                        let event = if delta_packet {
+                            FileTransferEvent::DeltaTransfer { size: read }
+                        } else {
+                            FileTransferEvent::TransferredChunk { size: read }
+                        };
+
+                        ctx.event_queue.enqueue(SessionEvent::FileTransfer(event));
                     }
                     Err(err) => {
                         abort_file_transfer_session(ctx, out)?;
@@ -527,10 +532,15 @@ fn on_send_next_file_chunk_impl(ctx: &mut SessionCtx, out: &mut WriteBuf) -> Ses
 
         let size = file_packet.size()?;
 
+        let event = if let FilePacket::Delta(_) = file_packet {
+            FileTransferEvent::DeltaTransfer { size }
+        } else {
+            FileTransferEvent::TransferredChunk { size }
+        };
+
         UltraFileTransfer::FilePacket(file_packet).encode_buf(out)?;
 
-        ctx.event_queue
-            .enqueue(SessionEvent::FileTransfer(FileTransferEvent::TransferredChunk { size }));
+        ctx.event_queue.enqueue(SessionEvent::FileTransfer(event));
     }
 
     Ok(())

@@ -418,10 +418,17 @@ fn input_file_packets(
                 FilePacket::Delta(delta) => *delta as usize,
             };
 
-            assert_eq!(
-                SessionEvent::FileTransfer(FileTransferEvent::TransferredChunk { size: packet_size }),
-                session_events[0]
-            );
+            if matches!(packet, FilePacket::Delta(_)) {
+                assert_eq!(
+                    SessionEvent::FileTransfer(FileTransferEvent::DeltaTransfer { size: packet_size }),
+                    session_events[0]
+                );
+            } else {
+                assert_eq!(
+                    SessionEvent::FileTransfer(FileTransferEvent::TransferredChunk { size: packet_size }),
+                    session_events[0]
+                );
+            }
         }
     }
 
@@ -818,10 +825,17 @@ fn verify_file_packets(
                 };
                 expected = &expected[next_start..];
 
-                assert_eq!(
-                    SessionEvent::FileTransfer(FileTransferEvent::TransferredChunk { size: packet.size()? }),
-                    session_events[0]
-                );
+                if matches!(packet, FilePacket::Delta(_)) {
+                    assert_eq!(
+                        SessionEvent::FileTransfer(FileTransferEvent::DeltaTransfer { size: packet.size()? }),
+                        session_events[0]
+                    );
+                } else {
+                    assert_eq!(
+                        SessionEvent::FileTransfer(FileTransferEvent::TransferredChunk { size: packet.size()? }),
+                        session_events[0]
+                    );
+                }
             }
             _ => panic!("Expect only UltraFileTransfer::FilePacket"),
         }

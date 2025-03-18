@@ -182,6 +182,9 @@ pub enum FileTransferEvent {
     },
     /// Received or sent a file chunk.
     TransferredChunk { size: usize },
+    /// Received or sent a delta file transfer size.
+    /// Peer acknowledged that the `size` of bytes are already downloaded, thus the sender should skip them.
+    DeltaTransfer { size: usize },
     /// File transfer finished.
     FileTransferFinished,
     /// File transferred finished with an error.
@@ -225,6 +228,11 @@ impl PartialEq for FileTransferEvent {
                 FileTransferEvent::TransferredChunk { size: rhs_size },
             ) => lhs_size == rhs_size,
             (FileTransferEvent::TransferredChunk { .. }, _) => false,
+            (
+                FileTransferEvent::DeltaTransfer { size: lhs_size },
+                FileTransferEvent::DeltaTransfer { size: rhs_size },
+            ) => lhs_size == rhs_size,
+            (FileTransferEvent::DeltaTransfer { .. }, _) => false,
             (FileTransferEvent::FileTransferFinished, FileTransferEvent::FileTransferFinished) => true,
             (FileTransferEvent::FileTransferFinished, _) => false,
             (
