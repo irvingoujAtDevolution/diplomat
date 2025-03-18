@@ -109,7 +109,9 @@ impl FileDownloadCtx {
             }
         };
 
-        self.remaining_bytes -= written;
+        // TightVNC Server sends incorrect file size for files larger than `u32::MAX`.
+        // Therefore, we use `saturating_sub` to prevent overflow when subtracting.
+        self.remaining_bytes = self.remaining_bytes.saturating_sub(written);
 
         Ok(written)
     }
