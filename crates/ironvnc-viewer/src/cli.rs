@@ -82,7 +82,7 @@ pub struct Args {
     /// Specify whether to request a shared session when it is already in use.
     ///
     /// Specific for iDRAC.
-    #[arg(long, default_value = "true")]
+    #[arg(long)]
     pub request_shared_session: bool,
 
     /// Specify the access mode granted when the other user requests a shared session.
