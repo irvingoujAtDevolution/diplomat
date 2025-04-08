@@ -230,7 +230,7 @@ impl MvsDecoder {
                         }
 
                         let match_id = if x_tile == x_start {
-                            tile_id - self.tiles_per_row + ((region.width + 7) / 8) - 1
+                            tile_id - self.tiles_per_row + region.width.div_ceil(8) - 1
                         } else {
                             tile_id - 1
                         };

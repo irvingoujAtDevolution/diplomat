@@ -35,15 +35,15 @@ impl Hint for ScreenHint {
 /// FramebufferUpdateRequest with incremental set to zero.
 ///
 /// The pseudo-rectangle's x-position indicates the reason for the change:
-/// * 0 -    The screen layout was changed via non-RFB means on the server.
-///          For example the server may have provided means for server-side
-///          applications to manipulate the screen layout.
-///          This code is also used when the client sends a non-incremental FrameBufferUpdateRequest
-/// * 1 -    The client receiving this message requested a change of the screen layout.
-///          The change may or may not have happened depending on server policy or available resources.
-///          The status code in the y-position field must be used to determine which.
-/// * 2 -    Another client requested a change of the screen layout and the server approved it.
-///          A rectangle with this code is never sent if the server denied the request to learn the server's current state.
+/// * 0 - The screen layout was changed via non-RFB means on the server.
+///   For example the server may have provided means for server-side
+///   applications to manipulate the screen layout.
+///   This code is also used when the client sends a non-incremental FrameBufferUpdateRequest
+/// * 1 - The client receiving this message requested a change of the screen layout.
+///   The change may or may not have happened depending on server policy or available resources.
+///   The status code in the y-position field must be used to determine which.
+/// * 2 - Another client requested a change of the screen layout and the server approved it.
+///   A rectangle with this code is never sent if the server denied the request to learn the server's current state.
 ///
 /// More reasons may be added in the future.
 /// Clients should treat an unknown value as a server-side change (i.e. as if x-position was set to zero).

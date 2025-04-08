@@ -83,7 +83,7 @@ impl CursorImageDecoder {
         let pixels_rgb = image.pixels();
         let bitmask = image.bitmask();
 
-        let bitmask_stride = (usize::from(width) + 7) / 8;
+        let bitmask_stride = usize::from(width).div_ceil(8);
 
         assert_eq!(
             header.encoding_type,

@@ -93,7 +93,7 @@ impl Encode for FileChecksums<'_> {
         }
         .encode_cursor(dst)?;
 
-        if self.0.len() != 0 {
+        if !self.0.is_empty() {
             if let Ok(slice) = bytemuck::try_cast_slice(self.0.as_ref()) {
                 dst.write_slice(slice);
             } else {

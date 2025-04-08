@@ -495,7 +495,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
             RsaAesNeAuthState::PublicKeyExchange { .. } => Some(expect_next_frame!(PublicKeyExchange)),
             RsaAesNeAuthState::ChallengeExchange { .. } => Some(expect_next_frame!(ChallengeExchange)),
             RsaAesNeAuthState::HashExchange { .. } => Some(expect_next_frame!(RsaAesMessage)),
-            RsaAesNeAuthState::CredentialsExchange { .. } => Some(expect_next_frame!(RsaAesMessage)),
+            RsaAesNeAuthState::CredentialsExchange => Some(expect_next_frame!(RsaAesMessage)),
             RsaAesNeAuthState::Final => None,
         }
     }

@@ -78,7 +78,7 @@ impl Encoding for Cursor {
         let byte_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
 
         let pixels_size = width * height * byte_per_pixel;
-        let bitmask_size = ((width + 7) / 8) * height;
+        let bitmask_size = width.div_ceil(8) * height;
 
         let size = pixels_size + bitmask_size;
 
@@ -126,7 +126,7 @@ impl<'de> CursorImage<'de> {
         let byte_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
 
         let pixels_size = width * height * byte_per_pixel;
-        let bitmask_size = ((width + 7) / 8) * height;
+        let bitmask_size = width.div_ceil(8) * height;
 
         let size = pixels_size + bitmask_size;
 

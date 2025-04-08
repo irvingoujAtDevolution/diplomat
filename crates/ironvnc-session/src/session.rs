@@ -33,7 +33,7 @@ pub const MAIN_SCREEN_ID: u32 = 0;
 /// - [`MessageHandler`], for processing server messages.
 /// - [`RectangleHandler`], for processing framebuffer updates.
 /// - [`ActionHandler`], for processing client interactions, typically input from the end user
-///    (e.g.: keyboard input, etc).
+///   (e.g.: keyboard input, etc).
 ///
 /// All the handlers are stored in an erased way. This is good for compilation time and binary size,
 /// and crucially, allows extensions to be decoupled from each other.

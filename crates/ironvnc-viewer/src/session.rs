@@ -1130,7 +1130,7 @@ fn poll_session_events(
                         file_transfer_ctx.transferred_bytes += size;
                     }
                 }
-                FileTransferEvent::FileTransferFinished {} => {
+                FileTransferEvent::FileTransferFinished => {
                     let file_transfer_ctx = session
                         .ctx
                         .file_transfer_ctx

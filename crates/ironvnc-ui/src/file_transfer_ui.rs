@@ -488,14 +488,14 @@ pub fn format_file_size(item: &RemoteItem) -> String {
         return String::default();
     };
 
-    let mut size = (size + 1023) / 1024;
+    let mut size = size.div_ceil(1024);
     let mut unit = SIZE_UNITS[0];
 
     for size_unit in SIZE_UNITS.iter().skip(1) {
         if size < 1024 {
             break;
         }
-        size = (size + 1023) / 1024;
+        size = size.div_ceil(1024);
         unit = size_unit;
     }
 

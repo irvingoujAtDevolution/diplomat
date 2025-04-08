@@ -530,7 +530,7 @@ impl Encoding for Tight {
                         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
                         // > If the number of colors is 2, then each pixel is encoded in 1 bit, otherwise 8 bits are used to encode one pixel.
                         let indexes_length = if palette_size == 2 {
-                            ((rect_width + 7) / 8) * rect_height
+                            rect_width.div_ceil(8) * rect_height
                         } else {
                             rect_width * rect_height
                         };

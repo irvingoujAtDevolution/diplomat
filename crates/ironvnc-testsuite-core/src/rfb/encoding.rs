@@ -83,7 +83,7 @@ pub fn encoding_data(
                 let height = usize::from(height);
 
                 let pixels_size = width * height * bytes_per_pixel;
-                let bitmask_size = ((width + 7) / 8) * height;
+                let bitmask_size = width.div_ceil(8) * height;
 
                 let cursor_size = pixels_size + bitmask_size;
 

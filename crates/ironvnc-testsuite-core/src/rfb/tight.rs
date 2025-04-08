@@ -73,7 +73,7 @@ fn tight_palette_filter_strategy(
             out.extend_from_slice(&palette);
 
             let indexes_length = if palette_size == 2 {
-                ((width + 7) / 8) * height
+                width.div_ceil(8) * height
             } else {
                 width * height
             };
