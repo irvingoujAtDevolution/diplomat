@@ -491,6 +491,7 @@ impl Session {
 }
 
 /// Type token proving that the session is ready for processing a new frame
+#[derive(Debug)]
 pub struct ReadyToProcess {
     _priv: (),
 }

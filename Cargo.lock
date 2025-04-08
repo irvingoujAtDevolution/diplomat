@@ -2621,6 +2621,7 @@ dependencies = [
  "ironvencrypt-pdu",
  "ironvnc-async",
  "ironvnc-chat",
+ "ironvnc-clipboard-types",
  "ironvnc-compression",
  "ironvnc-connector",
  "ironvnc-core",

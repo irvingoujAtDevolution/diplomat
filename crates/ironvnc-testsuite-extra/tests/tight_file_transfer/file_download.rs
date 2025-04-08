@@ -9,13 +9,13 @@ use ironvnc_file_transfer::WinPathBuf;
 use ironvnc_file_transfer::action::{FileDownloadAction, FileTransferAbortAction, FileTransferSessionEndAction};
 use ironvnc_session::{FileTransferEvent, FileTransferKind, SessionEvent};
 use ironvnc_testsuite_extra::mock::{FailingFileSystemAPIProvider, InMemoryFileSystemProvider, InMemoryStorage};
+use ironvnc_testsuite_extra::random_data;
 use rstest::rstest;
 
 use crate::tight_file_transfer::{
     FILE_DATA_CHUNK_SIZE, FILE_TRANSFER_SUPPORTED, assert_encoded_expected_message, session_bootstrap,
     session_input_message, session_perform_action,
 };
-use crate::ultra_file_transfer::random_data;
 
 struct FileDownloadTestCase {
     file_data: Vec<FileDownloadData<'static>>,

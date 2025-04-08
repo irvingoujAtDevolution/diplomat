@@ -18,11 +18,13 @@ mod connection_sequence;
 mod filtered_stream;
 mod fuzz_regression;
 mod idrac_messages;
+mod rfbext_clipboard;
 mod rfbext_session;
 mod session;
 mod tight_file_transfer;
 mod ultra_file_transfer;
 mod vmware_session;
+
 #[test]
 #[should_panic]
 fn assert_extension_is_not_comparable() {

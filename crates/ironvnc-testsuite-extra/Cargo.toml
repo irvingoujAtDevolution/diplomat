@@ -23,8 +23,10 @@ ironvnc-session.workspace = true
 bytes = "1.9"
 tokio = { version = "1.43", features = ["rt", "macros"] }
 anyhow = "1.0"
+rand_core = { version = "0.6", features = ["getrandom"] }
 
 [dev-dependencies]
+ironvnc-clipboard-types.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 ironvnc-rfc6143-impl.workspace = true
 ironard-pdu.workspace = true
@@ -53,12 +55,8 @@ ironvnc-vmware-pdu.workspace = true
 ironvnc-vmware-impl.workspace = true
 ironvnc-stream-filter.workspace = true
 ironvnc-input.workspace = true
-bytes = "1.9"
 rsa = { version = "0.9", default-features = false }
-rand_core = { version = "0.6", features = ["getrandom"] }
 rand = "0.8.5"
 rstest = "0.24"
-tokio = { version = "1.43", features = ["rt", "macros"] }
 num-bigint-dig = { version = "0.8", default-features = false }
-anyhow = "1.0"
 pretty_assertions = "1.4"

@@ -16,7 +16,7 @@ use crate::common::{
     assert_encoded_expected_message, session_digest_framebuffer_update, session_input_message, session_perform_action,
 };
 
-fn session_bootstrap(width: u16, height: u16) -> (Session, ReadyToProcess) {
+pub fn rfbext_session_bootstrap(width: u16, height: u16) -> (Session, ReadyToProcess) {
     define_encoding_set! {
         pub struct RfbExtEncodingSet => enum RfbExtEncoding {
             ExtendedDesktopSize,
@@ -60,7 +60,7 @@ fn session_bootstrap(width: u16, height: u16) -> (Session, ReadyToProcess) {
 fn copy_rect_encoding() {
     let width = 5;
     let height = 5;
-    let (mut session, ready_to_process) = session_bootstrap(width, height);
+    let (mut session, ready_to_process) = rfbext_session_bootstrap(width, height);
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -131,7 +131,7 @@ fn copy_rect_encoding() {
 fn extended_desktop_size_pseudo_encoding() {
     let width = 1;
     let height = 1;
-    let (mut session, mut ready_to_process) = session_bootstrap(width, height);
+    let (mut session, mut ready_to_process) = rfbext_session_bootstrap(width, height);
     let mut session_events;
     let mut out = WriteBuf::new();
 
@@ -252,7 +252,7 @@ fn extended_desktop_size_pseudo_encoding() {
 fn desktop_size_pseudo_encoding() {
     let width = 1;
     let height = 1;
-    let (mut session, ready_to_process) = session_bootstrap(width, height);
+    let (mut session, ready_to_process) = rfbext_session_bootstrap(width, height);
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -297,7 +297,7 @@ fn desktop_size_pseudo_encoding() {
 fn desktop_name_pseudo_encoding() {
     let width = 20;
     let height = 100;
-    let (mut session, ready_to_process) = session_bootstrap(width, height);
+    let (mut session, ready_to_process) = rfbext_session_bootstrap(width, height);
     let mut out = WriteBuf::new();
 
     let new_name = VncStr::from("UpdatedName");
@@ -321,7 +321,7 @@ fn desktop_name_pseudo_encoding() {
 fn set_desktop_size_action_with_screen_config() {
     let width = 100;
     let height = 100;
-    let (mut session, mut ready_to_process) = session_bootstrap(width, height);
+    let (mut session, mut ready_to_process) = rfbext_session_bootstrap(width, height);
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -416,7 +416,7 @@ fn set_desktop_size_action_with_screen_config() {
 fn set_desktop_size_action_without_extended_desktop_size_before() {
     let width = 100;
     let height = 100;
-    let (mut session, ready_to_process) = session_bootstrap(width, height);
+    let (mut session, ready_to_process) = rfbext_session_bootstrap(width, height);
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -450,7 +450,7 @@ fn set_desktop_size_action_without_extended_desktop_size_before() {
 fn set_desktop_size_action_if_requested_size_is_the_same_does_nothing() {
     let width = 100;
     let height = 100;
-    let (mut session, ready_to_process) = session_bootstrap(width, height);
+    let (mut session, ready_to_process) = rfbext_session_bootstrap(width, height);
     let session_events;
     let mut out = WriteBuf::new();
 
@@ -476,7 +476,7 @@ fn set_desktop_size_action_if_requested_size_is_the_same_does_nothing() {
 fn end_of_continuous_updates() {
     let width = 100;
     let height = 100;
-    let (mut session, mut ready_to_process) = session_bootstrap(width, height);
+    let (mut session, mut ready_to_process) = rfbext_session_bootstrap(width, height);
     let mut out = WriteBuf::new();
 
     // First message indicates that server the extensions is supported.
@@ -503,7 +503,7 @@ fn end_of_continuous_updates() {
 fn fence_message() {
     let width = 100;
     let height = 100;
-    let (mut session, ready_to_process) = session_bootstrap(width, height);
+    let (mut session, ready_to_process) = rfbext_session_bootstrap(width, height);
     let mut out = WriteBuf::new();
 
     let payload = VncSlice::default();

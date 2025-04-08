@@ -6,18 +6,17 @@ use ironvnc_file_transfer::action::{
     FileTransferAbortAction, FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferUploadAction,
 };
 use ironvnc_session::{FileTransferEvent, FileTransferKind, ReadyToProcess, Session, SessionEvent, SessionResult};
-use ironvnc_testsuite_extra::HOST_PATH;
 use ironvnc_testsuite_extra::mock::{
     FailingFileSystemAPIProvider, FailingStorage, FileSystemProviderWithFailingStorage, InMemoryFileSystemProvider,
     InMemoryStorage, MockZipArchiver,
 };
+use ironvnc_testsuite_extra::{HOST_PATH, random_data};
 use rstest::rstest;
 
 use crate::tight_file_transfer::{
     FILE_DATA_CHUNK_SIZE, FILE_TRANSFER_SUPPORTED, assert_encoded_expected_message, session_bootstrap,
     session_input_message, session_perform_action,
 };
-use crate::ultra_file_transfer::random_data;
 
 struct FileUploadTestCase {
     file_payload: WriteBuf,
