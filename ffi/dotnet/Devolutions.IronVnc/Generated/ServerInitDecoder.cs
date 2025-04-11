@@ -11,12 +11,12 @@ namespace Devolutions.IronVnc;
 
 #nullable enable
 
-public partial class OwnedServerInit: IDisposable
+public partial class ServerInitDecoder: IDisposable
 {
-    private unsafe Raw.OwnedServerInit* _inner;
+    private unsafe Raw.ServerInitDecoder* _inner;
 
     /// <summary>
-    /// Creates a managed <c>OwnedServerInit</c> from a raw handle.
+    /// Creates a managed <c>ServerInitDecoder</c> from a raw handle.
     /// </summary>
     /// <remarks>
     /// Safety: you should not build two managed objects using the same raw handle (may causes use-after-free and double-free).
@@ -24,7 +24,7 @@ public partial class OwnedServerInit: IDisposable
     /// This constructor assumes the raw struct is allocated on Rust side.
     /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
     /// </remarks>
-    public unsafe OwnedServerInit(Raw.OwnedServerInit* handle)
+    public unsafe ServerInitDecoder(Raw.ServerInitDecoder* handle)
     {
         _inner = handle;
     }
@@ -32,7 +32,7 @@ public partial class OwnedServerInit: IDisposable
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>
-    public unsafe Raw.OwnedServerInit* AsFFI()
+    public unsafe Raw.ServerInitDecoder* AsFFI()
     {
         return _inner;
     }
@@ -49,14 +49,14 @@ public partial class OwnedServerInit: IDisposable
                 return;
             }
 
-            Raw.OwnedServerInit.Destroy(_inner);
+            Raw.ServerInitDecoder.Destroy(_inner);
             _inner = null;
 
             GC.SuppressFinalize(this);
         }
     }
 
-    ~OwnedServerInit()
+    ~ServerInitDecoder()
     {
         Dispose();
     }

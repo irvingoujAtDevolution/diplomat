@@ -15,11 +15,27 @@ public partial class Session: IDisposable
 {
     private unsafe Raw.Session* _inner;
 
-    public SessionCtx Ctx
+    public Displays Displays
     {
         get
         {
-            return GetCtx();
+            return GetDisplays();
+        }
+    }
+
+    public FrameBuffer FrameBuffer
+    {
+        get
+        {
+            return GetFrameBuffer();
+        }
+    }
+
+    public ResolutionQuality ResolutionQuality
+    {
+        set
+        {
+            SetResolutionQuality(value);
         }
     }
 
@@ -69,10 +85,7 @@ public partial class Session: IDisposable
         }
     }
 
-    /// <returns>
-    /// A <c>SessionCtx</c> allocated on Rust side.
-    /// </returns>
-    public SessionCtx GetCtx()
+    public void SetResolutionQuality(ResolutionQuality resolutionQuality)
     {
         unsafe
         {
@@ -80,8 +93,9 @@ public partial class Session: IDisposable
             {
                 throw new ObjectDisposedException("Session");
             }
-            Raw.SessionCtx* retVal = Raw.Session.GetCtx(_inner);
-            return new SessionCtx(retVal);
+            Raw.ResolutionQuality resolutionQualityRaw;
+            resolutionQualityRaw = (Raw.ResolutionQuality)resolutionQuality;
+            Raw.Session.SetResolutionQuality(_inner, resolutionQualityRaw);
         }
     }
 
@@ -256,6 +270,38 @@ public partial class Session: IDisposable
                 }
                 return new Bytes(retVal);
             }
+        }
+    }
+
+    /// <returns>
+    /// A <c>FrameBuffer</c> allocated on Rust side.
+    /// </returns>
+    public FrameBuffer GetFrameBuffer()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("Session");
+            }
+            Raw.FrameBuffer* retVal = Raw.Session.GetFrameBuffer(_inner);
+            return new FrameBuffer(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Displays</c> allocated on Rust side.
+    /// </returns>
+    public Displays GetDisplays()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("Session");
+            }
+            Raw.Displays* retVal = Raw.Session.GetDisplays(_inner);
+            return new Displays(retVal);
         }
     }
 

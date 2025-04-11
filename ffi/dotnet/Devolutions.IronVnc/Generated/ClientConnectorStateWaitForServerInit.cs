@@ -31,6 +31,14 @@ public partial class ClientConnectorStateWaitForServerInit: IDisposable
         }
     }
 
+    public ServerInitDecoder ServerInitDecoder
+    {
+        get
+        {
+            return GetServerInitDecoder();
+        }
+    }
+
     public ProtocolVersion Version
     {
         get
@@ -82,6 +90,22 @@ public partial class ClientConnectorStateWaitForServerInit: IDisposable
             }
             Raw.SecurityType* retVal = Raw.ClientConnectorStateWaitForServerInit.GetSecurity(_inner);
             return new SecurityType(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>ServerInitDecoder</c> allocated on Rust side.
+    /// </returns>
+    public ServerInitDecoder GetServerInitDecoder()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("ClientConnectorStateWaitForServerInit");
+            }
+            Raw.ServerInitDecoder* retVal = Raw.ClientConnectorStateWaitForServerInit.GetServerInitDecoder(_inner);
+            return new ServerInitDecoder(retVal);
         }
     }
 

@@ -17,7 +17,7 @@ public partial struct SessionBuilder
     private const string NativeLib = "DevolutionsIronVnc";
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionBuilder_new", ExactSpelling = true)]
-    public static unsafe extern SessionBuilder* New(OwnedServerInit* serverInit);
+    public static unsafe extern SessionBuilder* New(ServerInit* serverInit);
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionBuilder_with_default_encoding", ExactSpelling = true)]
     public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithDefaultEncoding(SessionBuilder* self);

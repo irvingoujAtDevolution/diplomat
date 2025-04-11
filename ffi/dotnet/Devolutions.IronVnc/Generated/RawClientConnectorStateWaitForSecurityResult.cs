@@ -22,6 +22,9 @@ public partial struct ClientConnectorStateWaitForSecurityResult
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnectorStateWaitForSecurityResult_get_security", ExactSpelling = true)]
     public static unsafe extern SecurityType* GetSecurity(ClientConnectorStateWaitForSecurityResult* self);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnectorStateWaitForSecurityResult_get_server_init_decoder", ExactSpelling = true)]
+    public static unsafe extern ServerInitDecoder* GetServerInitDecoder(ClientConnectorStateWaitForSecurityResult* self);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnectorStateWaitForSecurityResult_get_authenticated_data", ExactSpelling = true)]
     public static unsafe extern AuthenticatedData* GetAuthenticatedData(ClientConnectorStateWaitForSecurityResult* self);
 

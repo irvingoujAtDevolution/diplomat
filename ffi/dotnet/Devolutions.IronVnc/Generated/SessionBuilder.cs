@@ -32,15 +32,15 @@ public partial class SessionBuilder: IDisposable
     /// <returns>
     /// A <c>SessionBuilder</c> allocated on Rust side.
     /// </returns>
-    public static SessionBuilder New(OwnedServerInit serverInit)
+    public static SessionBuilder New(ServerInit serverInit)
     {
         unsafe
         {
-            Raw.OwnedServerInit* serverInitRaw;
+            Raw.ServerInit* serverInitRaw;
             serverInitRaw = serverInit.AsFFI();
             if (serverInitRaw == null)
             {
-                throw new ObjectDisposedException("OwnedServerInit");
+                throw new ObjectDisposedException("ServerInit");
             }
             Raw.SessionBuilder* retVal = Raw.SessionBuilder.New(serverInitRaw);
             return new SessionBuilder(retVal);

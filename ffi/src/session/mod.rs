@@ -28,8 +28,8 @@ pub mod ffi {
             Ok(event)
         }
 
-        pub fn get_ctx<'a>(&'a self) -> Box<SessionCtx<'a>> {
-            Box::new(SessionCtx(&self.0.ctx))
+        pub fn set_resolution_quality(&mut self, resolution_quality: ResolutionQuality) {
+            self.0.ctx.resolution_quality = resolution_quality.into();
         }
 
         pub fn poll_end(&mut self, must_poll: &mut MustPoll) -> Result<Box<ReadyToProcess>, Box<IronVncError>> {
@@ -98,6 +98,14 @@ pub mod ffi {
             let frame = ironvnc::core::decode_frame(&mut byte_mut, find_frame_length_fn)?;
             Ok(frame.map(|frame| Box::new(Bytes(frame))))
         }
+
+        pub fn get_frame_buffer(&self) -> Box<FrameBuffer> {
+            Box::new(FrameBuffer(self.0.ctx.framebuffer.to_owned()))
+        }
+
+        pub fn get_displays(&self) -> Box<Displays> {
+            Box::new(Displays(self.0.ctx.displays.clone().into_iter().collect()))
+        }
     }
 
     #[diplomat::opaque]
@@ -144,16 +152,9 @@ pub mod ffi {
         }
     }
 
-    #[diplomat::opaque]
-    pub struct SessionCtx<'a>(pub &'a ironvnc::session::SessionCtx);
-
-    impl<'a> SessionCtx<'a> {
-        pub fn get_frame_buffer(&'a self) -> Box<FrameBuffer> {
-            Box::new(FrameBuffer(self.0.framebuffer.to_owned()))
-        }
-
-        pub fn get_displays(&'a self) -> Box<Displays> {
-            Box::new(Displays(self.0.displays.clone().into_iter().collect()))
-        }
+    #[diplomat::enum_convert(ironvnc::session::ResolutionQuality)]
+    pub enum ResolutionQuality {
+        Low,
+        High,
     }
 }

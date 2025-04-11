@@ -26,7 +26,7 @@ public partial struct ClientConnectorStateConnected
     public static unsafe extern AuthenticatedData* GetAuthenticatedData(ClientConnectorStateConnected* self);
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnectorStateConnected_get_server_init", ExactSpelling = true)]
-    public static unsafe extern OwnedServerInit* GetServerInit(ClientConnectorStateConnected* self);
+    public static unsafe extern ServerInit* GetServerInit(ClientConnectorStateConnected* self);
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnectorStateConnected_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(ClientConnectorStateConnected* self);

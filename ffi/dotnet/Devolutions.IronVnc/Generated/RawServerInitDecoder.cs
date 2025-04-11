@@ -12,10 +12,10 @@ namespace Devolutions.IronVnc.Raw;
 #nullable enable
 
 [StructLayout(LayoutKind.Sequential)]
-public partial struct OwnedServerInit
+public partial struct ServerInitDecoder
 {
     private const string NativeLib = "DevolutionsIronVnc";
 
-    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "OwnedServerInit_destroy", ExactSpelling = true)]
-    public static unsafe extern void Destroy(OwnedServerInit* self);
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ServerInitDecoder_destroy", ExactSpelling = true)]
+    public static unsafe extern void Destroy(ServerInitDecoder* self);
 }

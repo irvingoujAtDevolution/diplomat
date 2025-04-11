@@ -19,8 +19,8 @@ public partial struct Session
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_pop_event", ExactSpelling = true)]
     public static unsafe extern SessionFfiResultOptBoxSessionEventBoxIronVncError PopEvent(Session* self, MustPoll* mustPoll);
 
-    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_get_ctx", ExactSpelling = true)]
-    public static unsafe extern SessionCtx* GetCtx(Session* self);
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_set_resolution_quality", ExactSpelling = true)]
+    public static unsafe extern void SetResolutionQuality(Session* self, ResolutionQuality resolutionQuality);
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_poll_end", ExactSpelling = true)]
     public static unsafe extern SessionFfiResultBoxReadyToProcessBoxIronVncError PollEnd(Session* self, MustPoll* mustPoll);
@@ -36,6 +36,12 @@ public partial struct Session
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_decode_frame", ExactSpelling = true)]
     public static unsafe extern SessionFfiResultOptBoxBytesBoxIronVncError DecodeFrame(Session* self, byte* input, nuint inputSz, ReadyToProcess* readyToProcess);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_get_frame_buffer", ExactSpelling = true)]
+    public static unsafe extern FrameBuffer* GetFrameBuffer(Session* self);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_get_displays", ExactSpelling = true)]
+    public static unsafe extern Displays* GetDisplays(Session* self);
 
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(Session* self);

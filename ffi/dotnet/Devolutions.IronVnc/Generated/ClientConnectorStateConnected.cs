@@ -31,7 +31,7 @@ public partial class ClientConnectorStateConnected: IDisposable
         }
     }
 
-    public OwnedServerInit ServerInit
+    public ServerInit ServerInit
     {
         get
         {
@@ -114,9 +114,9 @@ public partial class ClientConnectorStateConnected: IDisposable
     }
 
     /// <returns>
-    /// A <c>OwnedServerInit</c> allocated on Rust side.
+    /// A <c>ServerInit</c> allocated on Rust side.
     /// </returns>
-    public OwnedServerInit GetServerInit()
+    public ServerInit GetServerInit()
     {
         unsafe
         {
@@ -124,8 +124,8 @@ public partial class ClientConnectorStateConnected: IDisposable
             {
                 throw new ObjectDisposedException("ClientConnectorStateConnected");
             }
-            Raw.OwnedServerInit* retVal = Raw.ClientConnectorStateConnected.GetServerInit(_inner);
-            return new OwnedServerInit(retVal);
+            Raw.ServerInit* retVal = Raw.ClientConnectorStateConnected.GetServerInit(_inner);
+            return new ServerInit(retVal);
         }
     }
 
