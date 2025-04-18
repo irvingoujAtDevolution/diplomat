@@ -275,7 +275,7 @@ impl Session {
 
     /// Unregisters any handler interested by a specific action type, returning it if any.
     pub fn unregister_action_handler<A: SessionAction>(&mut self) -> Option<Box<dyn ActionHandler>> {
-        let type_id = A::type_id();
+        let type_id = TypeId::of::<A>();
         self.action_handlers.remove(&type_id)
     }
 
@@ -443,7 +443,7 @@ impl Session {
         action: &mut dyn SessionAction,
         out: &mut WriteBuf,
     ) -> SessionResult<()> {
-        let type_id = action.as_any().type_id();
+        let type_id = action.type_id();
         if let Some(handler) = self.action_handlers.get_mut(&type_id) {
             handler.handle(&mut self.ctx, action, out)?;
         } else {

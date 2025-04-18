@@ -1,14 +1,15 @@
 use alloc::boxed::Box;
+use core::any::Any;
 use core::fmt::Debug;
 
-use ironvnc_core::{AsAny, Secret, SecurityType};
+use ironvnc_core::{Secret, SecurityType};
 
 use crate::Sequence;
 use crate::server_init_decoder::ServerInitDecoder;
 
 pub const AES128_KEY_LEN: usize = 128 / 8;
 
-pub trait TransportUpgradeTypeContext: AsAny {}
+pub trait TransportUpgradeTypeContext: Any {}
 
 pub trait TransportUpgrade: Send + Sync + Debug {
     fn security_type(&self) -> SecurityType;

@@ -81,6 +81,8 @@ fn download_big_file() -> FileDownloadTestCase {
 #[case::download_small_file(download_small_file())]
 #[case::download_big_file(download_big_file())]
 fn file_download(#[case] case: FileDownloadTestCase) {
+    use std::any::Any;
+
     let FileDownloadTestCase {
         file_data,
         file_size,
@@ -123,7 +125,9 @@ fn file_download(#[case] case: FileDownloadTestCase) {
                 .unwrap()
                 .storage()
                 .unwrap();
-            let storage = storage.as_ref().as_any().downcast_ref::<InMemoryStorage>().unwrap();
+            let storage = (storage.as_ref() as &dyn Any)
+                .downcast_ref::<InMemoryStorage>()
+                .unwrap();
             assert_eq!(expected_payload.filled(), storage.filled());
         }
 

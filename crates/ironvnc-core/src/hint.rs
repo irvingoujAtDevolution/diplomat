@@ -1,9 +1,7 @@
 use core::any::Any;
 
-use crate::AsAny;
-
 /// Specifies a `str` representation of a name for a PDU.
-pub trait Hint: AsAny + Send + Sync + core::fmt::Debug + 'static {
+pub trait Hint: Any + Send + Sync + core::fmt::Debug + 'static {
     /// Returns str representation of a PDU's name.
     fn as_str(&self) -> &'static str;
 }
@@ -35,10 +33,10 @@ pub fn hint<T: GetHint>(value: &T) -> &'static dyn Hint {
 
 /// Downcasts the given hint.
 pub fn hint_downcast<T: Hint + Any>(hint: &dyn Hint) -> Option<&T> {
-    hint.as_any().downcast_ref()
+    (hint as &dyn Any).downcast_ref()
 }
 
 /// Checks whether the down-casted hint is of type `T`.
 pub fn hint_is<T: Hint + Any>(hint: &dyn Hint) -> bool {
-    hint.as_any().is::<T>()
+    (hint as &dyn Any).is::<T>()
 }

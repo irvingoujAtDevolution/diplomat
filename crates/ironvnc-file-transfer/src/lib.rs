@@ -12,9 +12,10 @@ pub use win_path_buf::*;
 extern crate alloc;
 
 use alloc::boxed::Box;
+use core::any::Any;
 use core::fmt::Debug;
 
-use ironvnc_core::{AsAny, WriteBuf};
+use ironvnc_core::WriteBuf;
 pub use time::{Date, Month, OffsetDateTime, Time};
 
 // TODO: Use core::io::Error in this module once it's release in 1.81
@@ -82,7 +83,7 @@ impl Clone for Box<dyn Container> {
 }
 
 /// File storage interface.
-pub trait Storage: StorageRead + StorageWrite + StorageAdvance + StorageRename + AsAny + Debug {
+pub trait Storage: StorageRead + StorageWrite + StorageAdvance + StorageRename + Any + Debug {
     /// Changes the timestamps of the underlying file.
     fn set_times(&mut self, times: FileTimes) -> anyhow::Result<()>;
 

@@ -14,8 +14,6 @@ pub use std::collections::HashMap as Map;
 #[macro_use]
 mod macros;
 
-mod as_any;
-pub use self::as_any::*;
 mod cursor;
 pub use self::cursor::*;
 mod decode;

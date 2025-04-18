@@ -1,6 +1,6 @@
-use core::any::TypeId;
+use core::any::{Any, TypeId};
 
-use ironvnc_core::{AsAny, EncodingId, RectangleHeader, WriteBuf};
+use ironvnc_core::{EncodingId, RectangleHeader, WriteBuf};
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 
 use crate::{Session, SessionCtx, SessionResult};
@@ -16,7 +16,7 @@ pub trait MessageHandler {
     fn handle(&mut self, ctx: &mut SessionCtx, frame: &[u8], out: &mut WriteBuf) -> SessionResult<()>;
 }
 
-pub trait RectangleHandler: AsAny {
+pub trait RectangleHandler: Any {
     fn interest(&self) -> EncodingId;
 
     fn handle(
@@ -31,7 +31,7 @@ pub trait RectangleHandler: AsAny {
 /// Marker trait for actions
 ///
 /// The purpose it mostly to avoid minor mistakes such as using a different type with a similar name.
-pub trait SessionAction: AsAny {}
+pub trait SessionAction: Any {}
 
 pub trait ActionHandler {
     fn interest(&self) -> TypeId;
@@ -746,8 +746,7 @@ mod helpers {
                 action: &mut dyn SessionAction,
                 out: &mut WriteBuf,
             ) -> SessionResult<()> {
-                let action: &InnerT = action
-                    .as_any_mut()
+                let action: &InnerT = (action as &dyn Any)
                     .downcast_ref()
                     .expect("action handler called with the wrong type");
                 self.inner.handle(ctx, action.clone(), out)

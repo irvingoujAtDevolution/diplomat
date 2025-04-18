@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::borrow::Cow;
 
 use ironultravnc_impl::{ULTRA_FT_BLOCK_SIZE, UltraFileTransferCtx, UltraPreset, ultra_file_transfer_chunk_checksum};
@@ -429,7 +430,9 @@ fn input_file_packets(
 fn verify_written_data(session: &Session, expected_payload: &WriteBuf) {
     let ft_ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
     let storage = ft_ctx.storage().unwrap();
-    let storage = storage.as_ref().as_any().downcast_ref::<InMemoryStorage>().unwrap();
+    let storage = (storage.as_ref() as &dyn Any)
+        .downcast_ref::<InMemoryStorage>()
+        .unwrap();
 
     assert_eq!(expected_payload.filled(), storage.filled())
 }

@@ -1,3 +1,5 @@
+use std::any::Any;
+
 use anyhow::{Context as _, anyhow};
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
@@ -342,9 +344,7 @@ fn ard_resize(width: usize, height: usize, ctx: &mut SessionCtx) {
                 let mut is_mvs_used = false;
                 if width != session.ctx.framebuffer.width() || height != session.ctx.framebuffer.height() {
                     if let Some(mut handler) = session.unregister_rectangle_handler(EncodingId::ARD_MVS) {
-                        let decoder = handler
-                            .as_mut()
-                            .as_any_mut()
+                        let decoder = (handler.as_mut() as &mut dyn Any)
                             .downcast_mut::<MvsRectangleHandler>()
                             .expect("MvsDecoder is expected to be registered for EncodingId::ARD_MVS");
 

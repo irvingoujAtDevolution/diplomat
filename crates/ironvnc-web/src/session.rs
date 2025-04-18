@@ -1,6 +1,7 @@
 #![allow(dead_code)] // FIXME: Warnings because of stubbed functions and codepaths
 #![allow(unused_variables)] // FIXME: Warnings because of stubbed functions and codepaths
 
+use std::any::Any;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
@@ -560,7 +561,7 @@ async fn connect(
                         .context()
                         .context("RA2 context is missed. Can't do transport upgrade")?;
 
-                    let Ok(context) = context.into_any().downcast::<Ra2Context>() else {
+                    let Ok(context) = (context as Box<dyn Any>).downcast::<Ra2Context>() else {
                         return Err(anyhow!("failed to downcast to Ra2Context").into());
                     };
 

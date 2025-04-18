@@ -1,4 +1,5 @@
-use ironvnc_core::AsAny;
+use core::any::Any;
+
 use tokio::io::{AsyncRead, AsyncWrite};
 
 mod codec;
@@ -9,7 +10,7 @@ pub use self::codec::{TokioRa2Codec, TokioVncCodec};
 pub use self::framed::{FilteredStream, LocalTokioFramed, LocalTokioStream, TokioFramed, TokioStream};
 pub use self::ra2::TokioRa2Stream;
 
-pub trait AsyncReadWrite: AsyncRead + AsyncWrite + Unpin + AsAny {}
+pub trait AsyncReadWrite: AsyncRead + AsyncWrite + Unpin + Any {}
 
 impl<T> AsyncReadWrite for T where T: AsyncRead + AsyncWrite + Unpin + 'static {}
 

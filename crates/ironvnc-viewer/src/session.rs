@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -244,9 +245,7 @@ impl TunnelSettings {
         let erased = erased.into_inner_no_leftover();
 
         // We have passed the VNC connection, so we can remove the filter.
-        let Ok(mut stream) = erased
-            .into_any()
-            .downcast::<FilteredStream<transport::WsStream<CompatWsType>>>()
+        let Ok(mut stream) = (erased as Box<dyn Any>).downcast::<FilteredStream<transport::WsStream<CompatWsType>>>()
         else {
             bail!("unable to downcast the stream");
         };
@@ -485,7 +484,7 @@ where
                         .context()
                         .context("RA2 context is missed. Can't do transport upgrade")?;
 
-                    let Ok(context) = context.into_any().downcast::<Ra2Context>() else {
+                    let Ok(context) = (context as Box<dyn Any>).downcast::<Ra2Context>() else {
                         bail!("Ra2Context downcast failed");
                     };
 
