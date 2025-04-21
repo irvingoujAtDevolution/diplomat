@@ -58,7 +58,7 @@ tracing-subscriber = { version = "0.3", features = ["time"] }
 
 # Utils
 anyhow = "1"
-smallvec = "1.13"
+smallvec = "1.15"
 rand_core = { version = "0.6", features = ["getrandom"] }
 bytes = "1.9"
 
