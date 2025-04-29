@@ -34,7 +34,7 @@ pub fn check_install(sh: &Shell) -> anyhow::Result<()> {
     install_formatting(sh)?;
     install_typos(sh)?;
     install_wasm2wat(sh)?;
-    install_web(sh)?;
+    web_install(sh)?;
 
     Ok(())
 }
@@ -678,7 +678,7 @@ fn install_wasm2wat(sh: &Shell) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn install_web(sh: &Shell) -> anyhow::Result<()> {
+pub fn web_install(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("WEB-INSTALL");
     let guard = sh.push_dir("./web-client/iron-remote-desktop-vnc");
 
