@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 use std::rc::Rc;
+use std::str::FromStr;
 use std::sync::Arc;
 
 use anyhow::{Context as _, anyhow, bail};
@@ -14,10 +15,13 @@ use futures_util::io::{ReadHalf, WriteHalf};
 use futures_util::{FutureExt as _, select};
 use gloo_net::websocket;
 use gloo_net::websocket::futures::WebSocket;
+use iron_remote_desktop::{CursorStyle, DesktopSize, Extension, IronErrorKind};
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, SetViewerInfoAction};
+use ironvnc::cfg::{EnabledEncodings, ParsedAccessMode};
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{EncodingId, Secret, SecurityType, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
+use ironvnc::idrac_pdu::AccessMode;
 use ironvnc::input::Keysym;
 use ironvnc::realvnc_impl::Ra2Context;
 use ironvnc::rfbext_impl::{CutTextActionExtended, RfbextPreset};
@@ -25,7 +29,8 @@ use ironvnc::rfc6143_impl::{
     KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction, rfc6143_preset,
 };
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
-use ironvnc::session::{MustPoll, ReadyToProcess, SessionEvent, SetDesktopSizeAction};
+use ironvnc::session::{MustPoll, ReadyToProcess, ResolutionQuality, SessionEvent, SetDesktopSizeAction};
+use ironvnc::ultravnc_impl::UltraDisplayMode;
 use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
@@ -36,17 +41,31 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlCanvasElement;
 
-use crate::DesktopSize;
 use crate::canvas::Canvas;
-use crate::clipboard::{ClipboardTransaction, JsClipboardCallbacks, VncWebClipboard};
-use crate::cursor::{CursorStyle, JsSetCursorStyleCallback, encode_cursor};
-use crate::error::{IronRdpError, IronRdpErrorKind};
+use crate::clipboard::{ClipboardData, JsClipboardCallbacks, VncWebClipboard};
+use crate::cursor::{JsSetCursorStyleCallback, encode_cursor};
+use crate::error::IronError;
 use crate::input::{InputEvent, InputTransaction};
 use crate::security_selector::WebSecuritySelector;
 
-#[wasm_bindgen]
 #[derive(Clone, Default)]
-pub struct SessionBuilder(Rc<RefCell<SessionBuilderInner>>);
+struct SessionOptions {
+    pub disable_cursor: bool,
+    pub enabled_encodings: EnabledEncodings,
+    pub disable_clipboard: bool,
+    pub disable_extended_clipboard: bool,
+    pub requested_desktop_size: Option<DesktopSize>,
+    pub ultra_virtual_display: bool,
+    pub resolution_quality: ResolutionQuality,
+    pub request_shared_session: bool,
+    pub vm_id: Option<String>,
+    pub sharing_approval_mode: Option<AccessMode>,
+    pub force_ws_port: bool,
+    pub force_firmware_v7: bool,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct SessionBuilder(Rc<RefCell<SessionBuilderInner>>);
 
 #[derive(Default)]
 struct SessionBuilderInner {
@@ -55,78 +74,67 @@ struct SessionBuilderInner {
     password: Option<String>,
     proxy_address: Option<String>,
     auth_token: Option<String>,
-    requested_desktop_size: Option<DesktopSize>,
     render_canvas: Option<HtmlCanvasElement>,
     set_cursor_style_callback: Option<js_sys::Function>,
     set_cursor_style_callback_context: Option<JsValue>,
     remote_clipboard_changed_callback: Option<js_sys::Function>,
     remote_received_format_list_callback: Option<js_sys::Function>,
     force_clipboard_update_callback: Option<js_sys::Function>,
+    session_options: SessionOptions,
 }
 
-#[wasm_bindgen]
-impl SessionBuilder {
-    pub fn new() -> SessionBuilder {
+impl iron_remote_desktop::SessionBuilder for SessionBuilder {
+    type Session = Session;
+    type Error = IronError;
+
+    fn create() -> Self {
         Self(Rc::new(RefCell::new(SessionBuilderInner::default())))
     }
 
     /// Required
-    pub fn username(&self, username: String) -> SessionBuilder {
+    fn username(&self, username: String) -> Self {
         self.0.borrow_mut().username = Some(username);
         self.clone()
     }
 
     /// Required
-    pub fn destination(&self, destination: String) -> SessionBuilder {
-        debug!("Currently, destination is ignored by IronVNC");
+    fn destination(&self, destination: String) -> Self {
         self.0.borrow_mut().destination = Some(destination);
         self.clone()
     }
 
     /// Optional
-    pub fn server_domain(&self, server_domain: String) -> SessionBuilder {
+    fn server_domain(&self, server_domain: String) -> Self {
         warn!("server_domain is ignored by IronVNC");
         self.clone()
     }
 
     /// Required
-    pub fn password(&self, password: String) -> SessionBuilder {
+    fn password(&self, password: String) -> Self {
         self.0.borrow_mut().password = Some(password);
         self.clone()
     }
 
     /// Required
-    pub fn proxy_address(&self, address: String) -> SessionBuilder {
+    fn proxy_address(&self, address: String) -> Self {
         self.0.borrow_mut().proxy_address = Some(address);
         self.clone()
     }
 
     /// Required
-    pub fn auth_token(&self, token: String) -> SessionBuilder {
+    fn auth_token(&self, token: String) -> Self {
         self.0.borrow_mut().auth_token = Some(token);
         self.clone()
     }
 
     /// Optional
-    pub fn pcb(&self, _: String) -> SessionBuilder {
-        warn!("pcb is ignored by IronVNC");
-        self.clone()
-    }
-
-    /// Optional
-    pub fn kdc_proxy_url(&self, kdc_proxy_url: Option<String>) -> SessionBuilder {
-        warn!("kdc_proxy_url is ignored by IronVNC");
-        self.clone()
-    }
-
-    /// Optional
-    pub fn desktop_size(&self, desktop_size: DesktopSize) -> SessionBuilder {
-        self.0.borrow_mut().requested_desktop_size = Some(desktop_size);
+    fn desktop_size(&self, desktop_size: DesktopSize) -> Self {
+        self.0.borrow_mut().session_options.requested_desktop_size = Some(desktop_size);
         self.clone()
     }
 
     /// Required
-    pub fn render_canvas(&self, canvas: HtmlCanvasElement) -> SessionBuilder {
+    fn render_canvas(&self, canvas: HtmlCanvasElement) -> Self {
         self.0.borrow_mut().render_canvas = Some(canvas);
         self.clone()
     }
@@ -148,41 +156,72 @@ impl SessionBuilder {
     /// - `none` (hide cursor); other arguments are `UNDEFINED`
     /// - `url` (custom cursor data URL); `cursor_data` contains the data URL with Base64-encoded
     ///   cursor bitmap; `hotspot_x` and `hotspot_y` are set to the cursor hotspot coordinates.
-    pub fn set_cursor_style_callback(&self, callback: js_sys::Function) -> SessionBuilder {
-        warn!("set_cursor_style_callback is ignored by IronVNC");
+    fn set_cursor_style_callback(&self, callback: js_sys::Function) -> Self {
         self.0.borrow_mut().set_cursor_style_callback = Some(callback);
         self.clone()
     }
 
     /// Optional
-    pub fn set_cursor_style_callback_context(&self, context: JsValue) -> SessionBuilder {
-        warn!("set_cursor_style_callback_context is ignored by IronVNC");
+    fn set_cursor_style_callback_context(&self, context: JsValue) -> Self {
         self.0.borrow_mut().set_cursor_style_callback_context = Some(context);
         self.clone()
     }
 
     /// Optional
-    pub fn remote_clipboard_changed_callback(&self, callback: js_sys::Function) -> SessionBuilder {
-        warn!("remote_clipboard_changed_callback is ignored by IronVNC");
+    fn remote_clipboard_changed_callback(&self, callback: js_sys::Function) -> Self {
         self.0.borrow_mut().remote_clipboard_changed_callback = Some(callback);
         self.clone()
     }
 
     /// Optional
-    pub fn remote_received_format_list_callback(&self, callback: js_sys::Function) -> SessionBuilder {
-        warn!("remote_received_format_list_callback is ignored by IronVNC");
+    fn remote_received_format_list_callback(&self, callback: js_sys::Function) -> Self {
         self.0.borrow_mut().remote_received_format_list_callback = Some(callback);
         self.clone()
     }
 
     /// Optional
-    pub fn force_clipboard_update_callback(&self, callback: js_sys::Function) -> SessionBuilder {
-        warn!("force_clipboard_update_callback is ignored by IronVNC");
+    fn force_clipboard_update_callback(&self, callback: js_sys::Function) -> Self {
         self.0.borrow_mut().force_clipboard_update_callback = Some(callback);
         self.clone()
     }
 
-    pub async fn connect(&self) -> Result<Session, IronRdpError> {
+    fn extension(&self, ext: Extension) -> Self {
+        iron_remote_desktop::extension_match! {
+            match ext;
+            |vm_id: String| { self.0.borrow_mut().session_options.vm_id = Some(vm_id) };
+            |force_firmware_v7: bool| { self.0.borrow_mut().session_options.force_firmware_v7 = force_firmware_v7 };
+            |force_ws_port: bool| { self.0.borrow_mut().session_options.force_ws_port = force_ws_port };
+            |enabled_encodings: String| {
+                match EnabledEncodings::from_str(&enabled_encodings) {
+                    Ok(encodings) => self.0.borrow_mut().session_options.enabled_encodings = encodings,
+                    Err(err) => error!(?err)
+                }
+            };
+            |disable_cursor: bool| { self.0.borrow_mut().session_options.disable_cursor = disable_cursor };
+            |disable_clipboard: bool| { self.0.borrow_mut().session_options.disable_clipboard = disable_clipboard };
+            |disable_extended_clipboard: bool| {
+                self.0.borrow_mut().session_options.disable_extended_clipboard = disable_extended_clipboard
+            };
+            |ultra_virtual_display: bool| { self.0.borrow_mut().session_options.ultra_virtual_display = ultra_virtual_display };
+            |resolution_quality: String| {
+                match ResolutionQuality::from_str(&resolution_quality) {
+                    Ok(quality) => self.0.borrow_mut().session_options.resolution_quality = quality,
+                    Err(err) => error!(?err)
+                }
+            };
+            |request_shared_session: bool| { self.0.borrow_mut().session_options.request_shared_session = request_shared_session };
+            |sharing_approval_mode: String| {
+                match ParsedAccessMode::from_str(&sharing_approval_mode) {
+                    Ok(access_mode) => self.0.borrow_mut().session_options.sharing_approval_mode = Some(access_mode.0),
+                    Err(err) => error!(?err)
+                }
+            };
+        }
+
+        self.clone()
+    }
+
+    async fn connect(&self) -> Result<Self::Session, Self::Error> {
         let ctx = ConnectCtx::from_builder_inner(&self.0.borrow())?;
 
         info!("Connect to VNC host");
@@ -194,18 +233,18 @@ impl SessionBuilder {
         let ws = WebSocket::open(&url).context("Couldn’t open WebSocket")?;
 
         // NOTE: Ideally, when the WebSocket can’t be opened, the above call should fail with details on why is that
-        // (e.g., the proxy hostname could not be resolved, proxy service is not running), but errors are neved
+        // (e.g., the proxy hostname could not be resolved, proxy service is not running), but errors are never
         // bubbled up in practice, so instead we poll the WebSocket state until we know its connected (i.e., the
         // WebSocket handshake is a success and user data can be exchanged).
         loop {
             match ws.state() {
                 websocket::State::Closing | websocket::State::Closed => {
-                    return Err(IronRdpError::from(anyhow::anyhow!(
+                    return Err(IronError::from(anyhow::anyhow!(
                         "Failed to connect to {} (WebSocket is `{:?}`)",
                         ctx.proxy_address,
                         ws.state()
                     ))
-                    .with_kind(IronRdpErrorKind::ProxyConnect));
+                    .with_kind(IronErrorKind::ProxyConnect));
                 }
                 websocket::State::Connecting => {
                     trace!(ctx.proxy_address, "WebSocket is connecting to proxy...");
@@ -248,9 +287,9 @@ impl SessionBuilder {
                 input_event_rx,
                 connection_result,
                 stream_reader,
-                requested_desktop_size: ctx.requested_desktop_size,
                 clipboard_backend,
                 set_cursor_style_callback: ctx.set_cursor_style_callback,
+                session_options: self.0.borrow().session_options.clone(),
             })),
         });
 
@@ -303,7 +342,7 @@ impl SessionBuilder {
                         .context("auth_token missing")?,
                     username: inner.username.clone(),
                     password: inner.password.clone().map(Secret::new),
-                    requested_desktop_size: inner.requested_desktop_size,
+                    requested_desktop_size: inner.session_options.requested_desktop_size,
                     render_canvas: inner.render_canvas.clone().context("render_canvas missing")?,
                     clipboard_callbacks,
                     set_cursor_style_callback,
@@ -318,24 +357,21 @@ impl SessionBuilder {
 #[derive(Debug)]
 pub(crate) enum UiEvent {
     WindowResize { width: u16, height: u16 },
-    LocalClipboardChanged(ClipboardTransaction),
+    LocalClipboardChanged(ClipboardData),
     SendClipboardPdu(Clipboard),
     Input(InputEvent),
     Shutdown,
 }
 
-#[wasm_bindgen]
-pub struct SessionTerminationInfo;
+pub(crate) struct SessionTerminationInfo;
 
-#[wasm_bindgen]
-impl SessionTerminationInfo {
-    pub fn reason(&self) -> String {
+impl iron_remote_desktop::SessionTerminationInfo for SessionTerminationInfo {
+    fn reason(&self) -> String {
         "session is terminated".to_owned()
     }
 }
 
-#[wasm_bindgen]
-pub struct Session {
+pub(crate) struct Session {
     desktop_size: DesktopSize,
     writer_tx: async_channel::Sender<Vec<u8>>,
     input_event_tx: async_channel::Sender<UiEvent>,
@@ -350,21 +386,25 @@ struct RunCtx {
     input_event_rx: async_channel::Receiver<UiEvent>,
     connection_result: ConnectionResult,
     stream_reader: ReadHalf<ErasedReadWrite>,
-    requested_desktop_size: Option<DesktopSize>,
     clipboard_backend: Option<VncWebClipboard>,
     set_cursor_style_callback: JsSetCursorStyleCallback,
+    session_options: SessionOptions,
 }
 
-#[wasm_bindgen]
-impl Session {
-    pub async fn run(&self) -> Result<SessionTerminationInfo, IronRdpError> {
+impl iron_remote_desktop::Session for Session {
+    type SessionTerminationInfo = SessionTerminationInfo;
+    type InputTransaction = InputTransaction;
+    type ClipboardData = ClipboardData;
+    type Error = IronError;
+
+    async fn run(&self) -> Result<Self::SessionTerminationInfo, Self::Error> {
         let RunCtx {
             input_event_rx,
             connection_result,
             stream_reader,
-            requested_desktop_size,
             mut clipboard_backend,
             set_cursor_style_callback,
+            session_options,
         } = self
             .run_ctx
             .borrow_mut()
@@ -390,9 +430,9 @@ impl Session {
             &self.writer_tx,
             connection_result,
             &mut canvas,
-            requested_desktop_size,
             clipboard_backend.as_mut(),
             &set_cursor_style_callback,
+            session_options,
         )
         .await
         .context("ignite session")?;
@@ -418,11 +458,11 @@ impl Session {
         Ok(SessionTerminationInfo)
     }
 
-    pub fn desktop_size(&self) -> DesktopSize {
+    fn desktop_size(&self) -> DesktopSize {
         self.desktop_size
     }
 
-    pub fn apply_inputs(&self, transaction: InputTransaction) -> Result<(), IronRdpError> {
+    fn apply_inputs(&self, transaction: Self::InputTransaction) -> Result<(), Self::Error> {
         for input in transaction.0 {
             if let InputEvent::Key { is_down, key } = &input {
                 if *is_down {
@@ -440,7 +480,7 @@ impl Session {
         Ok(())
     }
 
-    pub fn release_all_inputs(&self) -> Result<(), IronRdpError> {
+    fn release_all_inputs(&self) -> Result<(), Self::Error> {
         let mut pressed_keys = self.pressed_keys.borrow_mut();
 
         for key in pressed_keys.iter().copied() {
@@ -454,18 +494,19 @@ impl Session {
         Ok(())
     }
 
-    pub fn synchronize_lock_keys(
+    fn synchronize_lock_keys(
         &self,
-        _scroll_lock: bool,
-        _num_lock: bool,
-        _caps_lock: bool,
-        _kana_lock: bool,
-    ) -> Result<(), IronRdpError> {
-        warn!("synchronize_lock_keys not yet implemented");
+        scroll_lock: bool,
+        num_lock: bool,
+        caps_lock: bool,
+        kana_lock: bool,
+    ) -> Result<(), Self::Error> {
+        warn!("synchronize_lock_keys are not supported for now in IronVNC");
+
         Ok(())
     }
 
-    pub fn shutdown(&self) -> Result<(), IronRdpError> {
+    fn shutdown(&self) -> Result<(), Self::Error> {
         self.input_event_tx
             .try_send(UiEvent::Shutdown)
             .context("input events channel is full")?;
@@ -473,7 +514,7 @@ impl Session {
         Ok(())
     }
 
-    pub async fn on_clipboard_paste(&self, content: ClipboardTransaction) -> Result<(), IronRdpError> {
+    async fn on_clipboard_paste(&self, content: Self::ClipboardData) -> Result<(), Self::Error> {
         self.input_event_tx
             .try_send(UiEvent::LocalClipboardChanged(content))
             .context("input events channel is full")?;
@@ -481,8 +522,30 @@ impl Session {
         Ok(())
     }
 
-    pub fn supports_unicode_keyboard_shortcuts(&self) -> bool {
+    fn resize(
+        &self,
+        width: u32,
+        height: u32,
+        scale_factor: Option<u32>,
+        physical_width: Option<u32>,
+        physical_height: Option<u32>,
+    ) {
+        let width = u16::try_from(width).unwrap_or(u16::MAX);
+        let height = u16::try_from(height).unwrap_or(u16::MAX);
+
+        self.input_event_tx
+            .try_send(UiEvent::WindowResize { width, height })
+            .expect("send resize event to writer task");
+    }
+
+    fn supports_unicode_keyboard_shortcuts(&self) -> bool {
         true
+    }
+
+    fn extension_call(_value: Extension) -> Result<JsValue, Self::Error> {
+        warn!("Extension calls are not supported for now in IronVNC");
+
+        Ok(JsValue::null())
     }
 }
 
@@ -517,7 +580,7 @@ async fn connect(
     ws: WebSocket,
     destination: String,
     auth_identity: GenericAuthIdentity,
-) -> Result<(ConnectionResult, ErasedReadWrite), IronRdpError> {
+) -> Result<(ConnectionResult, ErasedReadWrite), IronError> {
     let mut framed = LocalFuturesFramed::new(ws);
 
     trace!("TCP connection established");
@@ -595,9 +658,9 @@ async fn ignite_session(
     writer_tx: &async_channel::Sender<Vec<u8>>,
     connection_result: ConnectionResult,
     canvas: &mut Canvas,
-    requested_desktop_size: Option<DesktopSize>,
     clipboard_backend: Option<&mut VncWebClipboard>,
     set_cursor_style_callback: &JsSetCursorStyleCallback,
+    session_options: SessionOptions,
 ) -> anyhow::Result<(ironvnc::session::Session, ReadyToProcess)> {
     let ConnectionResult {
         version,
@@ -612,14 +675,42 @@ async fn ignite_session(
         .with_preset(RfbextPreset)
         .with_preset(VmrcPreset)
         .with_encoding_filter(move |id| {
+            let enabled = &session_options.enabled_encodings.0;
+
             match id {
+                // Genuine encodings
+                EncodingId::ARD_MVS => version == ProtocolVersion::V_ARD && enabled.contains(&id),
+
+                // Pseudo-encodings
+                EncodingId::CURSOR => !session_options.disable_cursor,
+                EncodingId::EXTENDED_CLIPBOARD => {
+                    !session_options.disable_clipboard && !session_options.disable_extended_clipboard
+                }
+                EncodingId::EXTENDED_DESKTOP_SIZE => true,
+                EncodingId::DESKTOP_SIZE => true,
+                EncodingId::CONTINUOUS_UPDATES => true,
+                EncodingId::FENCE => true,
+                EncodingId::COPY_RECT => true,
+                EncodingId::DESKTOP_NAME => true,
+                EncodingId::LAST_RECT => true,
                 EncodingId::ARD_CURSOR_POSITION
                 | EncodingId::ARD_DISPLAY_INFO
                 | EncodingId::ARD_CURSOR_IMAGE_ALPHA
                 | EncodingId::ARD_DISPLAY_INFO_2 => version == ProtocolVersion::V_ARD,
+                EncodingId::VMWARE_SERVER_CAPS
+                | EncodingId::VMWARE_H264_MULTIMON
+                | EncodingId::VMWARE_TOPOLOGY_CHANGE
+                | EncodingId::VMWARE_UPDATE_CACHE
+                | EncodingId::VMWARE_OFF_SCREEN_COPY_RECT
+                | EncodingId::VMWARE_CURSOR
+                | EncodingId::VMWARE_CURSOR_POSITION
+                | EncodingId::VMWARE_CURSOR_STATE
+                | EncodingId::VMWARE_KEY_REPEAT
+                | EncodingId::VMWARE_LED_STATE
+                | EncodingId::VMWARE_SERVER_PUSH_2 => session_options.vm_id.is_some(),
 
-                // Allow everything else by default.
-                _ => true,
+                // Fallback by checking the set of explicitly enabled genuine encodings.
+                _ => enabled.contains(&id),
             }
         });
 
@@ -636,15 +727,23 @@ async fn ignite_session(
         builder.add_setup_action(SetViewerInfoAction);
     }
 
-    if let Some(desktop_size) = requested_desktop_size {
+    if let Some(desktop_size) = session_options.requested_desktop_size {
+        let flags = if session_options.ultra_virtual_display {
+            UltraDisplayMode::Virtual.as_u32()
+        } else {
+            0
+        };
+
         builder.set_desktop_size(
             ironvnc::session::DesktopSize {
                 width: desktop_size.width,
                 height: desktop_size.height,
             },
-            0,
-        )
+            flags,
+        );
     }
+
+    builder.set_resolution_quality(session_options.resolution_quality);
 
     let (mut session, must_poll) = builder.build().context("session initialization failed")?;
 

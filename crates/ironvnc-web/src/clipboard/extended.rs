@@ -8,8 +8,7 @@ use ironvnc_clipboard::format::encoding::{compress_formats, decode_formats};
 use ironvnc_clipboard_types::{Action, Clipboard, ClipboardFormat, ExtendedClipboard};
 
 use crate::clipboard::format::{ClientFormatsMapping, ServerFormatsMapping, format_kind_to_mime, mime_to_format_kind};
-use crate::clipboard::transaction::ClipboardContent;
-use crate::clipboard::{ClipboardTransaction, VncClipboardBackendImpl, VncWebClipboardCtx};
+use crate::clipboard::{ClipboardData, ClipboardItem, VncClipboardBackendImpl, VncWebClipboardCtx};
 
 /// This setting will limit the size of the data sent to the client to 20MB.
 const CLIENT_SIZE_LIMIT: usize = 1024 * 1024 * 20;
@@ -78,7 +77,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                 let decoded_formats = decode_formats(&formats, &data)?;
 
                 let format_mapping = ServerFormatsMapping::new(formats);
-                let mut transaction = ClipboardTransaction::new();
+                let mut clipboard_data = ClipboardData::new();
 
                 for target_format in format_mapping.format_kinds() {
                     let mime = match format_kind_to_mime(target_format) {
@@ -101,10 +100,10 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                         }
                     };
 
-                    let content = match convert_from_vnc(mapped_format, target_format, decoded) {
+                    let item = match convert_from_vnc(mapped_format, target_format, decoded) {
                         Ok(data) => {
                             if target_format == FormatKind::ImagePng {
-                                ClipboardContent::new_binary(mime, data.as_slice())
+                                ClipboardItem::new_binary(mime, data)
                             } else {
                                 let text_data = if data.last() == Some(&0) {
                                     &data[..data.len() - 1]
@@ -112,7 +111,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                                     &data
                                 };
 
-                                ClipboardContent::new_text(mime, &String::from_utf8_lossy(text_data))
+                                ClipboardItem::new_text(mime, String::from_utf8_lossy(text_data).to_string())
                             }
                         }
                         Err(error) => {
@@ -121,10 +120,10 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                         }
                     };
 
-                    transaction.add_content(content);
+                    clipboard_data.add(item);
                 }
 
-                ctx.on_remote_clipboard_changed(transaction);
+                ctx.on_remote_clipboard_changed(clipboard_data);
             }
             Clipboard::Extended(ExtendedClipboard::Notify { formats }) => {
                 // Request all formats from the server right away
@@ -133,8 +132,8 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
             Clipboard::Extended(ExtendedClipboard::Request { formats }) => {
                 let empty_response = Clipboard::extended_provide(Vec::new(), BTreeSet::new());
 
-                let transaction = match ctx.local_clipboard.as_ref() {
-                    Some(transaction) => transaction,
+                let clipboard_data = match ctx.local_clipboard.as_ref() {
+                    Some(clipboard_data) => clipboard_data,
                     None => {
                         ctx.send_extended_clipboard_pdu(empty_response)?;
                         return Ok(());
@@ -142,10 +141,10 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                 };
 
                 let format_mapping = ClientFormatsMapping::new(
-                    transaction
-                        .contents()
+                    clipboard_data
+                        .items()
                         .iter()
-                        .filter_map(|content| mime_to_format_kind(content.mime_type())),
+                        .filter_map(|item| mime_to_format_kind(&item.mime_type)),
                 );
 
                 let mut response_formats = BTreeSet::new();
@@ -168,19 +167,15 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                         }
                     };
 
-                    let content = match transaction
-                        .contents()
-                        .iter()
-                        .find(|content| content.mime_type() == mime)
-                    {
-                        Some(content) => content,
+                    let item = match clipboard_data.items().iter().find(|item| item.mime_type == mime) {
+                        Some(item) => item,
                         None => {
                             warn!("Server requested format which is not available in the local clipboard");
                             continue;
                         }
                     };
 
-                    let converted = match convert_to_vnc(mapped_kind, format, content.value().as_bytes()) {
+                    let converted = match convert_to_vnc(mapped_kind, format, item.value.as_bytes()) {
                         Ok(data) => data,
                         Err(error) => {
                             error!(error = %error, "Failed to convert MIME clipboard format to its VNC representation");
@@ -214,15 +209,15 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
     fn on_local_clipboard_changed(
         &mut self,
         ctx: &mut VncWebClipboardCtx,
-        transaction: ClipboardTransaction,
+        clipboard_data: ClipboardData,
     ) -> anyhow::Result<()> {
-        ctx.local_clipboard = Some(transaction.clone());
+        ctx.local_clipboard = Some(clipboard_data.clone());
 
         let format_mapping = ClientFormatsMapping::new(
-            transaction
-                .contents()
+            clipboard_data
+                .items()
                 .iter()
-                .filter_map(|content| mime_to_format_kind(content.mime_type())),
+                .filter_map(|item| mime_to_format_kind(&item.mime_type)),
         );
 
         let formats = format_mapping.vnc_formats();

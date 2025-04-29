@@ -1,65 +1,46 @@
+use iron_remote_desktop::IronErrorKind;
 use ironvnc::connector::{ConnectorError, ConnectorErrorKind};
-use wasm_bindgen::prelude::*;
 
-#[wasm_bindgen]
-#[derive(Clone, Copy)]
-pub enum IronRdpErrorKind {
-    /// Catch-all error kind
-    General,
-    /// Incorrect password used
-    WrongPassword,
-    /// Unable to login to machine
-    LogonFailure,
-    /// Insufficient permission, server denied access
-    AccessDenied,
-    /// Something wrong happened when sending or receiving the RDCleanPath message
-    RDCleanPath,
-    /// Couldn’t connect to proxy
-    ProxyConnect,
-}
-
-#[wasm_bindgen]
-pub struct IronRdpError {
-    kind: IronRdpErrorKind,
+pub(crate) struct IronError {
+    kind: IronErrorKind,
     source: anyhow::Error,
 }
 
-impl IronRdpError {
-    pub fn with_kind(mut self, kind: IronRdpErrorKind) -> Self {
+impl IronError {
+    pub fn with_kind(mut self, kind: IronErrorKind) -> Self {
         self.kind = kind;
         self
     }
 }
 
-#[wasm_bindgen]
-impl IronRdpError {
-    pub fn backtrace(&self) -> String {
+impl iron_remote_desktop::IronError for IronError {
+    fn backtrace(&self) -> String {
         format!("{:?}", self.source)
     }
 
-    pub fn kind(&self) -> IronRdpErrorKind {
+    fn kind(&self) -> IronErrorKind {
         self.kind
     }
 }
 
-impl From<anyhow::Error> for IronRdpError {
+impl From<anyhow::Error> for IronError {
     fn from(e: anyhow::Error) -> Self {
         Self {
-            kind: IronRdpErrorKind::General,
+            kind: IronErrorKind::General,
             source: e,
         }
     }
 }
 
-impl From<ConnectorError> for IronRdpError {
+impl From<ConnectorError> for IronError {
     fn from(value: ConnectorError) -> Self {
         let kind = match value.kind {
-            ConnectorErrorKind::Payload(_) => IronRdpErrorKind::General,
-            ConnectorErrorKind::Reason(_) => IronRdpErrorKind::General,
-            ConnectorErrorKind::BadCredentials => IronRdpErrorKind::General,
-            ConnectorErrorKind::LogonFailure(_) => IronRdpErrorKind::LogonFailure,
-            ConnectorErrorKind::WrongPassword(_) => IronRdpErrorKind::WrongPassword,
-            ConnectorErrorKind::General => IronRdpErrorKind::General,
+            ConnectorErrorKind::Payload(_) => IronErrorKind::General,
+            ConnectorErrorKind::Reason(_) => IronErrorKind::General,
+            ConnectorErrorKind::BadCredentials => IronErrorKind::General,
+            ConnectorErrorKind::LogonFailure(_) => IronErrorKind::LogonFailure,
+            ConnectorErrorKind::WrongPassword(_) => IronErrorKind::WrongPassword,
+            ConnectorErrorKind::General => IronErrorKind::General,
         };
 
         Self {

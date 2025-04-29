@@ -5,20 +5,10 @@
 
 use anyhow::Context;
 use base64::Engine;
+use iron_remote_desktop::CursorStyle;
 use ironvnc::graphics::PointerIcon;
 use rgb::AsPixels as _;
 use wasm_bindgen::JsValue;
-
-#[derive(Debug)]
-pub enum CursorStyle {
-    Default,
-    Hidden,
-    Url {
-        data: String,
-        hotspot_x: u16,
-        hotspot_y: u16,
-    },
-}
 
 /// Convenient wrapper for JS callback for setting cursor style.
 pub struct JsSetCursorStyleCallback {

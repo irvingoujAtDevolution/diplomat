@@ -108,7 +108,7 @@ impl FromStr for ResolutionQuality {
     type Err = Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
+        match s.to_ascii_lowercase().as_str() {
             "low" => Ok(ResolutionQuality::Low),
             "high" => Ok(ResolutionQuality::High),
             _ => Err(anyhow!("unknown resolution quality: {s}")),

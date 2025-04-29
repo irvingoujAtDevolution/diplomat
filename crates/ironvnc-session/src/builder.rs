@@ -8,8 +8,9 @@ use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
 use crate::desktop_size::DesktopSize;
 use crate::{
-    ActionHandler, FramebufferOp, MessageHandler, MustPoll, RectangleHandler, Session, SessionAction, SessionCallback,
-    SessionCtx, SessionEvent, SessionResult, SetDesktopSizeAction, make_rectangle_handler,
+    ActionHandler, FramebufferOp, MessageHandler, MustPoll, RectangleHandler, ResolutionQuality, Session,
+    SessionAction, SessionCallback, SessionCtx, SessionEvent, SessionResult, SetDesktopSizeAction,
+    make_rectangle_handler,
 };
 
 type EncodingFilterFn = Box<dyn FnMut(EncodingId) -> bool>;
@@ -112,6 +113,15 @@ impl SessionBuilder {
 
     pub fn set_desktop_size(&mut self, desktop_size: DesktopSize, flags: u32) {
         self.desktop_size = Some((desktop_size, flags));
+    }
+
+    pub fn with_resolution_quality(mut self, resolution_quality: ResolutionQuality) -> Self {
+        self.set_resolution_quality(resolution_quality);
+        self
+    }
+
+    pub fn set_resolution_quality(&mut self, resolution_quality: ResolutionQuality) {
+        self.session.ctx.resolution_quality = resolution_quality;
     }
 
     pub fn add_setup_action<T: SessionAction + 'static>(&mut self, action: T) {

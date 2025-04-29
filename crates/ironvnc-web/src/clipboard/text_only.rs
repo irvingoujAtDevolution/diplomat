@@ -4,8 +4,7 @@ use ironvnc_clipboard::format::conversion::convert_to_vnc;
 use ironvnc_clipboard_types::{Clipboard, ClipboardFormat};
 
 use crate::clipboard::format::{ClientFormatsMapping, MIME_TEXT, format_kind_to_mime, mime_to_format_kind};
-use crate::clipboard::transaction::ClipboardContent;
-use crate::clipboard::{ClipboardTransaction, VncClipboardBackendImpl, VncWebClipboardCtx};
+use crate::clipboard::{ClipboardData, ClipboardItem, VncClipboardBackendImpl, VncWebClipboardCtx};
 
 /// Text-only clipboard backend.
 pub struct TextOnlyClipboardBackend;
@@ -14,9 +13,9 @@ impl VncClipboardBackendImpl for TextOnlyClipboardBackend {
     fn on_process_clipboard_pdu(&mut self, ctx: &mut VncWebClipboardCtx, pdu: Clipboard) -> anyhow::Result<()> {
         match pdu {
             Clipboard::Text(text) => {
-                let mut transaction = ClipboardTransaction::new();
-                transaction.add_content(ClipboardContent::new_text(MIME_TEXT, &text));
-                ctx.on_remote_clipboard_changed(transaction);
+                let mut clipboard_data = ClipboardData::new();
+                clipboard_data.add(ClipboardItem::new_text(MIME_TEXT, text));
+                ctx.on_remote_clipboard_changed(clipboard_data);
             }
             Clipboard::Extended(_) => {
                 warn!("Received extended clipboard message, but extended clipboard was not negotiated, skipping...");
@@ -29,17 +28,17 @@ impl VncClipboardBackendImpl for TextOnlyClipboardBackend {
     fn on_local_clipboard_changed(
         &mut self,
         ctx: &mut VncWebClipboardCtx,
-        transaction: ClipboardTransaction,
+        clipboard_data: ClipboardData,
     ) -> anyhow::Result<()> {
-        ctx.local_clipboard = Some(transaction.clone());
+        ctx.local_clipboard = Some(clipboard_data.clone());
 
         // We need to use format mapping here to allow sending HTML as text even in
         // text-only clipboard mode.
         let format_mapping = ClientFormatsMapping::new(
-            transaction
-                .contents()
+            clipboard_data
+                .items()
                 .iter()
-                .filter_map(|content| mime_to_format_kind(content.mime_type())),
+                .filter_map(|item| mime_to_format_kind(&item.mime_type)),
         );
 
         if let Some(source_format) = format_mapping.get(ClipboardFormat::Text) {
@@ -51,13 +50,10 @@ impl VncClipboardBackendImpl for TextOnlyClipboardBackend {
                 }
             };
 
-            let content = transaction
-                .contents()
-                .iter()
-                .find(|content| content.mime_type() == mime);
+            let item = clipboard_data.items().iter().find(|item| item.mime_type == mime);
 
-            if let Some(content) = content {
-                let data = convert_to_vnc(source_format, ClipboardFormat::Text, content.value().as_bytes())
+            if let Some(item) = item {
+                let data = convert_to_vnc(source_format, ClipboardFormat::Text, item.value.as_bytes())
                     .context("Text-only format conversion failed")?;
 
                 let vnc_str = VncStr::from_bytes(data).to_owned();

@@ -3,7 +3,6 @@
 
 use ironvnc::input::{Keysym, MouseButton, NO_SYMBOL, TouchPhase};
 use smallvec::SmallVec;
-use wasm_bindgen::prelude::*;
 
 #[derive(Debug, Clone)]
 pub enum InputEvent {
@@ -31,31 +30,29 @@ pub enum InputEvent {
     },
 }
 
-#[wasm_bindgen]
 #[derive(Clone)]
-pub struct DeviceEvent(InputEvent);
+pub(crate) struct DeviceEvent(InputEvent);
 
-#[wasm_bindgen]
-impl DeviceEvent {
-    pub fn new_mouse_button_pressed(button: u8) -> Self {
+impl iron_remote_desktop::DeviceEvent for DeviceEvent {
+    fn mouse_button_pressed(button: u8) -> Self {
         Self(InputEvent::MouseButton {
             is_down: true,
             button: MouseButton::from_web_button(button).unwrap(),
         })
     }
 
-    pub fn new_mouse_button_released(button: u8) -> Self {
+    fn mouse_button_released(button: u8) -> Self {
         Self(InputEvent::MouseButton {
             is_down: false,
             button: MouseButton::from_web_button(button).unwrap(),
         })
     }
 
-    pub fn new_mouse_move(x: u16, y: u16) -> Self {
+    fn mouse_move(x: u16, y: u16) -> Self {
         Self(InputEvent::PointerMoved { x, y })
     }
 
-    pub fn new_wheel_rotations(vertical: bool, rotation_units: i16) -> Self {
+    fn wheel_rotations(vertical: bool, rotation_units: i16) -> Self {
         let (delta_line_x, delta_line_y) = if vertical {
             (0f32, f32::from(rotation_units))
         } else {
@@ -68,24 +65,24 @@ impl DeviceEvent {
         })
     }
 
-    pub fn new_key_pressed(scancode: u16) -> Self {
+    fn key_pressed(scancode: u16) -> Self {
         let key = scancode_to_keysym(scancode);
         Self(InputEvent::Key { is_down: true, key })
     }
 
-    pub fn new_key_released(scancode: u16) -> Self {
+    fn key_released(scancode: u16) -> Self {
         let key = scancode_to_keysym(scancode);
         Self(InputEvent::Key { is_down: false, key })
     }
 
-    pub fn new_unicode_pressed(character: char) -> Self {
+    fn unicode_pressed(character: char) -> Self {
         Self(InputEvent::Key {
             is_down: true,
             key: Keysym::from_char(character),
         })
     }
 
-    pub fn new_unicode_released(character: char) -> Self {
+    fn unicode_released(character: char) -> Self {
         Self(InputEvent::Key {
             is_down: false,
             key: Keysym::from_char(character),
@@ -93,16 +90,16 @@ impl DeviceEvent {
     }
 }
 
-#[wasm_bindgen]
-pub struct InputTransaction(pub(crate) SmallVec<[InputEvent; 3]>);
+pub(crate) struct InputTransaction(pub(crate) SmallVec<[InputEvent; 3]>);
 
-#[wasm_bindgen]
-impl InputTransaction {
-    pub fn new() -> Self {
+impl iron_remote_desktop::InputTransaction for InputTransaction {
+    type DeviceEvent = DeviceEvent;
+
+    fn create() -> Self {
         Self(SmallVec::new())
     }
 
-    pub fn add_event(&mut self, event: DeviceEvent) {
+    fn add_event(&mut self, event: Self::DeviceEvent) {
         match event.0 {
             InputEvent::Key { key, .. } if key == NO_SYMBOL => {
                 // Ignore the key event when it is the "empty keyboard symbol".

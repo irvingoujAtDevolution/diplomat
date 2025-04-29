@@ -4,6 +4,7 @@
 extern crate alloc;
 #[macro_use]
 extern crate tracing;
+extern crate core;
 
 mod builder;
 mod desktop_size;

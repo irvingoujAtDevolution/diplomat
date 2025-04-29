@@ -2005,6 +2005,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "469fb0b9cefa57e3ef31275ee7cacb78f2fdca44e4765491884a2b119d4eb130"
 
 [[package]]
+name = "iron-remote-desktop"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d72bb9dbc5522a568ef4af3279c2aa876e9c44a13e806f9a76df8c7bcd02111d"
+dependencies = [
+ "console_error_panic_hook",
+ "tracing",
+ "tracing-subscriber",
+ "tracing-web",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "ironard-impl"
 version = "0.1.0"
 dependencies = [
@@ -2261,6 +2275,7 @@ dependencies = [
  "ironultravnc-pdu",
  "ironvencrypt-impl",
  "ironvencrypt-pdu",
+ "ironvnc-cfg",
  "ironvnc-chat",
  "ironvnc-connector",
  "ironvnc-core",
@@ -2293,6 +2308,15 @@ dependencies = [
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
  "tracing",
+]
+
+[[package]]
+name = "ironvnc-cfg"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ironvnc-core",
+ "ironvnc-idrac-pdu",
 ]
 
 [[package]]
@@ -2746,12 +2770,12 @@ dependencies = [
  "base64",
  "bytes",
  "chrono",
- "console_error_panic_hook",
  "futures-rustls",
  "futures-util",
  "getrandom 0.2.15",
  "gloo-net",
  "gloo-timers",
+ "iron-remote-desktop",
  "ironvnc",
  "ironvnc-async",
  "ironvnc-clipboard",
@@ -2768,8 +2792,6 @@ dependencies = [
  "softbuffer",
  "time",
  "tracing",
- "tracing-subscriber",
- "tracing-web",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
