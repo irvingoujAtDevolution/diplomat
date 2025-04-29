@@ -1,14 +1,18 @@
 use core::fmt;
+use std::fs;
 
 use anyhow::Context as _;
 use xshell::{Shell, cmd};
 
 use crate::bin_install::{CargoInstallOptions, cargo_install, get_local_binary_path, is_installed};
-use crate::bin_version::{CARGO_FUZZ, CARGO_LLVM_COV, DUVET, NIGHTLY_TOOLCHAIN, TYPOS_CLI, WABT_VERSION};
+use crate::bin_version::{CARGO_FUZZ, CARGO_LLVM_COV, DUVET, NIGHTLY_TOOLCHAIN, TYPOS_CLI, WABT_VERSION, WASM_PACK};
 use crate::section::Section;
 use crate::{CARGO, local_cargo_root};
 
 const WASM_PACKAGES: &[&str] = &["ironvnc-web"];
+const IRONVNC_WEB_PATH: &str = "./crates/ironvnc-web";
+const IRONVNC_WEB_PACKAGE_JS_PATH: &str = "./crates/ironvnc-web/pkg/ironvnc_web.js";
+const IRON_REMOTE_DESKTOP_VNC_PATH: &str = "./web-client/iron-remote-desktop-vnc";
 const FUZZ_TARGETS: &[&str] = &[
     "message_decoding",
     "round_trip",
@@ -19,12 +23,18 @@ const FUZZ_TARGETS: &[&str] = &[
 const COV_IGNORE_REGEX: &str = "(xtask|crates/ironvnc-viewer|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing|crates/ironvnc-ui)";
 const TESTSUITE_PACKAGES_ARGS: &[&str] = &["-p", "ironvnc-testsuite-core", "-p", "ironvnc-testsuite-extra"];
 
+#[cfg(not(target_os = "windows"))]
+const NPM: &str = "npm";
+#[cfg(target_os = "windows")]
+const NPM: &str = "npm.cmd";
+
 pub fn check_install(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("INSTALL");
 
     install_formatting(sh)?;
     install_typos(sh)?;
     install_wasm2wat(sh)?;
+    install_web(sh)?;
 
     Ok(())
 }
@@ -616,6 +626,16 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn clean_workspace(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("CLEAN");
+
+    println!("Removing WASM package folder…");
+    sh.remove_path("./crates/ironvnc-web/pkg")?;
+    println!("Done.");
+
+    println!("Removing NPM folders…");
+    sh.remove_path("./web-client/iron-remote-desktop-vnc/node_modules")?;
+    sh.remove_path("./web-client/iron-remote-desktop-vnc/dist")?;
+    println!("Done.");
+
     cmd!(sh, "{CARGO} clean").run()?;
     Ok(())
 }
@@ -654,6 +674,45 @@ fn install_wasm2wat(sh: &Shell) -> anyhow::Result<()> {
 
     sh.remove_path("./wabt.tar.gz")?;
     sh.remove_path("./wabt")?;
+
+    Ok(())
+}
+
+pub fn install_web(sh: &Shell) -> anyhow::Result<()> {
+    let _s = Section::new("WEB-INSTALL");
+    let guard = sh.push_dir("./web-client/iron-remote-desktop-vnc");
+
+    cmd!(sh, "{NPM} install").run()?;
+
+    drop(guard);
+
+    cargo_install(sh, &WASM_PACK, CargoInstallOptions::default())?;
+
+    Ok(())
+}
+
+pub fn web_build(sh: &Shell) -> anyhow::Result<()> {
+    {
+        let _env_guard = sh.push_env("RUSTFLAGS", "-Ctarget-feature=+simd128,+bulk-memory");
+        run_cmd_in!(sh, IRONVNC_WEB_PATH, "wasm-pack build --target web --no-opt")?;
+    }
+
+    let ironvnc_web_js_file_path = sh.current_dir().join(IRONVNC_WEB_PACKAGE_JS_PATH);
+
+    let ironvnc_web_js_content = fs::read_to_string(&ironvnc_web_js_file_path)?;
+
+    // Modify the js file to get rid of the `URL` object.
+    // Vite doesn't work properly with inlined urls in `new URL(url, import.meta.url)`.
+    let ironvnc_web_js_content = format!(
+        "import wasmUrl from './ironvnc_web_bg.wasm?url';\n\n{}",
+        ironvnc_web_js_content
+    );
+    let ironvnc_web_js_content =
+        ironvnc_web_js_content.replace("new URL('ironvnc_web_bg.wasm', import.meta.url)", "wasmUrl");
+
+    fs::write(&ironvnc_web_js_file_path, ironvnc_web_js_content)?;
+
+    run_cmd_in!(sh, IRON_REMOTE_DESKTOP_VNC_PATH, "{NPM} run build-alone")?;
 
     Ok(())
 }

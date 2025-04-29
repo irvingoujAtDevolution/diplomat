@@ -14,3 +14,11 @@ macro_rules! trace {
         }
     }};
 }
+
+macro_rules! run_cmd_in {
+    ($sh:expr, $prefix:expr, $args:literal) => {{
+        let _guard = $sh.push_dir($prefix);
+        eprintln!("In {}:", $sh.current_dir().display());
+        ::xshell::cmd!($sh, $args).run()
+    }};
+}
