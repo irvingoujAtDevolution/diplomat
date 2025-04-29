@@ -49,7 +49,6 @@ full = [
   "vmware-impl",
   "file-transfer",
   "stream-filter",
-  "cfg",
 ]
 
 ard-mvs = ["dep:ironard-mvs"]
@@ -81,7 +80,6 @@ vmware-pdu = ["dep:ironvnc-vmware-pdu"]
 vmware-impl = ["dep:ironvnc-vmware-impl"]
 file-transfer = ["dep:ironvnc-file-transfer"]
 stream-filter = ["dep:ironvnc-stream-filter"]
-cfg = ["dep:ironvnc-cfg"]
 
 std = [
     "ironard-mvs?/std",
@@ -171,4 +169,3 @@ ironvnc-vmware-pdu = { workspace = true, optional = true }
 ironvnc-vmware-impl = { workspace = true, optional = true }
 ironvnc-file-transfer = { workspace = true, optional = true }
 ironvnc-stream-filter = { workspace = true, optional = true }
-ironvnc-cfg = { workspace = true, optional = true }

@@ -27,6 +27,7 @@ ironvnc-async.workspace = true
 ironvnc-futures.workspace = true
 ironvnc-clipboard.workspace = true
 ironvnc-clipboard-types.workspace = true
+ironvnc-cfg.workspace = true
 iron-remote-desktop = "0.2"
 
 # WASM

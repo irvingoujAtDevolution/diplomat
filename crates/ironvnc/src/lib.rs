@@ -22,8 +22,6 @@ pub use ironultravnc_pdu as ultravnc_pdu;
 pub use ironvencrypt_impl as vencrypt_impl;
 #[cfg(feature = "vencrypt-pdu")]
 pub use ironvencrypt_pdu as vencrypt_pdu;
-#[cfg(feature = "cfg")]
-pub use ironvnc_cfg as cfg;
 #[cfg(feature = "chat")]
 pub use ironvnc_chat as chat;
 #[cfg(feature = "connector")]

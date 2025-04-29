@@ -8,7 +8,6 @@ use futures_util::future::Ready;
 use futures_util::sink::With;
 use futures_util::stream::FilterMap;
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
-use ironvnc::cfg::ArdQualityMode;
 use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{Encode, EncodingId, SecurityType, StaticName, WriteBuf, cast_int};
@@ -45,6 +44,7 @@ use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::StreamWrapper;
+use ironvnc_cfg::ArdQualityMode;
 use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FileTransferUiSettings, FrontendHandle,
     InputEvent, RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,

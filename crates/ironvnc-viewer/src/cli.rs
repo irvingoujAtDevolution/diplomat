@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand};
-use ironvnc::cfg::{ArdQualityMode, EnabledEncodings, ParsedAccessMode, ParsedBootOption, ParsedPowerOption};
 use ironvnc::core::Secret;
 use ironvnc::session::{DesktopSize, ResolutionQuality};
+use ironvnc_cfg::{ArdQualityMode, EnabledEncodings, ParsedAccessMode, ParsedBootOption, ParsedPowerOption};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about)]
