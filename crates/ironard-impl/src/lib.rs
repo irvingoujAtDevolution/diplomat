@@ -10,5 +10,9 @@ mod input_event;
 pub use self::input_event::*;
 
 mod cursor;
+
+mod graphics;
+pub use self::graphics::*;
+
 mod security_handshake;
 pub use self::security_handshake::*;

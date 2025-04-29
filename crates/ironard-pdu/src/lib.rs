@@ -10,12 +10,13 @@ mod clipboard;
 mod cursor;
 mod display_info;
 mod drag_event;
+mod encoding;
 mod input_events;
 mod scroll_wheel;
 mod set_display;
 mod set_server_scaling;
 
-use ironvnc_core::{Encoding, EncodingId, Error, Hint, PixelFormat, WriteCursor, cast_length, check_size};
+use ironvnc_core::Hint;
 
 #[rustfmt::skip]
 pub use display_info::{ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, DisplayInfoPduHint};
@@ -32,6 +33,7 @@ pub use clipboard::{
 };
 pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
 pub use drag_event::{ArdServerDragEvent, ArdServerDragEventPduHint, OwnedArdServerDragEvent};
+pub use encoding::{ArdMvs, ZlibHalftone};
 pub use input_events::{ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent};
 pub use scroll_wheel::{
     ARD_SCROLL_WHEEL_EVENT_ID, ArdScrollWheelEvent, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,
@@ -56,33 +58,5 @@ impl Hint for ArdClientPduHint {
             ArdClientPduHint::ArdScrollWheelEvent => "ArdScrollWheelEvent",
             ArdClientPduHint::ArdSetServerScaling => "ArdSetServerScaling",
         }
-    }
-}
-
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ArdMvs;
-
-impl Encoding for ArdMvs {
-    const ID: EncodingId = EncodingId::ARD_MVS;
-
-    const IS_PSEUDO: bool = false;
-
-    const TAG_LENGTH: usize = 4;
-
-    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
-        dst.write_u32(cast_length!(data.len(), "ArdMvs", "length")?);
-        dst.write_slice(data);
-        Ok(())
-    }
-
-    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
-        check_size!(in: bytes, size: Self::TAG_LENGTH);
-
-        let (tag, _) = bytes.split_first_chunk::<{ Self::TAG_LENGTH }>().unwrap();
-
-        // The tag only contains the length of the payload.
-        let len: usize = cast_length!(u32::from_be_bytes(*tag), "ArdMvs", "length")?;
-
-        Ok(Some(Self::TAG_LENGTH + len))
     }
 }

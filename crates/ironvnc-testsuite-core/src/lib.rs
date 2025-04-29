@@ -1,7 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 use ironard_impl::{AskToControlSecurityHandshake, AskToObserveSecurityHandshake};
-use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
+use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs, ZlibHalftone};
 use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
 use irontightvnc_impl::TightSecurityHandshake;
 use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
@@ -48,6 +48,7 @@ define_encoding_set! {
         TightPng,
         Cursor,
         ExtendedDesktopSize,
+        ZlibHalftone,
         ArdMvs,
         ArdDisplayInfo,
         ArdDisplayInfo2,

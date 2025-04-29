@@ -8,6 +8,7 @@ use futures_util::future::Ready;
 use futures_util::sink::With;
 use futures_util::stream::FilterMap;
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
+use ironvnc::cfg::ArdQualityMode;
 use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{Encode, EncodingId, SecurityType, StaticName, WriteBuf, cast_int};
@@ -71,6 +72,7 @@ pub struct SessionOptions {
     pub disable_extended_clipboard: bool,
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
+    pub quality_mode: ArdQualityMode,
     pub resolution_quality: ResolutionQuality,
     pub is_vmrc: bool,
     pub request_shared_session: bool,
@@ -539,7 +541,14 @@ async fn ignite_session(
 
             match id {
                 // Genuine encodings
-                EncodingId::ARD_MVS => version == ProtocolVersion::V_ARD && enabled.contains(&id),
+                EncodingId::ARD_MVS => {
+                    version == ProtocolVersion::V_ARD && options.quality_mode == ArdQualityMode::Adaptive
+                        || enabled.contains(&id)
+                }
+                EncodingId::ZLIB_HALFTONE => {
+                    version == ProtocolVersion::V_ARD && options.quality_mode == ArdQualityMode::Low
+                        || enabled.contains(&id)
+                }
 
                 // Pseudo-encodings
                 EncodingId::CURSOR => !options.disable_cursor,

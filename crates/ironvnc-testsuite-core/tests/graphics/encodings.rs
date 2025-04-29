@@ -1,8 +1,11 @@
+use ironard_impl::{ZLIB_HALFTONE_COLOR_PALETTE_BPP32, ZlibHalftoneDecoder, ZlibHalftoneEncoder};
 use ironvnc_core::PixelFormat;
 use ironvnc_graphics::{PixelsDecoder, PixelsEncoder, RGB8, Region};
 use ironvnc_rfbext_impl::{ZlibDecoder, ZlibEncoder};
 use ironvnc_rfc6143_impl::raw::{RawDecoder, RawEncoder};
-use ironvnc_testsuite_core::graphics::framebuffer_with_rectangle_and_pixel_format;
+use ironvnc_testsuite_core::graphics::{
+    framebuffer_with_rectangle_and_pixel_format, framebuffer_with_rectangle_with_scaled_pixels_and_pixel_format,
+};
 use proptest::proptest;
 
 #[test]
@@ -27,7 +30,7 @@ fn raw_encoding_roundtrip() {
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             // Raw encoding can be lossy with 16/15/8 bpp.
             // So we have to check not whether they are identical, but rather close enough.
-            assert!(pixels_eq(expected, actual, find_allowed_errors(pixel_format)));
+            assert!(pixels_eq(actual, expected, find_allowed_errors(pixel_format)));
         }
     });
 }
@@ -55,9 +58,35 @@ fn zlib_encoding_roundtrip() {
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             // Raw encoding can be lossy with 16/15/8 bpp.
             // So we have to check not whether they are identical, but rather close enough.
-            assert!(pixels_eq(expected, actual, find_allowed_errors(pixel_format)));
+            assert!(pixels_eq(actual, expected, find_allowed_errors(pixel_format)));
         }
     });
+}
+
+#[test]
+fn zlib_halftone_encoding_roundtrip() {
+    proptest!(|((mut framebuffer, rectangle, display_pixel_format) in framebuffer_with_rectangle_with_scaled_pixels_and_pixel_format(&ZLIB_HALFTONE_COLOR_PALETTE_BPP32))| {
+        let mut encoder = ZlibHalftoneEncoder::new(display_pixel_format);
+
+        let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
+
+        let mut decoder = ZlibHalftoneDecoder::new(display_pixel_format);
+
+        let region = Region {
+            left: rectangle.left(),
+            top: rectangle.top(),
+            width: rectangle.width(),
+            height: rectangle.height(),
+        };
+
+        decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
+
+        let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
+
+        for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
+            assert!(pixels_eq(actual, expected, find_allowed_errors(display_pixel_format)));
+        }
+    })
 }
 
 fn find_allowed_errors(destination_pixel_format: PixelFormat) -> RGB8 {

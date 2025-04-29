@@ -17,7 +17,7 @@ use gloo_net::websocket;
 use gloo_net::websocket::futures::WebSocket;
 use iron_remote_desktop::{CursorStyle, DesktopSize, Extension, IronErrorKind};
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, SetViewerInfoAction};
-use ironvnc::cfg::{EnabledEncodings, ParsedAccessMode};
+use ironvnc::cfg::{ArdQualityMode, EnabledEncodings, ParsedAccessMode};
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{EncodingId, Secret, SecurityType, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
@@ -62,6 +62,7 @@ struct SessionOptions {
     pub sharing_approval_mode: Option<AccessMode>,
     pub force_ws_port: bool,
     pub force_firmware_v7: bool,
+    pub ard_quality_mode: ArdQualityMode,
 }
 
 #[derive(Clone, Default)]
@@ -213,6 +214,12 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             |sharing_approval_mode: String| {
                 match ParsedAccessMode::from_str(&sharing_approval_mode) {
                     Ok(access_mode) => self.0.borrow_mut().session_options.sharing_approval_mode = Some(access_mode.0),
+                    Err(err) => error!(?err)
+                }
+            };
+            |ard_quality_mode: String| {
+                match ArdQualityMode::from_str(&ard_quality_mode) {
+                    Ok(quality_mode) => self.0.borrow_mut().session_options.ard_quality_mode = quality_mode,
                     Err(err) => error!(?err)
                 }
             };
@@ -679,7 +686,12 @@ async fn ignite_session(
 
             match id {
                 // Genuine encodings
-                EncodingId::ARD_MVS => version == ProtocolVersion::V_ARD && enabled.contains(&id),
+                EncodingId::ARD_MVS => {
+                    version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Adaptive
+                }
+                EncodingId::ZLIB_HALFTONE => {
+                    version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Low
+                }
 
                 // Pseudo-encodings
                 EncodingId::CURSOR => !session_options.disable_cursor,

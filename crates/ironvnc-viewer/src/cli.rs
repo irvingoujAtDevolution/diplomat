@@ -1,5 +1,5 @@
 use clap::{Parser, Subcommand};
-use ironvnc::cfg::{EnabledEncodings, ParsedAccessMode, ParsedBootOption, ParsedPowerOption};
+use ironvnc::cfg::{ArdQualityMode, EnabledEncodings, ParsedAccessMode, ParsedBootOption, ParsedPowerOption};
 use ironvnc::core::Secret;
 use ironvnc::session::{DesktopSize, ResolutionQuality};
 
@@ -43,7 +43,7 @@ pub struct Args {
     /// At least one encoding should be specified.
     ///
     /// Note that the server may always send pixel data in raw encoding even if not specified explicitly.
-    #[arg(long = "encodings", default_value = "raw,zlib,mvs")]
+    #[arg(long = "encodings", default_value = "raw,zlib")]
     pub enabled_encodings: EnabledEncodings,
 
     /// Specify wheel speed. Allows to adjust wheel speed for mouse or touchpad.
@@ -60,6 +60,19 @@ pub struct Args {
     /// Connect to UltraVNC virtual display with resolution specified in `desktop-size` argument.
     #[arg(long, requires = "desktop_size")]
     pub ultra_virtual_display: bool,
+
+    /// Set the quality mode.
+    ///
+    /// Specific for ARD.
+    ///
+    /// Possible values:
+    /// low - zlib black & white.
+    /// medium - zlib grayscale.
+    /// high - zlib 16-bit colors.
+    /// full - zlib full colors.
+    /// adaptive - Apple VMC codec.
+    #[arg(long, default_value = "adaptive")]
+    pub ard_quality_mode: ArdQualityMode,
 
     /// Set the resolution quality.
     ///

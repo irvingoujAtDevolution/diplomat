@@ -1,4 +1,4 @@
-use ironvnc::ard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
+use ironvnc::ard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs, ZlibHalftone};
 use ironvnc::core::define_encoding_set;
 use ironvnc::rfbext_pdu::continuous_updates::ContinuousUpdates;
 use ironvnc::rfbext_pdu::copy_rect::CopyRect;
@@ -19,6 +19,7 @@ define_encoding_set! {
         // -- Encodings -- //
         // The order in which we specify them is used as a hint to the server for the client preference.
         ArdMvs,
+        ZlibHalftone,
         Zlib,
         Hextile,
         Raw,

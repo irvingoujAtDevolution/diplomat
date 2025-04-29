@@ -34,6 +34,7 @@ use ironvnc_session::{
 
 use crate::AES128_KEY_LEN;
 use crate::cursor::ArdCursorImageDecoder;
+use crate::graphics::ZlibHalftoneDecoder;
 use crate::input_event::ArdInputEncryptor;
 
 // This limitation was discovered experimentally with ARD. A maximum of 15_026_411 characters/bytes could be transferred.
@@ -70,6 +71,8 @@ impl SessionPreset for ArdPreset {
             MvsDecoder::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height())
                 .context("failed to initialize MVS decoder")?,
         ));
+
+        session.register_rectangle_handler((EncodingId::ZLIB_HALFTONE, ZlibHalftoneDecoder::default()));
 
         session.register_message_handler(ArdServerDragEventHandler);
         session.register_message_handler(ArdServerClipboardResponseHandler);

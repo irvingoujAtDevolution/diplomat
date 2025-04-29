@@ -1,3 +1,4 @@
+use ironard_impl::ZlibHalftoneDecoder;
 use ironard_mvs::MvsDecoder;
 use ironvnc_graphics::PixelsDecoder;
 use ironvnc_rfbext_impl::{HextileDecoder, TightDecoder, ZlibDecoder};
@@ -36,6 +37,18 @@ fn zlib_encoding(context: &mut EncodingContext<'_>) {
     };
 
     let mut decoder = ZlibDecoder::new(raw_decoder);
+    let _ = decoder.decode(data, *region, framebuffer);
+}
+
+fn zlib_halftone_encoding(context: &mut EncodingContext<'_>) {
+    let EncodingContext {
+        region,
+        framebuffer,
+        data,
+        ..
+    } = context;
+
+    let mut decoder = ZlibHalftoneDecoder::default();
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -105,6 +118,7 @@ fn vmrc_cursor_encoding(context: &mut EncodingContext<'_>) {
 pub fn oracle(mut context: EncodingContext<'_>) {
     raw_encoding(&mut context);
     zlib_encoding(&mut context);
+    zlib_halftone_encoding(&mut context);
     mvs_encoding(&mut context);
     hextile_encoding(&mut context);
     tight_encoding(&mut context);

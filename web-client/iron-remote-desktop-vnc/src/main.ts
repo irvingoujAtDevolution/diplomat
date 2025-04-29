@@ -42,3 +42,5 @@ export const resolutionQuality = (quality: string) => new Extension('resolution_
 export const requestSharedSession = (value: boolean) => new Extension('request_shared_session', value);
 
 export const sharingApprovalMode = (mode: string) => new Extension('sharing_approval_request', mode);
+
+export const ardQualityMode = (mode: string) => new Extension('ard_quality_mode', mode);

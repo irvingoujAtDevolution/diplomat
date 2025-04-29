@@ -149,6 +149,7 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         disable_extended_clipboard: args.disable_extended_clipboard,
         requested_desktop_size: args.desktop_size,
         ultra_virtual_display: args.ultra_virtual_display,
+        quality_mode: args.ard_quality_mode,
         resolution_quality: args.resolution_quality,
         is_vmrc: args.vmid.is_some(),
         request_shared_session: args.request_shared_session,
