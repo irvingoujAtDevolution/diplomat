@@ -1,14 +1,9 @@
 {
   "name": "@devolutions/iron-remote-desktop-vnc",
-  "author": "Nicolas Girot",
-  "email": "ngirot@devolutions.net",
-  "contributors": [
-    "Benoit Cortier",
-    "Irving Ou",
-    "Vladislav Nikonov",
-    "Zacharia Ellaham"
-  ],
-  "description": "Module providing agnostic implementation for iron-remote-desktop.",
+  "author": "Alexandr Yusuk",
+  "email": "thepulticula@gmail.com",
+  "contributors": [],
+  "description": "VNC backend for iron-remote-desktop",
   "version": "0.0.0",
   "type": "module",
   "private": true,
