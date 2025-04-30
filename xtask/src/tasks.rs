@@ -680,11 +680,8 @@ fn install_wasm2wat(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn web_install(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("WEB-INSTALL");
-    let guard = sh.push_dir("./web-client/iron-remote-desktop-vnc");
 
-    cmd!(sh, "{NPM} install").run()?;
-
-    drop(guard);
+    run_cmd_in!(sh, IRON_REMOTE_DESKTOP_VNC_PATH, "{NPM} install")?;
 
     cargo_install(sh, &WASM_PACK, CargoInstallOptions::default())?;
 
