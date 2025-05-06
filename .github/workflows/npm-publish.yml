@@ -50,7 +50,7 @@ jobs:
       - name: Setup wasm-pack
         shell: bash
         run: |
-          curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh      
+          curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
 
       - name: Install dependencies
         shell: pwsh
@@ -111,16 +111,18 @@ jobs:
           name: npm
           path: npm-packages
 
-      - name: Setup Jfrog CLI
-        uses: jfrog/setup-jfrog-cli@v3
-
-      # TODO: for now, we only have a single NPM package, but this may need to be refactored in the future.
-      - uses: devolutions/actions/jfrog-npm-publish@v1
+      - name: Setup .npmrc config file
+        uses: devolutions/actions/npmrc-setup@v1
         with:
-          artifactory_password: ${{ secrets.ARTIFACTORY_USERNAME }}
-          artifactory_username: ${{ secrets.ARTIFACTORY_PASSWORD }}
-          package_name: iron-remote-desktop-vnc
-          working_directory: ./npm-packages
+          npm_token: ${{ secrets.ARTIFACTORY_NPM_TOKEN }}
+          repository: npm-local
+
+# TODO: for now, we only have a single NPM package, but this may need to be refactored in the future.
+      - name: Publish to Artifactory
+        run: |
+          PACKAGE=$(ls ./*.tgz)
+          npm publish "$PACKAGE"
+        working-directory: ./npm-packages
 
   notify:
     name: Notify failure
