@@ -18,14 +18,14 @@ define_encoding_set! {
     pub struct IronEncodingSet => enum IronEncoding {
         // -- Encodings -- //
         // The order in which we specify them is used as a hint to the server for the client preference.
+        CopyRect,
         ArdMvs,
         ZlibHalftone,
-        TightPng,
         Tight,
-        Zlib,
+        TightPng,
         Hextile,
+        Zlib,
         Raw,
-        CopyRect,
 
         // -- Pseudo-encodings -- //
         // The order doesn’t matter.

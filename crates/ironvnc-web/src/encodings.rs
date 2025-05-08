@@ -3,7 +3,7 @@ use ironvnc::core::define_encoding_set;
 use ironvnc::rfbext_pdu::continuous_updates::ContinuousUpdates;
 use ironvnc::rfbext_pdu::copy_rect::CopyRect;
 use ironvnc::rfbext_pdu::desktop_name::DesktopName;
-use ironvnc::rfbext_pdu::encoding::{ExtendedClipboard, Hextile, Zlib};
+use ironvnc::rfbext_pdu::encoding::{ExtendedClipboard, Hextile, Tight, TightPng, Zlib};
 use ironvnc::rfbext_pdu::fence::Fence;
 use ironvnc::rfbext_pdu::last_rect::LastRect;
 use ironvnc::rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
@@ -18,12 +18,14 @@ define_encoding_set! {
     pub struct WebEncodingSet => enum IronEncoding {
         // -- Encodings -- //
         // The order in which we specify them is used as a hint to the server for the client preference.
+        CopyRect,
         ArdMvs,
         ZlibHalftone,
-        Zlib,
+        Tight,
+        TightPng,
         Hextile,
+        Zlib,
         Raw,
-        CopyRect,
 
         // -- Pseudo-encodings -- //
         // The order doesn’t matter.
