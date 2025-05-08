@@ -52,7 +52,6 @@ use crate::security_selector::WebSecuritySelector;
 struct SessionOptions {
     pub disable_cursor: bool,
     pub enabled_encodings: EnabledEncodings,
-    pub disable_clipboard: bool,
     pub disable_extended_clipboard: bool,
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
@@ -199,7 +198,6 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                 }
             };
             |disable_cursor: bool| { self.0.borrow_mut().session_options.disable_cursor = disable_cursor };
-            |disable_clipboard: bool| { self.0.borrow_mut().session_options.disable_clipboard = disable_clipboard };
             |disable_extended_clipboard: bool| {
                 self.0.borrow_mut().session_options.disable_extended_clipboard = disable_extended_clipboard
             };
@@ -695,9 +693,7 @@ async fn ignite_session(
 
                 // Pseudo-encodings
                 EncodingId::CURSOR => !session_options.disable_cursor,
-                EncodingId::EXTENDED_CLIPBOARD => {
-                    !session_options.disable_clipboard && !session_options.disable_extended_clipboard
-                }
+                EncodingId::EXTENDED_CLIPBOARD => !session_options.disable_extended_clipboard,
                 EncodingId::EXTENDED_DESKTOP_SIZE => true,
                 EncodingId::DESKTOP_SIZE => true,
                 EncodingId::CONTINUOUS_UPDATES => true,

@@ -31,8 +31,6 @@ export const enabledEncodings = (encodings: string) => new Extension('enabled_en
 
 export const disableCursor = (disable: boolean) => new Extension('disable_cursor', disable);
 
-export const disableClipboard = (disable: boolean) => new Extension('disable_clipboard', disable);
-
 export const disableExtendedClipboard = (disable: boolean) => new Extension('disable_extended_clipboard', disable);
 
 export const ultraVirtualDisplay = (enable: boolean) => new Extension('ultra_virtual_display', enable);
