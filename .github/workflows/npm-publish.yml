@@ -98,7 +98,7 @@ jobs:
   publish:
     name: Publish package
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' && needs.preflight.outputs.dry-run == 'false'
+    if: github.event_name == 'workflow_dispatch'
     environment: artifactory-publish
     needs:
       - preflight
@@ -117,12 +117,32 @@ jobs:
           npm_token: ${{ secrets.ARTIFACTORY_NPM_TOKEN }}
           repository: npm-local
 
-# TODO: for now, we only have a single NPM package, but this may need to be refactored in the future.
-      - name: Publish to Artifactory
+      - name: Publish
+        shell: pwsh
         run: |
-          PACKAGE=$(ls ./*.tgz)
-          npm publish "$PACKAGE"
-        working-directory: ./npm-packages
+          Set-PSDebug -Trace 1
+
+          $isDryRun = '${{ needs.preflight.outputs.dry-run }}' -Eq 'true'
+
+          $files = Get-ChildItem -Recurse npm-packages/*.tgz
+
+          foreach ($file in $files) {
+            Write-Host "Publishing $($File.Name)..."
+
+            $publishCmd = @(
+              'npm', 
+              'publish', 
+              "$File",
+              '--access=restricted'
+            )
+
+            if ($isDryRun) {
+              $publishCmd += '--dry-run'
+            }
+
+            $publishCmd = $publishCmd -Join ' '
+            Invoke-Expression $publishCmd
+          }
 
   notify:
     name: Notify failure
