@@ -44,7 +44,7 @@ use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::StreamWrapper;
-use ironvnc_cfg::{ArdQualityMode, IronEncodingSet};
+use ironvnc_cfg::{ArdQualityMode, IronEncodingSet, IronSecuritySelector};
 use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FileTransferUiSettings, FrontendHandle,
     InputEvent, RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
@@ -61,7 +61,6 @@ use crate::certificate_verification;
 use crate::cli::IDracCommand;
 use crate::file_transfer::{NativeFileSystemProvider, NativeZipArchiver};
 use crate::idrac_https_client::IdracHttpsClient;
-use crate::security_selector::IronSecuritySelector;
 use crate::vmrc_https_client::VmrcHttpsClient;
 use crate::vnc_ui_event_handler::VncUiEventHandler;
 

@@ -1,3 +1,4 @@
+use ironvnc_cfg::IronSecuritySelector;
 use ironvnc_connector::{ClientConnector, Sequence};
 use ironvnc_core::{Decode as _, Hint, SecurityType, StaticHint as _, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
@@ -30,7 +31,7 @@ pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &
     protocol_version().prop_flat_map(|version| {
         let into_connector = move || ClientConnector {
             state: ironvnc_connector::ClientConnectorState::ExchangeSecurity { version },
-            security_selector: Box::new(ironvnc_testsuite_core::TestCoreSecuritySelector),
+            security_selector: Box::new(IronSecuritySelector),
             auth_identity: Default::default(),
         };
 

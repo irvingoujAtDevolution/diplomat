@@ -33,7 +33,8 @@ use ironvnc::ultravnc_impl::UltraDisplayMode;
 use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_cfg::{ArdQualityMode, EnabledEncodings, IronEncodingSet, ParsedAccessMode};
+use ironvnc_cfg::danger::NoCertificateVerification;
+use ironvnc_cfg::{ArdQualityMode, EnabledEncodings, IronEncodingSet, IronSecuritySelector, ParsedAccessMode};
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
 use rand_core::OsRng;
@@ -46,7 +47,6 @@ use crate::clipboard::{ClipboardData, JsClipboardCallbacks, VncWebClipboard};
 use crate::cursor::{JsSetCursorStyleCallback, encode_cursor};
 use crate::error::IronError;
 use crate::input::{InputEvent, InputTransaction};
-use crate::security_selector::WebSecuritySelector;
 
 #[derive(Clone, Default)]
 struct SessionOptions {
@@ -590,7 +590,7 @@ async fn connect(
 
     trace!("TCP connection established");
 
-    let mut connector = ClientConnector::new(auth_identity, Box::new(WebSecuritySelector));
+    let mut connector = ClientConnector::new(auth_identity, Box::new(IronSecuritySelector));
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)
         .await
@@ -612,7 +612,7 @@ async fn connect(
 
                     let config = futures_rustls::rustls::client::ClientConfig::builder()
                         .dangerous()
-                        .with_custom_certificate_verifier(Arc::new(danger::NoCertificateVerification))
+                        .with_custom_certificate_verifier(Arc::new(NoCertificateVerification))
                         .with_no_client_auth();
 
                     let server_name = ServerName::try_from(destination).context("invalid subject name")?;
@@ -1008,63 +1008,5 @@ fn extract_partial_image(framebuffer: &Framebuffer, region: Region) -> ImgRegion
         // Faster for low-height and smaller images
         let pixels = framebuffer.to_owned_sub_image(region.left, region.top, region.width, region.height);
         ImgRegion::new(region.left, region.top, pixels)
-    }
-}
-
-mod danger {
-    use futures_rustls::pki_types;
-    use futures_rustls::rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-    use futures_rustls::rustls::{DigitallySignedStruct, Error, SignatureScheme};
-
-    #[derive(Debug)]
-    pub(super) struct NoCertificateVerification;
-
-    impl ServerCertVerifier for NoCertificateVerification {
-        fn verify_server_cert(
-            &self,
-            _: &pki_types::CertificateDer<'_>,
-            _: &[pki_types::CertificateDer<'_>],
-            _: &pki_types::ServerName<'_>,
-            _: &[u8],
-            _: pki_types::UnixTime,
-        ) -> Result<ServerCertVerified, Error> {
-            Ok(ServerCertVerified::assertion())
-        }
-
-        fn verify_tls12_signature(
-            &self,
-            _: &[u8],
-            _: &pki_types::CertificateDer<'_>,
-            _: &DigitallySignedStruct,
-        ) -> Result<HandshakeSignatureValid, Error> {
-            Ok(HandshakeSignatureValid::assertion())
-        }
-
-        fn verify_tls13_signature(
-            &self,
-            _: &[u8],
-            _: &pki_types::CertificateDer<'_>,
-            _: &DigitallySignedStruct,
-        ) -> Result<HandshakeSignatureValid, Error> {
-            Ok(HandshakeSignatureValid::assertion())
-        }
-
-        fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-            vec![
-                SignatureScheme::RSA_PKCS1_SHA1,
-                SignatureScheme::ECDSA_SHA1_Legacy,
-                SignatureScheme::RSA_PKCS1_SHA256,
-                SignatureScheme::ECDSA_NISTP256_SHA256,
-                SignatureScheme::RSA_PKCS1_SHA384,
-                SignatureScheme::ECDSA_NISTP384_SHA384,
-                SignatureScheme::RSA_PKCS1_SHA512,
-                SignatureScheme::ECDSA_NISTP521_SHA512,
-                SignatureScheme::RSA_PSS_SHA256,
-                SignatureScheme::RSA_PSS_SHA384,
-                SignatureScheme::RSA_PSS_SHA512,
-                SignatureScheme::ED25519,
-                SignatureScheme::ED448,
-            ]
-        }
     }
 }

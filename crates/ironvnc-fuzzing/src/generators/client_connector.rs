@@ -5,14 +5,11 @@ use irontightvnc_impl::{TightSecurityHandshake, TightServerInitDecoder};
 use irontightvnc_pdu::TightServerInit;
 use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraArbitraryHandshake, UltraSecurityHandshake};
 use ironvencrypt_impl::VeNCryptSecurityHandshake;
-use ironvnc_connector::{
-    ClientConnector, ClientConnectorState, ConnectorResult, GenericAuthIdentity, SecurityHandshake, SecuritySelector,
-    ServerInitDecoder,
-};
+use ironvnc_cfg::IronSecuritySelector;
+use ironvnc_connector::{ClientConnector, ClientConnectorState, SecurityHandshake, ServerInitDecoder};
 use ironvnc_core::{IntoOwned, SecurityType};
 use ironvnc_rfbext_impl::DhSecurityHandshake;
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, Rfc6143ServerInitDecoder, VncAuthenticationHandshake};
-use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc_rfc6143_pdu::initialisation::{Rfc6143ServerInit, ServerInit};
 
 #[derive(Debug)]
@@ -30,71 +27,13 @@ impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for Input<'arbitrary> {
     }
 }
 
-#[derive(Copy, Clone, Debug)]
-pub struct FuzzingSecuritySelector;
-
-impl SecuritySelector for FuzzingSecuritySelector {
-    fn select_security(
-        &self,
-        types: &[SecurityType],
-        version: ProtocolVersion,
-        auth_identity: &mut GenericAuthIdentity,
-    ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
-        if types.contains(&SecurityType::TIGHT) {
-            Ok(Some(Box::new(TightSecurityHandshake::new(auth_identity.try_into()?))))
-        } else if types.contains(&SecurityType::VENCRYPT) {
-            Ok(Some(Box::new(VeNCryptSecurityHandshake::new(
-                auth_identity.try_into()?,
-            ))))
-        } else if types.contains(&SecurityType::RSA_AES) {
-            Ok(Some(Box::new(RsaAesSecurityHandshake::new(auth_identity.try_into()?)?)))
-        } else if types.contains(&SecurityType::RSA_AES_UNENCRYPTED) {
-            Ok(Some(Box::new(RsaAesNeSecurityHandshake::new(
-                auth_identity.try_into()?,
-            )?)))
-        } else if types.contains(&SecurityType::MSLOGONII_AUTHENTICATION) {
-            Ok(Some(Box::new(MsLogon2SecurityHandshake::new(
-                auth_identity.try_into()?,
-            ))))
-        } else if types.contains(&SecurityType::DIFFIE_HELLMAN_AUTHENTICATION) && auth_identity.username.is_some() {
-            Ok(Some(Box::new(DhSecurityHandshake::new(auth_identity.try_into()?))))
-        } else if types.contains(&SecurityType::ARD_ASK_TO_OBSERVE) && auth_identity.username.is_some() {
-            Ok(Some(Box::new(AskToObserveSecurityHandshake::new(
-                auth_identity.try_into()?,
-            ))))
-        } else if types.contains(&SecurityType::ARD_ASK_TO_CONTROL) && auth_identity.username.is_some() {
-            Ok(Some(Box::new(AskToControlSecurityHandshake::new(
-                auth_identity.try_into()?,
-            ))))
-        } else if types.contains(&SecurityType::ULTRA) {
-            Ok(Some(Box::new(UltraSecurityHandshake::new(
-                auth_identity.try_into()?,
-                self.boxed_clone(),
-                version,
-            ))))
-        } else if types.contains(&SecurityType::VNC_AUTHENTICATION) && auth_identity.password.is_some() {
-            Ok(Some(Box::new(VncAuthenticationHandshake::new(
-                auth_identity.try_into()?,
-            ))))
-        } else if types.contains(&SecurityType::NONE) {
-            Ok(Some(Box::new(NoSecurityHandshake)))
-        } else {
-            Ok(None)
-        }
-    }
-
-    fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
-        Box::new(Self)
-    }
-}
-
 struct ArbitraryClientConnector(ClientConnector);
 
 impl<'a> Arbitrary<'a> for ArbitraryClientConnector {
     fn arbitrary(u: &mut Unstructured<'a>) -> arbitrary::Result<Self> {
         Ok(ArbitraryClientConnector(ClientConnector {
             state: ArbitraryClientConnectorState::arbitrary(u)?.0,
-            security_selector: Box::new(FuzzingSecuritySelector),
+            security_selector: Box::new(IronSecuritySelector),
             auth_identity: arbitrary::Arbitrary::arbitrary(u)?,
         }))
     }
@@ -150,7 +89,7 @@ impl<'a> Arbitrary<'a> for ArbitrarySecurityHandshake {
             1 => Ok(ArbitrarySecurityHandshake(
                 Box::new(UltraSecurityHandshake::arbitrary::<UltraArbitraryHandshakeGenerator>(
                     u,
-                    Box::new(FuzzingSecuritySelector),
+                    Box::new(IronSecuritySelector),
                 )?) as Box<dyn SecurityHandshake<SecurityType>>,
             )),
             2 => Ok(ArbitrarySecurityHandshake(

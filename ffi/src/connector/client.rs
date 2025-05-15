@@ -3,6 +3,7 @@ pub mod ffi {
 
     use ironvnc::connector::Sequence;
     use ironvnc::core::Secret;
+    use ironvnc_cfg::IronSecuritySelector;
     use rand_core::OsRng;
 
     use crate::connector::connector_state::ffi::ClientConnectorState;
@@ -69,9 +70,7 @@ pub mod ffi {
 
     impl SecuritySelector {
         pub fn new_iron_security_selector() -> Box<SecuritySelector> {
-            Box::new(SecuritySelector(Some(Box::new(
-                crate::iron_security_selector::IronSecuritySelector,
-            ))))
+            Box::new(SecuritySelector(Some(Box::new(IronSecuritySelector))))
         }
     }
 

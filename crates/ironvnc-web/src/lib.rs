@@ -11,7 +11,6 @@ mod clipboard;
 mod cursor;
 mod error;
 mod input;
-mod security_selector;
 mod session;
 
 struct Api;
