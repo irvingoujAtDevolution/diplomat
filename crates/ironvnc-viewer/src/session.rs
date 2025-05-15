@@ -44,7 +44,7 @@ use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::StreamWrapper;
-use ironvnc_cfg::ArdQualityMode;
+use ironvnc_cfg::{ArdQualityMode, IronEncodingSet};
 use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FileTransferUiSettings, FrontendHandle,
     InputEvent, RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
@@ -532,7 +532,7 @@ async fn ignite_session(
     } = connection_result;
 
     let mut builder = Session::builder(server_init.boxed_clone())
-        .with_encoding_set(crate::encodings::IronEncodingSet)
+        .with_encoding_set(IronEncodingSet)
         .with_preset(rfc6143_preset)
         .with_preset(RfbextPreset)
         .with_preset(VmrcPreset)

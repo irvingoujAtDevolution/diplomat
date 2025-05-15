@@ -6,7 +6,6 @@ extern crate tracing;
 pub mod certificate_verification;
 pub mod chat;
 pub mod cli;
-pub mod encodings;
 pub mod file_transfer;
 pub mod file_transfer_ui;
 pub mod idrac_https_client;

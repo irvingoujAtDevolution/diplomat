@@ -1,28 +1,15 @@
 #![doc = include_str!("../README.md")]
 
 use ironard_impl::{AskToControlSecurityHandshake, AskToObserveSecurityHandshake};
-use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs, ZlibHalftone};
 use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
 use irontightvnc_impl::TightSecurityHandshake;
 use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
 use ironvencrypt_impl::VeNCryptSecurityHandshake;
 use ironvnc_connector::{ConnectorResult, GenericAuthIdentity, SecurityHandshake, SecuritySelector};
-use ironvnc_core::{
-    Decode, DecodeOwned, Encode, FindLength, ReadCursor, SecurityType, WriteCursor, define_encoding_set,
-};
+use ironvnc_core::{Decode, DecodeOwned, Encode, FindLength, ReadCursor, SecurityType, WriteCursor};
 use ironvnc_rfbext_impl::DhSecurityHandshake;
-use ironvnc_rfbext_pdu::copy_rect::CopyRect;
-use ironvnc_rfbext_pdu::desktop_name::DesktopName;
-use ironvnc_rfbext_pdu::encoding::{Hextile, JpegHigh, JpegLow, Tight, TightPng, Zlib};
-use ironvnc_rfbext_pdu::last_rect::LastRect;
-use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
-use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
-use ironvnc_vmware_pdu::server_messages::{
-    VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcCursorUpdate, VmrcKeyRepeatInfo, VmrcLedState,
-    VmrcServerCaps, VmrcStampUpdate,
-};
 
 pub mod ard;
 pub mod connector;
@@ -37,39 +24,6 @@ pub mod tight;
 pub mod ultra;
 pub mod vencrypt;
 pub mod vmrc;
-
-define_encoding_set! {
-    /// The set of all encodings supported by IronVNC
-    pub struct TestEncodingSet => enum TestEncoding {
-        Raw,
-        Zlib,
-        Hextile,
-        Tight,
-        TightPng,
-        Cursor,
-        ExtendedDesktopSize,
-        ZlibHalftone,
-        ArdMvs,
-        ArdDisplayInfo,
-        ArdDisplayInfo2,
-        ArdCursorImageAlpha,
-        ArdCursorPosition,
-        DesktopSize,
-        CopyRect,
-        DesktopName,
-        LastRect,
-        JpegHigh,
-        JpegLow,
-        VmrcCacheUpdate,
-        VmrcStampUpdate,
-        VmrcKeyRepeatInfo,
-        VmrcCursorPosition,
-        VmrcLedState,
-        VmrcCursorUpdate,
-        VmrcServerCaps,
-        VmrcCursorState,
-    }
-}
 
 #[derive(Copy, Clone, Debug)]
 pub struct TestCoreSecuritySelector;

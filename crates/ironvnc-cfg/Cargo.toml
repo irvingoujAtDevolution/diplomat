@@ -11,5 +11,9 @@ categories.workspace = true
 
 [dependencies]
 ironvnc-core.workspace = true
+ironvnc-rfc6143-pdu.workspace = true
+ironvnc-rfbext-pdu.workspace = true
+ironard-pdu.workspace = true
+ironvnc-vmware-pdu.workspace = true
 ironvnc-idrac-pdu.workspace = true
 anyhow = "1"

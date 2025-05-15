@@ -2314,8 +2314,12 @@ name = "ironvnc-cfg"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "ironard-pdu",
  "ironvnc-core",
  "ironvnc-idrac-pdu",
+ "ironvnc-rfbext-pdu",
+ "ironvnc-rfc6143-pdu",
+ "ironvnc-vmware-pdu",
 ]
 
 [[package]]
@@ -2609,6 +2613,7 @@ dependencies = [
  "ironultravnc-pdu",
  "ironvencrypt-impl",
  "ironvencrypt-pdu",
+ "ironvnc-cfg",
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",

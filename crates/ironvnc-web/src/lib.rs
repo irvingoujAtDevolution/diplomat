@@ -9,7 +9,6 @@ use crate::clipboard::{ClipboardData, ClipboardItem};
 mod canvas;
 mod clipboard;
 mod cursor;
-mod encodings;
 mod error;
 mod input;
 mod security_selector;

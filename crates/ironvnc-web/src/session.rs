@@ -33,7 +33,7 @@ use ironvnc::ultravnc_impl::UltraDisplayMode;
 use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_cfg::{ArdQualityMode, EnabledEncodings, ParsedAccessMode};
+use ironvnc_cfg::{ArdQualityMode, EnabledEncodings, IronEncodingSet, ParsedAccessMode};
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
 use rand_core::OsRng;
@@ -675,7 +675,7 @@ async fn ignite_session(
     } = connection_result;
 
     let mut builder = ironvnc::session::Session::builder(server_init)
-        .with_encoding_set(crate::encodings::WebEncodingSet)
+        .with_encoding_set(IronEncodingSet)
         .with_preset(rfc6143_preset)
         .with_preset(RfbextPreset)
         .with_preset(VmrcPreset)

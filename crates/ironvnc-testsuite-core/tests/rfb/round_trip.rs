@@ -1,3 +1,4 @@
+use ironvnc_cfg::IronEncodingSet;
 use ironvnc_core::{DecodeWithContext, Encode, FindLengthWithCtx, ReadCursor};
 use ironvnc_rfbext_pdu::client::ClientCutTextExtended;
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContinuousUpdates, EndOfContinuousUpdates};
@@ -22,15 +23,13 @@ use ironvnc_rfc6143_pdu::security::{
 use ironvnc_rfc6143_pdu::server::{
     Bell, FramebufferUpdate, FramebufferUpdateContext, ServerPduHint, SetColorMapEntries,
 };
-use ironvnc_testsuite_core::{
-    TestEncodingSet, assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, rfb,
-};
+use ironvnc_testsuite_core::{assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, rfb};
 use proptest::prelude::*;
 
 #[test]
 fn framebuffer_update() {
     proptest!(|((pixel_format, message) in rfb::framebuffer_update_with_pixel_format())| {
-        let ctx = FramebufferUpdateContext { pixel_format, encoding_set: &TestEncodingSet };
+        let ctx = FramebufferUpdateContext { pixel_format, encoding_set: &IronEncodingSet };
 
         let buf = message.encode_vec().expect("message payload");
 

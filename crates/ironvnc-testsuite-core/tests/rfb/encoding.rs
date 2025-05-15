@@ -1,5 +1,6 @@
+use ironvnc_cfg::IronEncoding;
 use ironvnc_core::{EncodingType as _, OwnedRectangle, PixelFormat, WriteCursor};
-use ironvnc_testsuite_core::{TestEncoding, rfb};
+use ironvnc_testsuite_core::rfb;
 use proptest::prelude::*;
 
 /// Checks that `Encoding::TAG_LENGTH`, `Encoding::find_data_length` and `Encoding::write_data` agree with each other.
@@ -13,7 +14,7 @@ fn check_well_behaved() {
         // is a bug in the framing logic (i.e.: in one of the `find_*_length` functions).
         let encoding_data_with_leftover = [rectangle.encoding_data.as_bytes(), LEFTOVER].concat();
 
-        let encoding_type = TestEncoding::from_encoding_id(rectangle.header.encoding_type).expect("known encoding type");
+        let encoding_type = IronEncoding::from_encoding_id(rectangle.header.encoding_type).expect("known encoding type");
         assert_eq!(encoding_type.encoding_id(), rectangle.header.encoding_type, "encoding ID round trip");
 
         let tag_length = encoding_type.tag_length();

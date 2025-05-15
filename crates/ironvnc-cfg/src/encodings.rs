@@ -4,7 +4,61 @@ use core::str::FromStr;
 #[cfg(not(target_arch = "wasm32"))]
 pub use std::collections::HashSet as Set;
 
-use ironvnc_core::EncodingId;
+use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs, ZlibHalftone};
+use ironvnc_core::{EncodingId, define_encoding_set};
+use ironvnc_rfbext_pdu::continuous_updates::ContinuousUpdates;
+use ironvnc_rfbext_pdu::copy_rect::CopyRect;
+use ironvnc_rfbext_pdu::desktop_name::DesktopName;
+use ironvnc_rfbext_pdu::encoding::{ExtendedClipboard, Hextile, JpegHigh, JpegLow, Tight, TightPng, Zlib};
+use ironvnc_rfbext_pdu::fence::Fence;
+use ironvnc_rfbext_pdu::last_rect::LastRect;
+use ironvnc_rfbext_pdu::screen::{DesktopSize, ExtendedDesktopSize};
+use ironvnc_rfc6143_pdu::encoding::{Cursor, Raw};
+use ironvnc_vmware_pdu::server_messages::{
+    VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcCursorUpdate, VmrcKeyRepeatInfo, VmrcLedState,
+    VmrcServerCaps, VmrcStampUpdate,
+};
+
+define_encoding_set! {
+    /// Encoding set supported by IronVNC
+    pub struct IronEncodingSet => enum IronEncoding {
+        // -- Encodings -- //
+        // The order in which we specify them is used as a hint to the server for the client preference.
+        CopyRect,
+        ArdMvs,
+        ZlibHalftone,
+        Tight,
+        TightPng,
+        Hextile,
+        Zlib,
+        Raw,
+
+        // -- Pseudo-encodings -- //
+        // The order doesn’t matter.
+        Cursor,
+        ExtendedDesktopSize,
+        ExtendedClipboard,
+        ArdDisplayInfo,
+        ArdDisplayInfo2,
+        ArdCursorImageAlpha,
+        ArdCursorPosition,
+        DesktopSize,
+        ContinuousUpdates,
+        Fence,
+        DesktopName,
+        LastRect,
+        JpegHigh,
+        JpegLow,
+        VmrcServerCaps,
+        VmrcCacheUpdate,
+        VmrcStampUpdate,
+        VmrcKeyRepeatInfo,
+        VmrcCursorPosition,
+        VmrcLedState,
+        VmrcCursorUpdate,
+        VmrcCursorState,
+    }
+}
 
 #[derive(Clone)]
 pub struct EnabledEncodings(pub Set<EncodingId>);
