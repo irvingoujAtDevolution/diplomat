@@ -57,6 +57,6 @@ ironvnc-stream-filter.workspace = true
 ironvnc-input.workspace = true
 rsa = { version = "0.9", default-features = false }
 rand = "0.8.5"
-rstest = "0.24"
+rstest = "0.25"
 num-bigint-dig = { version = "0.8", default-features = false }
 pretty_assertions = "1.4"
