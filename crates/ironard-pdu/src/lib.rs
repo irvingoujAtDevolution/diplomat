@@ -33,7 +33,7 @@ pub use clipboard::{
 };
 pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
 pub use drag_event::{ArdServerDragEvent, ArdServerDragEventPduHint, OwnedArdServerDragEvent};
-pub use encoding::{ArdMvs, ZlibHalftone};
+pub use encoding::{ArdMvs, Zlib16Gray, ZlibHalftone};
 pub use input_events::{ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent};
 pub use scroll_wheel::{
     ARD_SCROLL_WHEEL_EVENT_ID, ArdScrollWheelEvent, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,

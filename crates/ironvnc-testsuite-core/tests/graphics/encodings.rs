@@ -1,10 +1,14 @@
-use ironard_impl::{ZLIB_HALFTONE_COLOR_PALETTE_BPP32, ZlibHalftoneDecoder, ZlibHalftoneEncoder};
+use ironard_impl::{
+    ZLIB_16GRAY_COLOR_PALETTE_BPP32, ZLIB_HALFTONE_COLOR_PALETTE_BPP32, Zlib16GrayDecoder, Zlib16GrayEncoder,
+    ZlibHalftoneDecoder, ZlibHalftoneEncoder,
+};
 use ironvnc_core::PixelFormat;
-use ironvnc_graphics::{PixelsDecoder, PixelsEncoder, RGB8, Region};
+use ironvnc_graphics::{Framebuffer, PixelsDecoder, PixelsEncoder, RGB8, Region, scale_pixel};
 use ironvnc_rfbext_impl::{ZlibDecoder, ZlibEncoder};
 use ironvnc_rfc6143_impl::raw::{RawDecoder, RawEncoder};
 use ironvnc_testsuite_core::graphics::{
-    framebuffer_with_rectangle_and_pixel_format, framebuffer_with_rectangle_with_scaled_pixels_and_pixel_format,
+    framebuffer_with_rectangle_and_pixel_format, framebuffer_with_rectangle_with_pixels_from_palette_and_pixel_format,
+    framebuffer_with_rectangle_with_scaled_pixels_and_pixel_format,
 };
 use proptest::proptest;
 
@@ -68,6 +72,8 @@ fn zlib_halftone_encoding_roundtrip() {
     proptest!(|((mut framebuffer, rectangle, display_pixel_format) in framebuffer_with_rectangle_with_scaled_pixels_and_pixel_format(&ZLIB_HALFTONE_COLOR_PALETTE_BPP32))| {
         let mut encoder = ZlibHalftoneEncoder::new(display_pixel_format);
 
+        let framebuffer_initial = framebuffer.clone();
+
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
         let mut decoder = ZlibHalftoneDecoder::new(display_pixel_format);
@@ -86,6 +92,46 @@ fn zlib_halftone_encoding_roundtrip() {
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             assert!(pixels_eq(actual, expected, find_allowed_errors(display_pixel_format)));
         }
+
+        assert!(not_updated_pixels_eq(&framebuffer_initial, &framebuffer, region));
+    })
+}
+
+#[test]
+fn zlib_16gray_encoding_roundtrip() {
+    proptest!(|((mut framebuffer, mut rectangle, display_pixel_format) in framebuffer_with_rectangle_with_pixels_from_palette_and_pixel_format(&ZLIB_16GRAY_COLOR_PALETTE_BPP32))| {
+        let mut encoder = Zlib16GrayEncoder::default();
+
+        let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
+
+        let mut decoder = Zlib16GrayDecoder::new(display_pixel_format);
+
+        let framebuffer_initial = framebuffer.clone();
+
+        let region = Region {
+            left: rectangle.left(),
+            top: rectangle.top(),
+            width: rectangle.width(),
+            height: rectangle.height(),
+        };
+
+        decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
+
+        let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
+
+        // Rectangle contains unscaled pixels, so we need to scale them to check the decoder.
+        // We can't pass scaled pixels to the encoder and then scale them back (as ZlibHalftone does)
+        // because of the pixel conversion error. This mismatch prevents the original pixel from being restored
+        // and makes it impossible to find correct pixel index in the palette.
+        for pixel in rectangle.pixels_mut() {
+            *pixel = scale_pixel(*pixel, &PixelFormat::BPP32_COMMON, &display_pixel_format);
+        }
+
+        for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
+            assert!(pixels_eq(actual, expected, find_allowed_errors(display_pixel_format)));
+        }
+
+        assert!(not_updated_pixels_eq(&framebuffer_initial, &framebuffer, region));
     })
 }
 
@@ -124,4 +170,28 @@ fn pixels_eq(actual: &[RGB8], expected: &[RGB8], epsilon: RGB8) -> bool {
             && (i16::from(actual.g) - i16::from(expected.g)).abs() <= i16::from(epsilon.g)
             && (i16::from(actual.b) - i16::from(expected.b)).abs() <= i16::from(epsilon.b)
     })
+}
+
+fn not_updated_pixels_eq(
+    initial_framebuffer: &Framebuffer,
+    updated_framebuffer: &Framebuffer,
+    update_region: Region,
+) -> bool {
+    initial_framebuffer
+        .buffer()
+        .pixels()
+        .zip(updated_framebuffer.buffer().pixels())
+        .enumerate()
+        .all(|(i, (actual, expected))| {
+            let col_idx = i % initial_framebuffer.width();
+            let row_idx = i / initial_framebuffer.width();
+
+            if (col_idx >= update_region.left && col_idx < update_region.left + update_region.width)
+                || (row_idx >= update_region.top && row_idx < update_region.top + update_region.height)
+            {
+                return true;
+            }
+
+            actual == expected
+        })
 }

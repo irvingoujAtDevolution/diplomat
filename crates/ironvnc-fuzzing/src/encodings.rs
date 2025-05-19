@@ -1,4 +1,6 @@
-use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
+use ironard_pdu::{
+    ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs, Zlib16Gray, ZlibHalftone,
+};
 use ironvnc_core::define_encoding_set;
 use ironvnc_rfbext_pdu::encoding::{Hextile, Zlib};
 use ironvnc_rfbext_pdu::screen::ExtendedDesktopSize;
@@ -13,6 +15,8 @@ define_encoding_set! {
         Hextile,
         Cursor,
         ExtendedDesktopSize,
+        ZlibHalftone,
+        Zlib16Gray,
         ArdMvs,
         ArdDisplayInfo,
         ArdDisplayInfo2,

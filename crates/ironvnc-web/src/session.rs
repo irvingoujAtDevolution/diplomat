@@ -683,9 +683,11 @@ async fn ignite_session(
             let enabled = &session_options.enabled_encodings.0;
 
             match id {
-                // Genuine encodings
                 EncodingId::ARD_MVS => {
                     version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Adaptive
+                }
+                EncodingId::ZLIB_16GRAY => {
+                    version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Medium
                 }
                 EncodingId::ZLIB_HALFTONE => {
                     version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Low

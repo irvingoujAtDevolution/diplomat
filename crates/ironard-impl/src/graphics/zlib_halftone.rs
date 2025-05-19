@@ -9,12 +9,11 @@ use ironvnc_graphics::{
 };
 use rgb::RGB8;
 
+use crate::graphics::{PixelScaleFn, PixelsScaleFn};
+
 pub const ZLIB_HALFTONE_COLOR_PALETTE_BPP32: [RGB8; 2] = [COLOR_DARK, COLOR_WHITE];
 
 const ZLIB_HALFTONE_PIXELS_PER_BYTE: usize = 8;
-
-pub type PixelsScaleFn = fn(ImgRefMut<RGB8>, PixelFormat);
-pub type PixelScaleFn = fn(RGB8, PixelFormat) -> RGB8;
 
 const FIRST_PIXEL_MASK: u8 = 0x80;
 const SECOND_PIXEL_MASK: u8 = 0x40;
@@ -34,8 +33,8 @@ pub struct ZlibHalftoneDecoder {
 impl ZlibHalftoneDecoder {
     pub fn new(display_pixel_format: PixelFormat) -> Self {
         let pixels_scale_function: PixelsScaleFn = if display_pixel_format != PixelFormat::BPP32_COMMON {
-            |pixels: ImgRefMut<RGB8>, display_pixel_format| {
-                for pixel in pixels {
+            |mut pixels: ImgRefMut<RGB8>, display_pixel_format| {
+                for pixel in pixels.pixels_mut() {
                     *pixel = scale_pixel(*pixel, &PixelFormat::BPP32_COMMON, &display_pixel_format);
                 }
             }

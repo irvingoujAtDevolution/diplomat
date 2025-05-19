@@ -49,6 +49,8 @@ impl EncodingId {
     pub const TIGHT_PNG: Self = Self(-260);
     /// ZLIB HALFTONE Encoding
     pub const ZLIB_HALFTONE: Self = Self(1000);
+    /// ZLIB HALFTONE Encoding
+    pub const ZLIB_16GRAY: Self = Self(1001);
     /// ARD MVS Encoding
     pub const ARD_MVS: Self = Self(1011);
 
@@ -215,6 +217,7 @@ impl EncodingId {
             Self::OPEN_H264 => Some("OPEN_H264"),
             Self::TIGHT_PNG => Some("TIGHT_PNG"),
             Self::ZLIB_HALFTONE => Some("ZLIB_HALFTONE"),
+            Self::ZLIB_16GRAY => Some("ZLIB_16GRAY"),
             Self::ARD_MVS => Some("ARD_MVS"),
             Self::JPEG_HIGH => Some("JPEG_HIGH"),
             Self::JPEG_LOW => Some("JPEG_LOW"),
