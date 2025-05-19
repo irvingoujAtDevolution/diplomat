@@ -147,7 +147,7 @@ impl std::error::Error for ConnectorErrorKind {
 #[cfg(feature = "std")]
 impl From<ConnectorErrorKind> for std::io::Error {
     fn from(error: ConnectorErrorKind) -> Self {
-        std::io::Error::new(std::io::ErrorKind::Other, error)
+        std::io::Error::other(error)
     }
 }
 

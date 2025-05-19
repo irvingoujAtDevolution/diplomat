@@ -35,7 +35,7 @@ where
         } else {
             match ready!(Pin::new(&mut self.framed).poll_next(cx)) {
                 Some(Ok(message)) => message,
-                Some(Err(err)) => return Poll::Ready(Err(io::Error::new(io::ErrorKind::Other, err))),
+                Some(Err(err)) => return Poll::Ready(Err(io::Error::other(err))),
                 None => return Poll::Ready(Ok(0)),
             }
         };
