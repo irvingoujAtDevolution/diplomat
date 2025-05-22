@@ -544,6 +544,10 @@ async fn ignite_session(
                     version == ProtocolVersion::V_ARD && options.quality_mode == ArdQualityMode::Adaptive
                         || enabled.contains(&id)
                 }
+                EncodingId::ZLIB_THOUSANDS => {
+                    version == ProtocolVersion::V_ARD && options.quality_mode == ArdQualityMode::High
+                        || enabled.contains(&id)
+                }
                 EncodingId::ZLIB_16GRAY => {
                     version == ProtocolVersion::V_ARD && options.quality_mode == ArdQualityMode::Medium
                         || enabled.contains(&id)
@@ -552,6 +556,11 @@ async fn ignite_session(
                     version == ProtocolVersion::V_ARD && options.quality_mode == ArdQualityMode::Low
                         || enabled.contains(&id)
                 }
+                EncodingId::ZLIB => {
+                    enabled.contains(&id)
+                        || version == ProtocolVersion::V_ARD && options.quality_mode == ArdQualityMode::Full
+                }
+
                 // Pseudo-encodings
                 EncodingId::CURSOR => !options.disable_cursor,
                 EncodingId::EXTENDED_CLIPBOARD => !options.disable_clipboard && !options.disable_extended_clipboard,

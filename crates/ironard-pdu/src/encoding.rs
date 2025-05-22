@@ -53,6 +53,32 @@ impl Encoding for Zlib16Gray {
 }
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ZlibThousands;
+
+impl Encoding for ZlibThousands {
+    const ID: EncodingId = EncodingId::ZLIB_THOUSANDS;
+    const IS_PSEUDO: bool = false;
+    const TAG_LENGTH: usize = 4 /* payload length */;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_u32(cast_length!(data.len(), "ZlibThousands", "length")?);
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        check_size!(in: bytes, size: Self::TAG_LENGTH);
+
+        let (tag, _) = bytes.split_first_chunk::<{ Self::TAG_LENGTH }>().unwrap();
+
+        // The tag only contains the length of the payload
+        let len: usize = cast_length!(u32::from_be_bytes(*tag), "ZlibThousands", "length")?;
+
+        Ok(Some(Self::TAG_LENGTH + len))
+    }
+}
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ArdMvs;
 
 impl Encoding for ArdMvs {

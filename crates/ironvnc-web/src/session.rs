@@ -686,6 +686,16 @@ async fn ignite_session(
                 EncodingId::ARD_MVS => {
                     version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Adaptive
                 }
+                EncodingId::ZLIB => {
+                    if version == ProtocolVersion::V_ARD {
+                        session_options.ard_quality_mode == ArdQualityMode::Full
+                    } else {
+                        true
+                    }
+                }
+                EncodingId::ZLIB_THOUSANDS => {
+                    version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::High
+                }
                 EncodingId::ZLIB_16GRAY => {
                     version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Medium
                 }

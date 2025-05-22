@@ -34,7 +34,7 @@ use ironvnc_session::{
 
 use crate::AES128_KEY_LEN;
 use crate::cursor::ArdCursorImageDecoder;
-use crate::graphics::{Zlib16GrayDecoder, ZlibHalftoneDecoder};
+use crate::graphics::{Zlib16GrayDecoder, ZlibHalftoneDecoder, ZlibThousandsDecoder};
 use crate::input_event::ArdInputEncryptor;
 
 // This limitation was discovered experimentally with ARD. A maximum of 15_026_411 characters/bytes could be transferred.
@@ -74,6 +74,7 @@ impl SessionPreset for ArdPreset {
 
         session.register_rectangle_handler((EncodingId::ZLIB_HALFTONE, ZlibHalftoneDecoder::default()));
         session.register_rectangle_handler((EncodingId::ZLIB_16GRAY, Zlib16GrayDecoder::default()));
+        session.register_rectangle_handler((EncodingId::ZLIB_THOUSANDS, ZlibThousandsDecoder::new()?));
 
         session.register_message_handler(ArdServerDragEventHandler);
         session.register_message_handler(ArdServerClipboardResponseHandler);

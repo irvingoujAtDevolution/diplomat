@@ -51,6 +51,8 @@ impl EncodingId {
     pub const ZLIB_HALFTONE: Self = Self(1000);
     /// ZLIB HALFTONE Encoding
     pub const ZLIB_16GRAY: Self = Self(1001);
+    /// ZLIB THOUSANDS Encoding
+    pub const ZLIB_THOUSANDS: Self = Self(1002);
     /// ARD MVS Encoding
     pub const ARD_MVS: Self = Self(1011);
 
@@ -218,6 +220,7 @@ impl EncodingId {
             Self::TIGHT_PNG => Some("TIGHT_PNG"),
             Self::ZLIB_HALFTONE => Some("ZLIB_HALFTONE"),
             Self::ZLIB_16GRAY => Some("ZLIB_16GRAY"),
+            Self::ZLIB_THOUSANDS => Some("ZLIB_THOUSANDS"),
             Self::ARD_MVS => Some("ARD_MVS"),
             Self::JPEG_HIGH => Some("JPEG_HIGH"),
             Self::JPEG_LOW => Some("JPEG_LOW"),
@@ -285,7 +288,7 @@ impl EncodingId {
             Self::ENABLE_KEEP_ALIVE => Some("ENABLE_KEEP_ALIVE"),
             Self::FT_PROTOCOL_VERSION => Some("FT_PROTOCOL_VERSION"),
             Self(1024..=1099) => Some("REALVNC"),
-            Self(1000..=1002 | 1100..=1105) => Some("ARD"),
+            Self(1100..=1105) => Some("ARD"),
             Self(-246..=-241 | -238..=-226 | -218..=-33 | -22..=-1) => Some("TIGHT_OPTIONS"),
             Self(-222..=-219) => Some("HISTORICAL_LIB_VNC_SERVER"),
             Self(-272..=-262) => Some("QEMU"),

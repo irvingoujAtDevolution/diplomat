@@ -1,6 +1,7 @@
 use ironard_impl::{
-    ZLIB_16GRAY_COLOR_PALETTE_BPP32, ZLIB_HALFTONE_COLOR_PALETTE_BPP32, Zlib16GrayDecoder, Zlib16GrayEncoder,
-    ZlibHalftoneDecoder, ZlibHalftoneEncoder,
+    ZLIB_16GRAY_COLOR_PALETTE_BPP32, ZLIB_HALFTONE_COLOR_PALETTE_BPP32, ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT,
+    Zlib16GrayDecoder, Zlib16GrayEncoder, ZlibHalftoneDecoder, ZlibHalftoneEncoder, ZlibThousandsDecoder,
+    ZlibThousandsEncoder,
 };
 use ironvnc_core::PixelFormat;
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, PixelsEncoder, RGB8, Region, scale_pixel};
@@ -133,6 +134,34 @@ fn zlib_16gray_encoding_roundtrip() {
 
         assert!(not_updated_pixels_eq(&framebuffer_initial, &framebuffer, region));
     })
+}
+
+#[test]
+fn zlib_thousands_encoding_roundtrip() {
+    proptest!(|((mut framebuffer, rectangle, _) in framebuffer_with_rectangle_and_pixel_format())| {
+        let mut encoder = ZlibThousandsEncoder::default();
+
+        let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
+
+        let mut decoder = ZlibThousandsDecoder::new().expect("should not fail as `pixel_format` is well-defined");
+
+        let region = Region {
+            left: rectangle.left(),
+            top: rectangle.top(),
+            width: rectangle.width(),
+            height: rectangle.height(),
+        };
+
+        decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
+
+        let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
+
+        for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
+            // Raw encoding can be lossy with 16/15/8 bpp.
+            // So we have to check not whether they are identical, but rather close enough.
+            assert!(pixels_eq(actual, expected, find_allowed_errors(ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT)));
+        }
+    });
 }
 
 fn find_allowed_errors(destination_pixel_format: PixelFormat) -> RGB8 {

@@ -6,6 +6,7 @@ pub use std::collections::HashSet as Set;
 
 use ironard_pdu::{
     ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs, Zlib16Gray, ZlibHalftone,
+    ZlibThousands,
 };
 use ironvnc_core::{EncodingId, define_encoding_set};
 use ironvnc_rfbext_pdu::continuous_updates::ContinuousUpdates;
@@ -27,13 +28,14 @@ define_encoding_set! {
         // -- Encodings -- //
         // The order in which we specify them is used as a hint to the server for the client preference.
         CopyRect,
-        ArdMvs,
-        Zlib16Gray,
-        ZlibHalftone,
         Tight,
         TightPng,
         Hextile,
+        ArdMvs,
         Zlib,
+        ZlibThousands,
+        Zlib16Gray,
+        ZlibHalftone,
         Raw,
 
         // -- Pseudo-encodings -- //

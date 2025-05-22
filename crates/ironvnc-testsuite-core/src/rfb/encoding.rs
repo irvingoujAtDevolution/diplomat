@@ -23,6 +23,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::CURSOR),
         Just(EncodingId::ZLIB_HALFTONE),
         Just(EncodingId::ZLIB_16GRAY),
+        Just(EncodingId::ZLIB_THOUSANDS),
         Just(EncodingId::ARD_MVS),
         Just(EncodingId::ARD_DISPLAY_INFO),
         Just(EncodingId::ARD_DISPLAY_INFO_2),
@@ -97,6 +98,11 @@ pub fn encoding_data(
                 .no_shrink()
                 .boxed(),
             EncodingId::ZLIB_16GRAY => vec(any::<u8>(), len)
+                .prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat())
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
+            EncodingId::ZLIB_THOUSANDS => vec(any::<u8>(), len)
                 .prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat())
                 .prop_map_into()
                 .no_shrink()
