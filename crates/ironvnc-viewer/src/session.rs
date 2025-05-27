@@ -10,7 +10,7 @@ use futures_util::stream::FilterMap;
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
 use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
-use ironvnc::core::{Encode, EncodingId, SecurityType, StaticName, WriteBuf, cast_int};
+use ironvnc::core::{Encode, EncodingId, PixelFormat, SecurityType, StaticName, WriteBuf, cast_int};
 use ironvnc::file_transfer::WinPathBuf;
 use ironvnc::file_transfer::action::{
     CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
@@ -73,6 +73,7 @@ pub struct SessionOptions {
     pub ultra_virtual_display: bool,
     pub quality_mode: ArdQualityMode,
     pub resolution_quality: ResolutionQuality,
+    pub source_pixel_format: Option<PixelFormat>,
     pub is_vmrc: bool,
     pub request_shared_session: bool,
     pub sharing_approval_mode: AccessMode,
@@ -530,7 +531,13 @@ async fn ignite_session(
         ..
     } = connection_result;
 
-    let mut builder = Session::builder(server_init.boxed_clone())
+    let mut builder = Session::builder(server_init.boxed_clone());
+
+    if let Some(source_pixel_format) = options.source_pixel_format {
+        builder.set_source_pixel_format(source_pixel_format);
+    }
+
+    builder = builder
         .with_encoding_set(IronEncodingSet)
         .with_preset(rfc6143_preset)
         .with_preset(RfbextPreset)

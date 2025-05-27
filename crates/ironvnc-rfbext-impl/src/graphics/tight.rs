@@ -53,11 +53,6 @@ impl TightDecoder {
         let zlib_config = DecompressionConfig::default().with_header();
 
         let bpp = Tight::bytes_per_pixel(&source_pixel_format);
-        if bpp != 2 && bpp != 3 && bpp != 4 {
-            return Err(Error::Other {
-                context: ErrorContext::new("unsupported  bytes per pixel value").with_reason(format!("bpp: {bpp}")),
-            });
-        }
         debug!("Tight decoder using {bpp} bytes per pixel");
 
         let pixel_from_bytes_fn: DecodePixelFn = match (

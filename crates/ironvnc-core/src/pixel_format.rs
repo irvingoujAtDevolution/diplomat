@@ -1,6 +1,6 @@
-use crate::Error;
 use crate::cursor::{ReadCursor, WriteCursor};
 use crate::padding::Padding;
+use crate::{Error, ErrorContext};
 
 //= https://www.rfc-editor.org/rfc/rfc6143#section-7.4
 //= type=implication
@@ -20,6 +20,18 @@ pub enum BitsPerPixel {
 }
 
 impl BitsPerPixel {
+    /// Returns bits-per-pixel based on the pixel's depth.
+    pub fn from_pixel_depth(depth: u8) -> Result<Self, Error> {
+        match depth {
+            3..=8 => Ok(BitsPerPixel::Bpp8),
+            9..=16 => Ok(BitsPerPixel::Bpp16),
+            17..=24 => Ok(BitsPerPixel::Bpp32),
+            _ => Err(Error::Other {
+                context: ErrorContext::new("pixel depth").with_reason("must be within range [3; 32]"),
+            }),
+        }
+    }
+
     /// Convert into `u8`.
     pub fn as_u8(&self) -> u8 {
         *self as u8
@@ -74,7 +86,7 @@ pub struct PixelFormat {
     pub bits_per_pixel: BitsPerPixel,
     /// Depth of a color.
     pub depth: u8,
-    /// Encoding type.
+    /// Multi-byte pixels endianness.
     pub big_endian: bool,
     /// Is it a true color.
     pub true_color: bool,

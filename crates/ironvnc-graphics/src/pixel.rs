@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 use core::ops::BitOrAssign;
 
-use ironvnc_core::{BitsPerPixel, Error, ErrorContext, PixelFormat, ReadCursor};
+use ironvnc_core::{BitsPerPixel, Error, PixelFormat, ReadCursor};
 use rgb::RGB8;
 
 use crate::{Framebuffer, Region};
@@ -60,6 +60,12 @@ impl FromBytes<2, LE> for u16 {
     }
 }
 
+impl<T> FromBytes<1, T> for u8 {
+    fn from_bytes(a: [u8; 1]) -> Self {
+        a[0]
+    }
+}
+
 pub trait ToBytes<const N: usize, ByteOrder> {
     fn to_bytes(self) -> [u8; N];
 }
@@ -88,10 +94,30 @@ impl ToBytes<2, LE> for u16 {
     }
 }
 
+impl<T> ToBytes<1, T> for u8 {
+    fn to_bytes(self) -> [u8; 1] {
+        [self]
+    }
+}
+
 pub trait Primitive: From<u8> + BitOrAssign + Clone + Copy {
     fn truncate_to_u8(&self) -> u8;
     fn lshifted(self, rhs: u8) -> Self;
     fn rshifted(self, rhs: u8) -> Self;
+}
+
+impl Primitive for u8 {
+    fn truncate_to_u8(&self) -> u8 {
+        *self
+    }
+
+    fn lshifted(self, rhs: u8) -> Self {
+        self.overflowing_shl(u32::from(rhs)).0
+    }
+
+    fn rshifted(self, rhs: u8) -> Self {
+        self.overflowing_shr(u32::from(rhs)).0
+    }
 }
 
 impl Primitive for u16 {
@@ -220,9 +246,10 @@ pub fn get_decode_pixel_fn(
     display_pixel_format: &PixelFormat,
 ) -> Result<DecodePixelFn, Error> {
     match source_pixel_format.bits_per_pixel {
-        BitsPerPixel::Bpp8 => Err(Error::Other {
-            context: ErrorContext::new("8 bits per pixel is unsupported").with_reason("color maps are not supported"),
-        }),
+        BitsPerPixel::Bpp8 => Ok(decode_pixels_from_reader_fn::<1, u8, LE>(
+            source_pixel_format,
+            display_pixel_format,
+        )),
         BitsPerPixel::Bpp16 => {
             if source_pixel_format.big_endian {
                 Ok(decode_pixels_from_reader_fn::<2, u16, BE>(

@@ -1,7 +1,9 @@
 use clap::{Parser, Subcommand};
 use ironvnc::core::Secret;
 use ironvnc::session::{DesktopSize, ResolutionQuality};
-use ironvnc_cfg::{ArdQualityMode, EnabledEncodings, ParsedAccessMode, ParsedBootOption, ParsedPowerOption};
+use ironvnc_cfg::{
+    ArdQualityMode, EnabledEncodings, ParsedAccessMode, ParsedBootOption, ParsedPowerOption, PixelFormatArg,
+};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about)]
@@ -81,6 +83,17 @@ pub struct Args {
     /// high - ask server for full resolution.
     #[arg(long, default_value = "high")]
     pub resolution_quality: ResolutionQuality,
+
+    /// Request the desired framebuffer update pixel format.
+    ///
+    /// The format consists of 3 components: color order, color depths and endianness:
+    /// - `Color order`: specifies the arrangement of color channels. Can be either "rgb" or "bgr".
+    /// - `Color depths`: 3 integers representing the bit depths of each color channel, following the specified color order.
+    /// - `Endianness`: specifies the byte order for multi-bytes pixels. Can be either "le" or "be".
+    ///
+    /// Example of a pixel format: "rgb888le".
+    #[arg(long)]
+    pub pixel_format: Option<PixelFormatArg>,
 
     /// Specify target VM.
     ///

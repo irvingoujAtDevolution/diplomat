@@ -179,10 +179,7 @@ impl PixelsEncoder for RawEncoder {
 
         match self.destination_pixel_format.bits_per_pixel {
             BitsPerPixel::Bpp8 => {
-                return Err(Error::Other {
-                    context: ErrorContext::new("8 bits per pixel is not supported")
-                        .with_reason("color maps are not supported"),
-                });
+                self.write_pixels::<1, u8, LE>(data, &mut cursor);
             }
             BitsPerPixel::Bpp16 => {
                 if self.destination_pixel_format.big_endian {

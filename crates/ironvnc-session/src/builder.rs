@@ -2,8 +2,8 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use anyhow::Context;
-use ironvnc_core::{Encode as _, EncodingId, EncodingSet, RectangleHeader, WriteBuf, cast_int};
-use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, SetEncodings};
+use ironvnc_core::{Encode as _, EncodingId, EncodingSet, PixelFormat, RectangleHeader, WriteBuf, cast_int};
+use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, SetEncodings, SetPixelFormat};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
 use crate::desktop_size::DesktopSize;
@@ -24,6 +24,7 @@ pub struct SessionBuilder {
     presets: Vec<Box<dyn SessionPreset>>,
     desktop_size: Option<(DesktopSize, u32)>,
     encoding_filter: EncodingFilterFn,
+    source_pixel_format: Option<PixelFormat>,
     must_poll: MustPoll,
 }
 
@@ -41,6 +42,7 @@ impl SessionBuilder {
             presets: Vec::new(),
             desktop_size: None,
             encoding_filter: default_encoding_filter(),
+            source_pixel_format: None,
             must_poll,
         }
     }
@@ -115,6 +117,16 @@ impl SessionBuilder {
         self.desktop_size = Some((desktop_size, flags));
     }
 
+    pub fn with_source_pixel_format(mut self, source_pixel_format: PixelFormat) -> Self {
+        self.set_source_pixel_format(source_pixel_format);
+        self
+    }
+
+    pub fn set_source_pixel_format(&mut self, source_pixel_format: PixelFormat) {
+        self.source_pixel_format = Some(source_pixel_format);
+        self.session.ctx.current_display_mut().pixel_format = source_pixel_format;
+    }
+
     pub fn with_resolution_quality(mut self, resolution_quality: ResolutionQuality) -> Self {
         self.set_resolution_quality(resolution_quality);
         self
@@ -146,6 +158,10 @@ impl SessionBuilder {
 
         defer_encoding_advertising(&mut session, self.encoding_filter);
         defer_request_initial_framebuffer_update(&mut session);
+
+        if let Some(source_pixel_format) = self.source_pixel_format {
+            defer_request_pixel_format(&mut session, source_pixel_format);
+        }
 
         self.presets
             .iter_mut()
@@ -244,6 +260,21 @@ fn defer_encoding_advertising(session: &mut Session, encoding_filter: EncodingFi
                 Ok(())
             },
         )));
+}
+
+fn defer_request_pixel_format(session: &mut Session, pixel_format: PixelFormat) {
+    session
+        .ctx
+        .event_queue
+        .enqueue(SessionEvent::Callback(SessionCallback::new(
+            move |_: &mut Session, out: &mut WriteBuf| {
+                debug!(?pixel_format, "Request new pixel format");
+
+                SetPixelFormat { pixel_format }.encode_buf(out)?;
+
+                Ok(())
+            },
+        )))
 }
 
 fn defer_request_initial_framebuffer_update(session: &mut Session) {

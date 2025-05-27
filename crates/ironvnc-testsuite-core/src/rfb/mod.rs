@@ -188,19 +188,20 @@ pub fn unsound_pixel_format() -> impl Strategy<Value = PixelFormat> {
 pub fn true_color_pixel_format() -> impl Strategy<Value = PixelFormat> {
     // See `PixelFormat` documentation for the rationale behind this strategy.
     prop_oneof![
-        (Just(BitsPerPixel::Bpp16), 15_u8..=16),
-        (Just(BitsPerPixel::Bpp32), 17_u8..=24)
+        (Just(BitsPerPixel::Bpp8), Just(8)),
+        (Just(BitsPerPixel::Bpp16), Just(16)),
+        (Just(BitsPerPixel::Bpp32), Just(24))
     ]
     .prop_flat_map(|(bpp, max_depth)| {
         // This sub-strategy generates component depths satisfying the following relation:
         // red_depth + green_depth + blue_depth <= max_depth
-        let components_depth = (5_u8..=(max_depth - 10).min(8))
-            .prop_flat_map(move |red_depth| (Just(red_depth), 5_u8..=(max_depth - red_depth - 5).min(8)))
+        let components_depth = (1_u8..=(max_depth - 2).min(8))
+            .prop_flat_map(move |red_depth| (Just(red_depth), 1_u8..=(max_depth - red_depth - 1).min(8)))
             .prop_flat_map(move |(red_depth, green_depth)| {
                 (
                     Just(red_depth),
                     Just(green_depth),
-                    5_u8..=(max_depth - red_depth - green_depth).min(8),
+                    1_u8..=(max_depth - red_depth - green_depth).min(8),
                 )
             });
 
