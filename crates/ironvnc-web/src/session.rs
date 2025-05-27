@@ -62,6 +62,7 @@ struct SessionOptions {
     pub force_ws_port: bool,
     pub force_firmware_v7: bool,
     pub ard_quality_mode: ArdQualityMode,
+    pub wheel_speed_factor: f32,
 }
 
 #[derive(Clone, Default)]
@@ -221,6 +222,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                     Err(err) => error!(?err)
                 }
             };
+            |wheel_speed_factor: f64| { self.0.borrow_mut().session_options.wheel_speed_factor = wheel_speed_factor as f32 };
         }
 
         self.clone()
@@ -431,6 +433,8 @@ impl iron_remote_desktop::Session for Session {
 
         info!("Ignite session");
 
+        let wheel_speed_factor = session_options.wheel_speed_factor;
+
         let (session, ready_to_process) = ignite_session(
             &self.writer_tx,
             connection_result,
@@ -451,7 +455,7 @@ impl iron_remote_desktop::Session for Session {
             input_event_rx,
             session,
             ready_to_process,
-            1.0,
+            wheel_speed_factor,
             clipboard_backend,
             set_cursor_style_callback,
         )

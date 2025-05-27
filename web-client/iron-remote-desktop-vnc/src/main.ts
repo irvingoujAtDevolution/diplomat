@@ -42,3 +42,5 @@ export const requestSharedSession = (value: boolean) => new Extension('request_s
 export const sharingApprovalMode = (mode: string) => new Extension('sharing_approval_mode', mode);
 
 export const ardQualityMode = (mode: string) => new Extension('ard_quality_mode', mode);
+
+export const wheelSpeedFactor = (factor: number) => new Extension('wheel_speed_factor', factor);
