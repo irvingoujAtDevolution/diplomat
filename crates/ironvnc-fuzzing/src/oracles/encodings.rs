@@ -49,7 +49,9 @@ fn zlib_halftone_encoding(context: &mut EncodingContext<'_>) {
         ..
     } = context;
 
-    let mut decoder = ZlibHalftoneDecoder::new(*pixel_format);
+    let Ok(mut decoder) = ZlibHalftoneDecoder::new(*pixel_format) else {
+        return;
+    };
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -62,7 +64,9 @@ fn zlib_16gray_encoding(context: &mut EncodingContext<'_>) {
         ..
     } = context;
 
-    let mut decoder = Zlib16GrayDecoder::new(*pixel_format);
+    let Ok(mut decoder) = Zlib16GrayDecoder::new(*pixel_format) else {
+        return;
+    };
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -75,7 +79,7 @@ fn zlib_thousands_encoding(context: &mut EncodingContext<'_>) {
         ..
     } = context;
 
-    let Ok(mut decoder) = ZlibThousandsDecoder::new_with_display_pixel_format(*pixel_format) else {
+    let Ok(mut decoder) = ZlibThousandsDecoder::new(*pixel_format) else {
         return;
     };
 

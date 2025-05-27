@@ -20,15 +20,17 @@ pub const ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT: PixelFormat = PixelFormat {
 pub struct ZlibThousandsDecoder(ZlibDecoder);
 
 impl ZlibThousandsDecoder {
-    pub fn new_with_display_pixel_format(display_pixel_format: PixelFormat) -> Result<Self, Error> {
+    pub fn new(display_pixel_format: PixelFormat) -> Result<Self, Error> {
         Ok(Self(ZlibDecoder::new(RawDecoder::new_with_display_pixel_format(
             ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT,
             display_pixel_format,
         )?)))
     }
+}
 
-    pub fn new() -> Result<Self, Error> {
-        Self::new_with_display_pixel_format(PixelFormat::BPP32_COMMON)
+impl Default for ZlibThousandsDecoder {
+    fn default() -> Self {
+        Self::new(PixelFormat::BPP32_COMMON).expect("PixelFormat::BPP32_COMMON is well-defined")
     }
 }
 

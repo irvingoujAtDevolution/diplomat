@@ -31,7 +31,13 @@ pub struct ZlibHalftoneDecoder {
 }
 
 impl ZlibHalftoneDecoder {
-    pub fn new(display_pixel_format: PixelFormat) -> Self {
+    pub fn new(display_pixel_format: PixelFormat) -> Result<Self, Error> {
+        if !display_pixel_format.is_well_defined() {
+            return Err(Error::Other {
+                context: ErrorContext::new("display pixel format is not well-defined"),
+            });
+        }
+
         let pixels_scale_function: PixelsScaleFn = if display_pixel_format != PixelFormat::BPP32_COMMON {
             |mut pixels: ImgRefMut<RGB8>, display_pixel_format| {
                 for pixel in pixels.pixels_mut() {
@@ -42,17 +48,17 @@ impl ZlibHalftoneDecoder {
             |_, _| {}
         };
 
-        Self {
+        Ok(Self {
             display_pixel_format,
             zlib_decompressor: zlib::Decompressor::new(zlib::DecompressionConfig::default().with_header()),
             pixels_scale_function,
-        }
+        })
     }
 }
 
 impl Default for ZlibHalftoneDecoder {
     fn default() -> Self {
-        Self::new(PixelFormat::BPP32_COMMON)
+        Self::new(PixelFormat::BPP32_COMMON).expect("PixelFormat::BPP32_COMMON is well-defined")
     }
 }
 

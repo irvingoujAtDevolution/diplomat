@@ -77,7 +77,7 @@ fn zlib_halftone_encoding_roundtrip() {
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
-        let mut decoder = ZlibHalftoneDecoder::new(display_pixel_format);
+        let mut decoder = ZlibHalftoneDecoder::new(display_pixel_format).expect("should not fail as `display_pixel_format` is well-defined");
 
         let region = Region {
             left: rectangle.left(),
@@ -105,7 +105,7 @@ fn zlib_16gray_encoding_roundtrip() {
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
-        let mut decoder = Zlib16GrayDecoder::new(display_pixel_format);
+        let mut decoder = Zlib16GrayDecoder::new(display_pixel_format).expect("should not fail as `display_pixel_format` is well-defined");
 
         let framebuffer_initial = framebuffer.clone();
 
@@ -143,7 +143,7 @@ fn zlib_thousands_encoding_roundtrip() {
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
-        let mut decoder = ZlibThousandsDecoder::new().expect("should not fail as `pixel_format` is well-defined");
+        let mut decoder = ZlibThousandsDecoder::default();
 
         let region = Region {
             left: rectangle.left(),

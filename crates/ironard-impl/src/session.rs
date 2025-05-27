@@ -74,7 +74,7 @@ impl SessionPreset for ArdPreset {
 
         session.register_rectangle_handler((EncodingId::ZLIB_HALFTONE, ZlibHalftoneDecoder::default()));
         session.register_rectangle_handler((EncodingId::ZLIB_16GRAY, Zlib16GrayDecoder::default()));
-        session.register_rectangle_handler((EncodingId::ZLIB_THOUSANDS, ZlibThousandsDecoder::new()?));
+        session.register_rectangle_handler((EncodingId::ZLIB_THOUSANDS, ZlibThousandsDecoder::default()));
 
         session.register_message_handler(ArdServerDragEventHandler);
         session.register_message_handler(ArdServerClipboardResponseHandler);
