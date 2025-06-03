@@ -178,10 +178,10 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
     };
 
     Ok(SessionOptions {
-        disable_cursor: args.disable_cursor,
+        enable_cursor: !args.disable_cursor,
         enabled_encodings: args.enabled_encodings.0,
-        disable_clipboard: args.disable_clipboard,
-        disable_extended_clipboard: args.disable_extended_clipboard,
+        enable_clipboard: !args.disable_clipboard,
+        enable_extended_clipboard: !args.disable_extended_clipboard,
         requested_desktop_size: args.desktop_size,
         ultra_virtual_display: args.ultra_virtual_display,
         quality_mode: args.ard_quality_mode,

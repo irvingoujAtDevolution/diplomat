@@ -48,11 +48,11 @@ use crate::cursor::{JsSetCursorStyleCallback, encode_cursor};
 use crate::error::IronError;
 use crate::input::{InputEvent, InputTransaction};
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct SessionOptions {
-    pub disable_cursor: bool,
+    pub enable_cursor: bool,
     pub enabled_encodings: EnabledEncodings,
-    pub disable_extended_clipboard: bool,
+    pub enable_extended_clipboard: bool,
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
     pub resolution_quality: ResolutionQuality,
@@ -65,10 +65,9 @@ struct SessionOptions {
     pub wheel_speed_factor: f32,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct SessionBuilder(Rc<RefCell<SessionBuilderInner>>);
 
-#[derive(Default)]
 struct SessionBuilderInner {
     username: Option<String>,
     destination: Option<String>,
@@ -89,7 +88,34 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
     type Error = IronError;
 
     fn create() -> Self {
-        Self(Rc::new(RefCell::new(SessionBuilderInner::default())))
+        Self(Rc::new(RefCell::new(SessionBuilderInner {
+            username: None,
+            destination: None,
+            password: None,
+            proxy_address: None,
+            auth_token: None,
+            render_canvas: None,
+            set_cursor_style_callback: None,
+            set_cursor_style_callback_context: None,
+            remote_clipboard_changed_callback: None,
+            remote_received_format_list_callback: None,
+            force_clipboard_update_callback: None,
+            session_options: SessionOptions {
+                enable_cursor: true,
+                enabled_encodings: EnabledEncodings::default(),
+                enable_extended_clipboard: true,
+                requested_desktop_size: None,
+                ultra_virtual_display: false,
+                resolution_quality: ResolutionQuality::default(),
+                request_shared_session: false,
+                vm_id: None,
+                sharing_approval_mode: None,
+                force_ws_port: false,
+                force_firmware_v7: false,
+                ard_quality_mode: ArdQualityMode::default(),
+                wheel_speed_factor: 1.0,
+            },
+        })))
     }
 
     /// Required
@@ -198,9 +224,9 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                     Err(err) => error!(?err)
                 }
             };
-            |disable_cursor: bool| { self.0.borrow_mut().session_options.disable_cursor = disable_cursor };
-            |disable_extended_clipboard: bool| {
-                self.0.borrow_mut().session_options.disable_extended_clipboard = disable_extended_clipboard
+            |enable_cursor: bool| { self.0.borrow_mut().session_options.enable_cursor = enable_cursor };
+            |enable_extended_clipboard: bool| {
+                self.0.borrow_mut().session_options.enable_extended_clipboard = enable_extended_clipboard
             };
             |ultra_virtual_display: bool| { self.0.borrow_mut().session_options.ultra_virtual_display = ultra_virtual_display };
             |resolution_quality: String| {
@@ -708,8 +734,8 @@ async fn ignite_session(
                 }
 
                 // Pseudo-encodings
-                EncodingId::CURSOR => !session_options.disable_cursor,
-                EncodingId::EXTENDED_CLIPBOARD => !session_options.disable_extended_clipboard,
+                EncodingId::CURSOR => session_options.enable_cursor,
+                EncodingId::EXTENDED_CLIPBOARD => session_options.enable_extended_clipboard,
                 EncodingId::EXTENDED_DESKTOP_SIZE => true,
                 EncodingId::DESKTOP_SIZE => true,
                 EncodingId::CONTINUOUS_UPDATES => true,

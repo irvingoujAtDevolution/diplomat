@@ -29,9 +29,9 @@ export const forceWsPort = (enable: boolean) => new Extension('force_ws_port', e
 
 export const enabledEncodings = (encodings: string) => new Extension('enabled_encodings', encodings);
 
-export const disableCursor = (disable: boolean) => new Extension('disable_cursor', disable);
+export const enableCursor = (enable: boolean) => new Extension('enable_cursor', enable);
 
-export const disableExtendedClipboard = (disable: boolean) => new Extension('disable_extended_clipboard', disable);
+export const enableExtendedClipboard = (enable: boolean) => new Extension('enable_extended_clipboard', enable);
 
 export const ultraVirtualDisplay = (enable: boolean) => new Extension('ultra_virtual_display', enable);
 

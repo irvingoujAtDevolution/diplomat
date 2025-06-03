@@ -65,10 +65,10 @@ use crate::vmrc_https_client::VmrcHttpsClient;
 use crate::vnc_ui_event_handler::VncUiEventHandler;
 
 pub struct SessionOptions {
-    pub disable_cursor: bool,
+    pub enable_cursor: bool,
     pub enabled_encodings: HashSet<EncodingId>,
-    pub disable_clipboard: bool,
-    pub disable_extended_clipboard: bool,
+    pub enable_clipboard: bool,
+    pub enable_extended_clipboard: bool,
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
     pub quality_mode: ArdQualityMode,
@@ -569,8 +569,8 @@ async fn ignite_session(
                 }
 
                 // Pseudo-encodings
-                EncodingId::CURSOR => !options.disable_cursor,
-                EncodingId::EXTENDED_CLIPBOARD => !options.disable_clipboard && !options.disable_extended_clipboard,
+                EncodingId::CURSOR => options.enable_cursor,
+                EncodingId::EXTENDED_CLIPBOARD => options.enable_clipboard && options.enable_extended_clipboard,
                 EncodingId::EXTENDED_DESKTOP_SIZE => true,
                 EncodingId::DESKTOP_SIZE => true,
                 EncodingId::CONTINUOUS_UPDATES => true,
