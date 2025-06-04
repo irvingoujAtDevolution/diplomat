@@ -62,7 +62,6 @@ struct SessionOptions {
     pub force_ws_port: bool,
     pub force_firmware_v7: bool,
     pub ard_quality_mode: ArdQualityMode,
-    pub wheel_speed_factor: f32,
 }
 
 #[derive(Clone)]
@@ -113,7 +112,6 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                 force_ws_port: false,
                 force_firmware_v7: false,
                 ard_quality_mode: ArdQualityMode::default(),
-                wheel_speed_factor: 1.0,
             },
         })))
     }
@@ -248,7 +246,6 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                     Err(err) => error!(?err)
                 }
             };
-            |wheel_speed_factor: f64| { self.0.borrow_mut().session_options.wheel_speed_factor = wheel_speed_factor as f32 };
         }
 
         self.clone()
@@ -393,6 +390,7 @@ pub(crate) enum UiEvent {
     LocalClipboardChanged(ClipboardData),
     SendClipboardPdu(Clipboard),
     Input(InputEvent),
+    SetWheelSpeedFactor(f32),
     Shutdown,
 }
 
@@ -459,8 +457,6 @@ impl iron_remote_desktop::Session for Session {
 
         info!("Ignite session");
 
-        let wheel_speed_factor = session_options.wheel_speed_factor;
-
         let (session, ready_to_process) = ignite_session(
             &self.writer_tx,
             connection_result,
@@ -481,7 +477,6 @@ impl iron_remote_desktop::Session for Session {
             input_event_rx,
             session,
             ready_to_process,
-            wheel_speed_factor,
             clipboard_backend,
             set_cursor_style_callback,
         )
@@ -577,8 +572,15 @@ impl iron_remote_desktop::Session for Session {
         true
     }
 
-    fn extension_call(_value: Extension) -> Result<JsValue, Self::Error> {
-        warn!("Extension calls are not supported for now in IronVNC");
+    fn invoke_extension(&self, ext: Extension) -> Result<JsValue, Self::Error> {
+        iron_remote_desktop::extension_match! {
+            match ext;
+            |wheel_speed_factor: f64| {
+                self.input_event_tx
+                    .try_send(UiEvent::SetWheelSpeedFactor(wheel_speed_factor as f32))
+                    .context("input events channel is full")?
+            };
+        }
 
         Ok(JsValue::null())
     }
@@ -830,7 +832,6 @@ async fn active_session(
     input_event_rx: async_channel::Receiver<UiEvent>,
     mut session: ironvnc::session::Session,
     mut ready_to_process: ReadyToProcess,
-    wheel_speed_factor: f32,
     mut clipboard_backend: Option<VncWebClipboard>,
     set_cursor_style_callback: JsSetCursorStyleCallback,
 ) -> anyhow::Result<()> {
@@ -839,6 +840,8 @@ async fn active_session(
     'main_loop: loop {
         // Reset "filled" cursor prior to re-using the buffer.
         out.clear();
+
+        let mut wheel_speed_factor = 1.0;
 
         let (frame, must_poll) = 'io_loop: loop {
             select! {
@@ -895,6 +898,10 @@ async fn active_session(
                             session
                                 .process_action(CutTextActionExtended { clipboard }, &mut out, ready_to_process)
                                 .context("process clipboard pdu")?
+                        }
+                        UiEvent::SetWheelSpeedFactor(factor) => {
+                            wheel_speed_factor = factor;
+                            continue 'io_loop;
                         }
                         UiEvent::Shutdown => {
                             break 'main_loop;

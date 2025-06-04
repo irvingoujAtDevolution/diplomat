@@ -28,7 +28,6 @@ fn main() -> anyhow::Result<()> {
 
     let username = args.username.clone();
     let password = args.password.clone();
-    let wheel_speed_factor = args.wheel_speed_factor;
 
     let tunnel_settings = if let Some(vmid) = &args.vmid {
         Some(TunnelSettings::Vmrc { vmid: vmid.to_owned() })
@@ -50,7 +49,6 @@ fn main() -> anyhow::Result<()> {
         port,
         GenericAuthIdentity::new(username, password, Some(Box::<OsRng>::default())),
         args_to_session_options(args)?,
-        wheel_speed_factor,
         tunnel_settings,
     );
     let ui_event_handler = vnc_session.ui_event_handler();
@@ -191,5 +189,6 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         request_shared_session: args.request_shared_session,
         sharing_approval_mode: args.sharing_approval_mode.0,
         idrac_command: args.idrac_command,
+        wheel_speed_factor: args.wheel_speed_factor,
     })
 }

@@ -2022,9 +2022,9 @@ dependencies = [
 
 [[package]]
 name = "iron-remote-desktop"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d72bb9dbc5522a568ef4af3279c2aa876e9c44a13e806f9a76df8c7bcd02111d"
+checksum = "79684dc4f1b3eb1a23b678d22ffe421a3c08058ccf965b75e930b641d933c83e"
 dependencies = [
  "console_error_panic_hook",
  "tracing",

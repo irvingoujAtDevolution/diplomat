@@ -78,6 +78,7 @@ pub struct SessionOptions {
     pub request_shared_session: bool,
     pub sharing_approval_mode: AccessMode,
     pub idrac_command: Option<IDracCommand>,
+    pub wheel_speed_factor: f32,
 }
 
 pub struct VncSession {
@@ -87,7 +88,6 @@ pub struct VncSession {
     port: u16,
     auth_identity: GenericAuthIdentity,
     options: SessionOptions,
-    wheel_speed_factor: f32,
     tunnel_settings: Option<TunnelSettings>,
 }
 
@@ -329,7 +329,6 @@ impl VncSession {
         port: u16,
         auth_identity: GenericAuthIdentity,
         options: SessionOptions,
-        wheel_speed_factor: f32,
         tunnel_settings: Option<TunnelSettings>,
     ) -> Self {
         let (input_event_tx, input_event_rx) = mpsc::unbounded_channel();
@@ -341,7 +340,6 @@ impl VncSession {
             port,
             auth_identity,
             options,
-            wheel_speed_factor,
             tunnel_settings,
         }
     }
@@ -360,7 +358,6 @@ impl VncSession {
             port,
             auth_identity,
             options,
-            wheel_speed_factor,
             tunnel_settings,
         } = self;
 
@@ -390,6 +387,8 @@ impl VncSession {
             connection_result.server_init.framebuffer_height(),
         );
 
+        let wheel_speed_factor = options.wheel_speed_factor;
+
         info!("Start active session");
 
         let run_session = || async {
@@ -403,8 +402,8 @@ impl VncSession {
                 &frontend_handle,
                 input_event_rx,
                 session,
-                ready_to_process,
                 wheel_speed_factor,
+                ready_to_process,
             )
             .await
             .context("active session")?;
@@ -723,8 +722,8 @@ async fn active_session(
     frontend_handle: &FrontendHandle,
     input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
     mut session: Session,
-    ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
+    ready_to_process: ReadyToProcess,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
@@ -733,8 +732,8 @@ async fn active_session(
         frontend_handle,
         input_event_rx,
         &mut session,
-        ready_to_process,
         wheel_speed_factor,
+        ready_to_process,
         &mut out,
     )
     .await;
@@ -757,8 +756,8 @@ async fn active_session_impl(
     frontend_handle: &FrontendHandle,
     mut input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
     session: &mut Session,
-    mut ready_to_process: ReadyToProcess,
     wheel_speed_factor: f32,
+    mut ready_to_process: ReadyToProcess,
     out: &mut WriteBuf,
 ) -> anyhow::Result<()> {
     'main_loop: loop {
