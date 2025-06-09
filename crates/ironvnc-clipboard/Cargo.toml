@@ -35,6 +35,6 @@ default = []
 cliprdr-proxy = ["dep:ironrdp-cliprdr", "dep:ironrdp-cliprdr-native"]
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.59", features = [
+windows = { version = "0.60", features = [
     "Win32_Foundation",
 ] }
