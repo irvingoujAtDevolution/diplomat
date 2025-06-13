@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 use crate::RGBA8;
 
 /// Represents decoded pointer icon bitmap with RGBA pixels.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PointerIcon {
     hotspot_x: u16,
     hotspot_y: u16,

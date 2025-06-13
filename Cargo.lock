@@ -2659,8 +2659,10 @@ dependencies = [
 name = "ironvnc-testsuite-extra"
 version = "0.0.0"
 dependencies = [
+ "aes",
  "anyhow",
  "bytes",
+ "ecb",
  "ironard-impl",
  "ironard-pdu",
  "ironrealvnc-impl",

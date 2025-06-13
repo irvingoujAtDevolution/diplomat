@@ -24,9 +24,10 @@ bytes = "1.9"
 tokio = { version = "1.43", features = ["rt", "macros"] }
 anyhow = "1.0"
 rand_core = { version = "0.6", features = ["getrandom"] }
+aes = { version = "0.8", features = ["zeroize"] }
+ecb = "0.1"
 
 [dev-dependencies]
-ironvnc-clipboard-types.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 ironvnc-rfc6143-impl.workspace = true
 ironard-pdu.workspace = true
@@ -47,6 +48,7 @@ ironvnc-tokio.workspace = true
 ironvnc-fuzzing.workspace = true
 ironvnc-graphics.workspace = true
 ironvnc-session.workspace = true
+ironvnc-clipboard-types.workspace = true
 ironultravnc-impl = { workspace = true, features = ["std"] }
 ironvnc-compression = { workspace = true, features = ["zlib"] }
 ironvnc-idrac-pdu.workspace = true

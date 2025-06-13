@@ -1,0 +1,578 @@
+use std::fmt::Debug;
+
+use ecb::cipher::BlockDecryptMut;
+use ironard_impl::{
+    AES128_KEY_LEN, ARD_REQUEST_CLIPBOARD_SESSION_ID, ArdAutoPasteboardAction, MAX_CLIPBOARD_SIZE, SetViewerInfoAction,
+    compress_ard_clipboard_data, decompress_ard_clipboard_data,
+};
+use ironard_pdu::{
+    ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID, ARD_SCROLL_WHEEL_EVENT_ID, ArdAutoPasteboard,
+    ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdDisplay, ArdDisplayInfo,
+    ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo,
+};
+use ironvnc_clipboard_types::Clipboard;
+use ironvnc_core::{
+    DecodeOwned, Encode, Encoding, Error, PixelFormat, RectangleHeader, Secret, TypeTag, VncSlice, VncStr,
+    WellDefinedPdu, WriteBuf,
+};
+use ironvnc_input::{Keysym, MouseButton, TouchPhase};
+use ironvnc_rfc6143_impl::{
+    CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
+};
+use ironvnc_rfc6143_pdu::client::{MouseButtonMask, PointerEvent};
+use ironvnc_rfc6143_pdu::server::{Bell, FramebufferUpdate, ServerCutText, SetColorMapEntries};
+use ironvnc_session::SessionEvent;
+
+use crate::ard::ArdSessionBuilder;
+use crate::common::{
+    assert_encoded_expected_message, decode_encoded_message, session_digest_framebuffer_update, session_input_message,
+    session_perform_action,
+};
+
+fn assert_encrypted_expected_message<'a, M>(
+    expected_message: M,
+    out: &mut WriteBuf,
+    session_key: Secret<[u8; AES128_KEY_LEN]>,
+) where
+    M: WellDefinedPdu<'a> + Debug + PartialEq + DecodeOwned,
+{
+    use aes::Aes128;
+    use aes::cipher::KeyInit;
+    use aes::cipher::block_padding::NoPadding;
+    use ecb::Decryptor as EcbDecryptor;
+
+    let mut decoded = ArdEncryptedInputEvent::decode_owned(out.filled()).unwrap();
+
+    let leftover = out.filled()[decoded.frame_length()..].to_vec();
+    out.clear();
+    out.write_slice(&leftover);
+
+    let decrypted_data = EcbDecryptor::<Aes128>::new(session_key.as_ref()[..].into())
+        .decrypt_padded_mut::<NoPadding>(&mut decoded.encrypted_data)
+        .expect("should be able to decrypt ArdEncryptedInputEvent");
+
+    let decoded = M::decode_owned(decrypted_data).unwrap();
+
+    pretty_assertions::assert_eq!(expected_message, decoded);
+}
+
+#[test]
+fn handle_ard_display_info() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_digest_framebuffer_update(
+        &mut session,
+        RectangleHeader {
+            x_position: 0,
+            y_position: 0,
+            width: 0,
+            height: 0,
+            encoding_type: ArdDisplayInfo::ID,
+        },
+        ArdDisplayInfo {
+            width: 1,
+            height: 1,
+            version: 1,
+            displays: vec![ArdDisplay {
+                display_flags: Default::default(),
+                pixel_format: PixelFormat::BPP32_COMMON,
+            }],
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("ArdDisplayInfo should be handled");
+
+    // At the moment we don't handle ArdDisplayInfo besides printing it via debug!()
+    assert_eq!(out.filled_len(), 10);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_mouse_button_action() {
+    let session_key: Secret<[u8; AES128_KEY_LEN]> = Default::default();
+
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().with_session_key(session_key.clone()).build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        MouseButtonAction {
+            button: MouseButton::Middle,
+            is_down: true,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("MouseButtonAction should be handled");
+
+    assert_encrypted_expected_message(
+        ArdPointerEvent {
+            pointer: PointerEvent {
+                button_mask: MouseButtonMask::RIGHT,
+                x_position: 0,
+                y_position: 0,
+            },
+            time_interval: 0,
+        },
+        &mut out,
+        session_key,
+    );
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_mouse_pointer_action() {
+    let session_key: Secret<[u8; AES128_KEY_LEN]> = Default::default();
+
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().with_session_key(session_key.clone()).build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        MovePointerAction { x: 42, y: 42 },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("MovePointerAction should be handled");
+
+    assert_encrypted_expected_message(
+        ArdPointerEvent {
+            pointer: PointerEvent {
+                button_mask: MouseButtonMask::from_bits(0).unwrap(),
+                x_position: 42,
+                y_position: 42,
+            },
+            time_interval: 0,
+        },
+        &mut out,
+        session_key,
+    );
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_key_action() {
+    let session_key: Secret<[u8; AES128_KEY_LEN]> = Default::default();
+
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().with_session_key(session_key.clone()).build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        KeyAction {
+            key: Keysym::A,
+            is_down: true,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("KeyAction should be handled");
+
+    assert_encrypted_expected_message(
+        ArdKeyEvent {
+            is_down: true,
+            key: Keysym::A.raw(),
+            apple_key: 0,
+            time_interval: 0,
+        },
+        &mut out,
+        session_key,
+    );
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_server_drag_event() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_input_message(
+        &mut session,
+        ArdServerDragEvent {
+            reserved: 0,
+            session_id: 1,
+            reserved2: 1,
+            data: VncSlice::from_slice(&[]),
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("ArdServerDragEvent should be handled");
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_mouse_wheel_action() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        MouseWheelAction {
+            delta_line_x: 42.0,
+            delta_line_y: 42.0,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("MouseWheelAction should be handled");
+
+    assert_encoded_expected_message(
+        ArdScrollWheelEvent {
+            version: 1,
+            tp: u16::from(ARD_SCROLL_WHEEL_EVENT_ID),
+            delta_x: 42,
+            delta_y: 42,
+            delta_z: 0,
+            fixed_delta_x: 0,
+            fixed_delta_y: 0,
+            fixed_delta_z: 0,
+            point_delta_x: 0,
+            point_delta_y: 0,
+            point_delta_z: 0,
+            scroll_phase: 0,
+            momentum_phase: 0,
+            scroll_count: 0,
+            flags: 0,
+            x: 0,
+            y: 0,
+        },
+        &mut out,
+    );
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_touch_wheel_action() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        TouchWheelAction {
+            delta_pixel_x: 42.0,
+            delta_pixel_y: 42.0,
+            state: TouchPhase::Started,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("TouchWheelAction should be handled");
+
+    assert_encoded_expected_message(
+        ArdScrollWheelEvent {
+            version: 1,
+            tp: u16::from(ARD_SCROLL_WHEEL_EVENT_ID),
+            delta_x: 42,
+            delta_y: 42,
+            delta_z: 0,
+            fixed_delta_x: 0,
+            fixed_delta_y: 0,
+            fixed_delta_z: 0,
+            point_delta_x: 0,
+            point_delta_y: 0,
+            point_delta_z: 0,
+            scroll_phase: 0,
+            momentum_phase: 1,
+            scroll_count: 0,
+            flags: 0,
+            x: 0,
+            y: 0,
+        },
+        &mut out,
+    );
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+fn make_clipboard_data(text: &str) -> ArdClipboardData {
+    ArdClipboardData {
+        items: vec![ArdClipboardItem {
+            identifier: VncStr::from_slice("public.utf8-plain-text".as_bytes()),
+            flavor_flags: 0,
+            flavors: vec![
+                ArdClipboardFlavor {
+                    tag_class: VncStr::from_slice("com.apple.ostype".as_bytes()),
+                    tag_type: VncStr::from_slice("utf8".as_bytes()),
+                },
+                ArdClipboardFlavor {
+                    tag_class: VncStr::from_slice("com.apple.nspboard-type".as_bytes()),
+                    tag_type: VncStr::from_slice("NSStringPboardType".as_bytes()),
+                },
+            ],
+            flavor_data: VncSlice::from_slice(text.as_bytes()),
+        }],
+    }
+}
+
+#[test]
+fn compress_then_decompress() {
+    let text = "test clipboard contents";
+    let data = make_clipboard_data(text);
+
+    let (compressed_data, decompressed_size) =
+        compress_ard_clipboard_data(&data).expect("compress_ard_clipboard_data should succeed with valid params");
+
+    let decompressed_data = decompress_ard_clipboard_data(compressed_data, decompressed_size)
+        .expect("decompress_ard_clipboard_data should succeed with valid params");
+
+    assert_eq!(data, decompressed_data);
+}
+
+#[test]
+fn handle_cut_text_action() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let text = "test clipboard contents";
+    let data = make_clipboard_data(text);
+
+    let (_, uncompressed_size) =
+        compress_ard_clipboard_data(&data).expect("compress_ard_clipboard_data should succeed with valid params");
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        CutTextAction { text: text.into() },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("CutTextAction should be handled");
+
+    let message: ArdSendClipboard = decode_encoded_message(&mut out);
+
+    assert!(!message.promised);
+    assert_eq!(message.uncompressed_size, uncompressed_size);
+
+    let decompressed_data = decompress_ard_clipboard_data(message.compressed_data, message.uncompressed_size)
+        .expect("decompressed_ard_clipboard_data should succeed, as message should contain valid compressed_data and uncompressed_size");
+
+    assert_eq!(data, decompressed_data);
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn ignore_cut_text_action_with_text_too_long() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let text = "4".repeat(MAX_CLIPBOARD_SIZE + 1);
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(&mut session, CutTextAction { text }, ready_to_process, &mut out)
+        .expect("CutTextAction with text too long should be handled");
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn ignore_ard_server_clipboard_response_zero_size() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_input_message(
+        &mut session,
+        ArdServerClipboardResponse {
+            promised: true,
+            session_id: 1,
+            uncompressed_size: 0,
+            compressed_data: VncSlice::from_slice(&[]),
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("zero size ArdServerClipboardResponse should be handled");
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_server_clipboard_response() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let text = "test clipboard contents";
+    let data = make_clipboard_data(text);
+
+    let (compressed_data, uncompressed_size) =
+        compress_ard_clipboard_data(&data).expect("compress_ard_clipboard_data should succeed with valid params");
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_input_message(
+        &mut session,
+        ArdServerClipboardResponse {
+            promised: true,
+            session_id: 1,
+            uncompressed_size,
+            compressed_data,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("ArdServerClipboardResponse should be handled");
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 1);
+    assert_eq!(
+        session_events[0],
+        SessionEvent::Clipboard(Clipboard::new_text(text.into()))
+    );
+}
+
+fn make_ard_viewer_info() -> Result<ArdViewerInfo, Error> {
+    let info = ArdViewerInfo {
+        version: 1,
+        viewer_app_id: 1,
+        viewer_app_major_version: 3,
+        viewer_app_minor_version: 8,
+        viewer_app_patch_version: 0,
+        osx_major_version: 10,
+        osx_minor_version: 15,
+        osx_patch_version: 5,
+        viewer_command: [0; 32],
+    }
+    .set_viewer_command_support(FramebufferUpdate::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(SetColorMapEntries::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(Bell::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(ServerCutText::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(ArdStateChange::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(ArdServerClipboardResponse::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(ArdServerDragEvent::MESSAGE_TYPE, true)?
+    .set_viewer_command_support(ARD_MSG_SERVER_FILE_REQUEST_ID, true)?
+    .set_viewer_command_support(ARD_MSG_SERVER_FILE_COPY, true)?;
+
+    Ok(info)
+}
+
+#[test]
+fn handle_set_viewer_info_action() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(&mut session, SetViewerInfoAction, ready_to_process, &mut out)
+        .expect("SetViewerInfoAction should be handled");
+
+    let message = make_ard_viewer_info().expect("make_ard_viewer_info should succeed");
+
+    assert_encoded_expected_message(message, &mut out);
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_state_change() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_input_message(
+        &mut session,
+        ArdStateChange {
+            flags: 0,
+            event_type: ArdStateChangeEvent::USER_CLOSED_CONNECTION,
+            data: VncSlice::from_slice(&[]),
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("ArdStateChange should be handled");
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_state_change_pasteboard_updated() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_input_message(
+        &mut session,
+        ArdStateChange {
+            flags: 0,
+            event_type: ArdStateChangeEvent::SERVER_PASTEBOARD_UPDATED,
+            data: VncSlice::from_slice(&[]),
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("ArdStateChange should be handled");
+
+    assert_encoded_expected_message(
+        ArdRequestClipboard {
+            promised: false,
+            session_id: ARD_REQUEST_CLIPBOARD_SESSION_ID,
+        },
+        &mut out,
+    );
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_auto_pasteboard_action_sync() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        ArdAutoPasteboardAction::sync(),
+        ready_to_process,
+        &mut out,
+    )
+    .expect("sync ArdAutoPasteboardAction should be handled");
+
+    assert_encoded_expected_message(
+        ArdAutoPasteboard {
+            mode: ArdAutoPasteboardMode::Sync,
+            reserved1: 0,
+            reserved2: 0,
+        },
+        &mut out,
+    );
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_auto_pasteboard_action_manual() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        ArdAutoPasteboardAction::manual(),
+        ready_to_process,
+        &mut out,
+    )
+    .expect("manual ArdAutoPasteboardAction sholud be handled");
+
+    assert_encoded_expected_message(
+        ArdAutoPasteboard {
+            mode: ArdAutoPasteboardMode::Manual,
+            reserved1: 0,
+            reserved2: 0,
+        },
+        &mut out,
+    );
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}

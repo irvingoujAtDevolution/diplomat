@@ -1,46 +1,22 @@
-use std::fmt::Debug;
 use std::ops::Index;
 
-use ironard_impl::{ArdPreset, ArdSetDisplayAction};
+use ironard_impl::ArdSetDisplayAction;
 use ironard_pdu::{ArdCursorPosition, ArdDisplay2, ArdDisplayInfo2, ArdSetServerScaling};
-use ironvnc_core::{Encoding, PixelFormat, RectangleHeader, WriteBuf, define_encoding_set};
-use ironvnc_rfc6143_pdu::initialisation::Rfc6143OwnedServerInit;
-use ironvnc_session::{ReadyToProcess, ResolutionQuality, Session};
+use ironvnc_core::{Encoding, PixelFormat, RectangleHeader, WriteBuf};
+use ironvnc_session::ResolutionQuality;
 
+use crate::ard::ArdSessionBuilder;
 use crate::common::{assert_encoded_expected_message, session_digest_framebuffer_update, session_perform_action};
-
-fn ard_session(resolution_quality: ResolutionQuality, width: u16, height: u16) -> (Session, ReadyToProcess) {
-    define_encoding_set! {
-        pub struct ArdScaleFactorEncodingSet => enum ArdScaleFactorEncoding {
-            ArdDisplayInfo2,
-            ArdCursorPosition,
-        }
-    }
-
-    let (mut session, must_poll) = Session::builder(Box::new(Rfc6143OwnedServerInit {
-        framebuffer_width: width,
-        framebuffer_height: height,
-        pixel_format: PixelFormat::BPP32_COMMON,
-        name: "".into(),
-    }))
-    .with_encoding_set(ArdScaleFactorEncodingSet)
-    .with_preset(ArdPreset {
-        session_key: Default::default(),
-    })
-    .build()
-    .expect("SessionBuilder::build shouldn't fail with valid parameters");
-
-    session.ctx.resolution_quality = resolution_quality;
-
-    let ready_to_process = session.poll_end(must_poll);
-    (session, ready_to_process)
-}
 
 #[test]
 fn resolution_quality_high_implies_full_resolution() {
     let width = 1600;
     let height = 1200;
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::High, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::High)
+        .with_width(width)
+        .with_height(height)
+        .build();
 
     let server_screens_configuration = ArdDisplayInfo2 {
         version: 3,
@@ -108,7 +84,11 @@ fn resolution_quality_high_implies_full_resolution() {
 fn resolution_quality_high_scale_factor_2_screens() {
     let width = 3840;
     let height = 1080;
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::High, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::High)
+        .with_width(width)
+        .with_height(height)
+        .build();
 
     let server_displays = ArdDisplayInfo2 {
         version: 3,
@@ -231,7 +211,11 @@ fn resolution_quality_high_scale_factor_2_screens() {
 fn resolution_quality_high_implies_full_resolution_after_resize() {
     let width = 1600;
     let height = 1200;
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::High, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::High)
+        .with_width(width)
+        .with_height(height)
+        .build();
 
     let server_screens_configuration = ArdDisplayInfo2 {
         version: 3,
@@ -392,7 +376,11 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
 fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dpi_resolution() {
     let width = 1920;
     let height = 1080;
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::High, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::High)
+        .with_width(width)
+        .with_height(height)
+        .build();
 
     let server_screens_configuration = ArdDisplayInfo2 {
         version: 3,
@@ -539,7 +527,11 @@ fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dp
 fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolution_to_full_hd() {
     let width = 1600;
     let height = 1200;
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::High, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::High)
+        .with_width(width)
+        .with_height(height)
+        .build();
 
     let server_screens_configuration = ArdDisplayInfo2 {
         version: 3,
@@ -712,7 +704,11 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
 fn resolution_quality_low_implies_scaled_resolution() {
     let width = 1600;
     let height = 1200;
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::Low, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::Low)
+        .with_width(width)
+        .with_height(height)
+        .build();
 
     let server_screens_configuration = ArdDisplayInfo2 {
         version: 3,
@@ -805,7 +801,11 @@ fn resolution_quality_low_implies_scaled_resolution() {
 fn resolution_quality_low_implies_scaled_resolution_after_resize() {
     let width = 1600;
     let height = 1200;
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::Low, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::Low)
+        .with_width(width)
+        .with_height(height)
+        .build();
 
     let server_screens_configuration = ArdDisplayInfo2 {
         version: 3,
@@ -1004,7 +1004,11 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
 fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_dpi_resolution() {
     let width = 1920;
     let height = 1080;
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::Low, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::Low)
+        .with_width(width)
+        .with_height(height)
+        .build();
 
     let server_screens_configuration = ArdDisplayInfo2 {
         version: 3,
@@ -1166,7 +1170,11 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
         height: 0,
         encoding_type: ArdDisplayInfo2::ID,
     };
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::Low, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::Low)
+        .with_width(width)
+        .with_height(height)
+        .build();
 
     let server_screens_configuration = ArdDisplayInfo2 {
         version: 3,
@@ -1318,7 +1326,12 @@ fn resolution_quality_low_imply_scaled_resolution_when_global_screen() {
         height: 0,
         encoding_type: ArdDisplayInfo2::ID,
     };
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::Low, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::Low)
+        .with_width(width)
+        .with_height(height)
+        .build();
+
     let server_screens_configuration = ArdDisplayInfo2 {
         version: 3,
         global_display_width: 2704,
@@ -1451,7 +1464,11 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
         height: 0,
         encoding_type: ArdDisplayInfo2::ID,
     };
-    let (mut session, ready_to_process) = ard_session(ResolutionQuality::Low, width, height);
+    let (mut session, ready_to_process) = ArdSessionBuilder::new()
+        .with_resolution_quality(ResolutionQuality::Low)
+        .with_width(width)
+        .with_height(height)
+        .build();
 
     let global_screen_configuration = ArdDisplayInfo2 {
         version: 3,

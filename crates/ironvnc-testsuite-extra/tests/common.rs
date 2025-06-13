@@ -37,16 +37,22 @@ pub fn session_digest_framebuffer_update<E: Encoding + Encode>(
     Ok((ready_to_process, session_events))
 }
 
-pub fn assert_encoded_expected_message<'a, T: WellDefinedPdu<'a> + Debug + PartialEq + DecodeOwned>(
-    expected_message: T,
-    out: &mut WriteBuf,
-) {
+pub fn decode_encoded_message<'a, T: WellDefinedPdu<'a> + Debug + DecodeOwned>(out: &mut WriteBuf) -> T {
     let decoded = T::decode_owned(out.filled()).unwrap();
-    pretty_assertions::assert_eq!(expected_message, decoded);
 
     let leftover = out.filled()[decoded.frame_length()..].to_vec();
     out.clear();
     out.write_slice(&leftover);
+
+    decoded
+}
+
+pub fn assert_encoded_expected_message<'a, T: WellDefinedPdu<'a> + Debug + PartialEq + DecodeOwned>(
+    expected_message: T,
+    out: &mut WriteBuf,
+) {
+    let decoded = decode_encoded_message(out);
+    pretty_assertions::assert_eq!(expected_message, decoded);
 }
 
 pub fn session_perform_action(

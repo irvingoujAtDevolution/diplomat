@@ -15,8 +15,8 @@ use ironvnc_compression::zlib::{
     CompressionConfig, CompressionLevel, Compressor, DecompressionConfig, Decompressor, FlushCompress,
 };
 use ironvnc_core::{
-    Decode as _, Encode, EncodingId, Error, FindLength as _, Map, RectangleHeader, Secret, StaticName, TypeTag as _,
-    VncSlice, VncStr, WriteBuf, cast_int, cast_length,
+    Decode as _, DecodeOwned, Encode, EncodingId, Error, FindLength as _, Map, RectangleHeader, Secret, StaticName,
+    TypeTag as _, VncSlice, VncStr, WriteBuf, cast_int, cast_length,
 };
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
@@ -40,7 +40,11 @@ use crate::input_event::ArdInputEncryptor;
 // This limitation was discovered experimentally with ARD. A maximum of 15_026_411 characters/bytes could be transferred.
 // It is also worth noting that the server can accept a buffer of size 104_857_481 characters/bytes (after decompression).
 // This value was discovered experimentally with IronVNC.
-const MAX_CLIPBOARD_SIZE: usize = 15 * 1000 * 1000; // 15 MB
+pub const MAX_CLIPBOARD_SIZE: usize = 15 * 1000 * 1000; // 15 MB
+
+// FreeVNC uses 1234 as the session id unconditionally. We do the same.
+// FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/client/X11/client.c#L430.
+pub const ARD_REQUEST_CLIPBOARD_SESSION_ID: u32 = 1234;
 
 pub type MvsRectangleHandler = (EncodingId, MvsDecoder);
 
@@ -614,6 +618,38 @@ pub fn on_wheel(
     Ok(())
 }
 
+pub fn compress_ard_clipboard_data(data: &ArdClipboardData) -> SessionResult<(VncSlice<'static>, u32)> {
+    let data = data.encode_vec()?;
+
+    let mut compressed_data = WriteBuf::new();
+    let mut compressor = Compressor::new(
+        CompressionConfig::default()
+            .with_header()
+            // ARD requires all pending output to be flushed to the output buffer and output to be byte-boundary-aligned.
+            // Because of it `Sync`, `Partial` and `Full` modes are suitable options.
+            // Messages with `None` and `Finish` flushing ARD refuses to process.
+            // ARD clipboard uses ZLib compression with `Sync` flushing mode. We use the same.
+            // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/zlib.c#L76-L104.
+            .with_flush(FlushCompress::Sync)
+            // IO operations tends to be slower than CPU operation, so greater compression level leads to decrease of IO-usage with increase of CPU-usage.
+            // FreeVNC uses default level of compression, we do the same, as it seems like a good middle-ground.
+            // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/zlib.c#L59.
+            .with_level(CompressionLevel::default())
+            // Because of the usage of `FlushCompress::Sync`, we need to explicitly set the size of an output buffer based on the size of the input buffer.
+            // Otherwise, some amount of payload can be lost between compression and decompression routine.
+            // FreeVNC sets start length to uncompressed data length with addition of 64 bytes. We do the same.
+            // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/vnc.c#L3075.
+            .with_output_buffer_size(data.len() + 64),
+    );
+
+    compressor.compress(&data, &mut compressed_data)?;
+
+    let compressed_data = VncSlice::from_slice(compressed_data.filled()).into_owned();
+    let uncompressed_size = cast_length!(data.len(), "ARD clipboard", "uncompressed data length")?;
+
+    Ok((compressed_data, uncompressed_size))
+}
+
 pub fn on_cut_text(CutTextAction { text }: CutTextAction, out: &mut WriteBuf) -> SessionResult<()> {
     if text.len() > MAX_CLIPBOARD_SIZE {
         error!(
@@ -641,36 +677,14 @@ pub fn on_cut_text(CutTextAction { text }: CutTextAction, out: &mut WriteBuf) ->
             flavors: vec![flavor1, flavor2],
             flavor_data: VncSlice::from_slice(text.as_bytes()),
         }],
-    }
-    .encode_vec()?;
+    };
 
-    let mut compressed_data = WriteBuf::new();
-    let mut compressor = Compressor::new(
-        CompressionConfig::default()
-            .with_header()
-            // ARD requires all pending output to be flushed to the output buffer and output to be byte-boundary-aligned.
-            // Because of it `Sync`, `Partial` and `Full` modes are suitable options.
-            // Messages with `None` and `Finish` flushing ARD refuses to process.
-            // ARD clipboard uses ZLib compression with `Sync` flushing mode. We use the same.
-            // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/zlib.c#L76-L104.
-            .with_flush(FlushCompress::Sync)
-            // IO operations tends to be slower than CPU operation, so greater compression level leads to decrease of IO-usage with increase of CPU-usage.
-            // FreeVNC uses default level of compression, we do the same, as it seems like a good middle-ground.
-            // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/zlib.c#L59.
-            .with_level(CompressionLevel::default())
-            // Because of the usage of `FlushCompress::Sync`, we need to explicitly set the size of an output buffer based on the size of the input buffer.
-            // Otherwise, some amount of payload can be lost between compression and decompression routine.
-            // FreeVNC sets start length to uncompressed data length with addition of 64 bytes. We do the same.
-            // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/vnc.c#L3075.
-            .with_output_buffer_size(data.len() + 64),
-    );
-
-    compressor.compress(&data, &mut compressed_data)?;
+    let (compressed_data, uncompressed_size) = compress_ard_clipboard_data(&data)?;
 
     ArdSendClipboard {
         promised: false,
-        uncompressed_size: cast_length!(data.len(), "ARD clipboard", "uncompressed data length")?,
-        compressed_data: VncSlice::from_slice(compressed_data.filled()),
+        uncompressed_size,
+        compressed_data,
     }
     .encode_buf(out)?;
 
@@ -678,6 +692,24 @@ pub fn on_cut_text(CutTextAction { text }: CutTextAction, out: &mut WriteBuf) ->
 }
 
 struct ArdServerClipboardResponseHandler;
+
+pub fn decompress_ard_clipboard_data(
+    compressed_data: VncSlice,
+    uncompressed_size: u32,
+) -> SessionResult<ArdClipboardData> {
+    let mut uncompressed_data = WriteBuf::from_vec(Vec::with_capacity(cast_length!(
+        uncompressed_size,
+        "ARD Server Clipboard Response",
+        "uncompressed data length"
+    )?));
+    let mut decompressor = Decompressor::new(DecompressionConfig::default().with_header());
+
+    decompressor.decompress(&compressed_data, &mut uncompressed_data)?;
+
+    let data = ArdClipboardData::decode_owned(uncompressed_data.filled())?;
+
+    Ok(data)
+}
 
 impl MessageHandler for ArdServerClipboardResponseHandler {
     fn interest(&self) -> u8 {
@@ -695,16 +727,7 @@ impl MessageHandler for ArdServerClipboardResponseHandler {
             return Ok(());
         }
 
-        let mut uncompressed_data = WriteBuf::from_vec(Vec::with_capacity(cast_length!(
-            response.uncompressed_size,
-            "ARD Server Clipboard Response",
-            "uncompressed data length"
-        )?));
-        let mut decompressor = Decompressor::new(DecompressionConfig::default().with_header());
-
-        decompressor.decompress(&response.compressed_data, &mut uncompressed_data)?;
-
-        let data = ArdClipboardData::decode(uncompressed_data.filled())?;
+        let data = decompress_ard_clipboard_data(response.compressed_data, response.uncompressed_size)?;
 
         let item = data
             .items
@@ -775,9 +798,7 @@ impl MessageHandler for ArdStateChangeHandler {
         if state.event_type == ArdStateChangeEvent::SERVER_PASTEBOARD_UPDATED {
             ArdRequestClipboard {
                 promised: false,
-                // FreeVNC uses 1234 as the session id unconditionally. We do the same.
-                // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/client/X11/client.c#L430.
-                session_id: 1234,
+                session_id: ARD_REQUEST_CLIPBOARD_SESSION_ID,
             }
             .encode_buf(out)?;
         }

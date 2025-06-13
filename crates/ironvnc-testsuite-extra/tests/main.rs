@@ -12,7 +12,7 @@
 use ironvnc_core::WriteBuf;
 use ironvnc_session::{Extension, Session, SessionCallback, SessionResult};
 
-mod ard_scale_factor;
+mod ard;
 mod common;
 mod connection_sequence;
 mod filtered_stream;
