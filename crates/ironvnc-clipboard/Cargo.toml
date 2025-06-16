@@ -26,7 +26,7 @@ ironrdp-cliprdr-format = { version = "0.1" }
 ironrdp-cliprdr-native = { version = "0.1", optional = true}
 
 anyhow = "1"
-flate2 = { version = "1.0", features = ["zlib-rs"] }
+flate2 = { version = "1.1", features = ["zlib-rs"] }
 tokio = { version = "1.43", default-features = false, features = ["sync"] }
 tracing.workspace = true
 
