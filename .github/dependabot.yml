@@ -20,6 +20,9 @@ updates:
           - "der"
           - "*tls*"
           - "*rand*"
+      ironrdp:
+        patterns:
+          - "ironrdp*"
       patch:
         dependency-type: "production"
         update-types:
