@@ -21,9 +21,9 @@ test = false
 [dependencies]
 ironvnc-core = { workspace = true, features = ["std"] }
 ironvnc-clipboard-types.workspace = true
-ironrdp-cliprdr = { version = "0.1", optional = true }
+ironrdp-cliprdr = { version = "0.2", optional = true }
 ironrdp-cliprdr-format = { version = "0.1" }
-ironrdp-cliprdr-native = { version = "0.1", optional = true}
+ironrdp-cliprdr-native = { version = "0.2", optional = true}
 
 anyhow = "1"
 flate2 = { version = "1.1", features = ["zlib-rs"] }
