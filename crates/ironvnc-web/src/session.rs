@@ -79,6 +79,7 @@ struct SessionBuilderInner {
     remote_clipboard_changed_callback: Option<js_sys::Function>,
     remote_received_format_list_callback: Option<js_sys::Function>,
     force_clipboard_update_callback: Option<js_sys::Function>,
+    dynamic_resizing_supported_callback: Option<js_sys::Function>,
     session_options: SessionOptions,
 }
 
@@ -99,6 +100,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             remote_clipboard_changed_callback: None,
             remote_received_format_list_callback: None,
             force_clipboard_update_callback: None,
+            dynamic_resizing_supported_callback: None,
             session_options: SessionOptions {
                 enable_cursor: true,
                 enabled_encodings: EnabledEncodings::default(),
@@ -246,6 +248,12 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                     Err(err) => error!(?err)
                 }
             };
+            |dynamic_resizing_supported_callback: JsValue| {
+                match dynamic_resizing_supported_callback.dyn_into::<js_sys::Function>() {
+                    Ok(callback) => self.0.borrow_mut().dynamic_resizing_supported_callback = Some(callback),
+                    Err(err) => error!(?err)
+                }
+            };
         }
 
         self.clone()
@@ -293,6 +301,8 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             server_name = %String::from_utf8_lossy(connection_result.server_init.name().as_bytes()),
             security_type = %connection_result.security,
             version = %connection_result.version,
+            framebuffer_width = %connection_result.server_init.framebuffer_width(),
+            framebuffer_height = %connection_result.server_init.framebuffer_height(),
             "Connected"
         );
 
@@ -319,6 +329,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                 stream_reader,
                 clipboard_backend,
                 set_cursor_style_callback: ctx.set_cursor_style_callback,
+                dynamic_resizing_supported_callback: ctx.dynamic_resizing_supported_callback,
                 session_options: self.0.borrow().session_options.clone(),
             })),
         });
@@ -334,6 +345,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             render_canvas: HtmlCanvasElement,
             clipboard_callbacks: Option<JsClipboardCallbacks>,
             set_cursor_style_callback: JsSetCursorStyleCallback,
+            dynamic_resizing_supported_callback: Option<js_sys::Function>,
         }
 
         impl ConnectCtx {
@@ -376,6 +388,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                     render_canvas: inner.render_canvas.clone().context("render_canvas missing")?,
                     clipboard_callbacks,
                     set_cursor_style_callback,
+                    dynamic_resizing_supported_callback: inner.dynamic_resizing_supported_callback.clone(),
                 };
 
                 Ok(ctx)
@@ -419,6 +432,7 @@ struct RunCtx {
     stream_reader: ReadHalf<ErasedReadWrite>,
     clipboard_backend: Option<VncWebClipboard>,
     set_cursor_style_callback: JsSetCursorStyleCallback,
+    dynamic_resizing_supported_callback: Option<js_sys::Function>,
     session_options: SessionOptions,
 }
 
@@ -435,6 +449,7 @@ impl iron_remote_desktop::Session for Session {
             stream_reader,
             mut clipboard_backend,
             set_cursor_style_callback,
+            dynamic_resizing_supported_callback,
             session_options,
         } = self
             .run_ctx
@@ -463,6 +478,7 @@ impl iron_remote_desktop::Session for Session {
             &mut canvas,
             clipboard_backend.as_mut(),
             &set_cursor_style_callback,
+            dynamic_resizing_supported_callback.as_ref(),
             session_options,
         )
         .await
@@ -479,6 +495,7 @@ impl iron_remote_desktop::Session for Session {
             ready_to_process,
             clipboard_backend,
             set_cursor_style_callback,
+            dynamic_resizing_supported_callback,
         )
         .await
         .context("active session")?;
@@ -697,6 +714,7 @@ async fn ignite_session(
     canvas: &mut Canvas,
     clipboard_backend: Option<&mut VncWebClipboard>,
     set_cursor_style_callback: &JsSetCursorStyleCallback,
+    dynamic_resizing_supported_callback: Option<&js_sys::Function>,
     session_options: SessionOptions,
 ) -> anyhow::Result<(ironvnc::session::Session, ReadyToProcess)> {
     let ConnectionResult {
@@ -807,6 +825,7 @@ async fn ignite_session(
         canvas,
         clipboard_backend,
         set_cursor_style_callback,
+        dynamic_resizing_supported_callback,
         &[],
         &mut out,
         must_poll,
@@ -834,6 +853,7 @@ async fn active_session(
     mut ready_to_process: ReadyToProcess,
     mut clipboard_backend: Option<VncWebClipboard>,
     set_cursor_style_callback: JsSetCursorStyleCallback,
+    dynamic_resizing_supported_callback: Option<js_sys::Function>,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
@@ -919,6 +939,7 @@ async fn active_session(
             &mut canvas,
             clipboard_backend.as_mut(),
             &set_cursor_style_callback,
+            dynamic_resizing_supported_callback.as_ref(),
             &frame,
             &mut out,
             must_poll,
@@ -955,11 +976,13 @@ enum SessionFlow {
     Terminate,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn poll_session_events(
     session: &mut ironvnc::session::Session,
     canvas: &mut Canvas,
     mut clipboard_backend: Option<&mut VncWebClipboard>,
     set_cursor_style_callback: &JsSetCursorStyleCallback,
+    dynamic_resizing_supported_callback: Option<&js_sys::Function>,
     frame: &[u8],
     out: &mut WriteBuf,
     must_poll: MustPoll,
@@ -969,7 +992,11 @@ fn poll_session_events(
     while let Some(event) = session.pop_event(&must_poll) {
         match event {
             SessionEvent::FramebufferSetResizing { enabled } => {
-                canvas.set_resizable(enabled);
+                if enabled {
+                    if let Some(callback) = dynamic_resizing_supported_callback {
+                        callback.call0(&JsValue::NULL).expect("Failed to call JS callback");
+                    }
+                }
             }
             SessionEvent::FramebufferResized { width, height } => {
                 canvas.resize(

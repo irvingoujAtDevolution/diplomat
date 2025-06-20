@@ -44,3 +44,10 @@ export const sharingApprovalMode = (mode: string) => new Extension('sharing_appr
 export const ardQualityMode = (mode: string) => new Extension('ard_quality_mode', mode);
 
 export const wheelSpeedFactor = (factor: number) => new Extension('wheel_speed_factor', factor);
+
+export const dynamicResizingSupportedCallback = (callback: DynamicResizingSupportedCallback) =>
+    new Extension('dynamic_resizing_supported_callback', callback);
+
+interface DynamicResizingSupportedCallback {
+    (): void;
+}

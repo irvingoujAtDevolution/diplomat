@@ -8,7 +8,6 @@ type Surface = softbuffer::Surface<softbuffer::NoDisplayHandle, softbuffer::NoWi
 
 pub(crate) struct Canvas {
     width: u32,
-    is_resizable: bool,
     surface: Surface,
 }
 
@@ -36,11 +35,7 @@ impl Canvas {
             .resize(NonZeroU32::new(width).unwrap(), NonZeroU32::new(height).unwrap())
             .expect("surface resize");
 
-        Ok(Self {
-            width,
-            surface,
-            is_resizable: false,
-        })
+        Ok(Self { width, surface })
     }
 
     pub(crate) fn draw(&mut self, region: &ImgRegion) -> anyhow::Result<()> {
@@ -94,17 +89,11 @@ impl Canvas {
         Ok(())
     }
 
-    pub fn set_resizable(&mut self, enabled: bool) {
-        self.is_resizable = enabled;
-    }
-
     pub fn resize(&mut self, width: NonZeroU32, height: NonZeroU32) -> anyhow::Result<()> {
-        if self.is_resizable {
-            self.surface
-                .resize(width, height)
-                .map_err(|err| anyhow!("canvas resize failed: {err}"))?;
-            self.width = width.get();
-        }
+        self.surface
+            .resize(width, height)
+            .map_err(|err| anyhow!("canvas resize failed: {err}"))?;
+        self.width = width.get();
 
         Ok(())
     }
