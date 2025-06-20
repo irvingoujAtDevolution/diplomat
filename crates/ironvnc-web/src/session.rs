@@ -994,7 +994,8 @@ fn poll_session_events(
             SessionEvent::FramebufferSetResizing { enabled } => {
                 if enabled {
                     if let Some(callback) = dynamic_resizing_supported_callback {
-                        callback.call0(&JsValue::NULL).expect("Failed to call JS callback");
+                        // We are not interested in the return value of this callback.
+                        let _ = callback.call0(&JsValue::NULL);
                     }
                 }
             }
