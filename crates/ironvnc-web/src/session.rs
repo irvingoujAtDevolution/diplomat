@@ -737,11 +737,8 @@ async fn ignite_session(
                     version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Adaptive
                 }
                 EncodingId::ZLIB => {
-                    if version == ProtocolVersion::V_ARD {
-                        session_options.ard_quality_mode == ArdQualityMode::Full
-                    } else {
-                        true
-                    }
+                    version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Full
+                        || enabled.contains(&id)
                 }
                 EncodingId::ZLIB_THOUSANDS => {
                     version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::High
