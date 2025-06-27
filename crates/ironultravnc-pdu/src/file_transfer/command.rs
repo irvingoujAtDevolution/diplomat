@@ -220,7 +220,7 @@ impl<'a> CommandResponse<'a> {
         Ok(Self { ty, item, status })
     }
 
-    pub fn command_type(&self) -> &CommandType {
+    pub fn command_type(&self) -> &CommandType<'_> {
         &self.ty
     }
 

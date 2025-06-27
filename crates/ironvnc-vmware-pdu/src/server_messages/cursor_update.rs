@@ -166,8 +166,7 @@ impl<'a> VmrcClassicCursorUpdateType<'a> {
         if and_mask_len != xor_mask_len {
             return Err(Error::Other {
                 context: ErrorContext::new("invalid VmrcCursorUpdateType").with_reason(format!(
-                    "and mask len ({}), xor mask len({}), while they must be identical",
-                    and_mask_len, xor_mask_len
+                    "and mask len ({and_mask_len}), xor mask len({xor_mask_len}), while they must be identical",
                 )),
             });
         }

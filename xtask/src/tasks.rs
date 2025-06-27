@@ -700,10 +700,8 @@ pub fn web_build(sh: &Shell) -> anyhow::Result<()> {
 
     // Modify the js file to get rid of the `URL` object.
     // Vite doesn't work properly with inlined urls in `new URL(url, import.meta.url)`.
-    let ironvnc_web_js_content = format!(
-        "import wasmUrl from './ironvnc_web_bg.wasm?url';\n\n{}",
-        ironvnc_web_js_content
-    );
+    let ironvnc_web_js_content =
+        format!("import wasmUrl from './ironvnc_web_bg.wasm?url';\n\n{ironvnc_web_js_content}",);
     let ironvnc_web_js_content =
         ironvnc_web_js_content.replace("new URL('ironvnc_web_bg.wasm', import.meta.url)", "wasmUrl");
 

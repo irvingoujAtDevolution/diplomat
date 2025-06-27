@@ -48,8 +48,7 @@ impl SystemTime {
         if !(YEAR_LOW_BOUND..=YEAR_HIGH_BOUND).contains(&year) {
             return Err(Error::Other {
                 context: ErrorContext::new("year is out of valid range").with_reason(alloc::format!(
-                    "Expected value within {YEAR_LOW_BOUND}..{YEAR_HIGH_BOUND} range but got {}",
-                    year
+                    "Expected value within {YEAR_LOW_BOUND}..{YEAR_HIGH_BOUND} range but got {year}",
                 )),
             });
         }
@@ -64,8 +63,7 @@ impl SystemTime {
         if !(MONTH_LOW_BOUND..=MONTH_HIGH_BOUND).contains(&month) {
             return Err(Error::Other {
                 context: ErrorContext::new("month is out of valid range").with_reason(alloc::format!(
-                    "Expected value within {MONTH_LOW_BOUND}..{MONTH_HIGH_BOUND} range but got {}",
-                    month
+                    "Expected value within {MONTH_LOW_BOUND}..{MONTH_HIGH_BOUND} range but got {month}",
                 )),
             });
         }
@@ -80,8 +78,7 @@ impl SystemTime {
         if !(DAY_LOW_BOUND..=DAY_HIGH_BOUND).contains(&day) {
             return Err(Error::Other {
                 context: ErrorContext::new("day is out of valid range").with_reason(alloc::format!(
-                    "Expected value within {DAY_LOW_BOUND}..{DAY_HIGH_BOUND} range but got {}",
-                    day
+                    "Expected value within {DAY_LOW_BOUND}..{DAY_HIGH_BOUND} range but got {day}",
                 )),
             });
         }
@@ -96,8 +93,7 @@ impl SystemTime {
         if !(HOUR_LOW_BOUND..=HOUR_HIGH_BOUND).contains(&hour) {
             return Err(Error::Other {
                 context: ErrorContext::new("hour is out of valid range").with_reason(alloc::format!(
-                    "Expected value within {HOUR_LOW_BOUND}..{HOUR_HIGH_BOUND} range but got {}",
-                    hour
+                    "Expected value within {HOUR_LOW_BOUND}..{HOUR_HIGH_BOUND} range but got {hour}",
                 )),
             });
         }
@@ -112,8 +108,7 @@ impl SystemTime {
         if !(MINUTE_LOW_BOUND..=MINUTE_HIGH_BOUND).contains(&minute) {
             return Err(Error::Other {
                 context: ErrorContext::new("minute is out of valid range").with_reason(alloc::format!(
-                    "Expected value within {MINUTE_LOW_BOUND}..{MINUTE_HIGH_BOUND} range but got {}",
-                    minute
+                    "Expected value within {MINUTE_LOW_BOUND}..{MINUTE_HIGH_BOUND} range but got {minute}",
                 )),
             });
         }

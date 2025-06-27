@@ -625,8 +625,7 @@ fn mvs_primary_decode_check_end_marker(
     if header_eof != MVS_PRIMARY_END_MARKER {
         return Err(Error::Other {
             context: ErrorContext::new("MVS primary decode unexpected header end marker").with_reason(format!(
-                "Expected: 0x{MVS_PRIMARY_END_MARKER:02X}, actual: 0x{:02X}",
-                header_eof
+                "Expected: 0x{MVS_PRIMARY_END_MARKER:02X}, actual: 0x{header_eof:02X}",
             )),
         });
     }
@@ -637,8 +636,7 @@ fn mvs_primary_decode_check_end_marker(
     if body_eof != MVS_PRIMARY_END_MARKER {
         return Err(Error::Other {
             context: ErrorContext::new("MVS primary decode unexpected body end marker").with_reason(format!(
-                "Expected: 0x{MVS_PRIMARY_END_MARKER:02X}, actual: 0x{:02X}",
-                body_eof
+                "Expected: 0x{MVS_PRIMARY_END_MARKER:02X}, actual: 0x{body_eof:02X}",
             )),
         });
     }
@@ -672,8 +670,7 @@ fn mvs_partial_decode_check_end_marker(body_reader: &mut BitReader) -> Result<()
     if end_marker != MVS_PARTIAL_END_MARKER {
         return Err(Error::Other {
             context: ErrorContext::new("MVS partial decode unexpected end marker").with_reason(format!(
-                "Expected: 0x{MVS_PARTIAL_END_MARKER:06X}, actual: 0x{:06X}",
-                end_marker
+                "Expected: 0x{MVS_PARTIAL_END_MARKER:06X}, actual: 0x{end_marker:06X}",
             )),
         });
     }

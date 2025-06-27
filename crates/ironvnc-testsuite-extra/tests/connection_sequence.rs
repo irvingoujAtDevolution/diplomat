@@ -1639,7 +1639,7 @@ async fn connection_failed(#[case] test_case: FailureTestCase) {
     match ironvnc_async::connector::connect(&mut framed, &mut connector).await {
         Ok(_) => unreachable!("connect must end with error"),
         Err(err) => {
-            assert_eq!(format!("{}", err), format!("{}", expected_result))
+            assert_eq!(err.to_string(), expected_result.to_string())
         }
     }
 }

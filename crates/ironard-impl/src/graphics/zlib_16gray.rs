@@ -155,7 +155,7 @@ impl PixelsEncoder for Zlib16GrayEncoder {
                 for pixel in row_slice {
                     let color_idx = color_palette_hash_map.get(pixel).ok_or(Error::Other {
                         context: ErrorContext::new("unknown pixel value")
-                            .with_reason(format!("unknown pixel value {}", pixel)),
+                            .with_reason(format!("unknown pixel value {pixel}")),
                     })?;
 
                     shift -= BITS_PER_PIXEL;

@@ -305,7 +305,7 @@ impl ServerInit for TightServerInit<'_> {
         self.pixel_format
     }
 
-    fn name(&self) -> &VncStr {
+    fn name(&self) -> &VncStr<'_> {
         &self.name
     }
 

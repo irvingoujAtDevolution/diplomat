@@ -54,7 +54,7 @@ type VFlashLabel = IDracString<VFLASH_LABEL_SIZE>;
 pub struct IDracString<const SIZE: usize>(pub [u8; SIZE]);
 
 impl<const SIZE: usize> IDracString<SIZE> {
-    pub fn to_str(&self) -> Cow<str> {
+    pub fn to_str(&self) -> Cow<'_, str> {
         String::from_utf8_lossy(&self.0[..self.0.iter().position(|&c| c == 0).unwrap_or(self.0.len())])
     }
 }

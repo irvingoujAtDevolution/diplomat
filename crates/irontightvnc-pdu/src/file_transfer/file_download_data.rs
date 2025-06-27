@@ -42,7 +42,7 @@ impl<'a> FileDownloadData<'a> {
         })
     }
 
-    pub fn file_data(&self) -> &FileData {
+    pub fn file_data(&self) -> &FileData<'_> {
         &self.file_data
     }
 }

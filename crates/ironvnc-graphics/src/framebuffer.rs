@@ -135,11 +135,11 @@ impl ImgRegion {
         self.pixels.height()
     }
 
-    pub fn pixels(&self) -> ImgRef<RGB8> {
+    pub fn pixels(&self) -> ImgRef<'_, RGB8> {
         self.pixels.as_ref()
     }
 
-    pub fn pixels_mut(&mut self) -> ImgRefMut<RGB8> {
+    pub fn pixels_mut(&mut self) -> ImgRefMut<'_, RGB8> {
         self.pixels.as_mut()
     }
 
@@ -187,11 +187,11 @@ impl Framebuffer {
         self.0.height()
     }
 
-    pub fn buffer(&self) -> ImgRef<RGB8> {
+    pub fn buffer(&self) -> ImgRef<'_, RGB8> {
         self.0.as_ref()
     }
 
-    pub fn buffer_mut(&mut self) -> ImgRefMut<RGB8> {
+    pub fn buffer_mut(&mut self) -> ImgRefMut<'_, RGB8> {
         self.0.as_mut()
     }
 

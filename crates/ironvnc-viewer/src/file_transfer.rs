@@ -307,7 +307,7 @@ impl ZipArchiver for NativeZipArchiver {
         let file = File::options()
             .read(true)
             .open(&archive_path)
-            .with_context(|| format!("couldn't open a zipped file `{}`", archive_path))?;
+            .with_context(|| format!("couldn't open a zipped file `{archive_path}`"))?;
 
         Ok(Box::new(FileStorage {
             file: BufReader::new(file),

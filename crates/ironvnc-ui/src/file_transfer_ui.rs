@@ -499,7 +499,7 @@ pub fn format_file_size(item: &RemoteItem) -> String {
         unit = size_unit;
     }
 
-    format!("{} {}", size, unit)
+    format!("{size} {unit}")
 }
 
 pub fn format_file_write_time(item: &RemoteItem) -> String {

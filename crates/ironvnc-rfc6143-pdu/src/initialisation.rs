@@ -16,7 +16,7 @@ pub trait ServerInit: Send + Sync + Debug {
 
     fn pixel_format(&self) -> PixelFormat;
 
-    fn name(&self) -> &VncStr;
+    fn name(&self) -> &VncStr<'_>;
 
     fn boxed_clone(&self) -> Box<dyn ServerInit>;
 
@@ -138,7 +138,7 @@ impl ServerInit for Rfc6143ServerInit<'_> {
         self.pixel_format
     }
 
-    fn name(&self) -> &VncStr {
+    fn name(&self) -> &VncStr<'_> {
         &self.name
     }
 

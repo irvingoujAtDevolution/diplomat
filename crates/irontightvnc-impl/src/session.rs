@@ -561,7 +561,7 @@ fn on_file_transfer_upload_action(
     let file_name = file_upload_ctx.file_name();
 
     // TightVNC Server requires a leading slash in the path.
-    let dst_full_path = format!(r"/{}\{}", dst_path, file_name);
+    let dst_full_path = format!(r"/{dst_path}\{file_name}");
 
     FileUploadRequest::new(0, 0, VncStr::from(dst_full_path))?.encode_buf(out)?;
 

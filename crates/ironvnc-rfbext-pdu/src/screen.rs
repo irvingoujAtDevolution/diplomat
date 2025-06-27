@@ -166,7 +166,7 @@ impl TryFrom<u16> for ExtendedDesktopStatus {
             4 => Ok(ExtendedDesktopStatus::RequestForwarded),
             _ => Err(Error::Other {
                 context: ErrorContext::new("unknown ExtendedDesktop status code")
-                    .with_reason(format!("{} is unknown ExtendedDesktop status code", value)),
+                    .with_reason(format!("{value} is unknown ExtendedDesktop status code")),
             }),
         }
     }

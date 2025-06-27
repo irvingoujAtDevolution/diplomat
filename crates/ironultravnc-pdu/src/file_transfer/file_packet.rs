@@ -138,7 +138,7 @@ impl Display for FilePacket<'_> {
         match &self {
             FilePacket::Plain(data) => write!(f, "FilePacket with {} of bytes", data.len()),
             FilePacket::Compressed(data) => write!(f, "FilePacket with {} of compressed bytes", data.len()),
-            FilePacket::Delta(length) => write!(f, "FilePacket delta transfer of {} bytes", length),
+            FilePacket::Delta(length) => write!(f, "FilePacket delta transfer of {length} bytes"),
         }
     }
 }

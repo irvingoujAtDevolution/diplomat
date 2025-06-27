@@ -120,7 +120,7 @@ impl<'a> FileListData<'a> {
         &self.size_data
     }
 
-    pub fn filenames(&self) -> &[VncStr] {
+    pub fn filenames(&self) -> &[VncStr<'_>] {
         &self.filenames
     }
 }

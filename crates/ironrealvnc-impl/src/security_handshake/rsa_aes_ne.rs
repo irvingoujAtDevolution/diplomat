@@ -388,8 +388,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     return Err(ConnectorError::reason(
                         "server hash verification failed",
                         format!(
-                            "precomputed server hash doesn't match server's one(precomputed: {:02X?}, actual: {:02X?})",
-                            server_hash_precompute, server_hash
+                            "precomputed server hash doesn't match server's one(precomputed: {server_hash_precompute:02X?}, actual: {server_hash:02X?})",
                         ),
                     ));
                 }

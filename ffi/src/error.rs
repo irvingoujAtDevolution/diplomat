@@ -16,7 +16,7 @@ where
 
 impl From<anyhow::Error> for Box<ffi::IronVncError> {
     fn from(error: anyhow::Error) -> Self {
-        let repr = format!("{}", error);
+        let repr = error.to_string();
         let kind = IronVncErrorKind::Generic;
         Box::new(ffi::IronVncError(IronVncErrorInner { repr, kind }))
     }
@@ -205,7 +205,7 @@ impl WrongOSError {
 impl Display for WrongOSError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if let Some(custom_message) = &self.custom_message {
-            write!(f, "{}", custom_message)?;
+            write!(f, "{custom_message}")?;
         }
         write!(f, "expected platform {}", self.expected)
     }
