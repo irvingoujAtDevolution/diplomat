@@ -53,11 +53,16 @@ impl iron_remote_desktop::DeviceEvent for DeviceEvent {
     }
 
     fn wheel_rotations(vertical: bool, rotation_units: i16) -> Self {
-        let (delta_line_x, delta_line_y) = if vertical {
+        let (delta_pixel_x, delta_pixel_y) = if vertical {
             (0f32, f32::from(rotation_units))
         } else {
             (f32::from(rotation_units), 0f32)
         };
+
+        const LINE_TO_PIXELS_SCALE: f32 = 50.;
+
+        let delta_line_x = delta_pixel_x / LINE_TO_PIXELS_SCALE;
+        let delta_line_y = delta_pixel_y / LINE_TO_PIXELS_SCALE;
 
         Self(InputEvent::MouseWheelLine {
             delta_line_x,
