@@ -872,11 +872,11 @@ async fn active_session(
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
+    let mut wheel_speed_factor = 1.0;
+
     'main_loop: loop {
         // Reset "filled" cursor prior to re-using the buffer.
         out.clear();
-
-        let mut wheel_speed_factor = 1.0;
 
         let (frame, must_poll) = 'io_loop: loop {
             select! {
