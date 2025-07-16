@@ -10,7 +10,7 @@ use ironvnc::file_transfer::{
     Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,
     StorageRead, StorageRename, StorageWrite, ZipArchiver,
 };
-use native_dialog::FileDialog;
+use native_dialog::FileDialogBuilder;
 use zip::write::SimpleFileOptions;
 
 /// A [`FileSystemProvider`] implementation.
@@ -19,7 +19,8 @@ pub struct NativeFileSystemProvider;
 
 impl FileSystemProvider for NativeFileSystemProvider {
     fn create_storage(&self, name: &str) -> anyhow::Result<FileTransferStorage> {
-        if let Some(folder_path) = FileDialog::new().show_open_single_dir()? {
+        let dir_selector = FileDialogBuilder::default().open_single_dir();
+        if let Some(folder_path) = dir_selector.show()? {
             let path = PathBuf::from(name);
             let path = folder_path.join(path.as_path());
 
