@@ -72,7 +72,7 @@ pub struct Args {
     /// medium - zlib grayscale.
     /// high - zlib 16-bit colors.
     /// full - zlib full colors.
-    /// adaptive - Apple VMC codec.
+    /// adaptive - Apple MVS codec.
     #[arg(long, default_value = "adaptive")]
     pub ard_quality_mode: ArdQualityMode,
 
