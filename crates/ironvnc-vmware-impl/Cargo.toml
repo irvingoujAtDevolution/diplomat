@@ -33,3 +33,6 @@ arbitrary = { version = "1", features = ["derive"], optional = true }
 time = { version = "0.3", default-features = false }
 bitflags = "2.8"
 anyhow = "1.0"
+
+[lints]
+workspace = true

@@ -62,3 +62,6 @@ rand = "0.8.5"
 rstest = "0.25"
 num-bigint-dig = { version = "0.8", default-features = false }
 pretty_assertions = "1.4"
+
+[lints]
+workspace = true

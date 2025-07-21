@@ -28,3 +28,6 @@ ironvnc-idrac-pdu.workspace = true
 ironvnc-idrac-impl.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 anyhow = "1"
+
+[lints]
+workspace = true

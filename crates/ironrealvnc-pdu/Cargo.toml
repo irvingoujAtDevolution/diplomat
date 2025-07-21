@@ -23,3 +23,6 @@ arbitrary = ["std", "dep:arbitrary"]
 [dependencies]
 ironvnc-core.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
+
+[lints]
+workspace = true

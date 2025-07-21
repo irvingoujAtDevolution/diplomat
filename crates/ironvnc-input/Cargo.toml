@@ -20,3 +20,6 @@ default = []
 
 [dependencies]
 "xkeysym" = "0.2"
+
+[lints]
+workspace = true

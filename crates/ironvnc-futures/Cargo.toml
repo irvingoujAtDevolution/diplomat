@@ -22,3 +22,6 @@ bytes = "1.9"
 futures-util = { version = "0.3", features = ["io", "sink"] }
 # `futures-codec` has outdated dependencies (especially bytes "0.5"). `asynchronous-codec` is fork of `futures-codec` with  up-to-date dependencies
 asynchronous-codec = "0.7"
+
+[lints]
+workspace = true

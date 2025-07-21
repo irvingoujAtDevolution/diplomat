@@ -22,3 +22,6 @@ bytes = "1.9"
 tokio = { version = "1.45", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", features = ["codec"] }
 futures-util = { version = "0.3", features = ["sink"] }
+
+[lints]
+workspace = true

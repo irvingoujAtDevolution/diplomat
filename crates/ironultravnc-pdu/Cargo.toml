@@ -24,3 +24,6 @@ arbitrary = ["std", "dep:arbitrary"]
 ironvnc-core.workspace = true
 bytemuck = "1.23"
 arbitrary = { version = "1", features = ["derive"], optional = true }
+
+[lints]
+workspace = true

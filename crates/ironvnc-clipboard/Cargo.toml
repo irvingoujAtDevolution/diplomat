@@ -38,3 +38,6 @@ cliprdr-proxy = ["dep:ironrdp-cliprdr", "dep:ironrdp-cliprdr-native"]
 windows = { version = "0.60", features = [
     "Win32_Foundation",
 ] }
+
+[lints]
+workspace = true

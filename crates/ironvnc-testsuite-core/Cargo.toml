@@ -45,3 +45,6 @@ ironvnc-rfbext-impl = { workspace = true, features = ["std"] }
 rstest = "0.25"
 bitreader = "0.3"
 wide = "0.7"
+
+[lints]
+workspace = true

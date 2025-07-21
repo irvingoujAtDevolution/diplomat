@@ -32,3 +32,6 @@ ironvnc-file-transfer.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 anyhow = "1.0"
+
+[lints]
+workspace = true

@@ -35,3 +35,6 @@ ironvnc-vmware-pdu = { workspace = true, features = ["arbitrary"] }
 ironvnc-vmware-impl = { workspace = true, features = ["arbitrary"] }
 ironvnc-cfg.workspace = true
 pretty_assertions = "1.4"
+
+[lints]
+workspace = true

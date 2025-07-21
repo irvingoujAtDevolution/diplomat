@@ -46,3 +46,6 @@ aes = { version = "0.8", features = ["zeroize"] }
 md5 = { version = "0.7", default-features = false }
 num-bigint-dig = { version = "0.8", default-features = false }
 ecb = "0.1"
+
+[lints]
+workspace = true

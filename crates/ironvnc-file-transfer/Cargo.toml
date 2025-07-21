@@ -24,3 +24,6 @@ ironvnc-core.workspace = true
 ironvnc-session.workspace = true
 anyhow = "1.0"
 time = { version = "0.3", default-features = false }
+
+[lints]
+workspace = true

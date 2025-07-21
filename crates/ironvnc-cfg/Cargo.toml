@@ -27,3 +27,6 @@ ironrealvnc-impl.workspace = true
 ironvnc-connector.workspace = true
 rustls = { version = "0.23", default-features = false }
 anyhow = "1"
+
+[lints]
+workspace = true

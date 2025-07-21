@@ -59,6 +59,8 @@ ironvnc-cfg = { version = "0.1", path = "crates/ironvnc-cfg" }
 
 tracing = "0.1"
 
+[workspace.lints.clippy]
+
 # Enable a few optimizations because image processing is CPU intensive
 [profile.dev]
 opt-level = 1

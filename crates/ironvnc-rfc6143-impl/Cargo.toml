@@ -37,3 +37,6 @@ imgref = "1.11"
 # for the VNC authentication security type
 ecb = "0.1"
 des = "0.8"
+
+[lints]
+workspace = true

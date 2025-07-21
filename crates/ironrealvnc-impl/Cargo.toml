@@ -35,3 +35,6 @@ eax = { version = "0.5", default-features = false, features = ["alloc"] }
 sha1 = { version = "0.10", default-features = false }
 num-bigint-dig = { version = "0.8", default-features = false }
 aes = { version = "0.8", features = ["zeroize"] }
+
+[lints]
+workspace = true

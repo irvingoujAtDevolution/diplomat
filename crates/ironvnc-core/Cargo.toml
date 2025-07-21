@@ -27,3 +27,6 @@ bytes = { version = "1.9", optional = true }
 bstr = { version = "1.12", optional = true }
 arbitrary = { version = "1", features = ["derive"], optional = true }
 zeroize = "1.8"
+
+[lints]
+workspace = true

@@ -22,3 +22,6 @@ test = false
 [dependencies]
 ironvnc-core.workspace = true
 ironvnc-session.workspace = true
+
+[lints]
+workspace = true

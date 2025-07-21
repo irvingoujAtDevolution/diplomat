@@ -169,3 +169,6 @@ ironvnc-vmware-pdu = { workspace = true, optional = true }
 ironvnc-vmware-impl = { workspace = true, optional = true }
 ironvnc-file-transfer = { workspace = true, optional = true }
 ironvnc-stream-filter = { workspace = true, optional = true }
+
+[lints]
+workspace = true
