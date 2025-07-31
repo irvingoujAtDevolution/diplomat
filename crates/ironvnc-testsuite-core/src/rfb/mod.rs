@@ -397,8 +397,8 @@ pub fn screen() -> impl Strategy<Value = Screen> {
 
 prop_compose! {
     pub fn extended_desktop_size()
-        (screeen_count in 0..10usize)
-        (screens in vec(screen(), screeen_count))
+        (screen_count in 0..10usize)
+        (screens in vec(screen(), screen_count))
     -> ExtendedDesktopSize {
         ExtendedDesktopSize {
             screens,
@@ -408,11 +408,11 @@ prop_compose! {
 
 prop_compose! {
     pub fn set_desktop_size()
-        (screeen_count in 0..3usize)
+        (screen_count in 0..3usize)
         (
             width in prop::num::u16::ANY.no_shrink(),
             height in prop::num::u16::ANY.no_shrink(),
-            screens in vec(screen(), screeen_count),
+            screens in vec(screen(), screen_count),
         )
     -> SetDesktopSize {
          SetDesktopSize {
