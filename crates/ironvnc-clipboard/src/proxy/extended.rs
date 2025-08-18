@@ -104,11 +104,11 @@ impl ProxyImpl for ExtendedProxyImpl {
                 let size_u32: u32 =
                     cast_int!(converted.len(), "clipboard", "format length").context("invalid format length")?;
 
-                if let Some(size_limit) = self.server_formats_limits.get(&pending_format).copied() {
-                    if size_u32 > size_limit {
-                        warn!("Received format data response, but it exceeds server size limit for a format");
-                        return Ok(None);
-                    }
+                if let Some(size_limit) = self.server_formats_limits.get(&pending_format).copied()
+                    && size_u32 > size_limit
+                {
+                    warn!("Received format data response, but it exceeds server size limit for a format");
+                    return Ok(None);
                 }
 
                 ctx.zlib_stream.write_all(&size_u32.to_be_bytes())?;

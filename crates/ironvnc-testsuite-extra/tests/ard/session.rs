@@ -299,7 +299,7 @@ fn handle_touch_wheel_action() {
     assert_eq!(session_events.len(), 0);
 }
 
-fn make_clipboard_data(text: &str) -> ArdClipboardData {
+fn make_clipboard_data(text: &str) -> ArdClipboardData<'_> {
     ArdClipboardData {
         items: vec![ArdClipboardItem {
             identifier: VncStr::from_slice("public.utf8-plain-text".as_bytes()),

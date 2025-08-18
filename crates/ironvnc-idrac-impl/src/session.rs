@@ -144,10 +144,10 @@ impl MessageHandler for IDracServerMessageHandler {
                     .extensions
                     .get::<IDracContext>()
                     .context("IDracContext must be present")?;
-                if let Some(id) = idrac_data.client_id {
-                    if id == chat.client_id {
-                        return Ok(());
-                    }
+                if let Some(id) = idrac_data.client_id
+                    && id == chat.client_id
+                {
+                    return Ok(());
                 }
 
                 let message = chat.parse_message().collect();

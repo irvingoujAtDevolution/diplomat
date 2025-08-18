@@ -1009,11 +1009,9 @@ fn poll_session_events(
     while let Some(event) = session.pop_event(&must_poll) {
         match event {
             SessionEvent::FramebufferSetResizing { enabled } => {
-                if enabled {
-                    if let Some(callback) = dynamic_resizing_supported_callback {
-                        // We are not interested in the return value of this callback.
-                        let _ = callback.call0(&JsValue::NULL);
-                    }
+                if enabled && let Some(callback) = dynamic_resizing_supported_callback {
+                    // We are not interested in the return value of this callback.
+                    let _ = callback.call0(&JsValue::NULL);
                 }
             }
             SessionEvent::FramebufferResized { width, height } => {

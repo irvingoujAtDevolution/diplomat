@@ -103,11 +103,12 @@ impl<P: Program<Renderer = TinySkiaRenderer>> IcedWindow<P> {
             self.cursor_position = Some(position);
         }
 
-        if let WindowEvent::Resized(resized) = event {
-            if resized.width != 0 && resized.height != 0 {
-                self.compositor
-                    .configure_surface(&mut self.surface, resized.width, resized.height);
-            }
+        if let WindowEvent::Resized(resized) = event
+            && resized.width != 0
+            && resized.height != 0
+        {
+            self.compositor
+                .configure_surface(&mut self.surface, resized.width, resized.height);
         }
 
         if let Some(event) =

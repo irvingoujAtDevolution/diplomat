@@ -186,11 +186,11 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                     let size_u32: u32 =
                         cast_int!(converted.len(), "clipboard", "format length").context("invalid format length")?;
 
-                    if let Some(size_limit) = self.server_formats_limits.get(&format).copied() {
-                        if !((size_u32 <= size_limit) || size_limit == 0) {
-                            warn!("Can't send {mime} format because its size exceeds server size limit for a format");
-                            return Ok(());
-                        }
+                    if let Some(size_limit) = self.server_formats_limits.get(&format).copied()
+                        && !((size_u32 <= size_limit) || size_limit == 0)
+                    {
+                        warn!("Can't send {mime} format because its size exceeds server size limit for a format");
+                        return Ok(());
                     }
 
                     response_formats.insert(format);

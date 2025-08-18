@@ -170,11 +170,11 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
 
     fn open_directory_button(&self) -> Button<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
         let mut open_dir_button = button(text(OPEN_DIRECTORY_BUTTON_TEXT)).padding(8);
-        if let Some(file_data) = &self.selected {
-            if file_data.ty == RemoteItemType::Directory && self.file_transfer_progress == FileTransferState::Idle {
-                open_dir_button =
-                    open_dir_button.on_press(FileTransferUiMessage::ChangeDirectory(file_data.name.clone()));
-            }
+        if let Some(file_data) = &self.selected
+            && file_data.ty == RemoteItemType::Directory
+            && self.file_transfer_progress == FileTransferState::Idle
+        {
+            open_dir_button = open_dir_button.on_press(FileTransferUiMessage::ChangeDirectory(file_data.name.clone()));
         };
         open_dir_button
     }
@@ -235,13 +235,12 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
             return delete_button;
         }
 
-        if let Some(file_data) = &self.selected {
-            if file_data.name != PARENT_DIR_NAME
-                && self.file_transfer_progress == FileTransferState::Idle
-                && self.input_state == InputState::Invisible
-            {
-                delete_button = delete_button.on_press(FileTransferUiMessage::DeleteItem(file_data.name.clone()));
-            }
+        if let Some(file_data) = &self.selected
+            && file_data.name != PARENT_DIR_NAME
+            && self.file_transfer_progress == FileTransferState::Idle
+            && self.input_state == InputState::Invisible
+        {
+            delete_button = delete_button.on_press(FileTransferUiMessage::DeleteItem(file_data.name.clone()));
         }
         delete_button
     }
@@ -253,20 +252,19 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
             return rename_button;
         }
 
-        if let Some(file_data) = &self.selected {
-            if self.file_transfer_progress == FileTransferState::Idle && file_data.name != PARENT_DIR_NAME {
-                match self.input_state {
-                    InputState::Invisible => {
-                        rename_button =
-                            rename_button.on_press(FileTransferUiMessage::ChangeInputState(InputState::Rename {
-                                new_name: String::new(),
-                            }))
-                    }
-                    InputState::Rename { .. } => {
-                        rename_button = rename_button.on_press(FileTransferUiMessage::RenameItem)
-                    }
-                    InputState::Create { .. } => (),
+        if let Some(file_data) = &self.selected
+            && self.file_transfer_progress == FileTransferState::Idle
+            && file_data.name != PARENT_DIR_NAME
+        {
+            match self.input_state {
+                InputState::Invisible => {
+                    rename_button =
+                        rename_button.on_press(FileTransferUiMessage::ChangeInputState(InputState::Rename {
+                            new_name: String::new(),
+                        }))
                 }
+                InputState::Rename { .. } => rename_button = rename_button.on_press(FileTransferUiMessage::RenameItem),
+                InputState::Create { .. } => (),
             }
         };
         rename_button

@@ -564,22 +564,22 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
             }
         }
 
-        if let Some(chat) = self.chat.as_mut() {
-            if let Err(err) = chat.poll_events() {
-                *exit_result_ref = Err(err);
-            }
+        if let Some(chat) = self.chat.as_mut()
+            && let Err(err) = chat.poll_events()
+        {
+            *exit_result_ref = Err(err);
         }
 
-        if let Some(select_display) = self.select_display.as_mut() {
-            if let Err(err) = select_display.poll_events() {
-                *exit_result_ref = Err(err);
-            }
+        if let Some(select_display) = self.select_display.as_mut()
+            && let Err(err) = select_display.poll_events()
+        {
+            *exit_result_ref = Err(err);
         }
 
-        if let Some(file_transfer_ui) = self.file_transfer_ui.window.as_mut() {
-            if let Err(err) = file_transfer_ui.poll_events() {
-                *exit_result_ref = Err(err);
-            }
+        if let Some(file_transfer_ui) = self.file_transfer_ui.window.as_mut()
+            && let Err(err) = file_transfer_ui.poll_events()
+        {
+            *exit_result_ref = Err(err);
         }
 
         if let Err(error) = exit_result {
