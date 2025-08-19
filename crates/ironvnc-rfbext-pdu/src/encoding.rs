@@ -527,6 +527,9 @@ impl Encoding for Tight {
                         check_size!(in: src, size: palette_size * bpp);
                         let _palette = src.read_slice(palette_size * bpp);
 
+                        let rect_width = usize::from(rect_width);
+                        let rect_height = usize::from(rect_height);
+
                         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
                         // > If the number of colors is 2, then each pixel is encoded in 1 bit, otherwise 8 bits are used to encode one pixel.
                         let indexes_length = if palette_size == 2 {
@@ -535,7 +538,7 @@ impl Encoding for Tight {
                             rect_width * rect_height
                         };
 
-                        let Some(size) = read_compressed_data_size(&mut src, usize::from(indexes_length))? else {
+                        let Some(size) = read_compressed_data_size(&mut src, indexes_length)? else {
                             return Ok(None);
                         };
                         size
