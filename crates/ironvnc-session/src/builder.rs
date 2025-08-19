@@ -157,11 +157,13 @@ impl SessionBuilder {
             .for_each(|preset| preset.pre_apply(&mut session));
 
         defer_encoding_advertising(&mut session, self.encoding_filter);
-        defer_request_initial_framebuffer_update(&mut session);
 
+        // Set the pixel format before sending the initial framebuffer update request.
         if let Some(source_pixel_format) = self.source_pixel_format {
             defer_request_pixel_format(&mut session, source_pixel_format);
         }
+
+        defer_request_initial_framebuffer_update(&mut session);
 
         self.presets
             .iter_mut()
