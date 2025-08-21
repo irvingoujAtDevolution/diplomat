@@ -29,7 +29,7 @@ use ironvnc::rfc6143_impl::{
 };
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{MustPoll, ReadyToProcess, ResolutionQuality, SessionEvent, SetDesktopSizeAction};
-use ironvnc::ultravnc_impl::UltraDisplayMode;
+use ironvnc::ultravnc_impl::{UltraDisplayMode, UltraPreset};
 use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
@@ -735,9 +735,9 @@ async fn ignite_session(
 ) -> anyhow::Result<(ironvnc::session::Session, ReadyToProcess)> {
     let ConnectionResult {
         version,
+        security,
         server_init,
         authenticated_data,
-        ..
     } = connection_result;
 
     let mut builder = ironvnc::session::Session::builder(server_init)
@@ -808,6 +808,10 @@ async fn ignite_session(
 
         builder.add_setup_action(ArdAutoPasteboardAction::sync());
         builder.add_setup_action(SetViewerInfoAction);
+    }
+
+    if security == SecurityType::ULTRA {
+        builder.add_preset(UltraPreset);
     }
 
     if let Some(desktop_size) = session_options.requested_desktop_size {

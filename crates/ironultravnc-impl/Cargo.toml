@@ -28,6 +28,7 @@ ironvnc-rfbext-impl.workspace = true
 ironultravnc-pdu.workspace = true
 ironvnc-chat.workspace = true
 ironvnc-connector.workspace = true
+ironvnc-input.workspace = true
 ironvnc-file-transfer.workspace = true
 ironvnc-session.workspace = true
 ironvnc-compression = { workspace = true, features = ["zlib"] }

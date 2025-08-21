@@ -13,7 +13,9 @@ use ironvnc_file_transfer::action::{
     FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferSessionOpenAction,
     FileTransferUploadAction, RenameRemoteItemAction,
 };
-use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
+use ironvnc_input::Keysym;
+use ironvnc_rfc6143_impl::KeyAction;
+use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, KeyEvent};
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
     FileTransferCommand, FileTransferCommandStatus, FileTransferEvent, FileTransferKind, FramebufferUpdateHandler,
@@ -37,6 +39,8 @@ impl SessionPreset for UltraPreset {
             framebuffer_height: session.ctx.framebuffer.height(),
         });
 
+        session.register_action_handler(make_action_handler(on_key));
+
         session.register_message_handler(UltraFileTransferHandler);
         session.register_action_handler(make_action_handler(on_session_open));
         session.register_action_handler(make_action_handler(on_session_end));
@@ -55,6 +59,24 @@ impl SessionPreset for UltraPreset {
 
         Ok(())
     }
+}
+
+fn on_key(KeyAction { is_down, mut key }: KeyAction, out: &mut WriteBuf) -> SessionResult<()> {
+    // UltraVNC doesn't handle the `Meta` key as the `Windows` key.
+    // Therefore, we need to convert it to the `Super` key.
+    if key == Keysym::Meta_L {
+        key = Keysym::Super_L;
+    }
+
+    trace!(is_down, ?key, "Key event");
+
+    KeyEvent {
+        down_flag: is_down,
+        key: key.raw(),
+    }
+    .encode_buf(out)?;
+
+    Ok(())
 }
 
 struct UltraFileTransferHandler;
