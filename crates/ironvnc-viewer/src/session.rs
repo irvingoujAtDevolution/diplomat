@@ -1079,6 +1079,7 @@ fn poll_session_events(
                 frontend_handle.emit_pointer_hidden();
             }
             SessionEvent::PointerIconChanged => {
+                frontend_handle.emit_pointer_default();
                 // TODO(#348): Implement software cursor rendering
             }
             SessionEvent::PointerMoved { x, y } => {
