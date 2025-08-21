@@ -30,10 +30,6 @@ pub struct UltraPreset;
 
 impl SessionPreset for UltraPreset {
     fn apply(&mut self, session: &mut Session) -> SessionResult<()> {
-        // The UltraVNC server has an issue when sometimes it does not send a full initial framebuffer
-        // update resulting in visual artifacts.
-        // If the initial framebuffer is not full, we request a full framebuffer update again
-        // with the incremental value set to 0, to prevent artifacts.
         session.register_request_update_handler(UltraFramebufferUpdate {
             incremental: false,
             initial_framebuffer: true,
@@ -366,8 +362,27 @@ impl FramebufferUpdateHandler for UltraFramebufferUpdate {
     }
 
     fn on_framebuffer_update(&mut self, _: &[u8], update: &FramebufferUpdate<'_>) {
+        // The UltraVNC server has an issue when sometimes it does not send a full initial framebuffer
+        // update resulting in visual artifacts.
+        // If the initial framebuffer is not full, we request a full framebuffer update again
+        // with the incremental value set to 0, to prevent artifacts.
+
+        struct Region {
+            left: u16,
+            top: u16,
+            right: u16,
+            bottom: u16,
+        }
+
         if self.initial_framebuffer {
             self.incremental = false;
+
+            let mut updated_region = Region {
+                left: u16::MAX,
+                top: u16::MAX,
+                right: 0,
+                bottom: 0,
+            };
 
             for rectangle in &update.rectangles {
                 let header = rectangle.header;
@@ -381,14 +396,18 @@ impl FramebufferUpdateHandler for UltraFramebufferUpdate {
                     return;
                 }
 
-                // If we received a full framebuffer update, we can set incremental to true.
-                if usize::from(header.width) == self.framebuffer_width
-                    && usize::from(header.height) == self.framebuffer_height
-                {
-                    self.initial_framebuffer = false;
-                    self.incremental = true;
-                    break;
-                }
+                updated_region.left = updated_region.left.min(header.x_position);
+                updated_region.top = updated_region.top.min(header.y_position);
+                updated_region.right = updated_region.right.max(header.x_position + header.width);
+                updated_region.bottom = updated_region.bottom.max(header.y_position + header.height);
+            }
+
+            // If we received a full framebuffer update, we can set incremental to true.
+            if usize::from(updated_region.right - updated_region.left) == self.framebuffer_width
+                && usize::from(updated_region.bottom - updated_region.top) == self.framebuffer_height
+            {
+                self.initial_framebuffer = false;
+                self.incremental = true;
             }
         }
     }
