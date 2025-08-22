@@ -61,6 +61,12 @@ tracing = "0.1"
 
 [workspace.lints.clippy]
 
+# == Let’s not merge unintended == #
+print_stderr = "warn"
+print_stdout = "warn"
+dbg_macro = "warn"
+todo = "warn"
+
 # Enable a few optimizations because image processing is CPU intensive
 [profile.dev]
 opt-level = 1
