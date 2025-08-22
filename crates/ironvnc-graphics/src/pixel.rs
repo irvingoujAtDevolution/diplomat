@@ -234,7 +234,12 @@ fn decode_pixels_from_reader_fn<const N: usize, T, ByteOrder>(
 where
     T: FromBytes<N, ByteOrder> + Primitive,
 {
-    if display_pixel_format != source_pixel_format {
+    // Scale the pixel only if color depth values differ.
+    // It’s important to not compare the whole struct, as the other fields are irrelevant.
+    if display_pixel_format.red_max != source_pixel_format.red_max
+        || display_pixel_format.green_max != source_pixel_format.green_max
+        || display_pixel_format.blue_max != source_pixel_format.blue_max
+    {
         decode_pixel_from_reader_scaled::<N, T, ByteOrder>
     } else {
         decode_pixel_from_reader::<N, T, ByteOrder>
