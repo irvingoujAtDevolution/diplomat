@@ -2,13 +2,10 @@ use bitreader::BitReader;
 use imgref::Img;
 use ironvnc_compression::zlib::{DecompressionConfig, Decompressor};
 use ironvnc_core::{Error, ErrorContext, PixelFormat, ReadCursor, StaticName, WriteBuf, ensure_size};
-use ironvnc_graphics::{
-    BE, DecodePixelFn, Framebuffer, LE, PixelsDecoder, Region, decode_pixel_from_bytes, get_decode_pixel_fn,
-    validate_region,
-};
+use ironvnc_graphics::{DecodePixelFn, Framebuffer, PixelsDecoder, Region, get_decode_pixel_fn, validate_region};
 use ironvnc_rfbext_pdu::encoding::{Tight, TightCompressionMethod, TightFilter};
 use png::{Decoder, Transformations};
-use rgb::{ComponentMap, RGB, RGB8};
+use rgb::{RGB, RGB8};
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
@@ -55,24 +52,12 @@ impl TightDecoder {
         let bpp = Tight::bytes_per_pixel(&source_pixel_format);
         debug!("Tight decoder using {bpp} bytes per pixel");
 
-        let pixel_from_bytes_fn: DecodePixelFn = match (
-            source_pixel_format != display_pixel_format,
-            bpp,
-            source_pixel_format.big_endian,
-        ) {
+        let pixel_from_bytes_fn: DecodePixelFn = match bpp {
             // TPIXEL in use
-            (_, Tight::TPIXEL_SIZE, true) => {
-                |source_pixel_format: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor| -> RGB8 {
-                    let bytes = src.read_slice(Tight::TPIXEL_SIZE);
-                    decode_pixel_from_bytes::<4, u32, BE>(source_pixel_format, [bytes[0], bytes[1], bytes[2], 0])
-                }
-            }
-            (_, Tight::TPIXEL_SIZE, false) => {
-                |source_pixel_format: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor| -> RGB8 {
-                    let bytes = src.read_slice(Tight::TPIXEL_SIZE);
-                    decode_pixel_from_bytes::<4, u32, LE>(source_pixel_format, [bytes[2], bytes[1], bytes[0], 0])
-                }
-            }
+            Tight::TPIXEL_SIZE => |_: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor| -> RGB8 {
+                let bytes = src.read_slice(Tight::TPIXEL_SIZE);
+                RGB8::new(bytes[0], bytes[1], bytes[2])
+            },
             _ => get_decode_pixel_fn(&source_pixel_format, &display_pixel_format)?,
         };
 
@@ -365,6 +350,9 @@ impl TightDecoder {
         let source_pixel_format = self.source_pixel_format;
         let destination_pixel_format = self.display_pixel_format;
         let bpp = self.bpp;
+        let red_max = i16::try_from(source_pixel_format.red_max).expect("red_max < 256");
+        let green_max = i16::try_from(source_pixel_format.green_max).expect("green_max < 256");
+        let blue_max = i16::try_from(source_pixel_format.blue_max).expect("blue_max < 256");
 
         let mut prev_row = [RGB8::default(); TIGHT_MAX_SIZE];
         let mut this_row = [RGB8::default(); TIGHT_MAX_SIZE];
@@ -400,7 +388,13 @@ impl TightDecoder {
             for x in 1..region.width {
                 let prev_first = RGB::<i16>::from(prev_row[x - 1]);
                 let prev_second = RGB::<i16>::from(prev_row[x]);
-                let est = (prev_second + RGB::<i16>::from(pixel) - prev_first).map(|c| c.clamp(0, 255) as u8);
+
+                let est: RGB<i16> = prev_second + RGB::<i16>::from(pixel) - prev_first;
+                let est = RGB {
+                    r: u8::try_from(est.r.clamp(0, red_max)).expect("red_max < 256"),
+                    g: u8::try_from(est.g.clamp(0, green_max)).expect("green_max < 256"),
+                    b: u8::try_from(est.b.clamp(0, blue_max)).expect("blue_max < 256"),
+                };
 
                 let tmp = pixel_from_bytes_fn(
                     &source_pixel_format,
