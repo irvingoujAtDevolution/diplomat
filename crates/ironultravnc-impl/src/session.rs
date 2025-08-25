@@ -6,7 +6,9 @@ use ironultravnc_pdu::file_transfer::{
     FilePacket, FileStatus, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferHeaderResponse,
     UltraFileTransferVersion,
 };
-use ironvnc_core::{Decode, Encode, EncodingId, Error, FindLength, TypeTag, VncStr, WriteBuf, cast_int, cast_length};
+use ironvnc_core::{
+    Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, VncStr, WriteBuf, cast_int, cast_length,
+};
 use ironvnc_file_transfer::WinPath;
 use ironvnc_file_transfer::action::{
     CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
@@ -14,12 +16,14 @@ use ironvnc_file_transfer::action::{
     FileTransferUploadAction, RenameRemoteItemAction,
 };
 use ironvnc_input::Keysym;
+use ironvnc_rfbext_pdu::screen::ExtendedDesktopSize;
 use ironvnc_rfc6143_impl::KeyAction;
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, KeyEvent};
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
     FileTransferCommand, FileTransferCommandStatus, FileTransferEvent, FileTransferKind, FramebufferUpdateHandler,
     MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult, make_action_handler,
+    make_rectangle_handler,
 };
 
 use crate::chat::{UltraChatMessageHandler, on_client_chat_action};
@@ -59,6 +63,31 @@ impl SessionPreset for UltraPreset {
 
         Ok(())
     }
+
+    fn post_apply(&mut self, session: &mut Session) {
+        // In case of UltraVNC, the server does indicate that it supports resizing
+        // via ExtendedDesktopSize, but doesn't respond to SetDesktopSize messages.
+        // Because of that, we need to override the handler with one that disables
+        // FramebufferSetResizing session events.
+        session.register_rectangle_handler(make_rectangle_handler(on_extended_desktop_size));
+    }
+}
+
+pub fn on_extended_desktop_size(
+    extended_desktop_size: ExtendedDesktopSize,
+    ctx: &mut SessionCtx,
+    header: RectangleHeader,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let result = ironvnc_rfbext_impl::on_extended_desktop_size(extended_desktop_size, ctx, header, out);
+
+    ctx.event_queue.tamper().for_each(|event| {
+        if let SessionEvent::FramebufferSetResizing { enabled } = event {
+            *enabled = false;
+        }
+    });
+
+    result
 }
 
 fn on_key(KeyAction { is_down, mut key }: KeyAction, out: &mut WriteBuf) -> SessionResult<()> {

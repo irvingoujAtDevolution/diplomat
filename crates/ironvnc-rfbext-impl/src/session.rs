@@ -103,6 +103,11 @@ pub struct ScreenConfig {
     pub flags: u32,
 }
 
+/// Handler for ExtendedDesktopSize pseudo-encoding
+///
+/// Emits session events:
+/// - SessionEvent::FramebufferSetResizing
+/// - SessionEvent::FramebufferResized
 pub fn on_extended_desktop_size(
     extended_desktop_size: ExtendedDesktopSize,
     ctx: &mut SessionCtx,
