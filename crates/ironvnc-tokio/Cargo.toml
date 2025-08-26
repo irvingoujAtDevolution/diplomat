@@ -19,7 +19,7 @@ test = false
 ironvnc-core = { workspace = true, features = ["std", "bytes"] }
 ironvnc-async.workspace = true
 bytes = "1.9"
-tokio = { version = "1.45", default-features = false, features = ["io-util"] }
+tokio = { version = "1.47", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", features = ["codec"] }
 futures-util = { version = "0.3", features = ["sink"] }
 
