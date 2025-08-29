@@ -1,6 +1,6 @@
 use core::str::FromStr;
 
-use anyhow::anyhow;
+use anyhow::{Context, anyhow};
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum ColorOrder {
@@ -24,8 +24,9 @@ impl FromStr for PixelFormatArg {
         const COLOR_ORDER_LENGTH: usize = 3;
         const COLOR_DEPTHS_LENGTH: usize = 3;
 
-        let (color_order_str, s) = s.split_at(COLOR_ORDER_LENGTH);
-        let (color_depths_str, endianness_str) = s.split_at(COLOR_DEPTHS_LENGTH);
+        let (color_order_str, s) = s
+            .split_at_checked(COLOR_ORDER_LENGTH)
+            .context("invalid color order format")?;
 
         let color_order = match color_order_str {
             str if str.eq_ignore_ascii_case("rgb") => ColorOrder::Rgb,
@@ -37,21 +38,14 @@ impl FromStr for PixelFormatArg {
             }
         };
 
+        let (color_depths_str, endianness_str) = s
+            .split_at_checked(COLOR_DEPTHS_LENGTH)
+            .context("invalid number of color channels (must be 3)")?;
+
         let color_depths = color_depths_str
             .chars()
-            .map(|c| {
-                Ok(u8::try_from(
-                    c.to_digit(10).ok_or(anyhow!("invalid color depth value: {c}"))?,
-                )?)
-            })
+            .map(|c| Ok(u8::try_from(c.to_digit(10).context("invalid color depth value: {c}")?)?))
             .collect::<Result<Vec<_>, anyhow::Error>>()?;
-
-        if color_depths.len() != 3 {
-            return Err(anyhow!(
-                "invalid number of color channels: {} (expected 3)",
-                color_depths.len()
-            ));
-        }
 
         let (red_depth, green_depth, blue_depth) = match color_order {
             ColorOrder::Rgb => (color_depths[0], color_depths[1], color_depths[2]),
