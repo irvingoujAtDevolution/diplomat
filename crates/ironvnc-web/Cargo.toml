@@ -28,7 +28,7 @@ ironvnc-futures.workspace = true
 ironvnc-clipboard.workspace = true
 ironvnc-clipboard-types.workspace = true
 ironvnc-cfg.workspace = true
-iron-remote-desktop = "0.5"
+iron-remote-desktop = "0.6"
 
 # WASM
 wasm-bindgen = "0.2"

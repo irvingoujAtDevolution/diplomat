@@ -1,6 +1,7 @@
 #![allow(dead_code)] // FIXME: Warnings because of stubbed functions and codepaths
 #![allow(unused_variables)] // FIXME: Currently all stubbed, just to maintain the ABI with IronRDP WASM module
 
+use iron_remote_desktop::RotationUnit;
 use ironvnc::input::{Keysym, MouseButton, NO_SYMBOL, TouchPhase};
 use smallvec::SmallVec;
 
@@ -52,17 +53,25 @@ impl iron_remote_desktop::DeviceEvent for DeviceEvent {
         Self(InputEvent::PointerMoved { x, y })
     }
 
-    fn wheel_rotations(vertical: bool, rotation_units: i16) -> Self {
-        let (delta_pixel_x, delta_pixel_y) = if vertical {
-            (0f32, f32::from(rotation_units))
-        } else {
-            (f32::from(rotation_units), 0f32)
+    fn wheel_rotations(vertical: bool, rotation_amount: i16, rotation_unit: RotationUnit) -> Self {
+        const LINES_TO_PIXELS_SCALE: f32 = 50.;
+        const PAGES_TO_LINES_SCALE: f32 = 38.;
+
+        let pixels_to_lines = |pixels: f32| pixels / LINES_TO_PIXELS_SCALE;
+        let pages_to_lines = |pages: f32| pages * PAGES_TO_LINES_SCALE;
+
+        let rotation_amount = f32::from(rotation_amount);
+        let rotation_amount = match rotation_unit {
+            RotationUnit::Pixel => pixels_to_lines(rotation_amount),
+            RotationUnit::Line => rotation_amount,
+            RotationUnit::Page => pages_to_lines(rotation_amount),
         };
 
-        const LINE_TO_PIXELS_SCALE: f32 = 50.;
-
-        let delta_line_x = delta_pixel_x / LINE_TO_PIXELS_SCALE;
-        let delta_line_y = delta_pixel_y / LINE_TO_PIXELS_SCALE;
+        let (delta_line_x, delta_line_y) = if vertical {
+            (0f32, rotation_amount)
+        } else {
+            (rotation_amount, 0f32)
+        };
 
         Self(InputEvent::MouseWheelLine {
             delta_line_x,
