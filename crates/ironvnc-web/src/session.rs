@@ -77,7 +77,6 @@ struct SessionBuilderInner {
     set_cursor_style_callback: Option<js_sys::Function>,
     set_cursor_style_callback_context: Option<JsValue>,
     remote_clipboard_changed_callback: Option<js_sys::Function>,
-    remote_received_format_list_callback: Option<js_sys::Function>,
     force_clipboard_update_callback: Option<js_sys::Function>,
     dynamic_resizing_supported_callback: Option<js_sys::Function>,
     canvas_resized_callback: Option<js_sys::Function>,
@@ -99,7 +98,6 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             set_cursor_style_callback: None,
             set_cursor_style_callback_context: None,
             remote_clipboard_changed_callback: None,
-            remote_received_format_list_callback: None,
             force_clipboard_update_callback: None,
             dynamic_resizing_supported_callback: None,
             canvas_resized_callback: None,
@@ -199,12 +197,6 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
     /// Optional
     fn remote_clipboard_changed_callback(&self, callback: js_sys::Function) -> Self {
         self.0.borrow_mut().remote_clipboard_changed_callback = Some(callback);
-        self.clone()
-    }
-
-    /// Optional
-    fn remote_received_format_list_callback(&self, callback: js_sys::Function) -> Self {
-        self.0.borrow_mut().remote_received_format_list_callback = Some(callback);
         self.clone()
     }
 
@@ -368,7 +360,6 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                         |(on_remote_clipboard_changed, on_force_clipboard_update)| JsClipboardCallbacks {
                             on_remote_clipboard_changed,
                             on_force_clipboard_update,
-                            on_remote_received_format_list: inner.remote_received_format_list_callback.clone(),
                         },
                     );
 

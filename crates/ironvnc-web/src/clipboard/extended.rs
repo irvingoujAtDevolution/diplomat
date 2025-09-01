@@ -229,8 +229,6 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
             self.on_process_clipboard_pdu(ctx, Clipboard::extended_request(formats))?;
         }
 
-        ctx.on_remote_received_format_list();
-
         Ok(())
     }
 }

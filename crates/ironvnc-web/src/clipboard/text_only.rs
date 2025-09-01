@@ -61,8 +61,6 @@ impl VncClipboardBackendImpl for TextOnlyClipboardBackend {
             }
         }
 
-        ctx.on_remote_received_format_list();
-
         Ok(())
     }
 }

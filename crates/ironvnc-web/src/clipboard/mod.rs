@@ -28,7 +28,6 @@ use crate::session::UiEvent;
 pub(crate) struct JsClipboardCallbacks {
     pub(crate) on_remote_clipboard_changed: js_sys::Function,
     pub(crate) on_force_clipboard_update: js_sys::Function,
-    pub(crate) on_remote_received_format_list: Option<js_sys::Function>,
 }
 
 trait VncClipboardBackendImpl {
@@ -101,14 +100,6 @@ impl VncWebClipboardCtx {
                 &JsValue::from(crate::wasm_bridge::ClipboardData::from(clipboard_data)),
             )
             .expect("BUG: Failed to call `on_remote_clipboard_changed` JS callback");
-    }
-
-    fn on_remote_received_format_list(&self) {
-        if let Some(callback) = self.js_callbacks.on_remote_received_format_list.as_ref() {
-            callback
-                .call0(&JsValue::NULL)
-                .expect("BUG: Failed to call `on_remote_received_format_list` JS callback");
-        }
     }
 
     fn on_force_clipboard_update(&self) {
