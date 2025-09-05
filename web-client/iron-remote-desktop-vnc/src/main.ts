@@ -29,6 +29,8 @@ export const forceWsPort = (enable: boolean) => new Extension('force_ws_port', e
 
 export const enabledEncodings = (encodings: string) => new Extension('enabled_encodings', encodings);
 
+export const pixelFormat = (format: string) => new Extension('pixel_format', format);
+
 export const enableCursor = (enable: boolean) => new Extension('enable_cursor', enable);
 
 export const enableExtendedClipboard = (enable: boolean) => new Extension('enable_extended_clipboard', enable);

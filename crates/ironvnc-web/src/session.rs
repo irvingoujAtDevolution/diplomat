@@ -18,7 +18,7 @@ use gloo_net::websocket::futures::WebSocket;
 use iron_remote_desktop::{CursorStyle, DesktopSize, Extension, IronErrorKind};
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, SetViewerInfoAction};
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
-use ironvnc::core::{EncodingId, Secret, SecurityType, WriteBuf};
+use ironvnc::core::{EncodingId, PixelFormat, Secret, SecurityType, WriteBuf};
 use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
 use ironvnc::idrac_pdu::AccessMode;
 use ironvnc::input::Keysym;
@@ -34,7 +34,9 @@ use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_cfg::danger::NoCertificateVerification;
-use ironvnc_cfg::{ArdQualityMode, EnabledEncodings, IronEncodingSet, IronSecuritySelector, ParsedAccessMode};
+use ironvnc_cfg::{
+    ArdQualityMode, EnabledEncodings, IronEncodingSet, IronSecuritySelector, ParsedAccessMode, PixelFormatArg,
+};
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
 use rand_chacha::ChaCha20Rng;
@@ -55,6 +57,7 @@ struct SessionOptions {
     pub enabled_encodings: EnabledEncodings,
     pub enable_extended_clipboard: bool,
     pub requested_desktop_size: Option<DesktopSize>,
+    pub requested_pixel_format: Option<PixelFormat>,
     pub ultra_virtual_display: bool,
     pub resolution_quality: ResolutionQuality,
     pub request_shared_session: bool,
@@ -107,6 +110,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                 enabled_encodings: EnabledEncodings::default(),
                 enable_extended_clipboard: true,
                 requested_desktop_size: None,
+                requested_pixel_format: None,
                 ultra_virtual_display: false,
                 resolution_quality: ResolutionQuality::default(),
                 request_shared_session: false,
@@ -222,6 +226,14 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                 match EnabledEncodings::from_str(&enabled_encodings) {
                     Ok(encodings) => self.0.borrow_mut().session_options.enabled_encodings = encodings,
                     Err(err) => error!(?err)
+                }
+            };
+            |pixel_format: String| {
+                match PixelFormatArg::from_str(&pixel_format) {
+                    Ok(pixel_format_arg) => {
+                        self.0.borrow_mut().session_options.requested_pixel_format = Some(pixel_format_arg.into())
+                    }
+                    Err(err) => error!(?err, "Failed to parse pixel format"),
                 }
             };
             |enable_cursor: bool| { self.0.borrow_mut().session_options.enable_cursor = enable_cursor };
@@ -821,6 +833,10 @@ async fn ignite_session(
             },
             flags,
         );
+    }
+
+    if let Some(pixel_format) = session_options.requested_pixel_format {
+        builder.set_source_pixel_format(pixel_format);
     }
 
     builder.set_resolution_quality(session_options.resolution_quality);

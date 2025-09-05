@@ -3,8 +3,6 @@ extern crate tracing;
 
 use anyhow::Context as _;
 use ironvnc::connector::GenericAuthIdentity;
-use ironvnc::core::{BitsPerPixel, PixelFormat};
-use ironvnc_cfg::{ColorOrder, PixelFormatArg};
 use ironvnc_softbuffer::Frontend;
 use ironvnc_viewer::chat::NativeChatFactory;
 use ironvnc_viewer::cli::Args;
@@ -135,33 +133,6 @@ fn setup_logger() {
     }));
 }
 
-fn pixel_format_from_options(args: PixelFormatArg) -> anyhow::Result<PixelFormat> {
-    let depth = args.red_depth + args.green_depth + args.blue_depth;
-    let bits_per_pixel = BitsPerPixel::from_pixel_depth(depth)?;
-
-    let red_max = 2u16.pow(u32::from(args.red_depth)) - 1;
-    let green_max = 2u16.pow(u32::from(args.green_depth)) - 1;
-    let blue_max = 2u16.pow(u32::from(args.blue_depth)) - 1;
-
-    let (red_shift, green_shift, blue_shift) = match args.color_order {
-        ColorOrder::Rgb => (args.blue_depth + args.green_depth, args.blue_depth, 0),
-        ColorOrder::Bgr => (0, args.red_depth, args.red_depth + args.green_depth),
-    };
-
-    Ok(PixelFormat {
-        bits_per_pixel,
-        depth,
-        big_endian: args.big_endian,
-        true_color: true,
-        red_max,
-        green_max,
-        blue_max,
-        red_shift,
-        green_shift,
-        blue_shift,
-    })
-}
-
 fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
     if args.desktop_size.is_some_and(|desktop_size| desktop_size.width == 0) {
         anyhow::bail!("desktop width can't be zero");
@@ -171,11 +142,7 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         anyhow::bail!("desktop height can't be zero");
     }
 
-    let pixel_format = if let Some(pixel_format_arg) = args.pixel_format {
-        Some(pixel_format_from_options(pixel_format_arg)?)
-    } else {
-        None
-    };
+    let pixel_format = args.pixel_format.map(|pixel_format_arg| pixel_format_arg.into());
 
     Ok(SessionOptions {
         enable_cursor: !args.disable_cursor,

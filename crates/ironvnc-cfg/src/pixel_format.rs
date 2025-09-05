@@ -1,6 +1,8 @@
 use core::str::FromStr;
+use std::num::NonZeroU8;
 
 use anyhow::{Context, anyhow};
+use ironvnc_core::{BitsPerPixel, PixelFormat};
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum ColorOrder {
@@ -10,9 +12,12 @@ pub enum ColorOrder {
 
 #[derive(Debug, Clone)]
 pub struct PixelFormatArg {
-    pub red_depth: u8,
-    pub green_depth: u8,
-    pub blue_depth: u8,
+    // INVARIANT: `red_depth <= 8`
+    pub red_depth: NonZeroU8,
+    // INVARIANT: `green_depth <= 8`
+    pub green_depth: NonZeroU8,
+    // INVARIANT: `blue_depth <= 8`
+    pub blue_depth: NonZeroU8,
     pub big_endian: bool,
     pub color_order: ColorOrder,
 }
@@ -52,9 +57,14 @@ impl FromStr for PixelFormatArg {
             ColorOrder::Bgr => (color_depths[2], color_depths[1], color_depths[0]),
         };
 
+        // Ensure the invariants on `red_depth`,`green_depth` and `blue_depth` are respected.
         if !(1..=8).contains(&red_depth) || !(1..=8).contains(&green_depth) || !(1..=8).contains(&blue_depth) {
             return Err(anyhow!("color depth must be within range [1; 8]"));
         }
+
+        let red_depth = NonZeroU8::new(red_depth).expect("Per invariant: red_depth != 0");
+        let green_depth = NonZeroU8::new(green_depth).expect("Per invariant: green_depth != 0");
+        let blue_depth = NonZeroU8::new(blue_depth).expect("Per invariant: blue_depth != 0");
 
         let big_endian = match endianness_str {
             str if str.eq_ignore_ascii_case("be") => true,
@@ -69,5 +79,39 @@ impl FromStr for PixelFormatArg {
             big_endian,
             color_order,
         })
+    }
+}
+
+impl From<PixelFormatArg> for PixelFormat {
+    fn from(arg: PixelFormatArg) -> Self {
+        let red_depth = arg.red_depth.get();
+        let green_depth = arg.green_depth.get();
+        let blue_depth = arg.blue_depth.get();
+
+        let depth = red_depth + green_depth + blue_depth;
+        let bits_per_pixel = BitsPerPixel::from_pixel_depth(depth)
+            .expect("per invariants: 3 <= red_depth + green_depth + blue_depth <= 24");
+
+        let red_max = 2u16.pow(u32::from(red_depth)) - 1;
+        let green_max = 2u16.pow(u32::from(green_depth)) - 1;
+        let blue_max = 2u16.pow(u32::from(blue_depth)) - 1;
+
+        let (red_shift, green_shift, blue_shift) = match arg.color_order {
+            ColorOrder::Rgb => (blue_depth + green_depth, blue_depth, 0),
+            ColorOrder::Bgr => (0, red_depth, red_depth + green_depth),
+        };
+
+        PixelFormat {
+            bits_per_pixel,
+            depth,
+            big_endian: arg.big_endian,
+            true_color: true,
+            red_max,
+            green_max,
+            blue_max,
+            red_shift,
+            green_shift,
+            blue_shift,
+        }
     }
 }
