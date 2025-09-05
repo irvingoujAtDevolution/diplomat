@@ -18,7 +18,7 @@ use aes::cipher::{BlockEncryptMut, KeyInit};
 use ecb::Encryptor as EcbEncryptor;
 use ironvnc_connector::{
     AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
-    SecurityHandshake, Sequence, ServerInitDecoder, State, VncRand, expect_next_frame, write_random_bytes,
+    SecurityHandshake, Sequence, ServerInitDecoder, State, VncRand, expect_next_frame,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
@@ -41,12 +41,14 @@ pub struct DhAuthIdentity {
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for DhAuthIdentity {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        use rand_core::OsRng;
+        use rand_chacha::ChaCha8Rng;
+        use rand_chacha::rand_core::SeedableRng;
 
+        let rand = ChaCha8Rng::from_os_rng();
         Ok(DhAuthIdentity {
             username: u.arbitrary()?,
             password: u.arbitrary()?,
-            rand: Box::<OsRng>::default(),
+            rand: Box::new(rand),
         })
     }
 }
@@ -84,21 +86,15 @@ impl DhAuthIdentity {
         // username should be null-terminated
         dst.write_u8(0);
         // Fill the unused bytes with random characters so that the encryption output is less predictable.
-        write_random_bytes(
-            MAX_USERNAME_LEN.saturating_sub(self.username.len()),
-            self.rand.as_mut(),
-            dst,
-        );
+        self.rand
+            .write_random_bytes(MAX_USERNAME_LEN.saturating_sub(self.username.len()), dst);
 
         dst.write_slice(&self.password[..usize::min(MAX_PASSWORD_LEN, self.password.len())]);
         // password should be null-terminated
         dst.write_u8(0);
         // Fill the unused bytes with random characters so that the encryption output is less predictable.
-        write_random_bytes(
-            MAX_PASSWORD_LEN.saturating_sub(self.password.len()),
-            self.rand.as_mut(),
-            dst,
-        );
+        self.rand
+            .write_random_bytes(MAX_PASSWORD_LEN.saturating_sub(self.password.len()), dst);
     }
 }
 
@@ -198,7 +194,7 @@ pub fn dh_authenticate(
     }
 
     let mut client_private_key = vec![0; key_len];
-    write_random_bytes(key_len, rand.as_mut(), &mut WriteCursor::new(&mut client_private_key));
+    rand.write_random_bytes(key_len, &mut WriteCursor::new(&mut client_private_key));
 
     let client_private_key = BigUint::from_bytes_be(&client_private_key);
     let modulus = BigUint::from_bytes_be(modulus);

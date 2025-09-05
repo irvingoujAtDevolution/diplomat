@@ -37,7 +37,8 @@ use ironvnc_cfg::danger::NoCertificateVerification;
 use ironvnc_cfg::{ArdQualityMode, EnabledEncodings, IronEncodingSet, IronSecuritySelector, ParsedAccessMode};
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
-use rand_core::OsRng;
+use rand_chacha::ChaCha20Rng;
+use rand_chacha::rand_core::SeedableRng;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlCanvasElement;
@@ -263,7 +264,8 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
 
         info!("Connect to VNC host");
 
-        let auth_identity = GenericAuthIdentity::new(ctx.username, ctx.password, Some(Box::<OsRng>::default()));
+        let rand = ChaCha20Rng::from_os_rng();
+        let auth_identity = GenericAuthIdentity::new(ctx.username, ctx.password, Some(Box::new(rand)));
         let (input_event_tx, input_event_rx) = async_channel::bounded(10);
 
         let url = format!("{}?token={}", ctx.proxy_address, ctx.auth_token.as_ref());

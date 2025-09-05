@@ -11,7 +11,8 @@ use ironvnc_viewer::cli::Args;
 use ironvnc_viewer::file_transfer_ui::NativeFileTransferUiFactory;
 use ironvnc_viewer::select_display::NativeDisplaySelectFactory;
 use ironvnc_viewer::session::{SessionOptions, TunnelSettings, VncSession};
-use rand_core::OsRng;
+use rand_chacha::ChaCha20Rng;
+use rand_chacha::rand_core::SeedableRng;
 
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
@@ -44,10 +45,11 @@ fn main() -> anyhow::Result<()> {
 
     let enable_clipboard = !args.disable_clipboard;
 
+    let rand = ChaCha20Rng::from_os_rng();
     let vnc_session = VncSession::init(
         host,
         port,
-        GenericAuthIdentity::new(username, password, Some(Box::<OsRng>::default())),
+        GenericAuthIdentity::new(username, password, Some(Box::new(rand))),
         args_to_session_options(args)?,
         tunnel_settings,
     );

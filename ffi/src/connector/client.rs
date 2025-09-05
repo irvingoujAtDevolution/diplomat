@@ -4,7 +4,8 @@ pub mod ffi {
     use ironvnc::connector::Sequence;
     use ironvnc::core::Secret;
     use ironvnc_cfg::IronSecuritySelector;
-    use rand_core::OsRng;
+    use rand_chacha::ChaCha20Rng;
+    use rand_chacha::rand_core::SeedableRng;
 
     use crate::connector::connector_state::ffi::ClientConnectorState;
     use crate::connector::ffi::NextFrameInfo;
@@ -57,10 +58,12 @@ pub mod ffi {
         pub fn new_with_os_rand(username: &str, password: &str) -> Box<GenericAuthIdentity> {
             let username = if username.is_empty() { None } else { Some(username) };
             let password = if password.is_empty() { None } else { Some(password) };
+            let rand = ChaCha20Rng::from_os_rng();
+
             Box::new(GenericAuthIdentity(Some(ironvnc::connector::GenericAuthIdentity::new(
                 username.map(String::from),
                 password.map(String::from).map(Secret::new),
-                Some(Box::<OsRng>::default()),
+                Some(Box::new(rand)),
             ))))
         }
     }

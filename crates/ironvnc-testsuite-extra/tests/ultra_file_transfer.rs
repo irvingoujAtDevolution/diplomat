@@ -21,6 +21,7 @@ use ironvnc_testsuite_extra::mock::{
     FailingFileSystemAPIProvider, FailingZipArchiver, InMemoryFileSystemProvider, InMemoryStorage, MockZipArchiver,
 };
 use ironvnc_testsuite_extra::{HOST_PATH, random_data};
+use rand::distr::SampleString;
 use rstest::rstest;
 
 use crate::common::{assert_encoded_expected_message, session_input_message, session_perform_action};
@@ -484,14 +485,14 @@ fn upload_big_file() -> FileUploadTestCase {
 }
 
 fn upload_compressed_file() -> FileUploadTestCase {
-    use rand::distributions::{Alphanumeric, DistString};
+    use rand::distr::Alphanumeric;
 
     let mut payload = WriteBuf::new();
 
     // We need to use random chars generation instead of just using random data generation since
     // random data is badly compressed(the len after compression is bigger than before) and IronVNC
     // can detect it and effectively disable sending data compressed.
-    let string = Alphanumeric.sample_string(&mut rand::thread_rng(), BIG_FILE_SIZE);
+    let string = Alphanumeric.sample_string(&mut rand::rng(), BIG_FILE_SIZE);
     payload.write_slice(string.as_bytes());
 
     FileUploadTestCase {

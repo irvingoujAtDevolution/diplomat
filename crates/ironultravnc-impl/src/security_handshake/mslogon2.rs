@@ -16,7 +16,7 @@ use ironultravnc_pdu::mslogon2::{
 };
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
-    Sequence, ServerInitDecoder, State, VncRand, expect_next_frame, write_random_bytes,
+    Sequence, ServerInitDecoder, State, VncRand, expect_next_frame,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfbext_impl::dh_authenticate;
@@ -33,12 +33,14 @@ pub struct MsLogon2AuthIdentity {
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for MsLogon2AuthIdentity {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        use rand_core::OsRng;
+        use rand_chacha::ChaCha8Rng;
+        use rand_chacha::rand_core::SeedableRng;
 
+        let rand = ChaCha8Rng::from_os_rng();
         Ok(MsLogon2AuthIdentity {
             username: u.arbitrary()?,
             password: u.arbitrary()?,
-            rand: Box::<OsRng>::default(),
+            rand: Box::new(rand),
         })
     }
 }
@@ -155,11 +157,9 @@ impl Sequence for MsLogon2SecurityHandshake {
                     }
 
                     let mut random = vec![0; final_length - data.len()];
-                    write_random_bytes(
-                        final_length - data.len(),
-                        self.identity.rand.as_mut(),
-                        &mut WriteCursor::new(&mut random),
-                    );
+                    self.identity
+                        .rand
+                        .write_random_bytes(final_length - data.len(), &mut WriteCursor::new(&mut random));
                     data.extend_from_slice(&random);
                 };
 

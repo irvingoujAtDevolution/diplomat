@@ -18,7 +18,7 @@ test = false
 [features]
 default = []
 std = ["ironvnc-core/std", "zune-jpeg/default"]
-arbitrary = ["std", "dep:arbitrary", "dep:rand_core"]
+arbitrary = ["std", "dep:arbitrary", "dep:rand_chacha"]
 
 [dependencies]
 ironvnc-core.workspace = true
@@ -41,9 +41,10 @@ zune-jpeg = "0.4"
 png = "0.17"
 bitreader = "0.3"
 # for the Diffie-Hellman (Ard) authentication security type
-rand_core = { version = "0.6", optional = true }
+rand_chacha = { version = "0.9", optional = true, features = ["os_rng"] }
 aes = { version = "0.8", features = ["zeroize"] }
-md5 = { version = "0.7", default-features = false }
+md5 = { version = "0.8", default-features = false }
+# TODO: Remove in favor of crypto-bigint (see https://github.com/dignifiedquire/num-bigint/pull/59#issuecomment-2897891539)
 num-bigint-dig = { version = "0.8", default-features = false }
 ecb = "0.1"
 

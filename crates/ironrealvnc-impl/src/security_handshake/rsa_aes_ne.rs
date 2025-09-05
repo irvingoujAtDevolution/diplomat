@@ -16,11 +16,10 @@ use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
     Sequence, ServerInitDecoder, State, TransportUpgradeTypeContext, VncRand, expect_next_frame,
 };
-use ironvnc_core::{Decode, Encode, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf, cast_length};
+use ironvnc_core::{Decode, Encode, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf, WriteCursor, cast_length};
 use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
-use num_bigint_dig::BigUint;
 use rsa::traits::PublicKeyParts;
-use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
+use rsa::{BoxedUint, Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
 use sha1::{Digest, Sha1};
 
 use crate::alloc::string::ToString;
@@ -38,12 +37,14 @@ pub struct RsaAesNeAuthIdentity {
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for RsaAesNeAuthIdentity {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        use rand_core::OsRng;
+        use rand_chacha::ChaCha8Rng;
+        use rand_chacha::rand_core::SeedableRng;
 
+        let rand = ChaCha8Rng::from_os_rng();
         Ok(RsaAesNeAuthIdentity {
             username: u.arbitrary()?,
             password: u.arbitrary()?,
-            rand: Box::<OsRng>::default(),
+            rand: Box::new(rand),
         })
     }
 }
@@ -85,7 +86,7 @@ impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
 // BigUint has some debug_asserts that their own implementation of Arbitrary will make fail.
 // This functions checks if data can trigger these asserts.
 #[cfg(feature = "arbitrary")]
-fn check_if_data_is_valid_for_big_uint(data: &[u32]) -> arbitrary::Result<()> {
+fn check_if_data_is_valid_for_big_uint(data: &[u64]) -> arbitrary::Result<()> {
     if data.is_empty() || data.last() == Some(&0) {
         Err(arbitrary::Error::IncorrectFormat)
     } else {
@@ -95,7 +96,7 @@ fn check_if_data_is_valid_for_big_uint(data: &[u32]) -> arbitrary::Result<()> {
 
 // Copy of `check_if_data_is_valid_for_big_uint` which applies additional checks for a prime value.
 #[cfg(feature = "arbitrary")]
-fn check_if_data_is_valid_for_big_uint_prime(data: &[u32]) -> arbitrary::Result<()> {
+fn check_if_data_is_valid_for_big_uint_prime(data: &[u64]) -> arbitrary::Result<()> {
     if check_if_data_is_valid_for_big_uint(data).is_err() || data == vec![1] {
         Err(arbitrary::Error::IncorrectFormat)
     } else {
@@ -107,38 +108,38 @@ fn check_if_data_is_valid_for_big_uint_prime(data: &[u32]) -> arbitrary::Result<
 fn arbitrary_public_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPublicKey> {
     // NOTE: There is BigUint::arbitrary behind `fuzz` feature, but an arbitrary
     // BigUint can trigger debug_asserts in `num-bigint-dig`.
-    // So it easier to just generate Vec<u32> and filter out what is not acceptable.
-    let n: Vec<u32> = u.arbitrary::<Vec<u32>>()?;
+    // So it easier to just generate Vec<u64> and filter out what is not acceptable.
+    let n = u.arbitrary::<Vec<u64>>()?;
     check_if_data_is_valid_for_big_uint(&n)?;
 
-    let e = u.arbitrary::<Vec<u32>>()?;
+    let e = u.arbitrary::<Vec<u64>>()?;
     check_if_data_is_valid_for_big_uint(&e)?;
 
-    let n = BigUint::new(n);
-    let e = BigUint::new(e);
+    let n = BoxedUint::from(n);
+    let e = BoxedUint::from(e);
     RsaPublicKey::new(n, e).map_err(|_| arbitrary::Error::IncorrectFormat)
 }
 
 #[cfg(feature = "arbitrary")]
 fn arbitrary_private_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPrivateKey> {
-    let n: Vec<u32> = u.arbitrary::<Vec<u32>>()?;
+    let n = u.arbitrary::<Vec<u64>>()?;
     check_if_data_is_valid_for_big_uint(&n)?;
 
-    let e: Vec<u32> = u.arbitrary::<Vec<u32>>()?;
+    let e = u.arbitrary::<Vec<u64>>()?;
     check_if_data_is_valid_for_big_uint(&e)?;
 
-    let d: Vec<u32> = u.arbitrary::<Vec<u32>>()?;
+    let d = u.arbitrary::<Vec<u64>>()?;
     check_if_data_is_valid_for_big_uint(&d)?;
 
-    let primes = u.arbitrary::<Vec<Vec<u32>>>()?;
+    let primes = u.arbitrary::<Vec<Vec<u64>>>()?;
     for prime in primes.iter() {
         check_if_data_is_valid_for_big_uint_prime(prime)?;
     }
 
-    let n = BigUint::new(n);
-    let e = BigUint::new(e);
-    let d = BigUint::new(d);
-    let primes = primes.into_iter().map(BigUint::new).collect();
+    let n = BoxedUint::from(n);
+    let e = BoxedUint::from(e);
+    let d = BoxedUint::from(d);
+    let primes = primes.into_iter().map(BoxedUint::from).collect();
 
     RsaPrivateKey::from_components(n, e, d, primes).map_err(|_| arbitrary::Error::IncorrectFormat)
 }
@@ -253,8 +254,8 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // the modulus and the public exponent, are big-endian unsigned integers.
                 // If the key length is too small or too big, the client will disconnect.
                 let server_key = RsaPublicKey::new(
-                    BigUint::from_bytes_be(modulus.as_bytes()),
-                    BigUint::from_bytes_be(public_exponent.as_bytes()),
+                    BoxedUint::from_be_slice_vartime(modulus.as_bytes()),
+                    BoxedUint::from_be_slice_vartime(public_exponent.as_bytes()),
                 )
                 .map_err(|err| {
                     ConnectorError::reason("failed to create server RSA public key from parts", err.to_string())
@@ -264,8 +265,9 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // The client should verify the server's public key to ensure that it is trustworthy.
                 // Then the client also sends its public key.
 
+                let modulus = client_key.n().as_ref();
                 let written = PublicKeyExchange {
-                    modulus: client_key.n().to_bytes_be().into(),
+                    modulus: VncSlice::from_slice(modulus.to_be_bytes().as_ref()),
                     public_exponent: calculate_public_exponent(&client_key).into(),
                 }
                 .encode_buf(output)
@@ -313,7 +315,9 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // encrypts it with the server's public key and then sends it.
                 // The client's random number is decrypted with the server's private key.
                 let mut client_random = [0; RANDOM_SIZE];
-                self.identity.rand.fill_bytes(&mut client_random);
+                self.identity
+                    .rand
+                    .write_random_bytes(client_random.len(), &mut WriteCursor::new(&mut client_random));
 
                 let client_challenge = server_key
                     .encrypt(&mut self.identity.rand.as_mut(), Pkcs1v15Encrypt, &client_random)
@@ -523,13 +527,15 @@ fn compute_hash(
     first_key: &dyn PublicKeyParts,
     second_key: &dyn PublicKeyParts,
 ) -> Result<[u8; HASH_SIZE], ironvnc_core::Error> {
+    let modulus = first_key.n().to_be_bytes();
     let first_key = PublicKeyExchange {
-        modulus: first_key.n().to_bytes_be().into(),
+        modulus: modulus.as_ref().into(),
         public_exponent: calculate_public_exponent(first_key).into(),
     };
 
+    let modulus = second_key.n().to_be_bytes();
     let second_key = PublicKeyExchange {
-        modulus: second_key.n().to_bytes_be().into(),
+        modulus: modulus.as_ref().into(),
         public_exponent: calculate_public_exponent(second_key).into(),
     };
 
@@ -663,8 +669,8 @@ impl PartialEq for Ra2Context {
 }
 
 fn calculate_public_exponent(key: &dyn PublicKeyParts) -> Vec<u8> {
-    let modulus = key.n().to_bytes_be();
-    let mut public_exponent = key.e().to_bytes_be();
+    let modulus = key.n().as_ref().to_be_bytes();
+    let mut public_exponent = key.e().to_be_bytes().to_vec();
     if public_exponent.len() < modulus.len() {
         // add padding to public exponent if needed
         let mut padding = vec![0u8; modulus.len() - public_exponent.len()];

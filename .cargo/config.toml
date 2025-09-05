@@ -5,4 +5,4 @@ xtask = "run --package xtask --"
 rustflags = ["-Ctarget-feature=+simd128,+bulk-memory"]
 
 [target.wasm32-unknown-unknown]
-rustflags = ["-Ctarget-feature=+simd128,+bulk-memory"]
+rustflags = ["-Ctarget-feature=+simd128,+bulk-memory", '--cfg', 'getrandom_backend="wasm_js"']
