@@ -690,7 +690,10 @@ pub fn web_install(sh: &Shell) -> anyhow::Result<()> {
 
 pub fn web_build(sh: &Shell) -> anyhow::Result<()> {
     {
-        let _env_guard = sh.push_env("RUSTFLAGS", "-Ctarget-feature=+simd128,+bulk-memory");
+        let _env_guard = sh.push_env(
+            "RUSTFLAGS",
+            "-Ctarget-feature=+simd128,+bulk-memory --cfg getrandom_backend=\"wasm_js\"",
+        );
         run_cmd_in!(sh, IRONVNC_WEB_PATH, "wasm-pack build --target web --no-opt")?;
     }
 
