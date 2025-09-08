@@ -35,7 +35,7 @@ use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_cfg::danger::NoCertificateVerification;
 use ironvnc_cfg::{
-    ArdQualityMode, EnabledEncodings, IronEncodingSet, IronSecuritySelector, ParsedAccessMode, PixelFormatArg,
+    ArdQualityMode, EnabledEncodings, IronEncodingSet, IronSecuritySelector, ParsedAccessMode, parse_pixel_format,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
@@ -229,11 +229,11 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                 }
             };
             |pixel_format: String| {
-                match PixelFormatArg::from_str(&pixel_format) {
-                    Ok(pixel_format_arg) => {
-                        self.0.borrow_mut().session_options.requested_pixel_format = Some(pixel_format_arg.into())
+                match parse_pixel_format(&pixel_format) {
+                    Ok(pixel_format) => {
+                        self.0.borrow_mut().session_options.requested_pixel_format = Some(pixel_format)
                     }
-                    Err(err) => error!(?err, "Failed to parse pixel format"),
+                    Err(error) => error!(%error, "Failed to parse pixel format"),
                 }
             };
             |enable_cursor: bool| { self.0.borrow_mut().session_options.enable_cursor = enable_cursor };

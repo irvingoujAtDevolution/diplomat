@@ -142,8 +142,6 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         anyhow::bail!("desktop height can't be zero");
     }
 
-    let pixel_format = args.pixel_format.map(|pixel_format_arg| pixel_format_arg.into());
-
     Ok(SessionOptions {
         enable_cursor: !args.disable_cursor,
         enabled_encodings: args.enabled_encodings.0,
@@ -153,7 +151,7 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         ultra_virtual_display: args.ultra_virtual_display,
         quality_mode: args.ard_quality_mode,
         resolution_quality: args.resolution_quality,
-        source_pixel_format: pixel_format,
+        source_pixel_format: args.pixel_format,
         is_vmrc: args.vmid.is_some(),
         request_shared_session: args.request_shared_session,
         sharing_approval_mode: args.sharing_approval_mode.0,

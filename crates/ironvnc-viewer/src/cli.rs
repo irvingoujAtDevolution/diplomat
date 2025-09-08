@@ -1,8 +1,8 @@
 use clap::{Parser, Subcommand};
-use ironvnc::core::Secret;
+use ironvnc::core::{PixelFormat, Secret};
 use ironvnc::session::{DesktopSize, ResolutionQuality};
 use ironvnc_cfg::{
-    ArdQualityMode, EnabledEncodings, ParsedAccessMode, ParsedBootOption, ParsedPowerOption, PixelFormatArg,
+    ArdQualityMode, EnabledEncodings, ParsedAccessMode, ParsedBootOption, ParsedPowerOption, parse_pixel_format,
 };
 
 #[derive(Parser, Debug)]
@@ -92,8 +92,8 @@ pub struct Args {
     /// - `Endianness`: specifies the byte order for multi-bytes pixels. Can be either "le" or "be".
     ///
     /// Example of a pixel format: "rgb888le".
-    #[arg(long)]
-    pub pixel_format: Option<PixelFormatArg>,
+    #[arg(long, value_parser = parse_pixel_format)]
+    pub pixel_format: Option<PixelFormat>,
 
     /// Specify target VM.
     ///
