@@ -3,6 +3,7 @@ extern crate tracing;
 
 use anyhow::Context as _;
 use ironvnc::connector::GenericAuthIdentity;
+use ironvnc_cfg::jpeg_quality_level_to_encoding_id;
 use ironvnc_softbuffer::Frontend;
 use ironvnc_viewer::chat::NativeChatFactory;
 use ironvnc_viewer::cli::Args;
@@ -142,9 +143,15 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         anyhow::bail!("desktop height can't be zero");
     }
 
+    let mut enabled_encodings = args.enabled_encodings.0;
+
+    if let Some(level) = args.jpeg_quality {
+        enabled_encodings.insert(jpeg_quality_level_to_encoding_id(level)?);
+    }
+
     Ok(SessionOptions {
         enable_cursor: !args.disable_cursor,
-        enabled_encodings: args.enabled_encodings.0,
+        enabled_encodings,
         enable_clipboard: !args.disable_clipboard,
         enable_extended_clipboard: !args.disable_extended_clipboard,
         requested_desktop_size: args.desktop_size,

@@ -35,7 +35,8 @@ use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_cfg::danger::NoCertificateVerification;
 use ironvnc_cfg::{
-    ArdQualityMode, EnabledEncodings, IronEncodingSet, IronSecuritySelector, ParsedAccessMode, parse_pixel_format,
+    ArdQualityMode, EnabledEncodings, IronEncodingSet, IronSecuritySelector, ParsedAccessMode,
+    jpeg_quality_level_to_encoding_id, parse_pixel_format,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
@@ -225,7 +226,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             |enabled_encodings: String| {
                 match EnabledEncodings::from_str(&enabled_encodings) {
                     Ok(encodings) => self.0.borrow_mut().session_options.enabled_encodings = encodings,
-                    Err(err) => error!(?err)
+                    Err(error) => error!(error = format!("{error:#}"))
                 }
             };
             |pixel_format: String| {
@@ -239,6 +240,14 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             |enable_cursor: bool| { self.0.borrow_mut().session_options.enable_cursor = enable_cursor };
             |enable_extended_clipboard: bool| {
                 self.0.borrow_mut().session_options.enable_extended_clipboard = enable_extended_clipboard
+            };
+            |jpeg_quality_level: f64| {
+                match jpeg_quality_level_to_encoding_id(jpeg_quality_level as u8) {
+                    Ok(encoding) => {
+                        self.0.borrow_mut().session_options.enabled_encodings.0.insert(encoding);
+                    },
+                    Err(error) => error!(error = format!("{error:#}"))
+                }
             };
             |ultra_virtual_display: bool| { self.0.borrow_mut().session_options.ultra_virtual_display = ultra_virtual_display };
             |resolution_quality: String| {

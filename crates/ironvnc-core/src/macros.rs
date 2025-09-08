@@ -215,6 +215,32 @@ macro_rules! impl_pdu_borrowing {
     };
 }
 
+/// Implements [`Encoding`] trait for simple pseudo-encoding.
+///
+/// [`Encoding`]: crate::encoding::Encoding
+#[macro_export]
+macro_rules! impl_simple_pseudo_encoding {
+    ($name:ident, $id:expr) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub struct $name;
+
+        impl $crate::Encoding for $name {
+            const ID: EncodingId = $id;
+            const IS_PSEUDO: bool = false;
+            const TAG_LENGTH: usize = 0;
+
+            fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+                dst.write_slice(data);
+                Ok(())
+            }
+
+            fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+                Ok(Some(0))
+            }
+        }
+    };
+}
+
 /// Defines a strongly typed data structure composing multiple encodings together.
 ///
 /// This must be distinguished from [`EncodingId`](crate::encoding::EncodingId), which is very lenient,

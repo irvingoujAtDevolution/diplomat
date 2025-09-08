@@ -35,6 +35,8 @@ export const enableCursor = (enable: boolean) => new Extension('enable_cursor', 
 
 export const enableExtendedClipboard = (enable: boolean) => new Extension('enable_extended_clipboard', enable);
 
+export const jpegQualityLevel = (level: number) => new Extension('jpeg_quality_level', level);
+
 export const ultraVirtualDisplay = (enable: boolean) => new Extension('ultra_virtual_display', enable);
 
 export const resolutionQuality = (quality: string) => new Extension('resolution_quality', quality);

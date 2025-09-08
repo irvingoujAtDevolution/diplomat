@@ -57,10 +57,26 @@ impl EncodingId {
     pub const ARD_MVS: Self = Self(1011);
 
     // -- Pseudo-encodings (for additional capabilities) -- //
-    /// JPEG high quality encoding
-    pub const JPEG_HIGH: Self = Self(-23);
-    /// JPEG low quality encoding
-    pub const JPEG_LOW: Self = Self(-32);
+    /// JPEG Quality Level 0 encoding
+    pub const JPEG_QUALITY_LEVEL_0: Self = Self(-32);
+    /// JPEG Quality Level 1 encoding
+    pub const JPEG_QUALITY_LEVEL_1: Self = Self(-31);
+    /// JPEG Quality Level 2 encoding
+    pub const JPEG_QUALITY_LEVEL_2: Self = Self(-30);
+    /// JPEG Quality Level 3 encoding
+    pub const JPEG_QUALITY_LEVEL_3: Self = Self(-29);
+    /// JPEG Quality Level 4 encoding
+    pub const JPEG_QUALITY_LEVEL_4: Self = Self(-28);
+    /// JPEG Quality Level 5 encoding
+    pub const JPEG_QUALITY_LEVEL_5: Self = Self(-27);
+    /// JPEG Quality Level 6 encoding
+    pub const JPEG_QUALITY_LEVEL_6: Self = Self(-26);
+    /// JPEG Quality Level 7 encoding
+    pub const JPEG_QUALITY_LEVEL_7: Self = Self(-25);
+    /// JPEG Quality Level 8 encoding
+    pub const JPEG_QUALITY_LEVEL_8: Self = Self(-24);
+    /// JPEG Quality Level 9 encoding
+    pub const JPEG_QUALITY_LEVEL_9: Self = Self(-23);
     /// DesktopSize Pseudo-encoding
     pub const DESKTOP_SIZE: Self = Self(-223);
     /// LastRect Pseudo-encoding
@@ -222,8 +238,16 @@ impl EncodingId {
             Self::ZLIB_16GRAY => Some("ZLIB_16GRAY"),
             Self::ZLIB_THOUSANDS => Some("ZLIB_THOUSANDS"),
             Self::ARD_MVS => Some("ARD_MVS"),
-            Self::JPEG_HIGH => Some("JPEG_HIGH"),
-            Self::JPEG_LOW => Some("JPEG_LOW"),
+            Self::JPEG_QUALITY_LEVEL_0 => Some("JPEG_QUALITY_LEVEL_0"),
+            Self::JPEG_QUALITY_LEVEL_1 => Some("JPEG_QUALITY_LEVEL_1"),
+            Self::JPEG_QUALITY_LEVEL_2 => Some("JPEG_QUALITY_LEVEL_2"),
+            Self::JPEG_QUALITY_LEVEL_3 => Some("JPEG_QUALITY_LEVEL_3"),
+            Self::JPEG_QUALITY_LEVEL_4 => Some("JPEG_QUALITY_LEVEL_4"),
+            Self::JPEG_QUALITY_LEVEL_5 => Some("JPEG_QUALITY_LEVEL_5"),
+            Self::JPEG_QUALITY_LEVEL_6 => Some("JPEG_QUALITY_LEVEL_6"),
+            Self::JPEG_QUALITY_LEVEL_7 => Some("JPEG_QUALITY_LEVEL_7"),
+            Self::JPEG_QUALITY_LEVEL_8 => Some("JPEG_QUALITY_LEVEL_8"),
+            Self::JPEG_QUALITY_LEVEL_9 => Some("JPEG_QUALITY_LEVEL_9"),
             Self::DESKTOP_SIZE => Some("DESKTOP_SIZE"),
             Self::LAST_RECT => Some("LAST_RECT"),
             Self::CURSOR => Some("CURSOR"),
@@ -294,7 +318,6 @@ impl EncodingId {
             Self(-272..=-262) => Some("QEMU"),
             Self(-304..=-273 | 0x574d5600..=0x574d56ff) => Some("VMWARE"),
             Self(-528..=-523) => Some("CAR_CONNECTIVITY"),
-            Self(-32..=-23) => Some("JPEG_QUALITY_LEVEL_PSEUDO_ENCODING"),
             Self(-256..=-247) => Some("COMPRESSION_LEVEL_PSEUDO_ENCODING"),
             Self(-512..=-412) => Some("JPEG_FINE_GRAINED_QUALITY_LEVEL_PSEUDO_ENCODING"),
             Self(-768..=-763) => Some("JPEG_SUB_SAMPLING_LEVEL_PSEUDO_ENCODING"),

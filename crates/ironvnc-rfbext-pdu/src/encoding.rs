@@ -1,7 +1,7 @@
 use bitflags::bitflags;
 use ironvnc_core::{
     Encoding, EncodingId, Error, ErrorContext, PixelFormat, ReadCursor, StaticName, WriteCursor, cast_int, cast_length,
-    check_size, ensure_size,
+    check_size, ensure_size, impl_simple_pseudo_encoding,
 };
 use ironvnc_rfc6143_pdu::encoding::Raw;
 
@@ -246,44 +246,16 @@ impl Encoding for Hextile {
     }
 }
 
-// TODO: Add an impl macro to reduce boilerplate when implementing the simplest pseudo encoding (like the 2 below).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct JpegHigh;
-
-impl Encoding for JpegHigh {
-    const ID: EncodingId = EncodingId::JPEG_HIGH;
-    const IS_PSEUDO: bool = false;
-    const TAG_LENGTH: usize = 0;
-
-    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
-        dst.write_slice(data);
-
-        Ok(())
-    }
-
-    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
-        Ok(Some(0))
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct JpegLow;
-
-impl Encoding for JpegLow {
-    const ID: EncodingId = EncodingId::JPEG_LOW;
-    const IS_PSEUDO: bool = false;
-    const TAG_LENGTH: usize = 0;
-
-    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
-        dst.write_slice(data);
-
-        Ok(())
-    }
-
-    fn find_data_length(_: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
-        Ok(Some(0))
-    }
-}
+impl_simple_pseudo_encoding!(JpegQualityLevel0, EncodingId::JPEG_QUALITY_LEVEL_0);
+impl_simple_pseudo_encoding!(JpegQualityLevel1, EncodingId::JPEG_QUALITY_LEVEL_1);
+impl_simple_pseudo_encoding!(JpegQualityLevel2, EncodingId::JPEG_QUALITY_LEVEL_2);
+impl_simple_pseudo_encoding!(JpegQualityLevel3, EncodingId::JPEG_QUALITY_LEVEL_3);
+impl_simple_pseudo_encoding!(JpegQualityLevel4, EncodingId::JPEG_QUALITY_LEVEL_4);
+impl_simple_pseudo_encoding!(JpegQualityLevel5, EncodingId::JPEG_QUALITY_LEVEL_5);
+impl_simple_pseudo_encoding!(JpegQualityLevel6, EncodingId::JPEG_QUALITY_LEVEL_6);
+impl_simple_pseudo_encoding!(JpegQualityLevel7, EncodingId::JPEG_QUALITY_LEVEL_7);
+impl_simple_pseudo_encoding!(JpegQualityLevel8, EncodingId::JPEG_QUALITY_LEVEL_8);
+impl_simple_pseudo_encoding!(JpegQualityLevel9, EncodingId::JPEG_QUALITY_LEVEL_9);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TightPng;

@@ -48,6 +48,12 @@ pub struct Args {
     #[arg(long = "encodings", default_value = "raw,zlib")]
     pub enabled_encodings: EnabledEncodings,
 
+    /// Set the desired quality level from the JPEG encoder.
+    ///
+    /// The value must be between 0 and 9.
+    #[arg(long, value_parser = clap::value_parser!(u8).range(0..=9))]
+    pub jpeg_quality: Option<u8>,
+
     /// Specify wheel speed. Allows to adjust wheel speed for mouse or touchpad.
     #[arg(long, default_value = "1.0")]
     pub wheel_speed_factor: f32,
