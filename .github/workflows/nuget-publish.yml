@@ -184,7 +184,7 @@ jobs:
           $CargoParams = @(
               "build",
               "-p", "ffi",
-              "--release",
+              "--profile", "production-ffi",
               "--target", "$RustTarget"
           )
 
@@ -192,7 +192,7 @@ jobs:
 
           $OutputLibraryName = "${LibPrefix}ironvnc$LibSuffix"
           $RenamedLibraryName = "${LibPrefix}DevolutionsIronVnc$LibSuffix"
-          $OutputLibrary = Join-Path "target" $RustTarget 'release' $OutputLibraryName
+          $OutputLibrary = Join-Path "target" $RustTarget 'production-ffi' $OutputLibraryName
           $OutputPath = Join-Path "dependencies" "runtimes" $DotNetRid "native"
           New-Item -ItemType Directory -Path $OutputPath | Out-Null
           Copy-Item $OutputLibrary $(Join-Path $OutputPath $RenamedLibraryName)
