@@ -754,7 +754,36 @@ async fn ignite_session(
         authenticated_data,
     } = connection_result;
 
-    let mut builder = ironvnc::session::Session::builder(server_init)
+    let mut builder = ironvnc::session::Session::builder(server_init);
+
+    let enabled_encodings = &session_options.enabled_encodings.0;
+
+    // Some encodings do not work well with a pixel format other than the server's default.
+    // For example, Tight encoding with JPEG compression enabled. When it's enabled, server can send
+    // rectangles compressed using different methods within one framebuffer update.
+    // If we request other pixel format, the basic compression or fill compression methods will use the
+    // requested pixel format. However, the JPEG compression will use the server's default pixel format.
+    // This can result in visual artifacts.
+    // The same behavior for Tight PNG encoding.
+    let allow_setting_pixel_format = if enabled_encodings.contains(&EncodingId::TIGHT_PNG) {
+        false
+    } else if enabled_encodings.contains(&EncodingId::TIGHT) {
+        (i32::from(EncodingId::JPEG_QUALITY_LEVEL_0)..=i32::from(EncodingId::JPEG_QUALITY_LEVEL_9))
+            .map(EncodingId::from)
+            .all(|id| !enabled_encodings.contains(&id))
+    } else {
+        true
+    };
+
+    if let Some(pixel_format) = session_options.requested_pixel_format {
+        if allow_setting_pixel_format {
+            builder.set_source_pixel_format(pixel_format);
+        } else {
+            warn!("Cannot set the custom pixel format because Tight JPEG or Tight PNG is enabled.")
+        }
+    }
+
+    builder = builder
         .with_encoding_set(IronEncodingSet)
         .with_preset(rfc6143_preset)
         .with_preset(RfbextPreset)
@@ -842,10 +871,6 @@ async fn ignite_session(
             },
             flags,
         );
-    }
-
-    if let Some(pixel_format) = session_options.requested_pixel_format {
-        builder.set_source_pixel_format(pixel_format);
     }
 
     builder.set_resolution_quality(session_options.resolution_quality);

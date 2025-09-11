@@ -532,8 +532,31 @@ async fn ignite_session(
 
     let mut builder = Session::builder(server_init.boxed_clone());
 
+    let enabled_encodings = &options.enabled_encodings;
+
+    // Some encodings do not work well with a pixel format other than the server's default.
+    // For example, Tight encoding with JPEG compression enabled. When it's enabled, server can send
+    // rectangles compressed using different methods within one framebuffer update.
+    // If we request other pixel format, the basic compression or fill compression methods will use the
+    // requested pixel format. However, the JPEG compression will use the server's default pixel format.
+    // This can result in visual artifacts.
+    // The same behavior for Tight PNG encoding.
+    let allow_setting_pixel_format = if enabled_encodings.contains(&EncodingId::TIGHT_PNG) {
+        false
+    } else if enabled_encodings.contains(&EncodingId::TIGHT) {
+        (i32::from(EncodingId::JPEG_QUALITY_LEVEL_0)..=i32::from(EncodingId::JPEG_QUALITY_LEVEL_9))
+            .map(EncodingId::from)
+            .all(|id| !enabled_encodings.contains(&id))
+    } else {
+        true
+    };
+
     if let Some(source_pixel_format) = options.source_pixel_format {
-        builder.set_source_pixel_format(source_pixel_format);
+        if allow_setting_pixel_format {
+            builder.set_source_pixel_format(source_pixel_format);
+        } else {
+            warn!("Cannot set the custom pixel format because Tight JPEG or Tight PNG is enabled.")
+        }
     }
 
     builder = builder
