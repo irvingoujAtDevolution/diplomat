@@ -15,6 +15,8 @@ use core::fmt::Debug;
 use aes::Aes128;
 use aes::cipher::block_padding::NoPadding;
 use aes::cipher::{BlockEncryptMut, KeyInit};
+use crypto_bigint::modular::{BoxedMontyForm, BoxedMontyParams};
+use crypto_bigint::{BoxedUint, Odd, Resize};
 use ecb::Encryptor as EcbEncryptor;
 use ironvnc_connector::{
     AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
@@ -23,7 +25,6 @@ use ironvnc_connector::{
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 use ironvnc_rfc6143_pdu::security::{DH_CREDENTIALS_LEN, DhChallenge, DhResponse};
-use num_bigint_dig::BigUint;
 
 // Credentials are packed in plaintext into a 128-byte structure: { char[64] username, char[64] password }
 // Each field is null-terminated, and thus the username or password will be 63 bytes long at most.
@@ -196,23 +197,36 @@ pub fn dh_authenticate(
     let mut client_private_key = vec![0; key_len];
     rand.write_random_bytes(key_len, &mut WriteCursor::new(&mut client_private_key));
 
-    let client_private_key = BigUint::from_bytes_be(&client_private_key);
-    let modulus = BigUint::from_bytes_be(modulus);
+    let client_private_key = BoxedUint::from_be_slice_vartime(&client_private_key);
+    let modulus = Odd::new(BoxedUint::from_be_slice_vartime(modulus))
+        .into_option()
+        .ok_or_else(|| ConnectorError::general("modulus is not odd"))?;
 
     //= https://www.rfc-editor.org/rfc/rfc2631#section-2.2
     //= type=implication
     //# y is then
     //# computed by calculating g^x mod p.
-    let client_public_key = BigUint::from_bytes_be(generator).modpow(&client_private_key, &modulus);
+    let client_public_key = modpow(
+        &BoxedUint::from_be_slice_vartime(generator),
+        &client_private_key,
+        modulus.clone(),
+    )
+    .to_be_bytes_trimmed_vartime()
+    .into_vec();
 
     //= https://www.rfc-editor.org/rfc/rfc2631#section-2.1.1
     //= type=implication
     //# X9.42 defines that the shared secret ZZ is generated as follows:
     //#
     //#   ZZ = g ^ (xb * xa) mod p
-    let shared_secret = BigUint::from_bytes_be(server_public_key).modpow(&client_private_key, &modulus);
-
-    Ok((client_public_key.to_bytes_be(), shared_secret.to_bytes_be()))
+    let shared_secret = modpow(
+        &BoxedUint::from_be_slice_vartime(server_public_key),
+        &client_private_key,
+        modulus,
+    )
+    .to_be_bytes_trimmed_vartime()
+    .into_vec();
+    Ok((client_public_key, shared_secret))
 }
 
 impl Sequence for DhSecurityHandshake {
@@ -290,4 +304,21 @@ impl SecurityHandshake<SecurityType> for DhSecurityHandshake {
     fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
         Box::new(Rfc6143ServerInitDecoder)
     }
+}
+
+fn modpow(public_key: &BoxedUint, private_key: &BoxedUint, p: Odd<BoxedUint>) -> BoxedUint {
+    let p = BoxedMontyParams::new_vartime(p);
+    pow_mod_params(public_key, private_key, &p)
+}
+
+// Copied from `rsa` crate: https://github.com/RustCrypto/RSA/blob/eb1cca7b7ea42445dc874c1c1ce38873e4adade7/src/algorithms/rsa.rs#L232-L241
+fn pow_mod_params(base: &BoxedUint, exp: &BoxedUint, n_params: &BoxedMontyParams) -> BoxedUint {
+    let base = reduce_vartime(base, n_params);
+    base.pow(exp).retrieve()
+}
+
+fn reduce_vartime(n: &BoxedUint, p: &BoxedMontyParams) -> BoxedMontyForm {
+    let modulus = p.modulus().as_nz_ref().clone();
+    let n_reduced = n.rem_vartime(&modulus).resize_unchecked(p.bits_precision());
+    BoxedMontyForm::new(n_reduced, p.clone())
 }

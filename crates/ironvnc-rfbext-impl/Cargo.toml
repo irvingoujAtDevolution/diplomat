@@ -44,8 +44,10 @@ bitreader = "0.3"
 rand_chacha = { version = "0.9", optional = true, features = ["os_rng"] }
 aes = { version = "0.8", features = ["zeroize"] }
 md5 = { version = "0.8", default-features = false }
-# TODO: Remove in favor of crypto-bigint (see https://github.com/dignifiedquire/num-bigint/pull/59#issuecomment-2897891539)
-num-bigint-dig = { version = "0.8", default-features = false }
+crypto-bigint = "0.7.0-rc.6"
+# FIXME: `ecb` doesn't seem to be maintained, and have hard depedency on `aes` 0.8.3.
+# We need to get rid of it if we want to use new `aes` versions. The unforntunate situation is that RustCrypto doesn't
+# have this algorithm implementation.
 ecb = "0.1"
 
 [lints]
