@@ -83,87 +83,27 @@ impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
     }
 }
 
-// BigUint has some debug_asserts that their own implementation of Arbitrary will make fail.
-// This functions checks if data can trigger these asserts.
-#[cfg(feature = "arbitrary")]
-fn check_if_data_is_valid_for_big_uint(data: &[u64]) -> arbitrary::Result<()> {
-    if data.is_empty() || data.last() == Some(&0) {
-        Err(arbitrary::Error::IncorrectFormat)
-    } else {
-        Ok(())
-    }
-}
-
-// Copy of `check_if_data_is_valid_for_big_uint` which applies additional checks for a prime value.
-#[cfg(feature = "arbitrary")]
-fn check_if_data_is_valid_for_big_uint_prime(data: &[u64]) -> arbitrary::Result<()> {
-    if check_if_data_is_valid_for_big_uint(data).is_err() || data == vec![1] {
-        Err(arbitrary::Error::IncorrectFormat)
-    } else {
-        Ok(())
-    }
-}
-
-#[cfg(feature = "arbitrary")]
-fn arbitrary_public_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPublicKey> {
-    // NOTE: There is BigUint::arbitrary behind `fuzz` feature, but an arbitrary
-    // BigUint can trigger debug_asserts in `num-bigint-dig`.
-    // So it easier to just generate Vec<u64> and filter out what is not acceptable.
-    let n = u.arbitrary::<Vec<u64>>()?;
-    check_if_data_is_valid_for_big_uint(&n)?;
-
-    let e = u.arbitrary::<Vec<u64>>()?;
-    check_if_data_is_valid_for_big_uint(&e)?;
-
-    let n = BoxedUint::from(n);
-    let e = BoxedUint::from(e);
-    RsaPublicKey::new(n, e).map_err(|_| arbitrary::Error::IncorrectFormat)
-}
-
-#[cfg(feature = "arbitrary")]
-fn arbitrary_private_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPrivateKey> {
-    let n = u.arbitrary::<Vec<u64>>()?;
-    check_if_data_is_valid_for_big_uint(&n)?;
-
-    let e = u.arbitrary::<Vec<u64>>()?;
-    check_if_data_is_valid_for_big_uint(&e)?;
-
-    let d = u.arbitrary::<Vec<u64>>()?;
-    check_if_data_is_valid_for_big_uint(&d)?;
-
-    let primes = u.arbitrary::<Vec<Vec<u64>>>()?;
-    for prime in primes.iter() {
-        check_if_data_is_valid_for_big_uint_prime(prime)?;
-    }
-
-    let n = BoxedUint::from(n);
-    let e = BoxedUint::from(e);
-    let d = BoxedUint::from(d);
-    let primes = primes.into_iter().map(BoxedUint::from).collect();
-
-    RsaPrivateKey::from_components(n, e, d, primes).map_err(|_| arbitrary::Error::IncorrectFormat)
-}
-
-#[derive(Debug)]
-struct PublicKeyExchangeStateData {
-    client_key: RsaPrivateKey,
-}
-
-#[cfg(feature = "arbitrary")]
-impl<'a> arbitrary::Arbitrary<'a> for PublicKeyExchangeStateData {
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        let client_key = arbitrary_private_key(u)?;
-        Ok(Self { client_key })
-    }
-}
-
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-struct ChallengeExchangeStateData {
-    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_public_key))]
-    server_key: RsaPublicKey,
-    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_private_key))]
+struct PublicKeyExchangeStateData {
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_impl::arbitrary_private_key))]
     client_key: RsaPrivateKey,
+}
+
+#[derive(Debug)]
+struct ChallengeExchangeStateData {
+    server_key: RsaPublicKey,
+    client_key: RsaPrivateKey,
+}
+
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for ChallengeExchangeStateData {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        Ok(Self {
+            server_key: arbitrary_impl::arbitrary_public_key(u)?,
+            client_key: arbitrary_impl::arbitrary_private_key(u)?,
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -171,9 +111,9 @@ struct ChallengeExchangeStateData {
 struct HashExchangeStateData {
     client_random: [u8; RANDOM_SIZE],
     server_random: [u8; RANDOM_SIZE],
-    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_public_key))]
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_impl::arbitrary_public_key))]
     server_key: RsaPublicKey,
-    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_private_key))]
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_impl::arbitrary_private_key))]
     client_key: RsaPrivateKey,
 }
 
@@ -679,4 +619,98 @@ fn calculate_public_exponent(key: &dyn PublicKeyParts) -> Vec<u8> {
     }
 
     public_exponent
+}
+
+#[cfg(feature = "arbitrary")]
+mod arbitrary_impl {
+    use rsa::{BoxedUint, RsaPrivateKey, RsaPublicKey};
+
+    const COMMON_E: [u8; 8] = [0, 0, 0, 0, 0, 1, 0, 1];
+    const KEY_1_N: [u8; 256] = [
+        212, 75, 184, 78, 163, 168, 113, 27, 178, 178, 76, 213, 102, 174, 124, 19, 73, 219, 245, 28, 237, 100, 220,
+        208, 157, 189, 86, 65, 174, 221, 153, 248, 63, 2, 167, 178, 244, 104, 225, 175, 189, 28, 233, 83, 23, 165, 64,
+        221, 42, 211, 254, 8, 209, 210, 177, 18, 77, 201, 103, 13, 65, 26, 125, 58, 193, 72, 47, 36, 182, 20, 150, 130,
+        42, 248, 8, 194, 158, 62, 85, 17, 17, 174, 64, 163, 107, 139, 28, 90, 121, 96, 8, 157, 1, 55, 88, 95, 47, 191,
+        139, 86, 234, 89, 218, 28, 119, 8, 20, 233, 35, 201, 57, 173, 119, 117, 61, 82, 150, 217, 178, 202, 215, 215,
+        101, 208, 142, 111, 243, 221, 109, 201, 220, 173, 245, 72, 217, 212, 80, 227, 167, 191, 168, 146, 69, 62, 136,
+        61, 14, 214, 172, 251, 143, 54, 137, 164, 143, 11, 143, 41, 220, 94, 236, 66, 223, 88, 28, 70, 151, 169, 170,
+        214, 38, 61, 81, 181, 249, 124, 103, 202, 224, 68, 12, 123, 116, 79, 210, 253, 7, 21, 85, 243, 92, 143, 61, 67,
+        233, 165, 71, 90, 99, 79, 22, 30, 201, 199, 30, 199, 46, 0, 168, 154, 133, 170, 167, 221, 158, 139, 137, 68,
+        183, 125, 119, 132, 40, 210, 182, 124, 74, 129, 169, 16, 73, 23, 116, 127, 180, 48, 100, 198, 186, 219, 231,
+        24, 131, 58, 64, 124, 124, 3, 170, 148, 160, 19, 182, 122, 181, 125,
+    ];
+    const KEY_1_D: [u8; 384] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 101, 85, 39, 74, 82, 15, 234, 189, 95, 212, 127, 156, 53, 1,
+        0, 52, 108, 194, 211, 2, 213, 197, 153, 40, 242, 194, 23, 84, 14, 213, 179, 210, 172, 176, 229, 191, 35, 174,
+        148, 91, 64, 23, 118, 191, 180, 191, 170, 112, 103, 42, 253, 76, 212, 106, 143, 30, 191, 134, 108, 236, 4, 177,
+        82, 41, 35, 109, 3, 35, 176, 205, 174, 241, 190, 244, 217, 169, 155, 195, 0, 243, 190, 206, 192, 7, 193, 35,
+        139, 139, 27, 248, 92, 228, 36, 90, 120, 146, 38, 198, 117, 10, 45, 158, 105, 223, 192, 105, 89, 33, 215, 117,
+        11, 84, 227, 122, 80, 165, 5, 96, 48, 89, 102, 33, 104, 117, 222, 39, 77, 236, 250, 184, 144, 161, 158, 51,
+        227, 136, 167, 97, 242, 165, 74, 86, 237, 59, 0, 151, 98, 242, 78, 45, 177, 99, 91, 108, 61, 209, 252, 119, 80,
+        195, 73, 220, 181, 220, 196, 40, 37, 24, 187, 95, 129, 17, 227, 195, 175, 109, 106, 26, 231, 150, 29, 22, 90,
+        74, 55, 103, 48, 251, 205, 99, 203, 130, 111, 16, 186, 252, 121, 227, 166, 248, 71, 164, 180, 52, 83, 123, 213,
+        229, 105, 208, 198, 112, 117, 23, 86, 36, 136, 163, 34, 220, 9, 247, 20, 22, 155, 251, 109, 95, 242, 162, 210,
+        255, 194, 251, 93, 237, 35, 229, 140, 252, 222, 215, 91, 83, 99, 194, 76, 168, 221, 99, 140, 168, 242, 125,
+        242, 57,
+    ];
+    const KEY_2_N: [u8; 256] = [
+        233, 13, 146, 18, 113, 239, 213, 85, 108, 192, 234, 158, 180, 19, 249, 101, 162, 58, 97, 48, 33, 65, 190, 19,
+        23, 55, 118, 133, 121, 105, 1, 197, 128, 107, 220, 213, 162, 96, 92, 176, 182, 7, 112, 89, 190, 159, 20, 126,
+        197, 178, 209, 227, 88, 46, 60, 32, 41, 84, 219, 52, 2, 137, 11, 180, 241, 171, 149, 241, 144, 133, 195, 154,
+        58, 141, 69, 194, 145, 83, 15, 174, 94, 215, 234, 24, 130, 53, 2, 96, 30, 34, 128, 169, 87, 22, 224, 84, 210,
+        223, 250, 90, 246, 28, 112, 120, 209, 163, 10, 235, 153, 58, 157, 72, 158, 14, 169, 36, 193, 91, 150, 77, 58,
+        138, 80, 74, 54, 215, 112, 242, 237, 206, 5, 145, 253, 55, 74, 27, 79, 220, 102, 96, 14, 172, 217, 202, 248,
+        136, 71, 237, 223, 137, 242, 227, 100, 228, 193, 106, 135, 175, 76, 235, 81, 146, 120, 255, 43, 151, 104, 58,
+        49, 117, 168, 71, 63, 56, 128, 179, 7, 9, 162, 232, 119, 197, 38, 131, 115, 216, 215, 223, 123, 77, 95, 101,
+        67, 31, 178, 123, 229, 201, 118, 169, 207, 78, 48, 31, 11, 97, 189, 171, 148, 102, 225, 4, 87, 219, 116, 24,
+        235, 225, 79, 81, 19, 77, 37, 115, 146, 141, 125, 103, 49, 86, 82, 190, 9, 239, 101, 8, 65, 201, 54, 124, 226,
+        81, 2, 145, 103, 209, 103, 150, 8, 36, 220, 1, 102, 191, 147, 125,
+    ];
+    const KEY_2_D: [u8; 384] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 51, 129, 128, 74, 251, 75, 90, 6, 171, 38, 103, 179, 243,
+        112, 134, 169, 227, 148, 171, 110, 11, 171, 143, 234, 128, 51, 13, 202, 169, 238, 127, 41, 187, 28, 27, 142,
+        75, 120, 168, 131, 149, 119, 71, 105, 78, 43, 178, 71, 226, 65, 135, 9, 139, 175, 140, 50, 63, 112, 53, 145,
+        229, 13, 140, 188, 204, 188, 115, 67, 20, 1, 188, 29, 21, 219, 171, 19, 57, 50, 246, 64, 63, 77, 208, 186, 225,
+        235, 253, 62, 104, 234, 143, 44, 221, 198, 124, 133, 194, 165, 37, 155, 124, 209, 4, 58, 111, 122, 109, 43,
+        108, 141, 251, 188, 212, 209, 192, 168, 18, 227, 190, 240, 10, 132, 15, 2, 151, 228, 61, 93, 199, 33, 123, 192,
+        211, 173, 3, 198, 236, 91, 73, 0, 32, 79, 187, 215, 36, 233, 17, 214, 149, 93, 209, 138, 160, 72, 227, 196, 88,
+        80, 10, 93, 129, 115, 191, 146, 2, 226, 98, 193, 201, 13, 253, 246, 125, 200, 39, 132, 160, 46, 250, 248, 39,
+        90, 126, 203, 145, 175, 183, 130, 229, 149, 176, 217, 190, 100, 240, 173, 143, 12, 104, 148, 230, 8, 90, 244,
+        190, 45, 76, 105, 20, 134, 54, 212, 113, 239, 105, 92, 91, 16, 226, 192, 133, 197, 252, 5, 251, 190, 18, 1,
+        228, 92, 132, 215, 116, 209, 57, 244, 74, 188, 63, 51, 68, 206, 190, 29, 173, 112, 215, 186, 91, 65, 115, 195,
+        217, 92, 211, 129,
+    ];
+
+    pub(super) fn arbitrary_public_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPublicKey> {
+        let (n, e) = if u.arbitrary::<bool>()? {
+            (KEY_1_N, COMMON_E)
+        } else {
+            (KEY_2_N, COMMON_E)
+        };
+
+        let n = BoxedUint::from_be_slice_vartime(&n);
+        let e = BoxedUint::from_be_slice_vartime(&e);
+
+        Ok(RsaPublicKey::new(n, e).expect("the provided RSA components are valid"))
+    }
+
+    pub(super) fn arbitrary_private_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPrivateKey> {
+        let (n, d, e) = if u.arbitrary::<bool>()? {
+            (KEY_1_N, KEY_1_D, COMMON_E)
+        } else {
+            (KEY_2_N, KEY_2_D, COMMON_E)
+        };
+
+        let n = BoxedUint::from_be_slice_vartime(&n);
+        let e = BoxedUint::from_be_slice_vartime(&e);
+        let d = BoxedUint::from_be_slice_vartime(&d);
+
+        Ok(RsaPrivateKey::from_components(n, e, d, Vec::new()).expect("the provided RSA components are valid"))
+    }
 }
