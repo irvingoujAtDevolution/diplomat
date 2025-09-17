@@ -42,13 +42,10 @@ png = "0.17"
 bitreader = "0.3"
 # for the Diffie-Hellman (Ard) authentication security type
 rand_chacha = { version = "0.9", optional = true, features = ["os_rng"] }
-aes = { version = "0.8", features = ["zeroize"] }
+aes = { version = "0.9.0-rc.1", features = ["zeroize"] }
 md5 = { version = "0.8", default-features = false }
 crypto-bigint = "0.7.0-rc.6"
-# FIXME: `ecb` doesn't seem to be maintained, and have hard depedency on `aes` 0.8.3.
-# We need to get rid of it if we want to use new `aes` versions. The unforntunate situation is that RustCrypto doesn't
-# have this algorithm implementation.
-ecb = "0.1"
+cts = "0.7.0-rc.1"
 
 [lints]
 workspace = true

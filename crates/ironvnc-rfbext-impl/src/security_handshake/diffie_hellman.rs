@@ -13,11 +13,10 @@ use core::any::Any;
 use core::fmt::Debug;
 
 use aes::Aes128;
-use aes::cipher::block_padding::NoPadding;
-use aes::cipher::{BlockEncryptMut, KeyInit};
+use aes::cipher::{Array, InOutBuf, KeyInit};
 use crypto_bigint::modular::{BoxedMontyForm, BoxedMontyParams};
 use crypto_bigint::{BoxedUint, Odd, Resize};
-use ecb::Encryptor as EcbEncryptor;
+use cts::{EcbCs2, Encrypt};
 use ironvnc_connector::{
     AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
     SecurityHandshake, Sequence, ServerInitDecoder, State, VncRand, expect_next_frame,
@@ -251,14 +250,16 @@ impl Sequence for DhSecurityHandshake {
                 )?;
 
                 let mut credentials = [0; DH_CREDENTIALS_LEN];
-                let len = credentials.len();
                 self.auth_identity.write(&mut WriteCursor::new(&mut credentials));
 
                 let aes_key = md5::compute(dh_shared_secret).to_vec();
 
-                type Aes128EcbEnc = EcbEncryptor<Aes128>;
-                let _ = Aes128EcbEnc::new(aes_key.as_slice().into())
-                    .encrypt_padded_mut::<NoPadding>(&mut credentials, len)
+                type Aes128EcbEnc = EcbCs2<Aes128>;
+                let key = Array::try_from(aes_key.as_slice())
+                    .map_err(|_| ConnectorError::general("AES128 key length is not 16 bytes"))?;
+                let inout = InOutBuf::from(credentials.as_mut_slice());
+                Aes128EcbEnc::new(&key)
+                    .encrypt_inout(inout)
                     .map_err(|_| ConnectorError::general("AES128 padding error"))?;
 
                 self.session_key = Some(Secret::new(
