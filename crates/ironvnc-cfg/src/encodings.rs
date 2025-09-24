@@ -83,7 +83,7 @@ pub struct EnabledEncodings(pub Set<EncodingId>);
 
 impl Default for EnabledEncodings {
     fn default() -> Self {
-        EnabledEncodings(Set::from([EncodingId::RAW, EncodingId::ZLIB, EncodingId::ARD_MVS]))
+        EnabledEncodings(Set::from([EncodingId::RAW, EncodingId::ZLIB]))
     }
 }
 

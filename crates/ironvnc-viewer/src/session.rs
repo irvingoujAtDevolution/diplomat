@@ -586,7 +586,8 @@ async fn ignite_session(
                         || enabled.contains(&id)
                 }
                 EncodingId::ZLIB => {
-                    enabled.contains(&id)
+                    // Enable Zlib for non-ARD session, or for ARD session with `ArdQualityMode::Full`
+                    enabled.contains(&id) && version != ProtocolVersion::V_ARD
                         || version == ProtocolVersion::V_ARD && options.quality_mode == ArdQualityMode::Full
                 }
 
