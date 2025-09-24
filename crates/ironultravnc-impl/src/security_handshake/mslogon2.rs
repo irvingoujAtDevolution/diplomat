@@ -5,11 +5,11 @@ use alloc::vec::Vec;
 use core::any::Any;
 use core::fmt::{Debug, Formatter};
 
-use aes::cipher::KeyIvInit;
 use cbc::Encryptor as CbcEncryptor;
+use cipher::block_padding::NoPadding;
+use cipher::inout::InOutBufReserved;
+use cipher::{Array, BlockModeEncrypt, KeyIvInit};
 use des::Des;
-use des::cipher::BlockEncryptMut;
-use des::cipher::block_padding::NoPadding;
 use ironultravnc_pdu::mslogon2::{
     MSLOGON_DH_KEY_SIZE, MSLOGON_ENCRYPTED_PASSWORD_SIZE, MSLOGON_ENCRYPTED_USERNAME_SIZE, MsLogon2DhChallenge,
     MsLogon2Response,
@@ -184,15 +184,22 @@ impl Sequence for MsLogon2SecurityHandshake {
                     *byte = (*byte).reverse_bits();
                 }
 
-                let encrypted_username =
-                    DesCbcEncryptor::new(des_key.as_slice().into(), shared_secret.as_slice().into())
-                        .encrypt_padded_mut::<NoPadding>(&mut username, MSLOGON_ENCRYPTED_USERNAME_SIZE)
-                        .map_err(|_| ConnectorError::general("failed to encrypt password in DES-CBC mode"))?;
+                let iv = Array::try_from(shared_secret.as_slice())
+                    .map_err(|_| ConnectorError::general("failed to create IV"))?;
+                let des_key = Array::try_from(des_key.as_slice())
+                    .map_err(|_| ConnectorError::general("failed to create DES key"))?;
 
-                let encrypted_password =
-                    DesCbcEncryptor::new(des_key.as_slice().into(), shared_secret.as_slice().into())
-                        .encrypt_padded_mut::<NoPadding>(&mut password, MSLOGON_ENCRYPTED_PASSWORD_SIZE)
-                        .map_err(|_| ConnectorError::general("failed to encrypt password in DES-CBC mode"))?;
+                let username_inout = InOutBufReserved::from_mut_slice(&mut username, MSLOGON_ENCRYPTED_USERNAME_SIZE)
+                    .map_err(|_| ConnectorError::general("username is too big"))?;
+                let encrypted_username = DesCbcEncryptor::new(&des_key, &iv)
+                    .encrypt_padded_inout::<NoPadding>(username_inout)
+                    .map_err(|_| ConnectorError::general("failed to encrypt username in DES-CBC mode"))?;
+
+                let password_inout = InOutBufReserved::from_mut_slice(&mut password, MSLOGON_ENCRYPTED_PASSWORD_SIZE)
+                    .map_err(|_| ConnectorError::general("password is too big"))?;
+                let encrypted_password = DesCbcEncryptor::new(&des_key, &iv)
+                    .encrypt_padded_inout::<NoPadding>(password_inout)
+                    .map_err(|_| ConnectorError::general("failed to encrypt password in DES-CBC mode"))?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id45
                 // The client then sends the encrypted data, and its public value to the server.

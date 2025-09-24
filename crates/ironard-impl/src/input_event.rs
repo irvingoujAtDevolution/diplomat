@@ -1,3 +1,6 @@
+use aes::cipher::{Array, InOutBuf, KeyInit};
+use anyhow::{Context, anyhow};
+use cts::{EcbCs2, Encrypt};
 use ironard_pdu::{ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent};
 use ironvnc_core::{Encode, FindLength, Secret, WriteCursor};
 use ironvnc_input::Keysym;
@@ -59,14 +62,13 @@ impl ArdInputEncryptor {
 
     fn encrypt_bytes_in_place(&self, bytes: &mut [u8]) -> SessionResult<()> {
         use aes::Aes128;
-        use aes::cipher::block_padding::NoPadding;
-        use aes::cipher::{BlockEncryptMut, KeyInit};
-        use ecb::Encryptor as EcbEncryptor;
 
-        let len = bytes.len();
-        let _ = EcbEncryptor::<Aes128>::new(self.session_key.as_ref()[..].into())
-            .encrypt_padded_mut::<NoPadding>(bytes, len)
-            .map_err(|_| anyhow::anyhow!("AES128 padding error"))?;
+        type Aes128EcbEnc = EcbCs2<Aes128>;
+        let key = Array::try_from(self.session_key.as_ref().as_slice()).context("AES128 key length is not 16 bytes")?;
+        let inout = InOutBuf::from(bytes);
+        Aes128EcbEnc::new(&key)
+            .encrypt_inout(inout)
+            .map_err(|_| anyhow!("Aes128EcbEnc encryption failed: message is smaller than cipher's block size"))?;
 
         Ok(())
     }

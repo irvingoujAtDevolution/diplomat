@@ -2,10 +2,10 @@ use alloc::vec::Vec;
 use core::any::Any;
 use core::mem::take;
 
+use cts::cipher::InOutBuf;
+use cts::{EcbCs2, Encrypt, KeyInit};
 use des::Des;
-use des::cipher::block_padding::NoPadding;
-use des::cipher::{BlockEncryptMut, KeyInit};
-use ecb::Encryptor as EcbEncryptor;
+use des::cipher::Array;
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
     Sequence, ServerInitDecoder, State, expect_next_frame,
@@ -92,7 +92,7 @@ impl Sequence for VncAuthenticationHandshake {
             VncAuthenticationState::WaitForChallenge => {
                 let challenge = VncAuthenticationChallenge::decode(input).map_err(ConnectorError::payload)?;
 
-                type DesEcbEnc = EcbEncryptor<Des>;
+                type DesEcbEnc = EcbCs2<Des>;
 
                 let mut key = take(&mut self.auth_identity.password);
 
@@ -115,10 +115,12 @@ impl Sequence for VncAuthenticationHandshake {
                 }
 
                 let mut response = challenge.challenge;
-                let response_len = response.len();
-                let _ = DesEcbEnc::new(key.as_ref().as_slice().into())
-                    .encrypt_padded_mut::<NoPadding>(&mut response, response_len)
-                    .map_err(|_| ConnectorError::general("DES padding error"))?;
+                let key = Array::try_from(key.as_ref().as_slice())
+                    .map_err(|_| ConnectorError::general("failed to create DES key"))?;
+                let response_inout = InOutBuf::from(response.as_mut_slice());
+                DesEcbEnc::new(&key)
+                    .encrypt_inout(response_inout)
+                    .map_err(|_| ConnectorError::general("DesEcbEnc encryption failed"))?;
 
                 let written = VncAuthenticationResponse { response }
                     .encode_buf(output)

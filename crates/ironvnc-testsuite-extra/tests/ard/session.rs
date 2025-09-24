@@ -1,6 +1,7 @@
 use std::fmt::Debug;
 
-use ecb::cipher::BlockDecryptMut;
+use aes::cipher::{Array, InOutBuf};
+use cts::{Decrypt, EcbCs2};
 use ironard_impl::{
     AES128_KEY_LEN, ARD_REQUEST_CLIPBOARD_SESSION_ID, ArdAutoPasteboardAction, MAX_CLIPBOARD_SIZE, SetViewerInfoAction,
     compress_ard_clipboard_data, decompress_ard_clipboard_data,
@@ -39,8 +40,7 @@ fn assert_encrypted_expected_message<'a, M>(
 {
     use aes::Aes128;
     use aes::cipher::KeyInit;
-    use aes::cipher::block_padding::NoPadding;
-    use ecb::Decryptor as EcbDecryptor;
+    type Aes128EcbEnc = EcbCs2<Aes128>;
 
     let mut decoded = ArdEncryptedInputEvent::decode_owned(out.filled()).unwrap();
 
@@ -48,11 +48,14 @@ fn assert_encrypted_expected_message<'a, M>(
     out.clear();
     out.write_slice(&leftover);
 
-    let decrypted_data = EcbDecryptor::<Aes128>::new(session_key.as_ref()[..].into())
-        .decrypt_padded_mut::<NoPadding>(&mut decoded.encrypted_data)
+    let key = Array::try_from(session_key.as_ref().as_slice()).unwrap();
+
+    let data = InOutBuf::from(decoded.encrypted_data.as_mut_slice());
+    Aes128EcbEnc::new(&key)
+        .decrypt_inout(data)
         .expect("should be able to decrypt ArdEncryptedInputEvent");
 
-    let decoded = M::decode_owned(decrypted_data).unwrap();
+    let decoded = M::decode_owned(&decoded.encrypted_data).unwrap();
 
     pretty_assertions::assert_eq!(expected_message, decoded);
 }
