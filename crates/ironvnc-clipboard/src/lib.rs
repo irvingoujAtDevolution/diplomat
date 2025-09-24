@@ -13,7 +13,7 @@ pub use proxy::{ClientClipboardMessageSender, CliprdrProxy, CliprdrProxyRx, Clip
 pub use win_clipboard::{WinClipboard, WinClipboardGuard};
 
 pub(crate) fn utf16_to_utf8_lossy(mut data: &[u8], null_terminated: bool) -> anyhow::Result<Vec<u8>> {
-    if data.len() % 2 != 0 {
+    if !data.len().is_multiple_of(2) {
         anyhow::bail!("invalid UTF16 string length");
     }
 

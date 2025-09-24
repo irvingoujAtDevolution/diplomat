@@ -90,7 +90,7 @@ impl PixelsDecoder for ZlibHalftoneDecoder {
                 row_slice[7] = ZLIB_HALFTONE_COLOR_PALETTE_BPP32[usize::from(data & EIGHTH_PIXEL_MASK != 0)];
             }
 
-            if region.width % ZLIB_HALFTONE_PIXELS_PER_BYTE != 0 {
+            if !region.width.is_multiple_of(ZLIB_HALFTONE_PIXELS_PER_BYTE) {
                 let mut data = cursor.read_u8();
                 let remainder = row_iter.into_remainder();
 

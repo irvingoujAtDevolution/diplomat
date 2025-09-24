@@ -228,7 +228,7 @@ impl Drives {
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         ensure_size!(in: src, size: length);
 
-        if length % Drive::FIXED_PART_SIZE != 0 {
+        if !length.is_multiple_of(Drive::FIXED_PART_SIZE) {
             return Err(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "drives",

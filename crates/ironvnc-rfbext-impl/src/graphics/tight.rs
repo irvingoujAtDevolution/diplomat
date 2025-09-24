@@ -498,7 +498,7 @@ fn draw_raw_pixels(
         return Ok(());
     }
 
-    if raw_pixels.len() % bpp != 0 {
+    if !raw_pixels.len().is_multiple_of(bpp) {
         return Err(Error::Other {
             context: ErrorContext::new("not internal amount of pixels"),
         });

@@ -98,7 +98,7 @@ impl PixelsDecoder for Zlib16GrayDecoder {
                 row_slice[1] = ZLIB_16GRAY_COLOR_PALETTE_BPP32[usize::from(data & SECOND_PIXEL_MASK)];
             }
 
-            if region.width % ZLIB_16GRAY_PIXELS_PER_BYTE != 0 {
+            if !region.width.is_multiple_of(ZLIB_16GRAY_PIXELS_PER_BYTE) {
                 let data = cursor.read_u8();
                 let remainder = row_iter.into_remainder();
 
