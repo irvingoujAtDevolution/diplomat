@@ -49,22 +49,22 @@ fn consume_as_much_as_advertised() {
         if let Some(hint) = ironvnc_core::hint_downcast::<HandshakePduHint>(hint).copied() {
             match hint {
                 HandshakePduHint::ProtocolVersion => assert_consumed_equal_frame_length_property::<ProtocolVersion>(&payload),
-                HandshakePduHint::SecurityListV37 => assert_consumed_equal_frame_length_property::<SecurityListV37>(&payload),
+                HandshakePduHint::SecurityListV37 => assert_consumed_equal_frame_length_property::<SecurityListV37<'_>>(&payload),
                 HandshakePduHint::SecurityChoiceV37 => assert_consumed_equal_frame_length_property::<SecurityChoiceV37>(&payload),
-                HandshakePduHint::SecurityChoiceV33 => assert_consumed_equal_frame_length_property::<SecurityChoiceV33>(&payload),
-                HandshakePduHint::SecurityResultV38 => assert_consumed_equal_frame_length_property::<SecurityResultV38>(&payload),
+                HandshakePduHint::SecurityChoiceV33 => assert_consumed_equal_frame_length_property::<SecurityChoiceV33<'_>>(&payload),
+                HandshakePduHint::SecurityResultV38 => assert_consumed_equal_frame_length_property::<SecurityResultV38<'_>>(&payload),
                 HandshakePduHint::SecurityResultV33 => assert_consumed_equal_frame_length_property::<SecurityResultV33>(&payload),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<InitPduHint>(hint).copied() {
             match hint {
                 InitPduHint::ClientInit => assert_consumed_equal_frame_length_property::<ClientInit>(&payload),
-                InitPduHint::ServerInit => assert_consumed_equal_frame_length_property::<Rfc6143ServerInit>(&payload),
+                InitPduHint::ServerInit => assert_consumed_equal_frame_length_property::<Rfc6143ServerInit<'_>>(&payload),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ServerPduHint>(hint).copied() {
             match hint {
                 ServerPduHint::SetColorMapEntries => assert_consumed_equal_frame_length_property::<SetColorMapEntries>(&payload),
                 ServerPduHint::Bell => assert_consumed_equal_frame_length_property::<Bell>(&payload),
-                ServerPduHint::ServerCutText => assert_consumed_equal_frame_length_property::<ServerCutTextExtended>(&payload),
+                ServerPduHint::ServerCutText => assert_consumed_equal_frame_length_property::<ServerCutTextExtended<'_>>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ClientPduHint>(hint) {
@@ -74,7 +74,7 @@ fn consume_as_much_as_advertised() {
                 ClientPduHint::FramebufferUpdateRequest => assert_consumed_equal_frame_length_property::<FramebufferUpdateRequest>(&payload),
                 ClientPduHint::KeyEvent => assert_consumed_equal_frame_length_property::<KeyEvent>(&payload),
                 ClientPduHint::PointerEvent => assert_consumed_equal_frame_length_property::<PointerEvent>(&payload),
-                ClientPduHint::ClientCutText => assert_consumed_equal_frame_length_property::<ClientCutTextExtended>(&payload),
+                ClientPduHint::ClientCutText => assert_consumed_equal_frame_length_property::<ClientCutTextExtended<'_>>(&payload),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
             match hint {
@@ -83,7 +83,7 @@ fn consume_as_much_as_advertised() {
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<DhAuthenticationPduHint>(hint).copied() {
             match hint {
-                DhAuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<DhChallenge>(&payload),
+                DhAuthenticationPduHint::Challenge => assert_consumed_equal_frame_length_property::<DhChallenge<'_>>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ScreenHint>(hint).copied() {
@@ -103,11 +103,11 @@ fn consume_as_much_as_advertised() {
                 }
             }
         } else if ironvnc_core::hint_is::<FenceHint>(hint) {
-            assert_consumed_equal_frame_length_property::<Fence>(&payload);
+            assert_consumed_equal_frame_length_property::<Fence<'_>>(&payload);
         } else if ironvnc_core::hint_is::<CopyRectHint>(hint) {
             assert_consumed_equal_frame_length_property::<CopyRect>(&payload);
         } else if ironvnc_core::hint_is::<DesktopNameHint>(hint) {
-            assert_consumed_equal_frame_length_property::<DesktopName>(&payload);
+            assert_consumed_equal_frame_length_property::<DesktopName<'_>>(&payload);
         } else if ironvnc_core::hint_is::<LastRectHint>(hint) {
             assert_consumed_equal_frame_length_property::<LastRect>(&payload);
         } else {

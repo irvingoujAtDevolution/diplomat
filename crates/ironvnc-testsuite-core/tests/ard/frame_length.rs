@@ -28,11 +28,11 @@ fn consume_as_much_as_advertised() {
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<CursorPduHint>(hint).copied() {
             match hint {
-                CursorPduHint::ArdCursorImageAlpha => assert_consumed_equal_frame_length_property::<ArdCursorImageAlpha>(&payload),
+                CursorPduHint::ArdCursorImageAlpha => assert_consumed_equal_frame_length_property::<ArdCursorImageAlpha<'_>>(&payload),
                 CursorPduHint::ArdCursorPosition => assert_consumed_equal_frame_length_property::<ArdCursorPosition>(&payload),
             }
         } else if ironvnc_core::hint_is::<ArdServerDragEventPduHint>(hint) {
-            assert_consumed_equal_frame_length_property::<ArdServerDragEvent>(&payload)
+            assert_consumed_equal_frame_length_property::<ArdServerDragEvent<'_>>(&payload)
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ArdInputEventHint>(hint).copied() {
             match hint {
                 ArdInputEventHint::ArdEncryptedInputEvent => assert_consumed_equal_frame_length_property::<ArdEncryptedInputEvent>(&payload),
@@ -41,18 +41,18 @@ fn consume_as_much_as_advertised() {
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ArdClipboardHint>(hint).copied() {
             match hint {
-                ArdClipboardHint::SendClipboard => assert_consumed_equal_frame_length_property::<ArdSendClipboard>(&payload),
-                ArdClipboardHint::Flavor => assert_consumed_equal_frame_length_property::<ArdClipboardFlavor>(&payload),
-                ArdClipboardHint::Item => assert_consumed_equal_frame_length_property::<ArdClipboardItem>(&payload),
-                ArdClipboardHint::Data => assert_consumed_equal_frame_length_property::<ArdClipboardData>(&payload),
-                ArdClipboardHint::ServerResponse => assert_consumed_equal_frame_length_property::<ArdServerClipboardResponse>(&payload),
+                ArdClipboardHint::SendClipboard => assert_consumed_equal_frame_length_property::<ArdSendClipboard<'_>>(&payload),
+                ArdClipboardHint::Flavor => assert_consumed_equal_frame_length_property::<ArdClipboardFlavor<'_>>(&payload),
+                ArdClipboardHint::Item => assert_consumed_equal_frame_length_property::<ArdClipboardItem<'_>>(&payload),
+                ArdClipboardHint::Data => assert_consumed_equal_frame_length_property::<ArdClipboardData<'_>>(&payload),
+                ArdClipboardHint::ServerResponse => assert_consumed_equal_frame_length_property::<ArdServerClipboardResponse<'_>>(&payload),
                 ArdClipboardHint::RequestClipboard => assert_consumed_equal_frame_length_property::<ArdRequestClipboard>(&payload),
                 ArdClipboardHint::AutoPasteboard => assert_consumed_equal_frame_length_property::<ArdAutoPasteboard>(&payload),
             }
         } else if ironvnc_core::hint_is::<ArdViewerInfoHint>(hint) {
             assert_consumed_equal_frame_length_property::<ArdViewerInfo>(&payload);
         } else if ironvnc_core::hint_is::<ArdStateChangeHint>(hint) {
-            assert_consumed_equal_frame_length_property::<ArdStateChange>(&payload);
+            assert_consumed_equal_frame_length_property::<ArdStateChange<'_>>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }

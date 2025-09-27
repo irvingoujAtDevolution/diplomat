@@ -5,7 +5,7 @@ use ironvnc_core::{Error, ErrorContext, cast_int};
 
 use super::check_bitreader;
 
-fn read_leading_ones_count(reader: &mut BitReader) -> Result<usize, Error> {
+fn read_leading_ones_count(reader: &mut BitReader<'_>) -> Result<usize, Error> {
     let mut count = 0;
     while check_bitreader!(reader.peek_bool(), "BitReader failed to peek a bool") {
         check_bitreader!(reader.skip(1), "BitReader failed to skip a bit");
@@ -15,7 +15,7 @@ fn read_leading_ones_count(reader: &mut BitReader) -> Result<usize, Error> {
     Ok(count)
 }
 
-pub fn expand_dc_rice(reader: &mut BitReader) -> Result<i16, Error> {
+pub fn expand_dc_rice(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     let q = read_leading_ones_count(reader)?;
     check_bitreader!(reader.skip(1));
 
@@ -75,7 +75,7 @@ pub fn expand_dc_rice(reader: &mut BitReader) -> Result<i16, Error> {
     Ok(i_val)
 }
 
-pub fn expand_ac_rice_low(reader: &mut BitReader) -> Result<i16, Error> {
+pub fn expand_ac_rice_low(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     let mut lead_ones_count = read_leading_ones_count(reader)?;
     check_bitreader!(reader.skip(1));
 
@@ -130,7 +130,7 @@ pub fn expand_ac_rice_low(reader: &mut BitReader) -> Result<i16, Error> {
     Ok(i_val)
 }
 
-pub fn expand_ac_rice_high(reader: &mut BitReader) -> Result<i16, Error> {
+pub fn expand_ac_rice_high(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     let mut lead_ones_count = read_leading_ones_count(reader)?;
     check_bitreader!(reader.skip(1));
 
@@ -175,7 +175,7 @@ pub fn expand_ac_rice_high(reader: &mut BitReader) -> Result<i16, Error> {
     Ok(i_val)
 }
 
-pub fn expand_ac_special(reader: &mut BitReader, factor: i16, index: i16) -> Result<(u32, i16), Error> {
+pub fn expand_ac_special(reader: &mut BitReader<'_>, factor: i16, index: i16) -> Result<(u32, i16), Error> {
     let tp = u32::from(check_bitreader!(reader.read_u8(2)));
 
     let value = match tp {

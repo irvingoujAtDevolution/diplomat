@@ -58,11 +58,11 @@ fn consume_as_much_as_advertised() {
         } else if ironvnc_core::hint_is::<UltraAuthRepeatHint>(hint) {
             assert_consumed_equal_frame_length_property::<UltraAuthRepeat>(&payload);
         } else if ironvnc_core::hint_is::<UltraFileTransferHint>(hint){
-            assert_consumed_equal_frame_length_property::<UltraFileTransfer>(&payload);
+            assert_consumed_equal_frame_length_property::<UltraFileTransfer<'_>>(&payload);
         } else if ironvnc_core::hint_is::<UltraFileTransferHeaderResponseHint>(hint) {
             assert_consumed_equal_frame_length_property::<UltraFileTransferHeaderResponse>(&payload);
         } else if ironvnc_core::hint_is::<UltraChatHint>(hint) {
-            assert_consumed_equal_frame_length_property::<UltraChatMessage>(&payload);
+            assert_consumed_equal_frame_length_property::<UltraChatMessage<'_>>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }

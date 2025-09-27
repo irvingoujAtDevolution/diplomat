@@ -384,7 +384,7 @@ fn directory_download() {
 }
 
 fn input_file_packets(
-    file_packets: &[FilePacket],
+    file_packets: &[FilePacket<'_>],
     session: &mut Session,
     mut ready_to_process: ReadyToProcess,
 ) -> SessionResult<ReadyToProcess> {

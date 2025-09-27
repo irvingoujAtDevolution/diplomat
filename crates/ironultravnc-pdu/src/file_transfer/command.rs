@@ -374,7 +374,7 @@ fn decode_rename_command_paths<'a>(body: &'a [u8], name: &'static str) -> Result
 }
 
 /// `ty` must be `CommandType::Rename`, and both `item` and `new_path` must not contain `*`, otherwise an error is returned.
-fn validate_rename_command(ty: &CommandType, item: &VncStr, name: &'static str) -> Result<(), Error> {
+fn validate_rename_command(ty: &CommandType<'_>, item: &VncStr<'_>, name: &'static str) -> Result<(), Error> {
     if let CommandType::Rename { new_path } = ty {
         if item.contains(&RENAME_COMMAND_PATHS_SEPARATOR) {
             return Err(Error::InvalidMessage {

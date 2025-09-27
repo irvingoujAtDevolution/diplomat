@@ -13,9 +13,9 @@ fn any_payload() {
         if ironvnc_core::hint_is::<VmrcClientMessageHint>(hint) {
            assert_decode_encode_round_trip_property::<VmrcClientMessage>(&payload);
         } else if ironvnc_core::hint_is::<VmrcServerMessageHint>(hint) {
-            assert_decode_encode_round_trip_property::<VmrcServerMessage>(&payload);
+            assert_decode_encode_round_trip_property::<VmrcServerMessage<'_>>(&payload);
         } else if ironvnc_core::hint_is::<VmrcCacheUpdateHint>(hint) {
-            assert_decode_encode_round_trip_property::<VmrcCacheUpdate>(&payload);
+            assert_decode_encode_round_trip_property::<VmrcCacheUpdate<'_>>(&payload);
         } else if ironvnc_core::hint_is::<VmrcStampUpdateHint>(hint) {
             assert_decode_encode_round_trip_property::<VmrcStampUpdate>(&payload);
         } else if ironvnc_core::hint_is::<VmrcKeyRepeatInfoHint>(hint) {

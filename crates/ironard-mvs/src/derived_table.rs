@@ -147,7 +147,7 @@ impl DerivedTable {
         })
     }
 
-    pub fn expand_huff(&self, reader: &mut BitReader, count: usize, coeffs: &mut [i16]) -> Result<(), Error> {
+    pub fn expand_huff(&self, reader: &mut BitReader<'_>, count: usize, coeffs: &mut [i16]) -> Result<(), Error> {
         if coeffs.len() < 64 {
             return Err(Error::Other {
                 context: ErrorContext::new("Derived table expand huff failed").with_reason(format!(
@@ -197,7 +197,7 @@ impl DerivedTable {
         Ok(())
     }
 
-    fn jpeg_huff_decode(&self, reader: &mut BitReader) -> Result<i32, Error> {
+    fn jpeg_huff_decode(&self, reader: &mut BitReader<'_>) -> Result<i32, Error> {
         let sym: usize = usize::from(check_bitreader!(reader.peek_u8(8)));
 
         let nbits = self.look_nbits[sym];

@@ -24,7 +24,7 @@ impl HextileDecoder {
         y_tile: usize,
         tile_width: usize,
         tile_height: usize,
-        src: &mut ReadCursor,
+        src: &mut ReadCursor<'_>,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
         let Some(raw_length) = Raw::find_data_length(
@@ -61,7 +61,7 @@ impl HextileDecoder {
         x_tile: usize,
         y_tile: usize,
         is_coloured: bool,
-        src: &mut ReadCursor,
+        src: &mut ReadCursor<'_>,
         foreground_color: &mut RGB8,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {

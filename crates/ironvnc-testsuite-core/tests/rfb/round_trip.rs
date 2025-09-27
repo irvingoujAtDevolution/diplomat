@@ -98,22 +98,22 @@ fn any_payload() {
         if let Some(hint) = ironvnc_core::hint_downcast::<HandshakePduHint>(hint).copied() {
             match hint {
                 HandshakePduHint::ProtocolVersion => assert_decode_encode_round_trip_property::<ProtocolVersion>(&payload),
-                HandshakePduHint::SecurityListV37 => assert_decode_encode_round_trip_property::<SecurityListV37>(&payload),
+                HandshakePduHint::SecurityListV37 => assert_decode_encode_round_trip_property::<SecurityListV37<'_>>(&payload),
                 HandshakePduHint::SecurityChoiceV37 => assert_decode_encode_round_trip_property::<SecurityChoiceV37>(&payload),
-                HandshakePduHint::SecurityChoiceV33 => assert_decode_encode_round_trip_property::<SecurityChoiceV33>(&payload),
-                HandshakePduHint::SecurityResultV38 => assert_decode_encode_round_trip_property::<SecurityResultV38>(&payload),
+                HandshakePduHint::SecurityChoiceV33 => assert_decode_encode_round_trip_property::<SecurityChoiceV33<'_>>(&payload),
+                HandshakePduHint::SecurityResultV38 => assert_decode_encode_round_trip_property::<SecurityResultV38<'_>>(&payload),
                 HandshakePduHint::SecurityResultV33 => assert_decode_encode_round_trip_property::<SecurityResultV33>(&payload),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<InitPduHint>(hint).copied() {
             match hint {
                 InitPduHint::ClientInit => assert_decode_encode_round_trip_property::<ClientInit>(&payload),
-                InitPduHint::ServerInit => assert_decode_encode_round_trip_property::<Rfc6143ServerInit>(&payload),
+                InitPduHint::ServerInit => assert_decode_encode_round_trip_property::<Rfc6143ServerInit<'_>>(&payload),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ServerPduHint>(hint).copied() {
             match hint {
                 ServerPduHint::SetColorMapEntries => assert_decode_encode_round_trip_property::<SetColorMapEntries>(&payload),
                 ServerPduHint::Bell => assert_decode_encode_round_trip_property::<Bell>(&payload),
-                ServerPduHint::ServerCutText => assert_decode_encode_round_trip_property::<ServerCutTextExtended>(&payload),
+                ServerPduHint::ServerCutText => assert_decode_encode_round_trip_property::<ServerCutTextExtended<'_>>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ClientPduHint>(hint) {
@@ -123,7 +123,7 @@ fn any_payload() {
                 ClientPduHint::FramebufferUpdateRequest => assert_decode_encode_round_trip_property::<FramebufferUpdateRequest>(&payload),
                 ClientPduHint::KeyEvent => assert_decode_encode_round_trip_property::<KeyEvent>(&payload),
                 ClientPduHint::PointerEvent => assert_decode_encode_round_trip_property::<PointerEvent>(&payload),
-                ClientPduHint::ClientCutText => assert_decode_encode_round_trip_property::<ClientCutTextExtended>(&payload),
+                ClientPduHint::ClientCutText => assert_decode_encode_round_trip_property::<ClientCutTextExtended<'_>>(&payload),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<VncAuthenticationPduHint>(hint).copied() {
             match hint {
@@ -132,7 +132,7 @@ fn any_payload() {
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<DhAuthenticationPduHint>(hint).copied() {
             match hint {
-                DhAuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<DhChallenge>(&payload),
+                DhAuthenticationPduHint::Challenge => assert_decode_encode_round_trip_property::<DhChallenge<'_>>(&payload),
                 _ => panic!("Unexpected PDU hint type: {hint:?}"),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ScreenHint>(hint).copied() {
@@ -152,11 +152,11 @@ fn any_payload() {
                 }
             }
         } else if ironvnc_core::hint_is::<FenceHint>(hint) {
-              assert_decode_encode_round_trip_property::<Fence>(&payload);
+              assert_decode_encode_round_trip_property::<Fence<'_>>(&payload);
         } else if ironvnc_core::hint_is::<CopyRectHint>(hint) {
               assert_decode_encode_round_trip_property::<CopyRect>(&payload);
         } else if ironvnc_core::hint_is::<DesktopNameHint>(hint) {
-            assert_decode_encode_round_trip_property::<DesktopName>(&payload);
+            assert_decode_encode_round_trip_property::<DesktopName<'_>>(&payload);
         } else if ironvnc_core::hint_is::<LastRectHint>(hint) {
             assert_decode_encode_round_trip_property::<LastRect>(&payload);
         } else {

@@ -34,7 +34,7 @@ frame_length_tests! {
 fn consume_as_much_as_advertised() {
     proptest!(|((hint, payload) in tight::any_payload())| {
         if ironvnc_core::hint_is::<TightServerInitPduHint>(hint) {
-            assert_consumed_equal_frame_length_property::<TightServerInit>(&payload)
+            assert_consumed_equal_frame_length_property::<TightServerInit<'_>>(&payload)
         } else if let Some(hint) = ironvnc_core::hint_downcast::<TightPduHint>(hint) {
             match hint {
                 TightPduHint::TunnelCapability => assert_consumed_equal_frame_length_property::<TightTunnelCapability>(&payload),
@@ -44,20 +44,20 @@ fn consume_as_much_as_advertised() {
                 TightPduHint::SelectCapability => assert_consumed_equal_frame_length_property::<SelectCapability>(&payload),
             }
         } else if ironvnc_core::hint_is::<TightUnixLoginCredentialsHint>(hint) {
-            assert_consumed_equal_frame_length_property::<TightUnixLoginCredentials>(&payload)
+            assert_consumed_equal_frame_length_property::<TightUnixLoginCredentials<'_>>(&payload)
         } else if let Some(hint) = ironvnc_core::hint_downcast::<TightFileTransferHint>(hint) {
             match hint {
-                TightFileTransferHint::FileListRequest => assert_consumed_equal_frame_length_property::<FileListRequest>(&payload),
-                TightFileTransferHint::FileDownloadRequest => assert_consumed_equal_frame_length_property::<FileDownloadRequest>(&payload),
-                TightFileTransferHint::FileUploadRequest => assert_consumed_equal_frame_length_property::<FileUploadRequest>(&payload),
-                TightFileTransferHint::FileUploadData => assert_consumed_equal_frame_length_property::<FileUploadData>(&payload),
-                TightFileTransferHint::FileDownloadCancel => assert_consumed_equal_frame_length_property::<FileDownloadCancel>(&payload),
-                TightFileTransferHint::FileUploadFailed => assert_consumed_equal_frame_length_property::<FileUploadFailed>(&payload),
-                TightFileTransferHint::FileCreateDirRequest => assert_consumed_equal_frame_length_property::<FileCreateDirRequest>(&payload),
-                TightFileTransferHint::FileListData => assert_consumed_equal_frame_length_property::<FileListData>(&payload),
-                TightFileTransferHint::FileDownloadData => assert_consumed_equal_frame_length_property::<FileDownloadData>(&payload),
-                TightFileTransferHint::FileUploadCancel => assert_consumed_equal_frame_length_property::<FileUploadCancel>(&payload),
-                TightFileTransferHint::FileDownloadFailed => assert_consumed_equal_frame_length_property::<FileDownloadFailed>(&payload),
+                TightFileTransferHint::FileListRequest => assert_consumed_equal_frame_length_property::<FileListRequest<'_>>(&payload),
+                TightFileTransferHint::FileDownloadRequest => assert_consumed_equal_frame_length_property::<FileDownloadRequest<'_>>(&payload),
+                TightFileTransferHint::FileUploadRequest => assert_consumed_equal_frame_length_property::<FileUploadRequest<'_>>(&payload),
+                TightFileTransferHint::FileUploadData => assert_consumed_equal_frame_length_property::<FileUploadData<'_>>(&payload),
+                TightFileTransferHint::FileDownloadCancel => assert_consumed_equal_frame_length_property::<FileDownloadCancel<'_>>(&payload),
+                TightFileTransferHint::FileUploadFailed => assert_consumed_equal_frame_length_property::<FileUploadFailed<'_>>(&payload),
+                TightFileTransferHint::FileCreateDirRequest => assert_consumed_equal_frame_length_property::<FileCreateDirRequest<'_>>(&payload),
+                TightFileTransferHint::FileListData => assert_consumed_equal_frame_length_property::<FileListData<'_>>(&payload),
+                TightFileTransferHint::FileDownloadData => assert_consumed_equal_frame_length_property::<FileDownloadData<'_>>(&payload),
+                TightFileTransferHint::FileUploadCancel => assert_consumed_equal_frame_length_property::<FileUploadCancel<'_>>(&payload),
+                TightFileTransferHint::FileDownloadFailed => assert_consumed_equal_frame_length_property::<FileDownloadFailed<'_>>(&payload),
             }
         }
         else {

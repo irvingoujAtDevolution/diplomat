@@ -210,7 +210,7 @@ impl Framebuffer {
         self.0 = ImgVec::new(buf, width, height);
     }
 
-    pub fn fill_region_with_pixels(&mut self, pixels: ImgRef<RGB8>, region: Region) {
+    pub fn fill_region_with_pixels(&mut self, pixels: ImgRef<'_, RGB8>, region: Region) {
         let mut destination = self
             .0
             .sub_image_mut(region.left, region.top, region.width, region.height);
@@ -232,7 +232,11 @@ impl Framebuffer {
 }
 
 #[cfg(feature = "arbitrary")]
-fn arbitrary_pixels(u: &mut arbitrary::Unstructured, width: usize, height: usize) -> arbitrary::Result<ImgVec<RGB8>> {
+fn arbitrary_pixels(
+    u: &mut arbitrary::Unstructured<'_>,
+    width: usize,
+    height: usize,
+) -> arbitrary::Result<ImgVec<RGB8>> {
     let pixels_amount = width * height;
     let mut pixels = Vec::with_capacity(pixels_amount);
     for _ in 0..pixels_amount {

@@ -128,7 +128,7 @@ impl<'a> Arbitrary<'a> for ArbitrarySecurityHandshake {
 // so we don't have a chance to hit a recursion.
 struct UltraArbitraryHandshakeGenerator;
 impl UltraArbitraryHandshake for UltraArbitraryHandshakeGenerator {
-    fn arbitrary_handshake(u: &mut Unstructured) -> arbitrary::Result<Box<dyn SecurityHandshake<SecurityType>>> {
+    fn arbitrary_handshake(u: &mut Unstructured<'_>) -> arbitrary::Result<Box<dyn SecurityHandshake<SecurityType>>> {
         match u.choose_index(10)? {
             0 => Ok(Box::new(NoSecurityHandshake)),
             1 => Ok(Box::new(VncAuthenticationHandshake::arbitrary(u)?)),

@@ -28,7 +28,7 @@ impl Encode for ClientAcknowledge {
 impl ClientAcknowledge {
     const FIXED_PART_SIZE: usize = 1 /* request id */ + 1 /* padding */ + 2 /* render time */;
 
-    pub fn decode_cursor(src: &mut ReadCursor, length: usize) -> Result<Self, Error> {
+    pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != ClientAcknowledge::FIXED_PART_SIZE {
             return Err(Error::Other {
                 context: ErrorContext::new("invalid length").with_reason(format!(

@@ -12,7 +12,7 @@ fn consumed_as_much_as_advertised() {
         if ironvnc_core::hint_is::<IDracServerMessageHint>(hint) {
             assert_consumed_equal_frame_length_property::<IDracServerMessage>(&payload);
         } else if ironvnc_core::hint_is::<IDracClientMessageHint>(hint) {
-            assert_consumed_equal_frame_length_property::<IDracClientMessage>(&payload);
+            assert_consumed_equal_frame_length_property::<IDracClientMessage<'_>>(&payload);
         } else if ironvnc_core::hint_is::<IDracKey2MessageHint>(hint) {
             assert_consumed_equal_frame_length_property::<IDracKey2Message>(&payload);
         } else if ironvnc_core::hint_is::<IDracKeyEventHint>(hint) {

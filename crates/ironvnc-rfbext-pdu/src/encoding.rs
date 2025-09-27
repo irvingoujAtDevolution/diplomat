@@ -376,7 +376,7 @@ impl Tight {
     const GRADIENT_FILTER_MARKER: u8 = 0x02;
 
     /// Read size of compressed Tight data.
-    pub fn read_size(src: &mut ReadCursor) -> Result<usize, Error> {
+    pub fn read_size(src: &mut ReadCursor<'_>) -> Result<usize, Error> {
         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
         // > length is compactly represented in one, two or three bytes, according to the following scheme:
         // > Value 	                        Description
@@ -469,7 +469,7 @@ impl Encoding for Tight {
                 };
 
                 let read_compressed_data_size =
-                    |src: &mut ReadCursor, expected_data_length: usize| -> Result<Option<usize>, Error> {
+                    |src: &mut ReadCursor<'_>, expected_data_length: usize| -> Result<Option<usize>, Error> {
                         if expected_data_length < Tight::MIN_COMPRESSED_SIZE {
                             Ok(Some(expected_data_length))
                         } else {

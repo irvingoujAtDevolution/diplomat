@@ -618,7 +618,7 @@ pub fn on_wheel(
     Ok(())
 }
 
-pub fn compress_ard_clipboard_data(data: &ArdClipboardData) -> SessionResult<(VncSlice<'static>, u32)> {
+pub fn compress_ard_clipboard_data(data: &ArdClipboardData<'_>) -> SessionResult<(VncSlice<'static>, u32)> {
     let data = data.encode_vec()?;
 
     let mut compressed_data = WriteBuf::new();
@@ -694,9 +694,9 @@ pub fn on_cut_text(CutTextAction { text }: CutTextAction, out: &mut WriteBuf) ->
 struct ArdServerClipboardResponseHandler;
 
 pub fn decompress_ard_clipboard_data(
-    compressed_data: VncSlice,
+    compressed_data: VncSlice<'_>,
     uncompressed_size: u32,
-) -> SessionResult<ArdClipboardData> {
+) -> SessionResult<ArdClipboardData<'_>> {
     let mut uncompressed_data = WriteBuf::from_vec(Vec::with_capacity(cast_length!(
         uncompressed_size,
         "ARD Server Clipboard Response",

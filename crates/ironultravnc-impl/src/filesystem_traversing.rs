@@ -9,7 +9,7 @@ use ironvnc_session::{
 };
 use time::OffsetDateTime;
 
-pub(crate) fn handle_directory_packet(packet: DirectoryPacket, ctx: &mut SessionCtx) -> SessionResult<()> {
+pub(crate) fn handle_directory_packet(packet: DirectoryPacket<'_>, ctx: &mut SessionCtx) -> SessionResult<()> {
     struct EnteredFolder {
         path: String,
         entries: Vec<FileData<'static>>,

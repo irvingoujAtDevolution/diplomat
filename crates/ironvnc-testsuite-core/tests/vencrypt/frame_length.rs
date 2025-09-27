@@ -23,7 +23,7 @@ fn consume_as_much_as_advertised() {
                 VeNCryptPduHint::Acknowledgment => assert_consumed_equal_frame_length_property::<VeNCryptAcknowledgment>(&payload),
                 VeNCryptPduHint::SecuritySubtype => assert_consumed_equal_frame_length_property::<VeNCryptSecuritySubtype>(&payload),
                 VeNCryptPduHint::SecuritySubtypeList => assert_consumed_equal_frame_length_property::<VeNCryptSecuritySubtypeList>(&payload),
-                VeNCryptPduHint::VeNCryptPlain => assert_consumed_equal_frame_length_property::<VeNCryptPlainCredentials>(&payload),
+                VeNCryptPduHint::VeNCryptPlain => assert_consumed_equal_frame_length_property::<VeNCryptPlainCredentials<'_>>(&payload),
             }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");

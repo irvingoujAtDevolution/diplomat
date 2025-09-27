@@ -170,8 +170,8 @@ impl MvsDecoder {
 
     fn decode_primary(
         &mut self,
-        mut header: MvsPrimaryHeader,
-        cursor: &mut ReadCursor,
+        mut header: MvsPrimaryHeader<'_>,
+        cursor: &mut ReadCursor<'_>,
         region: Region,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
@@ -264,7 +264,7 @@ impl MvsDecoder {
                         self.insert_two_color(&mut body_reader, COLOR_WHITE, COLOR_DARK, tile, framebuffer)?;
                     }
                     PrimaryTileType::TwoColor => {
-                        let read_ycbcr_values = |reader: &mut BitReader| -> Result<(usize, usize, usize), Error> {
+                        let read_ycbcr_values = |reader: &mut BitReader<'_>| -> Result<(usize, usize, usize), Error> {
                             let y = usize::from(check_bitreader!(reader.read_u8(8)));
                             let cb = usize::from(check_bitreader!(reader.read_u8(6)) << 2);
                             let cr = usize::from(check_bitreader!(reader.read_u8(6)) << 2);
@@ -379,7 +379,7 @@ impl MvsDecoder {
 
     fn insert_two_color(
         &mut self,
-        reader: &mut BitReader,
+        reader: &mut BitReader<'_>,
         first: RGB8,
         second: RGB8,
         tile: Tile,
@@ -436,7 +436,7 @@ impl MvsDecoder {
     fn decode_partial(
         &mut self,
         header: MvsPartialHeader,
-        cursor: &mut ReadCursor,
+        cursor: &mut ReadCursor<'_>,
         region: Region,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
@@ -585,7 +585,7 @@ impl MvsDecoder {
         self.handle_quantization(quantization)
     }
 
-    fn handle_quantization(&mut self, quantization: MvsQuantizationHeader) -> Result<(), Error> {
+    fn handle_quantization(&mut self, quantization: MvsQuantizationHeader<'_>) -> Result<(), Error> {
         self.luminance_quant =
             i16x8_array_from_slice(&create_multiplier_table(quantization.luminance_quantization)[64..]);
         self.chrominance_quant =
@@ -595,7 +595,7 @@ impl MvsDecoder {
     }
 }
 
-fn draw_tile(tile: Tile, pixels: ImgRef<RGB8>, framebuffer: &mut Framebuffer) -> Result<(), Error> {
+fn draw_tile(tile: Tile, pixels: ImgRef<'_, RGB8>, framebuffer: &mut Framebuffer) -> Result<(), Error> {
     framebuffer.fill_region_with_pixels(
         pixels,
         Region {
@@ -618,8 +618,8 @@ fn copy_tile(dst_tile: Tile, src_tile: Tile, framebuffer: &mut Framebuffer) -> R
 }
 
 fn mvs_primary_decode_check_end_marker(
-    header_reader: &mut BitReader,
-    body_reader: &mut BitReader,
+    header_reader: &mut BitReader<'_>,
+    body_reader: &mut BitReader<'_>,
 ) -> Result<(), Error> {
     let header_eof = check_bitreader!(header_reader.read_u8(8));
     if header_eof != MVS_PRIMARY_END_MARKER {
@@ -656,7 +656,7 @@ fn mvs_primary_decode_check_end_marker(
     Ok(())
 }
 
-fn mvs_partial_decode_check_end_marker(body_reader: &mut BitReader) -> Result<(), Error> {
+fn mvs_partial_decode_check_end_marker(body_reader: &mut BitReader<'_>) -> Result<(), Error> {
     while body_reader.remaining() >= 24 {
         let peeked = check_bitreader!(body_reader.peek_u32(24));
         if peeked == MVS_PARTIAL_END_MARKER {
@@ -689,7 +689,7 @@ fn mvs_partial_decode_check_end_marker(body_reader: &mut BitReader) -> Result<()
 
 fn dct_calculate_ac_coefficients(
     fidelity_size: i16,
-    body_reader: &mut BitReader,
+    body_reader: &mut BitReader<'_>,
     coeffs: &mut [i16; 64],
 ) -> Result<(), Error> {
     let mut coeff_index = 1i16;
@@ -763,7 +763,7 @@ fn dct_calculate_ac_coefficients(
     Ok(())
 }
 
-fn mvs_partial_dct_calc_y_coeff(tile: &TileContext, reader: &mut BitReader) -> Result<[i16; 64], Error> {
+fn mvs_partial_dct_calc_y_coeff(tile: &TileContext, reader: &mut BitReader<'_>) -> Result<[i16; 64], Error> {
     let mut y = [0i16; 64];
 
     y[0] = i16::from(tile.y[0]);
@@ -816,7 +816,7 @@ fn mvs_partial_dct_calc_y_coeff(tile: &TileContext, reader: &mut BitReader) -> R
     Ok(y)
 }
 
-fn mvs_partial_dct_read_new_coeff(old_coeff: i8, reader: &mut BitReader, bits_count: u8) -> Result<i16, Error> {
+fn mvs_partial_dct_read_new_coeff(old_coeff: i8, reader: &mut BitReader<'_>, bits_count: u8) -> Result<i16, Error> {
     let new_coeff: i16 = if old_coeff != 0 {
         let bits = check_bitreader!(reader.read_u8(bits_count));
 
@@ -832,7 +832,7 @@ fn mvs_partial_dct_read_new_coeff(old_coeff: i8, reader: &mut BitReader, bits_co
     Ok(new_coeff)
 }
 
-fn mvs_partial_dct_read_new_coeff_one_bit(old_coeff: i8, reader: &mut BitReader) -> Result<i16, Error> {
+fn mvs_partial_dct_read_new_coeff_one_bit(old_coeff: i8, reader: &mut BitReader<'_>) -> Result<i16, Error> {
     let bit = check_bitreader!(reader.read_bool());
 
     let new_coeff = if old_coeff != 0 {

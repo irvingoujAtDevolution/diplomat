@@ -54,7 +54,7 @@ impl TightDecoder {
 
         let pixel_from_bytes_fn: DecodePixelFn = match bpp {
             // TPIXEL in use
-            Tight::TPIXEL_SIZE => |_: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor| -> RGB8 {
+            Tight::TPIXEL_SIZE => |_: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor<'_>| -> RGB8 {
                 let bytes = src.read_slice(Tight::TPIXEL_SIZE);
                 RGB8::new(bytes[0], bytes[1], bytes[2])
             },
@@ -84,7 +84,7 @@ impl TightDecoder {
     fn read_tight_data<'a>(
         &'a mut self,
         compressor_id: usize,
-        src: &'a mut ReadCursor,
+        src: &'a mut ReadCursor<'_>,
         expected_data_length: usize,
     ) -> Result<&'a [u8], Error> {
         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
@@ -116,7 +116,7 @@ impl TightDecoder {
 
     fn handle_fill_compression(
         &self,
-        src: &mut ReadCursor,
+        src: &mut ReadCursor<'_>,
         region: Region,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
@@ -136,7 +136,7 @@ impl TightDecoder {
 
     fn handle_jpeg_compression(
         &self,
-        src: &mut ReadCursor,
+        src: &mut ReadCursor<'_>,
         region: Region,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
@@ -168,7 +168,7 @@ impl TightDecoder {
         const BPP: usize = 3;
 
         let pixel_from_bytes_fn: DecodePixelFn = {
-            |_: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor| -> RGB8 {
+            |_: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor<'_>| -> RGB8 {
                 let bytes = src.read_slice(BPP);
                 RGB8 {
                     r: bytes[0],
@@ -193,7 +193,7 @@ impl TightDecoder {
 
     fn handle_png_compression(
         &self,
-        src: &mut ReadCursor,
+        src: &mut ReadCursor<'_>,
         region: Region,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
@@ -218,7 +218,7 @@ impl TightDecoder {
         const BPP: usize = 4;
 
         let pixel_from_bytes_fn: DecodePixelFn = {
-            |_: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor| -> RGB8 {
+            |_: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor<'_>| -> RGB8 {
                 let bytes = src.read_slice(BPP);
                 RGB8 {
                     r: bytes[0],
@@ -245,7 +245,7 @@ impl TightDecoder {
         &mut self,
         filter: TightFilter,
         compressor_id: usize,
-        src: &mut ReadCursor,
+        src: &mut ReadCursor<'_>,
         region: Region,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
@@ -284,7 +284,7 @@ impl TightDecoder {
     fn handler_palette_filter(
         &mut self,
         compressor_id: usize,
-        src: &mut ReadCursor,
+        src: &mut ReadCursor<'_>,
         region: Region,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {
@@ -337,7 +337,7 @@ impl TightDecoder {
     fn handle_gradient_filter(
         &mut self,
         compressor_id: usize,
-        src: &mut ReadCursor,
+        src: &mut ReadCursor<'_>,
         region: Region,
         framebuffer: &mut Framebuffer,
     ) -> Result<(), Error> {

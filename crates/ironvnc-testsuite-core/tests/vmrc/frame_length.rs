@@ -13,9 +13,9 @@ fn consume_as_much_as_advertised() {
         if ironvnc_core::hint_is::<VmrcClientMessageHint>(hint) {
             assert_consumed_equal_frame_length_property::<VmrcClientMessage>(&payload);
         } else if ironvnc_core::hint_is::<VmrcServerMessageHint>(hint) {
-            assert_consumed_equal_frame_length_property::<VmrcServerMessage>(&payload);
+            assert_consumed_equal_frame_length_property::<VmrcServerMessage<'_>>(&payload);
         } else if ironvnc_core::hint_is::<VmrcCacheUpdateHint>(hint) {
-            assert_consumed_equal_frame_length_property::<VmrcCacheUpdate>(&payload);
+            assert_consumed_equal_frame_length_property::<VmrcCacheUpdate<'_>>(&payload);
         } else if ironvnc_core::hint_is::<VmrcStampUpdateHint>(hint) {
             assert_consumed_equal_frame_length_property::<VmrcStampUpdate>(&payload);
         } else if ironvnc_core::hint_is::<VmrcKeyRepeatInfoHint>(hint) {

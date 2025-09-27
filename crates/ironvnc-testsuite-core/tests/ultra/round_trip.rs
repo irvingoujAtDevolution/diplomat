@@ -71,11 +71,11 @@ fn any_payload() {
         } else if ironvnc_core::hint_is::<UltraAuthRepeatHint>(hint) {
             assert_decode_encode_round_trip_property::<UltraAuthRepeat>(&payload);
         } else if ironvnc_core::hint_is::<UltraFileTransferHint>(hint){
-            assert_decode_encode_round_trip_property::<UltraFileTransfer>(&payload);
+            assert_decode_encode_round_trip_property::<UltraFileTransfer<'_>>(&payload);
         } else if ironvnc_core::hint_is::<UltraFileTransferHeaderResponseHint>(hint) {
             assert_decode_encode_round_trip_property::<UltraFileTransferHeaderResponse>(&payload);
         } else if ironvnc_core::hint_is::<UltraChatHint>(hint){
-            assert_decode_encode_round_trip_property::<UltraChatMessage>(&payload);
+            assert_decode_encode_round_trip_property::<UltraChatMessage<'_>>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }

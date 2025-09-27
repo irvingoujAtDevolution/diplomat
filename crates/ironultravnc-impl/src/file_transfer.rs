@@ -234,7 +234,7 @@ impl FtDownloadContext {
         Ok(())
     }
 
-    pub fn write_file_chunk(&mut self, file_packet: FilePacket) -> SessionResult<usize> {
+    pub fn write_file_chunk(&mut self, file_packet: FilePacket<'_>) -> SessionResult<usize> {
         let read = match file_packet {
             FilePacket::Plain(data) => {
                 self.storage.write_all(data.as_bytes())?;

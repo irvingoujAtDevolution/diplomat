@@ -17,7 +17,7 @@ use crate::rfbext_session::rfbext_session_bootstrap;
 
 fn session_input_server_cut_text_extended_expect_session_event_clipboard(
     session: &mut Session,
-    message_clipboard: RfbExtClipboard,
+    message_clipboard: RfbExtClipboard<'_>,
     event_clipboard: Clipboard,
     ready_to_process: ReadyToProcess,
 ) -> SessionResult<(ReadyToProcess, Vec<SessionEvent>)> {

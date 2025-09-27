@@ -39,7 +39,7 @@ impl ZlibHalftoneDecoder {
         }
 
         let pixels_scale_function: PixelsScaleFn = if display_pixel_format != PixelFormat::BPP32_COMMON {
-            |mut pixels: ImgRefMut<RGB8>, display_pixel_format| {
+            |mut pixels: ImgRefMut<'_, RGB8>, display_pixel_format| {
                 for pixel in pixels.pixels_mut() {
                     *pixel = scale_pixel(*pixel, &PixelFormat::BPP32_COMMON, &display_pixel_format);
                 }

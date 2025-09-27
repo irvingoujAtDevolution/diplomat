@@ -64,11 +64,11 @@ impl RawDecoder {
         &self.source_pixel_format
     }
 
-    pub fn decode_pixel(&self, src: &mut ReadCursor) -> RGB8 {
+    pub fn decode_pixel(&self, src: &mut ReadCursor<'_>) -> RGB8 {
         (self.decode_pixel_fn)(&self.source_pixel_format, &self.display_pixel_format, src)
     }
 
-    fn decode_pixels(&self, cursor: &mut ReadCursor, mut pixels: ImgRefMut<RGB8>) {
+    fn decode_pixels(&self, cursor: &mut ReadCursor<'_>, mut pixels: ImgRefMut<'_, RGB8>) {
         pixels.pixels_mut().for_each(|pixel| *pixel = self.decode_pixel(cursor));
     }
 }
@@ -150,7 +150,7 @@ impl RawEncoder {
         self.encode_pixel(pixel)
     }
 
-    fn write_pixels<const N: usize, T, ByteOrder>(&self, pixels: ImgRef<'_, RGB8>, cursor: &mut WriteCursor)
+    fn write_pixels<const N: usize, T, ByteOrder>(&self, pixels: ImgRef<'_, RGB8>, cursor: &mut WriteCursor<'_>)
     where
         T: ToBytes<N, ByteOrder> + Primitive,
     {

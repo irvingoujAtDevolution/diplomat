@@ -373,7 +373,7 @@ impl IntoOwned for FileHeader<'_> {
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for FileHeader<'a> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        let path = u.arbitrary::<VncStr>()?;
+        let path = u.arbitrary::<VncStr<'_>>()?;
 
         // Note: Name shouldn't contain a coma byte as otherwise decoder has no way to determinate
         // where the file timestamp starts.

@@ -47,7 +47,7 @@ pub struct TightPreset {
 }
 
 impl TightPreset {
-    pub fn new(server_init: TightServerInit) -> Self {
+    pub fn new(server_init: TightServerInit<'_>) -> Self {
         let mut supported_messages = TightServerSupportedMessages::new();
 
         for message in server_init.client_messages {

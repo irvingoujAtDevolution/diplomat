@@ -518,7 +518,7 @@ pub struct Ra2Context {
 impl TransportUpgradeTypeContext for Ra2Context {}
 
 #[cfg(feature = "arbitrary")]
-fn arbitrary_cipher(u: &mut arbitrary::Unstructured) -> arbitrary::Result<Eax<Aes128>> {
+fn arbitrary_cipher(u: &mut arbitrary::Unstructured<'_>) -> arbitrary::Result<Eax<Aes128>> {
     Ok(Eax::<Aes128>::new(
         &TryInto::<[u8; 16]>::try_into(u.bytes(16)?).unwrap().into(),
     ))
@@ -534,7 +534,7 @@ impl Ra2Context {
         }
     }
 
-    pub fn decrypt(&mut self, message: RsaAesMessage) -> Result<Vec<u8>, ironvnc_core::Error> {
+    pub fn decrypt(&mut self, message: RsaAesMessage<'_>) -> Result<Vec<u8>, ironvnc_core::Error> {
         let msg_size: u16 = cast_length!(message.body_length(), "RsaAex decrypt", "message size")?;
         let payload = aead::Payload {
             msg: &message.encrypted_message,
@@ -687,7 +687,7 @@ mod arbitrary_impl {
         217, 92, 211, 129,
     ];
 
-    pub(super) fn arbitrary_public_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPublicKey> {
+    pub(super) fn arbitrary_public_key(u: &mut arbitrary::Unstructured<'_>) -> arbitrary::Result<RsaPublicKey> {
         let (n, e) = if u.arbitrary::<bool>()? {
             (KEY_1_N, COMMON_E)
         } else {
@@ -700,7 +700,7 @@ mod arbitrary_impl {
         Ok(RsaPublicKey::new(n, e).expect("the provided RSA components are valid"))
     }
 
-    pub(super) fn arbitrary_private_key(u: &mut arbitrary::Unstructured) -> arbitrary::Result<RsaPrivateKey> {
+    pub(super) fn arbitrary_private_key(u: &mut arbitrary::Unstructured<'_>) -> arbitrary::Result<RsaPrivateKey> {
         let (n, d, e) = if u.arbitrary::<bool>()? {
             (KEY_1_N, KEY_1_D, COMMON_E)
         } else {

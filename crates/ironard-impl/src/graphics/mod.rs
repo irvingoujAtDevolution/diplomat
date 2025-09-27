@@ -9,5 +9,5 @@ pub use zlib_16gray::{ZLIB_16GRAY_COLOR_PALETTE_BPP32, Zlib16GrayDecoder, Zlib16
 pub use zlib_halftone::{ZLIB_HALFTONE_COLOR_PALETTE_BPP32, ZlibHalftoneDecoder, ZlibHalftoneEncoder};
 pub use zlib_thousands::{ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT, ZlibThousandsDecoder, ZlibThousandsEncoder};
 
-type PixelsScaleFn = fn(ImgRefMut<RGB8>, PixelFormat);
+type PixelsScaleFn = fn(ImgRefMut<'_, RGB8>, PixelFormat);
 type PixelScaleFn = fn(RGB8, PixelFormat) -> RGB8;

@@ -180,12 +180,12 @@ mod arbitrary_impl {
 
     #[cfg(feature = "arbitrary")]
     pub trait UltraArbitraryHandshake {
-        fn arbitrary_handshake(u: &mut Unstructured) -> Result<Box<dyn SecurityHandshake<SecurityType>>>;
+        fn arbitrary_handshake(u: &mut Unstructured<'_>) -> Result<Box<dyn SecurityHandshake<SecurityType>>>;
     }
 
     #[cfg(feature = "arbitrary")]
     impl UltraSecurityHandshakeState {
-        fn arbitrary<H: UltraArbitraryHandshake>(u: &mut Unstructured) -> Result<Self> {
+        fn arbitrary<H: UltraArbitraryHandshake>(u: &mut Unstructured<'_>) -> Result<Self> {
             match u.choose_index(3)? {
                 0 => Ok(UltraSecurityHandshakeState::UltraAuthRepeat),
                 1 => Ok(UltraSecurityHandshakeState::SecurityExchange),

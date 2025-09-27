@@ -355,7 +355,7 @@ fn handle_cut_text_action() {
     )
     .expect("CutTextAction should be handled");
 
-    let message: ArdSendClipboard = decode_encoded_message(&mut out);
+    let message: ArdSendClipboard<'_> = decode_encoded_message(&mut out);
 
     assert!(!message.promised);
     assert_eq!(message.uncompressed_size, uncompressed_size);

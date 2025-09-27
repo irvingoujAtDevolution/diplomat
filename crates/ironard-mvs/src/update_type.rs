@@ -246,7 +246,7 @@ impl FindLength for MvsPartialHeader {
 }
 
 impl Decode<'_> for MvsPartialHeader {
-    fn decode_cursor(src: &mut ReadCursor) -> Result<Self, Error> {
+    fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
         Ok(Self {

@@ -73,7 +73,7 @@ impl CursorImageDecoder {
     fn decode_cursor_image(
         &self,
         header: &RectangleHeader,
-        image: &CursorImage,
+        image: &CursorImage<'_>,
         out: &mut PointerIcon,
     ) -> anyhow::Result<()> {
         let hotspot_x = header.x_position;

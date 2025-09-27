@@ -29,7 +29,7 @@ impl Encode for KeyEvent {
 impl KeyEvent {
     const FIXED_PART_SIZE: usize = 2 /* key */ + 1 /* down flag */ + 1 /* padding */;
 
-    pub fn decode_cursor(src: &mut ReadCursor, length: usize) -> Result<Self, Error> {
+    pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != Self::FIXED_PART_SIZE {
             return Err(Error::Other {
                 context: ErrorContext::new("invalid length").with_reason(format!(

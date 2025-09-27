@@ -253,7 +253,7 @@ impl IntoOwned for FileListData<'_> {
 
 impl_pdu_borrowing!(FileListData, OwnedFileListData);
 
-fn filenames_summary_length(filenames: &[VncStr]) -> usize {
+fn filenames_summary_length(filenames: &[VncStr<'_>]) -> usize {
     // We need to add 1 byte to filename length for null-terminator
     filenames.iter().map(|filename| filename.len() + 1).sum()
 }

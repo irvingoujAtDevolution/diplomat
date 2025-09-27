@@ -90,7 +90,7 @@ impl FileDownloadCtx {
         })
     }
 
-    pub fn handle_file_data(&mut self, file_download_data: FileDownloadData) -> SessionResult<usize> {
+    pub fn handle_file_data(&mut self, file_download_data: FileDownloadData<'_>) -> SessionResult<usize> {
         let written = match file_download_data.file_data() {
             FileData::FileContent(content) => {
                 self.storage.write_all(content)?;

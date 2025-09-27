@@ -650,7 +650,7 @@ async fn ignite_session(
         SecurityType::TIGHT => {
             let server_init = server_init
                 .into_any_owned()
-                .downcast_ref::<TightServerInit>()
+                .downcast_ref::<TightServerInit<'_>>()
                 .expect("TightServerInit is expected")
                 .clone();
 

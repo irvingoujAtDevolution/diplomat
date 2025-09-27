@@ -640,7 +640,7 @@ impl RectangleHeader {
         Ok(())
     }
     /// Reads [`Rectangle`] from a [`ReadCursor`] in-place.
-    pub fn read(src: &mut ReadCursor) -> Result<Self, Error> {
+    pub fn read(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_size!(name: "RectangleHeader", in: src, size: Self::FIXED_PART_SIZE);
 
         let x_position = src.read_u16();

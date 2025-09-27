@@ -28,7 +28,7 @@ pub fn oracle(message: FramebufferUpdateMessage<'_>) {
     }
 }
 
-fn is_valid_message(message: &FramebufferUpdateMessage) -> bool {
+fn is_valid_message(message: &FramebufferUpdateMessage<'_>) -> bool {
     message
         .1
         .rectangles

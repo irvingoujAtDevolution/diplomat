@@ -23,7 +23,7 @@ fn decode_encode_round_trip() {
                 VeNCryptPduHint::Acknowledgment => assert_decode_encode_round_trip_property::<VeNCryptAcknowledgment>(&payload),
                 VeNCryptPduHint::SecuritySubtype => assert_decode_encode_round_trip_property::<VeNCryptSecuritySubtype>(&payload),
                 VeNCryptPduHint::SecuritySubtypeList => assert_decode_encode_round_trip_property::<VeNCryptSecuritySubtypeList>(&payload),
-                VeNCryptPduHint::VeNCryptPlain => assert_decode_encode_round_trip_property::<VeNCryptPlainCredentials>(&payload),
+                VeNCryptPduHint::VeNCryptPlain => assert_decode_encode_round_trip_property::<VeNCryptPlainCredentials<'_>>(&payload),
             }
         }
         else {

@@ -12,7 +12,7 @@ fn any_payload() {
         if ironvnc_core::hint_is::<IDracServerMessageHint>(hint) {
             assert_decode_encode_round_trip_property::<IDracServerMessage>(&payload);
         } else if ironvnc_core::hint_is::<IDracClientMessageHint>(hint) {
-            assert_decode_encode_round_trip_property::<IDracClientMessage>(&payload);
+            assert_decode_encode_round_trip_property::<IDracClientMessage<'_>>(&payload);
         } else if ironvnc_core::hint_is::<IDracKey2MessageHint>(hint) {
             assert_decode_encode_round_trip_property::<IDracKey2Message>(&payload);
         } else if ironvnc_core::hint_is::<IDracKeyEventHint>(hint) {

@@ -42,13 +42,13 @@ impl<'a> FramebufferUpdateMessage<'a> {
         self.1.encode_cursor(dst)
     }
 
-    pub fn find_frame_length(bytes: &[u8], ctx: &FramebufferUpdateContext) -> Result<Option<usize>, Error> {
+    pub fn find_frame_length(bytes: &[u8], ctx: &FramebufferUpdateContext<'_>) -> Result<Option<usize>, Error> {
         FramebufferUpdate::find_frame_length_with_ctx(bytes, ctx)
     }
 
     pub fn decode_with_context(
         bytes: &'a [u8],
-        ctx: &FramebufferUpdateContext,
+        ctx: &FramebufferUpdateContext<'_>,
     ) -> Result<FramebufferUpdate<'a>, Error> {
         FramebufferUpdate::decode_with_context(bytes, ctx)
     }

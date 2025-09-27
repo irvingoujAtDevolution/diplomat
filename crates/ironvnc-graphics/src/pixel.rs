@@ -6,7 +6,7 @@ use rgb::RGB8;
 
 use crate::{Framebuffer, Region};
 
-pub type DecodePixelFn = fn(&PixelFormat, &PixelFormat, &mut ReadCursor) -> RGB8;
+pub type DecodePixelFn = fn(&PixelFormat, &PixelFormat, &mut ReadCursor<'_>) -> RGB8;
 
 /// Encoding decoder trait
 pub trait PixelsDecoder: Send + Sync {
@@ -151,7 +151,7 @@ impl Primitive for u32 {
 pub fn decode_pixel_from_reader<const N: usize, T, ByteOrder>(
     source_pixel_format: &PixelFormat,
     _: &PixelFormat,
-    src: &mut ReadCursor,
+    src: &mut ReadCursor<'_>,
 ) -> RGB8
 where
     T: FromBytes<N, ByteOrder> + Primitive,
@@ -162,7 +162,7 @@ where
 pub fn decode_pixel_from_reader_scaled<const N: usize, T, ByteOrder>(
     source_pixel_format: &PixelFormat,
     display_pixel_format: &PixelFormat,
-    src: &mut ReadCursor,
+    src: &mut ReadCursor<'_>,
 ) -> RGB8
 where
     T: FromBytes<N, ByteOrder> + Primitive,

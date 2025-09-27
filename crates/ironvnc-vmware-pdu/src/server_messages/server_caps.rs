@@ -48,7 +48,7 @@ impl Encode for VmrcServerCaps {
 impl VmrcServerCaps {
     const FIXED_PART_SIZE: usize = 4 /* caps */;
     // Can't implement Decode trait since we need to pass length to validate length.
-    pub fn decode_cursor(src: &mut ReadCursor, length: usize) -> Result<Self, Error> {
+    pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != VmrcServerCaps::FIXED_PART_SIZE {
             return Err(Error::Other {
                 context: ErrorContext::new("invalid length").with_reason(format!(
