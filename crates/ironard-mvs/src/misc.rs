@@ -5,6 +5,10 @@ use ironvnc_core::{Error, ErrorContext};
 use ironvnc_graphics::{Framebuffer, Region};
 use wide::i16x8;
 
+#[allow(
+    unreachable_pub,
+    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+)]
 pub const MVS_TILE_SIZE: usize = 8;
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
@@ -72,6 +76,10 @@ impl Tile {
     }
 }
 
+#[allow(
+    unreachable_pub,
+    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+)]
 pub fn create_multiplier_table(quantization: &[u8]) -> Vec<i16> {
     let mut table = quantization.iter().take(64).copied().map(i16::from).collect::<Vec<_>>();
     table.resize(64 * 2, 0);
@@ -87,6 +95,10 @@ pub fn create_multiplier_table(quantization: &[u8]) -> Vec<i16> {
     table
 }
 
+#[allow(
+    unreachable_pub,
+    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+)]
 pub fn i16x8_array_from_slice(slice: &[i16]) -> [i16x8; 8] {
     let mut tmp = [i16x8::new([0; 8]); 8];
     for (item, array) in tmp.iter_mut().zip(slice.chunks(8)) {

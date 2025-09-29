@@ -32,7 +32,7 @@ mod security_selectors {
     macro_rules! create_security_selector {
         ($name:ident, $security:ty, $security_type:expr) => {
             #[derive(Debug)]
-            pub struct $name;
+            pub(super) struct $name;
 
             impl SecuritySelector for $name {
                 fn select_security(
@@ -56,7 +56,7 @@ mod security_selectors {
     }
 
     #[derive(Debug)]
-    pub struct NoSecuritySelector;
+    pub(super) struct NoSecuritySelector;
 
     impl SecuritySelector for NoSecuritySelector {
         fn select_security(
@@ -89,7 +89,7 @@ mod security_selectors {
     );
 
     #[derive(Debug)]
-    pub struct UltraSecuritySelector;
+    pub(super) struct UltraSecuritySelector;
 
     impl SecuritySelector for UltraSecuritySelector {
         fn select_security(
@@ -119,7 +119,7 @@ mod security_selectors {
     }
 
     #[derive(Debug)]
-    pub struct MsLogon2SecuritySelector;
+    pub(super) struct MsLogon2SecuritySelector;
 
     impl SecuritySelector for MsLogon2SecuritySelector {
         fn select_security(
@@ -149,7 +149,7 @@ mod security_selectors {
     }
 
     #[derive(Debug)]
-    pub struct RsaAesSecuritySelector {
+    pub(super) struct RsaAesSecuritySelector {
         pub(crate) client_key: RsaPrivateKey,
     }
 

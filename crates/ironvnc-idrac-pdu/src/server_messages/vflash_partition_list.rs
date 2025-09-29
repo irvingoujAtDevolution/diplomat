@@ -2,7 +2,7 @@ use ironvnc_core::{Decode, Encode, Error, FindLength, ReadCursor, StaticName, Wr
 
 use crate::server_messages::{IDracString, VFlashLabel};
 
-pub const VFLASH_LABEL_SIZE: usize = 7;
+pub(super) const VFLASH_LABEL_SIZE: usize = 7;
 const NUM_LABELS: usize = 16;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

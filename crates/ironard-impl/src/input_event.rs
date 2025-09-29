@@ -16,7 +16,7 @@ pub(crate) struct ArdInputEncryptor {
 }
 
 impl ArdInputEncryptor {
-    pub fn new_pointer_event(&mut self, pointer: PointerEvent) -> SessionResult<ArdEncryptedInputEvent> {
+    pub(crate) fn new_pointer_event(&mut self, pointer: PointerEvent) -> SessionResult<ArdEncryptedInputEvent> {
         let current_time = Duration::seconds(OffsetDateTime::now_utc().unix_timestamp());
         let time_interval = self
             .last_event_time
@@ -34,7 +34,7 @@ impl ArdInputEncryptor {
         Ok(ArdEncryptedInputEvent { encrypted_data: bytes })
     }
 
-    pub fn new_key_event(&mut self, is_down: bool, key: Keysym) -> SessionResult<ArdEncryptedInputEvent> {
+    pub(crate) fn new_key_event(&mut self, is_down: bool, key: Keysym) -> SessionResult<ArdEncryptedInputEvent> {
         let current_time = Duration::seconds(OffsetDateTime::now_utc().unix_timestamp());
         let time_interval = self
             .last_event_time

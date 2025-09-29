@@ -78,13 +78,13 @@ pub enum FileTransferUiContent {
     },
 }
 
-pub struct CurrentDirectory {
+pub(crate) struct CurrentDirectory {
     directory_path: String,
     entries: Vec<RemoteItem>,
 }
 
 impl CurrentDirectory {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             directory_path: String::new(),
             entries: Vec::new(),
@@ -475,7 +475,7 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
     }
 }
 
-pub fn format_file_size(item: &RemoteItem) -> String {
+pub(crate) fn format_file_size(item: &RemoteItem) -> String {
     const SIZE_UNITS: [&str; 3] = ["KB", "MB", "GB"];
 
     if item.ty != RemoteItemType::File {
@@ -500,7 +500,7 @@ pub fn format_file_size(item: &RemoteItem) -> String {
     format!("{size} {unit}")
 }
 
-pub fn format_file_write_time(item: &RemoteItem) -> String {
+pub(crate) fn format_file_write_time(item: &RemoteItem) -> String {
     if let Some(write_time) = item.write_time {
         // If unable to get UTC offset from the system, fallback to no UTC offset.
         let write_time = write_time.to_offset(UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC));

@@ -6,7 +6,7 @@ use ironvnc_core::{
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{ReadyToProcess, Session, SessionAction, SessionEvent, SessionResult};
 
-pub fn session_digest_framebuffer_update<E: Encoding + Encode>(
+pub(crate) fn session_digest_framebuffer_update<E: Encoding + Encode>(
     session: &mut Session,
     header: RectangleHeader,
     encoding_message: E,
@@ -37,7 +37,7 @@ pub fn session_digest_framebuffer_update<E: Encoding + Encode>(
     Ok((ready_to_process, session_events))
 }
 
-pub fn decode_encoded_message<'a, T: WellDefinedPdu<'a> + Debug + DecodeOwned>(out: &mut WriteBuf) -> T {
+pub(crate) fn decode_encoded_message<'a, T: WellDefinedPdu<'a> + Debug + DecodeOwned>(out: &mut WriteBuf) -> T {
     let decoded = T::decode_owned(out.filled()).unwrap();
 
     let leftover = out.filled()[decoded.frame_length()..].to_vec();
@@ -47,7 +47,7 @@ pub fn decode_encoded_message<'a, T: WellDefinedPdu<'a> + Debug + DecodeOwned>(o
     decoded
 }
 
-pub fn assert_encoded_expected_message<'a, T: WellDefinedPdu<'a> + Debug + PartialEq + DecodeOwned>(
+pub(crate) fn assert_encoded_expected_message<'a, T: WellDefinedPdu<'a> + Debug + PartialEq + DecodeOwned>(
     expected_message: T,
     out: &mut WriteBuf,
 ) {
@@ -55,7 +55,7 @@ pub fn assert_encoded_expected_message<'a, T: WellDefinedPdu<'a> + Debug + Parti
     pretty_assertions::assert_eq!(expected_message, decoded);
 }
 
-pub fn session_perform_action(
+pub(crate) fn session_perform_action(
     session: &mut Session,
     action: impl SessionAction,
     ready_to_process: ReadyToProcess,
@@ -73,7 +73,7 @@ pub fn session_perform_action(
     Ok((ready_to_process, session_events))
 }
 
-pub fn session_input_message<'a>(
+pub(crate) fn session_input_message<'a>(
     session: &mut Session,
     message: impl WellDefinedPdu<'a>,
     ready_to_process: ReadyToProcess,

@@ -2,7 +2,7 @@ use ironvnc_core::{BitsPerPixel, PixelFormat};
 use ironvnc_graphics::{COLOR_DARK, Framebuffer, PixelsDecoder, RGB8, Region};
 use ironvnc_rfbext_impl::HextileDecoder;
 
-pub const DEFAULT_PIXEL_FORMAT: PixelFormat = PixelFormat {
+pub(crate) const DEFAULT_PIXEL_FORMAT: PixelFormat = PixelFormat {
     bits_per_pixel: BitsPerPixel::Bpp32,
     depth: 24,
     big_endian: true,

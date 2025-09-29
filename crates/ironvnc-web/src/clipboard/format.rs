@@ -3,11 +3,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use ironvnc_clipboard::format::FormatKind;
 use ironvnc_clipboard_types::ClipboardFormat;
 
-pub const MIME_TEXT: &str = "text/plain";
+pub(super) const MIME_TEXT: &str = "text/plain";
 const MIME_HTML: &str = "text/html";
 const MIME_PNG: &str = "image/png";
 
-pub fn mime_to_format_kind(mime: &str) -> Option<FormatKind> {
+pub(super) fn mime_to_format_kind(mime: &str) -> Option<FormatKind> {
     match mime {
         MIME_TEXT => Some(FormatKind::TextUtf8),
         MIME_HTML => Some(FormatKind::HtmlMime),
@@ -16,7 +16,7 @@ pub fn mime_to_format_kind(mime: &str) -> Option<FormatKind> {
     }
 }
 
-pub fn format_kind_to_mime(kind: FormatKind) -> Option<&'static str> {
+pub(super) fn format_kind_to_mime(kind: FormatKind) -> Option<&'static str> {
     match kind {
         FormatKind::TextUtf8 => Some(MIME_TEXT),
         FormatKind::HtmlMime => Some(MIME_HTML),
@@ -26,13 +26,13 @@ pub fn format_kind_to_mime(kind: FormatKind) -> Option<&'static str> {
 }
 
 /// Provides mapping of the available client formats (Cliprdr formats) to their VNC counterparts.
-pub struct ClientFormatsMapping {
+pub(super) struct ClientFormatsMapping {
     mapping: BTreeMap<ClipboardFormat, FormatKind>,
 }
 
 impl ClientFormatsMapping {
     /// Create new mapping from the available Cliprdr formats.
-    pub fn new(source_formats: impl Iterator<Item = FormatKind>) -> Self {
+    pub(super) fn new(source_formats: impl Iterator<Item = FormatKind>) -> Self {
         let mut mapping = BTreeMap::new();
 
         for format in source_formats {
@@ -63,23 +63,23 @@ impl ClientFormatsMapping {
     }
 
     /// Get mapping for the specified VNC format.
-    pub fn get(&self, format: ClipboardFormat) -> Option<FormatKind> {
+    pub(super) fn get(&self, format: ClipboardFormat) -> Option<FormatKind> {
         self.mapping.get(&format).copied()
     }
 
     /// Get all VNC formats which could be built from the available Cliprdr formats.
-    pub fn vnc_formats(&self) -> BTreeSet<ClipboardFormat> {
+    pub(super) fn vnc_formats(&self) -> BTreeSet<ClipboardFormat> {
         self.mapping.keys().copied().collect()
     }
 }
 
-pub struct ServerFormatsMapping {
+pub(super) struct ServerFormatsMapping {
     mapping: BTreeMap<FormatKind, ClipboardFormat>,
 }
 
 impl ServerFormatsMapping {
     /// Create new mapping from the available VNC formats.
-    pub fn new(formats: BTreeSet<ClipboardFormat>) -> Self {
+    pub(super) fn new(formats: BTreeSet<ClipboardFormat>) -> Self {
         let mut mapping = BTreeMap::new();
 
         for format in formats.iter() {
@@ -116,12 +116,12 @@ impl ServerFormatsMapping {
         ServerFormatsMapping { mapping }
     }
 
-    pub fn format_kinds(&self) -> Vec<FormatKind> {
+    pub(super) fn format_kinds(&self) -> Vec<FormatKind> {
         self.mapping.keys().copied().collect()
     }
 
     /// Get mapping for the specified RDP format.
-    pub fn get(&self, format: FormatKind) -> Option<ClipboardFormat> {
+    pub(super) fn get(&self, format: FormatKind) -> Option<ClipboardFormat> {
         self.mapping.get(&format).copied()
     }
 }

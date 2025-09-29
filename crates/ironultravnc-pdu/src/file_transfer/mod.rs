@@ -45,21 +45,21 @@ impl UltraFileTransferVersion {
 pub(super) struct ContentType(pub u8);
 
 impl ContentType {
-    pub const DIRECTORY_CONTENT_REQUEST: Self = Self(1);
-    pub const DIRECTORY_PACKET: Self = Self(2);
-    pub const FILE_TRANSFER_REQUEST: Self = Self(3);
-    pub const FILE_HEADER: Self = Self(4);
-    pub const FILE_PACKET: Self = Self(5);
-    pub const EOF: Self = Self(6);
-    pub const ABORT: Self = Self(7);
-    pub const FILE_TRANSFER_OFFER: Self = Self(8);
-    pub const FILE_ACCEPT_HEADER: Self = Self(9);
-    pub const COMMAND_REQUEST: Self = Self(10);
-    pub const COMMAND_RESPONSE: Self = Self(11);
-    pub const FILE_CHECKSUMS: Self = Self(12);
-    pub const FILE_TRANSFER_ACCESS: Self = Self(14);
-    pub const SESSION_START: Self = Self(15);
-    pub const SESSION_END: Self = Self(16);
+    pub(crate) const DIRECTORY_CONTENT_REQUEST: Self = Self(1);
+    pub(crate) const DIRECTORY_PACKET: Self = Self(2);
+    pub(crate) const FILE_TRANSFER_REQUEST: Self = Self(3);
+    pub(crate) const FILE_HEADER: Self = Self(4);
+    pub(crate) const FILE_PACKET: Self = Self(5);
+    pub(crate) const EOF: Self = Self(6);
+    pub(crate) const ABORT: Self = Self(7);
+    pub(crate) const FILE_TRANSFER_OFFER: Self = Self(8);
+    pub(crate) const FILE_ACCEPT_HEADER: Self = Self(9);
+    pub(crate) const COMMAND_REQUEST: Self = Self(10);
+    pub(crate) const COMMAND_RESPONSE: Self = Self(11);
+    pub(crate) const FILE_CHECKSUMS: Self = Self(12);
+    pub(crate) const FILE_TRANSFER_ACCESS: Self = Self(14);
+    pub(crate) const SESSION_START: Self = Self(15);
+    pub(crate) const SESSION_END: Self = Self(16);
 }
 
 #[derive(PartialEq, Eq)]
@@ -67,21 +67,21 @@ pub(super) struct ContentParam(pub u16);
 
 impl ContentParam {
     // Client -> Server
-    pub const DIRECTORY_CONTENT_REQUEST: Self = Self(1);
-    pub const DRIVES_LIST_REQUEST: Self = Self(2);
-    pub const DIRECTORY_CREATE_REQUEST: Self = Self(1);
-    pub const FILE_DELETE_REQUEST: Self = Self(4);
-    pub const FILE_RENAME_REQUEST: Self = Self(5);
-    pub const DIRECTORY_RENAME_REQUEST: Self = Self(6);
+    pub(crate) const DIRECTORY_CONTENT_REQUEST: Self = Self(1);
+    pub(crate) const DRIVES_LIST_REQUEST: Self = Self(2);
+    pub(crate) const DIRECTORY_CREATE_REQUEST: Self = Self(1);
+    pub(crate) const FILE_DELETE_REQUEST: Self = Self(4);
+    pub(crate) const FILE_RENAME_REQUEST: Self = Self(5);
+    pub(crate) const DIRECTORY_RENAME_REQUEST: Self = Self(6);
 
     // Client <- Server
-    pub const DIRECTORY_RESPONSE: Self = Self(1);
-    pub const FILE_RESPONSE: Self = Self(2);
-    pub const DRIVES_RESPONSE: Self = Self(3);
-    pub const DIRECTORY_CREATE_RESPONSE: Self = Self(4);
-    pub const FILE_DELETE_RESPONSE: Self = Self(7);
-    pub const FILE_RENAME_RESPONSE: Self = Self(8);
-    pub const DIRECTORY_RENAME_RESPONSE: Self = Self(9);
+    pub(crate) const DIRECTORY_RESPONSE: Self = Self(1);
+    pub(crate) const FILE_RESPONSE: Self = Self(2);
+    pub(crate) const DRIVES_RESPONSE: Self = Self(3);
+    pub(crate) const DIRECTORY_CREATE_RESPONSE: Self = Self(4);
+    pub(crate) const FILE_DELETE_RESPONSE: Self = Self(7);
+    pub(crate) const FILE_RENAME_RESPONSE: Self = Self(8);
+    pub(crate) const DIRECTORY_RENAME_RESPONSE: Self = Self(9);
 }
 
 #[derive(Debug, Copy, Clone)]

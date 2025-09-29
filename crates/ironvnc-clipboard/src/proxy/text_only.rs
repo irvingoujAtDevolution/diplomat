@@ -11,13 +11,13 @@ use crate::{utf8_to_utf16_lossy, utf16_to_utf8_lossy};
 
 /// Simple text-only clipboard proxy implementation. Uses rfc6143 clipboard messages to transfer
 /// data between client and server.
-pub struct TextOnlyProxyImpl {
+pub(super) struct TextOnlyProxyImpl {
     cliprdr: Box<dyn CliprdrBackend>,
     pending_format_data_response: Option<OwnedFormatDataResponse>,
 }
 
 impl TextOnlyProxyImpl {
-    pub fn new(cliprdr: Box<dyn CliprdrBackend>) -> Self {
+    pub(super) fn new(cliprdr: Box<dyn CliprdrBackend>) -> Self {
         Self {
             cliprdr,
             pending_format_data_response: None,

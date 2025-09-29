@@ -16,7 +16,7 @@ use crate::common::{
     assert_encoded_expected_message, session_digest_framebuffer_update, session_input_message, session_perform_action,
 };
 
-pub fn rfbext_session_bootstrap(width: u16, height: u16) -> (Session, ReadyToProcess) {
+pub(crate) fn rfbext_session_bootstrap(width: u16, height: u16) -> (Session, ReadyToProcess) {
     define_encoding_set! {
         pub struct RfbExtEncodingSet => enum RfbExtEncoding {
             ExtendedDesktopSize,

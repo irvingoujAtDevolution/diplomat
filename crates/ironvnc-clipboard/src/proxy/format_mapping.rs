@@ -20,7 +20,7 @@ const FORMAT_MIME_PNG_NAME: &str = "image/png";
 const FORMAT_RTF_NAME: &str = "Rich Text Format";
 
 #[derive(Clone, Copy)]
-pub struct ClientFormat {
+pub(super) struct ClientFormat {
     pub kind: FormatKind,
     pub id: RdpFormatId,
 }
@@ -32,13 +32,13 @@ impl ClientFormat {
 }
 
 /// Provides mapping of the available client formats (Cliprdr formats) to their VNC counterparts.
-pub struct ClientFormatsMapping {
+pub(super) struct ClientFormatsMapping {
     mapping: BTreeMap<ClipboardFormat, ClientFormat>,
 }
 
 impl ClientFormatsMapping {
     /// Create new mapping from the available Cliprdr formats.
-    pub fn from_rdp_formats(formats: &[RdpFormat]) -> Self {
+    pub(super) fn from_rdp_formats(formats: &[RdpFormat]) -> Self {
         let mut mapping = BTreeMap::new();
 
         let register = |mapping: &mut BTreeMap<ClipboardFormat, ClientFormat>,
@@ -132,19 +132,19 @@ impl ClientFormatsMapping {
     }
 
     /// Get mapping for the specified VNC format.
-    pub fn get(&self, format: ClipboardFormat) -> Option<&ClientFormat> {
+    pub(super) fn get(&self, format: ClipboardFormat) -> Option<&ClientFormat> {
         self.mapping.get(&format)
     }
 
     /// Get all VNC formats which could be built from the available Cliprdr formats.
-    pub fn vnc_formats(&self) -> BTreeSet<ClipboardFormat> {
+    pub(super) fn vnc_formats(&self) -> BTreeSet<ClipboardFormat> {
         self.mapping.keys().copied().collect()
     }
 }
 
 /// Provides mapping of the available server formats (VNC formats) to their Cliprdr counterparts.
 #[derive(Clone, Copy)]
-pub struct ServerFormat {
+pub(super) struct ServerFormat {
     pub target_kind: FormatKind,
     pub source_format: ClipboardFormat,
 }
@@ -158,7 +158,7 @@ impl ServerFormat {
     }
 }
 
-pub struct ServerFormatsMapping {
+pub(super) struct ServerFormatsMapping {
     // TODO(@pacmancoder): Use BTreeMap instead of HashMap to preserve order of formats
     // (ironrdp-cliprdr update needed).
     mapping: HashMap<RdpFormatId, ServerFormat>,
@@ -166,7 +166,7 @@ pub struct ServerFormatsMapping {
 
 impl ServerFormatsMapping {
     /// Create new mapping from the available VNC formats.
-    pub fn from_vnc_formats(formats: &BTreeSet<ClipboardFormat>) -> Self {
+    pub(super) fn from_vnc_formats(formats: &BTreeSet<ClipboardFormat>) -> Self {
         let mut mapping = HashMap::new();
 
         let register = |mapping: &mut HashMap<RdpFormatId, ServerFormat>,
@@ -243,7 +243,7 @@ impl ServerFormatsMapping {
     }
 
     /// Get all RDP formats which could be built from the available VNC formats.
-    pub fn rdp_formats(&self) -> Vec<RdpFormat> {
+    pub(super) fn rdp_formats(&self) -> Vec<RdpFormat> {
         self.mapping
             .keys()
             .copied()
@@ -271,7 +271,7 @@ impl ServerFormatsMapping {
     }
 
     /// Get mapping for the specified RDP format.
-    pub fn get(&self, format: RdpFormatId) -> Option<&ServerFormat> {
+    pub(super) fn get(&self, format: RdpFormatId) -> Option<&ServerFormat> {
         self.mapping.get(&format)
     }
 }

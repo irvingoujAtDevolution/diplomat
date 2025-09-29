@@ -11,13 +11,13 @@ use rgb::{RGB8, RGBA8};
 
 /// Handler for the ARD cursor pseudo-encoding (rectangle handler). Decodes cursor image internally
 /// and notifies the client via the session event.
-pub struct ArdCursorImageDecoder {
+pub(crate) struct ArdCursorImageDecoder {
     decoder: RawDecoder,
     cache: BTreeMap<u32, PointerIcon>,
 }
 
 impl ArdCursorImageDecoder {
-    pub fn new(decoder: RawDecoder) -> Self {
+    pub(crate) fn new(decoder: RawDecoder) -> Self {
         Self {
             decoder,
             cache: Default::default(),

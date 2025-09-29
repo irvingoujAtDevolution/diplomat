@@ -11,7 +11,7 @@ use crate::file_transfer::sub_header::UltraFileTransferSubHeader;
 pub const RENAME_COMMAND_PATHS_SEPARATOR: u8 = b'*';
 
 #[derive(Debug)]
-pub enum CommandHint {
+pub(super) enum CommandHint {
     Request,
     Response,
 }

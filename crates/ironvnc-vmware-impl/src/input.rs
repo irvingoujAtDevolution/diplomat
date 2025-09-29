@@ -247,7 +247,7 @@ bitflags! {
 }
 
 impl VmrcMouseButtonMask {
-    pub fn from_mouse_button(value: MouseButton) -> Self {
+    pub(crate) fn from_mouse_button(value: MouseButton) -> Self {
         match value {
             MouseButton::Left => Self::LEFT,
             MouseButton::Middle => Self::MIDDLE,

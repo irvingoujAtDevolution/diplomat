@@ -89,7 +89,7 @@ impl Canvas {
         Ok(())
     }
 
-    pub fn resize(&mut self, width: NonZeroU32, height: NonZeroU32) -> anyhow::Result<()> {
+    pub(crate) fn resize(&mut self, width: NonZeroU32, height: NonZeroU32) -> anyhow::Result<()> {
         self.surface
             .resize(width, height)
             .map_err(|err| anyhow!("canvas resize failed: {err}"))?;

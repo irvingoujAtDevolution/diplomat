@@ -14,7 +14,7 @@ use crate::clipboard::{ClipboardData, ClipboardItem, VncClipboardBackendImpl, Vn
 const CLIENT_SIZE_LIMIT: usize = 1024 * 1024 * 20;
 
 /// Extended clipboard backend.
-pub struct ExtendedClipboardBackend {
+pub(super) struct ExtendedClipboardBackend {
     pub(super) server_actions: BTreeSet<Action>,
     pub(super) server_formats_limits: BTreeMap<ClipboardFormat, u32>,
 }

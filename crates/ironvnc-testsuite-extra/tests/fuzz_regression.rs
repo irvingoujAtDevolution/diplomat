@@ -19,21 +19,21 @@ macro_rules! check {
 }
 
 #[test]
-pub fn check_client_connector() {
+pub(crate) fn check_client_connector() {
     check!(client_connector);
 }
 
 #[test]
-pub fn check_round_trip() {
+pub(crate) fn check_round_trip() {
     check!(round_trip);
 }
 
 #[test]
-pub fn check_encodings() {
+pub(crate) fn check_encodings() {
     check!(encodings);
 }
 
 #[test]
-pub fn check_message_decoding() {
+pub(crate) fn check_message_decoding() {
     check!(message_decoding);
 }

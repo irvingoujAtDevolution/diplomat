@@ -13,11 +13,11 @@ use crate::server_messages::{Audio, AudioMixer, SessionClose, VmrcServerCaps};
 pub(super) struct ServerHeaderSubType(pub u8);
 
 impl ServerHeaderSubType {
-    pub const CAPS: Self = Self(0);
-    pub const AUDIO: Self = Self(3);
-    pub const HEARTBEAT: Self = Self(4);
-    pub const SESSION_CLOSE: Self = Self(7);
-    pub const AUDIO_MIXER: Self = Self(8);
+    pub(super) const CAPS: Self = Self(0);
+    pub(super) const AUDIO: Self = Self(3);
+    pub(super) const HEARTBEAT: Self = Self(4);
+    pub(super) const SESSION_CLOSE: Self = Self(7);
+    pub(super) const AUDIO_MIXER: Self = Self(8);
 }
 
 #[derive(Debug, Clone, PartialEq)]

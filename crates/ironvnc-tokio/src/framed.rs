@@ -150,7 +150,7 @@ enum FindFrameLengthOutcome {
 }
 
 impl FindFrameLengthOutcome {
-    pub fn from_option(op: Option<usize>) -> Self {
+    pub(crate) fn from_option(op: Option<usize>) -> Self {
         match op {
             Some(size) => Self::Length(size),
             None => Self::NotEnoughBytes,

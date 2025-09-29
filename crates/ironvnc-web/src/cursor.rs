@@ -11,13 +11,13 @@ use rgb::AsPixels as _;
 use wasm_bindgen::JsValue;
 
 /// Convenient wrapper for JS callback for setting cursor style.
-pub struct JsSetCursorStyleCallback {
+pub(crate) struct JsSetCursorStyleCallback {
     pub set_cursor_style_callback: js_sys::Function,
     pub set_cursor_style_callback_context: JsValue,
 }
 
 impl JsSetCursorStyleCallback {
-    pub fn call(&self, style: CursorStyle) {
+    pub(crate) fn call(&self, style: CursorStyle) {
         let (kind, data, hotspot_x, hotspot_y) = match style {
             CursorStyle::Default => ("default", None, None, None),
             CursorStyle::Hidden => ("hidden", None, None, None),
@@ -46,7 +46,7 @@ impl JsSetCursorStyleCallback {
 }
 
 /// Encodes VNC cursor image into format suitable for web usage.
-pub fn encode_cursor(pointer: &PointerIcon) -> anyhow::Result<CursorStyle> {
+pub(crate) fn encode_cursor(pointer: &PointerIcon) -> anyhow::Result<CursorStyle> {
     // Maximum allowed cursor size for browsers is 32x32, because bigger sizes
     // will cause the following issues:
     // - cursors bigger than 128x128 are not supported in browsers.

@@ -314,6 +314,10 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Resu
     Ok(output)
 }
 
+#[allow(
+    unreachable_pub,
+    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+)]
 pub fn ycc2_67bit_to_rgb(y: usize, cb: usize, cr: usize) -> Result<RGB8, Error> {
     let y: i32 = cast_int!(y, "YCC2 67bit to RGB", "y")?;
     let red_offset: usize = cast_int!(y + MVS_CR_R_TAB[cr] + 256, "YCC2 67bit to RGB", "red offset")?;

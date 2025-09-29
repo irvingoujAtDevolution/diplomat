@@ -34,7 +34,7 @@ pub fn ultra_file_transfer() -> impl Strategy<Value = OwnedUltraFileTransfer> {
     ]
 }
 
-pub fn abort() -> impl Strategy<Value = Abort> {
+pub(super) fn abort() -> impl Strategy<Value = Abort> {
     (proptest::num::u32::ANY, proptest::num::u8::ANY).prop_map(|(permission, version)| Abort {
         permission,
         version: UltraFileTransferVersion(version),
@@ -164,7 +164,7 @@ fn file_accept_header() -> impl Strategy<Value = OwnedFileAcceptHeader> {
         .prop_map(|(path, status)| FileAcceptHeader { path, status })
 }
 
-pub fn rename_command_path() -> impl Strategy<Value = VncString> {
+pub(super) fn rename_command_path() -> impl Strategy<Value = VncString> {
     vec(
         any::<u8>().prop_filter(
             "* is not allowed to be output string as it will be interpreted as the current and new path separator",

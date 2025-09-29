@@ -40,7 +40,7 @@ fn standard_version_handshake() {
     })
 }
 
-pub fn strange_version() -> impl Strategy<Value = ProtocolVersion> {
+pub(super) fn strange_version() -> impl Strategy<Value = ProtocolVersion> {
     "[0-9]{3}\\.[0-9]{3}"
         .prop_map(|version| ProtocolVersion::new(&version.as_bytes().try_into().unwrap()))
         .no_shrink()

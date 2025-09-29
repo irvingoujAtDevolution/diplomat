@@ -11,7 +11,7 @@ use crate::{TightAuthIdentity, TightServerInitDecoder};
 
 #[derive(Debug, Default)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub enum TightUnixLoginAuthState {
+pub(super) enum TightUnixLoginAuthState {
     #[default]
     Credentials,
     Final,
@@ -36,13 +36,13 @@ impl State for TightUnixLoginAuthState {
 
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct TightUnixLoginSecurityHandshake {
+pub(super) struct TightUnixLoginSecurityHandshake {
     auth_identity: TightAuthIdentity,
     state: TightUnixLoginAuthState,
 }
 
 impl TightUnixLoginSecurityHandshake {
-    pub fn new(auth_identity: TightAuthIdentity) -> Self {
+    pub(super) fn new(auth_identity: TightAuthIdentity) -> Self {
         Self {
             auth_identity,
             state: TightUnixLoginAuthState::default(),

@@ -20,7 +20,7 @@ const CLIENT_SIZE_LIMIT: usize = 1024 * 1024 * 20;
 /// Extended clipboard proxy implementation. Uses rfbext clipboard messages to transfer data.
 /// Implements TEXT, HTML, RTF and DIB VNC formats and all possible VNC clipboard actions.
 /// (CAPS, REQUEST, NOTIFY, PROVIDE, PEEK).
-pub struct ExtendedProxyImpl {
+pub(super) struct ExtendedProxyImpl {
     cliprdr: Box<dyn CliprdrBackend>,
 
     server_request_context: Option<ServerRequestContext>,
@@ -344,7 +344,7 @@ struct ServerRequestContext {
 }
 
 impl ServerRequestContext {
-    pub fn new(client_formats_mapping: ClientFormatsMapping) -> Self {
+    pub(crate) fn new(client_formats_mapping: ClientFormatsMapping) -> Self {
         Self {
             client_formats_mapping,
             requested_formats: VecDeque::new(),
@@ -385,7 +385,7 @@ struct ClientRequestContext {
 }
 
 impl ClientRequestContext {
-    pub fn new(server_formats_mapping: ServerFormatsMapping) -> Self {
+    pub(crate) fn new(server_formats_mapping: ServerFormatsMapping) -> Self {
         Self {
             server_formats_mapping,
             pending_format: None,

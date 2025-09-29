@@ -13,7 +13,7 @@ const FILE_PACKET_MODE_COMPRESSED: u32 = 1;
 const FILE_PACKET_MODE_PLAIN: u32 = 0;
 
 #[derive(Debug)]
-pub struct FilePacketHint;
+pub(super) struct FilePacketHint;
 
 impl Hint for FilePacketHint {
     fn as_str(&self) -> &'static str {

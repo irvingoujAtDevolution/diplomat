@@ -47,14 +47,14 @@ trait VncClipboardBackendImpl {
 ///
 /// This clipboard implementation will also send [`UiEvent::SendClipboardPdu`] events, in response
 /// to which the web component should always send the `CutText` action to the server.
-pub struct VncWebClipboard {
+pub(crate) struct VncWebClipboard {
     backend_impl: Box<dyn VncClipboardBackendImpl>,
     is_upgraded: bool,
     ctx: VncWebClipboardCtx,
 }
 
 impl VncWebClipboard {
-    pub fn new(js_callbacks: JsClipboardCallbacks, input_channel: async_channel::Sender<UiEvent>) -> Self {
+    pub(crate) fn new(js_callbacks: JsClipboardCallbacks, input_channel: async_channel::Sender<UiEvent>) -> Self {
         Self {
             backend_impl: Box::new(text_only::TextOnlyClipboardBackend),
             is_upgraded: false,
@@ -66,7 +66,7 @@ impl VncWebClipboard {
         }
     }
 
-    pub fn on_process_clipboard_pdu(&mut self, pdu: Clipboard) -> anyhow::Result<()> {
+    pub(crate) fn on_process_clipboard_pdu(&mut self, pdu: Clipboard) -> anyhow::Result<()> {
         if !self.is_upgraded && matches!(pdu, Clipboard::Extended(ExtendedClipboard::Capabilities { .. })) {
             // Upgrade clipboard to extended mode
             self.backend_impl = Box::new(extended::ExtendedClipboardBackend {
@@ -78,7 +78,7 @@ impl VncWebClipboard {
         self.backend_impl.on_process_clipboard_pdu(&mut self.ctx, pdu)
     }
 
-    pub fn on_local_clipboard_changed(&mut self, clipboard_data: ClipboardData) -> anyhow::Result<()> {
+    pub(crate) fn on_local_clipboard_changed(&mut self, clipboard_data: ClipboardData) -> anyhow::Result<()> {
         self.backend_impl
             .on_local_clipboard_changed(&mut self.ctx, clipboard_data)
     }

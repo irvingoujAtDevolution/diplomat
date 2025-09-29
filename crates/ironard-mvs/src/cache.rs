@@ -7,7 +7,7 @@ use ironvnc_graphics::RGB8;
 const MVS_CACHE_MAX_SIZE: usize = 65000;
 
 #[derive(Debug)]
-pub struct MvsCache {
+pub(crate) struct MvsCache {
     cached: Vec<[RGB8; 64]>,
     // INVARIANT: next_cache_index < 65000 (MVS_CACHE_MAX_SIZE)
     next_cache_index: usize,
@@ -15,19 +15,19 @@ pub struct MvsCache {
 }
 
 impl MvsCache {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 
-    pub fn set_next_cache_index(&mut self, new_next_index: usize) {
+    pub(crate) fn set_next_cache_index(&mut self, new_next_index: usize) {
         self.next_cache_index = new_next_index;
     }
 
-    pub fn next_cache_index(&mut self) -> usize {
+    pub(crate) fn next_cache_index(&mut self) -> usize {
         self.next_cache_index
     }
 
-    pub fn shift_cache_entries(&mut self, dst_index: usize, from_index: usize) -> Result<(), Error> {
+    pub(crate) fn shift_cache_entries(&mut self, dst_index: usize, from_index: usize) -> Result<(), Error> {
         if from_index < dst_index {
             return Err(Error::Other {
                 context: ErrorContext::new("invalid index to shift cast entries")
@@ -60,7 +60,7 @@ impl MvsCache {
         Ok(())
     }
 
-    pub fn push(&mut self, cache: [RGB8; 64]) {
+    pub(crate) fn push(&mut self, cache: [RGB8; 64]) {
         if let Some(entry) = self.cached.get_mut(self.next_cache_index) {
             *entry = cache;
         } else {
@@ -70,7 +70,7 @@ impl MvsCache {
         self.next_cache_index += 1;
     }
 
-    pub fn get(&mut self, index: usize) -> Result<&[RGB8; 64], Error> {
+    pub(crate) fn get(&mut self, index: usize) -> Result<&[RGB8; 64], Error> {
         let cache = self.cached.get(index).ok_or_else(|| Error::Other {
             context: ErrorContext::new("Invalid MVS cache index").with_reason(format!(
                 "MVS cache index is {index} which is more that the limit({MVS_CACHE_MAX_SIZE})"
@@ -82,7 +82,7 @@ impl MvsCache {
         Ok(cache)
     }
 
-    pub fn last_accessed(&mut self) -> Result<&[RGB8; 64], Error> {
+    pub(crate) fn last_accessed(&mut self) -> Result<&[RGB8; 64], Error> {
         // We want to get the next cached tile after the last accessed one
         // (see https://github.com/Devolutions/freevnc/blob/250d80173f3b7d01fa6c2ceb3f819983e8ef6741/libfreevnc/mvs.c#L2092)
         self.get(self.last_accessed_index + 1)

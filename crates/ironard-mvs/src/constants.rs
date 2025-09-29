@@ -1,3 +1,8 @@
+#![allow(
+    unreachable_pub,
+    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+)]
+
 pub const MVS_LUMINANCE_QUANTIZATION: [u8; 64] = [
     16, 11, 11, 14, 24, 22, 24, 33, 11, 12, 11, 11, 26, 18, 19, 23, 13, 13, 14, 24, 20, 21, 22, 28, 13, 17, 14, 21, 23,
     25, 34, 34, 17, 22, 18, 25, 31, 32, 34, 44, 24, 20, 17, 27, 35, 40, 44, 54, 30, 35, 28, 30, 34, 44, 54, 64, 35, 30,

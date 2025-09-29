@@ -7,7 +7,7 @@ use crate::clipboard::format::{ClientFormatsMapping, MIME_TEXT, format_kind_to_m
 use crate::clipboard::{ClipboardData, ClipboardItem, VncClipboardBackendImpl, VncWebClipboardCtx};
 
 /// Text-only clipboard backend.
-pub struct TextOnlyClipboardBackend;
+pub(super) struct TextOnlyClipboardBackend;
 
 impl VncClipboardBackendImpl for TextOnlyClipboardBackend {
     fn on_process_clipboard_pdu(&mut self, ctx: &mut VncWebClipboardCtx, pdu: Clipboard) -> anyhow::Result<()> {

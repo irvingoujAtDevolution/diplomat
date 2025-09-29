@@ -264,7 +264,7 @@ pub fn encoding_data(
         .boxed()
 }
 
-pub fn rectangle_header() -> impl Strategy<Value = RectangleHeader> {
+pub(super) fn rectangle_header() -> impl Strategy<Value = RectangleHeader> {
     (
         // Big width and height values will cause high memory usage and time consuming generation of `Rectangle`s
         1..32_u16,

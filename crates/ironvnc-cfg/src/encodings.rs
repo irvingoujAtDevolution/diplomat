@@ -1,8 +1,8 @@
 #[cfg(target_arch = "wasm32")]
-pub use alloc::collections::BTreeSet as Set;
+use alloc::collections::BTreeSet as Set;
 use core::str::FromStr;
 #[cfg(not(target_arch = "wasm32"))]
-pub use std::collections::HashSet as Set;
+use std::collections::HashSet as Set;
 
 use anyhow::bail;
 use ironard_pdu::{

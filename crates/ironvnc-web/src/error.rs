@@ -7,7 +7,7 @@ pub(crate) struct IronError {
 }
 
 impl IronError {
-    pub fn with_kind(mut self, kind: IronErrorKind) -> Self {
+    pub(crate) fn with_kind(mut self, kind: IronErrorKind) -> Self {
         self.kind = kind;
         self
     }

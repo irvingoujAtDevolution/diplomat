@@ -9,12 +9,12 @@ use crate::raw::RawDecoder;
 
 /// Handler for the cursor pseudo-encoding (rectangle handler). Decodes cursor image internally and
 /// notifies the client via the session event.
-pub struct CursorImageDecoder {
+pub(crate) struct CursorImageDecoder {
     decoder: RawDecoder,
 }
 
 impl CursorImageDecoder {
-    pub fn new(decoder: RawDecoder) -> Self {
+    pub(crate) fn new(decoder: RawDecoder) -> Self {
         Self { decoder }
     }
 }

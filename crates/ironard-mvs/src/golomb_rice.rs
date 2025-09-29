@@ -15,6 +15,10 @@ fn read_leading_ones_count(reader: &mut BitReader<'_>) -> Result<usize, Error> {
     Ok(count)
 }
 
+#[allow(
+    unreachable_pub,
+    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+)]
 pub fn expand_dc_rice(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     let q = read_leading_ones_count(reader)?;
     check_bitreader!(reader.skip(1));
@@ -75,6 +79,10 @@ pub fn expand_dc_rice(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     Ok(i_val)
 }
 
+#[allow(
+    unreachable_pub,
+    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+)]
 pub fn expand_ac_rice_low(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     let mut lead_ones_count = read_leading_ones_count(reader)?;
     check_bitreader!(reader.skip(1));
@@ -130,6 +138,10 @@ pub fn expand_ac_rice_low(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     Ok(i_val)
 }
 
+#[allow(
+    unreachable_pub,
+    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+)]
 pub fn expand_ac_rice_high(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     let mut lead_ones_count = read_leading_ones_count(reader)?;
     check_bitreader!(reader.skip(1));
@@ -175,6 +187,10 @@ pub fn expand_ac_rice_high(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     Ok(i_val)
 }
 
+#[allow(
+    unreachable_pub,
+    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+)]
 pub fn expand_ac_special(reader: &mut BitReader<'_>, factor: i16, index: i16) -> Result<(u32, i16), Error> {
     let tp = u32::from(check_bitreader!(reader.read_u8(2)));
 

@@ -344,7 +344,7 @@ impl SecurityHandshake<SecurityType> for VeNCryptSecurityHandshake {
 struct VeNCryptNoSecurityHandshake(NoSecurityHandshake);
 
 impl VeNCryptNoSecurityHandshake {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self(NoSecurityHandshake)
     }
 }
@@ -377,7 +377,7 @@ impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptNoSecurityHandshake 
 struct VeNCryptVncAuthenticationHandshake(VncAuthenticationHandshake);
 
 impl VeNCryptVncAuthenticationHandshake {
-    pub fn new(vnc: VncAuthenticationHandshake) -> Self {
+    pub(crate) fn new(vnc: VncAuthenticationHandshake) -> Self {
         Self(vnc)
     }
 }

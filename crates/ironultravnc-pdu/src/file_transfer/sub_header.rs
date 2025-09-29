@@ -5,7 +5,7 @@ use ironvnc_core::{
 
 use super::ContentParam;
 
-pub struct UltraFileTransferSubHeader {
+pub(super) struct UltraFileTransferSubHeader {
     pub content_param: ContentParam,
     pub size: u32,
     pub length: usize,

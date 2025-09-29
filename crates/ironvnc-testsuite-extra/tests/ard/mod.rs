@@ -14,7 +14,7 @@ const DEFAULT_HEIGHT: u16 = 1080;
 
 type SessionKey = Secret<[u8; AES128_KEY_LEN]>;
 
-pub struct ArdSessionBuilder {
+pub(crate) struct ArdSessionBuilder {
     resolution_quality: ResolutionQuality,
     width: u16,
     height: u16,
@@ -22,7 +22,7 @@ pub struct ArdSessionBuilder {
 }
 
 impl ArdSessionBuilder {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         ArdSessionBuilder {
             resolution_quality: DEFAULT_RESOLUTION_QUALITY,
             width: DEFAULT_WIDTH,
@@ -31,27 +31,27 @@ impl ArdSessionBuilder {
         }
     }
 
-    pub fn with_resolution_quality(mut self, resolution_quality: ResolutionQuality) -> Self {
+    pub(crate) fn with_resolution_quality(mut self, resolution_quality: ResolutionQuality) -> Self {
         self.resolution_quality = resolution_quality;
         self
     }
 
-    pub fn with_width(mut self, width: u16) -> Self {
+    pub(crate) fn with_width(mut self, width: u16) -> Self {
         self.width = width;
         self
     }
 
-    pub fn with_height(mut self, height: u16) -> Self {
+    pub(crate) fn with_height(mut self, height: u16) -> Self {
         self.height = height;
         self
     }
 
-    pub fn with_session_key(mut self, session_key: SessionKey) -> Self {
+    pub(crate) fn with_session_key(mut self, session_key: SessionKey) -> Self {
         self.session_key = session_key;
         self
     }
 
-    pub fn build(self) -> (Session, ReadyToProcess) {
+    pub(crate) fn build(self) -> (Session, ReadyToProcess) {
         define_encoding_set! {
             pub struct ArdSessionEncodingSet => enum ArdSessionEncoding {
                 ArdDisplayInfo,

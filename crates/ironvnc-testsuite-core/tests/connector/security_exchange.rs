@@ -9,7 +9,7 @@ use ironvnc_testsuite_core::rfb::{payload, protocol_version, vnc_string};
 use proptest::prelude::*;
 use proptest::strategy::LazyJust;
 
-pub fn security_list_v37_supported_types() -> impl Strategy<Value = OwnedSecurityListV37> {
+pub(super) fn security_list_v37_supported_types() -> impl Strategy<Value = OwnedSecurityListV37> {
     prop_oneof![
         Just(SecurityListV37::Success {
             security_types: vec![SecurityType::NONE],
@@ -18,7 +18,7 @@ pub fn security_list_v37_supported_types() -> impl Strategy<Value = OwnedSecurit
     ]
 }
 
-pub fn security_choice_v33_supported_type() -> impl Strategy<Value = OwnedSecurityChoiceV33> {
+pub(super) fn security_choice_v33_supported_type() -> impl Strategy<Value = OwnedSecurityChoiceV33> {
     prop_oneof![
         Just(SecurityChoiceV33::Success {
             security_type: SecurityType::NONE,
@@ -27,7 +27,7 @@ pub fn security_choice_v33_supported_type() -> impl Strategy<Value = OwnedSecuri
     ]
 }
 
-pub fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &'static dyn Hint, Vec<u8>)> {
+pub(super) fn security_exchange_strategy() -> impl Strategy<Value = (ClientConnector, &'static dyn Hint, Vec<u8>)> {
     protocol_version().prop_flat_map(|version| {
         let into_connector = move || ClientConnector {
             state: ironvnc_connector::ClientConnectorState::ExchangeSecurity { version },

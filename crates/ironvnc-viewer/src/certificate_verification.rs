@@ -4,7 +4,7 @@ pub(super) mod danger {
     use ironvnc_cfg::danger::NoCertificateVerification;
     use tokio_rustls::rustls::ClientConfig;
 
-    pub fn create_insecure_config() -> ClientConfig {
+    pub(crate) fn create_insecure_config() -> ClientConfig {
         let mut config = ClientConfig::builder()
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(NoCertificateVerification))

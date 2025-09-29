@@ -6,7 +6,7 @@ use ironvnc::input::{Keysym, MouseButton, NO_SYMBOL, TouchPhase};
 use smallvec::SmallVec;
 
 #[derive(Debug, Clone)]
-pub enum InputEvent {
+pub(crate) enum InputEvent {
     Key {
         is_down: bool,
         key: Keysym,

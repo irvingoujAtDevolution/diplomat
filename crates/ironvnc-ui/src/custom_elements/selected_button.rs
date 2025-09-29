@@ -2,7 +2,7 @@ use iced::widget::button::{Status, Style};
 use iced_core::border::Radius;
 use iced_core::{Background, Border, Color, Theme};
 
-pub fn selected_button(_theme: &Theme, state: Status) -> Style {
+pub(crate) fn selected_button(_theme: &Theme, state: Status) -> Style {
     match state {
         Status::Active => Style {
             background: Some(Background::Color(Color::from_rgb(0.3, 0.3, 0.9))),

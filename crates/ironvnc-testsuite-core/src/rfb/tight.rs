@@ -3,7 +3,7 @@ use ironvnc_rfbext_pdu::encoding::{Tight, TightCompressionMethod, TightFilter};
 use proptest::collection::vec;
 use proptest::prelude::*;
 
-pub fn tight_encoding(width: usize, height: usize, pixel_format: PixelFormat) -> impl Strategy<Value = Vec<u8>> {
+pub(super) fn tight_encoding(width: usize, height: usize, pixel_format: PixelFormat) -> impl Strategy<Value = Vec<u8>> {
     let bytes_per_pixel = Tight::bytes_per_pixel(&pixel_format);
     prop_oneof![
         vec(prop::num::u8::ANY, bytes_per_pixel).prop_map(|data| (TightCompressionMethod::Fill, data)),
