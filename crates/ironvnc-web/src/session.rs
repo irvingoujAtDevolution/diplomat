@@ -589,9 +589,9 @@ impl iron_remote_desktop::Session for Session {
         Ok(())
     }
 
-    async fn on_clipboard_paste(&self, content: Self::ClipboardData) -> Result<(), Self::Error> {
+    async fn on_clipboard_paste(&self, content: &Self::ClipboardData) -> Result<(), Self::Error> {
         self.input_event_tx
-            .try_send(UiEvent::LocalClipboardChanged(content))
+            .try_send(UiEvent::LocalClipboardChanged(content.clone()))
             .context("input events channel is full")?;
 
         Ok(())
