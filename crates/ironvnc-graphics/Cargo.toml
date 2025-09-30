@@ -24,7 +24,7 @@ arbitrary = ["std", "dep:arbitrary"]
 ironvnc-core.workspace = true # for Error only
 arbitrary = { version = "1", features = ["derive"], optional = true }
 rgb = { version = "0.8", default-features = false }
-imgref = "1.11"
+imgref = "1.12"
 
 [lints]
 workspace = true
