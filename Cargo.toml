@@ -60,6 +60,9 @@ ironvnc-cfg = { version = "0.1", path = "crates/ironvnc-cfg" }
 tracing = "0.1"
 
 [workspace.lints.rust]
+# == Safer unsafe == #
+missing_unsafe_on_extern = "warn"
+unsafe_attr_outside_unsafe = "warn"
 
 # == Style, readability == #
 elided_lifetimes_in_paths = "warn"
