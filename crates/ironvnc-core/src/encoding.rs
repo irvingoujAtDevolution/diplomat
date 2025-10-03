@@ -53,6 +53,8 @@ impl EncodingId {
     pub const ZLIB_16GRAY: Self = Self(1001);
     /// ZLIB THOUSANDS Encoding
     pub const ZLIB_THOUSANDS: Self = Self(1002);
+    /// ARD AVC Media Streaming Encoding
+    pub const ARD_AVC: Self = Self(1010);
     /// ARD MVS Encoding
     pub const ARD_MVS: Self = Self(1011);
 
@@ -145,6 +147,12 @@ impl EncodingId {
     pub const ARD_CURSOR_IMAGE_ALPHA: Self = Self(1104);
     /// Apple Inc. ARD Display Info 2 Pseudo-encoding (by reverse engineering)
     pub const ARD_DISPLAY_INFO_2: Self = Self(1105);
+    /// Apple Inc. Vendor Keysym Pseudo-encoding (by reverse engineering)
+    pub const ARD_VENDOR_KEYSYM: Self = Self(1107); // TODO: Support this encoding
+    /// Apple Inc. Keyboard Input Pseudo-encoding (by reverse engineering)
+    pub const ARD_KEYBOARD_INPUT_SOURCE: Self = Self(1109); // TODO: Support this encoding
+    /// Apple Inc. Device Info Pseudo-encoding (by reverse engineering)
+    pub const ARD_DEVICE_INFO: Self = Self(1110); // TODO: Support this encoding
 
     // -- Other registered encodings -- //
 
@@ -237,6 +245,7 @@ impl EncodingId {
             Self::ZLIB_HALFTONE => Some("ZLIB_HALFTONE"),
             Self::ZLIB_16GRAY => Some("ZLIB_16GRAY"),
             Self::ZLIB_THOUSANDS => Some("ZLIB_THOUSANDS"),
+            Self::ARD_AVC => Some("ARD_AVC"),
             Self::ARD_MVS => Some("ARD_MVS"),
             Self::JPEG_QUALITY_LEVEL_0 => Some("JPEG_QUALITY_LEVEL_0"),
             Self::JPEG_QUALITY_LEVEL_1 => Some("JPEG_QUALITY_LEVEL_1"),
@@ -282,6 +291,9 @@ impl EncodingId {
             Self::ARD_DISPLAY_INFO => Some("ARD_DISPLAY_INFO"),
             Self::ARD_CURSOR_IMAGE_ALPHA => Some("ARD_CURSOR_IMAGE_ALPHA"),
             Self::ARD_DISPLAY_INFO_2 => Some("ARD_DISPLAY_INFO_2"),
+            Self::ARD_VENDOR_KEYSYM => Some("ARD_VENDOR_KEYSYM"),
+            Self::ARD_KEYBOARD_INPUT_SOURCE => Some("ARD_KEYBOARD_INPUT_SOURCE"),
+            Self::ARD_DEVICE_INFO => Some("ARD_DEVICE_INFO"),
             Self::ULTRA => Some("ULTRA"),
             Self::ULTRA_2 => Some("ULTRA_2"),
             Self::TRLE => Some("TRLE"),
