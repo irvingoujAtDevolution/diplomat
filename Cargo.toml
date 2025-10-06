@@ -70,6 +70,16 @@ unreachable_pub = "warn"
 
 [workspace.lints.clippy]
 
+# == Safer unsafe == #
+as_pointer_underscore = "warn"
+as_ptr_cast_mut = "warn"
+fn_to_numeric_cast_any = "warn"
+multiple_unsafe_ops_per_block = "warn"
+undocumented_unsafe_blocks = "warn"
+ptr_cast_constness = "warn"
+unnecessary_safety_comment = "warn"
+missing_safety_doc = "warn"
+
 # == Let’s not merge unintended == #
 print_stderr = "warn"
 print_stdout = "warn"
