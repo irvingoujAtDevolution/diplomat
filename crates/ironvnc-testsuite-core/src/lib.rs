@@ -1,4 +1,8 @@
 #![doc = include_str!("../README.md")]
+#![allow(
+    unused_crate_dependencies,
+    reason = "false positives because there is both a library and a binary"
+)]
 
 use ironvnc_core::{Decode, DecodeOwned, Encode, FindLength, ReadCursor, WriteCursor};
 

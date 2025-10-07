@@ -1,3 +1,8 @@
+#![allow(
+    unused_crate_dependencies,
+    reason = "false positives because there is both a library and a binary"
+)]
+
 #[macro_use]
 extern crate tracing;
 

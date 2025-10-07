@@ -437,7 +437,6 @@ dependencies = [
  "rand_chacha",
  "rsa",
  "sha1",
- "tracing",
 ]
 
 [[package]]
@@ -479,7 +478,6 @@ dependencies = [
 name = "ironultravnc-impl"
 version = "0.1.0"
 dependencies = [
- "aes",
  "anyhow",
  "arbitrary",
  "cbc",
@@ -559,7 +557,6 @@ dependencies = [
 name = "ironvnc-chat"
 version = "0.1.0"
 dependencies = [
- "ironvnc-core",
  "ironvnc-session",
 ]
 
@@ -753,7 +750,6 @@ name = "ironvnc-vmware-impl"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "arbitrary",
  "bitflags 2.9.2",
  "ironvnc-core",
  "ironvnc-graphics",

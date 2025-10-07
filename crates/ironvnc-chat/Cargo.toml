@@ -13,14 +13,12 @@ categories.workspace = true
 
 [features]
 default = []
-std = ["ironvnc-core/std"]
 
 [lib]
 doctest = false
 test = false
 
 [dependencies]
-ironvnc-core.workspace = true
 ironvnc-session.workspace = true
 
 [lints]

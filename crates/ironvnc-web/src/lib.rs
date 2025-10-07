@@ -1,6 +1,10 @@
 #![doc = include_str!("../README.md")]
 #![allow(clippy::new_without_default)] // Default trait can’t be used by wasm consumer anyway
 
+// Silence the unused_crate_dependencies lint
+// These crates are added just to enable additional WASM features.
+use {chrono as _, getrandom as _, ring as _, rustls_pki_types as _, time as _};
+
 #[macro_use]
 extern crate tracing;
 

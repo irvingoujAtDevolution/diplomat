@@ -2247,7 +2247,6 @@ dependencies = [
  "rand_chacha 0.9.0",
  "rsa",
  "sha1 0.11.0-rc.2",
- "tracing",
 ]
 
 [[package]]
@@ -2289,7 +2288,6 @@ dependencies = [
 name = "ironultravnc-impl"
 version = "0.1.0"
 dependencies = [
- "aes",
  "anyhow",
  "arbitrary",
  "cbc",
@@ -2418,7 +2416,6 @@ dependencies = [
 name = "ironvnc-chat"
 version = "0.1.0"
 dependencies = [
- "ironvnc-core",
  "ironvnc-session",
 ]
 
@@ -2435,7 +2432,6 @@ dependencies = [
  "ironvnc-core",
  "tokio",
  "tracing",
- "windows",
 ]
 
 [[package]]
@@ -2538,7 +2534,6 @@ name = "ironvnc-idrac-impl"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "arbitrary",
  "ironvnc-chat",
  "ironvnc-core",
  "ironvnc-idrac-pdu",
@@ -2565,19 +2560,10 @@ dependencies = [
 [[package]]
 name = "ironvnc-qemu-impl"
 version = "0.1.0"
-dependencies = [
- "arbitrary",
- "ironvnc-core",
- "tracing",
-]
 
 [[package]]
 name = "ironvnc-qemu-pdu"
 version = "0.1.0"
-dependencies = [
- "arbitrary",
- "ironvnc-core",
-]
 
 [[package]]
 name = "ironvnc-rfbext-impl"
@@ -2651,7 +2637,6 @@ name = "ironvnc-session"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "arbitrary",
  "ironvnc-clipboard-types",
  "ironvnc-core",
  "ironvnc-graphics",
@@ -2826,7 +2811,6 @@ dependencies = [
  "tracing-subscriber",
  "transport",
  "walkdir",
- "windows",
  "zip",
 ]
 
@@ -2835,7 +2819,6 @@ name = "ironvnc-vmware-impl"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "arbitrary",
  "bitflags 2.9.4",
  "ironvnc-core",
  "ironvnc-graphics",

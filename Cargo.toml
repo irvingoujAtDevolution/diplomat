@@ -64,6 +64,10 @@ tracing = "0.1"
 missing_unsafe_on_extern = "warn"
 unsafe_attr_outside_unsafe = "warn"
 
+# == Compile-time / optimization == #
+unused_crate_dependencies = "warn"
+unused_macro_rules = "warn"
+
 # == Style, readability == #
 elided_lifetimes_in_paths = "warn"
 unreachable_pub = "warn"

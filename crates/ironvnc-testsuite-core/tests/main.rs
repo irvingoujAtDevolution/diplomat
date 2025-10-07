@@ -9,6 +9,11 @@
 //! Cargo will run all tests from a single binary in parallel, but
 //! binaries themselves are run sequentially.
 
+#![allow(
+    unused_crate_dependencies,
+    reason = "false positives because there is both a library and a binary"
+)]
+
 mod ard;
 mod connector;
 mod core;

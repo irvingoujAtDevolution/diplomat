@@ -22,22 +22,19 @@ test = false
 ironvnc-core = { workspace = true, features = ["std"] }
 ironvnc-clipboard-types.workspace = true
 ironrdp-cliprdr = { version = "0.4", optional = true }
-ironrdp-cliprdr-format = { version = "0.1" }
-ironrdp-cliprdr-native = { version = "0.4", optional = true}
+ironrdp-cliprdr-format = "0.1"
 
 anyhow = "1"
 flate2 = { version = "1.1", features = ["zlib-rs"] }
 tokio = { version = "1.47", default-features = false, features = ["sync"] }
 tracing.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+ironrdp-cliprdr-native = "0.4"
+
 [features]
 default = []
-cliprdr-proxy = ["dep:ironrdp-cliprdr", "dep:ironrdp-cliprdr-native"]
-
-[target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = [
-    "Win32_Foundation",
-] }
+cliprdr-proxy = ["dep:ironrdp-cliprdr"]
 
 [lints]
 workspace = true

@@ -25,7 +25,6 @@ ironvnc-core.workspace = true
 ironvnc-connector.workspace = true
 ironvnc-rfc6143-impl.workspace = true
 ironrealvnc-pdu.workspace = true
-tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 
 # for the RSA-AES authentication security type

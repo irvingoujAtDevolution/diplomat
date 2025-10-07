@@ -18,7 +18,7 @@ test = false
 [features]
 default = []
 std = ["ironvnc-core/std"]
-arbitrary = ["std", "dep:arbitrary", "ironvnc-core/arbitrary"]
+arbitrary = ["std", "ironvnc-core/arbitrary"]
 
 [dependencies]
 ironvnc-core.workspace = true
@@ -27,7 +27,6 @@ ironvnc-clipboard-types.workspace = true
 ironvnc-graphics.workspace = true # FIXME(@CBenoit): the only required type is Framebuffer. It’s possible to remove this dependency in the future.
 tracing.workspace = true
 anyhow = "1.0"
-arbitrary = { version = "1", features = ["derive"], optional = true }
 time = { version = "0.3", default-features = false }
 
 [lints]

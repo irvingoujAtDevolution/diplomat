@@ -18,7 +18,6 @@ test = false
 [features]
 default = []
 std = ["ironvnc-core/std"]
-arbitrary = ["std", "dep:arbitrary"]
 
 [dependencies]
 ironvnc-core.workspace = true
@@ -29,7 +28,6 @@ ironvnc-graphics.workspace = true
 ironvnc-rfc6143-impl.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 ironvnc-input.workspace = true
-arbitrary = { version = "1", features = ["derive"], optional = true }
 time = { version = "0.3", default-features = false }
 bitflags = "2.9"
 anyhow = "1.0"
