@@ -68,6 +68,9 @@ unsafe_attr_outside_unsafe = "warn"
 elided_lifetimes_in_paths = "warn"
 unreachable_pub = "warn"
 
+# == Extra-pedantic == #
+unit_bindings = "warn"
+
 [workspace.lints.clippy]
 
 # == Safer unsafe == #
