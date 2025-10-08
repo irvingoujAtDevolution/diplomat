@@ -3,9 +3,6 @@
 // Silence the unused_crate_dependencies lint.
 use {rand_chacha as _, tracing_subscriber as _};
 
-#[macro_use]
-extern crate tracing;
-
 pub mod certificate_verification;
 pub mod chat;
 pub mod cli;

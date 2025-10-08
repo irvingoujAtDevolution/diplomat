@@ -8,6 +8,7 @@ use ironvnc_idrac_pdu::client_messages::Key2;
 use ironvnc_idrac_pdu::{AccessMode, IDRAC_MESSAGE_TYPE};
 use ironvnc_rfc6143_pdu::initialisation::Rfc6143ServerInit;
 use ironvnc_session::{MustPoll, ReadyToProcess, Session, SessionBuilder, SessionEvent};
+use tracing::trace;
 
 pub struct IdracFilter {
     session: Session,

@@ -12,6 +12,7 @@ use ironvnc_session::{
     ChatEvent, MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionPreset, SessionResult,
     make_action_handler,
 };
+use tracing::debug;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct IDracContext {

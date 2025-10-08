@@ -3,9 +3,6 @@
 
 extern crate alloc;
 
-#[macro_use]
-extern crate tracing;
-
 cfg_if::cfg_if! {
    if #[cfg(feature = "internal")] {
         pub mod constants;
@@ -36,6 +33,7 @@ use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
 use ironvnc_core::{Decode, Error, ErrorContext, FindLength, ReadCursor, cast_int, ensure_size};
 use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, Img, ImgExt, ImgRef, PixelsDecoder, RGB8, Region};
+use tracing::{debug, trace};
 use wide::i16x8;
 
 use crate::cache::MvsCache;

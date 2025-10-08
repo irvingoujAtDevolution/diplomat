@@ -42,6 +42,7 @@ use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
+use tracing::{debug, error, info, instrument, trace, warn};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlCanvasElement;

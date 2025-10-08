@@ -31,6 +31,7 @@ use ironvnc_session::{
     SessionCallback, SessionCtx, SessionEvent, SessionPreset, SessionResult, make_action_handler,
     make_rectangle_handler,
 };
+use tracing::{debug, error, trace};
 
 use crate::AES128_KEY_LEN;
 use crate::cursor::ArdCursorImageDecoder;

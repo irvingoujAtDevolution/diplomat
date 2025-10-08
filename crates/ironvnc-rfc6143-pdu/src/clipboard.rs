@@ -1,7 +1,8 @@
 use core::fmt::Debug;
 
 use ironvnc_core::{
-    Decode, Encode, Error, ErrorContext, FindLength, IntoOwned, Padding, ReadCursor, VncStr, WriteCursor,
+    Decode, Encode, Error, ErrorContext, FindLength, IntoOwned, Padding, ReadCursor, VncStr, WriteCursor, cast_length,
+    ensure_size,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

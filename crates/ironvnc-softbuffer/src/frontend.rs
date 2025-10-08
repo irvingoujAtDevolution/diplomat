@@ -6,6 +6,7 @@ use anyhow::Context as _;
 use ironvnc_clipboard::CliprdrProxyTx;
 use ironvnc_input::{Keysym, NO_SYMBOL};
 use softbuffer::Surface;
+use tracing::{debug, error, info, trace, warn};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize, PhysicalSize};
 use winit::event::{self, KeyEvent, TouchPhase, WindowEvent};

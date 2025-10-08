@@ -15,6 +15,7 @@ use ironvnc_file_transfer::{
 };
 use ironvnc_session::SessionResult;
 use simd_adler32::adler32;
+use tracing::{debug, warn};
 
 const ULTRA_PARTIAL_FILE_PREFIX: &str = "UVNCPFT-";
 const ULTRA_ZIPPED_DIRECTORY_PREFIX: &str = "!UVNCDIR-";

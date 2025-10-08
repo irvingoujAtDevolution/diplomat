@@ -8,6 +8,7 @@ use ironvnc_connector::{
 use ironvnc_core::{SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use tracing::{debug, info, instrument, trace};
 
 use crate::framed::{Framed, FramedRead, FramedWrite};
 

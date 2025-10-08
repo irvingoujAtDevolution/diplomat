@@ -12,6 +12,7 @@ use ironvnc_graphics::{COLOR_DARK, Framebuffer, PointerIcon};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, MouseButtonMask};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, FramebufferUpdateContext};
+use tracing::{trace, warn};
 
 use crate::{
     ActionHandler, EventQueue, Extensions, FramebufferOp, FramebufferOpQueue, FramebufferUpdateHandler, IntoBox,

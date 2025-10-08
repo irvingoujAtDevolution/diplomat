@@ -10,6 +10,7 @@ use ironvnc_connector::{
 use ironvnc_core::{Decode, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 use ironvnc_rfc6143_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityListV37};
+use tracing::debug;
 
 #[rustfmt::skip]
 #[cfg(feature = "arbitrary")]

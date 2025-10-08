@@ -1,4 +1,6 @@
-use ironvnc_core::{Encoding, EncodingId, Error, PixelFormat, ReadCursor, WriteCursor};
+use ironvnc_core::{
+    Encoding, EncodingId, Error, PixelFormat, ReadCursor, WriteCursor, define_encoding_set, ensure_size,
+};
 
 define_encoding_set! {
     /// Encoding set defined in RFC 6143

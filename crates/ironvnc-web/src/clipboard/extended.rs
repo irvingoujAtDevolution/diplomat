@@ -6,6 +6,7 @@ use ironvnc_clipboard::format::FormatKind;
 use ironvnc_clipboard::format::conversion::{convert_from_vnc, convert_to_vnc};
 use ironvnc_clipboard::format::encoding::{compress_formats, decode_formats};
 use ironvnc_clipboard_types::{Action, Clipboard, ClipboardFormat, ExtendedClipboard};
+use tracing::{error, info, warn};
 
 use crate::clipboard::format::{ClientFormatsMapping, ServerFormatsMapping, format_kind_to_mime, mime_to_format_kind};
 use crate::clipboard::{ClipboardData, ClipboardItem, VncClipboardBackendImpl, VncWebClipboardCtx};

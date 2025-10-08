@@ -4,6 +4,7 @@ use ironvnc_graphics::{Framebuffer, PixelsDecoder, PointerIcon, Region};
 use ironvnc_rfc6143_pdu::encoding::CursorImage;
 use ironvnc_session::{DisplayCtx, RectangleHandler, SessionEvent};
 use rgb::{RGB8, RGBA8};
+use tracing::{trace, warn};
 
 use crate::raw::RawDecoder;
 

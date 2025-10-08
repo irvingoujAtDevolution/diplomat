@@ -3,6 +3,7 @@ use ironvnc_clipboard_types::Clipboard;
 use ironvnc_softbuffer::{ChatUiEvent, FileTransferUiEvent, UiEvent};
 use ironvnc_ui::{ClientChatMessageSender, DisplaySelector, FileTransferUiMessageSender};
 use tokio::sync::mpsc;
+use tracing::error;
 
 #[derive(Clone)]
 pub struct VncUiEventHandler {

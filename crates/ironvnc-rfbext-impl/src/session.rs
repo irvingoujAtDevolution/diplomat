@@ -12,6 +12,7 @@ use ironvnc_session::{
     MessageHandler, Session, SessionCtx, SessionEvent, SessionPreset, SessionResult, SetDesktopSizeAction,
     make_action_handler, make_message_handler, make_rectangle_handler,
 };
+use tracing::{debug, info};
 
 use crate::graphics::HextileDecoder;
 use crate::{ServerCutTextHandler, TightDecoder, graphics, on_cut_text_extended};

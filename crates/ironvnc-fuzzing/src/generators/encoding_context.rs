@@ -1,3 +1,4 @@
+use arbitrary::Arbitrary;
 use ironvnc_core::PixelFormat;
 use ironvnc_graphics::{Framebuffer, Region};
 

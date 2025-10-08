@@ -15,6 +15,7 @@ use ironvnc_connector::{
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
+use tracing::debug;
 
 use crate::initialization::TightServerInitDecoder;
 use crate::security_handshake::unix_login::TightUnixLoginSecurityHandshake;

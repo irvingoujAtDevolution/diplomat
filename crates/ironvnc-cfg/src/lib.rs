@@ -1,9 +1,6 @@
 extern crate alloc;
 extern crate core;
 
-#[macro_use]
-extern crate tracing;
-
 mod ard_quality_mode;
 mod certificate_verification;
 mod encodings;

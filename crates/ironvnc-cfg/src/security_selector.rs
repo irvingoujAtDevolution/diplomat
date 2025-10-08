@@ -8,6 +8,7 @@ use ironvnc_core::SecurityType;
 use ironvnc_rfbext_impl::DhSecurityHandshake;
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
+use tracing::debug;
 
 #[derive(Copy, Clone, Debug)]
 pub struct IronSecuritySelector;

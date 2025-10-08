@@ -8,6 +8,7 @@ use ironvnc_graphics::{Framebuffer, PixelsDecoder, PointerIcon, Region};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_session::{RectangleHandler, SessionEvent};
 use rgb::{RGB8, RGBA8};
+use tracing::{error, trace, warn};
 
 /// Handler for the ARD cursor pseudo-encoding (rectangle handler). Decodes cursor image internally
 /// and notifies the client via the session event.

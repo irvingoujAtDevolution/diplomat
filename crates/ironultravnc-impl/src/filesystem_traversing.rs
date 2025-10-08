@@ -8,6 +8,7 @@ use ironvnc_session::{
     ContentType, FileTransferEvent, RemoteObject, RemoteObjectType, SessionCtx, SessionEvent, SessionResult,
 };
 use time::OffsetDateTime;
+use tracing::debug;
 
 pub(crate) fn handle_directory_packet(packet: DirectoryPacket<'_>, ctx: &mut SessionCtx) -> SessionResult<()> {
     struct EnteredFolder {

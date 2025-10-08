@@ -5,6 +5,7 @@ use reqwest;
 use reqwest::{Client, Url};
 use serde::de::Visitor;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+use tracing::trace;
 
 use crate::certificate_verification;
 

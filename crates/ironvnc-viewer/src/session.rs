@@ -56,6 +56,7 @@ use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite};
+use tracing::{debug, error, info, instrument, trace, warn};
 
 use crate::certificate_verification;
 use crate::cli::IDracCommand;

@@ -5,6 +5,7 @@ use anyhow::Context;
 use ironvnc_core::{Encode as _, EncodingId, EncodingSet, PixelFormat, RectangleHeader, WriteBuf, cast_int};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, SetEncodings, SetPixelFormat};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
+use tracing::{debug, info};
 
 use crate::desktop_size::DesktopSize;
 use crate::{

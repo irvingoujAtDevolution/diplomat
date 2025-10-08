@@ -11,6 +11,7 @@ use ironvnc::file_transfer::{
     StorageRead, StorageRename, StorageWrite, ZipArchiver,
 };
 use native_dialog::FileDialogBuilder;
+use tracing::{debug, trace};
 use zip::write::SimpleFileOptions;
 
 /// A [`FileSystemProvider`] implementation.

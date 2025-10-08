@@ -1,8 +1,5 @@
 #![doc = include_str!("../README.md")]
 
-#[macro_use]
-extern crate tracing;
-
 mod file_transfer_ui;
 mod frontend;
 mod handle;

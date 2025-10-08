@@ -111,7 +111,7 @@ macro_rules! encode_string {
 macro_rules! decode_string {
     ($buf:ident, $name:expr, $field:expr) => {{
         $crate::ensure_size!(name: $name, in: $buf, size: 4);
-        let length: usize = cast_length!($buf.read_u32(), $name, $field)?;
+        let length: usize = $crate::cast_length!($buf.read_u32(), $name, $field)?;
         $crate::ensure_size!(name: $name, in: $buf, size: length);
         VncStr::from_slice($buf.read_slice(length))
     }};

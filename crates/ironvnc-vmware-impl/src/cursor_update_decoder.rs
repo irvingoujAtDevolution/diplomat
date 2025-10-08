@@ -3,6 +3,7 @@ use ironvnc_graphics::{Framebuffer, PixelsDecoder, RGB8, RGBA8, Region, validate
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_session::{RectangleHandler, SessionCtx, SessionEvent, SessionResult};
 use ironvnc_vmware_pdu::server_messages::VmrcCursorUpdate;
+use tracing::{trace, warn};
 
 pub struct VmrcCursorUpdateDecoder {
     decoder: RawDecoder,

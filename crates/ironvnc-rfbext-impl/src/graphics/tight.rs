@@ -6,6 +6,7 @@ use ironvnc_graphics::{DecodePixelFn, Framebuffer, PixelsDecoder, Region, get_de
 use ironvnc_rfbext_pdu::encoding::{Tight, TightCompressionMethod, TightFilter};
 use png::{Decoder, Transformations};
 use rgb::{RGB, RGB8};
+use tracing::{debug, trace};
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;

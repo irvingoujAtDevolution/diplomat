@@ -3,9 +3,6 @@
     reason = "false positives because there is both a library and a binary"
 )]
 
-#[macro_use]
-extern crate tracing;
-
 use anyhow::Context as _;
 use ironvnc::connector::GenericAuthIdentity;
 use ironvnc_cfg::jpeg_quality_level_to_encoding_id;
@@ -17,6 +14,7 @@ use ironvnc_viewer::select_display::NativeDisplaySelectFactory;
 use ironvnc_viewer::session::{SessionOptions, TunnelSettings, VncSession};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
+use tracing::{debug, error, trace};
 
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();

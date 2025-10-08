@@ -18,6 +18,7 @@ use ironvnc_vmware_pdu::server_messages::{
     VmrcStampUpdate,
 };
 use time::{Duration, OffsetDateTime};
+use tracing::{debug, error, info, trace};
 
 use crate::cursor_update_decoder::VmrcCursorUpdateDecoder;
 use crate::input::{VmrcKeyboard, VmrcMouseButtonMask};

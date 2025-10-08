@@ -17,6 +17,7 @@ use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::{
     NoSecurityHandshake, Rfc6143ServerInitDecoder, VncAuthenticationAuthIdentity, VncAuthenticationHandshake,
 };
+use tracing::{debug, warn};
 
 pub use self::plain::VeNCryptPlainSecurityHandshake;
 pub use self::x509::VeNCryptX509Handshake;

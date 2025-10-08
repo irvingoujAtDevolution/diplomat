@@ -7,6 +7,7 @@ use ironvnc_session::{
     MessageHandler, Session, SessionAction, SessionCtx, SessionEvent, SessionResult, make_action_handler,
     make_message_handler,
 };
+use tracing::{debug, trace, warn};
 
 use crate::cursor::CursorImageDecoder;
 
