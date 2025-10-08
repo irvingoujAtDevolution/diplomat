@@ -7,6 +7,9 @@ pub mod format;
 
 #[cfg(feature = "cliprdr-proxy")]
 pub use ironrdp_cliprdr::backend::{ClipboardMessage as CliprdrMessage, ClipboardMessageProxy as CliprdrMessageSender};
+// This crate is used only on Windows platform with `cliprdr-proxy` feature enabled.
+#[cfg(windows)]
+use ironrdp_cliprdr_native as _;
 #[cfg(feature = "cliprdr-proxy")]
 pub use proxy::{ClientClipboardMessageSender, CliprdrProxy, CliprdrProxyRx, CliprdrProxyTx, cliprdr_proxy_channel};
 #[cfg(all(windows, feature = "cliprdr-proxy"))]
