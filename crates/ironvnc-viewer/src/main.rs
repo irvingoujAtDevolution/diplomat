@@ -3,12 +3,15 @@
     reason = "false positives because there is both a library and a binary"
 )]
 
+use std::io::IsTerminal;
+use std::{env, io};
+
 use anyhow::Context as _;
 use ironvnc::connector::GenericAuthIdentity;
 use ironvnc_cfg::jpeg_quality_level_to_encoding_id;
 use ironvnc_softbuffer::Frontend;
 use ironvnc_viewer::chat::NativeChatFactory;
-use ironvnc_viewer::cli::Args;
+use ironvnc_viewer::cli::{Args, Coloring};
 use ironvnc_viewer::file_transfer_ui::NativeFileTransferUiFactory;
 use ironvnc_viewer::select_display::NativeDisplaySelectFactory;
 use ironvnc_viewer::session::{SessionOptions, TunnelSettings, VncSession};
@@ -18,7 +21,7 @@ use tracing::{debug, error, trace};
 
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
-    setup_logger();
+    setup_logger(args.coloring);
 
     debug!("Args: {args:?}");
 
@@ -121,7 +124,7 @@ fn init_clipboard_windows(
     Ok((clipboard_guard, cliprdr_proxy))
 }
 
-fn setup_logger() {
+fn setup_logger(coloring: Coloring) {
     use std::panic;
 
     use tracing_subscriber::{EnvFilter, fmt};
@@ -130,11 +133,46 @@ fn setup_logger() {
         "info,ironvnc_clipboard=debug,ironvnc_viewer=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",
     ));
 
-    fmt().with_env_filter(filter).compact().init();
+    let ansi = guess_ansi(coloring);
+
+    fmt()
+        .with_env_filter(filter)
+        .with_writer(io::stderr)
+        .with_ansi(ansi)
+        .compact()
+        .init();
 
     panic::set_hook(Box::new(move |panic_info| {
         error!(%panic_info);
     }));
+}
+
+fn guess_ansi(coloring: Coloring) -> bool {
+    match coloring {
+        Coloring::Never => false,
+        Coloring::Always => true,
+        Coloring::Auto => {
+            if env::var("NO_COLOR").is_ok() {
+                return false;
+            }
+
+            match env::var("FORCE_COLOR").as_deref() {
+                Ok("0" | "false" | "no" | "off") => return false,
+                Ok(_) => return true,
+                Err(_) => {}
+            }
+
+            if io::stderr().is_terminal() {
+                if let Ok("dumb") = env::var("TERM").as_deref() {
+                    return false;
+                }
+
+                return true;
+            }
+
+            false
+        }
+    }
 }
 
 fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {

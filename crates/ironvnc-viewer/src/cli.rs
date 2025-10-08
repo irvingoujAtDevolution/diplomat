@@ -1,4 +1,4 @@
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use ironvnc::core::{PixelFormat, Secret};
 use ironvnc::session::{DesktopSize, ResolutionQuality};
 use ironvnc_cfg::{
@@ -138,6 +138,23 @@ pub struct Args {
     /// Specific for iDRAC.
     #[arg(long)]
     pub force_firmware_v7: Option<bool>,
+
+    /// Controls colored output.
+    ///
+    /// <COLORING> is one of:
+    ///
+    /// - `never`: never use color.
+    ///
+    /// - `always`: always use color (even if piped).
+    ///
+    /// - `auto` (default): use color when writing to a terminal that supports it.
+    ///
+    /// In `auto` mode, we honor environment variables:
+    /// `NO_COLOR`: disables color; `FORCE_COLOR=0/1` disables/enables color.
+    ///
+    /// If none is set, color is enabled only for TTY outputs and when `TERM` is not `dumb`.
+    #[arg(long = "color", default_value = "auto")]
+    pub coloring: Coloring,
 }
 
 impl Args {
@@ -196,4 +213,11 @@ pub enum IDracCommand {
         #[arg(long)]
         state: bool,
     },
+}
+
+#[derive(ValueEnum, Clone, Copy, Debug)]
+pub enum Coloring {
+    Never,
+    Always,
+    Auto,
 }
