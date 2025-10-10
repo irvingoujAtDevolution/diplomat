@@ -33,7 +33,7 @@ impl FindLength for Audio<'_> {
 }
 impl<'a> Audio<'a> {
     // Can't implement Decode trait since we need to pass length to validate length.
-    pub fn decode_cursor<'de: 'a>(src: &mut ReadCursor<'de>, length: usize) -> Result<Self, Error> {
+    pub fn decode_cursor(src: &mut ReadCursor<'a>, length: usize) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
         let data_length: usize = cast_length!(src.read_i32(), "length")?;
 

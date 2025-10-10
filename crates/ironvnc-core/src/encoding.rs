@@ -839,9 +839,9 @@ impl<'data> Rectangle<'data> {
 impl<'data> crate::ArbitraryWithContext<'data> for Rectangle<'data> {
     type Context<'ctx> = (&'ctx dyn EncodingSet, PixelFormat);
 
-    fn arbitrary_with_context<'ctx>(
+    fn arbitrary_with_context(
         u: &mut arbitrary::Unstructured<'data>,
-        ctx: Self::Context<'ctx>,
+        ctx: Self::Context<'_>,
     ) -> arbitrary::Result<Self> {
         let header = RectangleHeader::arbitrary_with_context(u, ctx.0)?;
 

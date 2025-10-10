@@ -6,5 +6,5 @@ pub trait ArbitraryWithContext<'a>: Sized {
     type Context<'ctx>;
 
     /// Generates an arbitrary value of the implementing type with a given context.
-    fn arbitrary_with_context<'ctx>(u: &mut Unstructured<'a>, ctx: Self::Context<'ctx>) -> arbitrary::Result<Self>;
+    fn arbitrary_with_context(u: &mut Unstructured<'a>, ctx: Self::Context<'_>) -> arbitrary::Result<Self>;
 }

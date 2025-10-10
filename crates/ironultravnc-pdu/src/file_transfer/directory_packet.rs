@@ -31,7 +31,7 @@ impl<'a> FileData<'a> {
          + 2 /* padding */;
 
     // Can't implement Decode trait since we need to pass length to find out the file name size.
-    pub fn decode_cursor<'de: 'a>(src: &mut ReadCursor<'de>, length: usize) -> Result<Self, Error> {
+    pub fn decode_cursor(src: &mut ReadCursor<'a>, length: usize) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
         if length < FileData::FIXED_PART_SIZE {
@@ -78,7 +78,7 @@ impl<'a> FileData<'a> {
         })
     }
 
-    pub fn decode<'de: 'a>(src: &'de [u8]) -> Result<Self, Error> {
+    pub fn decode(src: &'a [u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_cursor(&mut cursor, src.len())
     }

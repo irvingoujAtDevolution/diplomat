@@ -164,7 +164,7 @@ impl EncodeBody for FramebufferUpdate<'_> {
 }
 
 impl<'de> DecodeWithContext<'de> for FramebufferUpdate<'de> {
-    fn decode_cursor_with_context<'ctx>(src: &mut ReadCursor<'de>, ctx: Self::Context<'ctx>) -> Result<Self, Error> {
+    fn decode_cursor_with_context(src: &mut ReadCursor<'de>, ctx: Self::Context<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
         let message_type = src.read_u8();
@@ -215,10 +215,7 @@ impl<'a> arbitrary::Arbitrary<'a> for FramebufferUpdate<'a> {
 impl<'a> ironvnc_core::ArbitraryWithContext<'a> for FramebufferUpdate<'a> {
     type Context<'ctx> = &'ctx FramebufferUpdateContext<'ctx>;
 
-    fn arbitrary_with_context<'ctx>(
-        u: &mut arbitrary::Unstructured<'a>,
-        ctx: Self::Context<'ctx>,
-    ) -> arbitrary::Result<Self> {
+    fn arbitrary_with_context(u: &mut arbitrary::Unstructured<'a>, ctx: Self::Context<'_>) -> arbitrary::Result<Self> {
         let number_of_rectangles = u.int_in_range(0..=8)?;
 
         let rectangles = (0..number_of_rectangles)

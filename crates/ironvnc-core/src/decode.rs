@@ -58,13 +58,13 @@ where
 /// PDU that can be decoded from a binary input and provided context.
 pub trait DecodeWithContext<'de>: Sized + NeedsContext {
     /// Decodes PDU from a binary input with provided context.
-    fn decode_with_context<'ctx>(src: &'de [u8], ctx: Self::Context<'ctx>) -> Result<Self, Error> {
+    fn decode_with_context(src: &'de [u8], ctx: Self::Context<'_>) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_cursor_with_context(&mut cursor, ctx)
     }
 
     /// Decodes PDU from a [`ReadCursor`] with provided context.
-    fn decode_cursor_with_context<'ctx>(src: &mut ReadCursor<'de>, ctx: Self::Context<'ctx>) -> Result<Self, Error>;
+    fn decode_cursor_with_context(src: &mut ReadCursor<'de>, ctx: Self::Context<'_>) -> Result<Self, Error>;
 }
 
 /// Decodes a PDU from the given buffer.

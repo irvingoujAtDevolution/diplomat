@@ -5,7 +5,7 @@ pub mod ffi {
     #[diplomat::opaque]
     pub struct SliceU8<'a>(pub &'a [u8]);
 
-    impl<'a> SliceU8<'a> {
+    impl SliceU8<'_> {
         pub fn len(&self) -> usize {
             self.0.len()
         }
