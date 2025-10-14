@@ -105,6 +105,9 @@ print_stdout = "warn"
 dbg_macro = "warn"
 todo = "warn"
 
+# == Style, readability == #
+clone_on_ref_ptr = "warn"
+
 # Enable a few optimizations because image processing is CPU intensive
 [profile.dev]
 opt-level = 1
