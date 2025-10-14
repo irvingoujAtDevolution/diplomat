@@ -29,7 +29,7 @@ arbitrary = { version = "1", features = ["derive"], optional = true }
 
 # for the RSA-AES authentication security type
 rand_chacha = { version = "0.9", optional = true, features = ["os_rng"] }
-rsa = { version = "0.10.0-rc.8", default-features = false }
+rsa = { version = "0.10.0-rc.9", default-features = false }
 # The `aes` compatible version of `eax` is not released yet. So using for the git depedency for now.
 eax = { git = "https://github.com/RustCrypto/AEADs.git", rev = "90e186", default-features = false, features = ["alloc"] }
 sha1 = { version = "0.11.0-rc.2", default-features = false }
