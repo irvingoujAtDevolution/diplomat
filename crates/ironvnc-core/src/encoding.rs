@@ -19,7 +19,7 @@ pub struct EncodingId(i32);
 
 impl EncodingId {
     /// Size of an encoding ID number when encoded using a 32-bit signed integer
-    pub const S32_LENGTH: usize = core::mem::size_of::<i32>();
+    pub const S32_LENGTH: usize = size_of::<i32>();
 
     // -- Encodings (actually updating the framebuffer) -- //
 

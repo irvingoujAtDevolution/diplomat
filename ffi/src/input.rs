@@ -235,7 +235,7 @@ impl From<ffi::MouseButton> for ironvnc::input::MouseButton {
     }
 }
 
-fn to_keysym(named_key: ffi::NamedKey, location: ffi::KeyLocation) -> Result<Keysym, Box<IronVncError>> {
+fn to_keysym(named_key: NamedKey, location: KeyLocation) -> Result<Keysym, Box<IronVncError>> {
     let keysym = match named_key {
         NamedKey::Backspace => Keysym::BackSpace,
         NamedKey::Tab => Keysym::Tab,

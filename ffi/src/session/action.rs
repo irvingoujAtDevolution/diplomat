@@ -7,7 +7,7 @@ pub mod ffi {
     use crate::input::ffi::{Key, MouseButton};
 
     #[diplomat::opaque]
-    pub struct Action(pub Option<super::ActionInner>);
+    pub struct Action(pub Option<ActionInner>);
 
     impl Action {
         pub fn set_desktop_size(width: u16, height: u16, flags: u32) -> Box<Action> {

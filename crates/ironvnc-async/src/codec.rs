@@ -37,7 +37,7 @@ impl<T> VncCodec<T>
 where
     T: Encode,
 {
-    pub fn encode(&mut self, item: T, dst: &mut bytes::BytesMut) -> Result<(), ironvnc_core::Error> {
+    pub fn encode(&mut self, item: T, dst: &mut BytesMut) -> Result<(), ironvnc_core::Error> {
         ironvnc_core::encode_frame(&item, dst)?;
         Ok(())
     }

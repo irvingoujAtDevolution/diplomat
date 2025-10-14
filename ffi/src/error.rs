@@ -25,10 +25,10 @@ impl From<anyhow::Error> for Box<ffi::IronVncError> {
 impl From<ironvnc::core::Error> for Box<ffi::IronVncError> {
     fn from(error: ironvnc::core::Error) -> Self {
         let res = match error {
-            ironvnc::core::Error::NotEnoughBytes { .. } => ffi::IronVncErrorKind::NotEnoughBytes,
-            ironvnc::core::Error::InvalidMessage { .. } => ffi::IronVncErrorKind::InvalidMessage,
-            ironvnc::core::Error::UnexpectedMessageType { .. } => ffi::IronVncErrorKind::UnexpectedMessageType,
-            ironvnc::core::Error::Other { .. } => ffi::IronVncErrorKind::Generic,
+            ironvnc::core::Error::NotEnoughBytes { .. } => IronVncErrorKind::NotEnoughBytes,
+            ironvnc::core::Error::InvalidMessage { .. } => IronVncErrorKind::InvalidMessage,
+            ironvnc::core::Error::UnexpectedMessageType { .. } => IronVncErrorKind::UnexpectedMessageType,
+            ironvnc::core::Error::Other { .. } => IronVncErrorKind::Generic,
         };
 
         Box::new(ffi::IronVncError(IronVncErrorInner {
@@ -42,11 +42,11 @@ impl From<ironvnc::connector::ConnectorError> for Box<ffi::IronVncError> {
     fn from(value: ironvnc::connector::ConnectorError) -> Self {
         let kind = match value.kind {
             ironvnc::connector::ConnectorErrorKind::Payload(err) => return err.into(),
-            ironvnc::connector::ConnectorErrorKind::BadCredentials => ffi::IronVncErrorKind::ConnectorError,
-            ironvnc::connector::ConnectorErrorKind::LogonFailure(_) => ffi::IronVncErrorKind::ConnectorError,
-            ironvnc::connector::ConnectorErrorKind::WrongPassword(_) => ffi::IronVncErrorKind::ConnectorError,
-            ironvnc::connector::ConnectorErrorKind::Reason(_) => ffi::IronVncErrorKind::Generic,
-            ironvnc::connector::ConnectorErrorKind::General => ffi::IronVncErrorKind::Generic,
+            ironvnc::connector::ConnectorErrorKind::BadCredentials => IronVncErrorKind::ConnectorError,
+            ironvnc::connector::ConnectorErrorKind::LogonFailure(_) => IronVncErrorKind::ConnectorError,
+            ironvnc::connector::ConnectorErrorKind::WrongPassword(_) => IronVncErrorKind::ConnectorError,
+            ironvnc::connector::ConnectorErrorKind::Reason(_) => IronVncErrorKind::Generic,
+            ironvnc::connector::ConnectorErrorKind::General => IronVncErrorKind::Generic,
         };
 
         Box::new(ffi::IronVncError(IronVncErrorInner {

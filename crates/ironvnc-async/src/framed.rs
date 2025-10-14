@@ -16,7 +16,7 @@ pub trait StreamWrapper: Sized {
 }
 
 pub trait FramedRead {
-    type ReadFut<'r>: core::future::Future<Output = io::Result<usize>> + 'r
+    type ReadFut<'r>: Future<Output = io::Result<usize>> + 'r
     where
         Self: 'r;
 
@@ -24,7 +24,7 @@ pub trait FramedRead {
 }
 
 pub trait FramedWrite {
-    type WriteAllFut<'w>: core::future::Future<Output = io::Result<()>> + 'w
+    type WriteAllFut<'w>: Future<Output = io::Result<()>> + 'w
     where
         Self: 'w;
 

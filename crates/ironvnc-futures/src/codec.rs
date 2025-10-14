@@ -22,7 +22,7 @@ where
 
     type Error = io::Error;
 
-    fn decode(&mut self, src: &mut bytes::BytesMut) -> Result<Option<Self::Item>, Self::Error> {
+    fn decode(&mut self, src: &mut BytesMut) -> Result<Option<Self::Item>, Self::Error> {
         Ok(self.0.decode(src)?)
     }
 }
@@ -31,7 +31,7 @@ impl<T: Encode> Encoder for FuturesVncCodec<T> {
     type Item<'a> = T;
     type Error = io::Error;
 
-    fn encode(&mut self, item: T, dst: &mut bytes::BytesMut) -> Result<(), Self::Error> {
+    fn encode(&mut self, item: T, dst: &mut BytesMut) -> Result<(), Self::Error> {
         Ok(self.0.encode(item, dst)?)
     }
 }

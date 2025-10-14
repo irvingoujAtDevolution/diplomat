@@ -25,7 +25,7 @@ pub enum AuthenticatedData {
     ArdSessionKey(Secret<[u8; AES128_KEY_LEN]>),
 }
 
-pub trait SecurityHandshake<T>: Sequence + core::fmt::Debug {
+pub trait SecurityHandshake<T>: Sequence + Debug {
     fn security_type(&self) -> T;
 
     fn transport_upgrade_type(&mut self) -> Option<Box<dyn TransportUpgrade>> {

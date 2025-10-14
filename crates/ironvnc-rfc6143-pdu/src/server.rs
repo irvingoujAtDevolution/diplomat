@@ -200,7 +200,7 @@ impl<'de> DecodeWithContext<'de> for FramebufferUpdate<'de> {
 
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for FramebufferUpdate<'a> {
-    fn arbitrary<'ctx>(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         let number_of_rectangles = u.int_in_range(0..=8)?;
 
         let rectangles = (0..number_of_rectangles)

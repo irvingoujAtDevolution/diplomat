@@ -36,7 +36,7 @@ impl RectangleHandler for ArdCursorImageDecoder {
         ctx: &mut ironvnc_session::SessionCtx,
         header: RectangleHeader,
         payload: &[u8],
-        _out: &mut ironvnc_core::WriteBuf,
+        _out: &mut WriteBuf,
     ) -> anyhow::Result<()> {
         let cursor_image = match ArdCursorImageAlpha::decode(payload) {
             Ok(cursor_image) => {

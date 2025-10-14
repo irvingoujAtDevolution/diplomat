@@ -18,11 +18,11 @@ pub struct Input<'a> {
     pub payload: &'a [u8],
 }
 
-impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for Input<'arbitrary> {
+impl<'arbitrary> Arbitrary<'arbitrary> for Input<'arbitrary> {
     fn arbitrary(u: &mut Unstructured<'arbitrary>) -> arbitrary::Result<Self> {
         Ok(Input {
             connector: ArbitraryClientConnector::arbitrary(u)?.0,
-            payload: arbitrary::Arbitrary::arbitrary(u)?,
+            payload: Arbitrary::arbitrary(u)?,
         })
     }
 }
@@ -34,7 +34,7 @@ impl<'a> Arbitrary<'a> for ArbitraryClientConnector {
         Ok(ArbitraryClientConnector(ClientConnector {
             state: ArbitraryClientConnectorState::arbitrary(u)?.0,
             security_selector: Box::new(IronSecuritySelector),
-            auth_identity: arbitrary::Arbitrary::arbitrary(u)?,
+            auth_identity: Arbitrary::arbitrary(u)?,
         }))
     }
 }
@@ -47,28 +47,28 @@ impl<'a> Arbitrary<'a> for ArbitraryClientConnectorState {
             0 => ClientConnectorState::Failed,
             1 => ClientConnectorState::ExchangeVersion,
             2 => ClientConnectorState::ExchangeSecurity {
-                version: arbitrary::Arbitrary::arbitrary(u)?,
+                version: Arbitrary::arbitrary(u)?,
             },
             3 => ClientConnectorState::SecurityHandshake {
-                version: arbitrary::Arbitrary::arbitrary(u)?,
+                version: Arbitrary::arbitrary(u)?,
                 handshake: ArbitrarySecurityHandshake::arbitrary(u)?.0,
             },
             4 => ClientConnectorState::WaitForSecurityResult {
-                version: arbitrary::Arbitrary::arbitrary(u)?,
-                security: arbitrary::Arbitrary::arbitrary(u)?,
+                version: Arbitrary::arbitrary(u)?,
+                security: Arbitrary::arbitrary(u)?,
                 server_init_decoder: ArbitraryServerInitDecoder::arbitrary(u)?.0,
-                authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
+                authenticated_data: Arbitrary::arbitrary(u)?,
             },
             5 => ClientConnectorState::WaitForServerInit {
-                version: arbitrary::Arbitrary::arbitrary(u)?,
-                security: arbitrary::Arbitrary::arbitrary(u)?,
+                version: Arbitrary::arbitrary(u)?,
+                security: Arbitrary::arbitrary(u)?,
                 server_init_decoder: ArbitraryServerInitDecoder::arbitrary(u)?.0,
-                authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
+                authenticated_data: Arbitrary::arbitrary(u)?,
             },
             6 => ClientConnectorState::Connected {
-                version: arbitrary::Arbitrary::arbitrary(u)?,
-                security: arbitrary::Arbitrary::arbitrary(u)?,
-                authenticated_data: arbitrary::Arbitrary::arbitrary(u)?,
+                version: Arbitrary::arbitrary(u)?,
+                security: Arbitrary::arbitrary(u)?,
+                authenticated_data: Arbitrary::arbitrary(u)?,
                 server_init: ArbitraryServerInit::arbitrary(u)?.0,
             },
             _ => unreachable!(),

@@ -1,5 +1,3 @@
-use core::mem;
-
 use ironvnc_core::{
     Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName, VncStr, WriteCursor,
     check_fixed_part_size, ensure_size, impl_pdu_borrowing,
@@ -149,7 +147,7 @@ impl Encode for CommandRequest<'_> {
         UltraFileTransferSubHeader::FIXED_PART_SIZE
             + self.item.len()
             + if let CommandType::Rename { ref new_path } = self.ty {
-                new_path.len() + mem::size_of_val(&RENAME_COMMAND_PATHS_SEPARATOR)
+                new_path.len() + size_of_val(&RENAME_COMMAND_PATHS_SEPARATOR)
             } else {
                 0
             }
@@ -324,7 +322,7 @@ impl Encode for CommandResponse<'_> {
         UltraFileTransferSubHeader::FIXED_PART_SIZE
             + self.item.len()
             + if let CommandType::Rename { ref new_path } = self.ty {
-                new_path.len() + mem::size_of_val(&RENAME_COMMAND_PATHS_SEPARATOR)
+                new_path.len() + size_of_val(&RENAME_COMMAND_PATHS_SEPARATOR)
             } else {
                 0
             }

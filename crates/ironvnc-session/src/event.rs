@@ -1,6 +1,7 @@
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
 use alloc::collections::vec_deque::IntoIter;
+use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::{Debug, Formatter};
 
@@ -156,7 +157,7 @@ pub enum SessionEvent {
 pub enum FileTransferCommand {
     CreateDirectory,
     DeleteFile,
-    RenameFile { new_path: alloc::string::String },
+    RenameFile { new_path: String },
 }
 
 #[derive(Debug, PartialEq)]
@@ -176,7 +177,7 @@ pub enum FileTransferEvent {
     SessionEnded,
     /// File transfer started.
     FileTransferStarted {
-        file_name: alloc::string::String,
+        file_name: String,
         size: usize,
         kind: FileTransferKind,
     },
@@ -194,7 +195,7 @@ pub enum FileTransferEvent {
     /// Response to a file transfer command.
     CommandResponse {
         command: FileTransferCommand,
-        item: alloc::string::String,
+        item: String,
         status: FileTransferCommandStatus,
     },
 }
@@ -265,7 +266,7 @@ pub enum ContentType {
     /// Content of a requested directory.
     DirectoryContent {
         /// Path to the directory
-        path: alloc::string::String,
+        path: String,
         /// Entries of the directory
         entries: Vec<RemoteObject>,
     },
@@ -312,7 +313,7 @@ pub struct RemoteObject {
     pub access_time: Option<OffsetDateTime>,
     pub write_time: Option<OffsetDateTime>,
     pub size: Option<u64>,
-    pub name: alloc::string::String,
+    pub name: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -340,7 +341,7 @@ pub enum ChatEvent {
     /// Server requested a chat open.
     Open,
     /// Server sent a chat message.
-    Message(alloc::string::String),
+    Message(String),
     /// Server finished chat.
     Finish,
 }

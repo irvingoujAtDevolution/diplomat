@@ -9,9 +9,9 @@ pub struct SecurityType(u8);
 // begin-no-coverage //
 impl SecurityType {
     /// Size of a security type when encoded using a 8-bit unsigned integer
-    pub const U8_LENGTH: usize = core::mem::size_of::<u8>();
+    pub const U8_LENGTH: usize = size_of::<u8>();
     /// Size of a security type when encoded using a 32-bit unsigned integer
-    pub const U32_LENGTH: usize = core::mem::size_of::<u32>();
+    pub const U32_LENGTH: usize = size_of::<u32>();
     /// No security found
     pub const INVALID: Self = Self(0);
     /// No security is used

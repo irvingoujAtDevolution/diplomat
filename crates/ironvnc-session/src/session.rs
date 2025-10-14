@@ -1,4 +1,5 @@
 use alloc::boxed::Box;
+use alloc::string::String;
 use alloc::vec::Vec;
 use core::any::TypeId;
 use core::str::FromStr;
@@ -136,7 +137,7 @@ pub struct PointerCtx {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileTransferCtx {
-    pub filename: alloc::string::String,
+    pub filename: String,
     pub size: usize,
     pub transferred_bytes: usize,
     pub kind: FileTransferKind,

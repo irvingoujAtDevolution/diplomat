@@ -109,7 +109,7 @@ impl ExtendedClipboard<'_> {
     const FIXED_PART_SIZE: usize = 4 /* flags */;
 
     /// Size of tag length of max size(unsolicited size) for each format
-    const MAX_UNSOLICITED_SIZE_TAG_SIZE: usize = core::mem::size_of::<u32>();
+    const MAX_UNSOLICITED_SIZE_TAG_SIZE: usize = size_of::<u32>();
 }
 
 impl Encode for ExtendedClipboard<'_> {

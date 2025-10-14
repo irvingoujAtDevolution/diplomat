@@ -1015,14 +1015,14 @@ async fn active_session_impl(
                         }
                     };
 
-                    break 'io_loop (bytes::Bytes::new(), must_poll);
+                    break 'io_loop (Bytes::new(), must_poll);
                 }
                 true = ft_need_to_send_file_chunk(session) => {
                     let must_poll = session
                         .process_action(FileTransferSendNextChunkAction, out, ready_to_process)
                         .context("process send next file chunk action")?;
 
-                    break 'io_loop (bytes::Bytes::new(), must_poll);
+                    break 'io_loop (Bytes::new(), must_poll);
                 }
             }
         };

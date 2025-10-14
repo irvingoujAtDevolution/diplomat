@@ -127,8 +127,8 @@ impl Default for Extensions {
     }
 }
 
-impl fmt::Debug for Extensions {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Debug for Extensions {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_struct("Extensions")
             .field("n_extensions", &self.map.len())
             .finish_non_exhaustive()

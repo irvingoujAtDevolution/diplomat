@@ -41,7 +41,7 @@ prop_compose! {
     pub fn challenge_exchange()
         (size in 1..256u16)
         (
-            challenge in vec(prop::num::u8::ANY, usize::from(size))
+            challenge in vec(num::u8::ANY, usize::from(size))
         ) -> OwnedChallengeExchange {
         ChallengeExchange {
             challenge: challenge.into(),

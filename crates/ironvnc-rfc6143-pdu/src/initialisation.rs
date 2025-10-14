@@ -31,7 +31,7 @@ pub enum InitPduHint {
     ServerInit,
 }
 
-impl fmt::Debug for InitPduHint {
+impl Debug for InitPduHint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "InitPduHint::{}", self.as_str())
     }

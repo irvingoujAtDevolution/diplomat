@@ -192,7 +192,7 @@ pub fn encoding_data(
                 .boxed(),
             EncodingId::DESKTOP_NAME => vec(any::<u8>(), len)
                 .prop_flat_map(move |name| {
-                    let mut data: Vec<u8> = Vec::with_capacity(std::mem::size_of::<u32>() + name.len());
+                    let mut data: Vec<u8> = Vec::with_capacity(size_of::<u32>() + name.len());
                     let name_length = u32::try_from(name.len()).unwrap();
                     data.extend_from_slice(&name_length.to_be_bytes());
                     data.extend_from_slice(&name);

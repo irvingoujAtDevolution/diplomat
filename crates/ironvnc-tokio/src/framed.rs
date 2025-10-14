@@ -22,7 +22,7 @@ where
     S: Send + Sync + Unpin + AsyncRead,
 {
     type ReadFut<'r>
-        = Pin<Box<dyn std::future::Future<Output = io::Result<usize>> + Send + Sync + 'r>>
+        = Pin<Box<dyn Future<Output = io::Result<usize>> + Send + Sync + 'r>>
     where
         Self: 'r;
 
@@ -36,7 +36,7 @@ where
     S: Send + Sync + Unpin + AsyncWrite,
 {
     type WriteAllFut<'w>
-        = Pin<Box<dyn std::future::Future<Output = io::Result<()>> + Send + Sync + 'w>>
+        = Pin<Box<dyn Future<Output = io::Result<()>> + Send + Sync + 'w>>
     where
         Self: 'w;
 
@@ -101,7 +101,7 @@ where
     S: Unpin + AsyncRead,
 {
     type ReadFut<'read>
-        = Pin<Box<dyn std::future::Future<Output = io::Result<usize>> + 'read>>
+        = Pin<Box<dyn Future<Output = io::Result<usize>> + 'read>>
     where
         Self: 'read;
 
@@ -117,7 +117,7 @@ where
     S: Unpin + AsyncWrite,
 {
     type WriteAllFut<'write>
-        = Pin<Box<dyn std::future::Future<Output = io::Result<()>> + 'write>>
+        = Pin<Box<dyn Future<Output = io::Result<()>> + 'write>>
     where
         Self: 'write;
 
