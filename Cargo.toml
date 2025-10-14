@@ -96,6 +96,9 @@ ptr_cast_constness = "warn"
 unnecessary_safety_comment = "warn"
 missing_safety_doc = "warn"
 
+# == Correctness == #
+as_underscore = "warn"
+
 # == Let’s not merge unintended == #
 print_stderr = "warn"
 print_stdout = "warn"
