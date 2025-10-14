@@ -8,6 +8,7 @@ use png::{Decoder, Transformations};
 use rgb::{RGB, RGB8};
 use tracing::{debug, trace};
 use zune_jpeg::JpegDecoder;
+use zune_jpeg::zune_core::bytestream::ZCursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
 
@@ -153,7 +154,7 @@ impl TightDecoder {
         ensure_size!(in: src, size: compressed_size);
 
         let compressed = src.read_slice(compressed_size);
-        let mut decoder = JpegDecoder::new(compressed);
+        let mut decoder = JpegDecoder::new(ZCursor::new(compressed));
         decoder.set_options(
             DecoderOptions::default()
                 .set_max_height(framebuffer.height())

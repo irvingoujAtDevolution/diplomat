@@ -37,7 +37,7 @@ rgb = { version = "0.8", default-features = false }
 imgref = "1.12"
 
 # Tight encoding
-zune-jpeg = "0.4"
+zune-jpeg = "0.5"
 png = "0.17"
 bitreader = "0.3"
 # for the Diffie-Hellman (Ard) authentication security type
