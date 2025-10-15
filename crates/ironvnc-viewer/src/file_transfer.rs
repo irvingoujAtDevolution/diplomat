@@ -294,7 +294,7 @@ impl ZipArchiver for NativeZipArchiver {
             let file_size = entry.metadata()?.len();
             options = options.large_file(Self::is_file_large(file_size));
 
-            if entry.file_type().is_file() {
+            if !entry.file_type().is_dir() {
                 archive.start_file(name, options)?;
 
                 let mut file = File::open(path)?;

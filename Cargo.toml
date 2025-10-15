@@ -98,6 +98,7 @@ missing_safety_doc = "warn"
 
 # == Correctness == #
 as_underscore = "warn"
+filetype_is_file = "warn"
 float_cmp = "warn"
 float_cmp_const = "warn"
 
