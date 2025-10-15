@@ -2,7 +2,7 @@ use std::ops::Index;
 
 use ironard_impl::ArdSetDisplayAction;
 use ironard_pdu::{ArdCursorPosition, ArdDisplay2, ArdDisplayInfo2, ArdSetServerScaling};
-use ironvnc_core::{Encoding, PixelFormat, RectangleHeader, WriteBuf};
+use ironvnc_core::{Encoding, PixelFormat, RectangleHeader, WriteBuf, assert_float_eq};
 use ironvnc_session::ResolutionQuality;
 
 use crate::ard::ArdSessionBuilder;
@@ -77,7 +77,7 @@ fn resolution_quality_high_implies_full_resolution() {
     )
     .unwrap();
 
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
 }
 
 #[test]
@@ -169,9 +169,9 @@ fn resolution_quality_high_scale_factor_2_screens() {
     )
     .unwrap();
 
-    assert_eq!(session.ctx.displays.index(&0).scale_factor, expected_scale_factor);
-    assert_eq!(session.ctx.displays.index(&1).scale_factor, expected_scale_factor);
-    assert_eq!(session.ctx.displays.index(&2).scale_factor, expected_scale_factor);
+    assert_float_eq!(session.ctx.displays.index(&0).scale_factor, expected_scale_factor);
+    assert_float_eq!(session.ctx.displays.index(&1).scale_factor, expected_scale_factor);
+    assert_float_eq!(session.ctx.displays.index(&2).scale_factor, expected_scale_factor);
 
     out.clear();
 
@@ -202,9 +202,9 @@ fn resolution_quality_high_scale_factor_2_screens() {
     )
     .unwrap();
 
-    assert_eq!(session.ctx.displays.index(&0).scale_factor, expected_scale_factor);
-    assert_eq!(session.ctx.displays.index(&1).scale_factor, expected_scale_factor);
-    assert_eq!(session.ctx.displays.index(&2).scale_factor, expected_scale_factor);
+    assert_float_eq!(session.ctx.displays.index(&0).scale_factor, expected_scale_factor);
+    assert_float_eq!(session.ctx.displays.index(&1).scale_factor, expected_scale_factor);
+    assert_float_eq!(session.ctx.displays.index(&2).scale_factor, expected_scale_factor);
 }
 
 #[test]
@@ -301,7 +301,7 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
         &mut out,
     )
     .unwrap();
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
 
     out.clear();
 
@@ -366,7 +366,7 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
     )
     .unwrap();
 
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
 
     assert_eq!(session.ctx.current_display_mut().width, 1680);
     assert_eq!(session.ctx.current_display_mut().height, 1050);
@@ -452,7 +452,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dp
     .unwrap();
 
     let expected_scaling_factor = 1.0;
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display().width, usize::from(width));
     assert_eq!(session.ctx.current_display().height, usize::from(height));
     out.clear();
@@ -518,7 +518,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dp
     )
     .unwrap();
 
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display_mut().width, 1680);
     assert_eq!(session.ctx.current_display_mut().height, 1050);
 }
@@ -617,7 +617,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
         &mut out,
     )
     .unwrap();
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
 
     out.clear();
 
@@ -695,7 +695,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
     .unwrap();
 
     let expected_scaling_factor = 1.0;
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display().width, usize::from(width));
     assert_eq!(session.ctx.current_display().height, usize::from(height));
 }
@@ -794,7 +794,7 @@ fn resolution_quality_low_implies_scaled_resolution() {
         &mut out,
     )
     .unwrap();
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
 }
 
 #[test]
@@ -891,7 +891,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
         &mut out,
     )
     .unwrap();
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
 
     let resize_message = ArdDisplayInfo2 {
         version: 3,
@@ -995,7 +995,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
     )
     .unwrap();
 
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display_mut().width, 840);
     assert_eq!(session.ctx.current_display_mut().height, 525);
 }
@@ -1080,7 +1080,7 @@ fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_d
     .unwrap();
 
     let expected_scaling_factor = 1.0;
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display().width, usize::from(width));
     assert_eq!(session.ctx.current_display().height, usize::from(height));
 
@@ -1153,7 +1153,7 @@ fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_d
     .unwrap();
 
     let expected_scaling_factor = 0.5;
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display().width, usize::from(new_width));
     assert_eq!(session.ctx.current_display().height, usize::from(new_height));
 }
@@ -1235,7 +1235,7 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
     .unwrap();
 
     let expected_scaling_factor = 0.5;
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display().width, usize::from(width));
     assert_eq!(session.ctx.current_display().height, usize::from(height));
 
@@ -1309,7 +1309,7 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
     .unwrap();
 
     let expected_scaling_factor = 1.0;
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display().width, usize::from(width));
     assert_eq!(session.ctx.current_display().height, usize::from(height));
 }
@@ -1447,7 +1447,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_global_screen() {
     let expected_scaling_factor = 0.5;
     let width = 1864;
     let height = 576;
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display().width, width);
     assert_eq!(session.ctx.current_display().height, height);
 }
@@ -1590,7 +1590,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
     let expected_scaling_factor = 0.5;
     let width = 1864;
     let height = 576;
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display().width, width);
     assert_eq!(session.ctx.current_display().height, height);
 
@@ -1680,7 +1680,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
     let expected_scaling_factor = 0.5;
     let width = 1024;
     let height = 576;
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display().width, width);
     assert_eq!(session.ctx.current_display().height, height);
 
@@ -1729,7 +1729,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
     let expected_scaling_factor = 0.5;
     let width = 1864;
     let height = 576;
-    assert_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
+    assert_float_eq!(session.ctx.current_display().scale_factor, expected_scaling_factor);
     assert_eq!(session.ctx.current_display().width, width);
     assert_eq!(session.ctx.current_display().height, height);
 }

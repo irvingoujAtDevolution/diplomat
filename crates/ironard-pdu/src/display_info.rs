@@ -3,7 +3,7 @@ use core::fmt::{Display, Formatter};
 
 use ironvnc_core::{
     Decode, Encode, Encoding, EncodingId, Error, FindLength, Hint, PixelFormat, ReadCursor, StaticHint, WriteCursor,
-    cast_length, check_fixed_part_size, check_size, ensure_fixed_part_size, ensure_size, impl_pdu_pod,
+    cast_length, check_fixed_part_size, check_size, ensure_fixed_part_size, ensure_size, float_eq, impl_pdu_pod,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -353,7 +353,7 @@ impl ArdDisplayInfo2 {
         if self
             .displays
             .iter()
-            .any(|ard_display| ard_display.scale_factor() != 1.0)
+            .any(|ard_display| float_eq!(ard_display.scale_factor(), 1.0))
         {
             0.5
         } else {

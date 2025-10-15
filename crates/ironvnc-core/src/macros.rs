@@ -2,6 +2,24 @@
 //!
 //! Some are exported and available to external crates
 
+/// Checks whether a is within tol to b
+#[macro_export]
+macro_rules! float_eq {
+    ($a:expr, $b:expr, $tol:expr) => {{ ($a - $b).abs() < $tol }};
+    ($a:expr, $b:expr) => {{ $crate::float_eq!($a, $b, 0.001) }};
+}
+
+/// Asserts whether a is within tol to b
+#[macro_export]
+macro_rules! assert_float_eq {
+    ($a:expr, $b:expr, $tol:expr) => {
+        assert!($crate::float_eq!($a, $b, $tol))
+    };
+    ($a:expr, $b:expr) => {
+        assert!($crate::float_eq!($a, $b))
+    };
+}
+
 /// Checks whether a received buffer has enough bytes.
 #[macro_export]
 macro_rules! check_size {

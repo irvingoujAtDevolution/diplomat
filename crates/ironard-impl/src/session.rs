@@ -16,7 +16,7 @@ use ironvnc_compression::zlib::{
 };
 use ironvnc_core::{
     Decode as _, DecodeOwned, Encode, EncodingId, Error, FindLength as _, Map, RectangleHeader, Secret, StaticName,
-    TypeTag as _, VncSlice, VncStr, WriteBuf, cast_int, cast_length,
+    TypeTag as _, VncSlice, VncStr, WriteBuf, cast_int, cast_length, float_eq,
 };
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
@@ -229,7 +229,7 @@ pub fn on_display_info_2(
                     && l.1.width == r.1.width
                     && l.1.height == r.1.height
                     && l.1.pixel_format == r.1.pixel_format
-                    && l.1.scale_factor == r.1.scale_factor
+                    && float_eq!(l.1.scale_factor, r.1.scale_factor)
             })
     }
 }
@@ -307,7 +307,7 @@ fn update_current_display_information(
             if ctx.resolution_quality != ResolutionQuality::High {
                 // Set the scale factor to the new remote resolution factor of the display
                 let new_scale_factor = current_ard_display.scale_factor();
-                if new_scale_factor != current_scale_factor {
+                if !float_eq!(new_scale_factor, current_scale_factor) {
                     ctx.current_display_mut().scale_factor =
                         update_screen_scaling_factor(new_scale_factor, ctx.resolution_quality, out)?;
                 }

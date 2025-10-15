@@ -98,6 +98,8 @@ missing_safety_doc = "warn"
 
 # == Correctness == #
 as_underscore = "warn"
+float_cmp = "warn"
+float_cmp_const = "warn"
 
 # == Let’s not merge unintended == #
 print_stderr = "warn"
