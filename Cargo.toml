@@ -101,6 +101,7 @@ as_underscore = "warn"
 filetype_is_file = "warn"
 float_cmp = "warn"
 float_cmp_const = "warn"
+get_unwrap = "warn"
 
 # == Let’s not merge unintended == #
 print_stderr = "warn"
