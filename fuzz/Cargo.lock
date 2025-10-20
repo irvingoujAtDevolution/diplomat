@@ -65,9 +65,9 @@ checksum = "bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1037718a"
 
 [[package]]
 name = "bitflags"
-version = "2.9.2"
+version = "2.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a65b545ab31d687cff52899d4890855fec459eb6afe0da6417b8a18da87aa29"
+checksum = "812e12b5285cc515a9c72a5c1d3b6d46a19dac5acfef5265968c166106e31dd3"
 dependencies = [
  "arbitrary",
 ]
@@ -469,7 +469,7 @@ name = "irontightvnc-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "bitflags 2.9.2",
+ "bitflags 2.10.0",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
 ]
@@ -698,7 +698,7 @@ name = "ironvnc-rfbext-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "bitflags 2.9.2",
+ "bitflags 2.10.0",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
 ]
@@ -728,7 +728,7 @@ name = "ironvnc-rfc6143-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "bitflags 2.9.2",
+ "bitflags 2.10.0",
  "ironvnc-core",
 ]
 
@@ -750,7 +750,7 @@ name = "ironvnc-vmware-impl"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "bitflags 2.9.2",
+ "bitflags 2.10.0",
  "ironvnc-core",
  "ironvnc-graphics",
  "ironvnc-input",
@@ -767,7 +767,7 @@ name = "ironvnc-vmware-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
- "bitflags 2.9.2",
+ "bitflags 2.10.0",
  "ironvnc-core",
 ]
 
