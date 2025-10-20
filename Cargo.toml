@@ -117,6 +117,7 @@ cloned_instead_of_copied = "warn"
 checked_conversions = "warn"
 deref_by_slicing = "warn"
 empty_enum_variants_with_brackets = "warn"
+infinite_loop = "warn"
 
 # Enable a few optimizations because image processing is CPU intensive
 [profile.dev]
