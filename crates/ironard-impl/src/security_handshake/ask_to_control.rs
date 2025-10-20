@@ -3,7 +3,8 @@ use ironvnc_connector::{
 };
 use ironvnc_core::{SecurityType, WriteBuf};
 use ironvnc_rfbext_impl::{DhAuthIdentity, DhAuthenticationState, DhSecurityHandshake};
-use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
+
+use crate::security_handshake::server_init::ArdServerInitDecoder;
 
 pub type AskToControlState = DhAuthenticationState;
 pub type AskToControlAuthIdentity = DhAuthIdentity;
@@ -46,6 +47,6 @@ impl SecurityHandshake<SecurityType> for AskToControlSecurityHandshake {
     }
 
     fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(Rfc6143ServerInitDecoder)
+        Box::new(ArdServerInitDecoder)
     }
 }

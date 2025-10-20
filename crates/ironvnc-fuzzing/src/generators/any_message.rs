@@ -3,7 +3,7 @@ use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha,
     ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent,
     ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent,
-    ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
+    ArdServerInit, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use irontightvnc_pdu::{
@@ -196,6 +196,7 @@ wrapper! {
         ArdViewerInfo,
         ArdStateChange<'a>,
         ArdAutoPasteboard,
+        ArdServerInit<'a>,
         VmrcServerMessage<'a>,
         VmrcClientMessage,
         VmrcCacheUpdate<'a>,

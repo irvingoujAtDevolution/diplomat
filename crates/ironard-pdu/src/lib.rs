@@ -13,6 +13,7 @@ mod drag_event;
 mod encoding;
 mod input_events;
 mod scroll_wheel;
+mod server_init;
 mod set_display;
 mod set_server_scaling;
 
@@ -39,6 +40,7 @@ pub use scroll_wheel::{
     ARD_SCROLL_WHEEL_EVENT_ID, ArdScrollWheelEvent, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,
     NSEVENT_PHASE_NONE,
 };
+pub use server_init::{ArdServerInit, ArdServerInitHint, OwnedArdServerInit};
 pub use set_display::ArdSetDisplay;
 pub use set_server_scaling::ArdSetServerScaling;
 

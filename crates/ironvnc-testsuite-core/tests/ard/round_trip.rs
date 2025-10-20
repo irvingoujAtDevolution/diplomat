@@ -2,9 +2,9 @@ use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientPduHint, ArdClipboardData, ArdClipboardFlavor, ArdClipboardHint,
     ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2,
     ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent,
-    ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint, ArdSetDisplay,
-    ArdSetServerScaling, ArdStateChange, ArdStateChangeHint, ArdViewerInfo, ArdViewerInfoHint, CursorPduHint,
-    DisplayInfoPduHint,
+    ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint, ArdServerInit,
+    ArdServerInitHint, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeHint, ArdViewerInfo,
+    ArdViewerInfoHint, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_decode_encode_round_trip_property, encode_decode_round_trip_tests};
 use proptest::proptest;
@@ -52,6 +52,8 @@ fn any_payload() {
             assert_decode_encode_round_trip_property::<ArdViewerInfo>(&payload);
         } else if ironvnc_core::hint_is::<ArdStateChangeHint>(hint) {
             assert_decode_encode_round_trip_property::<ArdStateChange<'_>>(&payload);
+        } else if ironvnc_core::hint_is::<ArdServerInitHint>(hint){
+            assert_decode_encode_round_trip_property::<ArdServerInit<'_>>(&payload);
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -82,4 +84,5 @@ encode_decode_round_trip_tests! {
     ard_viewer_info;
     ard_state_change;
     ard_auto_pasteboard;
+    ard_server_init;
 }

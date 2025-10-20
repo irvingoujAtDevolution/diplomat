@@ -2,9 +2,9 @@ use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientPduHint, ArdClipboardData, ArdClipboardFlavor, ArdClipboardHint,
     ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2,
     ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent,
-    ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint, ArdSetDisplay,
-    ArdSetServerScaling, ArdStateChange, ArdStateChangeHint, ArdViewerInfo, ArdViewerInfoHint, CursorPduHint,
-    DisplayInfoPduHint,
+    ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint, ArdServerInit,
+    ArdServerInitHint, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeHint, ArdViewerInfo,
+    ArdViewerInfoHint, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_consumed_equal_frame_length_property, frame_length_tests};
 use proptest::proptest;
@@ -53,6 +53,8 @@ fn consume_as_much_as_advertised() {
             assert_consumed_equal_frame_length_property::<ArdViewerInfo>(&payload);
         } else if ironvnc_core::hint_is::<ArdStateChangeHint>(hint) {
             assert_consumed_equal_frame_length_property::<ArdStateChange<'_>>(&payload);
+        } else if ironvnc_core::hint_is::<ArdServerInitHint>(hint) {
+            assert_consumed_equal_frame_length_property::<ArdServerInit<'_>>(&payload)
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -83,4 +85,5 @@ frame_length_tests! {
     ard_viewer_info;
     ard_state_change;
     ard_auto_pasteboard;
+    ard_server_init;
 }

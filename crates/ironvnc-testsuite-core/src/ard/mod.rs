@@ -2,10 +2,10 @@ use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor,
     ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2,
     ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard,
-    ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerInit, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
     ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData, OwnedArdClipboardFlavor,
     OwnedArdClipboardItem, OwnedArdCursorImageAlpha, OwnedArdServerClipboardResponse, OwnedArdServerDragEvent,
-    OwnedArdStateChange,
+    OwnedArdServerInit, OwnedArdStateChange,
 };
 use ironvnc_core::{Hint, StaticHint as _, VncSlice};
 use proptest::array::{uniform16, uniform32};
@@ -13,7 +13,7 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::{prop_compose, prop_oneof};
 
-use crate::rfb::{payload, pointer_event, vnc_string};
+use crate::rfb::{payload, pointer_event, unsound_pixel_format, vnc_string};
 
 mod display_info;
 pub use self::display_info::{ard_display, ard_display_info, ard_display_info2, ard_display2};
@@ -45,6 +45,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(ard_viewer_info()).prop_map(|(_, payload)| (ArdViewerInfo::HINT, payload)),
         payload(ard_state_change()).prop_map(|(_, payload)| (ArdStateChange::HINT, payload)),
         payload(ard_auto_pasteboard()).prop_map(|(_, payload)| (ArdAutoPasteboard::HINT, payload)),
+        payload(ard_server_init()).prop_map(|(_, payload)| (ArdServerInit::HINT, payload)),
     ]
     .no_shrink()
 }
@@ -333,4 +334,29 @@ pub fn ard_auto_pasteboard() -> impl Strategy<Value = ArdAutoPasteboard> {
         reserved1,
         reserved2,
     })
+}
+
+pub fn ard_server_init() -> impl Strategy<Value = OwnedArdServerInit> {
+    (
+        (1..u16::MAX).no_shrink(),
+        (1..u16::MAX).no_shrink(),
+        unsound_pixel_format(),
+        prop::num::u16::ANY.no_shrink(),
+        prop::num::u32::ANY.no_shrink(),
+        uniform16(prop::num::u8::ANY).no_shrink(),
+        vnc_string(),
+    )
+        .prop_map(
+            |(framebuffer_width, framebuffer_height, pixel_format, reserved, server_flags, server_commands, name)| {
+                ArdServerInit {
+                    framebuffer_width,
+                    framebuffer_height,
+                    pixel_format,
+                    reserved,
+                    server_flags,
+                    server_commands,
+                    name,
+                }
+            },
+        )
 }
