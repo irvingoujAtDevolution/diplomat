@@ -103,6 +103,7 @@ float_cmp = "warn"
 float_cmp_const = "warn"
 get_unwrap = "warn"
 lossy_float_literal = "warn"
+mem_forget = "warn"
 
 # == Let’s not merge unintended == #
 print_stderr = "warn"
