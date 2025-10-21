@@ -4,7 +4,7 @@ use ironvnc_core::{DecodeOwned, Error};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
 #[derive(Debug, Clone)]
-pub(super) struct ArdServerInitDecoder;
+pub struct ArdServerInitDecoder;
 
 impl ServerInitDecoder for ArdServerInitDecoder {
     fn decode(&self, src: &[u8]) -> Result<Box<dyn ServerInit>, Error> {

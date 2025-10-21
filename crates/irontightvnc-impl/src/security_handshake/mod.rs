@@ -11,13 +11,12 @@ use irontightvnc_pdu::{
 use ironvencrypt_impl::{VeNCryptAuthIdentity, VeNCryptSecurityHandshake};
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
-    Sequence, ServerInitDecoder, State, TransportUpgrade, expect_next_frame,
+    Sequence, State, TransportUpgrade, expect_next_frame,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
 use tracing::debug;
 
-use crate::initialization::TightServerInitDecoder;
 use crate::security_handshake::unix_login::TightUnixLoginSecurityHandshake;
 
 type TightSecuritySubtypeHandshake = Box<dyn SecurityHandshake<TightSecuritySubtype>>;
@@ -292,10 +291,6 @@ impl SecurityHandshake<SecurityType> for TightSecurityHandshake {
             state
         }
     }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(TightServerInitDecoder)
-    }
 }
 
 #[derive(Debug)]
@@ -325,10 +320,6 @@ impl SecurityHandshake<TightSecuritySubtype> for TightNoSecurityHandshake {
     fn security_type(&self) -> TightSecuritySubtype {
         TightSecuritySubtype::NONE
     }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(TightServerInitDecoder)
-    }
 }
 
 #[derive(Debug)]
@@ -357,10 +348,6 @@ impl Sequence for TightVncAuthenticationHandshake {
 impl SecurityHandshake<TightSecuritySubtype> for TightVncAuthenticationHandshake {
     fn security_type(&self) -> TightSecuritySubtype {
         TightSecuritySubtype::VNC_AUTHENTICATION
-    }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(TightServerInitDecoder)
     }
 }
 
@@ -398,10 +385,6 @@ impl SecurityHandshake<TightSecuritySubtype> for TightVeNCryptSecurityHandshake 
 
     fn mark_transport_as_upgraded(&mut self) {
         self.0.mark_transport_as_upgraded()
-    }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(TightServerInitDecoder)
     }
 }
 

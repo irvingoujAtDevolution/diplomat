@@ -2,6 +2,7 @@ use bitflags::bitflags;
 use ironvnc_core::{
     Decode, Encode, Error, FindLength, Hint, ReadCursor, StaticHint, WriteCursor, ensure_fixed_part_size, impl_pdu_pod,
 };
+use ironvnc_rfc6143_pdu::initialisation::ClientInit;
 
 #[derive(Debug)]
 pub struct ArdClientInitHint;
@@ -69,3 +70,5 @@ impl<'de> Decode<'de> for ArdClientInit {
         })
     }
 }
+
+impl ClientInit for ArdClientInit {}

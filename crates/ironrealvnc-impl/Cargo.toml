@@ -23,7 +23,6 @@ arbitrary = ["std", "dep:arbitrary", "dep:rand_chacha"]
 [dependencies]
 ironvnc-core.workspace = true
 ironvnc-connector.workspace = true
-ironvnc-rfc6143-impl.workspace = true
 ironrealvnc-pdu.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 

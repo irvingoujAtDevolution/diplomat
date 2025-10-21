@@ -36,7 +36,7 @@ use ironvnc_rfc6143_pdu::client::{
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_rfc6143_pdu::initialisation::{ClientInit, Rfc6143ServerInit};
+use ironvnc_rfc6143_pdu::initialisation::{Rfc6143ClientInit, Rfc6143ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
 use ironvnc_vmware_pdu::client_messages::VmrcClientMessage;
@@ -51,7 +51,7 @@ pub fn oracle(data: &[u8]) {
     decode::<SecurityChoiceV33<'_>>(data);
     decode::<SecurityResultV38<'_>>(data);
     decode::<SecurityResultV33>(data);
-    decode::<ClientInit>(data);
+    decode::<Rfc6143ClientInit>(data);
     decode::<Rfc6143ServerInit<'_>>(data);
     decode::<TightServerInit<'_>>(data);
     decode::<VncAuthenticationChallenge>(data);

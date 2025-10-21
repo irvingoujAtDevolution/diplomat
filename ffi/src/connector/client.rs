@@ -3,7 +3,7 @@ pub mod ffi {
 
     use ironvnc::connector::Sequence;
     use ironvnc::core::Secret;
-    use ironvnc_cfg::IronSecuritySelector;
+    use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
     use rand_chacha::ChaCha20Rng;
     use rand_chacha::rand_core::SeedableRng;
 
@@ -27,6 +27,8 @@ pub mod ffi {
             Ok(Box::new(Self(ironvnc::connector::ClientConnector::new(
                 auth_identity,
                 security_selector,
+                Box::new(IronClientInitCreator),
+                Box::new(IronServerInitDecoderProvider),
             ))))
         }
 

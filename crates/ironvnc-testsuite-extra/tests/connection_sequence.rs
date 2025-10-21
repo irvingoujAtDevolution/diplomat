@@ -1,16 +1,23 @@
 use std::time::Duration;
 
+use ironard_impl::ArdServerInitDecoder;
+use ironard_pdu::{ArdClientInit, ArdClientInitFlags, OwnedArdServerInit};
 use ironultravnc_pdu::mslogon2::MsLogon2DhChallenge;
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_connector::{ClientConnector, ConnectorError, ConnectorErrorExt, ConnectorErrorKind, GenericAuthIdentity};
+use ironvnc_connector::{
+    ClientConnector, ClientInitCreator, ConnectorError, ConnectorErrorExt, ConnectorErrorKind, GenericAuthIdentity,
+    ServerInitDecoder, ServerInitDecoderProvider,
+};
 use ironvnc_core::{BitsPerPixel, PixelFormat, Secret, SecurityType, VncStr, VncString};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_rfc6143_pdu::initialisation::{Rfc6143OwnedServerInit, Rfc6143ServerInit, ServerInit};
+use ironvnc_rfc6143_pdu::initialisation::{
+    ClientInit, Rfc6143ClientInit, Rfc6143OwnedServerInit, Rfc6143ServerInit, ServerInit,
+};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge};
 use rand_chacha::ChaCha20Rng;
 use rand_chacha::rand_core::SeedableRng;
@@ -189,6 +196,7 @@ mod security_selectors {
 }
 
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, PublicKeyExchange, RsaAesMessage};
+use irontightvnc_impl::TightServerInitDecoder;
 use irontightvnc_pdu::{
     OwnedTightServerInit, SecuritySubtypeList, TightClientMessage, TightEncoding, TightSecuritySubtype,
     TightServerInit, TightServerMessage, TunnelList,
@@ -196,11 +204,21 @@ use irontightvnc_pdu::{
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvnc_idrac_pdu::AccessMode;
 use ironvnc_idrac_pdu::server_messages::{IDracServerMessage, KeyboardLedStatus};
+use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 use ironvnc_stream_filter::IdracFilter;
 use ironvnc_testsuite_extra::make_rand;
 use ironvnc_testsuite_extra::mock::MockStream;
 use ironvnc_tokio::{FilteredStream, LocalTokioFramed};
 use security_selectors::*;
+
+#[derive(Debug)]
+struct Rfc6143ClientInitCreator;
+
+impl ClientInitCreator for Rfc6143ClientInitCreator {
+    fn create(&self, _: ProtocolVersion) -> Box<dyn ClientInit> {
+        Box::new(Rfc6143ClientInit { shared_flag: true })
+    }
+}
 
 fn rfc6143_server_init() -> Rfc6143OwnedServerInit {
     Rfc6143ServerInit {
@@ -219,6 +237,15 @@ fn rfc6143_server_init() -> Rfc6143OwnedServerInit {
             blue_shift: 0,
         },
         name: VncStr::from_static(b"some name"),
+    }
+}
+
+#[derive(Debug)]
+struct Rfc6143ServerInitDecoderProvider;
+
+impl ServerInitDecoderProvider for Rfc6143ServerInitDecoderProvider {
+    fn create(&self, _: ProtocolVersion, _: SecurityType) -> Box<dyn ServerInitDecoder> {
+        Box::new(Rfc6143ServerInitDecoder)
     }
 }
 
@@ -272,6 +299,58 @@ fn tight_server_init() -> OwnedTightServerInit {
     }
 }
 
+#[derive(Debug)]
+struct TightServerInitDecoderProvider;
+
+impl ServerInitDecoderProvider for TightServerInitDecoderProvider {
+    fn create(&self, _: ProtocolVersion, _: SecurityType) -> Box<dyn ServerInitDecoder> {
+        Box::new(TightServerInitDecoder)
+    }
+}
+
+#[derive(Debug)]
+struct ArdClientInitCreator;
+
+impl ClientInitCreator for ArdClientInitCreator {
+    fn create(&self, _: ProtocolVersion) -> Box<dyn ClientInit> {
+        Box::new(ArdClientInit {
+            flags: ArdClientInitFlags::SHARED | ArdClientInitFlags::SELECT | ArdClientInitFlags::ENHANCED,
+        })
+    }
+}
+
+fn ard_server_init() -> OwnedArdServerInit {
+    OwnedArdServerInit {
+        framebuffer_width: 600,
+        framebuffer_height: 600,
+        pixel_format: PixelFormat {
+            bits_per_pixel: BitsPerPixel::Bpp32,
+            depth: 24,
+            big_endian: false,
+            true_color: true,
+            red_max: 255,
+            green_max: 255,
+            blue_max: 255,
+            red_shift: 16,
+            green_shift: 8,
+            blue_shift: 0,
+        },
+        reserved: 0,
+        server_flags: 0,
+        server_commands: [0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8],
+        name: VncStr::from_static(b"ARD server"),
+    }
+}
+
+#[derive(Debug)]
+struct ArdServerInitDecoderProvider;
+
+impl ServerInitDecoderProvider for ArdServerInitDecoderProvider {
+    fn create(&self, _: ProtocolVersion, _: SecurityType) -> Box<dyn ServerInitDecoder> {
+        Box::new(ArdServerInitDecoder)
+    }
+}
+
 struct TestCase {
     stream: MockStream,
     connector: ClientConnector,
@@ -287,7 +366,12 @@ fn v38_no_security_case() -> TestCase {
             })
             .with(SecurityResultV38::Ok)
             .with(rfc6143_server_init()),
-        connector: ClientConnector::new(Default::default(), Box::new(NoSecuritySelector)),
+        connector: ClientConnector::new(
+            Default::default(),
+            Box::new(NoSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
             security: SecurityType::NONE,
@@ -306,7 +390,12 @@ fn v33_no_security_case() -> TestCase {
             })
             .with(SecurityResultV33::Ok)
             .with(rfc6143_server_init()),
-        connector: ClientConnector::new(Default::default(), Box::new(NoSecuritySelector)),
+        connector: ClientConnector::new(
+            Default::default(),
+            Box::new(NoSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
+        ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_3,
             security: SecurityType::NONE,
@@ -333,6 +422,8 @@ fn v33_vnc_authentication_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(VncAuthenticationSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_3,
@@ -360,6 +451,8 @@ fn v38_vnc_authentication_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(VncAuthenticationSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -406,7 +499,7 @@ fn v3_889_dh_security_case() -> TestCase {
                 .into(),
             })
             .with(SecurityResultV33::Ok)
-            .with(rfc6143_server_init()),
+            .with(ard_server_init()),
         connector: ClientConnector::new(
             GenericAuthIdentity {
                 username: Some("username".into()),
@@ -414,11 +507,13 @@ fn v3_889_dh_security_case() -> TestCase {
                 rand: Some(make_rand()),
             },
             Box::new(DhSecuritySelector),
+            Box::new(ArdClientInitCreator),
+            Box::new(ArdServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V_ARD,
             security: SecurityType::DIFFIE_HELLMAN_AUTHENTICATION,
-            server_init: Box::new(rfc6143_server_init()),
+            server_init: Box::new(ard_server_init()),
             authenticated_data: None,
         },
     }
@@ -449,6 +544,8 @@ fn v38_ultra_authentication() -> TestCase {
                 rand: Some(make_rand()),
             },
             Box::new(UltraSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -488,6 +585,8 @@ fn v38_mslogon2_security_case() -> TestCase {
                 rand: Some(make_rand()),
             },
             Box::new(MsLogon2SecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -630,6 +729,8 @@ fn v38_real_authentication_case() -> TestCase {
                 rand: Some(Box::new(ChaCha20Rng::seed_from_u64(123))),
             },
             Box::new(RsaAesSecuritySelector { client_key }),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -664,6 +765,8 @@ fn v38_vencrypt_none_security_case() -> TestCase {
                 rand: Some(make_rand()),
             },
             Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -699,6 +802,8 @@ fn v38_vencrypt_vnc_security_case() -> TestCase {
                 rand: Some(make_rand()),
             },
             Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -733,6 +838,8 @@ fn v38_vencrypt_plain_security_case() -> TestCase {
                 rand: Some(make_rand()),
             },
             Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -768,6 +875,8 @@ fn v38_vencrypt_x509_none_security_case() -> TestCase {
                 rand: Some(make_rand()),
             },
             Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -804,6 +913,8 @@ fn v38_vencrypt_x509_vnc_security_case() -> TestCase {
                 rand: Some(make_rand()),
             },
             Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -839,6 +950,8 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
                 rand: Some(make_rand()),
             },
             Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -869,6 +982,8 @@ fn v38_tight_none_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -900,6 +1015,8 @@ fn v38_tight_vnc_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -930,6 +1047,8 @@ fn v38_tight_unix_login_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -968,6 +1087,8 @@ fn v38_tight_vencrypt_none_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1007,6 +1128,8 @@ fn v38_tight_vencrypt_vnc_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1045,6 +1168,8 @@ fn v38_tight_vencrypt_plain_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1084,6 +1209,8 @@ fn v38_tight_vencrypt_x509_none_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1124,6 +1251,8 @@ fn v38_tight_vencrypt_x509_vnc_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1163,6 +1292,8 @@ fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1272,7 +1403,12 @@ async fn connect_to_idrac() {
     );
     filtered_stream.insert_filter(Box::new(IdracFilter::new([0; 24], true, AccessMode::FULL_ACCESS)));
 
-    let mut client_connector = ClientConnector::new(Default::default(), Box::new(NoSecuritySelector));
+    let mut client_connector = ClientConnector::new(
+        Default::default(),
+        Box::new(NoSecuritySelector),
+        Box::new(Rfc6143ClientInitCreator),
+        Box::new(Rfc6143ServerInitDecoderProvider),
+    );
 
     let mut framed = LocalTokioFramed::new(filtered_stream);
 
@@ -1333,6 +1469,8 @@ fn v33_failed_case() -> FailureTestCase {
                 rand: None,
             },
             Box::new(VncAuthenticationSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectorError::logon_failure("security handshake failed"),
     }
@@ -1355,6 +1493,8 @@ fn v33_failed_too_many_attempts_case() -> FailureTestCase {
                 rand: None,
             },
             Box::new(VncAuthenticationSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectorError::new(
             "security handshake failed because of too many attempts",
@@ -1389,6 +1529,8 @@ fn v38_failed_ultra_case() -> FailureTestCase {
                 rand: Some(make_rand()),
             },
             Box::new(UltraSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectorError::new(
             "security handshake failed",
@@ -1423,6 +1565,8 @@ fn v38_failed_too_many_attempts_ultra_case() -> FailureTestCase {
                 rand: Some(make_rand()),
             },
             Box::new(UltraSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectorError::new(
             "security handshake failed because of too many attempts",
@@ -1453,6 +1597,8 @@ fn v38_failed_tight_case() -> FailureTestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectorError::new(
             "security handshake failed",
@@ -1483,6 +1629,8 @@ fn v38_failed_too_many_attempts_tight_case() -> FailureTestCase {
                 rand: None,
             },
             Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectorError::new(
             "security handshake failed because of too many attempts",
@@ -1517,6 +1665,8 @@ fn v38_failed_tiger_case() -> FailureTestCase {
                 rand: Some(make_rand()),
             },
             Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectorError::new(
             "security handshake failed",
@@ -1551,6 +1701,8 @@ fn v38_failed_too_many_attempts_tiger_case() -> FailureTestCase {
                 rand: Some(make_rand()),
             },
             Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectorError::new(
             "security handshake failed because of too many attempts",
@@ -1585,6 +1737,8 @@ fn v38_failed_unknown_case() -> FailureTestCase {
                 rand: Some(make_rand()),
             },
             Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectorError::new(
             "security handshake failed",
@@ -1619,6 +1773,8 @@ fn v38_failed_too_many_attempts_unknown_case() -> FailureTestCase {
                 rand: Some(make_rand()),
             },
             Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
         ),
         result: ConnectorError::new(
             "security handshake failed because of too many attempts",

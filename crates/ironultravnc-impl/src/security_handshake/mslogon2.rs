@@ -16,11 +16,10 @@ use ironultravnc_pdu::mslogon2::{
 };
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
-    Sequence, ServerInitDecoder, State, VncRand, expect_next_frame,
+    Sequence, State, VncRand, expect_next_frame,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfbext_impl::dh_authenticate;
-use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 
 type DesCbcEncryptor = CbcEncryptor<Des>;
 
@@ -234,9 +233,5 @@ impl Sequence for MsLogon2SecurityHandshake {
 impl SecurityHandshake<SecurityType> for MsLogon2SecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::MSLOGONII_AUTHENTICATION
-    }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(Rfc6143ServerInitDecoder)
     }
 }

@@ -11,12 +11,10 @@ use core::mem;
 use ironvencrypt_pdu::*;
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
-    Sequence, ServerInitDecoder, State, TransportUpgrade, expect_next_frame,
+    Sequence, State, TransportUpgrade, expect_next_frame,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
-use ironvnc_rfc6143_impl::{
-    NoSecurityHandshake, Rfc6143ServerInitDecoder, VncAuthenticationAuthIdentity, VncAuthenticationHandshake,
-};
+use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
 use tracing::{debug, warn};
 
 pub use self::plain::VeNCryptPlainSecurityHandshake;
@@ -335,10 +333,6 @@ impl SecurityHandshake<SecurityType> for VeNCryptSecurityHandshake {
             state
         };
     }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(Rfc6143ServerInitDecoder)
-    }
 }
 
 #[derive(Debug)]
@@ -368,10 +362,6 @@ impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptNoSecurityHandshake 
     fn security_type(&self) -> VeNCryptSecuritySubtype {
         VeNCryptSecuritySubtype::None
     }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(Rfc6143ServerInitDecoder)
-    }
 }
 
 #[derive(Debug)]
@@ -400,10 +390,6 @@ impl Sequence for VeNCryptVncAuthenticationHandshake {
 impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptVncAuthenticationHandshake {
     fn security_type(&self) -> VeNCryptSecuritySubtype {
         VeNCryptSecuritySubtype::Vnc
-    }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(Rfc6143ServerInitDecoder)
     }
 }
 

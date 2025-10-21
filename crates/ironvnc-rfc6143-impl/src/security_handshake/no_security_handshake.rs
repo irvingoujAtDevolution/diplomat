@@ -1,10 +1,8 @@
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
-    Sequence, ServerInitDecoder, State,
+    Sequence, State,
 };
 use ironvnc_core::{SecurityType, WriteBuf};
-
-use crate::Rfc6143ServerInitDecoder;
 
 #[derive(Copy, Clone, Debug)]
 pub struct NoSecurityHandshake;
@@ -32,9 +30,5 @@ impl Sequence for NoSecurityHandshake {
 impl SecurityHandshake<SecurityType> for NoSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::NONE
-    }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(Rfc6143ServerInitDecoder)
     }
 }

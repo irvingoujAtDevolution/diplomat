@@ -15,7 +15,7 @@ use ironvnc_rfc6143_pdu::handshake::{
     HandshakePduHint, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33,
     SecurityResultV38,
 };
-use ironvnc_rfc6143_pdu::initialisation::{ClientInit, InitPduHint, Rfc6143ServerInit};
+use ironvnc_rfc6143_pdu::initialisation::{InitPduHint, Rfc6143ClientInit, Rfc6143ServerInit};
 use ironvnc_rfc6143_pdu::security::{
     DhAuthenticationPduHint, DhChallenge, DhResponse, VncAuthenticationChallenge, VncAuthenticationPduHint,
     VncAuthenticationResponse,
@@ -106,7 +106,7 @@ fn any_payload() {
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<InitPduHint>(hint).copied() {
             match hint {
-                InitPduHint::ClientInit => assert_decode_encode_round_trip_property::<ClientInit>(&payload),
+                InitPduHint::ClientInit => assert_decode_encode_round_trip_property::<Rfc6143ClientInit>(&payload),
                 InitPduHint::ServerInit => assert_decode_encode_round_trip_property::<Rfc6143ServerInit<'_>>(&payload),
             }
         } else if let Some(hint) = ironvnc_core::hint_downcast::<ServerPduHint>(hint).copied() {

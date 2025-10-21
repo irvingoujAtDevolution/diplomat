@@ -19,10 +19,9 @@ use crypto_bigint::{BoxedUint, Odd, Resize};
 use cts::{EcbCs2, Encrypt};
 use ironvnc_connector::{
     AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
-    SecurityHandshake, Sequence, ServerInitDecoder, State, VncRand, expect_next_frame,
+    SecurityHandshake, Sequence, State, VncRand, expect_next_frame,
 };
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
-use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 use ironvnc_rfc6143_pdu::security::{DH_CREDENTIALS_LEN, DhChallenge, DhResponse};
 
 // Credentials are packed in plaintext into a 128-byte structure: { char[64] username, char[64] password }
@@ -300,10 +299,6 @@ impl SecurityHandshake<SecurityType> for DhSecurityHandshake {
 
     fn authenticated_data(&self) -> Option<AuthenticatedData> {
         self.session_key.clone().map(AuthenticatedData::ArdSessionKey)
-    }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(Rfc6143ServerInitDecoder)
     }
 }
 

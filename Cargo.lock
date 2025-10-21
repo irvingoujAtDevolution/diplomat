@@ -2244,7 +2244,6 @@ dependencies = [
  "ironrealvnc-pdu",
  "ironvnc-connector",
  "ironvnc-core",
- "ironvnc-rfc6143-impl",
  "rand_chacha 0.9.0",
  "rsa",
  "sha1 0.11.0-rc.2",

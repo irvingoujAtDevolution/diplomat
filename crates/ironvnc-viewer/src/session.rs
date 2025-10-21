@@ -8,6 +8,7 @@ use futures_util::future::Ready;
 use futures_util::sink::With;
 use futures_util::stream::FilterMap;
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
+use ironvnc::ard_pdu::ArdServerInit;
 use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{Encode, EncodingId, PixelFormat, SecurityType, StaticName, WriteBuf, cast_int};
@@ -44,7 +45,9 @@ use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::StreamWrapper;
-use ironvnc_cfg::{ArdQualityMode, IronEncodingSet, IronSecuritySelector};
+use ironvnc_cfg::{
+    ArdQualityMode, IronClientInitCreator, IronEncodingSet, IronSecuritySelector, IronServerInitDecoderProvider,
+};
 use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FileTransferUiSettings, FrontendHandle,
     InputEvent, RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
@@ -453,7 +456,12 @@ async fn connect_vnc<S>(
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + 'static,
 {
-    let mut connector = ClientConnector::new(auth_identity, Box::new(IronSecuritySelector));
+    let mut connector = ClientConnector::new(
+        auth_identity,
+        Box::new(IronSecuritySelector),
+        Box::new(IronClientInitCreator),
+        Box::new(IronServerInitDecoderProvider),
+    );
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)
         .await
@@ -624,6 +632,14 @@ async fn ignite_session(
         });
 
     if version == ProtocolVersion::V_ARD {
+        let ard_server_init = server_init.boxed_clone();
+        let ard_server_init = ard_server_init.into_any_owned();
+        let ard_server_init = ard_server_init
+            .downcast_ref::<ArdServerInit<'_>>()
+            .expect("ArdServerInit is expected if server's version is ARD");
+
+        debug!(?ard_server_init);
+
         let session_key = if let Some(AuthenticatedData::ArdSessionKey(session_key)) = authenticated_data {
             session_key
         } else {

@@ -2,11 +2,9 @@ use core::any::Any;
 
 use ironvencrypt_pdu::{VeNCryptPlainCredentials, VeNCryptSecuritySubtype};
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, ServerInitDecoder,
-    State,
+    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
 };
 use ironvnc_core::{Encode, WriteBuf};
-use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
 
 use crate::security_handshake::VeNCryptAuthIdentity;
 
@@ -85,9 +83,5 @@ impl Sequence for VeNCryptPlainSecurityHandshake {
 impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptPlainSecurityHandshake {
     fn security_type(&self) -> VeNCryptSecuritySubtype {
         VeNCryptSecuritySubtype::Plain
-    }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder> {
-        Box::new(Rfc6143ServerInitDecoder)
     }
 }

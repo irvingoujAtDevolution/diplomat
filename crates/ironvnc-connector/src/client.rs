@@ -7,12 +7,12 @@ use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_rfc6143_pdu::initialisation::{ClientInit, ServerInit};
+use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use tracing::{debug, warn};
 
 use crate::{
-    AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence,
-    ServerInitDecoder, State, TransportUpgrade, VncRand,
+    AuthenticatedData, ClientInitCreator, ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo,
+    SecurityHandshake, Sequence, ServerInitDecoder, ServerInitDecoderProvider, State, TransportUpgrade, VncRand,
 };
 
 #[derive(Default, Debug)]
@@ -37,7 +37,6 @@ pub enum ClientConnectorState {
     WaitForSecurityResult {
         version: ProtocolVersion,
         security: SecurityType,
-        server_init_decoder: Box<dyn ServerInitDecoder>,
         authenticated_data: Option<AuthenticatedData>,
     },
     WaitForServerInit {
@@ -145,14 +144,23 @@ pub struct ClientConnector {
     pub state: ClientConnectorState,
     pub security_selector: Box<dyn SecuritySelector>,
     pub auth_identity: GenericAuthIdentity,
+    pub client_init_creator: Box<dyn ClientInitCreator>,
+    pub server_init_decoder_provider: Box<dyn ServerInitDecoderProvider>,
 }
 
 impl ClientConnector {
-    pub fn new(auth_identity: GenericAuthIdentity, security_selector: Box<dyn SecuritySelector>) -> Self {
+    pub fn new(
+        auth_identity: GenericAuthIdentity,
+        security_selector: Box<dyn SecuritySelector>,
+        client_init_creator: Box<dyn ClientInitCreator>,
+        server_init_decoder_provider: Box<dyn ServerInitDecoderProvider>,
+    ) -> Self {
         Self {
             state: ClientConnectorState::ExchangeVersion,
             security_selector,
             auth_identity,
+            client_init_creator,
+            server_init_decoder_provider,
         }
     }
 
@@ -218,7 +226,6 @@ impl ClientConnector {
                 SecurityType::RSA_AES => ClientConnectorState::WaitForSecurityResult {
                     version,
                     security,
-                    server_init_decoder: handshake.server_init_decoder(),
                     authenticated_data: None,
                 },
                 other => {
@@ -326,7 +333,6 @@ impl Sequence for ClientConnector {
                     ClientConnectorState::WaitForSecurityResult {
                         version,
                         security: security_type,
-                        server_init_decoder: handshake.server_init_decoder(),
                         authenticated_data: None,
                     }
                 } else {
@@ -350,7 +356,6 @@ impl Sequence for ClientConnector {
                     ClientConnectorState::WaitForSecurityResult {
                         version,
                         security,
-                        server_init_decoder: handshake.server_init_decoder(),
                         authenticated_data: handshake.authenticated_data(),
                     }
                 } else {
@@ -367,28 +372,25 @@ impl Sequence for ClientConnector {
             ClientConnectorState::WaitForSecurityResult {
                 version,
                 security,
-                server_init_decoder,
                 authenticated_data,
             } => {
-                let mut encode_client_init = || -> ConnectorResult<usize> {
-                    ClientInit { shared_flag: true }
-                        .encode_buf(output)
-                        .inspect(|message| debug!(?message, "Send"))
-                        .map_err(ConnectorError::payload)
-                };
-
+                let client_init = self.client_init_creator.create(version);
+                let server_init_decoder = self.server_init_decoder_provider.create(version, security);
                 if version >= ProtocolVersion::V3_8 {
                     match SecurityResultV38::decode(input)
                         .inspect(|message| debug!(?message, "Received"))
                         .map_err(ConnectorError::payload)?
                     {
                         SecurityResultV38::Ok => (
-                            encode_client_init()?,
+                            client_init
+                                .encode_buf(output)
+                                .inspect(|message| debug!(?message, "Send"))
+                                .map_err(ConnectorError::payload)?,
                             ClientConnectorState::WaitForServerInit {
                                 version,
                                 security,
-                                server_init_decoder,
                                 authenticated_data,
+                                server_init_decoder,
                             },
                         ),
                         SecurityResultV38::Failed { reason } => {
@@ -410,12 +412,15 @@ impl Sequence for ClientConnector {
                         .map_err(ConnectorError::payload)?
                     {
                         SecurityResultV33::Ok => (
-                            encode_client_init()?,
+                            client_init
+                                .encode_buf(output)
+                                .inspect(|message| debug!(?message, "Send"))
+                                .map_err(ConnectorError::payload)?,
                             ClientConnectorState::WaitForServerInit {
                                 version,
                                 security,
-                                server_init_decoder,
                                 authenticated_data,
+                                server_init_decoder,
                             },
                         ),
                         SecurityResultV33::Failed => {

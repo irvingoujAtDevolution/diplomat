@@ -12,7 +12,7 @@ use ironvnc_rfc6143_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, OwnedSecurityResultV38, ProtocolVersion, SecurityChoiceV33,
     SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
-use ironvnc_rfc6143_pdu::initialisation::{ClientInit, Rfc6143OwnedServerInit, Rfc6143ServerInit, ServerInit};
+use ironvnc_rfc6143_pdu::initialisation::{Rfc6143ClientInit, Rfc6143OwnedServerInit, Rfc6143ServerInit, ServerInit};
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge, VncAuthenticationResponse};
 use ironvnc_rfc6143_pdu::server::{
     Bell, Color, FramebufferUpdate, OwnedFramebufferUpdate, ServerCutText, SetColorMapEntries,
@@ -23,6 +23,7 @@ use proptest::strategy::LazyJust;
 #[rustfmt::skip]
 pub use encoding::{encoding_data, encoding_id, rectangle};
 pub use clipboard::{client_cut_text, client_cut_text_extended, server_cut_text, server_cut_text_extended};
+use ironard_impl::ArdServerInitDecoder;
 use irontightvnc_impl::TightServerInitDecoder;
 use ironvnc_connector::ServerInitDecoder;
 use ironvnc_rfc6143_impl::Rfc6143ServerInitDecoder;
@@ -61,7 +62,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(security_choice_v33()).prop_map(|(_, payload)| (SecurityChoiceV33::HINT, payload)),
         payload(security_result_v38()).prop_map(|(_, payload)| (SecurityResultV38::HINT, payload)),
         payload(security_result_v33()).prop_map(|(_, payload)| (SecurityResultV33::HINT, payload)),
-        payload(client_init()).prop_map(|(_, payload)| (ClientInit::HINT, payload)),
+        payload(client_init()).prop_map(|(_, payload)| (Rfc6143ClientInit::HINT, payload)),
         payload(rfc6143_server_init()).prop_map(|(_, payload)| (Rfc6143ServerInit::HINT, payload)),
         payload(set_pixel_format()).prop_map(|(_, payload)| (SetPixelFormat::HINT, payload)),
         payload(set_encodings()).prop_map(|(_, payload)| (SetEncodings::HINT, payload)),
@@ -139,8 +140,8 @@ pub fn security_result_v33() -> impl Strategy<Value = SecurityResultV33> {
     ]
 }
 
-pub fn client_init() -> impl Strategy<Value = ClientInit> {
-    any::<bool>().prop_map(|shared_flag| ClientInit { shared_flag })
+pub fn client_init() -> impl Strategy<Value = Rfc6143ClientInit> {
+    any::<bool>().prop_map(|shared_flag| Rfc6143ClientInit { shared_flag })
 }
 
 pub fn bits_per_pixel() -> impl Strategy<Value = BitsPerPixel> {
@@ -234,6 +235,7 @@ pub fn server_init_decoder() -> impl Strategy<Value = Box<dyn ServerInitDecoder>
     prop_oneof![
         LazyJust::new(|| Box::new(Rfc6143ServerInitDecoder) as Box<_>),
         LazyJust::new(|| Box::new(TightServerInitDecoder) as Box<_>),
+        LazyJust::new(|| Box::new(ArdServerInitDecoder) as Box<_>),
     ]
 }
 

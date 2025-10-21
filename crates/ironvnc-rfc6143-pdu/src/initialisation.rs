@@ -25,6 +25,8 @@ pub trait ServerInit: Send + Sync + Debug {
     fn into_any_owned(self: Box<Self>) -> Box<dyn Any>;
 }
 
+pub trait ClientInit: Encode + Send + Sync + Debug {}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum InitPduHint {
     ClientInit,
@@ -52,17 +54,17 @@ impl Hint for InitPduHint {
 /// zero (false) if it should give exclusive access to this client by disconnecting all other clients.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct ClientInit {
+pub struct Rfc6143ClientInit {
     pub shared_flag: bool,
 }
 
-impl_pdu_pod!(ClientInit);
+impl_pdu_pod!(Rfc6143ClientInit);
 
-impl StaticHint for ClientInit {
+impl StaticHint for Rfc6143ClientInit {
     const HINT: &'static dyn Hint = &InitPduHint::ClientInit;
 }
 
-impl FindLength for ClientInit {
+impl FindLength for Rfc6143ClientInit {
     const FIXED_PART_SIZE: usize = 1 /* shared-flag */;
 
     fn find_frame_length(_: &[u8]) -> Result<Option<usize>, Error> {
@@ -70,7 +72,7 @@ impl FindLength for ClientInit {
     }
 }
 
-impl Encode for ClientInit {
+impl Encode for Rfc6143ClientInit {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         dst.write_u8(self.shared_flag.into());
 
@@ -82,7 +84,7 @@ impl Encode for ClientInit {
     }
 }
 
-impl<'de> Decode<'de> for ClientInit {
+impl<'de> Decode<'de> for Rfc6143ClientInit {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>
     where
         Self: Sized,
@@ -100,6 +102,8 @@ impl<'de> Decode<'de> for ClientInit {
         })
     }
 }
+
+impl ClientInit for Rfc6143ClientInit {}
 
 /// [ServerInit](https://www.rfc-editor.org/rfc/rfc6143#section-7.3.2)
 ///

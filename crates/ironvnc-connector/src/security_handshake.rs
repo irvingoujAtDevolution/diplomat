@@ -5,7 +5,6 @@ use core::fmt::Debug;
 use ironvnc_core::{Secret, SecurityType};
 
 use crate::Sequence;
-use crate::server_init_decoder::ServerInitDecoder;
 
 pub const AES128_KEY_LEN: usize = 128 / 8;
 
@@ -37,6 +36,4 @@ pub trait SecurityHandshake<T>: Sequence + Debug {
     fn authenticated_data(&self) -> Option<AuthenticatedData> {
         None
     }
-
-    fn server_init_decoder(&self) -> Box<dyn ServerInitDecoder>;
 }
