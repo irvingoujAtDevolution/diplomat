@@ -194,8 +194,8 @@ impl<'de> DecodeBody<'de> for SetEncodings {
 
         ensure_size!(in: src, size: number_of_encodings * EncodingId::S32_LENGTH);
 
-        let encodings = (0..number_of_encodings)
-            .map(|_| EncodingId::from(src.read_i32()))
+        let encodings = std::iter::repeat_with(|| EncodingId::from(src.read_i32()))
+            .take(number_of_encodings)
             .collect();
 
         Ok(Self { encodings })

@@ -250,8 +250,8 @@ impl<'de> Decode<'de> for SecurityListV37<'de> {
         } else {
             ensure_size!(in: src, size: number_of_security_types * SecurityType::U8_LENGTH);
 
-            let security_types = (0..number_of_security_types)
-                .map(|_| SecurityType::from(src.read_u8()))
+            let security_types = std::iter::repeat_with(|| SecurityType::from(src.read_u8()))
+                .take(number_of_security_types)
                 .collect();
 
             Ok(Self::Success { security_types })
