@@ -105,6 +105,7 @@ get_unwrap = "warn"
 lossy_float_literal = "warn"
 mem_forget = "warn"
 mixed_read_write_in_expression = "warn"
+needless_raw_strings = "warn"
 
 # == Let’s not merge unintended == #
 print_stderr = "warn"

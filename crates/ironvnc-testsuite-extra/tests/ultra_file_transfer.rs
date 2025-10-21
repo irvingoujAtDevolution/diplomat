@@ -990,7 +990,7 @@ fn transfer_ends_if_client_fails_to_create_the_file() {
     }
 
     let msg = UltraFileTransfer::FileHeader(FileHeader {
-        path: VncStr::from_slice(r"".as_bytes()),
+        path: VncStr::from_slice("".as_bytes()),
         status: FileStatus::Opened {
             size: 0,
             timestamp: None,
