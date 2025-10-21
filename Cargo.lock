@@ -2144,6 +2144,7 @@ name = "ironard-pdu"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
+ "bitflags 2.10.0",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
 ]

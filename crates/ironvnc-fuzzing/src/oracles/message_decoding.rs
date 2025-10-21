@@ -1,8 +1,8 @@
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha,
-    ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent,
-    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerInit,
-    ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientInit, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem,
+    ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent,
+    ArdPointerEvent, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent,
+    ArdServerInit, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use irontightvnc_pdu::{
@@ -133,6 +133,7 @@ pub fn oracle(data: &[u8]) {
     decode::<ArdViewerInfo>(data);
     decode::<ArdStateChange<'_>>(data);
     decode::<ArdAutoPasteboard>(data);
+    decode::<ArdClientInit>(data);
     decode::<ArdServerInit<'_>>(data);
     decode::<VmrcServerMessage<'_>>(data);
     decode::<VmrcClientMessage>(data);

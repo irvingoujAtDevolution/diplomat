@@ -1,11 +1,11 @@
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor,
-    ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2,
-    ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard,
-    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerInit, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
-    ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData, OwnedArdClipboardFlavor,
-    OwnedArdClipboardItem, OwnedArdCursorImageAlpha, OwnedArdServerClipboardResponse, OwnedArdServerDragEvent,
-    OwnedArdServerInit, OwnedArdStateChange,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClientInit, ArdClientInitFlags, ArdClipboardData,
+    ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
+    ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard,
+    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerInit,
+    ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard,
+    OwnedArdClipboardData, OwnedArdClipboardFlavor, OwnedArdClipboardItem, OwnedArdCursorImageAlpha,
+    OwnedArdServerClipboardResponse, OwnedArdServerDragEvent, OwnedArdServerInit, OwnedArdStateChange,
 };
 use ironvnc_core::{Hint, StaticHint as _, VncSlice};
 use proptest::array::{uniform16, uniform32};
@@ -46,6 +46,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(ard_state_change()).prop_map(|(_, payload)| (ArdStateChange::HINT, payload)),
         payload(ard_auto_pasteboard()).prop_map(|(_, payload)| (ArdAutoPasteboard::HINT, payload)),
         payload(ard_server_init()).prop_map(|(_, payload)| (ArdServerInit::HINT, payload)),
+        payload(ard_client_init()).prop_map(|(_, payload)| (ArdClientInit::HINT, payload)),
     ]
     .no_shrink()
 }
@@ -334,6 +335,28 @@ pub fn ard_auto_pasteboard() -> impl Strategy<Value = ArdAutoPasteboard> {
         reserved1,
         reserved2,
     })
+}
+
+pub fn ard_client_init() -> impl Strategy<Value = ArdClientInit> {
+    (prop::bool::ANY, prop::bool::ANY, prop::bool::ANY).prop_map(
+        |(with_shared_flag, with_select_flag, with_enhance_flag)| {
+            let mut flags = ArdClientInitFlags::empty();
+
+            if with_shared_flag {
+                flags |= ArdClientInitFlags::SHARED;
+            };
+
+            if with_select_flag {
+                flags |= ArdClientInitFlags::SELECT;
+            };
+
+            if with_enhance_flag {
+                flags |= ArdClientInitFlags::ENHANCED;
+            }
+
+            ArdClientInit { flags }
+        },
+    )
 }
 
 pub fn ard_server_init() -> impl Strategy<Value = OwnedArdServerInit> {

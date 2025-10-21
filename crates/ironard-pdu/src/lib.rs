@@ -6,6 +6,7 @@ extern crate alloc;
 mod ard_state_change;
 mod ard_viewer_info;
 mod auto_frame_update;
+mod client_init;
 mod clipboard;
 mod cursor;
 mod display_info;
@@ -27,6 +28,7 @@ pub use ard_state_change::{
 };
 pub use ard_viewer_info::{ArdViewerInfo, ArdViewerInfoHint};
 pub use auto_frame_update::ArdAutoFrameUpdate;
+pub use client_init::{ArdClientInit, ArdClientInitFlags, ArdClientInitHint};
 pub use clipboard::{
     ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardHint, ArdClipboardItem,
     ArdRequestClipboard, ArdSendClipboard, ArdServerClipboardResponse, OwnedArdClipboard, OwnedArdClipboardData,
