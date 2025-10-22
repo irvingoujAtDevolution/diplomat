@@ -45,6 +45,8 @@ impl Encode for PointerEvent2 {
 }
 
 impl PointerEvent2 {
+    pub const IS_ABSOLUTE: u8 = 1;
+
     // Can't implement Decode trait since we need to pass length to validate length.
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != Self::FIXED_PART_SIZE {
@@ -76,10 +78,6 @@ impl PointerEvent2 {
             wheel_delta_y,
         })
     }
-}
-
-impl PointerEvent2 {
-    pub const IS_ABSOLUTE: u8 = 1;
 }
 
 #[derive(Debug)]

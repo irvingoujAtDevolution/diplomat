@@ -115,9 +115,7 @@ impl VmrcKeyboard {
     pub const VK_SUBTRACT: Self = Self(0x04A);
     pub const VK_ADD: Self = Self(0x04E);
     pub const VK_DEL: Self = Self(0x053);
-}
 
-impl VmrcKeyboard {
     // Matches Keysym to a VmrcKeyboard.
     //
     // NativeSession reference: https://github.com/Devolutions/NativeSessions/blob/b077184a79d2a5938bcc3004cdc4f4871ea028ff/Protocols/Vnc/Devolutions.Vnc.Windows/Vmrc/KeyMap.cs#L9-L113

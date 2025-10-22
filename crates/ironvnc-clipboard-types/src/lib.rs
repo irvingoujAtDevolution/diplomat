@@ -53,9 +53,7 @@ impl Clipboard {
     pub fn new_text(text: String) -> Self {
         Self::Text(text)
     }
-}
 
-impl Clipboard {
     /// Creates a new extended capabilities' clipboard.
     ///
     /// Capabilities indicates which formats and actions that the sender is willing to receive.

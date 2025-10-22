@@ -57,9 +57,7 @@ impl RawDecoder {
     pub fn new(source_pixel_format: PixelFormat) -> Result<Self, Error> {
         Self::new_with_display_pixel_format(source_pixel_format, PixelFormat::BPP32_COMMON)
     }
-}
 
-impl RawDecoder {
     pub fn source_pixel_format(&self) -> &PixelFormat {
         &self.source_pixel_format
     }
@@ -122,9 +120,7 @@ impl RawEncoder {
     pub fn new(destination_pixel_format: PixelFormat) -> Self {
         Self::new_with_display_pixel_format(PixelFormat::BPP32_COMMON, destination_pixel_format)
     }
-}
 
-impl RawEncoder {
     fn encode_pixel<T>(&self, pixel: RGB8) -> T
     where
         T: Primitive,

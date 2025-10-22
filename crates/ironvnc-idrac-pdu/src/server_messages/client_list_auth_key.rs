@@ -34,9 +34,7 @@ impl ConnectedClient {
 
         Ok(())
     }
-}
 
-impl ConnectedClient {
     pub fn decode_cursor(src: &mut ReadCursor<'_>, end_of_message: bool) -> Result<Self, Error> {
         // Server skips the last byte if it is the end of the message.
         //

@@ -69,9 +69,7 @@ impl SecurityType {
     pub const RSA_AES_256_UNENCRYPTED: Self = Self(130);
     /// RSA_AES_256 involving a two-step authentication process
     pub const RSA_AES_256_TWO_STEP: Self = Self(133);
-}
 
-impl SecurityType {
     /// Returns `&'static str` representation of an [`SecurityType`] name if the encoding is known.
     pub fn name(self) -> Option<&'static str> {
         match self {

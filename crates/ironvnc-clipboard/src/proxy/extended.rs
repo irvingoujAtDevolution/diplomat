@@ -353,9 +353,7 @@ impl ServerRequestContext {
             zlib_stream: ZlibEncoder::new(Vec::new(), flate2::Compression::default()),
         }
     }
-}
 
-impl ServerRequestContext {
     fn prepare_next_format(&mut self) -> Option<RdpClipboardFormatId> {
         loop {
             // NOTE: Order is important here, as we want to return formats in the same order

@@ -18,59 +18,7 @@ impl CursorImageDecoder {
     pub(crate) fn new(decoder: RawDecoder) -> Self {
         Self { decoder }
     }
-}
 
-impl RectangleHandler for CursorImageDecoder {
-    fn interest(&self) -> EncodingId {
-        EncodingId::CURSOR
-    }
-
-    fn handle(
-        &mut self,
-        ctx: &mut ironvnc_session::SessionCtx,
-        header: RectangleHeader,
-        payload: &[u8],
-        _out: &mut ironvnc_core::WriteBuf,
-    ) -> anyhow::Result<()> {
-        let DisplayCtx { pixel_format, .. } = &ctx.current_display();
-
-        if header.width == 0 || header.height == 0 {
-            // Some servers (e.g. TightVNC) could sent empty cursor image PDU.
-            ctx.event_queue.enqueue(SessionEvent::PointerHidden);
-            return Ok(());
-        }
-
-        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
-        // > The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
-        // > as part of an update.
-
-        let mut payload = ReadCursor::new(payload);
-        let pdu = match CursorImage::decode(&mut payload, pixel_format, header.width, header.height) {
-            Ok(cursor_image) => {
-                trace!(
-                    cursor_bitmask_len = cursor_image.bitmask().len(),
-                    cursor_pixels_len = cursor_image.pixels().len(),
-                    "Got a cursor image",
-                );
-
-                cursor_image
-            }
-            Err(error) => {
-                warn!(%error, "Got invalid cursor image");
-                return Ok(());
-            }
-        };
-
-        match self.decode_cursor_image(&header, &pdu, &mut ctx.pointer_icon) {
-            Ok(()) => ctx.event_queue.enqueue(SessionEvent::PointerIconChanged),
-            Err(error) => warn!(%error, "Failed to decode cursor image"),
-        };
-
-        Ok(())
-    }
-}
-
-impl CursorImageDecoder {
     fn decode_cursor_image(
         &self,
         header: &RectangleHeader,
@@ -128,6 +76,56 @@ impl CursorImageDecoder {
         });
 
         out.commit(hotspot_x, hotspot_y, width, height);
+
+        Ok(())
+    }
+}
+
+impl RectangleHandler for CursorImageDecoder {
+    fn interest(&self) -> EncodingId {
+        EncodingId::CURSOR
+    }
+
+    fn handle(
+        &mut self,
+        ctx: &mut ironvnc_session::SessionCtx,
+        header: RectangleHeader,
+        payload: &[u8],
+        _out: &mut ironvnc_core::WriteBuf,
+    ) -> anyhow::Result<()> {
+        let DisplayCtx { pixel_format, .. } = &ctx.current_display();
+
+        if header.width == 0 || header.height == 0 {
+            // Some servers (e.g. TightVNC) could sent empty cursor image PDU.
+            ctx.event_queue.enqueue(SessionEvent::PointerHidden);
+            return Ok(());
+        }
+
+        // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#cursor-pseudo-encoding
+        // > The server sets the cursor shape by sending a pseudo-rectangle with the Cursor pseudo-encoding
+        // > as part of an update.
+
+        let mut payload = ReadCursor::new(payload);
+        let pdu = match CursorImage::decode(&mut payload, pixel_format, header.width, header.height) {
+            Ok(cursor_image) => {
+                trace!(
+                    cursor_bitmask_len = cursor_image.bitmask().len(),
+                    cursor_pixels_len = cursor_image.pixels().len(),
+                    "Got a cursor image",
+                );
+
+                cursor_image
+            }
+            Err(error) => {
+                warn!(%error, "Got invalid cursor image");
+                return Ok(());
+            }
+        };
+
+        match self.decode_cursor_image(&header, &pdu, &mut ctx.pointer_icon) {
+            Ok(()) => ctx.event_queue.enqueue(SessionEvent::PointerIconChanged),
+            Err(error) => warn!(%error, "Failed to decode cursor image"),
+        };
 
         Ok(())
     }
