@@ -291,7 +291,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
         let (input_event_tx, input_event_rx) = async_channel::bounded(10);
 
         let url = format!("{}?token={}", ctx.proxy_address, ctx.auth_token.as_ref());
-        let ws = WebSocket::open(&url).context("Couldn’t open WebSocket")?;
+        let ws = WebSocket::open(&url).context("Couldn't open WebSocket")?;
 
         // NOTE: Ideally, when the WebSocket can’t be opened, the above call should fail with details on why is that
         // (e.g., the proxy hostname could not be resolved, proxy service is not running), but errors are never
@@ -649,8 +649,8 @@ async fn writer_task(rx: async_channel::Receiver<Vec<u8>>, stream_writer: WriteH
         use futures_util::AsyncWriteExt as _;
 
         while let Ok(frame) = rx.recv().await {
-            stream_writer.write_all(&frame).await.context("couldn’t write frame")?;
-            stream_writer.flush().await.context("couldn’t flush")?;
+            stream_writer.write_all(&frame).await.context("couldn't write frame")?;
+            stream_writer.flush().await.context("couldn't flush")?;
         }
 
         stream_writer.close().await.context("failed to close stream")?;
@@ -1020,7 +1020,7 @@ async fn active_session(
         writer_tx
             .send(out.filled().to_vec())
             .await
-            .context("couldn’t send bytes")?;
+            .context("couldn't send bytes")?;
 
         match flow {
             SessionFlow::Continue(token) => ready_to_process = token,
@@ -1032,7 +1032,7 @@ async fn active_session(
     writer_tx
         .send(out.filled().to_vec())
         .await
-        .context("couldn’t send bytes")?;
+        .context("couldn't send bytes")?;
 
     // Close the writer task.
     writer_tx.close();

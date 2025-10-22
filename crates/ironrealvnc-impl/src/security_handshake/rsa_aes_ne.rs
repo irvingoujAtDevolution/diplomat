@@ -459,7 +459,7 @@ fn make_session_key(first_random: &[u8; RANDOM_SIZE], second_random: &[u8; RANDO
         .copied()
         .collect::<Vec<u8>>()
         .try_into()
-        .expect("we collect 16 elements so we mustn’t fail here")
+        .expect("we collect 16 elements so we mustn't fail here")
 }
 
 fn compute_hash(
