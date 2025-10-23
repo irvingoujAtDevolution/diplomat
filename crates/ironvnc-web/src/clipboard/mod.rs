@@ -127,20 +127,12 @@ impl VncWebClipboardCtx {
 /// Object which represents complete clipboard transaction with multiple MIME types.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct ClipboardData {
-    items: Vec<ClipboardItem>,
+    pub(crate) items: Vec<ClipboardItem>,
 }
 
 impl ClipboardData {
     pub(crate) fn new() -> Self {
         Self { items: Vec::new() }
-    }
-
-    pub(crate) fn add(&mut self, item: ClipboardItem) {
-        self.items.push(item);
-    }
-
-    pub(crate) fn items(&self) -> &[ClipboardItem] {
-        &self.items
     }
 }
 

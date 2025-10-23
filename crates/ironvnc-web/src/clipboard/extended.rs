@@ -121,7 +121,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                         }
                     };
 
-                    clipboard_data.add(item);
+                    clipboard_data.items.push(item);
                 }
 
                 ctx.on_remote_clipboard_changed(clipboard_data);
@@ -143,7 +143,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
 
                 let format_mapping = ClientFormatsMapping::new(
                     clipboard_data
-                        .items()
+                        .items
                         .iter()
                         .filter_map(|item| mime_to_format_kind(&item.mime_type)),
                 );
@@ -168,7 +168,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
                         }
                     };
 
-                    let item = match clipboard_data.items().iter().find(|item| item.mime_type == mime) {
+                    let item = match clipboard_data.items.iter().find(|item| item.mime_type == mime) {
                         Some(item) => item,
                         None => {
                             warn!("Server requested format which is not available in the local clipboard");
@@ -216,7 +216,7 @@ impl VncClipboardBackendImpl for ExtendedClipboardBackend {
 
         let format_mapping = ClientFormatsMapping::new(
             clipboard_data
-                .items()
+                .items
                 .iter()
                 .filter_map(|item| mime_to_format_kind(&item.mime_type)),
         );

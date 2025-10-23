@@ -7,6 +7,7 @@ use std::io::IsTerminal;
 use std::{env, io};
 
 use anyhow::Context as _;
+use clap::Parser as _;
 use ironvnc::connector::GenericAuthIdentity;
 use ironvnc_cfg::jpeg_quality_level_to_encoding_id;
 use ironvnc_softbuffer::Frontend;

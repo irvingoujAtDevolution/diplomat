@@ -15,7 +15,7 @@ impl VncClipboardBackendImpl for TextOnlyClipboardBackend {
         match pdu {
             Clipboard::Text(text) => {
                 let mut clipboard_data = ClipboardData::new();
-                clipboard_data.add(ClipboardItem::new_text(MIME_TEXT, text));
+                clipboard_data.items.push(ClipboardItem::new_text(MIME_TEXT, text));
                 ctx.on_remote_clipboard_changed(clipboard_data);
             }
             Clipboard::Extended(_) => {
@@ -37,7 +37,7 @@ impl VncClipboardBackendImpl for TextOnlyClipboardBackend {
         // text-only clipboard mode.
         let format_mapping = ClientFormatsMapping::new(
             clipboard_data
-                .items()
+                .items
                 .iter()
                 .filter_map(|item| mime_to_format_kind(&item.mime_type)),
         );
@@ -51,7 +51,7 @@ impl VncClipboardBackendImpl for TextOnlyClipboardBackend {
                 }
             };
 
-            let item = clipboard_data.items().iter().find(|item| item.mime_type == mime);
+            let item = clipboard_data.items.iter().find(|item| item.mime_type == mime);
 
             if let Some(item) = item {
                 let data = convert_to_vnc(source_format, ClipboardFormat::Text, item.value.as_bytes())

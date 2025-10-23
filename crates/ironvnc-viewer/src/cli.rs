@@ -157,12 +157,6 @@ pub struct Args {
     pub coloring: Coloring,
 }
 
-impl Args {
-    pub fn parse() -> Self {
-        <Self as Parser>::parse()
-    }
-}
-
 #[derive(Subcommand, Debug)]
 pub enum IDracCommand {
     /// Send `PowerOperation` message to the iDRAC server with the specified option.
