@@ -107,6 +107,7 @@ mem_forget = "warn"
 mixed_read_write_in_expression = "warn"
 needless_raw_strings = "warn"
 non_ascii_literal = "warn"
+precedence_bits = "warn"
 rc_mutex = "warn"
 
 # == Let’s not merge unintended == #
