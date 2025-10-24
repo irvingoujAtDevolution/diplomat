@@ -57,7 +57,7 @@ pub const MAIN_SCREEN_ID: u32 = 0;
 /// [RFC 6143]: https://datatracker.ietf.org/doc/html/rfc6143
 /// [why-sans-io]: https://sans-io.readthedocs.io/how-to-sans-io.html#why-write-i-o-free-protocol-implementations
 pub struct Session {
-    pub ctx: SessionCtx,
+    ctx: SessionCtx,
     message_handlers: Map<u8, Box<dyn MessageHandler>>,
     rectangle_handlers: Map<EncodingId, Box<dyn RectangleHandler>>,
     action_handlers: Map<TypeId, Box<dyn ActionHandler>>,
@@ -218,6 +218,14 @@ impl Session {
         };
 
         (session, MustPoll { _priv: () })
+    }
+
+    pub fn ctx(&self) -> &SessionCtx {
+        &self.ctx
+    }
+
+    pub fn ctx_mut(&mut self) -> &mut SessionCtx {
+        &mut self.ctx
     }
 
     /// Changes a FramebufferUpdateRequest handler

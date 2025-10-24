@@ -429,7 +429,7 @@ fn input_file_packets(
 }
 
 fn verify_written_data(session: &Session, expected_payload: &WriteBuf) {
-    let ft_ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
+    let ft_ctx = session.ctx().extensions.get::<UltraFileTransferCtx>().unwrap();
     let storage = ft_ctx.storage().unwrap();
     let storage = (storage.as_ref() as &dyn Any)
         .downcast_ref::<InMemoryStorage>()
@@ -904,7 +904,7 @@ fn transfer_ends_after_server_sent_abort() {
         SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
     ));
 
-    let ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
+    let ctx = session.ctx().extensions.get::<UltraFileTransferCtx>().unwrap();
     assert!(!ctx.is_session_running());
 }
 
@@ -953,7 +953,7 @@ fn download_ends_if_server_failed_to_open_the_file() {
         ));
     }
 
-    let ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
+    let ctx = session.ctx().extensions.get::<UltraFileTransferCtx>().unwrap();
     assert!(!ctx.is_session_running());
 }
 
@@ -1008,7 +1008,7 @@ fn transfer_ends_if_client_fails_to_create_the_file() {
         ));
     }
 
-    let ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
+    let ctx = session.ctx().extensions.get::<UltraFileTransferCtx>().unwrap();
     assert!(!ctx.is_session_running());
 }
 
@@ -1072,7 +1072,7 @@ fn upload_ends_if_server_failed_to_create_the_file() {
         ));
     }
 
-    let ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
+    let ctx = session.ctx().extensions.get::<UltraFileTransferCtx>().unwrap();
     assert!(!ctx.is_session_running());
 }
 
@@ -1104,7 +1104,8 @@ fn upload_ends_if_client_fails_to_open_the_file() {
         SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
     ));
 
-    let ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
+    let ctx = session.ctx().extensions.get::<UltraFileTransferCtx>().unwrap();
+
     assert!(!ctx.is_session_running());
 }
 
@@ -1144,7 +1145,7 @@ fn upload_aborts_if_client_fails_to_zip_directory() {
         SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
     ));
 
-    let ctx = session.ctx.extensions.get::<UltraFileTransferCtx>().unwrap();
+    let ctx = session.ctx().extensions.get::<UltraFileTransferCtx>().unwrap();
     assert!(!ctx.is_session_running());
 }
 

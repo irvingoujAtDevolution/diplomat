@@ -97,7 +97,7 @@ fn session_bootstrap(
     )
     .unwrap();
 
-    assert!(session.ctx.extensions.get::<TightFileTransferCtx>().is_some());
+    assert!(session.ctx().extensions.get::<TightFileTransferCtx>().is_some());
     assert_eq!(
         SessionEvent::FileTransfer(FileTransferEvent::SessionOpened),
         session_events[0]

@@ -29,7 +29,7 @@ pub mod ffi {
         }
 
         pub fn set_resolution_quality(&mut self, resolution_quality: ResolutionQuality) {
-            self.0.ctx.resolution_quality = resolution_quality.into();
+            self.0.ctx_mut().resolution_quality = resolution_quality.into();
         }
 
         pub fn poll_end(&mut self, must_poll: &mut MustPoll) -> Result<Box<ReadyToProcess>, Box<IronVncError>> {
@@ -100,11 +100,11 @@ pub mod ffi {
         }
 
         pub fn get_frame_buffer(&self) -> Box<FrameBuffer> {
-            Box::new(FrameBuffer(self.0.ctx.framebuffer.to_owned()))
+            Box::new(FrameBuffer(self.0.ctx().framebuffer.to_owned()))
         }
 
         pub fn get_displays(&self) -> Box<Displays> {
-            Box::new(Displays(self.0.ctx.displays.clone().into_iter().collect()))
+            Box::new(Displays(self.0.ctx().displays.clone().into_iter().collect()))
         }
     }
 

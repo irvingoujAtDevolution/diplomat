@@ -119,7 +119,7 @@ fn file_download(#[case] case: FileDownloadTestCase) {
         // If all the file data has been received, verify that it was saved correctly.
         if matches!(msg.file_data(), FileData::ModTime(_)) && i != 0 {
             let storage = session
-                .ctx
+                .ctx()
                 .extensions
                 .get::<TightFileTransferCtx>()
                 .unwrap()
@@ -224,7 +224,7 @@ fn file_download_ends_after_abort_action() {
         );
     }
 
-    let file_transfer_ctx = session.ctx.extensions.get::<TightFileTransferCtx>().unwrap();
+    let file_transfer_ctx = session.ctx().extensions.get::<TightFileTransferCtx>().unwrap();
     assert!(!file_transfer_ctx.is_active_file_transfer());
 }
 
@@ -268,7 +268,7 @@ fn file_download_ends_after_server_sent_fail() {
         SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
     ));
 
-    let file_transfer_ctx = session.ctx.extensions.get::<TightFileTransferCtx>().unwrap();
+    let file_transfer_ctx = session.ctx().extensions.get::<TightFileTransferCtx>().unwrap();
     assert!(!file_transfer_ctx.is_active_file_transfer());
 }
 
@@ -391,7 +391,7 @@ fn file_download_ends_if_client_fails_to_create_storage() {
         SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
     ));
 
-    let file_transfer_ctx = session.ctx.extensions.get::<TightFileTransferCtx>().unwrap();
+    let file_transfer_ctx = session.ctx().extensions.get::<TightFileTransferCtx>().unwrap();
     assert!(!file_transfer_ctx.is_active_file_transfer());
 }
 
@@ -444,6 +444,6 @@ fn file_download_ends_if_client_fails_to_handle_file_data() {
         SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
     ));
 
-    let file_transfer_ctx = session.ctx.extensions.get::<TightFileTransferCtx>().unwrap();
+    let file_transfer_ctx = session.ctx().extensions.get::<TightFileTransferCtx>().unwrap();
     assert!(!file_transfer_ctx.is_active_file_transfer());
 }

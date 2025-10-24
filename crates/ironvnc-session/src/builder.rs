@@ -57,7 +57,7 @@ impl SessionBuilder {
     ///
     /// See also [`with_encoding_filter`](Self::with_encoding_filter) for filtering out encodings conditionally.
     pub fn with_encoding_set<T: EncodingSet + 'static>(mut self, encoding_set: T) -> Self {
-        self.session.ctx.encoding_set = Box::new(encoding_set);
+        self.session.ctx_mut().encoding_set = Box::new(encoding_set);
         self
     }
 
@@ -125,7 +125,7 @@ impl SessionBuilder {
 
     pub fn set_source_pixel_format(&mut self, source_pixel_format: PixelFormat) {
         self.source_pixel_format = Some(source_pixel_format);
-        self.session.ctx.current_display_mut().pixel_format = source_pixel_format;
+        self.session.ctx_mut().current_display_mut().pixel_format = source_pixel_format;
     }
 
     pub fn with_resolution_quality(mut self, resolution_quality: ResolutionQuality) -> Self {
@@ -134,7 +134,7 @@ impl SessionBuilder {
     }
 
     pub fn set_resolution_quality(&mut self, resolution_quality: ResolutionQuality) {
-        self.session.ctx.resolution_quality = resolution_quality;
+        self.session.ctx_mut().resolution_quality = resolution_quality;
     }
 
     pub fn add_setup_action<T: SessionAction + 'static>(&mut self, action: T) {
@@ -237,7 +237,7 @@ fn default_encoding_filter() -> EncodingFilterFn {
 fn defer_encoding_advertising(session: &mut Session, encoding_filter: EncodingFilterFn) {
     // Advertise supported encodings.
     session
-        .ctx
+        .ctx_mut()
         .event_queue
         .enqueue(SessionEvent::Callback(SessionCallback::new(
             |session: &mut Session, out: &mut WriteBuf| {
@@ -248,7 +248,7 @@ fn defer_encoding_advertising(session: &mut Session, encoding_filter: EncodingFi
                 // this message is a hint by the client as to its preference (the
                 // first encoding specified being most preferred).
                 let encodings: Vec<EncodingId> = session
-                    .ctx
+                    .ctx()
                     .encoding_set
                     .values()
                     .iter()
@@ -267,7 +267,7 @@ fn defer_encoding_advertising(session: &mut Session, encoding_filter: EncodingFi
 
 fn defer_request_pixel_format(session: &mut Session, pixel_format: PixelFormat) {
     session
-        .ctx
+        .ctx_mut()
         .event_queue
         .enqueue(SessionEvent::Callback(SessionCallback::new(
             move |_: &mut Session, out: &mut WriteBuf| {
@@ -282,7 +282,7 @@ fn defer_request_pixel_format(session: &mut Session, pixel_format: PixelFormat) 
 
 fn defer_request_initial_framebuffer_update(session: &mut Session) {
     session
-        .ctx
+        .ctx_mut()
         .event_queue
         .enqueue(SessionEvent::Callback(SessionCallback::new(
             |session: &mut Session, out: &mut WriteBuf| {
@@ -291,13 +291,13 @@ fn defer_request_initial_framebuffer_update(session: &mut Session) {
                     incremental: false,
                     x_position: 0,
                     y_position: 0,
-                    width: cast_int!(session.ctx.framebuffer.width(), "Framebuffer", "width")?,
-                    height: cast_int!(session.ctx.framebuffer.height(), "Framebuffer", "height")?,
+                    width: cast_int!(session.ctx().framebuffer.width(), "Framebuffer", "width")?,
+                    height: cast_int!(session.ctx().framebuffer.height(), "Framebuffer", "height")?,
                 }
                 .encode_buf(out)?;
 
                 // Ensure the framebuffer doesn’t get resized on the next framebuffer update message.
-                session.ctx.framebuffer_ops.enqueue(FramebufferOp::Nop);
+                session.ctx_mut().framebuffer_ops.enqueue(FramebufferOp::Nop);
 
                 Ok(())
             },
@@ -346,7 +346,7 @@ fn defer_configuring_desktop_size(session: &mut Session, desktop_size: DesktopSi
 
 fn process_setup_action(session: &mut Session, mut action: Box<dyn SessionAction>) {
     session
-        .ctx
+        .ctx_mut()
         .event_queue
         .enqueue(SessionEvent::Callback(SessionCallback::new(
             move |session: &mut Session, out: &mut WriteBuf| {

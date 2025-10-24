@@ -37,7 +37,8 @@ impl SessionPreset for VmrcPreset {
         session.register_rectangle_handler(make_rectangle_handler(on_led_state));
 
         session.register_rectangle_handler(VmrcCursorUpdateDecoder::new(
-            RawDecoder::new(session.ctx.current_display().pixel_format).context("failed to initialize Raw decoder")?,
+            RawDecoder::new(session.ctx().current_display().pixel_format)
+                .context("failed to initialize Raw decoder")?,
         ));
 
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_state));

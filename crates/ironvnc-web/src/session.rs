@@ -1092,7 +1092,7 @@ fn poll_session_events(
                 }
 
                 let region = extract_partial_image(
-                    &session.ctx.framebuffer,
+                    &session.ctx_mut().framebuffer,
                     Region {
                         left: usize::from(left),
                         top: usize::from(top),
@@ -1110,8 +1110,8 @@ fn poll_session_events(
                 set_cursor_style_callback.call(CursorStyle::Hidden);
             }
             SessionEvent::PointerIconChanged => {
-                if session.ctx.pointer_icon.is_valid() {
-                    match encode_cursor(&session.ctx.pointer_icon) {
+                if session.ctx_mut().pointer_icon.is_valid() {
+                    match encode_cursor(&session.ctx_mut().pointer_icon) {
                         Ok(style) => set_cursor_style_callback.call(style),
                         Err(err) => warn!("Failed to encode cursor: {err:#}"),
                     }

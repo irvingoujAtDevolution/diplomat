@@ -17,7 +17,7 @@ pub struct IcedWindow<P>
 where
     P: Program + 'static,
 {
-    pub state: State<P>,
+    state: State<P>,
     compositor: TinySkiaCompositor,
     renderer: P::Renderer,
     surface: Surface,

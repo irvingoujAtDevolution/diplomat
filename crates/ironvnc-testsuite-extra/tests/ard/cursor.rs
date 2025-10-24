@@ -36,7 +36,7 @@ fn handle_ard_cursor_image_alpha() {
     assert_eq!(session_events.len(), 1);
     assert_eq!(session_events[0], SessionEvent::PointerIconChanged);
 
-    assert_eq!(session.ctx.pointer_icon, pointer_icon);
+    assert_eq!(session.ctx().pointer_icon, pointer_icon);
 }
 
 #[test]

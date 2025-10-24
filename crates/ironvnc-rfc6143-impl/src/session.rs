@@ -16,7 +16,7 @@ pub fn rfc6143_preset(session: &mut Session) -> SessionResult<()> {
     session.register_message_handler(make_message_handler(on_set_color_map_entries));
     session.register_message_handler(ServerCutTextHandler);
 
-    let raw_decoder = crate::raw::RawDecoder::new(session.ctx.current_display().pixel_format)
+    let raw_decoder = crate::raw::RawDecoder::new(session.ctx_mut().current_display().pixel_format)
         .context("failed to initialize Raw decoder")?;
     session.register_rectangle_handler((EncodingId::RAW, raw_decoder.clone()));
     session.register_rectangle_handler(CursorImageDecoder::new(raw_decoder));

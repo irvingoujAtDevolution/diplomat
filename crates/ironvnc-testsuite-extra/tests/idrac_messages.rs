@@ -259,7 +259,7 @@ fn idrac_chat_action_close_chat_active_ext_removes() {
     session_perform_action(&mut session, ChatAction::Close, ready_to_process, &mut out).unwrap();
 
     // Check whether ChatActive extension was removed.
-    let ext = session.ctx.extensions.get::<ChatActive>();
+    let ext = session.ctx().extensions.get::<ChatActive>();
     assert_eq!(ext, None);
 }
 

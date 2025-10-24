@@ -77,7 +77,7 @@ fn copy_rect_encoding() {
     let filled_color = RGB8::new(0, 255, 0);
 
     // Fill the 2x2 square with a green color.
-    session.ctx.framebuffer.fill_region_with_pixel(
+    session.ctx_mut().framebuffer.fill_region_with_pixel(
         filled_color,
         Region {
             left: src_left,
@@ -107,11 +107,11 @@ fn copy_rect_encoding() {
     // Ensure that source and destination rectangles are the same.
     assert_eq!(
         session
-            .ctx
+            .ctx()
             .framebuffer
             .to_owned_sub_image(src_left, src_top, src_width, src_height),
         session
-            .ctx
+            .ctx()
             .framebuffer
             .to_owned_sub_image(dst_left, dst_top, dst_width, dst_height)
     );
@@ -181,8 +181,8 @@ fn extended_desktop_size_pseudo_encoding() {
         },
         session_events[1]
     );
-    assert_eq!(session.ctx.framebuffer.width(), usize::from(new_width));
-    assert_eq!(session.ctx.framebuffer.height(), usize::from(new_height));
+    assert_eq!(session.ctx().framebuffer.width(), usize::from(new_width));
+    assert_eq!(session.ctx().framebuffer.height(), usize::from(new_height));
 
     let expected_message = FramebufferUpdateRequest {
         incremental: true,
@@ -193,7 +193,7 @@ fn extended_desktop_size_pseudo_encoding() {
     };
     assert_encoded_expected_message(expected_message, &mut out);
 
-    session.ctx.continuous_updates = true;
+    session.ctx_mut().continuous_updates = true;
     new_width = 200;
     new_height = 100;
 
@@ -234,8 +234,8 @@ fn extended_desktop_size_pseudo_encoding() {
         },
         session_events[0]
     );
-    assert_eq!(session.ctx.framebuffer.width(), usize::from(new_width));
-    assert_eq!(session.ctx.framebuffer.height(), usize::from(new_height));
+    assert_eq!(session.ctx().framebuffer.width(), usize::from(new_width));
+    assert_eq!(session.ctx().framebuffer.height(), usize::from(new_height));
 
     // Continuous updates are enabled, so we need to re-enable it.
     let expected_message = EnableContinuousUpdates {
@@ -280,8 +280,8 @@ fn desktop_size_pseudo_encoding() {
         },
         session_events[0]
     );
-    assert_eq!(session.ctx.framebuffer.width(), usize::from(new_width));
-    assert_eq!(session.ctx.framebuffer.height(), usize::from(new_height));
+    assert_eq!(session.ctx().framebuffer.width(), usize::from(new_width));
+    assert_eq!(session.ctx().framebuffer.height(), usize::from(new_height));
 
     let expected_message = FramebufferUpdateRequest {
         incremental: true,
@@ -314,7 +314,7 @@ fn desktop_name_pseudo_encoding() {
     session_digest_framebuffer_update(&mut session, rectangle_header, desktop_name, ready_to_process, &mut out)
         .unwrap();
 
-    assert_eq!(session.ctx.server_name, new_name);
+    assert_eq!(session.ctx().server_name, new_name);
 }
 
 #[test]
@@ -371,8 +371,8 @@ fn set_desktop_size_action_with_screen_config() {
         },
         session_events[1]
     );
-    assert_eq!(session.ctx.framebuffer.width(), usize::from(new_width));
-    assert_eq!(session.ctx.framebuffer.height(), usize::from(new_height));
+    assert_eq!(session.ctx().framebuffer.width(), usize::from(new_width));
+    assert_eq!(session.ctx().framebuffer.height(), usize::from(new_height));
 
     let expected_message = FramebufferUpdateRequest {
         incremental: true,
@@ -491,12 +491,12 @@ fn end_of_continuous_updates() {
         height,
     };
     assert_encoded_expected_message(expected_message, &mut out);
-    assert!(session.ctx.continuous_updates);
+    assert!(session.ctx().continuous_updates);
 
     // Server disables continuous updates.
     session_input_message(&mut session, EndOfContinuousUpdates, ready_to_process, &mut out).unwrap();
 
-    assert!(!session.ctx.continuous_updates);
+    assert!(!session.ctx().continuous_updates);
 }
 
 #[test]

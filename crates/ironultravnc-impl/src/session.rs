@@ -40,8 +40,8 @@ impl SessionPreset for UltraPreset {
         session.register_request_update_handler(UltraFramebufferUpdate {
             incremental: false,
             initial_framebuffer: true,
-            framebuffer_width: session.ctx.framebuffer.width(),
-            framebuffer_height: session.ctx.framebuffer.height(),
+            framebuffer_width: session.ctx().framebuffer.width(),
+            framebuffer_height: session.ctx().framebuffer.height(),
         });
 
         session.register_action_handler(make_action_handler(on_key));
@@ -407,8 +407,8 @@ impl FramebufferUpdateHandler for UltraFramebufferUpdate {
             incremental: self.incremental,
             x_position: 0,
             y_position: 0,
-            width: cast_int!(session.ctx.framebuffer.width(), "FramebufferUpdateRequest", "width")?,
-            height: cast_int!(session.ctx.framebuffer.height(), "FramebufferUpdateRequest", "height")?,
+            width: cast_int!(session.ctx().framebuffer.width(), "FramebufferUpdateRequest", "width")?,
+            height: cast_int!(session.ctx().framebuffer.height(), "FramebufferUpdateRequest", "height")?,
         }
         .encode_buf(out)
     }

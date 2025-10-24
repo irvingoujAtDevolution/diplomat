@@ -205,7 +205,7 @@ fn file_upload_ends_after_abort_action() {
         session_events[0]
     );
 
-    let file_transfer_ctx = session.ctx.extensions.get::<TightFileTransferCtx>().unwrap();
+    let file_transfer_ctx = session.ctx().extensions.get::<TightFileTransferCtx>().unwrap();
     assert!(!file_transfer_ctx.is_active_file_transfer());
 }
 
@@ -239,7 +239,7 @@ fn file_upload_ends_if_client_fails_to_open_storage() {
         SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
     ));
 
-    let file_transfer_ctx = session.ctx.extensions.get::<TightFileTransferCtx>().unwrap();
+    let file_transfer_ctx = session.ctx().extensions.get::<TightFileTransferCtx>().unwrap();
     assert!(!file_transfer_ctx.is_active_file_transfer());
 }
 
@@ -308,7 +308,7 @@ fn file_upload_ends_if_client_fails_to_send_next_chunk() {
         SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
     ));
 
-    let file_transfer_ctx = session.ctx.extensions.get::<TightFileTransferCtx>().unwrap();
+    let file_transfer_ctx = session.ctx().extensions.get::<TightFileTransferCtx>().unwrap();
     assert!(!file_transfer_ctx.is_active_file_transfer());
 }
 
@@ -364,7 +364,7 @@ fn file_upload_ends_after_server_sent_cancel() {
         SessionEvent::FileTransfer(FileTransferEvent::FileTransferFailed { .. })
     ));
 
-    let file_transfer_ctx = session.ctx.extensions.get::<TightFileTransferCtx>().unwrap();
+    let file_transfer_ctx = session.ctx().extensions.get::<TightFileTransferCtx>().unwrap();
     assert!(!file_transfer_ctx.is_active_file_transfer());
 }
 

@@ -90,15 +90,15 @@ async fn filtered_stream_read_with_filter_saves_events() {
 
     assert_encoded_expected_message(ProtocolVersion::V3_8, &mut out);
 
-    let session = stream
+    let mut session = stream
         .filters_mut()
         .get_mut(&IdracFilter::INTEREST)
         .unwrap()
         .take_virtual_session();
 
-    let mut events_iter = session.ctx.event_queue.into_iter();
+    let mut events_iter = session.ctx_mut().event_queue.tamper();
 
-    assert_eq!(SessionEvent::Terminate, events_iter.next().expect("Event"));
+    assert_eq!(&mut SessionEvent::Terminate, events_iter.next().expect("Event"));
 }
 
 #[tokio::test]

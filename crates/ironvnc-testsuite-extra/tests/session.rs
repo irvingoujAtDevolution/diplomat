@@ -28,22 +28,22 @@ fn transfer_session_state_successfully() {
     .build()
     .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
-    session_to.ctx.extensions.insert(ExtTo);
+    session_to.ctx_mut().extensions.insert(ExtTo);
 
-    session_from.ctx.extensions.insert(ExtFrom);
-    session_from.ctx.event_queue.enqueue(SessionEvent::PointerHidden);
+    session_from.ctx_mut().extensions.insert(ExtFrom);
+    session_from.ctx_mut().event_queue.enqueue(SessionEvent::PointerHidden);
 
     transfer_session_state(&mut session_from, &mut session_to);
 
-    let mut events_iter = core::mem::take(&mut session_to.ctx.event_queue).into_iter();
+    let mut events_iter = core::mem::take(&mut session_to.ctx_mut().event_queue).into_iter();
     // Check whether extensions and events were not override.
-    assert!(session_to.ctx.extensions.get::<ExtTo>().is_some());
+    assert!(session_to.ctx().extensions.get::<ExtTo>().is_some());
     // After building, session has two `Callback` events.
     assert!(matches!(events_iter.next().unwrap(), SessionEvent::Callback(_)));
     assert!(matches!(events_iter.next().unwrap(), SessionEvent::Callback(_)));
 
     // Check whether state was transferred.
-    assert!(session_to.ctx.extensions.get::<ExtFrom>().is_some());
+    assert!(session_to.ctx().extensions.get::<ExtFrom>().is_some());
 
     assert!(matches!(events_iter.next().unwrap(), SessionEvent::Callback(_)));
     assert!(matches!(events_iter.next().unwrap(), SessionEvent::Callback(_)));

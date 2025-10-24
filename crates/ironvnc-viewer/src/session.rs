@@ -734,7 +734,7 @@ async fn ignite_session(
     }
 
     let (mut session, must_poll) = builder.build().context("session initialization failed")?;
-    session.ctx.resolution_quality = options.resolution_quality;
+    session.ctx_mut().resolution_quality = options.resolution_quality;
 
     if let Some(mut result) = idrac_connection_result {
         transfer_session_state(&mut result.session, &mut session);
@@ -827,7 +827,7 @@ async fn active_session_impl(
                             break 'main_loop;
                         }
                         UiEvent::RedrawRequested => {
-                            emit_whole_image_region(&session.ctx.framebuffer, frontend_handle);
+                            emit_whole_image_region(&session.ctx_mut().framebuffer, frontend_handle);
                             continue 'io_loop;
                         }
                         UiEvent::Input(InputEvent::Key { is_down, key }) => {
@@ -883,7 +883,7 @@ async fn active_session_impl(
                         }
                         UiEvent::SetDisplay(display_id) => {
                             frontend_handle.emit_display_select_finish();
-                            if session.ctx.current_display_id != display_id {
+                            if session.ctx().current_display_id != display_id {
                                 session
                                 .process_action(ArdSetDisplayAction{ display_id }, out, ready_to_process).context("process display setting action")?
                             } else {
@@ -892,7 +892,7 @@ async fn active_session_impl(
                         }
                         UiEvent::SelectDisplaysRequested => {
                             let mut available_displays = session
-                            .ctx
+                            .ctx_mut()
                             .displays
                             .iter()
                             .map(|(k, v)| {
@@ -1099,7 +1099,7 @@ fn poll_session_events(
                     continue;
                 }
 
-                let img = session.ctx.framebuffer.to_owned_sub_image(
+                let img = session.ctx_mut().framebuffer.to_owned_sub_image(
                     usize::from(left),
                     usize::from(top),
                     usize::from(width),
@@ -1130,7 +1130,7 @@ fn poll_session_events(
             }
             SessionEvent::NewDisplaysAvailable => {
                 let available_displays = session
-                    .ctx
+                    .ctx_mut()
                     .displays
                     .iter()
                     .map(|(k, v)| {
@@ -1154,11 +1154,11 @@ fn poll_session_events(
             SessionEvent::FileTransfer(file_transfer_event) => match file_transfer_event {
                 FileTransferEvent::SessionOpened => {
                     debug!("Opened file transfer session");
-                    session.ctx.file_transfer_available = true;
+                    session.ctx_mut().file_transfer_available = true;
                 }
                 FileTransferEvent::NotAvailable => {
                     warn!("File transfer is not available");
-                    session.ctx.file_transfer_available = false;
+                    session.ctx_mut().file_transfer_available = false;
                 }
                 FileTransferEvent::SessionEnded => {
                     debug!("Ended file transfer session");
@@ -1169,7 +1169,7 @@ fn poll_session_events(
                     kind,
                 } => {
                     info!(filename=?filename, size = bytes_pretty_format(size), "Started file transfer");
-                    session.ctx.file_transfer_ctx = Some(FileTransferCtx {
+                    session.ctx_mut().file_transfer_ctx = Some(FileTransferCtx {
                         filename,
                         size,
                         transferred_bytes: 0,
@@ -1177,7 +1177,7 @@ fn poll_session_events(
                     });
                 }
                 FileTransferEvent::TransferredChunk { size } => {
-                    if let Some(file_transfer_ctx) = &mut session.ctx.file_transfer_ctx {
+                    if let Some(file_transfer_ctx) = &mut session.ctx_mut().file_transfer_ctx {
                         file_transfer_ctx.transferred_bytes += size;
 
                         let filename = file_transfer_ctx.filename.as_str();
@@ -1200,13 +1200,13 @@ fn poll_session_events(
                 // To resolve this, we emit a `DeltaChunk` event instead of `TransferredChunk` for delta packets.
                 // This ensures that events will not overwhelm the event loop, because we don't emit any frontend events here.
                 FileTransferEvent::DeltaTransfer { size } => {
-                    if let Some(file_transfer_ctx) = &mut session.ctx.file_transfer_ctx {
+                    if let Some(file_transfer_ctx) = &mut session.ctx_mut().file_transfer_ctx {
                         file_transfer_ctx.transferred_bytes += size;
                     }
                 }
                 FileTransferEvent::FileTransferFinished => {
                     let file_transfer_ctx = session
-                        .ctx
+                        .ctx_mut()
                         .file_transfer_ctx
                         .as_ref()
                         .context("FileTransferCtx should be present before FileTransferFinished event")?;
@@ -1214,7 +1214,7 @@ fn poll_session_events(
                     let filename = file_transfer_ctx.filename.as_str();
                     info!(?filename, "File transfer finished");
 
-                    session.ctx.file_transfer_ctx = None;
+                    session.ctx_mut().file_transfer_ctx = None;
 
                     frontend_handle.emit_file_transfer_status(FileTransferStatus::Idle);
 
@@ -1227,7 +1227,7 @@ fn poll_session_events(
 
                     frontend_handle.emit_file_transfer_status(FileTransferStatus::Idle);
 
-                    session.ctx.file_transfer_ctx = None;
+                    session.ctx_mut().file_transfer_ctx = None;
 
                     request_framebuffer_full_update(session, out)?;
                 }
@@ -1316,7 +1316,7 @@ fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &Frontend
 // It's async only to be used inside the `select!` statement.
 async fn ft_need_to_send_file_chunk(session: &Session) -> bool {
     session
-        .ctx
+        .ctx()
         .file_transfer_ctx
         .as_ref()
         .is_some_and(|file_transfer_ctx| file_transfer_ctx.kind == FileTransferKind::Upload)
@@ -1327,9 +1327,13 @@ fn request_framebuffer_full_update(session: &mut Session, out: &mut WriteBuf) ->
         incremental: false,
         x_position: 0,
         y_position: 0,
-        width: cast_int!(session.ctx.framebuffer.width(), FramebufferUpdateRequest::NAME, "width")?,
+        width: cast_int!(
+            session.ctx().framebuffer.width(),
+            FramebufferUpdateRequest::NAME,
+            "width"
+        )?,
         height: cast_int!(
-            session.ctx.framebuffer.height(),
+            session.ctx().framebuffer.height(),
             FramebufferUpdateRequest::NAME,
             "height"
         )?,

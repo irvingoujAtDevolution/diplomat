@@ -69,7 +69,7 @@ fn decorate_action_handler() {
     let must_poll = session.process_action(MyAction, &mut out, ready_to_process).unwrap();
     let ready_to_process = session.poll_end(must_poll);
 
-    assert!(session.ctx.extensions.get::<OracleExt>().is_some());
+    assert!(session.ctx().extensions.get::<OracleExt>().is_some());
 
     // Decorate an existing action handler by wrapping it into another action handler.
     let mut previous_handler = session.unregister_action_handler::<MyAction>().unwrap();
@@ -93,5 +93,5 @@ fn decorate_action_handler() {
     ));
 
     session.process_action(MyAction, &mut out, ready_to_process).unwrap();
-    assert!(session.ctx.extensions.get::<OracleExt>().is_none());
+    assert!(session.ctx().extensions.get::<OracleExt>().is_none());
 }

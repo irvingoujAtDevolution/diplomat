@@ -105,7 +105,7 @@ impl StreamFilter for IdracFilter {
             .expect("SessionBuilder::build shouldn't fail with valid parameters")
             .0,
         );
-        session.ctx.event_queue.extend(self.take_events());
+        session.ctx_mut().event_queue.extend(self.take_events());
 
         session
     }

@@ -74,7 +74,7 @@ impl ArdSessionBuilder {
         .build()
         .expect("SessionBuilder::build shouldn't fail with valid parameters");
 
-        session.ctx.resolution_quality = self.resolution_quality;
+        session.ctx_mut().resolution_quality = self.resolution_quality;
 
         let ready_to_process = session.poll_end(must_poll);
         (session, ready_to_process)

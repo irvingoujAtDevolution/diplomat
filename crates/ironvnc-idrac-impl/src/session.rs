@@ -45,7 +45,7 @@ pub struct ChatActive;
 
 impl SessionPreset for IDracPreset {
     fn apply(&mut self, session: &mut Session) -> SessionResult<()> {
-        session.ctx.extensions.insert(self.ctx);
+        session.ctx_mut().extensions.insert(self.ctx);
 
         session.register_message_handler(IDracServerMessageHandler);
 
@@ -334,6 +334,10 @@ fn on_shutdown(out: &mut WriteBuf) -> SessionResult<()> {
 }
 
 pub fn transfer_session_state(from: &mut Session, to: &mut Session) {
-    to.ctx.event_queue.extend(core::mem::take(&mut from.ctx.event_queue));
-    to.ctx.extensions.extend(core::mem::take(&mut from.ctx.extensions));
+    to.ctx_mut()
+        .event_queue
+        .extend(core::mem::take(&mut from.ctx_mut().event_queue));
+    to.ctx_mut()
+        .extensions
+        .extend(core::mem::take(&mut from.ctx_mut().extensions));
 }

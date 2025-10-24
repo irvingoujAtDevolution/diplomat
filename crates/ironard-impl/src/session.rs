@@ -55,7 +55,7 @@ pub struct ArdPreset {
 
 impl SessionPreset for ArdPreset {
     fn apply(&mut self, session: &mut Session) -> SessionResult<()> {
-        session.ctx.extensions.insert(ArdInputEncryptor {
+        session.ctx_mut().extensions.insert(ArdInputEncryptor {
             session_key: self.session_key.clone(),
             last_event_time: None,
         });
@@ -68,12 +68,13 @@ impl SessionPreset for ArdPreset {
         session.register_action_handler(make_action_handler(on_ard_set_display_action));
 
         session.register_rectangle_handler(ArdCursorImageDecoder::new(
-            RawDecoder::new(session.ctx.current_display().pixel_format).context("failed to initialize Raw decoder")?,
+            RawDecoder::new(session.ctx().current_display().pixel_format)
+                .context("failed to initialize Raw decoder")?,
         ));
 
         session.register_rectangle_handler((
             EncodingId::ARD_MVS,
-            MvsDecoder::new(session.ctx.framebuffer.width(), session.ctx.framebuffer.height())
+            MvsDecoder::new(session.ctx().framebuffer.width(), session.ctx().framebuffer.height())
                 .context("failed to initialize MVS decoder")?,
         ));
 
@@ -85,7 +86,7 @@ impl SessionPreset for ArdPreset {
         session.register_message_handler(ArdServerClipboardResponseHandler);
         session.register_message_handler(ArdStateChangeHandler);
 
-        session.ctx.extensions.insert(WaitForInitialDisplayInfo2);
+        session.ctx_mut().extensions.insert(WaitForInitialDisplayInfo2);
 
         Ok(())
     }
@@ -342,7 +343,7 @@ fn ard_resize(width: usize, height: usize, ctx: &mut SessionCtx) {
         .enqueue(FramebufferOp::Callback(SessionCallback::new(
             move |session: &mut Session, _: &mut WriteBuf| {
                 session
-                    .ctx
+                    .ctx_mut()
                     .event_queue
                     .enqueue(SessionEvent::FramebufferResized { width, height });
                 // There still can be few in-flight updates when MVS is used.
@@ -352,7 +353,7 @@ fn ard_resize(width: usize, height: usize, ctx: &mut SessionCtx) {
                 // the leftover updates,
                 // and MvsDecoder will itself reset the Framebuffer update when needed.
                 let mut is_mvs_used = false;
-                if (width != session.ctx.framebuffer.width() || height != session.ctx.framebuffer.height())
+                if (width != session.ctx().framebuffer.width() || height != session.ctx().framebuffer.height())
                     && let Some(mut handler) = session.unregister_rectangle_handler(EncodingId::ARD_MVS)
                 {
                     let decoder = (handler.as_mut() as &mut dyn Any)
@@ -362,7 +363,7 @@ fn ard_resize(width: usize, height: usize, ctx: &mut SessionCtx) {
                     if decoder.1.is_active() {
                         is_mvs_used = true;
 
-                        let is_global_screen = session.ctx.current_display_id == MAIN_SCREEN_ID;
+                        let is_global_screen = session.ctx().current_display_id == MAIN_SCREEN_ID;
                         decoder.1.pending_resize(width, height, is_global_screen)?;
                     }
 
@@ -370,7 +371,10 @@ fn ard_resize(width: usize, height: usize, ctx: &mut SessionCtx) {
                 }
 
                 if !is_mvs_used {
-                    session.ctx.framebuffer.reset_with_color(width, height, COLOR_DARK);
+                    session
+                        .ctx_mut()
+                        .framebuffer
+                        .reset_with_color(width, height, COLOR_DARK);
                 }
 
                 Ok(())

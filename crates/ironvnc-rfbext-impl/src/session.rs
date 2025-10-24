@@ -50,7 +50,7 @@ impl SessionPreset for RfbextPreset {
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::DESKTOP_NAME, on_desktop_name)));
 
-        let pixel_format = session.ctx.current_display().pixel_format;
+        let pixel_format = session.ctx().current_display().pixel_format;
 
         session.register_rectangle_handler((
             EncodingId::ZLIB,
