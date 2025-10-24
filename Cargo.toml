@@ -133,6 +133,7 @@ pub_without_shorthand = "warn"
 partial_pub_fields = "warn"
 redundant_type_annotations = "warn"
 rest_pat_in_fully_bound_structs = "warn"
+range_plus_one = "warn"
 
 # Enable a few optimizations because image processing is CPU intensive
 [profile.dev]
