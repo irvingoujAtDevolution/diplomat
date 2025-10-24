@@ -65,7 +65,6 @@ impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
             username,
             password,
             rand,
-            ..
         } = value;
 
         Ok(Self {

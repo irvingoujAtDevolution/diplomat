@@ -536,7 +536,6 @@ async fn ignite_session(
         server_init,
         authenticated_data,
         security,
-        ..
     } = connection_result;
 
     let mut builder = Session::builder(server_init.boxed_clone());

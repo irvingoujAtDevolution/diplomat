@@ -1335,7 +1335,6 @@ async fn connect(#[case] test_case: TestCase) {
         stream,
         mut connector,
         result: expected_result,
-        ..
     } = test_case;
 
     let mut framed = LocalTokioFramed::new(stream);
@@ -1801,7 +1800,6 @@ async fn connection_failed(#[case] test_case: FailureTestCase) {
         stream,
         mut connector,
         result: expected_result,
-        ..
     } = test_case;
 
     let mut framed = LocalTokioFramed::new(stream);

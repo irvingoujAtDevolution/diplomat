@@ -13,7 +13,6 @@ fn raw_encoding(context: &mut EncodingContext<'_>) {
         region,
         framebuffer,
         data,
-        ..
     } = context;
 
     let Ok(mut decoder) = RawDecoder::new(*pixel_format) else {
@@ -29,7 +28,6 @@ fn zlib_encoding(context: &mut EncodingContext<'_>) {
         region,
         framebuffer,
         data,
-        ..
     } = context;
 
     let Ok(raw_decoder) = RawDecoder::new(*pixel_format) else {
@@ -46,7 +44,6 @@ fn zlib_halftone_encoding(context: &mut EncodingContext<'_>) {
         region,
         framebuffer,
         data,
-        ..
     } = context;
 
     let Ok(mut decoder) = ZlibHalftoneDecoder::new(*pixel_format) else {
@@ -61,7 +58,6 @@ fn zlib_16gray_encoding(context: &mut EncodingContext<'_>) {
         region,
         framebuffer,
         data,
-        ..
     } = context;
 
     let Ok(mut decoder) = Zlib16GrayDecoder::new(*pixel_format) else {
@@ -76,7 +72,6 @@ fn zlib_thousands_encoding(context: &mut EncodingContext<'_>) {
         region,
         framebuffer,
         data,
-        ..
     } = context;
 
     let Ok(mut decoder) = ZlibThousandsDecoder::new(*pixel_format) else {
@@ -107,7 +102,6 @@ fn hextile_encoding(context: &mut EncodingContext<'_>) {
         framebuffer,
         data,
         pixel_format,
-        ..
     } = context;
 
     let Ok(mut decoder) = HextileDecoder::new(*pixel_format) else {
@@ -123,7 +117,6 @@ fn tight_encoding(context: &mut EncodingContext<'_>) {
         framebuffer,
         data,
         pixel_format,
-        ..
     } = context;
 
     let Ok(mut decoder) = TightDecoder::new(*pixel_format) else {
@@ -138,7 +131,6 @@ fn vmrc_cursor_encoding(context: &mut EncodingContext<'_>) {
         framebuffer,
         data,
         pixel_format,
-        ..
     } = context;
 
     let Ok(raw_decoder) = RawDecoder::new(*pixel_format) else {

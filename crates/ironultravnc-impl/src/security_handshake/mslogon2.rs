@@ -61,7 +61,6 @@ impl TryFrom<&mut GenericAuthIdentity> for MsLogon2AuthIdentity {
             username,
             password,
             rand,
-            ..
         } = value;
 
         Ok(Self {

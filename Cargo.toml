@@ -130,6 +130,7 @@ infinite_loop = "warn"
 map_with_unused_argument_over_ranges = "warn"
 multiple_inherent_impl = "warn"
 pub_without_shorthand = "warn"
+rest_pat_in_fully_bound_structs = "warn"
 
 # Enable a few optimizations because image processing is CPU intensive
 [profile.dev]
