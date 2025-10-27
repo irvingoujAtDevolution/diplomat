@@ -273,7 +273,7 @@ impl MessageHandler for UltraFileTransferHandler {
                 } else {
                     info!(?file_name, "Server created the file");
 
-                    let file_name = ft_upload_ctx.file_name().to_string();
+                    let file_name = ft_upload_ctx.file_name().to_owned();
                     let size = ft_upload_ctx.remaining_bytes();
                     file_transfer_start(ctx, file_name, size, FileTransferKind::Upload);
                 }
@@ -337,7 +337,7 @@ fn start_file_download(
         out,
     )?);
 
-    file_transfer_start(ctx, file_name.to_string(), size, FileTransferKind::Download);
+    file_transfer_start(ctx, file_name.to_owned(), size, FileTransferKind::Download);
 
     Ok(())
 }

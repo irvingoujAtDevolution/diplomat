@@ -69,7 +69,7 @@ fn file_list_request_succeeded() {
                         access_time: None,
                         write_time: None,
                         size: None,
-                        name: "..".to_string(),
+                        name: "..".to_owned(),
                     },
                     RemoteObject {
                         ty: RemoteObjectType::Directory,
@@ -77,7 +77,7 @@ fn file_list_request_succeeded() {
                         access_time: OffsetDateTime::from_unix_timestamp(test_dir_mod_time_unix as i64).ok(),
                         write_time: OffsetDateTime::from_unix_timestamp(test_dir_mod_time_unix as i64).ok(),
                         size: Some(u32::MAX as u64),
-                        name: "test_dir".to_string(),
+                        name: "test_dir".to_owned(),
                     },
                     RemoteObject {
                         ty: RemoteObjectType::File,
@@ -85,7 +85,7 @@ fn file_list_request_succeeded() {
                         access_time: OffsetDateTime::from_unix_timestamp(test_file_mod_time_unix as i64).ok(),
                         write_time: OffsetDateTime::from_unix_timestamp(test_file_mod_time_unix as i64).ok(),
                         size: Some(1024u64),
-                        name: "test_file".to_string(),
+                        name: "test_file".to_owned(),
                     },
                 ],
             }));

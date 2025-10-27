@@ -158,7 +158,7 @@ impl Storage for InMemoryStorage {
     }
 
     fn path(&self) -> SessionResult<String> {
-        Ok(r"C:\Users\user\Desktop\test".to_string())
+        Ok(r"C:\Users\user\Desktop\test".to_owned())
     }
 
     fn parent(&self) -> SessionResult<String> {

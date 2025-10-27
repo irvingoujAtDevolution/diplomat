@@ -101,7 +101,7 @@ impl Decompressor {
                         break;
                     }
                     if written_len == 0 {
-                        return Err(decompression_error("invalid input data".to_string()));
+                        return Err(decompression_error("invalid input data".to_owned()));
                     }
                 }
                 Status::StreamEnd => break,

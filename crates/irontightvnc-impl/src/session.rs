@@ -186,7 +186,7 @@ impl MessageHandler for FileListDataHandler {
                         access_time: None,
                         write_time: None,
                         size: None,
-                        name: PARENT_DIR_PATH.to_string(),
+                        name: PARENT_DIR_PATH.to_owned(),
                     })
                 }
 
@@ -271,7 +271,7 @@ impl MessageHandler for FileDownloadDataHandler {
 
                 ctx.event_queue
                     .enqueue(SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-                        file_name: file_name.to_string(),
+                        file_name: file_name.to_owned(),
                         size,
                         kind: FileTransferKind::Download,
                     }));

@@ -1,5 +1,5 @@
 use alloc::boxed::Box;
-use alloc::string::{String, ToString};
+use alloc::string::String;
 use alloc::vec::{IntoIter, Vec};
 use alloc::{format, vec};
 
@@ -130,9 +130,9 @@ impl FtDownloadContext {
         out: &mut WriteBuf,
     ) -> SessionResult<Self> {
         let file_name = if !file_name.starts_with(ULTRA_ZIPPED_DIRECTORY_PREFIX) {
-            ULTRA_PARTIAL_FILE_PREFIX.to_string() + file_name
+            ULTRA_PARTIAL_FILE_PREFIX.to_owned() + file_name
         } else {
-            file_name.to_string()
+            file_name.to_owned()
         };
 
         let mut storage = fs_provider.create_storage(file_name.as_ref())?;

@@ -270,7 +270,7 @@ fn file_download(#[case] case: FileDownloadTestCase) {
         out.clear();
 
         let expected_event = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "test".to_string(),
+            file_name: "test".to_owned(),
             size: payload_size,
             kind: FileTransferKind::Download,
         });
@@ -361,7 +361,7 @@ fn directory_download() {
         out.clear();
 
         let expected_event = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "!UVNCDIR-test.zip".to_string(),
+            file_name: "!UVNCDIR-test.zip".to_owned(),
             size: payload_size,
             kind: FileTransferKind::Download,
         });
@@ -636,7 +636,7 @@ fn file_upload(#[case] case: FileUploadTestCase) {
         .unwrap();
 
         let expected = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: file_name.to_string(),
+            file_name: file_name.to_owned(),
             size: payload_size,
             kind: FileTransferKind::Upload,
         });
@@ -741,7 +741,7 @@ fn directory_upload() {
         .unwrap();
 
         let expected = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: ultra_file_name.to_string(),
+            file_name: ultra_file_name.to_owned(),
             size: payload_size,
             kind: FileTransferKind::Upload,
         });
@@ -885,7 +885,7 @@ fn transfer_ends_after_server_sent_abort() {
     out.clear();
     {
         let expected = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "test".to_string(),
+            file_name: "test".to_owned(),
             size: 0,
             kind: FileTransferKind::Download,
         });
@@ -1218,7 +1218,7 @@ fn download_ends_if_client_fails_to_unzip_directory() {
         out.clear();
 
         let expected_event = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "!UVNCDIR-test.zip".to_string(),
+            file_name: "!UVNCDIR-test.zip".to_owned(),
             size: payload_size,
             kind: FileTransferKind::Download,
         });
@@ -1405,7 +1405,7 @@ fn session_end_stop_file_transfer() {
         out.clear();
 
         let expected_event = SessionEvent::FileTransfer(FileTransferEvent::FileTransferStarted {
-            file_name: "test".to_string(),
+            file_name: "test".to_owned(),
             size: payload_size,
             kind: FileTransferKind::Download,
         });

@@ -30,7 +30,7 @@ impl<S: ClientChatMessageSender> ChatUi<S> {
     pub fn new(client_message_sender: S) -> Self {
         ChatUi {
             messages: VecDeque::new(),
-            pending_input: "".to_string(),
+            pending_input: "".to_owned(),
             client_message_sender,
         }
     }

@@ -137,6 +137,7 @@ range_plus_one = "warn"
 self_named_module_files = "warn"
 separated_literal_suffix = "warn"
 semicolon_outside_block = "warn"
+str_to_string = "warn"
 unnecessary_self_imports = "warn"
 
 # Enable a few optimizations because image processing is CPU intensive
