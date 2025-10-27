@@ -45,8 +45,8 @@ prop_compose! {
     pub fn rectangle(pixel_format: PixelFormat)
         (
             // bigger screen dimension will cause time-consuming test running
-            width in 1..32_u16,
-            height in 1..32_u16,
+            width in 1..32u16,
+            height in 1..32u16,
         )
         (
             x_position in prop::num::usize::ANY,
@@ -71,7 +71,7 @@ prop_compose! {
 }
 
 pub fn framebuffer() -> impl Strategy<Value = Framebuffer> {
-    (4..32_usize, 4..32_usize)
+    (4..32usize, 4..32usize)
         .prop_flat_map(|(width, height)| pixels(&PixelFormat::BPP32_COMMON, width, height))
         .prop_map(Framebuffer::from_pixels)
 }
@@ -80,7 +80,7 @@ pub fn framebuffer_with_scaled_pixels_from_palette(
     pixel_format: PixelFormat,
     palette: &'static [RGB8],
 ) -> impl Strategy<Value = Framebuffer> {
-    (4..32_usize, 4..32_usize)
+    (4..32usize, 4..32usize)
         .prop_flat_map(move |(width, height)| scaled_pixels_from_palette(width, height, pixel_format, palette))
         .prop_map(Framebuffer::from_pixels)
 }

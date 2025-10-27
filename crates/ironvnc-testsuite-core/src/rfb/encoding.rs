@@ -64,7 +64,7 @@ pub fn encoding_data(
 ) -> BoxedStrategy<VncVec> {
     let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
 
-    (1..32_usize)
+    (1..32usize)
         .prop_flat_map(move |len| match encoding_id {
             EncodingId::RAW => vec(any::<u8>(), usize::from(width) * usize::from(height) * bytes_per_pixel)
                 .prop_map(VncVec::from)
@@ -267,8 +267,8 @@ pub fn encoding_data(
 pub(super) fn rectangle_header() -> impl Strategy<Value = RectangleHeader> {
     (
         // Big width and height values will cause high memory usage and time consuming generation of `Rectangle`s
-        1..32_u16,
-        1..32_u16,
+        1..32u16,
+        1..32u16,
         encoding_id(),
         prop::num::u16::ANY,
         prop::num::u16::ANY,

@@ -13,7 +13,7 @@ pub fn ard_display() -> impl Strategy<Value = ArdDisplay> {
 
 prop_compose! {
     pub fn ard_display_info()
-        (displays_count in 1..3_usize)
+        (displays_count in 1..3usize)
         (
             width in prop::num::u16::ANY,
             height in prop::num::u16::ANY,
@@ -76,7 +76,7 @@ pub fn ard_display2() -> impl Strategy<Value = ArdDisplay2> {
 
 prop_compose! {
     pub fn ard_display_info2()
-        (displays_count in 1..3_usize)
+        (displays_count in 1..3usize)
         (
             version in prop::num::u16::ANY,
             global_display_width in prop::num::u16::ANY,

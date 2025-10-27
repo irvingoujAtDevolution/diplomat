@@ -75,7 +75,7 @@ prop_compose! {
 prop_compose! {
     pub fn ard_cursor_image_alpha()
         (
-            cursor_length in 0..32_usize
+            cursor_length in 0..32usize
         )
         (
             cursor in vec(prop::num::u8::ANY, cursor_length),

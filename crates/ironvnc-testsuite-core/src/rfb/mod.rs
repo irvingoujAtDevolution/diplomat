@@ -103,7 +103,7 @@ pub fn valid_security_type_v37() -> impl Strategy<Value = SecurityType> {
 }
 
 pub fn valid_security_type_v33() -> impl Strategy<Value = SecurityType> {
-    (1_u8..2).prop_map(SecurityType::from).no_shrink()
+    (1u8..2).prop_map(SecurityType::from).no_shrink()
 }
 
 pub fn security_list_v37() -> impl Strategy<Value = OwnedSecurityListV37> {
@@ -167,7 +167,7 @@ pub fn unsound_pixel_format() -> impl Strategy<Value = PixelFormat> {
         .prop_map(
             |(bits_per_pixel, big_endian, true_color, red_shift, green_shift, blue_shift)| {
                 let component_depth = bits_per_pixel.as_u8() / 4;
-                let component_max = 2_u16.pow(u32::from(component_depth)) - 1;
+                let component_max = 2u16.pow(u32::from(component_depth)) - 1;
 
                 PixelFormat {
                     bits_per_pixel,
@@ -196,13 +196,13 @@ pub fn true_color_pixel_format() -> impl Strategy<Value = PixelFormat> {
     .prop_flat_map(|(bpp, max_depth)| {
         // This sub-strategy generates component depths satisfying the following relation:
         // red_depth + green_depth + blue_depth <= max_depth
-        let components_depth = (1_u8..=(max_depth - 2).min(8))
-            .prop_flat_map(move |red_depth| (Just(red_depth), 1_u8..=(max_depth - red_depth - 1).min(8)))
+        let components_depth = (1u8..=(max_depth - 2).min(8))
+            .prop_flat_map(move |red_depth| (Just(red_depth), 1u8..=(max_depth - red_depth - 1).min(8)))
             .prop_flat_map(move |(red_depth, green_depth)| {
                 (
                     Just(red_depth),
                     Just(green_depth),
-                    1_u8..=(max_depth - red_depth - green_depth).min(8),
+                    1u8..=(max_depth - red_depth - green_depth).min(8),
                 )
             });
 
@@ -212,9 +212,9 @@ pub fn true_color_pixel_format() -> impl Strategy<Value = PixelFormat> {
         let depth = red_depth + green_depth + blue_depth;
 
         // No overflow because: *_depth <= 8 and 2^8 <= 256 < u16::MAX
-        let red_max = 2_u16.pow(u32::from(red_depth)) - 1;
-        let green_max = 2_u16.pow(u32::from(green_depth)) - 1;
-        let blue_max = 2_u16.pow(u32::from(blue_depth)) - 1;
+        let red_max = 2u16.pow(u32::from(red_depth)) - 1;
+        let green_max = 2u16.pow(u32::from(green_depth)) - 1;
+        let blue_max = 2u16.pow(u32::from(blue_depth)) - 1;
 
         PixelFormat {
             bits_per_pixel: bpp,
@@ -323,7 +323,7 @@ prop_compose! {
     pub fn framebuffer_update_with_pixel_format()
     (
         // Big amount of rectangles will cause high memory usage and time consuming values generation.
-        number_of_rectangles in 1..3_usize,
+        number_of_rectangles in 1..3usize,
         pixel_format in unsound_pixel_format(),
     )
     (
@@ -362,7 +362,7 @@ pub fn color() -> impl Strategy<Value = Color> {
 
 prop_compose! {
     pub fn set_color_map_entries()
-        (len in 1..10_usize)
+        (len in 1..10usize)
         (
             first_color in prop::num::u16::ANY,
             colors in vec(color(), len),
