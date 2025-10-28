@@ -259,7 +259,7 @@ impl MvsDecoder {
                     }
                     PrimaryTileType::BlackWhite => {
                         let tile = Tile::new(tile_id, self.tiles_per_row).normalize_tile_region(region)?;
-                        self.insert_two_color(&mut body_reader, COLOR_WHITE, COLOR_DARK, tile, framebuffer)?;
+                        Self::insert_two_color(&mut body_reader, COLOR_WHITE, COLOR_DARK, tile, framebuffer)?;
                     }
                     PrimaryTileType::TwoColor => {
                         let read_ycbcr_values = |reader: &mut BitReader<'_>| -> Result<(usize, usize, usize), Error> {
@@ -290,7 +290,7 @@ impl MvsDecoder {
                                 color2 = ycc2_67bit_to_rgb(y, cb, cr)?;
                             }
 
-                            self.insert_two_color(&mut body_reader, color1, color2, tile, framebuffer)?;
+                            Self::insert_two_color(&mut body_reader, color1, color2, tile, framebuffer)?;
                         }
                     }
                     PrimaryTileType::Dct => {
@@ -376,7 +376,6 @@ impl MvsDecoder {
     }
 
     fn insert_two_color(
-        &mut self,
         reader: &mut BitReader<'_>,
         first: RGB8,
         second: RGB8,
