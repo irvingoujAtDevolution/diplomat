@@ -157,24 +157,24 @@ impl Sequence for TightSecurityHandshake {
                 let tunnels = TunnelList::decode(input).map_err(ConnectorError::payload)?.tunnels;
                 debug!(?tunnels, "Server offered tunnel capabilities");
 
-                let mut written = 0;
-
                 // If number-of-tunnels is non-zero, the client has to request a tunnel from the list with a tunneling method request.
                 // If number-of-tunnels is zero, the client must make no such request.
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#723tight-security-type
-                if !tunnels.is_empty() {
+                let written = if !tunnels.is_empty() {
                     let selected_tunnel = select_tunnel(&tunnels).ok_or(ConnectorError::general(
                         "server did not send any supported tunnel capability",
                     ))?;
 
                     debug!(%selected_tunnel, "Selected tunnel");
 
-                    written = SelectCapability {
+                    SelectCapability {
                         code: selected_tunnel.code(),
                     }
                     .encode_buf(output)
-                    .map_err(ConnectorError::payload)?;
-                }
+                    .map_err(ConnectorError::payload)?
+                } else {
+                    0
+                };
 
                 let next_state = TightAuthState::SecuritySubtypeList;
 
