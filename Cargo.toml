@@ -142,6 +142,7 @@ str_to_string = "warn"
 unnecessary_self_imports = "warn"
 useless_let_if_seq = "warn"
 unused_self = "warn"
+trait_duplication_in_bounds = "warn"
 
 # Enable a few optimizations because image processing is CPU intensive
 [profile.dev]
