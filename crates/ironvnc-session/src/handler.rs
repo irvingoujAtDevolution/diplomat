@@ -609,7 +609,7 @@ mod helpers {
             _action: core::marker::PhantomData<(InnerE, InnerMarker1, InnerMarker2)>,
         }
 
-        impl<InnerH: 'static, InnerE: 'static, InnerMarker1: 'static, InnerMarker2: 'static> RectangleHandler
+        impl<InnerH, InnerE: 'static, InnerMarker1: 'static, InnerMarker2: 'static> RectangleHandler
             for Inner<InnerH, InnerE, InnerMarker1, InnerMarker2>
         where
             InnerH: StaticRectangleHandler<InnerE, InnerMarker1, InnerMarker2> + 'static,
