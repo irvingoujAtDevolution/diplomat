@@ -59,7 +59,8 @@ impl Frontend {
 
         let window_attributes = Window::default_attributes().with_title("IronVNC");
 
-        #[allow(deprecated)]
+        // TODO: Use `ActiveEventLoop::create_window()`
+        #[expect(deprecated)]
         let window = Rc::new(
             event_loop
                 .create_window(window_attributes)

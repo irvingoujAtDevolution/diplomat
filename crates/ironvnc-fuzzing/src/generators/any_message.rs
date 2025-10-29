@@ -46,7 +46,6 @@ use ironvnc_vmware_pdu::server_messages::{
 
 macro_rules! wrapper {
     (pub enum $name:ident $( < $lt:lifetime > )? ; with $( $msg_ty:ident $( < $variant_lt:lifetime > )?, )+) => {
-        #[allow(clippy::large_enum_variant)]
         #[derive(Arbitrary, Debug, PartialEq)]
         pub enum $name $( < $lt > )? {
             $( $msg_ty ( $msg_ty $( < $variant_lt > )? ) ),+

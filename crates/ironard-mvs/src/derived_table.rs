@@ -7,9 +7,12 @@ use ironvnc_core::{Error, ErrorContext, cast_int, cast_length};
 use crate::check_bitreader;
 use crate::constants::{MVS_HUFF_TABLE_BITS_AC_LUMINANCE, MVS_HUFF_TABLE_VAL_AC_LUMINANCE, MVS_JPEG_TRANSPOSE_ORDER};
 
-#[allow(
-    unreachable_pub,
-    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+#[cfg_attr(
+    not(feature = "internal"),
+    expect(
+        unreachable_pub,
+        reason = "allowed to trigger when compiling without `internal` feature enabled"
+    )
 )]
 #[derive(Debug, PartialEq)]
 pub struct HuffTable {
@@ -18,9 +21,12 @@ pub struct HuffTable {
 }
 
 impl HuffTable {
-    #[allow(
-        unreachable_pub,
-        reason = "Allowed to trigger when compiling without `internal` feature enabled"
+    #[cfg_attr(
+        not(feature = "internal"),
+        expect(
+            unreachable_pub,
+            reason = "allowed to trigger when compiling without `internal` feature enabled"
+        )
     )]
     pub fn ac_luminance() -> Self {
         HuffTable {
@@ -30,9 +36,12 @@ impl HuffTable {
     }
 }
 
-#[allow(
-    unreachable_pub,
-    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+#[cfg_attr(
+    not(feature = "internal"),
+    expect(
+        unreachable_pub,
+        reason = "allowed to trigger when compiling without `internal` feature enabled"
+    )
 )]
 #[derive(Debug)]
 pub struct DerivedTable {
@@ -44,9 +53,12 @@ pub struct DerivedTable {
 }
 
 impl DerivedTable {
-    #[allow(
-        unreachable_pub,
-        reason = "Allowed to trigger when compiling without `internal` feature enabled"
+    #[cfg_attr(
+        not(feature = "internal"),
+        expect(
+            unreachable_pub,
+            reason = "allowed to trigger when compiling without `internal` feature enabled"
+        )
     )]
     pub fn new() -> Result<Self, Error> {
         let huff_table = HuffTable::ac_luminance();
@@ -163,9 +175,12 @@ impl DerivedTable {
         })
     }
 
-    #[allow(
-        unreachable_pub,
-        reason = "Allowed to trigger when compiling without `internal` feature enabled"
+    #[cfg_attr(
+        not(feature = "internal"),
+        expect(
+            unreachable_pub,
+            reason = "allowed to trigger when compiling without `internal` feature enabled"
+        )
     )]
     pub fn expand_huff(&self, reader: &mut BitReader<'_>, count: usize, coeffs: &mut [i16]) -> Result<(), Error> {
         if coeffs.len() < 64 {

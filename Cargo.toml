@@ -149,6 +149,9 @@ type_repetition_in_bounds = "warn"
 doc_include_without_cfg = "warn"
 large_stack_frames = "warn"
 
+# == Extra-pedantic clippy == #
+allow-attributes = "warn"
+
 # Enable a few optimizations because image processing is CPU intensive
 [profile.dev]
 opt-level = 1

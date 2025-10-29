@@ -742,7 +742,7 @@ async fn connect(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 async fn ignite_session(
     writer_tx: &async_channel::Sender<Vec<u8>>,
     connection_result: ConnectionResult,
@@ -911,7 +911,7 @@ async fn ignite_session(
 }
 
 #[instrument("session", skip_all)]
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 async fn active_session(
     mut framed: LocalFuturesFramed<ReadHalf<ErasedReadWrite>>,
     mut canvas: Canvas,
@@ -1046,7 +1046,7 @@ enum SessionFlow {
     Terminate,
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 fn poll_session_events(
     session: &mut ironvnc::session::Session,
     canvas: &mut Canvas,

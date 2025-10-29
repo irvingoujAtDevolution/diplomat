@@ -1,6 +1,6 @@
 #![allow(
     unreachable_pub,
-    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+    reason = "allowed to trigger when compiling without `internal` feature enabled"
 )]
 
 pub const MVS_LUMINANCE_QUANTIZATION: [u8; 64] = [

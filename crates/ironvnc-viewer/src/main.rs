@@ -26,8 +26,6 @@ fn main() -> anyhow::Result<()> {
 
     debug!("Args: {args:?}");
 
-    // Make clippy warning silent on non-windows platforms.
-    #[allow(unused_mut)]
     let mut frontend = Frontend::init().context("frontend initialization")?;
 
     let host = args.host.clone();

@@ -78,7 +78,7 @@ pub(crate) fn encode_cursor(pointer: &PointerIcon) -> anyhow::Result<CursorStyle
         let hotspot_y = f64_to_u16_saturating_cast(f64::from(pointer.hotspot_y()) * scale);
 
         // Per invariants: scaled_width * scaled_height * 4 <= 32 * 32 * 4 < usize::MAX
-        #[allow(clippy::arithmetic_side_effects)]
+        #[expect(clippy::arithmetic_side_effects)]
         let resized_rgba_buffer_size = usize::from(scaled_width * scaled_height * 4);
 
         let mut rgba_resized = vec![0u8; resized_rgba_buffer_size];
@@ -136,8 +136,8 @@ pub(crate) fn encode_cursor(pointer: &PointerIcon) -> anyhow::Result<CursorStyle
     })
 }
 
-#[allow(clippy::cast_sign_loss)]
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_sign_loss)]
+#[expect(clippy::cast_possible_truncation)]
 fn f64_to_u16_saturating_cast(value: f64) -> u16 {
     value as u16
 }

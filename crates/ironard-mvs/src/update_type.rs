@@ -84,9 +84,12 @@ impl<'de> Decode<'de> for MvsUpdateType<'de> {
     }
 }
 
-#[allow(
-    unreachable_pub,
-    reason = "Allowed to trigger when compiling without `internal` feature enabled"
+#[cfg_attr(
+    not(feature = "internal"),
+    expect(
+        unreachable_pub,
+        reason = "allowed to trigger when compiling without `internal` feature enabled"
+    )
 )]
 pub struct MvsPrimaryHeader<'a> {
     pub quality_high: u8,
@@ -95,9 +98,12 @@ pub struct MvsPrimaryHeader<'a> {
 }
 
 impl MvsPrimaryHeader<'_> {
-    #[allow(
-        unreachable_pub,
-        reason = "Allowed to trigger when compiling without `internal` feature enabled"
+    #[cfg_attr(
+        not(feature = "internal"),
+        expect(
+            unreachable_pub,
+            reason = "allowed to trigger when compiling without `internal` feature enabled"
+        )
     )]
     pub fn read_primary_tile_type(&mut self) -> Result<(PrimaryTileType, u32), Error> {
         let mut count = 0u32;

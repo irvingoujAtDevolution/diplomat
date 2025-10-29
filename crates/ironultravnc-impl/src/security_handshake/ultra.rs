@@ -60,7 +60,6 @@ impl State for UltraSecurityHandshakeState {
     }
 }
 
-#[allow(clippy::multiple_inherent_impl, reason = "optional impl block implements arbitrary")]
 #[derive(Debug)]
 pub struct UltraSecurityHandshake {
     security_selector: Box<dyn SecuritySelector>,
@@ -155,6 +154,8 @@ impl SecurityHandshake<SecurityType> for UltraSecurityHandshake {
 
 #[cfg(feature = "arbitrary")]
 mod arbitrary_impl {
+    #![allow(clippy::multiple_inherent_impl, reason = "optional impl block implements arbitrary")]
+
     use arbitrary::{Result, Unstructured};
 
     use super::*;
