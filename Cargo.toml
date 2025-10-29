@@ -146,6 +146,7 @@ trait_duplication_in_bounds = "warn"
 type_repetition_in_bounds = "warn"
 
 # == Compile-time / optimization == #
+doc_include_without_cfg = "warn"
 large_stack_frames = "warn"
 
 # Enable a few optimizations because image processing is CPU intensive

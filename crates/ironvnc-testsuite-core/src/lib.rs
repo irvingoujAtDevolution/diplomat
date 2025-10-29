@@ -1,4 +1,4 @@
-#![doc = include_str!("../README.md")]
+#![cfg_attr(doc, doc = include_str!("../README.md"))]
 #![allow(
     unused_crate_dependencies,
     reason = "false positives because there is both a library and a binary"

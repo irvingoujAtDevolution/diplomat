@@ -1,8 +1,8 @@
-#![doc = include_str!("../README.md")]
+#![cfg_attr(doc, doc = include_str!("../README.md"))]
 #![cfg_attr(not(feature = "std"), no_std)]
 #![warn(clippy::std_instead_of_alloc)]
 #![warn(clippy::std_instead_of_core)]
-#![warn(missing_docs)]
+#![cfg_attr(doc, warn(missing_docs))]
 
 extern crate alloc;
 

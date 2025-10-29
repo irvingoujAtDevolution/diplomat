@@ -1,4 +1,4 @@
-#![doc = include_str!("../README.md")]
+#![cfg_attr(doc, doc = include_str!("../README.md"))]
 
 #[cfg(feature = "ard-impl")]
 pub use ironard_impl as ard_impl;

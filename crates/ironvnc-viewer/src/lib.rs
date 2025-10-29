@@ -1,4 +1,4 @@
-#![doc = include_str!("../README.md")]
+#![cfg_attr(doc, doc = include_str!("../README.md"))]
 
 // Silence the unused_crate_dependencies lint.
 use {rand_chacha as _, tracing_subscriber as _};
