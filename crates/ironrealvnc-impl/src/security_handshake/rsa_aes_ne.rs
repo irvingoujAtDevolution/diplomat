@@ -68,12 +68,12 @@ impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
         } = value;
 
         Ok(Self {
-            username: username.take().ok_or(ConnectorError::bad_credentials(
-                "username is required for RSA-AES authentication",
-            ))?,
-            password: password.take().ok_or(ConnectorError::bad_credentials(
-                "password is required for RSA-AES authentication",
-            ))?,
+            username: username
+                .take()
+                .ok_or_else(|| ConnectorError::bad_credentials("username is required for RSA-AES authentication"))?,
+            password: password
+                .take()
+                .ok_or_else(|| ConnectorError::bad_credentials("password is required for RSA-AES authentication"))?,
             rand: rand.take().ok_or_else(|| {
                 ConnectorError::bad_credentials("random generator is required for RSA-AEX authentication")
             })?,
@@ -178,10 +178,12 @@ impl Sequence for RsaAesNeSecurityHandshake {
     fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         match &mut self.state {
             RsaAesNeAuthState::PublicKeyExchange(client_key) => {
-                let PublicKeyExchangeStateData { client_key } = client_key.take().ok_or(ConnectorError::reason(
-                    "RSA-AES authentication failed",
-                    "state is PublicKeyExchange, but state related data is missing",
-                ))?;
+                let PublicKeyExchangeStateData { client_key } = client_key.take().ok_or_else(|| {
+                    ConnectorError::reason(
+                        "RSA-AES authentication failed",
+                        "state is PublicKeyExchange, but state related data is missing",
+                    )
+                })?;
 
                 let PublicKeyExchange {
                     modulus,
@@ -220,10 +222,12 @@ impl Sequence for RsaAesNeSecurityHandshake {
             }
             RsaAesNeAuthState::ChallengeExchange(challenge_exchange) => {
                 let ChallengeExchangeStateData { client_key, server_key } =
-                    challenge_exchange.take().ok_or(ConnectorError::reason(
-                        "RSA-AES authentication failed",
-                        "state is ChallengeExchange, but state related data is missed",
-                    ))?;
+                    challenge_exchange.take().ok_or_else(|| {
+                        ConnectorError::reason(
+                            "RSA-AES authentication failed",
+                            "state is ChallengeExchange, but state related data is missed",
+                        )
+                    })?;
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The server generates a random number of 16 bytes and encrypts it with the client's public key.
                 // The EME-PKCS1-v1_5 padding algorithm is used.
@@ -282,10 +286,12 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     server_random,
                     server_key,
                     client_key,
-                } = hash_exchange.take().ok_or(ConnectorError::reason(
-                    "RSA-AES authentication failed",
-                    "state is HashExchange, but state related data is missed",
-                ))?;
+                } = hash_exchange.take().ok_or_else(|| {
+                    ConnectorError::reason(
+                        "RSA-AES authentication failed",
+                        "state is HashExchange, but state related data is missed",
+                    )
+                })?;
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // Now both random numbers are known by both sides.
                 // The client session key and server session key can be derived as follows:
@@ -358,10 +364,12 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 Ok(written)
             }
             RsaAesNeAuthState::CredentialsExchange => {
-                let context = self.context.as_mut().ok_or(ConnectorError::reason(
-                    "RSA-AES authentication failed",
-                    "state is CredentialsExchange, but state related data is missed",
-                ))?;
+                let context = self.context.as_mut().ok_or_else(|| {
+                    ConnectorError::reason(
+                        "RSA-AES authentication failed",
+                        "state is CredentialsExchange, but state related data is missed",
+                    )
+                })?;
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The server sends the subtype to let client know what credentials are needed.

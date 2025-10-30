@@ -319,9 +319,7 @@ impl Sequence for ClientConnector {
                 let handshake = self
                     .security_selector
                     .select_security(&security_types, version, &mut self.auth_identity)?
-                    .ok_or(ConnectorError::general(
-                        "server did not send any supported security type",
-                    ))?;
+                    .ok_or_else(|| ConnectorError::general("server did not send any supported security type"))?;
 
                 let security_type = handshake.security_type();
 

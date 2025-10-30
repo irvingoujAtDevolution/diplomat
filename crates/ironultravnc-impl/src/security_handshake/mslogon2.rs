@@ -64,12 +64,12 @@ impl TryFrom<&mut GenericAuthIdentity> for MsLogon2AuthIdentity {
         } = value;
 
         Ok(Self {
-            username: username.take().ok_or(ConnectorError::bad_credentials(
-                "username is required for MSLogon2 authentication",
-            ))?,
-            password: password.take().ok_or(ConnectorError::bad_credentials(
-                "password is required for MSLogon2 authentication",
-            ))?,
+            username: username
+                .take()
+                .ok_or_else(|| ConnectorError::bad_credentials("username is required for MSLogon2 authentication"))?,
+            password: password
+                .take()
+                .ok_or_else(|| ConnectorError::bad_credentials("password is required for MSLogon2 authentication"))?,
             rand: rand.take().ok_or_else(|| {
                 ConnectorError::bad_credentials("random generator is required for MSLogon2 authentication")
             })?,

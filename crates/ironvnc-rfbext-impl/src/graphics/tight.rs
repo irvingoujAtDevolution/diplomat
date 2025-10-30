@@ -301,7 +301,7 @@ impl TightDecoder {
         // > Then follows the palette itself which consist of pixel values in TPIXEL format.
         ensure_size!(in: src, size: 1);
         let mut palette_size = usize::from(src.read_u8());
-        palette_size = palette_size.checked_add(1).ok_or(Error::Other {
+        palette_size = palette_size.checked_add(1).ok_or_else(|| Error::Other {
             context: ErrorContext::new("palette size is more than usize can hold"),
         })?;
 

@@ -148,6 +148,10 @@ type_repetition_in_bounds = "warn"
 # == Compile-time / optimization == #
 doc_include_without_cfg = "warn"
 large_stack_frames = "warn"
+or_fun_call = "warn"
+rc_buffer = "warn"
+string_lit_chars_any = "warn"
+unnecessary_box_returns = "warn"
 
 # == Extra-pedantic clippy == #
 allow-attributes = "warn"

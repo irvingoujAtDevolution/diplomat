@@ -35,12 +35,12 @@ impl TryFrom<&mut GenericAuthIdentity> for TightAuthIdentity {
         let GenericAuthIdentity { username, password, .. } = value;
 
         Ok(Self {
-            username: username.take().ok_or(ConnectorError::bad_credentials(
-                "username is required for Tight authentication",
-            ))?,
-            password: password.take().ok_or(ConnectorError::bad_credentials(
-                "password is required for Tight authentication",
-            ))?,
+            username: username
+                .take()
+                .ok_or_else(|| ConnectorError::bad_credentials("username is required for Tight authentication"))?,
+            password: password
+                .take()
+                .ok_or_else(|| ConnectorError::bad_credentials("password is required for Tight authentication"))?,
         })
     }
 }
@@ -161,9 +161,9 @@ impl Sequence for TightSecurityHandshake {
                 // If number-of-tunnels is zero, the client must make no such request.
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#723tight-security-type
                 let written = if !tunnels.is_empty() {
-                    let selected_tunnel = select_tunnel(&tunnels).ok_or(ConnectorError::general(
-                        "server did not send any supported tunnel capability",
-                    ))?;
+                    let selected_tunnel = select_tunnel(&tunnels).ok_or_else(|| {
+                        ConnectorError::general("server did not send any supported tunnel capability")
+                    })?;
 
                     debug!(%selected_tunnel, "Selected tunnel");
 
@@ -194,9 +194,7 @@ impl Sequence for TightSecurityHandshake {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#723tight-security-type
                 let next_state = if !security_subtypes.is_empty() {
                     let handshake = select_security_subtype(&security_subtypes, mem::take(&mut self.auth_identity))
-                        .ok_or(ConnectorError::general(
-                            "server did not send any supported security subtype",
-                        ))?;
+                        .ok_or_else(|| ConnectorError::general("server did not send any supported security subtype"))?;
 
                     let security_subtype = handshake.security_type();
                     debug!(?security_subtype, "Selected security subtype");

@@ -218,25 +218,25 @@ impl<'de> Deserialize<'de> for VCenterVersion {
 
                 let major = parts
                     .next()
-                    .ok_or(de::Error::missing_field("major"))?
+                    .ok_or_else(|| de::Error::missing_field("major"))?
                     .parse::<u8>()
                     .map_err(de::Error::custom)?;
 
                 let minor = parts
                     .next()
-                    .ok_or(de::Error::missing_field("minor"))?
+                    .ok_or_else(|| de::Error::missing_field("minor"))?
                     .parse::<u8>()
                     .map_err(de::Error::custom)?;
 
                 let build = parts
                     .next()
-                    .ok_or(de::Error::missing_field("build"))?
+                    .ok_or_else(|| de::Error::missing_field("build"))?
                     .parse::<u8>()
                     .map_err(de::Error::custom)?;
 
                 let revision = parts
                     .next()
-                    .ok_or(de::Error::missing_field("revision"))?
+                    .ok_or_else(|| de::Error::missing_field("revision"))?
                     .parse::<u32>()
                     .map_err(de::Error::custom)?;
 

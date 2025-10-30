@@ -167,7 +167,7 @@ impl PixelsEncoder for ZlibHalftoneEncoder {
 
                     pixel = (self.pixel_scale_function)(pixel, self.display_pixel_format);
 
-                    let color_idx = color_palette_hash_map.get(&pixel).ok_or(Error::Other {
+                    let color_idx = color_palette_hash_map.get(&pixel).ok_or_else(|| Error::Other {
                         context: ErrorContext::new("unknown pixel value")
                             .with_reason(format!("unknown pixel value {pixel}")),
                     })?;

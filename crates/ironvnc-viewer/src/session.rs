@@ -1106,7 +1106,7 @@ fn poll_session_events(
                     usize::from(height),
                 );
 
-                image_regions.get_or_insert(SmallVec::new()).push(ImgRegion::new(
+                image_regions.get_or_insert_with(SmallVec::new).push(ImgRegion::new(
                     usize::from(left),
                     usize::from(top),
                     img,

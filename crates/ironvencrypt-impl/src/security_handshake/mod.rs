@@ -48,12 +48,12 @@ impl TryFrom<&mut GenericAuthIdentity> for VeNCryptAuthIdentity {
         let GenericAuthIdentity { username, password, .. } = value;
 
         Ok(Self {
-            username: username.take().ok_or(ConnectorError::bad_credentials(
-                "username is required for VeNCrypt authentication",
-            ))?,
-            password: password.take().ok_or(ConnectorError::bad_credentials(
-                "password is required for VeNCrypt authentication",
-            ))?,
+            username: username
+                .take()
+                .ok_or_else(|| ConnectorError::bad_credentials("username is required for VeNCrypt authentication"))?,
+            password: password
+                .take()
+                .ok_or_else(|| ConnectorError::bad_credentials("password is required for VeNCrypt authentication"))?,
         })
     }
 }
@@ -227,13 +227,14 @@ impl Sequence for VeNCryptSecurityHandshake {
                 let subtypes = VeNCryptSecuritySubtypeList::decode(input).map_err(ConnectorError::payload)?;
                 debug!(?subtypes, "Server offered security types");
 
-                let identity = self.identity.take().ok_or(ConnectorError::general(
-                    "no authentication identity for VeNCrypt handshake",
-                ))?;
+                let identity = self
+                    .identity
+                    .take()
+                    .ok_or_else(|| ConnectorError::general("no authentication identity for VeNCrypt handshake"))?;
 
-                let handshake = vencrypt_security_select(&subtypes.security_subtypes, identity).ok_or(
-                    ConnectorError::general("server did not send any supported VeNCrypt security type"),
-                )?;
+                let handshake = vencrypt_security_select(&subtypes.security_subtypes, identity).ok_or_else(|| {
+                    ConnectorError::general("server did not send any supported VeNCrypt security type")
+                })?;
 
                 let security_subtype = handshake.security_type();
                 debug!(%security_subtype, "Selected VeNCrypt security type");

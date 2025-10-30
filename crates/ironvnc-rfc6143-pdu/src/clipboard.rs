@@ -22,7 +22,7 @@ impl FindLength for Rfc6143Clipboard<'_> {
 
         Padding::<3>::read(&mut src);
 
-        let length = src.read_i32().checked_abs().ok_or(Error::Other {
+        let length = src.read_i32().checked_abs().ok_or_else(|| Error::Other {
             context: ErrorContext::new("abs on clipboard length exceed valid range of values"),
         })?;
 
@@ -58,7 +58,7 @@ impl<'a, 'de: 'a> Decode<'de> for Rfc6143Clipboard<'a> {
 
         let length = src.read_i32();
 
-        let length_usize = length.checked_abs().ok_or(Error::Other {
+        let length_usize = length.checked_abs().ok_or_else(|| Error::Other {
             context: ErrorContext::new("abs on clipboard length exceed valid range of values"),
         })?;
         let length_usize: usize = cast_length!(length_usize, "VncClipboardBody", "body length")?;

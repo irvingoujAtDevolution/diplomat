@@ -197,7 +197,7 @@ impl<'a, 'de: 'a> Decode<'de> for ExtendedClipboard<'a> {
 
         let length = src.read_i32();
 
-        let length = length.checked_abs().ok_or(Error::Other {
+        let length = length.checked_abs().ok_or_else(|| Error::Other {
             context: ErrorContext::new("abs on clipboard length exceed valid range of values"),
         })?;
         let mut clipboard_length: usize = cast_length!(length, "ExtendedClipboard", "body length")?;

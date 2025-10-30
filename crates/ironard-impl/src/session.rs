@@ -1,6 +1,6 @@
 use std::any::Any;
 
-use anyhow::{Context as _, anyhow};
+use anyhow::Context as _;
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
     ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID, ARD_SCROLL_WHEEL_EVENT_ID, ArdAutoFrameUpdate,
@@ -397,7 +397,7 @@ fn on_ard_set_display_action(
     let screen = ctx
         .displays
         .get_mut(&display_id)
-        .ok_or(anyhow!("there isn't a display with {display_id}"))?;
+        .with_context(|| format!("there isn't a display with {display_id}"))?;
 
     debug!(
         display_id,
