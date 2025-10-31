@@ -156,6 +156,9 @@ unnecessary_box_returns = "warn"
 # == Extra-pedantic clippy == #
 allow-attributes = "warn"
 
+# == Compile-time / optimization == #
+large_include_file = "warn"
+
 # Enable a few optimizations because image processing is CPU intensive
 [profile.dev]
 opt-level = 1

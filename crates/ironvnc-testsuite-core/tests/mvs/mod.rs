@@ -3,7 +3,7 @@ mod ycbcr;
 
 mod derived_table;
 
-use std::vec;
+use std::{fs, vec};
 
 use bitreader::BitReader;
 use ironard_mvs::MvsDecoder;
@@ -166,8 +166,8 @@ fn mvs_primary_dct_decode() {
         .decode(&yellow_blue_diamonds_pattern, region, &mut framebuffer)
         .unwrap();
 
-    let expected_mvs_yellow_blue_decoded = include_bytes!("../../test_data/mvs/mvs_test_yellow_blue.bin");
-    let expected = from_bytes_to_pixels(expected_mvs_yellow_blue_decoded);
+    let expected_mvs_yellow_blue_decoded = fs::read("test_data/mvs/mvs_test_yellow_blue.bin").unwrap();
+    let expected = from_bytes_to_pixels(&expected_mvs_yellow_blue_decoded);
 
     let actual = framebuffer.buffer();
     assert_eq!(&expected, actual.buf());
@@ -827,8 +827,8 @@ fn mvs_test_desktop() {
         decoder.decode(&desktop.data, desktop.region, &mut framebuffer).unwrap();
     }
 
-    let expected_desktop_decoded = include_bytes!("../../test_data/mvs/mvs_test_desktop.bin");
-    let expected = from_bytes_to_pixels(expected_desktop_decoded);
+    let expected_desktop_decoded = fs::read("test_data/mvs/mvs_test_desktop.bin").unwrap();
+    let expected = from_bytes_to_pixels(&expected_desktop_decoded);
 
     for (expected, actual) in expected.chunks(width).zip(framebuffer.buffer().rows()) {
         assert_eq!(expected, actual);
