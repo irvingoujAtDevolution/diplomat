@@ -130,7 +130,7 @@ impl FtDownloadContext {
         out: &mut WriteBuf,
     ) -> SessionResult<Self> {
         let file_name = if !file_name.starts_with(ULTRA_ZIPPED_DIRECTORY_PREFIX) {
-            ULTRA_PARTIAL_FILE_PREFIX.to_owned() + file_name
+            format!("{ULTRA_PARTIAL_FILE_PREFIX}{file_name}")
         } else {
             file_name.to_owned()
         };

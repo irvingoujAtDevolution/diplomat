@@ -275,7 +275,7 @@ impl ZipArchiver for NativeZipArchiver {
         let walkdir = walkdir::WalkDir::new(archive_path.as_str());
         let prefix_buf = PathBuf::from(archive_path.clone());
 
-        archive_path = prefix.to_owned() + file_name;
+        archive_path = format!("{prefix}{file_name}");
 
         let archive_file = File::create(archive_path.as_str())?;
 

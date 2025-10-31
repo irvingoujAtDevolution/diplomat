@@ -144,6 +144,7 @@ useless_let_if_seq = "warn"
 unused_self = "warn"
 trait_duplication_in_bounds = "warn"
 type_repetition_in_bounds = "warn"
+string_add = "warn"
 string_to_string = "warn"
 
 # == Compile-time / optimization == #
