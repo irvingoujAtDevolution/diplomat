@@ -1234,7 +1234,7 @@ fn poll_session_events(
                 FileTransferEvent::ReceivedContent(content) => match content {
                     ContentType::DirectoryContent { path, entries } => {
                         let entries = entries
-                            .iter()
+                            .into_iter()
                             .map(|entry| ironvnc_softbuffer::RemoteItem {
                                 ty: match entry.ty {
                                     RemoteObjectType::Directory => ironvnc_softbuffer::RemoteItemType::Directory,
@@ -1244,7 +1244,7 @@ fn poll_session_events(
                                 access_time: entry.access_time,
                                 write_time: entry.write_time,
                                 size: entry.size,
-                                name: entry.name.to_string(),
+                                name: entry.name,
                             })
                             .collect();
 
