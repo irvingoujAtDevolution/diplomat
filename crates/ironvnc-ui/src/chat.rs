@@ -53,7 +53,7 @@ impl<S: ClientChatMessageSender> Program for ChatUi<S> {
             }
             ChatMessage::InputFinish => {
                 if !self.pending_input.is_empty() {
-                    let input = std::mem::take(&mut self.pending_input);
+                    let input = core::mem::take(&mut self.pending_input);
                     self.messages.push_back((Peer::Client, input.clone()));
                     self.client_message_sender.send_client_message(input);
                 }

@@ -1,4 +1,4 @@
-use std::mem::size_of_val;
+use core::mem::size_of_val;
 
 use ironvnc_core::{Encode, EncodingId, FindLength as _, OwnedRectangle, PixelFormat, RectangleHeader, VncVec};
 use ironvnc_rfbext_pdu::screen::Screen;

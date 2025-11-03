@@ -93,7 +93,7 @@ impl StreamFilter for IdracFilter {
     }
 
     fn take_virtual_session(&mut self) -> Session {
-        let mut session = std::mem::replace(
+        let mut session = core::mem::replace(
             &mut self.session,
             SessionBuilder::new(Box::new(Rfc6143ServerInit {
                 framebuffer_width: 1,

@@ -1,8 +1,8 @@
-use std::cmp::Ordering;
+use core::cmp::Ordering;
+use core::pin::Pin;
+use core::task::{Context, Poll};
 use std::collections::HashMap;
 use std::io;
-use std::pin::Pin;
-use std::task::{Context, Poll};
 
 use bytes::BytesMut;
 use futures_util::ready;

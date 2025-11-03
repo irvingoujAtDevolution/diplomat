@@ -1,6 +1,6 @@
+use core::pin::Pin;
+use core::task::{Context, Poll, ready};
 use std::io;
-use std::pin::Pin;
-use std::task::{Context, Poll, ready};
 
 use futures_util::{Sink, Stream};
 use ironvnc_async::codec::Ra2Codec;
@@ -41,7 +41,7 @@ where
             }
         };
 
-        let bytes_to_copy = std::cmp::min(buf.remaining(), message.len());
+        let bytes_to_copy = core::cmp::min(buf.remaining(), message.len());
 
         let dst = buf.initialize_unfilled_to(bytes_to_copy);
         dst.copy_from_slice(&message[..bytes_to_copy]);

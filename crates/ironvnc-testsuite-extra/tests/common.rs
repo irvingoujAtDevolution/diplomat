@@ -1,4 +1,4 @@
-use std::fmt::Debug;
+use core::fmt::Debug;
 
 use ironvnc_core::{
     DecodeOwned, Encode, Encoding, Rectangle, RectangleHeader, VncSlice, WellDefinedPdu, WriteBuf, WriteCursor,

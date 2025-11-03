@@ -1,6 +1,6 @@
+use core::pin::Pin;
+use core::task::{Context, Poll};
 use std::io;
-use std::pin::Pin;
-use std::task::{Context, Poll};
 
 use asynchronous_codec::Framed;
 use futures_util::{AsyncRead, AsyncWrite, Sink, Stream, ready};
@@ -40,7 +40,7 @@ where
             }
         };
 
-        let bytes_to_copy = std::cmp::min(buf.len(), message.len());
+        let bytes_to_copy = core::cmp::min(buf.len(), message.len());
 
         let (dst, _) = buf.split_at_mut(bytes_to_copy);
         dst.copy_from_slice(&message[..bytes_to_copy]);

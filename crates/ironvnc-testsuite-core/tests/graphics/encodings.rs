@@ -186,9 +186,9 @@ fn find_allowed_errors(destination_pixel_format: PixelFormat) -> RGB8 {
     let destination_green_bits = destination_pixel_format.green_max.trailing_ones();
     let destination_blue_bits = destination_pixel_format.blue_max.trailing_ones();
 
-    let red_error = (1 << (red_coding_bits - std::cmp::min(destination_red_bits, source_red_bits))) - 1;
-    let green_error = (1 << (green_coding_bits - std::cmp::min(destination_green_bits, source_green_bits))) - 1;
-    let blue_error = (1 << (blue_coding_bits - std::cmp::min(destination_blue_bits, source_blue_bits))) - 1;
+    let red_error = (1 << (red_coding_bits - core::cmp::min(destination_red_bits, source_red_bits))) - 1;
+    let green_error = (1 << (green_coding_bits - core::cmp::min(destination_green_bits, source_green_bits))) - 1;
+    let blue_error = (1 << (blue_coding_bits - core::cmp::min(destination_blue_bits, source_blue_bits))) - 1;
 
     RGB8::new(red_error, green_error, blue_error)
 }

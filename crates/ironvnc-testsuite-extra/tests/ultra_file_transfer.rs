@@ -1,4 +1,4 @@
-use std::any::Any;
+use core::any::Any;
 use std::borrow::Cow;
 
 use ironultravnc_impl::{ULTRA_FT_BLOCK_SIZE, UltraFileTransferCtx, UltraPreset, ultra_file_transfer_chunk_checksum};
@@ -196,7 +196,7 @@ fn session_bootstrap(
 }
 
 #[rstest]
-#[timeout(std::time::Duration::from_millis(100))]
+#[timeout(core::time::Duration::from_millis(100))]
 #[case::download_empty_file(download_empty_file())]
 #[case::download_plain_small_file(download_plain_small_file())]
 #[case::download_plain_big_file(download_plain_big_file())]
@@ -564,7 +564,7 @@ fn file_upload_fully_if_checksums_are_wrong() -> FileUploadTestCase {
 }
 
 #[rstest]
-#[timeout(std::time::Duration::from_millis(100))]
+#[timeout(core::time::Duration::from_millis(100))]
 #[case::upload_empty_file(upload_empty_file())]
 #[case::upload_small_file(upload_small_file())]
 #[case::upload_big_file(upload_big_file())]

@@ -115,7 +115,7 @@ fn process_file_chunks(
         (ready_to_process, session_events) =
             session_perform_action(session, FileTransferSendNextChunkAction, ready_to_process, &mut out)?;
 
-        let expected_len = std::cmp::min(expected.len(), FILE_DATA_CHUNK_SIZE);
+        let expected_len = core::cmp::min(expected.len(), FILE_DATA_CHUNK_SIZE);
 
         let decoded = FileUploadData::decode(out.filled())?;
         match decoded.file_data() {

@@ -1,12 +1,12 @@
 #![allow(dead_code)] // FIXME: Warnings because of stubbed functions and codepaths
 #![allow(unused_variables)] // FIXME: Warnings because of stubbed functions and codepaths
 
-use std::any::Any;
-use std::cell::RefCell;
+use core::any::Any;
+use core::cell::RefCell;
+use core::num::NonZeroU32;
+use core::str::FromStr;
 use std::collections::BTreeSet;
-use std::num::NonZeroU32;
 use std::rc::Rc;
-use std::str::FromStr;
 use std::sync::Arc;
 
 use anyhow::{Context as _, anyhow, bail};

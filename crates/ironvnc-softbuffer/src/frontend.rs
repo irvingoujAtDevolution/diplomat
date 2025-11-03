@@ -1,5 +1,5 @@
-use std::num::NonZeroU32;
-use std::ops::Deref;
+use core::num::NonZeroU32;
+use core::ops::Deref;
 use std::rc::Rc;
 
 use anyhow::Context as _;

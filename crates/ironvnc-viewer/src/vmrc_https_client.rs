@@ -206,7 +206,7 @@ impl<'de> Deserialize<'de> for VCenterVersion {
         impl Visitor<'_> for VersionVisitor {
             type Value = VCenterVersion;
 
-            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            fn expecting(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
                 formatter.write_str("a version string like '8.0.2.00300'")
             }
 

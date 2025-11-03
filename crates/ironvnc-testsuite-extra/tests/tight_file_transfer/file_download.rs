@@ -81,7 +81,7 @@ fn download_big_file() -> FileDownloadTestCase {
 #[case::download_small_file(download_small_file())]
 #[case::download_big_file(download_big_file())]
 fn file_download(#[case] case: FileDownloadTestCase) {
-    use std::any::Any;
+    use core::any::Any;
 
     let FileDownloadTestCase {
         file_data,

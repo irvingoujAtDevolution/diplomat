@@ -243,7 +243,7 @@ impl<'de> DecodeBody<'de> for SetDesktopSize {
         Padding::<1>::read(src);
 
         ensure_size!(in: src, size: screens_count * Screen::FIXED_PART_SIZE);
-        let screens = std::iter::repeat_with(|| Screen::decode_cursor(src))
+        let screens = core::iter::repeat_with(|| Screen::decode_cursor(src))
             .take(screens_count)
             .collect::<Result<Vec<Screen>, Error>>()?;
 

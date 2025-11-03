@@ -1,4 +1,4 @@
-use std::ops::Index;
+use core::ops::Index;
 
 use ironard_impl::ArdSetDisplayAction;
 use ironard_pdu::{ArdCursorPosition, ArdDisplay2, ArdDisplayInfo2, ArdSetServerScaling};

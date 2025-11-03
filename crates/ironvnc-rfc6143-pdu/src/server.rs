@@ -203,7 +203,7 @@ impl<'a> arbitrary::Arbitrary<'a> for FramebufferUpdate<'a> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         let number_of_rectangles = u.int_in_range(0..=8)?;
 
-        let rectangles = std::iter::repeat_with(|| u.arbitrary())
+        let rectangles = core::iter::repeat_with(|| u.arbitrary())
             .take(number_of_rectangles)
             .collect::<Result<_, _>>()?;
 
@@ -219,7 +219,7 @@ impl<'a> ironvnc_core::ArbitraryWithContext<'a> for FramebufferUpdate<'a> {
         let number_of_rectangles = u.int_in_range(0..=8)?;
 
         let rectangles =
-            std::iter::repeat_with(|| Rectangle::arbitrary_with_context(u, (ctx.encoding_set, ctx.pixel_format)))
+            core::iter::repeat_with(|| Rectangle::arbitrary_with_context(u, (ctx.encoding_set, ctx.pixel_format)))
                 .take(number_of_rectangles)
                 .collect::<Result<_, _>>()?;
 

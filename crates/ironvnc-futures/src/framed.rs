@@ -1,5 +1,5 @@
+use core::pin::Pin;
 use std::io;
-use std::pin::Pin;
 
 use bytes::BytesMut;
 use futures_util::{AsyncRead, AsyncWrite};

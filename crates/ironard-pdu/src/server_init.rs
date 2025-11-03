@@ -1,4 +1,4 @@
-use std::any::Any;
+use core::any::Any;
 
 use ironvnc_core::{
     Decode, Encode, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint, VncStr, WriteCursor,

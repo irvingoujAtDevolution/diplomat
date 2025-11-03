@@ -1,4 +1,4 @@
-use std::time::Duration;
+use core::time::Duration;
 
 use ironard_impl::ArdServerInitDecoder;
 use ironard_pdu::{ArdClientInit, ArdClientInitFlags, OwnedArdServerInit};

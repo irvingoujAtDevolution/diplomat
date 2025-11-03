@@ -1,4 +1,4 @@
-use std::fmt::Debug;
+use core::fmt::Debug;
 
 use ironvnc_core::{Encoding, PixelFormat, RectangleHeader, VncSlice, VncStr, WriteBuf, define_encoding_set};
 use ironvnc_graphics::{RGB8, Region};

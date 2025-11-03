@@ -1,4 +1,4 @@
-use std::any::Any;
+use core::any::Any;
 
 use anyhow::Context as _;
 use ironard_mvs::MvsDecoder;

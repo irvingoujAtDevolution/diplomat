@@ -397,7 +397,7 @@ fn empty_palette_test_case() -> TestCase {
 }
 
 #[rstest]
-#[timeout(std::time::Duration::from_millis(100))]
+#[timeout(core::time::Duration::from_millis(100))]
 #[case::tight_fill(fill_test_case())]
 #[case::tight_png(png_test_case())]
 #[case::tight_uncompressed_copy(uncompressed_copy_test_case())]

@@ -1,4 +1,4 @@
-use std::any::Any;
+use core::any::Any;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -112,10 +112,10 @@ pub enum TunnelSettings {
 type CompatWsType = With<
     FilterMap<
         WebSocketStream<MaybeTlsStream<TcpStream>>,
-        std::future::Ready<Option<Result<transport::WsReadMsg, tungstenite::Error>>>,
+        core::future::Ready<Option<Result<transport::WsReadMsg, tungstenite::Error>>>,
         fn(
             Result<tungstenite::Message, tungstenite::Error>,
-        ) -> std::future::Ready<Option<Result<transport::WsReadMsg, tungstenite::Error>>>,
+        ) -> core::future::Ready<Option<Result<transport::WsReadMsg, tungstenite::Error>>>,
     >,
     tungstenite::Message,
     Vec<u8>,

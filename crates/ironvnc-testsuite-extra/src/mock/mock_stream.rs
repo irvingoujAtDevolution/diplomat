@@ -1,5 +1,5 @@
-use std::pin::Pin;
-use std::task::{Context, Poll};
+use core::pin::Pin;
+use core::task::{Context, Poll};
 
 use bytes::{BufMut, BytesMut};
 use ironvnc_core::{Encode, GetHint};
@@ -65,7 +65,7 @@ impl AsyncRead for MockStream {
         if let Some(message) = self.msg_queue.get_mut(idx) {
             assert!(!message.is_empty());
 
-            let amount = std::cmp::min(buf.remaining(), message.len());
+            let amount = core::cmp::min(buf.remaining(), message.len());
             let to_copy = message.split_to(amount);
             buf.put_slice(&to_copy);
 

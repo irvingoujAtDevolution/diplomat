@@ -1,4 +1,4 @@
-use std::fmt::Debug;
+use core::fmt::Debug;
 
 use aes::cipher::{Array, InOutBuf};
 use cts::{Decrypt, EcbCs2};

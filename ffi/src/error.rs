@@ -1,5 +1,5 @@
 #![allow(clippy::return_self_not_must_use)]
-use std::fmt::Display;
+use core::fmt::Display;
 
 use ffi::IronVncErrorKind;
 
@@ -63,7 +63,7 @@ struct IronVncErrorInner {
 
 #[diplomat::bridge]
 pub mod ffi {
-    use std::fmt::Write as _;
+    use core::fmt::Write as _;
 
     use diplomat_runtime::DiplomatWriteable;
 
@@ -128,7 +128,7 @@ impl ValueConsumedError {
 }
 
 impl Display for ValueConsumedError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(reason) = &self.reason {
             write!(f, "{}: {}", self.item, reason)
         } else {
@@ -168,7 +168,7 @@ impl IncorrectEnumTypeErrorBuilder {
 }
 
 impl Display for IncorrectEnumTypeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
             "expected enum variable {}, of enum {}",
@@ -203,7 +203,7 @@ impl WrongOSError {
 }
 
 impl Display for WrongOSError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(custom_message) = &self.custom_message {
             write!(f, "{custom_message}")?;
         }
