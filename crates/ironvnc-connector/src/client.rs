@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
-use alloc::fmt::Debug;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::fmt::Debug;
 
 use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
