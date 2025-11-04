@@ -89,17 +89,17 @@ impl iron_remote_desktop::DeviceEvent for DeviceEvent {
         Self(InputEvent::Key { is_down: false, key })
     }
 
-    fn unicode_pressed(character: char) -> Self {
+    fn unicode_pressed(unicode: char) -> Self {
         Self(InputEvent::Key {
             is_down: true,
-            key: Keysym::from_char(character),
+            key: Keysym::from_char(unicode),
         })
     }
 
-    fn unicode_released(character: char) -> Self {
+    fn unicode_released(unicode: char) -> Self {
         Self(InputEvent::Key {
             is_down: false,
-            key: Keysym::from_char(character),
+            key: Keysym::from_char(unicode),
         })
     }
 }

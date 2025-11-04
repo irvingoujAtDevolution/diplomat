@@ -180,6 +180,10 @@ impl std::io::Write for WriteBuf {
 impl Index<Range<usize>> for WriteBuf {
     type Output = [u8];
 
+    #[expect(
+        clippy::renamed_function_params,
+        reason = "`range` matches the concrete `Index<Range<usize>>` impl"
+    )]
     #[inline]
     fn index(&self, range: Range<usize>) -> &Self::Output {
         &self.filled()[range]
@@ -189,6 +193,10 @@ impl Index<Range<usize>> for WriteBuf {
 impl Index<RangeFrom<usize>> for WriteBuf {
     type Output = [u8];
 
+    #[expect(
+        clippy::renamed_function_params,
+        reason = "`range` matches the concrete `Index<Range<usize>>` impl"
+    )]
     #[inline]
     fn index(&self, range: RangeFrom<usize>) -> &Self::Output {
         &self.filled()[range]
@@ -207,6 +215,10 @@ impl Index<RangeFull> for WriteBuf {
 impl Index<RangeInclusive<usize>> for WriteBuf {
     type Output = [u8];
 
+    #[expect(
+        clippy::renamed_function_params,
+        reason = "`range` matches the concrete `Index<Range<usize>>` impl"
+    )]
     #[inline]
     fn index(&self, range: RangeInclusive<usize>) -> &Self::Output {
         &self.filled()[range]
@@ -216,6 +228,10 @@ impl Index<RangeInclusive<usize>> for WriteBuf {
 impl Index<RangeTo<usize>> for WriteBuf {
     type Output = [u8];
 
+    #[expect(
+        clippy::renamed_function_params,
+        reason = "`range` matches the concrete `Index<Range<usize>>` impl"
+    )]
     #[inline]
     fn index(&self, range: RangeTo<usize>) -> &Self::Output {
         &self.filled()[range]
@@ -225,6 +241,10 @@ impl Index<RangeTo<usize>> for WriteBuf {
 impl Index<RangeToInclusive<usize>> for WriteBuf {
     type Output = [u8];
 
+    #[expect(
+        clippy::renamed_function_params,
+        reason = "`range` matches the concrete `Index<Range<usize>>` impl"
+    )]
     #[inline]
     fn index(&self, range: RangeToInclusive<usize>) -> &Self::Output {
         &self.filled()[range]

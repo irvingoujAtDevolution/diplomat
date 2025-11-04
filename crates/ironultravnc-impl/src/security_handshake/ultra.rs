@@ -84,7 +84,7 @@ impl UltraSecurityHandshake {
 }
 
 impl Sequence for UltraSecurityHandshake {
-    fn step(&mut self, input: &[u8], out: &mut WriteBuf) -> ConnectorResult<usize> {
+    fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize> {
         match &mut self.state {
             UltraSecurityHandshakeState::UltraAuthRepeat => {
                 let _ = UltraAuthRepeat::decode(input).map_err(ConnectorError::payload)?;
@@ -105,14 +105,14 @@ impl Sequence for UltraSecurityHandshake {
 
                 debug!(%security_type, "Selected security type");
 
-                let written = encode_selected_security_type(out, security_type, self.version)?;
+                let written = encode_selected_security_type(output, security_type, self.version)?;
 
                 self.state = UltraSecurityHandshakeState::SecurityHandshake { handshake };
 
                 Ok(written)
             }
             UltraSecurityHandshakeState::SecurityHandshake { handshake } => {
-                let written = handshake.step(input, out)?;
+                let written = handshake.step(input, output)?;
 
                 if handshake.state().is_terminal() {
                     self.state = UltraSecurityHandshakeState::Finished;

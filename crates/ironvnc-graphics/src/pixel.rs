@@ -33,7 +33,7 @@ pub struct BE;
 pub struct LE;
 
 pub trait FromBytes<const N: usize, ByteOrder> {
-    fn from_bytes(a: [u8; N]) -> Self;
+    fn from_bytes(bytes: [u8; N]) -> Self;
 }
 
 impl FromBytes<4, BE> for u32 {
@@ -61,8 +61,8 @@ impl FromBytes<2, LE> for u16 {
 }
 
 impl<T> FromBytes<1, T> for u8 {
-    fn from_bytes(a: [u8; 1]) -> Self {
-        a[0]
+    fn from_bytes(bytes: [u8; 1]) -> Self {
+        bytes[0]
     }
 }
 

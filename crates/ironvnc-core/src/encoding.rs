@@ -702,6 +702,10 @@ impl arbitrary::Arbitrary<'_> for RectangleHeader {
 impl crate::ArbitraryWithContext<'_> for RectangleHeader {
     type Context<'ctx> = &'ctx dyn EncodingSet;
 
+    #[expect(
+        clippy::renamed_function_params,
+        reason = "`encoding_set` matches the concrete `EncodingSet` associated type"
+    )]
     fn arbitrary_with_context(
         u: &mut arbitrary::Unstructured<'_>,
         encoding_set: Self::Context<'_>,

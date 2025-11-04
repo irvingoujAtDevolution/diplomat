@@ -210,11 +210,11 @@ impl<'de> Deserialize<'de> for VCenterVersion {
                 formatter.write_str("a version string like '8.0.2.00300'")
             }
 
-            fn visit_str<E>(self, value: &str) -> Result<VCenterVersion, E>
+            fn visit_str<E>(self, v: &str) -> Result<VCenterVersion, E>
             where
                 E: de::Error,
             {
-                let mut parts = value.split('.');
+                let mut parts = v.split('.');
 
                 let major = parts
                     .next()

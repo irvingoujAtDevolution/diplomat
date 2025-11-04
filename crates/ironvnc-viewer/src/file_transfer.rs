@@ -20,10 +20,10 @@ use zip::write::SimpleFileOptions;
 pub struct NativeFileSystemProvider;
 
 impl FileSystemProvider for NativeFileSystemProvider {
-    fn create_storage(&self, name: &str) -> anyhow::Result<FileTransferStorage> {
+    fn create_storage(&self, file_name: &str) -> anyhow::Result<FileTransferStorage> {
         let dir_selector = FileDialogBuilder::default().open_single_dir();
         if let Some(folder_path) = dir_selector.show()? {
-            let path = PathBuf::from(name);
+            let path = PathBuf::from(file_name);
             let path = folder_path.join(path.as_path());
 
             let file = File::options()

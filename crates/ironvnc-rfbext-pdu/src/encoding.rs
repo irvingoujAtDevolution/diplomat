@@ -161,8 +161,8 @@ impl Encoding for Hextile {
     fn find_data_length(
         bytes: &[u8],
         pixel_format: &PixelFormat,
-        width: u16,
-        height: u16,
+        rect_width: u16,
+        rect_height: u16,
     ) -> Result<Option<usize>, Error> {
         let bpp = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
 
@@ -178,8 +178,8 @@ impl Encoding for Hextile {
         let mut x_tile = 0usize;
         let mut y_tile = 0usize;
 
-        let max_height = usize::from(height);
-        let max_width = usize::from(width);
+        let max_height = usize::from(rect_height);
+        let max_width = usize::from(rect_width);
         while x_tile < max_width && y_tile < max_height {
             let tile_width = usize::min(HEXTILE_TILE_SIZE, max_width - x_tile);
             let tile_height = usize::min(HEXTILE_TILE_SIZE, max_height - y_tile);
