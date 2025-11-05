@@ -1,6 +1,6 @@
 use irontightvnc_impl::TightFileTransferCtx;
 use irontightvnc_pdu::{FileData, FileUploadCancel, FileUploadData, FileUploadFailed, FileUploadRequest, ModTime};
-use ironvnc_core::{Decode, VncStr, WriteBuf};
+use ironvnc_core::{Decode as _, VncStr, WriteBuf};
 use ironvnc_file_transfer::WinPathBuf;
 use ironvnc_file_transfer::action::{
     FileTransferAbortAction, FileTransferSendNextChunkAction, FileTransferSessionEndAction, FileTransferUploadAction,

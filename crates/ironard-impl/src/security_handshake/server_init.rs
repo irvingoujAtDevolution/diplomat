@@ -1,6 +1,6 @@
 use ironard_pdu::ArdServerInit;
 use ironvnc_connector::{NextFrameInfo, ServerInitDecoder, expect_next_frame};
-use ironvnc_core::{DecodeOwned, Error};
+use ironvnc_core::{DecodeOwned as _, Error};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
 #[derive(Debug, Clone)]

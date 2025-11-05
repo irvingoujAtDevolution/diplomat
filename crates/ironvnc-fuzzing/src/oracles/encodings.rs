@@ -1,6 +1,6 @@
 use ironard_impl::{Zlib16GrayDecoder, ZlibHalftoneDecoder, ZlibThousandsDecoder};
 use ironard_mvs::MvsDecoder;
-use ironvnc_graphics::PixelsDecoder;
+use ironvnc_graphics::PixelsDecoder as _;
 use ironvnc_rfbext_impl::{HextileDecoder, TightDecoder, ZlibDecoder};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_vmware_impl::VmrcCursorUpdateDecoder;

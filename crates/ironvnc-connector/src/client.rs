@@ -3,7 +3,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Debug;
 
-use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
+use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
@@ -11,7 +11,7 @@ use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use tracing::{debug, warn};
 
 use crate::{
-    AuthenticatedData, ClientInitCreator, ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo,
+    AuthenticatedData, ClientInitCreator, ConnectorError, ConnectorErrorExt as _, ConnectorResult, NextFrameInfo,
     SecurityHandshake, Sequence, ServerInitDecoder, ServerInitDecoderProvider, State, TransportUpgrade, VncRand,
 };
 

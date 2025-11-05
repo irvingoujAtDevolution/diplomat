@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use anyhow::{Context, anyhow};
+use anyhow::{Context as _, anyhow};
 use ironard_pdu::ArdCursorImageAlpha;
 use ironvnc_compression::zlib;
-use ironvnc_core::{Decode, EncodingId, RectangleHeader, WriteBuf};
-use ironvnc_graphics::{Framebuffer, PixelsDecoder, PointerIcon, Region};
+use ironvnc_core::{Decode as _, EncodingId, RectangleHeader, WriteBuf};
+use ironvnc_graphics::{Framebuffer, PixelsDecoder as _, PointerIcon, Region};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_session::{RectangleHandler, SessionEvent};
 use rgb::{RGB8, RGBA8};

@@ -1,5 +1,6 @@
 use ironvnc_core::{
-    Decode, Encode, Error, FindLength, Hint, ReadCursor, StaticHint, StaticName, WriteCursor, ensure_size, impl_pdu_pod,
+    Decode, Encode, Error, FindLength, Hint, ReadCursor, StaticHint, StaticName as _, WriteCursor, ensure_size,
+    impl_pdu_pod,
 };
 
 use crate::file_transfer::ContentParam;

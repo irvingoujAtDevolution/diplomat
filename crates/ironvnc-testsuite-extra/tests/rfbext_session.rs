@@ -1,6 +1,6 @@
 use core::fmt::Debug;
 
-use ironvnc_core::{Encoding, PixelFormat, RectangleHeader, VncSlice, VncStr, WriteBuf, define_encoding_set};
+use ironvnc_core::{Encoding as _, PixelFormat, RectangleHeader, VncSlice, VncStr, WriteBuf, define_encoding_set};
 use ironvnc_graphics::{RGB8, Region};
 use ironvnc_rfbext_impl::RfbextPreset;
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdates, EnableContinuousUpdates, EndOfContinuousUpdates};

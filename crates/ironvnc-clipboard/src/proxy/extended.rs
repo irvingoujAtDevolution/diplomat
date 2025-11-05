@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::io::Write;
+use std::io::Write as _;
 
-use anyhow::Context;
+use anyhow::Context as _;
 use flate2::write::ZlibEncoder;
 use ironrdp_cliprdr::backend::{ClipboardMessage as CliprdrMessage, CliprdrBackend};
 use ironrdp_cliprdr::pdu::{ClipboardFormatId as RdpClipboardFormatId, FormatDataRequest, FormatDataResponse};

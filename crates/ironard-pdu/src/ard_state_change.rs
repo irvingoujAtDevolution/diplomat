@@ -1,7 +1,7 @@
 use core::fmt;
 
 use ironvnc_core::{
-    BodyFindLength, DecodeBody, EncodeBody, Error, Hint, IntoOwned, Padding, ReadCursor, StaticHint, StaticName,
+    BodyFindLength, DecodeBody, EncodeBody, Error, Hint, IntoOwned, Padding, ReadCursor, StaticHint, StaticName as _,
     TypeTag, VncSlice, WriteCursor, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size,
     impl_pdu_borrowing,
 };

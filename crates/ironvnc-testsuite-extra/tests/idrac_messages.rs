@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::Write as _;
 
 use ironvnc_chat::action::ChatAction;
 use ironvnc_core::{PixelFormat, VncSlice, VncStr, WriteBuf};

@@ -1,4 +1,4 @@
-use ironvnc_connector::Sequence;
+use ironvnc_connector::Sequence as _;
 use ironvnc_core::{Decode as _, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc_testsuite_core::connector::*;

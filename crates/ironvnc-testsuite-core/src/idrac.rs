@@ -1,4 +1,4 @@
-use ironvnc_core::{GetHint, Hint, VncSlice};
+use ironvnc_core::{GetHint as _, Hint, VncSlice};
 use ironvnc_idrac_pdu::client_messages::{
     BootOperation, Chat as ClientChat, FocusOut, Heartbeat, IDracClientMessage, IDracKey2Message, IDracKeyEvent,
     PowerOperation, SharingApproval, SharingRequest as ClientSharingRequest, UpdateStatistics, VFlashBoot, WindowClose,

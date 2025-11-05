@@ -16,8 +16,8 @@ use core::fmt;
 
 use bitflags::bitflags;
 use ironvnc_core::{
-    BodyFindLength, ClientPdu, Decode, DecodeBody, Encode, EncodeBody, EncodingId, Error, FindLength, Hint, IntoOwned,
-    Padding, PixelFormat, ReadCursor, StaticHint, TypeTag, VncStr, WriteCursor, cast_length,
+    BodyFindLength, ClientPdu, Decode as _, DecodeBody, Encode as _, EncodeBody, EncodingId, Error, FindLength as _,
+    Hint, IntoOwned, Padding, PixelFormat, ReadCursor, StaticHint, TypeTag, VncStr, WriteCursor, cast_length,
     check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod,
 };
 

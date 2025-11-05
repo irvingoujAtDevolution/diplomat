@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use anyhow::Context;
+use anyhow::Context as _;
 use ironvnc_core::{Encode as _, EncodingId, EncodingSet, PixelFormat, RectangleHeader, WriteBuf, cast_int};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, SetEncodings, SetPixelFormat};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;

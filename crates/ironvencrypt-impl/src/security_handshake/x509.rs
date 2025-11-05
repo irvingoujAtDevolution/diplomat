@@ -2,7 +2,7 @@ use core::any::Any;
 
 use ironvencrypt_pdu::VeNCryptSecuritySubtype;
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
+    ConnectorError, ConnectorErrorExt as _, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
     TransportUpgrade,
 };
 use ironvnc_core::WriteBuf;

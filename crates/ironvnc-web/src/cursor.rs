@@ -3,8 +3,8 @@
 //!
 //! NOTE: This module was ported from `IronRDP` project.
 
-use anyhow::Context;
-use base64::Engine;
+use anyhow::Context as _;
+use base64::Engine as _;
 use iron_remote_desktop::CursorStyle;
 use ironvnc::graphics::PointerIcon;
 use rgb::AsPixels as _;

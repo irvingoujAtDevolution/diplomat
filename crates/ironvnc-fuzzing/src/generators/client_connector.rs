@@ -8,7 +8,7 @@ use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraArbitraryHandshake, Ultr
 use ironvencrypt_impl::VeNCryptSecurityHandshake;
 use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
 use ironvnc_connector::{ClientConnector, ClientConnectorState, SecurityHandshake, ServerInitDecoder};
-use ironvnc_core::{IntoOwned, SecurityType};
+use ironvnc_core::{IntoOwned as _, SecurityType};
 use ironvnc_rfbext_impl::DhSecurityHandshake;
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, Rfc6143ServerInitDecoder, VncAuthenticationHandshake};
 use ironvnc_rfc6143_pdu::initialisation::{Rfc6143ServerInit, ServerInit};

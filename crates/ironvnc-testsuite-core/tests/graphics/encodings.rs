@@ -4,7 +4,7 @@ use ironard_impl::{
     ZlibThousandsEncoder,
 };
 use ironvnc_core::PixelFormat;
-use ironvnc_graphics::{Framebuffer, PixelsDecoder, PixelsEncoder, RGB8, Region, scale_pixel};
+use ironvnc_graphics::{Framebuffer, PixelsDecoder as _, PixelsEncoder as _, RGB8, Region, scale_pixel};
 use ironvnc_rfbext_impl::{ZlibDecoder, ZlibEncoder};
 use ironvnc_rfc6143_impl::raw::{RawDecoder, RawEncoder};
 use ironvnc_testsuite_core::graphics::{

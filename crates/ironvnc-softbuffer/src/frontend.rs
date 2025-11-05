@@ -1,5 +1,5 @@
 use core::num::NonZeroU32;
-use core::ops::Deref;
+use core::ops::Deref as _;
 use std::rc::Rc;
 
 use anyhow::Context as _;
@@ -112,7 +112,7 @@ impl Frontend {
     }
 
     pub fn raw_window_handle(&self) -> anyhow::Result<RawWindowHandle> {
-        use winit::raw_window_handle::HasWindowHandle;
+        use winit::raw_window_handle::HasWindowHandle as _;
         let handle = self.state.window.window_handle()?.as_raw();
         Ok(handle)
     }

@@ -1,5 +1,5 @@
 use ironard_mvs::MvsDecoder;
-use ironvnc_graphics::PixelsDecoder;
+use ironvnc_graphics::PixelsDecoder as _;
 
 #[test]
 pub(crate) fn check_mvs_regressions() {

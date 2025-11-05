@@ -2,9 +2,9 @@ use core::any::Any;
 
 use irontightvnc_pdu::{TightSecuritySubtype, TightUnixLoginCredentials};
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
+    ConnectorError, ConnectorErrorExt as _, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
 };
-use ironvnc_core::{Encode, WriteBuf};
+use ironvnc_core::{Encode as _, WriteBuf};
 
 use crate::TightAuthIdentity;
 

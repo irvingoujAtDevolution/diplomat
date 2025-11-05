@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Read, Write};
+use std::io::{Read as _, Write as _};
 
-use anyhow::Context;
+use anyhow::Context as _;
 use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 use ironvnc_clipboard_types::ClipboardFormat;

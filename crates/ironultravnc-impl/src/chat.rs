@@ -2,7 +2,7 @@ use alloc::string::String;
 
 use ironultravnc_pdu::chat::{UltraChatCommand, UltraChatMessage};
 use ironvnc_chat::action::ChatAction;
-use ironvnc_core::{Decode, Encode, Error, FindLength, TypeTag, VncStr, WriteBuf};
+use ironvnc_core::{Decode as _, Encode as _, Error, FindLength as _, TypeTag as _, VncStr, WriteBuf};
 use ironvnc_session::{ChatEvent, MessageHandler, SessionCtx, SessionEvent, SessionResult};
 
 pub(crate) fn on_client_chat_action(action: ChatAction, out: &mut WriteBuf) -> SessionResult<()> {

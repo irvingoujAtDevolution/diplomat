@@ -1,4 +1,4 @@
-use anyhow::{Context, bail, ensure};
+use anyhow::{Context as _, bail, ensure};
 use ironvnc_core::{BitsPerPixel, PixelFormat};
 
 pub fn parse_pixel_format(s: &str) -> anyhow::Result<PixelFormat> {

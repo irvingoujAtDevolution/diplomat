@@ -3,10 +3,10 @@ use core::any::Any;
 
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
     SecuritySelector, Sequence, State, decode_security_types, encode_selected_security_type, expect_next_frame,
 };
-use ironvnc_core::{Decode, SecurityType, WriteBuf};
+use ironvnc_core::{Decode as _, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityListV37};
 use tracing::debug;
 

@@ -1,5 +1,5 @@
 use ironard_pdu::ArdCursorImageAlpha;
-use ironvnc_core::{Encoding, RectangleHeader, VncSlice, WriteBuf};
+use ironvnc_core::{Encoding as _, RectangleHeader, VncSlice, WriteBuf};
 use ironvnc_graphics::{PointerIcon, RGBA8};
 use ironvnc_session::SessionEvent;
 

@@ -3,14 +3,14 @@ use core::any::Any;
 use core::mem::take;
 
 use cts::cipher::InOutBuf;
-use cts::{EcbCs2, Encrypt, KeyInit};
+use cts::{EcbCs2, Encrypt as _, KeyInit as _};
 use des::Des;
 use des::cipher::Array;
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
     Sequence, State, expect_next_frame,
 };
-use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
+use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::security::{VncAuthenticationChallenge, VncAuthenticationResponse};
 
 #[derive(Clone, Debug, Default)]

@@ -5,7 +5,7 @@ use ironultravnc_pdu::file_transfer::{
 };
 use ironultravnc_pdu::mslogon2::{MsLogon2AuthenticationPduHint, MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::{UltraAuthRepeat, UltraAuthRepeatHint};
-use ironvnc_core::{Encode, ReadCursor};
+use ironvnc_core::{Encode as _, ReadCursor};
 use ironvnc_testsuite_core::{assert_consumed_equal_frame_length_property, frame_length_tests, ultra};
 use proptest::proptest;
 

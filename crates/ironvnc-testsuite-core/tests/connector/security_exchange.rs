@@ -1,5 +1,5 @@
 use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
-use ironvnc_connector::{ClientConnector, Sequence};
+use ironvnc_connector::{ClientConnector, Sequence as _};
 use ironvnc_core::{Decode as _, Hint, SecurityType, StaticHint as _, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
     OwnedSecurityChoiceV33, OwnedSecurityListV37, ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37,

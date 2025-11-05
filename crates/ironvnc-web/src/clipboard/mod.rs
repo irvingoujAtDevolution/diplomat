@@ -17,7 +17,7 @@ mod text_only;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::Context;
+use anyhow::Context as _;
 use ironvnc::core::VncString;
 use ironvnc_clipboard_types::{Clipboard, ExtendedClipboard};
 use wasm_bindgen::prelude::*;

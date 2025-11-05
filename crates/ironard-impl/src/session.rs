@@ -15,8 +15,8 @@ use ironvnc_compression::zlib::{
     CompressionConfig, CompressionLevel, Compressor, DecompressionConfig, Decompressor, FlushCompress,
 };
 use ironvnc_core::{
-    Decode as _, DecodeOwned, Encode, EncodingId, Error, FindLength as _, Map, RectangleHeader, Secret, StaticName,
-    TypeTag as _, VncSlice, VncStr, WriteBuf, cast_int, cast_length, float_eq,
+    Decode as _, DecodeOwned as _, Encode as _, EncodingId, Error, FindLength as _, Map, RectangleHeader, Secret,
+    StaticName as _, TypeTag as _, VncSlice, VncStr, WriteBuf, cast_int, cast_length, float_eq,
 };
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};

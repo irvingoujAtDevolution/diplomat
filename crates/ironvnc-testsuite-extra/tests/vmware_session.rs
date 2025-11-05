@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    DecodeOwned, Encode, Encoding, PixelFormat, Rectangle, RectangleHeader, VncSlice, WriteBuf, WriteCursor,
-    define_encoding_set,
+    DecodeOwned as _, Encode as _, Encoding as _, PixelFormat, Rectangle, RectangleHeader, VncSlice, WriteBuf,
+    WriteCursor, define_encoding_set,
 };
 use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction};

@@ -1,8 +1,8 @@
-use core::ops::Index;
+use core::ops::Index as _;
 
 use ironard_impl::ArdSetDisplayAction;
 use ironard_pdu::{ArdCursorPosition, ArdDisplay2, ArdDisplayInfo2, ArdSetServerScaling};
-use ironvnc_core::{Encoding, PixelFormat, RectangleHeader, WriteBuf, assert_float_eq};
+use ironvnc_core::{Encoding as _, PixelFormat, RectangleHeader, WriteBuf, assert_float_eq};
 use ironvnc_session::ResolutionQuality;
 
 use crate::ard::ArdSessionBuilder;

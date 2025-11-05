@@ -14,11 +14,11 @@ use alloc::vec::Vec;
 use core::mem::size_of;
 
 use ironvnc_core::{
-    BodyFindLength, BodyFindLengthWithCtx, Decode, DecodeBody, DecodeWithContext, Encode, EncodeBody, EncodingId,
-    EncodingSet, Error, FindLength as _, FindLengthWithCtx, Hint, IntoOwned, NeedsContext, Padding, Pdu, PixelFormat,
-    ReadCursor, Rectangle, RectangleHeader, ServerPdu, StaticHint, StaticName, TypeTag, VncStr, WriteCursor,
-    cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_fixed_part_size, ensure_size,
-    impl_pdu_borrowing, impl_pdu_pod,
+    BodyFindLength, BodyFindLengthWithCtx, Decode as _, DecodeBody, DecodeWithContext, Encode as _, EncodeBody,
+    EncodingId, EncodingSet, Error, FindLength as _, FindLengthWithCtx as _, Hint, IntoOwned, NeedsContext, Padding,
+    Pdu, PixelFormat, ReadCursor, Rectangle, RectangleHeader, ServerPdu, StaticHint, StaticName, TypeTag, VncStr,
+    WriteCursor, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_fixed_part_size,
+    ensure_size, impl_pdu_borrowing, impl_pdu_pod,
 };
 
 use crate::clipboard::Rfc6143Clipboard;

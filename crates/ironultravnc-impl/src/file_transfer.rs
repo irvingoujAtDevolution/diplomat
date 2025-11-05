@@ -3,13 +3,13 @@ use alloc::string::String;
 use alloc::vec::{IntoIter, Vec};
 use alloc::{format, vec};
 
-use anyhow::Context;
+use anyhow::Context as _;
 use ironultravnc_pdu::file_transfer::{
     Abort, FileChecksums, FileHeader, FilePacket, FileStatus, SystemTime, UltraFileTransfer,
     UltraFileTransferHeaderResponse, UltraFileTransferVersion,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
-use ironvnc_core::{Encode, StaticName, VncSlice, VncStr, WriteBuf, cast_int, cast_length};
+use ironvnc_core::{Encode as _, StaticName, VncSlice, VncStr, WriteBuf, cast_int, cast_length};
 use ironvnc_file_transfer::{
     Date, FileSystemProvider, FileTimes, FileTransferStorage, Month, OffsetDateTime, Time, ZipArchiver,
 };

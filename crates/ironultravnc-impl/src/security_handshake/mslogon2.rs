@@ -8,17 +8,17 @@ use core::fmt::{Debug, Formatter};
 use cbc::Encryptor as CbcEncryptor;
 use cipher::block_padding::NoPadding;
 use cipher::inout::InOutBufReserved;
-use cipher::{Array, BlockModeEncrypt, KeyIvInit};
+use cipher::{Array, BlockModeEncrypt as _, KeyIvInit as _};
 use des::Des;
 use ironultravnc_pdu::mslogon2::{
     MSLOGON_DH_KEY_SIZE, MSLOGON_ENCRYPTED_PASSWORD_SIZE, MSLOGON_ENCRYPTED_USERNAME_SIZE, MsLogon2DhChallenge,
     MsLogon2Response,
 };
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
     Sequence, State, VncRand, expect_next_frame,
 };
-use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
+use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfbext_impl::dh_authenticate;
 
 type DesCbcEncryptor = CbcEncryptor<Des>;
@@ -33,7 +33,7 @@ pub struct MsLogon2AuthIdentity {
 impl<'a> arbitrary::Arbitrary<'a> for MsLogon2AuthIdentity {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         use rand_chacha::ChaCha8Rng;
-        use rand_chacha::rand_core::SeedableRng;
+        use rand_chacha::rand_core::SeedableRng as _;
 
         let rand = ChaCha8Rng::from_os_rng();
         Ok(MsLogon2AuthIdentity {

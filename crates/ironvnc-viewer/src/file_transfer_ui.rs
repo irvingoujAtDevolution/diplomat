@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use anyhow::Context;
+use anyhow::Context as _;
 use ironvnc_softbuffer::{
     ChildWindow, FileTransferStatus, FileTransferUiFactory, FileTransferUiSettings, FileTransferWindow,
     FileTransferWindowContent, Window, WindowEvent, WindowId,

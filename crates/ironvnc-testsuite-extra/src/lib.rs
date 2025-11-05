@@ -5,7 +5,7 @@
 )]
 
 use rand_chacha::ChaCha8Rng;
-use rand_chacha::rand_core::{RngCore, SeedableRng};
+use rand_chacha::rand_core::{RngCore as _, SeedableRng as _};
 
 pub mod mock;
 

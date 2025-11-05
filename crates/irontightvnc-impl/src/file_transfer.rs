@@ -1,6 +1,6 @@
-use anyhow::{Context, bail};
+use anyhow::{Context as _, bail};
 use irontightvnc_pdu::{FileData, FileDownloadCancel, FileDownloadData, FileUploadData, FileUploadFailed, ModTime};
-use ironvnc_core::{Encode, StaticName, VncSlice, VncStr, WriteBuf, cast_int};
+use ironvnc_core::{Encode as _, StaticName, VncSlice, VncStr, WriteBuf, cast_int};
 use ironvnc_file_transfer::{FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, WinPathBuf};
 use ironvnc_session::SessionResult;
 

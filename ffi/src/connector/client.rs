@@ -1,11 +1,11 @@
 #[diplomat::bridge]
 pub mod ffi {
 
-    use ironvnc::connector::Sequence;
+    use ironvnc::connector::Sequence as _;
     use ironvnc::core::Secret;
     use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
     use rand_chacha::ChaCha20Rng;
-    use rand_chacha::rand_core::SeedableRng;
+    use rand_chacha::rand_core::SeedableRng as _;
 
     use crate::connector::connector_state::ffi::ClientConnectorState;
     use crate::connector::ffi::NextFrameInfo;

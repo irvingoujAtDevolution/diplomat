@@ -1,9 +1,11 @@
-use anyhow::{Context, anyhow, bail};
+use anyhow::{Context as _, anyhow, bail};
 use irontightvnc_pdu::{
     FileCreateDirRequest, FileDownloadData, FileDownloadFailed, FileDownloadRequest, FileListData, FileListRequest,
     FileUploadCancel, FileUploadRequest, TightClientMessage, TightFileListFlags, TightServerInit, TightServerMessage,
 };
-use ironvnc_core::{Decode, Encode, Error, FindLength, StaticName, TypeTag, VncStr, WriteBuf, cast_length};
+use ironvnc_core::{
+    Decode as _, Encode as _, Error, FindLength as _, StaticName, TypeTag as _, VncStr, WriteBuf, cast_length,
+};
 use ironvnc_file_transfer::action::{
     CreateRemoteDirectoryAction, FileDownloadAction, FileTransferAbortAction, FileTransferSendNextChunkAction,
     FileTransferSessionEndAction, FileTransferSessionOpenAction, FileTransferUploadAction,

@@ -1,4 +1,4 @@
-use ironvnc_core::{Encode, ReadCursor};
+use ironvnc_core::{Encode as _, ReadCursor};
 use ironvnc_rfbext_pdu::client::ClientCutTextExtended;
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::{CopyRect, CopyRectHint};

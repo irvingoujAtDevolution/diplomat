@@ -1,5 +1,5 @@
 use ironvnc_core::{
-    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName, VncStr, WriteCursor,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName as _, VncStr, WriteCursor,
     check_fixed_part_size, ensure_size, impl_pdu_borrowing,
 };
 

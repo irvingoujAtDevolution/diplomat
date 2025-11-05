@@ -2,7 +2,7 @@ use ironultravnc_pdu::file_transfer::{
     DirectoryContentRequest, DirectoryPacket, DirectoryParam, DriveType, Drives, FileData, LocationRequest,
     UltraFileTransfer,
 };
-use ironvnc_core::{Encode, IntoOwned, VncStr, WriteBuf, cast_int};
+use ironvnc_core::{Encode as _, IntoOwned as _, VncStr, WriteBuf, cast_int};
 use ironvnc_file_transfer::action::{RequestDirectoryContentAction, RequestDrivesAction};
 use ironvnc_session::{
     ContentType, FileTransferEvent, RemoteObject, RemoteObjectType, SessionCtx, SessionEvent, SessionResult,

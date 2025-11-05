@@ -5,7 +5,7 @@ use std::io::{BufReader, Cursor, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use anyhow::{Context, anyhow};
+use anyhow::{Context as _, anyhow};
 use ironvnc::core::{StaticName, WriteBuf, cast_int};
 use ironvnc::file_transfer::{
     Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,

@@ -2,7 +2,7 @@ pub mod handshake;
 pub mod initialisation;
 #[diplomat::bridge]
 pub mod ffi {
-    use ironvnc::core::{Decode, Encode};
+    use ironvnc::core::{Decode as _, Encode as _};
 
     use crate::core::write_buf::ffi::WriteBuf;
     use crate::error::ffi::IronVncError;

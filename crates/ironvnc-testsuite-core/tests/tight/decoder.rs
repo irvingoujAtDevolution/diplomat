@@ -1,5 +1,5 @@
 use ironvnc_core::{BitsPerPixel, PixelFormat};
-use ironvnc_graphics::{COLOR_DARK, Framebuffer, FromSlice, PixelsDecoder, RGB8, Region};
+use ironvnc_graphics::{COLOR_DARK, Framebuffer, FromSlice as _, PixelsDecoder as _, RGB8, Region};
 use ironvnc_rfbext_impl::TightDecoder;
 use rstest::rstest;
 

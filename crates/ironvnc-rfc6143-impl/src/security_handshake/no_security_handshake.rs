@@ -1,5 +1,5 @@
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
     Sequence, State,
 };
 use ironvnc_core::{SecurityType, WriteBuf};

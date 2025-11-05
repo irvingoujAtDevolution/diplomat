@@ -1,4 +1,4 @@
-use anyhow::Context;
+use anyhow::Context as _;
 use ironvnc::core::VncStr;
 use ironvnc_clipboard::format::conversion::convert_to_vnc;
 use ironvnc_clipboard_types::{Clipboard, ClipboardFormat};

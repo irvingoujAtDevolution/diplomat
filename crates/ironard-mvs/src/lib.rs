@@ -31,8 +31,8 @@ use core::fmt::Debug;
 use bitreader::BitReader;
 use constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use derived_table::DerivedTable;
-use ironvnc_core::{Decode, Error, ErrorContext, FindLength, ReadCursor, cast_int, ensure_size};
-use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, Img, ImgExt, ImgRef, PixelsDecoder, RGB8, Region};
+use ironvnc_core::{Decode as _, Error, ErrorContext, FindLength as _, ReadCursor, cast_int, ensure_size};
+use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, Img, ImgExt as _, ImgRef, PixelsDecoder, RGB8, Region};
 use tracing::{debug, trace};
 use wide::i16x8;
 

@@ -2,8 +2,8 @@ use alloc::borrow::Cow;
 use alloc::vec::Vec;
 
 use ironvnc_core::{
-    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName, WriteCursor, ensure_size,
-    impl_pdu_borrowing,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName as _, WriteCursor,
+    ensure_size, impl_pdu_borrowing,
 };
 
 use super::ContentParam;

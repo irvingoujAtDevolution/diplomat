@@ -1,7 +1,7 @@
 use core::pin::Pin;
 use core::task::{Context, Poll};
 
-use bytes::{BufMut, BytesMut};
+use bytes::{BufMut as _, BytesMut};
 use ironvnc_core::{Encode, GetHint};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 

@@ -9,7 +9,7 @@ use ironultravnc_pdu::file_transfer::{
     UltraFileTransferVersion,
 };
 use ironvnc_compression::zlib::{CompressionConfig, Compressor, DecompressionConfig, Decompressor};
-use ironvnc_core::{Decode, Encode, PixelFormat, VncSlice, VncStr, WriteBuf};
+use ironvnc_core::{Decode as _, Encode as _, PixelFormat, VncSlice, VncStr, WriteBuf};
 use ironvnc_file_transfer::action::{
     DirectoryDownloadAction, FileDownloadAction, FileTransferSendNextChunkAction, FileTransferSessionEndAction,
     FileTransferSessionOpenAction, FileTransferUploadAction,
@@ -21,7 +21,7 @@ use ironvnc_testsuite_extra::mock::{
     FailingFileSystemAPIProvider, FailingZipArchiver, InMemoryFileSystemProvider, InMemoryStorage, MockZipArchiver,
 };
 use ironvnc_testsuite_extra::{HOST_PATH, random_data};
-use rand::distr::SampleString;
+use rand::distr::SampleString as _;
 use rstest::rstest;
 
 use crate::common::{assert_encoded_expected_message, session_input_message, session_perform_action};

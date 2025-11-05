@@ -3,7 +3,7 @@ use core::task::{Context, Poll};
 use std::io;
 
 use asynchronous_codec::Framed;
-use futures_util::{AsyncRead, AsyncWrite, Sink, Stream, ready};
+use futures_util::{AsyncRead, AsyncWrite, Sink as _, Stream as _, ready};
 use ironvnc_async::codec::Ra2Codec;
 
 use crate::codec::FuturesRa2Codec;

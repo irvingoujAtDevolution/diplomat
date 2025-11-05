@@ -8,7 +8,7 @@ use irontightvnc_pdu::{
     SecuritySubtypeList, SelectCapability, TightClientMessage, TightEncoding, TightSecuritySubtype, TightServerInit,
     TightServerMessage, TightTunnelCapability, TightUnixLoginCredentials, TunnelList,
 };
-use ironvnc_core::{Hint, StaticHint};
+use ironvnc_core::{Hint, StaticHint as _};
 use proptest::collection::vec;
 use proptest::prelude::*;
 pub use security::{

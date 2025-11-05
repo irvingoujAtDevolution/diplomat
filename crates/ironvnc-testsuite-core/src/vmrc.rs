@@ -1,4 +1,4 @@
-use ironvnc_core::{Encode, GetHint, Hint, IntoOwned, PixelFormat, VncSlice};
+use ironvnc_core::{Encode as _, GetHint as _, Hint, IntoOwned as _, PixelFormat, VncSlice};
 use ironvnc_vmware_pdu::client_messages::{
     AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, PointerEvent2, ResolutionRequest,
     VmrcClientMessage,

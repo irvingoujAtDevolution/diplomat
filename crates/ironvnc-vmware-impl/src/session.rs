@@ -1,5 +1,7 @@
-use anyhow::Context;
-use ironvnc_core::{Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, WriteBuf, cast_int};
+use anyhow::Context as _;
+use ironvnc_core::{
+    Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, WriteBuf, cast_int,
+};
 use ironvnc_input::TouchPhase;
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction};

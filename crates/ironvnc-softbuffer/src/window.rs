@@ -1,4 +1,4 @@
-use anyhow::Context;
+use anyhow::Context as _;
 use winit::dpi::LogicalSize;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::WindowAttributes;
@@ -54,8 +54,8 @@ pub(crate) fn spawn_child_window(
 // exactly what we want.
 #[cfg(windows)]
 fn with_parent_window(builder: WindowAttributes, parent: &Window) -> anyhow::Result<WindowAttributes> {
-    use winit::platform::windows::WindowAttributesExtWindows;
-    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use winit::platform::windows::WindowAttributesExtWindows as _;
+    use winit::raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 
     let RawWindowHandle::Win32(handle) = parent.window_handle()?.as_raw() else {
         unreachable!()
@@ -66,7 +66,7 @@ fn with_parent_window(builder: WindowAttributes, parent: &Window) -> anyhow::Res
 
 #[cfg(not(windows))]
 fn with_parent_window(builder: WindowAttributes, parent: &Window) -> anyhow::Result<WindowAttributes> {
-    use winit::raw_window_handle::HasWindowHandle;
+    use winit::raw_window_handle::HasWindowHandle as _;
     let handle = parent.window_handle()?.as_raw();
     // Safety: `parent` has a valid window handle
     Ok(unsafe { builder.with_parent_window(Some(handle)) })

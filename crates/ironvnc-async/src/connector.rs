@@ -2,7 +2,8 @@ use std::io;
 
 use bytes::Bytes;
 use ironvnc_connector::{
-    AuthenticatedData, ClientConnector, ClientConnectorState, NextFrameInfo, Sequence, State, TransportUpgrade,
+    AuthenticatedData, ClientConnector, ClientConnectorState, NextFrameInfo, Sequence as _, State as _,
+    TransportUpgrade,
 };
 use ironvnc_core::{SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;

@@ -5,10 +5,10 @@ use ironultravnc_pdu::file_transfer::{
 };
 use ironultravnc_pdu::mslogon2::{MsLogon2AuthenticationPduHint, MsLogon2DhChallenge, MsLogon2Response};
 use ironultravnc_pdu::{UltraAuthRepeat, UltraAuthRepeatHint};
-use ironvnc_core::Encode;
+use ironvnc_core::Encode as _;
 use ironvnc_testsuite_core::rfb::payload;
 use ironvnc_testsuite_core::{assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, ultra};
-use proptest::prelude::Strategy;
+use proptest::prelude::Strategy as _;
 use proptest::proptest;
 
 #[test]

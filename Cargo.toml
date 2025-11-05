@@ -159,6 +159,7 @@ unnecessary_box_returns = "warn"
 
 # == Extra-pedantic clippy == #
 allow-attributes = "warn"
+unused_trait_names = "warn"
 
 # == Compile-time / optimization == #
 large_include_file = "warn"

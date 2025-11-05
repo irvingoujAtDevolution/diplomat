@@ -1,4 +1,4 @@
-use ironvnc_core::{DecodeWithContext, WriteCursor, data_length_is_valid_for_rectangle};
+use ironvnc_core::{DecodeWithContext as _, WriteCursor, data_length_is_valid_for_rectangle};
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 
 use crate::generators::FramebufferUpdateMessage;

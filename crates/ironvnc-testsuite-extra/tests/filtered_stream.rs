@@ -13,7 +13,7 @@ use ironvnc_session::SessionEvent;
 use ironvnc_stream_filter::IdracFilter;
 use ironvnc_testsuite_extra::mock::MockStream;
 use ironvnc_tokio::FilteredStream;
-use tokio::io::AsyncReadExt;
+use tokio::io::AsyncReadExt as _;
 
 fn assert_encoded_expected_message<'a, T: WellDefinedPdu<'a> + Debug + PartialEq + DecodeOwned>(
     expected_message: T,

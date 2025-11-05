@@ -1,13 +1,14 @@
-use alloc::string::{String, ToString};
+use alloc::string::{String, ToString as _};
 
-use anyhow::{Context, anyhow, bail};
+use anyhow::{Context as _, anyhow, bail};
 use ironultravnc_pdu::file_transfer::{
     Abort, CommandRequest, CommandResponseStatus, CommandType, FileAcceptHeader, FileAcceptHeaderStatus, FileHeader,
     FilePacket, FileStatus, FileTransferRequest, SystemTime, UltraFileTransfer, UltraFileTransferHeaderResponse,
     UltraFileTransferVersion,
 };
 use ironvnc_core::{
-    Decode, Encode, EncodingId, Error, FindLength, RectangleHeader, TypeTag, VncStr, WriteBuf, cast_int, cast_length,
+    Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, VncStr, WriteBuf,
+    cast_int, cast_length,
 };
 use ironvnc_file_transfer::WinPath;
 use ironvnc_file_transfer::action::{

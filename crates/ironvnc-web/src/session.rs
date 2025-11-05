@@ -4,7 +4,7 @@
 use core::any::Any;
 use core::cell::RefCell;
 use core::num::NonZeroU32;
-use core::str::FromStr;
+use core::str::FromStr as _;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -41,7 +41,7 @@ use ironvnc_cfg::{
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
 use rand_chacha::ChaCha20Rng;
-use rand_chacha::rand_core::SeedableRng;
+use rand_chacha::rand_core::SeedableRng as _;
 use tracing::{debug, error, info, instrument, trace, warn};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;

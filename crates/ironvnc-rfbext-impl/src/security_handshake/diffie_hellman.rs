@@ -13,15 +13,15 @@ use core::any::Any;
 use core::fmt::Debug;
 
 use aes::Aes128;
-use aes::cipher::{Array, InOutBuf, KeyInit};
+use aes::cipher::{Array, InOutBuf, KeyInit as _};
 use crypto_bigint::modular::{BoxedMontyForm, BoxedMontyParams};
-use crypto_bigint::{BoxedUint, Odd, Resize};
-use cts::{EcbCs2, Encrypt};
+use crypto_bigint::{BoxedUint, Odd, Resize as _};
+use cts::{EcbCs2, Encrypt as _};
 use ironvnc_connector::{
-    AuthenticatedData, ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
+    AuthenticatedData, ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
     SecurityHandshake, Sequence, State, VncRand, expect_next_frame,
 };
-use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf, WriteCursor};
+use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, WriteBuf, WriteCursor};
 use ironvnc_rfc6143_pdu::security::{DH_CREDENTIALS_LEN, DhChallenge, DhResponse};
 
 // Credentials are packed in plaintext into a 128-byte structure: { char[64] username, char[64] password }
@@ -41,7 +41,7 @@ pub struct DhAuthIdentity {
 impl<'a> arbitrary::Arbitrary<'a> for DhAuthIdentity {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         use rand_chacha::ChaCha8Rng;
-        use rand_chacha::rand_core::SeedableRng;
+        use rand_chacha::rand_core::SeedableRng as _;
 
         let rand = ChaCha8Rng::from_os_rng();
         Ok(DhAuthIdentity {

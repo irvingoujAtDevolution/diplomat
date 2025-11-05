@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use anyhow::Context;
+use anyhow::Context as _;
 use ironvnc_async::filter::StreamFilter;
 use ironvnc_core::{PixelFormat, WriteBuf};
 use ironvnc_idrac_impl::IDracPreset;

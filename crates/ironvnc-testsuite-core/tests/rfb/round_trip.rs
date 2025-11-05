@@ -1,5 +1,5 @@
 use ironvnc_cfg::IronEncodingSet;
-use ironvnc_core::{DecodeWithContext, Encode, FindLengthWithCtx, ReadCursor};
+use ironvnc_core::{DecodeWithContext as _, Encode as _, FindLengthWithCtx as _, ReadCursor};
 use ironvnc_rfbext_pdu::client::ClientCutTextExtended;
 use ironvnc_rfbext_pdu::continuous_updates::{ContinuousUpdatesHint, EnableContinuousUpdates, EndOfContinuousUpdates};
 use ironvnc_rfbext_pdu::copy_rect::{CopyRect, CopyRectHint};

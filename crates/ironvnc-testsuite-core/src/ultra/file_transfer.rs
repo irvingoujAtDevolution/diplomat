@@ -5,7 +5,7 @@ use ironultravnc_pdu::file_transfer::{
     OwnedFileAcceptHeader, OwnedFileChecksums, OwnedFileHeader, OwnedFilePacket, OwnedUltraFileTransfer,
     RENAME_COMMAND_PATHS_SEPARATOR, SystemTime, UltraFileTransfer, UltraFileTransferVersion,
 };
-use ironvnc_core::{Encode, VncSlice, VncString};
+use ironvnc_core::{Encode as _, VncSlice, VncString};
 use proptest::arbitrary::any;
 use proptest::collection::vec;
 use proptest::prelude::{Just, Strategy, prop};

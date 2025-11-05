@@ -6,22 +6,24 @@ use core::any::Any;
 use core::fmt::{Debug, Formatter};
 
 use aes::Aes128;
-use eax::aead::Aead;
-use eax::{Eax, KeyInit, aead};
+use eax::aead::Aead as _;
+use eax::{Eax, KeyInit as _, aead};
 use ironrealvnc_pdu::rsa_aes::{
     ChallengeExchange, CredentialsRequirement, CredentialsSubtype, HASH_SIZE, HashExchange, PublicKeyExchange,
     RsaAesMessage,
 };
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
     Sequence, State, TransportUpgradeTypeContext, VncRand, expect_next_frame,
 };
-use ironvnc_core::{Decode, Encode, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf, WriteCursor, cast_length};
+use ironvnc_core::{
+    Decode as _, Encode as _, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf, WriteCursor, cast_length,
+};
 use rsa::traits::PublicKeyParts;
 use rsa::{BoxedUint, Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};
-use sha1::{Digest, Sha1};
+use sha1::{Digest as _, Sha1};
 
-use crate::alloc::string::ToString;
+use crate::alloc::string::ToString as _;
 
 const RSA_KEY_SIZE: usize = 2048;
 const RANDOM_SIZE: usize = 16;
@@ -37,7 +39,7 @@ pub struct RsaAesNeAuthIdentity {
 impl<'a> arbitrary::Arbitrary<'a> for RsaAesNeAuthIdentity {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         use rand_chacha::ChaCha8Rng;
-        use rand_chacha::rand_core::SeedableRng;
+        use rand_chacha::rand_core::SeedableRng as _;
 
         let rand = ChaCha8Rng::from_os_rng();
         Ok(RsaAesNeAuthIdentity {

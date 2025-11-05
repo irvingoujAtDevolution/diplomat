@@ -10,7 +10,7 @@ use ironard_mvs::MvsDecoder;
 use ironard_mvs::constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use ironard_mvs::misc::{MVS_TILE_SIZE, Tile};
 use ironard_mvs::update_type::{MvsPrimaryHeader, PrimaryTileType};
-use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, PixelsDecoder, RGB8, Region};
+use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, PixelsDecoder as _, RGB8, Region};
 use rstest::rstest;
 use wide::i16x8;
 

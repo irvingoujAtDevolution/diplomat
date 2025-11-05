@@ -1,6 +1,6 @@
-use anyhow::{Context, anyhow};
+use anyhow::{Context as _, anyhow};
 use ironvnc_core::{EncodingId, ReadCursor, RectangleHeader};
-use ironvnc_graphics::{Framebuffer, PixelsDecoder, PointerIcon, Region};
+use ironvnc_graphics::{Framebuffer, PixelsDecoder as _, PointerIcon, Region};
 use ironvnc_rfc6143_pdu::encoding::CursorImage;
 use ironvnc_session::{DisplayCtx, RectangleHandler, SessionEvent};
 use rgb::{RGB8, RGBA8};

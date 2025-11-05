@@ -9,7 +9,7 @@ use futures_util::ready;
 use ironvnc_async::filter::StreamFilter;
 use ironvnc_async::framed::{Framed, FramedRead, FramedWrite, StreamWrapper};
 use ironvnc_core::WriteBuf;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
+use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, ReadBuf};
 
 pub type TokioFramed<S> = Framed<TokioStream<S>>;
 

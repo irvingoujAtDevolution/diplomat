@@ -10,10 +10,10 @@ use irontightvnc_pdu::{
 };
 use ironvencrypt_impl::{VeNCryptAuthIdentity, VeNCryptSecurityHandshake};
 use ironvnc_connector::{
-    ConnectorError, ConnectorErrorExt, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
+    ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
     Sequence, State, TransportUpgrade, expect_next_frame,
 };
-use ironvnc_core::{Decode, Encode, Secret, SecurityType, WriteBuf};
+use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
 use tracing::debug;
 

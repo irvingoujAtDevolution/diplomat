@@ -1,5 +1,5 @@
 use ironvnc_connector::{NextFrameInfo, ServerInitDecoder, expect_next_frame};
-use ironvnc_core::{DecodeOwned, Error};
+use ironvnc_core::{DecodeOwned as _, Error};
 use ironvnc_rfc6143_pdu::initialisation::{Rfc6143ServerInit, ServerInit};
 
 #[derive(Debug, Clone)]

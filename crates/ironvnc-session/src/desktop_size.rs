@@ -1,6 +1,6 @@
 use core::str::FromStr;
 
-use anyhow::Context;
+use anyhow::Context as _;
 
 use crate::SessionAction;
 

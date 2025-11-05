@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use anyhow::Context;
+use anyhow::Context as _;
 use time::OffsetDateTime;
 use winit::event_loop::ActiveEventLoop;
 

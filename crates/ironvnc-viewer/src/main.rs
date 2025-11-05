@@ -3,7 +3,7 @@
     reason = "false positives because there is both a library and a binary"
 )]
 
-use std::io::IsTerminal;
+use std::io::IsTerminal as _;
 use std::{env, io};
 
 use anyhow::Context as _;
@@ -17,7 +17,7 @@ use ironvnc_viewer::file_transfer_ui::NativeFileTransferUiFactory;
 use ironvnc_viewer::select_display::NativeDisplaySelectFactory;
 use ironvnc_viewer::session::{SessionOptions, TunnelSettings, VncSession};
 use rand_chacha::ChaCha20Rng;
-use rand_chacha::rand_core::SeedableRng;
+use rand_chacha::rand_core::SeedableRng as _;
 use tracing::{debug, error, trace};
 
 fn main() -> anyhow::Result<()> {

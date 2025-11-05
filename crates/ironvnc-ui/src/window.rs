@@ -4,7 +4,7 @@ use iced_core::mouse::Cursor;
 use iced_core::renderer::Style;
 use iced_core::{Color, Size};
 use iced_tiny_skia::Renderer as TinySkiaRenderer;
-use iced_tiny_skia::graphics::{Compositor, Viewport};
+use iced_tiny_skia::graphics::{Compositor as _, Viewport};
 use iced_tiny_skia::window::{Compositor as TinySkiaCompositor, Surface};
 use iced_winit::runtime::program::State;
 use iced_winit::runtime::{Debug, Program};

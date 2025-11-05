@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::Context;
+use anyhow::Context as _;
 use ironvnc::core::cast_int;
 use ironvnc_clipboard::format::FormatKind;
 use ironvnc_clipboard::format::conversion::{convert_from_vnc, convert_to_vnc};

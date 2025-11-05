@@ -1,7 +1,7 @@
 #[diplomat::bridge]
 pub mod ffi {
 
-    use ironvnc::core::Decode;
+    use ironvnc::core::Decode as _;
 
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
 

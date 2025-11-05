@@ -1,4 +1,4 @@
-use ironvnc_core::{Encoding, Error, ErrorContext, PixelFormat, ReadCursor, StaticName, cast_int, ensure_size};
+use ironvnc_core::{Encoding as _, Error, ErrorContext, PixelFormat, ReadCursor, StaticName, cast_int, ensure_size};
 use ironvnc_graphics::{COLOR_DARK, Framebuffer, PixelsDecoder, RGB8, Region, validate_region};
 use ironvnc_rfbext_pdu::encoding::{HEXTILE_TILE_SIZE, HextileTileType};
 use ironvnc_rfc6143_impl::raw::RawDecoder;

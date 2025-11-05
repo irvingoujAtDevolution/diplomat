@@ -11,7 +11,7 @@ use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction,
 use ironvnc::ard_pdu::ArdServerInit;
 use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
-use ironvnc::core::{Encode, EncodingId, PixelFormat, SecurityType, StaticName, WriteBuf, cast_int};
+use ironvnc::core::{Encode as _, EncodingId, PixelFormat, SecurityType, StaticName as _, WriteBuf, cast_int};
 use ironvnc::file_transfer::WinPathBuf;
 use ironvnc::file_transfer::action::{
     CreateRemoteDirectoryAction, DeleteRemoteFileAction, DirectoryDownloadAction, FileDownloadAction,
@@ -44,7 +44,7 @@ use ironvnc::ultravnc_impl::{UltraDisplayMode, UltraPreset};
 use ironvnc::vmware_impl::VmrcPreset;
 use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_async::framed::StreamWrapper;
+use ironvnc_async::framed::StreamWrapper as _;
 use ironvnc_cfg::{
     ArdQualityMode, IronClientInitCreator, IronEncodingSet, IronSecuritySelector, IronServerInitDecoderProvider,
 };
@@ -57,7 +57,7 @@ use smallvec::SmallVec;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
-use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite};
 use tracing::{debug, error, info, instrument, trace, warn};
 

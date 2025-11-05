@@ -1,7 +1,7 @@
 use core::fmt::Debug;
 
 use aes::cipher::{Array, InOutBuf};
-use cts::{Decrypt, EcbCs2};
+use cts::{Decrypt as _, EcbCs2};
 use ironard_impl::{
     AES128_KEY_LEN, ARD_REQUEST_CLIPBOARD_SESSION_ID, ArdAutoPasteboardAction, MAX_CLIPBOARD_SIZE, SetViewerInfoAction,
     compress_ard_clipboard_data, decompress_ard_clipboard_data,
@@ -14,8 +14,8 @@ use ironard_pdu::{
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_core::{
-    DecodeOwned, Encode, Encoding, Error, PixelFormat, RectangleHeader, Secret, TypeTag, VncSlice, VncStr,
-    WellDefinedPdu, WriteBuf,
+    DecodeOwned, Encode as _, Encoding as _, Error, PixelFormat, RectangleHeader, Secret, TypeTag as _, VncSlice,
+    VncStr, WellDefinedPdu, WriteBuf,
 };
 use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_impl::{
@@ -39,7 +39,7 @@ fn assert_encrypted_expected_message<'a, M>(
     M: WellDefinedPdu<'a> + Debug + PartialEq + DecodeOwned,
 {
     use aes::Aes128;
-    use aes::cipher::KeyInit;
+    use aes::cipher::KeyInit as _;
     type Aes128EcbEnc = EcbCs2<Aes128>;
 
     let mut decoded = ArdEncryptedInputEvent::decode_owned(out.filled()).unwrap();

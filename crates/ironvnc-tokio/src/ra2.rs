@@ -2,7 +2,7 @@ use core::pin::Pin;
 use core::task::{Context, Poll, ready};
 use std::io;
 
-use futures_util::{Sink, Stream};
+use futures_util::{Sink as _, Stream as _};
 use ironvnc_async::codec::Ra2Codec;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio_util::codec::Framed;

@@ -8,19 +8,19 @@ use ironvencrypt_pdu::{
 };
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_connector::{
-    ClientConnector, ClientInitCreator, ConnectorError, ConnectorErrorExt, ConnectorErrorKind, GenericAuthIdentity,
-    ServerInitDecoder, ServerInitDecoderProvider,
+    ClientConnector, ClientInitCreator, ConnectorError, ConnectorErrorExt as _, ConnectorErrorKind,
+    GenericAuthIdentity, ServerInitDecoder, ServerInitDecoderProvider,
 };
 use ironvnc_core::{BitsPerPixel, PixelFormat, Secret, SecurityType, VncStr, VncString};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
 use ironvnc_rfc6143_pdu::initialisation::{
-    ClientInit, Rfc6143ClientInit, Rfc6143OwnedServerInit, Rfc6143ServerInit, ServerInit,
+    ClientInit, Rfc6143ClientInit, Rfc6143OwnedServerInit, Rfc6143ServerInit, ServerInit as _,
 };
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge};
 use rand_chacha::ChaCha20Rng;
-use rand_chacha::rand_core::SeedableRng;
+use rand_chacha::rand_core::SeedableRng as _;
 use rsa::{BoxedUint, RsaPrivateKey};
 use rstest::rstest;
 
