@@ -1,5 +1,4 @@
 use core::num::NonZeroU32;
-use core::ops::Deref as _;
 use std::rc::Rc;
 
 use anyhow::Context as _;
@@ -32,10 +31,11 @@ const CHAT_WINDOW_HEIGHT: u16 = 600;
 const SELECT_DISPLAY_WINDOW_WIDTH: u16 = 350;
 const SELECT_DISPLAY_WINDOW_HEIGHT: u16 = 300;
 
+type WindowSurface = (Rc<Window>, Surface<Rc<Window>, Rc<Window>>);
+
 struct FrontendState {
-    window: Rc<Window>,
+    window: Option<WindowSurface>,
     cliprdr_proxy_tx: Option<CliprdrProxyTx>,
-    surface: Surface<Rc<Window>, Rc<Window>>,
     input_callback: Option<UiEventCallback>,
     chat: Option<Box<dyn Chat>>,
     select_display: Option<Box<dyn SelectDisplay>>,
@@ -57,27 +57,10 @@ impl Frontend {
             .build()
             .context("failed to build winit EventLoop")?;
 
-        let window_attributes = Window::default_attributes().with_title("IronVNC");
-
-        // TODO: Use `ActiveEventLoop::create_window()`
-        #[expect(deprecated)]
-        let window = Rc::new(
-            event_loop
-                .create_window(window_attributes)
-                .context("unable to create winit Window")?,
-        );
-
-        let context = softbuffer::Context::new(Rc::clone(&window))
-            .map_err(|e| anyhow::Error::msg(format!("unable to initialize softbuffer context: {e}")))?;
-
-        let surface = Surface::new(&context, Rc::clone(&window))
-            .map_err(|err| anyhow::anyhow!("failed to create surface: {err:#}"))?;
-
         Ok(Self {
             event_loop,
             state: FrontendState {
-                window,
-                surface,
+                window: None,
                 cliprdr_proxy_tx: None,
                 input_callback: None,
                 chat: None,
@@ -111,12 +94,6 @@ impl Frontend {
         self.state.file_transfer_ui_factory = Some(file_transfer_ui_factory);
     }
 
-    pub fn raw_window_handle(&self) -> anyhow::Result<RawWindowHandle> {
-        use winit::raw_window_handle::HasWindowHandle as _;
-        let handle = self.state.window.window_handle()?.as_raw();
-        Ok(handle)
-    }
-
     pub fn run(self, input_callback: impl Into<UiEventCallback>, cursor_visible: bool) -> anyhow::Result<()> {
         let Frontend { event_loop, mut state } = self;
 
@@ -128,12 +105,52 @@ impl Frontend {
 }
 
 impl ApplicationHandler<RemoteEvent> for FrontendState {
-    fn resumed(&mut self, _: &ActiveEventLoop) {
-        self.window.set_resizable(false);
-        self.window.set_cursor_visible(self.cursor_visible);
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+
+        let window_attributes = Window::default_attributes().with_title("IronVNC");
+        let window = match event_loop.create_window(window_attributes) {
+            Ok(window) => window,
+            Err(error) => {
+                error!(%error, "Failed to create window");
+                event_loop.exit();
+                return;
+            }
+        };
+
+        let window = Rc::new(window);
+
+        let context = match softbuffer::Context::new(Rc::clone(&window)) {
+            Ok(context) => context,
+            Err(error) => {
+                error!(%error, "Failed to initialize softbuffer context");
+                event_loop.exit();
+                return;
+            }
+        };
+
+        let surface = match Surface::new(&context, Rc::clone(&window)) {
+            Ok(surface) => surface,
+            Err(error) => {
+                error!(%error, "Failed to create surface");
+                event_loop.exit();
+                return;
+            }
+        };
+
+        window.set_resizable(false);
+        window.set_cursor_visible(self.cursor_visible);
+
+        self.window = Some((window, surface));
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: RemoteEvent) {
+        let Some((window, surface)) = self.window.as_mut() else {
+            return;
+        };
+
         let input_callback = self.input_callback.as_mut().expect("input_callback must be present");
 
         event_loop.set_control_flow(ControlFlow::Wait);
@@ -143,21 +160,21 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
 
         match event {
             RemoteEvent::FramebufferUpdate(regions) => {
-                let physical_size = self.window.inner_size();
+                let physical_size = window.inner_size();
 
                 // We can have width and height equal 0 if window is minimized.
                 if physical_size.width == 0 || physical_size.height == 0 {
                     return;
                 }
 
-                self.surface
+                surface
                     .resize(
                         NonZeroU32::new(physical_size.width).unwrap(),
                         NonZeroU32::new(physical_size.height).unwrap(),
                     )
                     .unwrap();
 
-                let mut dst = self.surface.buffer_mut().expect("surface buffer");
+                let mut dst = surface.buffer_mut().expect("surface buffer");
 
                 // NOTE: Since softbuffer is using u32, we really mean the width, not the stride
                 let surface_width = usize::try_from(physical_size.width).unwrap();
@@ -207,7 +224,7 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                     .collect();
 
                 // Notify winit that we’re about to submit buffer to the windowing system
-                self.window.pre_present_notify();
+                window.pre_present_notify();
 
                 // Present the buffer, actually drawing into the window
                 dst.present_with_damage(damage_regions.as_slice())
@@ -221,21 +238,21 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                 event_loop.exit();
             }
             RemoteEvent::PointerHidden => {
-                self.window.set_cursor_visible(false);
+                window.set_cursor_visible(false);
             }
             RemoteEvent::PointerDefault => {
-                self.window.set_cursor_visible(true);
+                window.set_cursor_visible(true);
             }
             RemoteEvent::PointerPosition { x, y } => {
-                if let Err(error) = self.window.set_cursor_position(LogicalPosition::new(x, y)) {
+                if let Err(error) = window.set_cursor_position(LogicalPosition::new(x, y)) {
                     warn!(%error, "Failed to set cursor position");
                 }
             }
             RemoteEvent::WindowResizable(resizable) => {
-                self.window.set_resizable(resizable);
+                window.set_resizable(resizable);
             }
             RemoteEvent::ResolutionChange { width, height } => {
-                let current_size = self.window.inner_size();
+                let current_size = window.inner_size();
 
                 let width = width.try_into().expect("width won't exceed u32::MAX (4294967295)");
                 let height = height.try_into().expect("height won't exceed u32::MAX (4294967295)");
@@ -243,18 +260,16 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
 
                 // Do nothing if the current size is identical.
                 if new_size != current_size {
-                    let _ = self.window.request_inner_size(new_size);
+                    let _ = window.request_inner_size(new_size);
 
-                    reconfigure_window_min_max(self.window.deref());
+                    reconfigure_window_min_max(window);
                 }
             }
             RemoteEvent::Connected {
                 framebuffer_width,
                 framebuffer_height,
             } => {
-                let _ = self
-                    .window
-                    .request_inner_size(PhysicalSize::new(framebuffer_width, framebuffer_height));
+                let _ = window.request_inner_size(PhysicalSize::new(framebuffer_width, framebuffer_height));
             }
             RemoteEvent::Chat(event) => {
                 if let Err(err) = handle_chat_event(
@@ -262,7 +277,7 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                     event,
                     self.chat_factory.as_deref(),
                     input_callback,
-                    &self.window,
+                    window,
                     event_loop,
                 ) {
                     *exit_result_ref = Err(err);
@@ -272,7 +287,7 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                 if let Err(err) = handle_select_display_event(
                     &mut self.select_display,
                     self.select_display_factory.as_deref(),
-                    &self.window,
+                    window,
                     event,
                     event_loop,
                 ) {
@@ -302,31 +317,35 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, window_id: WindowId, event: WindowEvent) {
+        let Some((window, _)) = self.window.as_mut() else {
+            return;
+        };
+
         event_loop.set_control_flow(ControlFlow::Wait);
 
         let mut exit_result = Ok(());
         let exit_result_ref = &mut exit_result;
 
         let input_callback = self.input_callback.as_mut().expect("input_callback must be present");
-        if window_id == self.window.id() {
+        if window_id == window.id() {
             match event {
                 WindowEvent::Resized(physical_size) => {
                     // NOTE: UI may send spurious WindowResize events after `window.request_inner_size()`.
 
-                    let logical_size = LogicalSize::<u32>::from_physical(physical_size, self.window.scale_factor());
+                    let logical_size = LogicalSize::<u32>::from_physical(physical_size, window.scale_factor());
                     debug!(?physical_size, ?logical_size, "Resized");
 
                     let width: u16 = physical_size.width.try_into().unwrap();
                     let height: u16 = physical_size.height.try_into().unwrap();
 
-                    reconfigure_window_min_max(self.window.deref());
+                    reconfigure_window_min_max(window);
 
                     input_callback.on_event(UiEvent::WindowResize { width, height });
                 }
                 WindowEvent::ScaleFactorChanged {
                     mut inner_size_writer, ..
                 } => {
-                    let current_size = self.window.inner_size();
+                    let current_size = window.inner_size();
 
                     // Keep physical window dimensions constant since the Surface buffer is written in the physical pixels, not logical.
                     match inner_size_writer
@@ -356,7 +375,7 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                                 // Open chat hotkey
                                 if key == Keysym::F1 && self.chat.is_none() {
                                     if let Some(chat_factory) = self.chat_factory.as_ref() {
-                                        match spawn_chat_window(&self.window, event_loop, chat_factory.as_ref()) {
+                                        match spawn_chat_window(window, event_loop, chat_factory.as_ref()) {
                                             Ok(chat) => {
                                                 self.chat = Some(chat);
                                                 input_callback.on_event(ChatUiEvent::Open);
@@ -371,7 +390,7 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                                 } else if key == Keysym::F3 && self.file_transfer_ui.window.is_none() {
                                     if let Some(file_transfer_ui_factory) = self.file_transfer_ui_factory.as_ref() {
                                         match self.file_transfer_ui.spawn_file_transfer_ui_window(
-                                            &self.window,
+                                            window,
                                             event_loop,
                                             file_transfer_ui_factory.as_ref(),
                                         ) {
