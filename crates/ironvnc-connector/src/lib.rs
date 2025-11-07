@@ -14,7 +14,6 @@ mod security_handshake;
 pub use security_handshake::*;
 
 mod initialization;
-mod rand;
 
 use alloc::format;
 use core::any::Any;
@@ -23,7 +22,6 @@ use core::fmt::Debug;
 
 pub use initialization::*;
 use ironvnc_core::{Hint, VncString, WriteBuf};
-pub use rand::*;
 
 pub trait State: Send + Sync + Debug {
     fn name(&self) -> &'static str;

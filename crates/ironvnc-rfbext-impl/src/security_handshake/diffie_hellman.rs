@@ -19,9 +19,9 @@ use crypto_bigint::{BoxedUint, Odd, Resize as _};
 use cts::{EcbCs2, Encrypt as _};
 use ironvnc_connector::{
     AuthenticatedData, ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo,
-    SecurityHandshake, Sequence, State, VncRand, expect_next_frame,
+    SecurityHandshake, Sequence, State, expect_next_frame,
 };
-use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, WriteBuf, WriteCursor};
+use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, VncRand, WriteBuf, WriteCursor};
 use ironvnc_rfc6143_pdu::security::{DH_CREDENTIALS_LEN, DhChallenge, DhResponse};
 
 // Credentials are packed in plaintext into a 128-byte structure: { char[64] username, char[64] password }

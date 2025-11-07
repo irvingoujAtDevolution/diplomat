@@ -14,10 +14,10 @@ use ironrealvnc_pdu::rsa_aes::{
 };
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
-    Sequence, State, TransportUpgradeTypeContext, VncRand, expect_next_frame,
+    Sequence, State, TransportUpgradeTypeContext, expect_next_frame,
 };
 use ironvnc_core::{
-    Decode as _, Encode as _, ErrorContext, Secret, SecurityType, VncSlice, WriteBuf, WriteCursor, cast_length,
+    Decode as _, Encode as _, ErrorContext, Secret, SecurityType, VncRand, VncSlice, WriteBuf, WriteCursor, cast_length,
 };
 use rsa::traits::PublicKeyParts;
 use rsa::{BoxedUint, Pkcs1v15Encrypt, RsaPrivateKey, RsaPublicKey};

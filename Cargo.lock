@@ -2454,7 +2454,6 @@ dependencies = [
  "ironrdp-error",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
- "rand_core 0.9.3",
  "tracing",
 ]
 
@@ -2465,6 +2464,7 @@ dependencies = [
  "arbitrary",
  "bstr",
  "bytes",
+ "rand_core 0.9.3",
  "zeroize",
 ]
 

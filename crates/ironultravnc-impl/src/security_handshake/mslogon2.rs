@@ -16,9 +16,9 @@ use ironultravnc_pdu::mslogon2::{
 };
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
-    Sequence, State, VncRand, expect_next_frame,
+    Sequence, State, expect_next_frame,
 };
-use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, WriteBuf, WriteCursor};
+use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, VncRand, WriteBuf, WriteCursor};
 use ironvnc_rfbext_impl::dh_authenticate;
 
 type DesCbcEncryptor = CbcEncryptor<Des>;

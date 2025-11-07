@@ -1,5 +1,6 @@
-use ironvnc_core::WriteCursor;
 use rand_core::CryptoRng;
+
+use crate::WriteCursor;
 
 // Convenience trait: `CryptoRng + Send + Sync`
 pub trait VncRand: CryptoRng + Send + Sync {

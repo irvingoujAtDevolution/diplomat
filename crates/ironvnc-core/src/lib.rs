@@ -54,3 +54,6 @@ pub use self::arbitrary::*;
 
 mod secret;
 pub use self::secret::*;
+
+mod rand;
+pub use self::rand::*;

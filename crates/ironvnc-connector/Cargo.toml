@@ -18,14 +18,13 @@ test = false
 [features]
 default = []
 std = ["ironvnc-core/std", "ironrdp-error/std"]
-arbitrary = ["std", "dep:arbitrary", "ironvnc-core/arbitrary", "rand_core/os_rng"]
+arbitrary = ["std", "dep:arbitrary", "ironvnc-core/arbitrary"]
 
 [dependencies]
 ironvnc-core.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
-rand_core = "0.9"
 ironrdp-error = { version = "0.1", default-features = false }
 
 [lints]

@@ -580,7 +580,6 @@ dependencies = [
  "ironrdp-error",
  "ironvnc-core",
  "ironvnc-rfc6143-pdu",
- "rand_core",
  "tracing",
 ]
 
@@ -589,6 +588,7 @@ name = "ironvnc-core"
 version = "0.1.0"
 dependencies = [
  "arbitrary",
+ "rand_core",
  "zeroize",
 ]
 
