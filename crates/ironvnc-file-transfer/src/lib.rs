@@ -148,6 +148,7 @@ impl FileTimes {
         Default::default()
     }
 
+    #[must_use]
     pub fn set_accessed(mut self, accessed: OffsetDateTime) -> Self {
         self.accessed = Some(accessed);
         self
@@ -157,6 +158,7 @@ impl FileTimes {
         self.accessed
     }
 
+    #[must_use]
     pub fn set_modified(mut self, modified: OffsetDateTime) -> Self {
         self.modified = Some(modified);
         self

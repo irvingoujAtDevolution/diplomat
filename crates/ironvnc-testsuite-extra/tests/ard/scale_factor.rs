@@ -71,7 +71,7 @@ fn resolution_quality_high_implies_full_resolution() {
     let _ = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
-        server_screens_configuration.clone(),
+        server_screens_configuration,
         ready_to_process,
         &mut out,
     )
@@ -163,7 +163,7 @@ fn resolution_quality_high_scale_factor_2_screens() {
     let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
-        set_scaling_response.clone(),
+        set_scaling_response,
         ready_to_process,
         &mut out,
     )
@@ -196,7 +196,7 @@ fn resolution_quality_high_scale_factor_2_screens() {
     let _ = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
-        server_displays.clone(),
+        server_displays,
         ready_to_process,
         &mut out,
     )
@@ -254,7 +254,7 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
     let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
-        server_screens_configuration.clone(),
+        server_screens_configuration,
         ready_to_process,
         &mut out,
     )
@@ -570,7 +570,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
     let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
-        server_screens_configuration.clone(),
+        server_screens_configuration,
         ready_to_process,
         &mut out,
     )
@@ -747,7 +747,7 @@ fn resolution_quality_low_implies_scaled_resolution() {
     let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
-        server_screens_configuration.clone(),
+        server_screens_configuration,
         ready_to_process,
         &mut out,
     )
@@ -844,7 +844,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
     let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
-        server_screens_configuration.clone(),
+        server_screens_configuration,
         ready_to_process,
         &mut out,
     )
@@ -1131,7 +1131,7 @@ fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_d
     let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
-        server_screens_configuration.clone(),
+        server_screens_configuration,
         ready_to_process,
         &mut out,
     )
@@ -1287,7 +1287,7 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
     let (ready_to_process, _) = session_digest_framebuffer_update(
         &mut session,
         rectangle_header,
-        resize_message.clone(),
+        resize_message,
         ready_to_process,
         &mut out,
     )

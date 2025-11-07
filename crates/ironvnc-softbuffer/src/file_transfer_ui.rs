@@ -121,46 +121,55 @@ impl FileTransferUiSettings {
         }
     }
 
+    #[must_use]
     pub fn with_download_file(mut self, download_file: bool) -> Self {
         self.download_file = download_file;
         self
     }
 
+    #[must_use]
     pub fn with_upload_file(mut self, upload_file: bool) -> Self {
         self.upload_file = upload_file;
         self
     }
 
+    #[must_use]
     pub fn with_download_directory(mut self, download_directory: bool) -> Self {
         self.download_directory = download_directory;
         self
     }
 
+    #[must_use]
     pub fn with_cancel_transfer(mut self, cancel_transfer: bool) -> Self {
         self.cancel_transfer = cancel_transfer;
         self
     }
 
+    #[must_use]
     pub fn with_create_remote_directory(mut self, create_remote_directory: bool) -> Self {
         self.create_remote_directory = create_remote_directory;
         self
     }
 
+    #[must_use]
     pub fn with_delete_remote_directory(mut self, delete_remote_directory: bool) -> Self {
         self.delete_remote_directory = delete_remote_directory;
         self
     }
 
+    #[must_use]
     pub fn with_rename_remote_directory(mut self, rename_remote_directory: bool) -> Self {
         self.rename_remote_directory = rename_remote_directory;
         self
     }
 
+    #[must_use]
     pub fn with_compression(mut self, compression: bool) -> Self {
         self.compression = compression;
         self
     }
 
+    #[must_use]
     pub fn with_last_modified_time(mut self, last_modified_time: bool) -> Self {
         self.last_modified_time = last_modified_time;
         self

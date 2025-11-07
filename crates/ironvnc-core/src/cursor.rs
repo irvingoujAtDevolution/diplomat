@@ -256,6 +256,7 @@ impl<'a> ReadCursor<'a> {
     }
 
     /// Creates new [`ReadCursor`], advanced on a given `len` from `Self`.
+    #[must_use]
     pub fn advanced(&'a self, len: usize) -> ReadCursor<'a> {
         ReadCursor {
             inner: self.inner,
@@ -269,6 +270,7 @@ impl<'a> ReadCursor<'a> {
     }
 
     /// Creates new [`ReadCursor`], rewound on a given `len` from `Self`.
+    #[must_use]
     pub fn rewound(&'a self, len: usize) -> ReadCursor<'a> {
         ReadCursor {
             inner: self.inner,
@@ -501,6 +503,7 @@ impl<'a> WriteCursor<'a> {
     }
 
     /// Creates new [`ReadCursor`], advanced on a given `len` from `Self`.
+    #[must_use]
     pub fn advanced(&'a mut self, len: usize) -> WriteCursor<'a> {
         WriteCursor {
             inner: self.inner,
@@ -514,6 +517,7 @@ impl<'a> WriteCursor<'a> {
     }
 
     /// Creates new [`ReadCursor`], rewound on a given `len` from `Self`.
+    #[must_use]
     pub fn rewound(&'a mut self, len: usize) -> WriteCursor<'a> {
         WriteCursor {
             inner: self.inner,

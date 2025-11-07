@@ -57,7 +57,7 @@ impl VncClipboardBackendImpl for TextOnlyClipboardBackend {
                 let data = convert_to_vnc(source_format, ClipboardFormat::Text, item.value.as_bytes())
                     .context("Text-only format conversion failed")?;
 
-                let vnc_str = VncStr::from_bytes(data).to_owned();
+                let vnc_str = VncStr::from_bytes(data);
                 ctx.send_text_clipboard_pdu(vnc_str)?;
             }
         }

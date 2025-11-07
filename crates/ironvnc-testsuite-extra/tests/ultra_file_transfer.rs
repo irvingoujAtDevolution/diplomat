@@ -686,7 +686,7 @@ fn directory_upload() {
         checksums,
     } = FileUploadTestCase::default();
 
-    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider, zip_archiver.clone());
+    let (mut session, mut ready_to_process) = session_bootstrap(fs_provider, zip_archiver);
     let mut session_events;
     let mut out = WriteBuf::new();
 
@@ -703,7 +703,7 @@ fn directory_upload() {
             path: WinPathBuf::from(path),
             dst_path: WinPathBuf::from(dst_path),
             compression: request_compression,
-            zip_archiver: Box::<MockZipArchiver>::new(MockZipArchiver::new(payload.to_owned())),
+            zip_archiver: Box::<MockZipArchiver>::new(MockZipArchiver::new(payload.clone())),
         },
         ready_to_process,
         &mut out,

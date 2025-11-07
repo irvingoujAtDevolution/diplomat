@@ -156,7 +156,9 @@ mod arbitrary_impl {
 
     use arbitrary::{Result, Unstructured};
 
-    use super::*;
+    use super::{
+        Box, SecurityHandshake, SecuritySelector, SecurityType, UltraSecurityHandshake, UltraSecurityHandshakeState,
+    };
 
     #[cfg(feature = "arbitrary")]
     impl UltraSecurityHandshake {

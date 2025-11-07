@@ -19,6 +19,7 @@ impl MockStream {
         }
     }
 
+    #[must_use]
     pub fn with<M: Encode + GetHint>(mut self, message: M) -> Self {
         let mut dst = BytesMut::new();
         ironvnc_core::encode_frame(&message, &mut dst).unwrap_or_else(|_| panic!("{:?}", message.hint().as_str()));
@@ -26,6 +27,7 @@ impl MockStream {
         self
     }
 
+    #[must_use]
     pub fn with_split<M: Encode + GetHint>(mut self, message: M, parts: usize) -> Self {
         let mut dst = BytesMut::new();
         ironvnc_core::encode_frame(&message, &mut dst).unwrap_or_else(|_| panic!("{:?}", message.hint().as_str()));
@@ -45,6 +47,7 @@ impl MockStream {
         self
     }
 
+    #[must_use]
     pub fn concat_to_last<M: Encode + GetHint>(mut self, message: M) -> Self {
         let mut dst = BytesMut::new();
         ironvnc_core::encode_frame(&message, &mut dst).unwrap_or_else(|_| panic!("{:?}", message.hint().as_str()));

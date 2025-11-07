@@ -95,6 +95,7 @@ impl ErrorContext {
     }
 
     /// Provides more details about the error.
+    #[must_use]
     pub fn with_reason<T: Into<VncString>>(mut self, reason: T) -> Self {
         self.reason = Some(reason.into());
 

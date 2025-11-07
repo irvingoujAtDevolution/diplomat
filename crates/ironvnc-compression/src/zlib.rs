@@ -54,6 +54,7 @@ pub struct DecompressionConfig {
 
 impl DecompressionConfig {
     /// Expect the input to include the zlib header.
+    #[must_use]
     pub fn with_header(mut self) -> Self {
         self.header_included = true;
         self
@@ -157,21 +158,25 @@ impl Default for CompressionConfig {
 
 impl CompressionConfig {
     /// Include the zlib header in the output.
+    #[must_use]
     pub fn with_header(mut self) -> Self {
         self.header_included = true;
         self
     }
 
+    #[must_use]
     pub fn with_flush(mut self, flush_compress: FlushCompress) -> Self {
         self.flush_compress = flush_compress;
         self
     }
 
+    #[must_use]
     pub fn with_level(mut self, level: CompressionLevel) -> Self {
         self.compression_level = level;
         self
     }
 
+    #[must_use]
     pub fn with_output_buffer_size(mut self, output_buffer_size: usize) -> Self {
         self.output_buffer_size = output_buffer_size;
         self

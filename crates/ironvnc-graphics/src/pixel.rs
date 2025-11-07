@@ -102,7 +102,9 @@ impl<T> ToBytes<1, T> for u8 {
 
 pub trait Primitive: From<u8> + BitOrAssign + Clone + Copy {
     fn truncate_to_u8(&self) -> u8;
+    #[must_use]
     fn lshifted(self, rhs: u8) -> Self;
+    #[must_use]
     fn rshifted(self, rhs: u8) -> Self;
 }
 

@@ -100,7 +100,7 @@ pub mod ffi {
         }
 
         pub fn get_frame_buffer(&self) -> Box<FrameBuffer> {
-            Box::new(FrameBuffer(self.0.ctx().framebuffer.to_owned()))
+            Box::new(FrameBuffer(self.0.ctx().framebuffer.clone()))
         }
 
         pub fn get_displays(&self) -> Box<Displays> {

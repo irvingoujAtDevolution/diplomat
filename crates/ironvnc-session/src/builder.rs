@@ -56,12 +56,14 @@ impl SessionBuilder {
     /// for the framebuffer update rectangles.
     ///
     /// See also [`with_encoding_filter`](Self::with_encoding_filter) for filtering out encodings conditionally.
+    #[must_use]
     pub fn with_encoding_set<T: EncodingSet + 'static>(mut self, encoding_set: T) -> Self {
         self.session.ctx_mut().encoding_set = Box::new(encoding_set);
         self
     }
 
     /// Specify the filter for determining which encoding should be sent.
+    #[must_use]
     pub fn with_encoding_filter<F>(mut self, filter: F) -> Self
     where
         F: FnMut(EncodingId) -> bool + 'static,
@@ -71,6 +73,7 @@ impl SessionBuilder {
     }
 
     /// Registers an ad-hoc message handler, to be applied after presets
+    #[must_use]
     pub fn with_message_handler<T: MessageHandler + 'static>(mut self, handler: T) -> Self {
         self.add_message_handler(handler);
         self
@@ -81,6 +84,7 @@ impl SessionBuilder {
     }
 
     /// Registers an ad-hoc rectangle handler, to be applied after presets
+    #[must_use]
     pub fn with_rectangle_handler<T: RectangleHandler + 'static>(mut self, handler: T) -> Self {
         self.add_rectangle_handler(handler);
         self
@@ -91,6 +95,7 @@ impl SessionBuilder {
     }
 
     /// Registers an ad-hoc action handler, to be applied after presets
+    #[must_use]
     pub fn with_action_handler<T: ActionHandler + 'static>(mut self, handler: T) -> Self {
         self.add_action_handler(handler);
         self
@@ -100,6 +105,7 @@ impl SessionBuilder {
         self.action_handlers.push(Box::new(handler));
     }
 
+    #[must_use]
     pub fn with_preset<T: SessionPreset + 'static>(mut self, preset: T) -> Self {
         self.add_preset(preset);
         self
@@ -109,6 +115,7 @@ impl SessionBuilder {
         self.presets.push(Box::new(preset));
     }
 
+    #[must_use]
     pub fn with_desktop_size(mut self, desktop_size: DesktopSize, flags: u32) -> Self {
         self.set_desktop_size(desktop_size, flags);
         self
@@ -118,6 +125,7 @@ impl SessionBuilder {
         self.desktop_size = Some((desktop_size, flags));
     }
 
+    #[must_use]
     pub fn with_source_pixel_format(mut self, source_pixel_format: PixelFormat) -> Self {
         self.set_source_pixel_format(source_pixel_format);
         self
@@ -128,6 +136,7 @@ impl SessionBuilder {
         self.session.ctx_mut().current_display_mut().pixel_format = source_pixel_format;
     }
 
+    #[must_use]
     pub fn with_resolution_quality(mut self, resolution_quality: ResolutionQuality) -> Self {
         self.set_resolution_quality(resolution_quality);
         self
@@ -141,6 +150,7 @@ impl SessionBuilder {
         self.setup_actions.push(Box::new(action));
     }
 
+    #[must_use]
     pub fn with_setup_action<T: SessionAction + 'static>(mut self, action: T) -> Self {
         self.add_setup_action(action);
         self

@@ -206,7 +206,7 @@ fn uncompressed_copy_test_case() -> TestCase {
     );
 
     let input6 = (
-        green.clone(),
+        green,
         Region {
             left: 0,
             top: 3,
@@ -226,7 +226,7 @@ fn uncompressed_copy_test_case() -> TestCase {
     );
 
     let input8 = (
-        blue.clone(),
+        blue,
         Region {
             left: 2,
             top: 3,
