@@ -44,7 +44,7 @@ bitreader = "0.3"
 rand_chacha = { version = "0.9", optional = true, features = ["os_rng"] }
 aes = { version = "0.9.0-rc.1", features = ["zeroize"] }
 md5 = { version = "0.8", default-features = false }
-crypto-bigint = "0.7.0-rc.9"
+crypto-bigint = { version = "0.7.0-rc.9", default-features = false, features = ["alloc"] }
 cts = "0.7.0-rc.1"
 
 [lints]
