@@ -20,7 +20,7 @@ impl CursorImageDecoder {
     }
 
     fn decode_cursor_image(
-        &self,
+        &mut self,
         header: &RectangleHeader,
         image: &CursorImage<'_>,
         out: &mut PointerIcon,
@@ -48,7 +48,6 @@ impl CursorImageDecoder {
         let mut framebuffer = Framebuffer::new(width.into(), height.into(), RGB8::default());
 
         self.decoder
-            .clone()
             .decode(
                 pixels_rgb,
                 Region {
