@@ -18,7 +18,7 @@ test = false
 [features]
 default = []
 std = ["ironard-pdu/std", "ironard-mvs/std", "ironvnc-core/std", "ironvnc-rfc6143-impl/std"]
-arbitrary = ["std", "dep:arbitrary"]
+arbitrary = ["std", "dep:arbitrary", "ironvnc-rfbext-impl/arbitrary", "ironvnc-core/arbitrary"]
 
 [dependencies]
 ironard-mvs.workspace = true

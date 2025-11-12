@@ -18,7 +18,7 @@ test = false
 [features]
 default = []
 std = ["ironvnc-core/std"]
-arbitrary = ["std", "dep:arbitrary", "dep:rand_chacha"]
+arbitrary = ["std", "dep:arbitrary", "dep:rand_chacha", "ironvnc-core/arbitrary"]
 
 [dependencies]
 ironvnc-core.workspace = true

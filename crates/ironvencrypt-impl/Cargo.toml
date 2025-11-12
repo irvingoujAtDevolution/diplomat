@@ -18,7 +18,7 @@ test = false
 [features]
 default = []
 std = ["ironvnc-core/std", "ironvencrypt-pdu/std"]
-arbitrary = ["std", "dep:arbitrary"]
+arbitrary = ["std", "dep:arbitrary", "ironvnc-core/arbitrary", "ironvnc-rfc6143-impl/arbitrary"]
 
 [dependencies]
 ironvnc-core.workspace = true
