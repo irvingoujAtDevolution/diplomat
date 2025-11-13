@@ -149,30 +149,28 @@ impl Sequence for MsLogon2SecurityHandshake {
                 shared_secret = prepend_padding(&shared_secret);
                 client_public_value = prepend_padding(&client_public_value);
 
-                let mut write_random_padding = |data: &mut Vec<u8>, final_length: usize| {
-                    if final_length <= data.len() {
-                        return;
-                    }
-
-                    let mut random = vec![0; final_length - data.len()];
-                    self.identity
-                        .rand
-                        .write_random_bytes(final_length - data.len(), &mut WriteCursor::new(&mut random));
-                    data.extend_from_slice(&random);
-                };
-
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id45
                 // The client should encrypt the username and password using DES in CBC mode, respectively.
                 // Both fields should be encoded using UTF-8, NULL terminated and
                 // padded with random data so the length of each is 256 and 64 bytes respectively.
-                let mut username = self.identity.username.as_bytes().to_vec();
-                username.push(0); // username is NULL terminated
-                write_random_padding(&mut username, MSLOGON_ENCRYPTED_USERNAME_SIZE);
+                if self.identity.username.len() + 1 > MSLOGON_ENCRYPTED_USERNAME_SIZE {
+                    return Err(ConnectorError::general("username is too big"));
+                }
 
-                let mut password = self.identity.password.as_ref().as_bytes().to_vec();
-                password.push(0); // password is NULL terminated
-                write_random_padding(&mut password, MSLOGON_ENCRYPTED_PASSWORD_SIZE);
+                if self.identity.password.as_ref().len() + 1 > MSLOGON_ENCRYPTED_PASSWORD_SIZE {
+                    return Err(ConnectorError::general("password is too big"));
+                }
 
+                // `self.identity.username.len()` + 1 is checked to be less or equal to `MSLOGON_ENCRYPTED_USERNAME_SIZE`.
+                let mut padded_username = make_padded_null_terminated_array::<MSLOGON_ENCRYPTED_USERNAME_SIZE>(
+                    self.identity.username.as_bytes(),
+                    self.identity.rand.as_mut(),
+                );
+                // `self.identity.password.as_ref().len()` + 1 is checked to be less or equal to `MSLOGON_ENCRYPTED_PASSWORD_SIZE`.
+                let mut padded_password = make_padded_null_terminated_array::<MSLOGON_ENCRYPTED_PASSWORD_SIZE>(
+                    self.identity.password.as_ref().as_bytes(),
+                    self.identity.rand.as_mut(),
+                );
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id45
                 // The client then uses the shared secret as the key for DES encryption.
                 // The DES algorithm used here is the same as the one for VNC authentication, which uses the reverse bit order compared with most implementations.
@@ -187,14 +185,16 @@ impl Sequence for MsLogon2SecurityHandshake {
                 let des_key = Array::try_from(des_key.as_slice())
                     .map_err(|_| ConnectorError::general("failed to create DES key"))?;
 
-                let username_inout = InOutBufReserved::from_mut_slice(&mut username, MSLOGON_ENCRYPTED_USERNAME_SIZE)
-                    .map_err(|_| ConnectorError::general("username is too big"))?;
+                let username_inout =
+                    InOutBufReserved::from_mut_slice(&mut padded_username, MSLOGON_ENCRYPTED_USERNAME_SIZE)
+                        .map_err(|_| ConnectorError::general("username is too big"))?;
                 let encrypted_username = DesCbcEncryptor::new(&des_key, &iv)
                     .encrypt_padded_inout::<NoPadding>(username_inout)
                     .map_err(|_| ConnectorError::general("failed to encrypt username in DES-CBC mode"))?;
 
-                let password_inout = InOutBufReserved::from_mut_slice(&mut password, MSLOGON_ENCRYPTED_PASSWORD_SIZE)
-                    .map_err(|_| ConnectorError::general("password is too big"))?;
+                let password_inout =
+                    InOutBufReserved::from_mut_slice(&mut padded_password, MSLOGON_ENCRYPTED_PASSWORD_SIZE)
+                        .map_err(|_| ConnectorError::general("password is too big"))?;
                 let encrypted_password = DesCbcEncryptor::new(&des_key, &iv)
                     .encrypt_padded_inout::<NoPadding>(password_inout)
                     .map_err(|_| ConnectorError::general("failed to encrypt password in DES-CBC mode"))?;
@@ -203,15 +203,31 @@ impl Sequence for MsLogon2SecurityHandshake {
                 // The client then sends the encrypted data, and its public value to the server.
                 let written = MsLogon2Response {
                     public_value: client_public_value.try_into().unwrap(),
-                    encrypted_username: encrypted_username.try_into().unwrap(),
-                    encrypted_password: encrypted_password.try_into().unwrap(),
+                    encrypted_username: encrypted_username
+                        .try_into()
+                        .expect("`username` is known to be `MSLOGON_ENCRYPTED_USERNAME_SIZE` bytes long"),
+                    encrypted_password: encrypted_password
+                        .try_into()
+                        .expect("`password` is known to be `MSLOGON_ENCRYPTED_PASSWORD_SIZE` bytes long"),
                 }
                 .encode_buf(output)
                 .map_err(ConnectorError::payload)?;
 
                 self.state = MsLogon2AuthState::Final;
 
-                Ok(written)
+                return Ok(written);
+
+                /// INVARIANT: `data.len()` + 1 <= `N`.
+                fn make_padded_null_terminated_array<const N: usize>(data: &[u8], rand: &mut dyn VncRand) -> [u8; N] {
+                    let mut out = [0; N];
+                    out[..data.len()].copy_from_slice(data);
+                    out[data.len()] = 0;
+
+                    let to_pad = N - data.len() - 1;
+                    rand.write_random_bytes(to_pad, &mut WriteCursor::new(&mut out[data.len() + 1..]));
+
+                    out
+                }
             }
             MsLogon2AuthState::Final => Err(ConnectorError::general("MSLogon2 authentication is finished")),
         }
