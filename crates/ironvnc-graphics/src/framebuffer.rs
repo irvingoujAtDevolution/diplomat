@@ -1,4 +1,5 @@
 use alloc::{format, vec};
+use core::num::NonZeroUsize;
 
 use imgref::{ImgRef, ImgRefMut, ImgVec};
 use ironvnc_core::{Error, ErrorContext};
@@ -82,6 +83,10 @@ pub fn validate_region(region: &Region, framebuffer: &Framebuffer) -> Result<(),
 pub struct ImgRegion {
     left: usize,
     top: usize,
+    /// INVARIANTS:
+    /// - `width` != 0
+    /// - `height` != 0
+    /// - `pixels.buf().len()` == `width` * `height`
     pixels: ImgVec<RGB8>,
 }
 
@@ -107,15 +112,35 @@ impl<'a> arbitrary::Arbitrary<'a> for ImgRegion {
 }
 
 impl ImgRegion {
-    pub fn init(x_position: usize, y_position: usize, width: usize, height: usize, background_color: RGB8) -> Self {
+    pub fn init(
+        x_position: usize,
+        y_position: usize,
+        width: NonZeroUsize,
+        height: NonZeroUsize,
+        background_color: RGB8,
+    ) -> Self {
         Self {
             left: x_position,
             top: y_position,
-            pixels: ImgVec::new(vec![background_color; width * height], width, height),
+            pixels: ImgVec::new(
+                vec![background_color; width.get() * height.get()],
+                width.get(),
+                height.get(),
+            ),
         }
     }
 
+    /// Creates a new [ImgRegion].
+    ///
+    /// INVARIANTS:
+    /// - `width` != 0
+    /// - `height` != 0
+    /// - `pixels.buf().len()` == `width` * `height`
     pub fn new(left: usize, top: usize, pixels: ImgVec<RGB8>) -> Self {
+        debug_assert_ne!(pixels.height(), 0);
+        debug_assert_ne!(pixels.width(), 0);
+        debug_assert_eq!(pixels.buf().len(), pixels.width() * pixels.height());
+
         Self { left, top, pixels }
     }
 
@@ -127,26 +152,22 @@ impl ImgRegion {
         self.top
     }
 
-    pub fn width(&self) -> usize {
-        self.pixels.width()
+    pub fn width(&self) -> NonZeroUsize {
+        NonZeroUsize::new(self.pixels.width()).expect("per invariant, width is never zero")
     }
 
-    pub fn height(&self) -> usize {
-        self.pixels.height()
+    pub fn height(&self) -> NonZeroUsize {
+        NonZeroUsize::new(self.pixels.height()).expect("per invariant, height is never zero")
     }
 
+    /// Returns `self.width()` * `self.height()` amount of pixels.
     pub fn pixels(&self) -> ImgRef<'_, RGB8> {
         self.pixels.as_ref()
     }
 
+    /// Returns `self.width()` * `self.height()` amount of mutable pixels.
     pub fn pixels_mut(&mut self) -> ImgRefMut<'_, RGB8> {
         self.pixels.as_mut()
-    }
-
-    pub fn set_pixels(&mut self, pixels: ImgVec<RGB8>) -> Result<(), Error> {
-        self.pixels = pixels;
-
-        Ok(())
     }
 }
 
@@ -195,6 +216,7 @@ impl Framebuffer {
         self.0.as_mut()
     }
 
+    /// Return pixels within [left, left + width] and [top, top + height] range of the current [`Framebuffer`]
     pub fn to_owned_sub_image(&self, left: usize, top: usize, width: usize, height: usize) -> ImgVec<RGB8> {
         // HACK: wait for https://github.com/kornelski/imgref/issues/22
         let (pixels, width, height) = self.buffer().sub_image(left, top, width, height).to_contiguous_buf();

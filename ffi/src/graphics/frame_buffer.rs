@@ -1,6 +1,8 @@
 #[diplomat::bridge]
 pub mod ffi {
 
+    use ironvnc::core::ErrorContext;
+
     use crate::consume;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
     use crate::utils::ffi::VecU8;
@@ -23,15 +25,42 @@ pub mod ffi {
     impl ImgRegion {
         pub fn new(left: usize, top: usize, pixels: &mut ImgVecRgbU8) -> Result<Box<ImgRegion>, Box<IronVncError>> {
             let pixels = consume!(pixels);
-            Ok(Box::new(Self(ironvnc::graphics::ImgRegion::new(left, top, pixels))))
+            if pixels.width() == 0 || pixels.height() == 0 {
+                return Err(ironvnc::core::Error::Other {
+                    context: ErrorContext::new("passed invalid ImgVecRgbU8").with_reason(format!(
+                        "width ({}) and height ({}) must be non-zero",
+                        pixels.width(),
+                        pixels.height()
+                    )),
+                }
+                .into());
+            }
+
+            let expected_pixels_amount = pixels.width() * pixels.height();
+            if pixels.buf().len() != pixels.width() * pixels.height() {
+                return Err(ironvnc::core::Error::Other {
+                    context: ErrorContext::new("passed invalid ImgVecRgbU8").with_reason(format!(
+                        "pixels amount is {}, but expected {expected_pixels_amount}",
+                        pixels.buf().len()
+                    )),
+                }
+                .into());
+            }
+
+            // INVARIANTS:
+            // - `pixels.width()` != 0.
+            // - `pixels.height()` != 0.
+            // - `pixels.len()` == `pixels.width()` * `pixels.height()`.
+            let img_region = ironvnc::graphics::ImgRegion::new(left, top, pixels);
+            Ok(Box::new(Self(img_region)))
         }
 
         pub fn get_width(&self) -> usize {
-            self.0.width()
+            self.0.width().get()
         }
 
         pub fn get_height(&self) -> usize {
-            self.0.height()
+            self.0.height().get()
         }
 
         pub fn get_top(&self) -> usize {

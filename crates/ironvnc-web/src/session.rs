@@ -1154,10 +1154,14 @@ fn extract_partial_image(framebuffer: &Framebuffer, region: Region) -> ImgRegion
     if region.height > 64 || region.width > 512 {
         // Faster for high-height and bigger images
         let pixels = framebuffer.to_owned_sub_image(0, region.top, framebuffer.width(), region.height);
+        // INVARIANTS: `Framebuffer::to_owned_sub_image`
+        // returns an `ImgVec<RGB8>` that contains `ImgVec::width()` * `ImgVec::height()` number of bytes.
         ImgRegion::new(0, region.top, pixels)
     } else {
         // Faster for low-height and smaller images
         let pixels = framebuffer.to_owned_sub_image(region.left, region.top, region.width, region.height);
+        // INVARIANTS: `Framebuffer::to_owned_sub_image`
+        // returns an `ImgVec<RGB8>` that contains `ImgVec::width()` * `ImgVec::height()` number of bytes.
         ImgRegion::new(region.left, region.top, pixels)
     }
 }

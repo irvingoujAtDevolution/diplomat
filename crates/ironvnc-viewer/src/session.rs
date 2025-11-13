@@ -1106,11 +1106,12 @@ fn poll_session_events(
                     usize::from(height),
                 );
 
-                image_regions.get_or_insert_with(SmallVec::new).push(ImgRegion::new(
-                    usize::from(left),
-                    usize::from(top),
-                    img,
-                ));
+                image_regions.get_or_insert_with(SmallVec::new).push(
+                    // INVARIANTS:
+                    // `Framebuffer::to_owned_sub_image` returns an `ImgVec<RGB8>`
+                    // that contains `ImgVec::width()` * `ImgVec::height()` number of bytes.
+                    ImgRegion::new(usize::from(left), usize::from(top), img),
+                );
             }
             SessionEvent::PointerIconRestored => {
                 frontend_handle.emit_pointer_default();
@@ -1308,6 +1309,8 @@ fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &Frontend
     let top = 0;
 
     let img = framebuffer.to_owned_sub_image(left, top, framebuffer.width(), framebuffer.height());
+    // INVARIANTS: `Framebuffer::to_owned_sub_image`
+    // returns an `ImgVec<RGB8>` that contains `ImgVec::width()` * `ImgVec::height()` number of bytes.
     let image_region = ImgRegion::new(left, top, img);
 
     frontend_handle.emit_single_image_region_update(image_region);

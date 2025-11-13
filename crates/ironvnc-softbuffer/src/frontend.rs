@@ -215,11 +215,18 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
 
                 let damage_regions: Vec<softbuffer::Rect> = regions
                     .iter()
-                    .map(|region| softbuffer::Rect {
-                        x: u32::try_from(region.left()).unwrap(),
-                        y: u32::try_from(region.top()).unwrap(),
-                        width: NonZeroU32::new(u32::try_from(region.width()).unwrap()).unwrap(),
-                        height: NonZeroU32::new(u32::try_from(region.height()).unwrap()).unwrap(),
+                    .map(|region| {
+                        let width = NonZeroU32::try_from(region.width())
+                            .expect("we don't handle `region.width` more than u32::MAX");
+                        let height = NonZeroU32::try_from(region.height())
+                            .expect("we don't handle `region.height` more than u32::MAX");
+
+                        softbuffer::Rect {
+                            x: u32::try_from(region.left()).expect("we don't handle `left` more than u32::MAX"),
+                            y: u32::try_from(region.top()).expect("we don't handle `top` more than u32::MAX"),
+                            width,
+                            height,
+                        }
                     })
                     .collect();
 

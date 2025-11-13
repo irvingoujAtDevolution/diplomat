@@ -24,8 +24,8 @@ fn raw_encoding_roundtrip() {
         let region = Region {
             left: rectangle.left(),
             top: rectangle.top(),
-            width: rectangle.width(),
-            height: rectangle.height(),
+            width: rectangle.width().get(),
+            height: rectangle.height().get(),
         };
 
         decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
@@ -52,8 +52,8 @@ fn zlib_encoding_roundtrip() {
         let region = Region {
             left: rectangle.left(),
             top: rectangle.top(),
-            width: rectangle.width(),
-            height: rectangle.height(),
+            width: rectangle.width().get(),
+            height: rectangle.height().get(),
         };
 
         decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
@@ -82,8 +82,8 @@ fn zlib_halftone_encoding_roundtrip() {
         let region = Region {
             left: rectangle.left(),
             top: rectangle.top(),
-            width: rectangle.width(),
-            height: rectangle.height(),
+            width: rectangle.width().get(),
+            height: rectangle.height().get(),
         };
 
         decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
@@ -112,8 +112,8 @@ fn zlib_16gray_encoding_roundtrip() {
         let region = Region {
             left: rectangle.left(),
             top: rectangle.top(),
-            width: rectangle.width(),
-            height: rectangle.height(),
+            width: rectangle.width().get(),
+            height: rectangle.height().get(),
         };
 
         decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
@@ -148,8 +148,8 @@ fn zlib_thousands_encoding_roundtrip() {
         let region = Region {
             left: rectangle.left(),
             top: rectangle.top(),
-            width: rectangle.width(),
-            height: rectangle.height(),
+            width: rectangle.width().get(),
+            height: rectangle.height().get(),
         };
 
         decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();

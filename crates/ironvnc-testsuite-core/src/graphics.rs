@@ -53,6 +53,10 @@ prop_compose! {
             y_position in prop::num::usize::ANY,
             pixels in pixels(&pixel_format, usize::from(width), usize::from(height)),
         ) -> ImgRegion {
+            // INVARIANTS:
+            // - `width` != 0
+            // - `height` != 0
+            // - `pixels` contains `width` and `height` amount of bytes.
             ImgRegion::new(x_position, y_position, pixels)
         }
 }
@@ -102,7 +106,12 @@ pub fn rectangle_in_dimension(
         .prop_flat_map(move |(x_position, y_position, width, height)| {
             (Just(x_position), Just(y_position), pixels(&pixel_format, width, height))
         })
-        .prop_map(|(x_position, y_position, pixels)| ImgRegion::new(x_position, y_position, pixels))
+        .prop_map(|(x_position, y_position, pixels)|
+                // INVARIANTS:
+                // - `width` != 0
+                // - `height` != 0
+                // - `pixels` contains `width` and `height` amount of bytes.
+                ImgRegion::new(x_position, y_position, pixels))
 }
 
 pub fn rectangle_in_dimension_with_scaled_pixels_from_palette(
@@ -127,7 +136,12 @@ pub fn rectangle_in_dimension_with_scaled_pixels_from_palette(
                 scaled_pixels_from_palette(width, height, pixel_format, palette),
             )
         })
-        .prop_map(|(x_position, y_position, pixels)| ImgRegion::new(x_position, y_position, pixels))
+        .prop_map(|(x_position, y_position, pixels)|
+                // INVARIANTS:
+                // - `width` != 0
+                // - `height` != 0
+                // - `pixels` contains `width` and `height` amount of bytes.
+                ImgRegion::new(x_position, y_position, pixels))
 }
 
 prop_compose! {
