@@ -156,7 +156,11 @@ impl BodyFindLength for SetEncodings {
         check_body_fixed_part_size!(in: bytes);
 
         // 1..3 - skip 1 padding byte
-        let number_of_encodings = usize::from(u16::from_be_bytes(bytes[1..3].try_into().unwrap()));
+        let number_of_encodings = usize::from(u16::from_be_bytes(
+            bytes[1..3]
+                .try_into()
+                .expect("`bytes` is checked to have at least 3 bytes"),
+        ));
 
         Ok(Some(
             Self::BODY_FIXED_PART_SIZE + number_of_encodings * EncodingId::S32_LENGTH,

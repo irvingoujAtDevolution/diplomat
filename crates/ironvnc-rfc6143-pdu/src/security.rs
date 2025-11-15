@@ -172,7 +172,11 @@ impl FindLength for DhChallenge<'_> {
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         check_fixed_part_size!(in: bytes);
 
-        let key_len = u16::from_be_bytes(bytes[2..4].try_into().unwrap());
+        let key_len = u16::from_be_bytes(
+            bytes[2..4]
+                .try_into()
+                .expect("`bytes` is checked to have at least 4 bytes"),
+        );
 
         Ok(Some(Self::FIXED_PART_SIZE + usize::from(key_len) * 2))
     }

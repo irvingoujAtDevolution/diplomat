@@ -38,14 +38,14 @@ impl iron_remote_desktop::DeviceEvent for DeviceEvent {
     fn mouse_button_pressed(button: u8) -> Self {
         Self(InputEvent::MouseButton {
             is_down: true,
-            button: MouseButton::from_web_button(button).unwrap(),
+            button: MouseButton::from_web_button(button).expect("`button` is expected to be a valid value"),
         })
     }
 
     fn mouse_button_released(button: u8) -> Self {
         Self(InputEvent::MouseButton {
             is_down: false,
-            button: MouseButton::from_web_button(button).unwrap(),
+            button: MouseButton::from_web_button(button).expect("`button` is expected to be a valid value"),
         })
     }
 

@@ -1,3 +1,5 @@
+#![expect(clippy::unwrap_used, reason = "unwrap is allowed in tests")]
+
 use ironvnc_core::PixelFormat;
 use ironvnc_graphics::{Framebuffer, ImgRegion, ImgVec, RGB8, scale_pixel};
 use proptest::collection::vec;

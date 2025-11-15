@@ -201,8 +201,14 @@ impl Sequence for MsLogon2SecurityHandshake {
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id45
                 // The client then sends the encrypted data, and its public value to the server.
+                let client_public_value_length = client_public_value.len();
                 let written = MsLogon2Response {
-                    public_value: client_public_value.try_into().unwrap(),
+                    public_value: client_public_value.try_into().map_err(|_| {
+                        ConnectorError::reason(
+                            "client public value too big in MsLogon2 authentication",
+                            format!("(expected: {MSLOGON_DH_KEY_SIZE}, but got {client_public_value_length})",),
+                        )
+                    })?,
                     encrypted_username: encrypted_username
                         .try_into()
                         .expect("`username` is known to be `MSLOGON_ENCRYPTED_USERNAME_SIZE` bytes long"),

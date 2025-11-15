@@ -1,6 +1,5 @@
 #[diplomat::bridge]
 pub mod ffi {
-
     use ironvnc::core::ErrorContext;
 
     use crate::consume;

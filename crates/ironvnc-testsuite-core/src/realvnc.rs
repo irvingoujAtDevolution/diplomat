@@ -60,15 +60,12 @@ prop_compose! {
     }
 }
 
-prop_compose! {
-    pub fn credentials_subtype()
-    (
-        subtype in 1..=2u8,
-    ) -> CredentialsSubtype {
-        CredentialsSubtype {
-            subtype: CredentialsRequirement::try_from(subtype).unwrap()
-        }
-    }
+pub fn credentials_subtype() -> impl Strategy<Value = CredentialsSubtype> {
+    prop_oneof![
+        Just(CredentialsRequirement::UsernamePassword),
+        Just(CredentialsRequirement::Password)
+    ]
+    .prop_map(|subtype| CredentialsSubtype { subtype })
 }
 
 prop_compose! {

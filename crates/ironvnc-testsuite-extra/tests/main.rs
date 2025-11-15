@@ -1,3 +1,5 @@
+#![expect(clippy::unwrap_used, reason = "unwrap is fine in tests")]
+
 //! Extra Tier Test Suite
 //!
 //! Tests for the extra tier are all contained in this single crate, and organized in modules.

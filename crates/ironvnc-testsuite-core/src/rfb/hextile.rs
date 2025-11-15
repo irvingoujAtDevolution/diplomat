@@ -3,14 +3,14 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::prop_oneof;
 
-fn hextile_raw_strategy(width: usize, height: usize, bytes_per_pixel: usize) -> impl Strategy<Value = Vec<u8>> {
-    vec(any::<u8>(), width * height * bytes_per_pixel)
+fn hextile_raw_strategy(width: u8, height: u8, bytes_per_pixel: usize) -> impl Strategy<Value = Vec<u8>> {
+    vec(any::<u8>(), usize::from(width) * usize::from(height) * bytes_per_pixel)
 }
 
 fn hextile_tile_strategy(
     encoding_type: HextileTileType,
-    width: usize,
-    height: usize,
+    width: u8,
+    height: u8,
     bytes_per_pixel: usize,
 ) -> impl Strategy<Value = Vec<u8>> {
     let extend_strategy_with_random_pixels =
@@ -30,18 +30,17 @@ fn hextile_tile_strategy(
     }
 
     if encoding_type.contains(HextileTileType::ANY_SUBRECTS) {
-        let (subrects_count, subrects) =
-            hextile_subrects_strategy(width.try_into().unwrap(), height.try_into().unwrap());
+        let (subrects_count, subrects) = hextile_subrects_strategy(width, height);
 
         bytes = bytes
             .prop_map(move |mut bytes| {
-                bytes.push(u8::try_from(subrects_count).unwrap());
+                bytes.push(subrects_count);
                 bytes
             })
             .boxed();
 
         if encoding_type.contains(HextileTileType::SUBRECTS_COLOURED) {
-            bytes = extend_strategy_with_random_pixels(bytes, subrects_count);
+            bytes = extend_strategy_with_random_pixels(bytes, usize::from(subrects_count));
         }
 
         bytes = (bytes, subrects)
@@ -52,7 +51,7 @@ fn hextile_tile_strategy(
     bytes
 }
 
-fn hextile_subrects_strategy(width: u8, height: u8) -> (usize, BoxedStrategy<Vec<u8>>) {
+fn hextile_subrects_strategy(width: u8, height: u8) -> (u8, BoxedStrategy<Vec<u8>>) {
     const HEXTILE_SUBTILE_WIDTH: u8 = 8;
     const HEXTILE_SUBTILE_HEIGHT: u8 = 8;
 
@@ -114,8 +113,10 @@ pub(crate) fn hextile_encoding_data_strategy(
     let mut out = Just(Vec::new()).boxed();
 
     while x_tile < width && y_tile < height {
-        let tile_width = usize::min(HEXTILE_TILE_SIZE, width - x_tile);
-        let tile_height = usize::min(HEXTILE_TILE_SIZE, height - y_tile);
+        let tile_width = u8::try_from(usize::min(HEXTILE_TILE_SIZE, width - x_tile))
+            .expect("tile_width can't be more than 8 (HEXTILE_TILE_SIZE)");
+        let tile_height = u8::try_from(usize::min(HEXTILE_TILE_SIZE, height - y_tile))
+            .expect("tile_height can't be more than 8 (HEXTILE_TILE_SIZE)");
 
         out = (out, hextile_encoding_type_strategy())
             .prop_flat_map(move |(mut bytes, encoding_type)| {
@@ -130,9 +131,9 @@ pub(crate) fn hextile_encoding_data_strategy(
             })
             .boxed();
 
-        x_tile += tile_width;
+        x_tile += usize::from(tile_width);
         if x_tile >= width {
-            y_tile += tile_height;
+            y_tile += usize::from(tile_height);
 
             if y_tile < height {
                 x_tile = 0;

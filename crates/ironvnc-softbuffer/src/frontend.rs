@@ -167,17 +167,19 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                     return;
                 }
 
-                surface
-                    .resize(
-                        NonZeroU32::new(physical_size.width).unwrap(),
-                        NonZeroU32::new(physical_size.height).unwrap(),
-                    )
-                    .unwrap();
+                if let Err(error) = surface.resize(
+                    NonZeroU32::new(physical_size.width).expect("`physical_size.width` is checked to not be 0"),
+                    NonZeroU32::new(physical_size.height).expect("`physical_size.height` is checked to not be 0"),
+                ) {
+                    error!(%error, "Failed to resize surface");
+                    return;
+                }
 
                 let mut dst = surface.buffer_mut().expect("surface buffer");
 
                 // NOTE: Since softbuffer is using u32, we really mean the width, not the stride
-                let surface_width = usize::try_from(physical_size.width).unwrap();
+                let surface_width = usize::try_from(physical_size.width)
+                    .expect("we don't handle `physical_size.width` more than usize::MAX");
 
                 for region in &regions {
                     for (dst_row, src_row) in dst
@@ -213,7 +215,7 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                     }
                 }
 
-                let damage_regions: Vec<softbuffer::Rect> = regions
+                let damage_regions: Vec<_> = regions
                     .iter()
                     .map(|region| {
                         let width = NonZeroU32::try_from(region.width())
@@ -342,8 +344,14 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                     let logical_size = LogicalSize::<u32>::from_physical(physical_size, window.scale_factor());
                     debug!(?physical_size, ?logical_size, "Resized");
 
-                    let width: u16 = physical_size.width.try_into().unwrap();
-                    let height: u16 = physical_size.height.try_into().unwrap();
+                    let width: u16 = physical_size
+                        .width
+                        .try_into()
+                        .expect("we don't handle `width` more than 16::MAX");
+                    let height: u16 = physical_size
+                        .height
+                        .try_into()
+                        .expect("we don't handle `height` more than 16::MAX");
 
                     reconfigure_window_min_max(window);
 

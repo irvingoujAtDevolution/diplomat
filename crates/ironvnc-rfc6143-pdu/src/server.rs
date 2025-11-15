@@ -133,8 +133,8 @@ impl BodyFindLengthWithCtx for FramebufferUpdate<'_> {
             }
 
             let mut src = ReadCursor::new(bytes);
-            // can't fail as we already did the same step in find_length
-            let header = RectangleHeader::read(&mut src).unwrap();
+            let header =
+                RectangleHeader::read(&mut src).expect("can't fail as we already did the same step in find_length");
 
             header.encoding_type == EncodingId::LAST_RECT
         }
@@ -285,7 +285,11 @@ impl BodyFindLength for SetColorMapEntries {
         check_body_fixed_part_size!(in: bytes);
 
         // 3..5 - skip padding and first color
-        let number_of_colors = usize::from(u16::from_be_bytes(bytes[3..5].try_into().unwrap()));
+        let number_of_colors = usize::from(u16::from_be_bytes(
+            bytes[3..5]
+                .try_into()
+                .expect("`bytes` is checked to have at least 5 bytes"),
+        ));
 
         Ok(Some(Self::BODY_FIXED_PART_SIZE + number_of_colors * Color::SIZE))
     }

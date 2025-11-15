@@ -114,6 +114,7 @@ string_slice = "warn"
 precedence_bits = "warn"
 rc_mutex = "warn"
 std_instead_of_core = "warn"
+unwrap_used = "warn"
 
 # == Let’s not merge unintended == #
 print_stderr = "warn"

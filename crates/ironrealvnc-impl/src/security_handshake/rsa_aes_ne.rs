@@ -523,9 +523,8 @@ impl TransportUpgradeTypeContext for Ra2Context {}
 
 #[cfg(feature = "arbitrary")]
 fn arbitrary_cipher(u: &mut arbitrary::Unstructured<'_>) -> arbitrary::Result<Eax<Aes128>> {
-    Ok(Eax::<Aes128>::new(
-        &TryInto::<[u8; 16]>::try_into(u.bytes(16)?).unwrap().into(),
-    ))
+    let key: [u8; 16] = u.arbitrary()?;
+    Ok(Eax::<Aes128>::new(&key.into()))
 }
 
 impl Ra2Context {

@@ -67,7 +67,11 @@ impl CursorImageDecoder {
                 let bitmask_bit = col % 8;
 
                 // INVARIANT: 0 <= bitmask_stride * row + col / 8 < bitmask.len()
-                let bitmask_idx = row.checked_mul(bitmask_stride).unwrap().checked_add(col / 8).unwrap();
+                let bitmask_idx = row
+                    .checked_mul(bitmask_stride)
+                    .expect("row * bitmask_stride is expected to always fit usize")
+                    .checked_add(col / 8)
+                    .expect("row * bitmask_stride + col / 8 is expected to always fit usize");
 
                 let pixel_visible = bitmask[bitmask_idx] & (0x80 >> bitmask_bit) != 0;
                 out_buffer.push(RGBA8::new(pixel.r, pixel.g, pixel.b, 0xFF * u8::from(pixel_visible)));

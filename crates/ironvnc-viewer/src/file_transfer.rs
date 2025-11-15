@@ -270,13 +270,13 @@ impl NativeZipArchiver {
 
 impl ZipArchiver for NativeZipArchiver {
     fn zip_directory(&mut self, directory: Box<dyn Container>, file_name: &str) -> anyhow::Result<FileTransferStorage> {
-        let mut archive_path = directory.path().context("failed to get folder path")?;
+        let archive_path = directory.path().context("failed to get folder path")?;
         let folder_name = directory.file_name().context("failed to get folder name")?;
-        let prefix = archive_path.strip_suffix(&folder_name).unwrap_or("");
         let walkdir = walkdir::WalkDir::new(archive_path.as_str());
         let prefix_buf = PathBuf::from(archive_path.clone());
 
-        archive_path = format!("{prefix}{file_name}");
+        let prefix = archive_path.strip_suffix(&folder_name).unwrap_or("");
+        let archive_path = format!("{prefix}{file_name}");
 
         let archive_file = File::create(archive_path.as_str())?;
 
@@ -286,7 +286,13 @@ impl ZipArchiver for NativeZipArchiver {
         for entry in walkdir.into_iter() {
             let entry = entry?;
             let path = entry.path();
-            let name = path.strip_prefix(prefix_buf.as_path()).unwrap();
+            let name = path.strip_prefix(prefix_buf.as_path()).with_context(|| {
+                format!(
+                    "failed to strip prefix `{prefix}` from `{path}`",
+                    prefix = prefix,
+                    path = path.display()
+                )
+            })?;
             let name = name
                 .to_str()
                 .map(str::to_owned)

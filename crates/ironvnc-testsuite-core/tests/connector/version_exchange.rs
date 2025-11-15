@@ -42,7 +42,14 @@ fn standard_version_handshake() {
 
 pub(super) fn strange_version() -> impl Strategy<Value = ProtocolVersion> {
     "[0-9]{3}\\.[0-9]{3}"
-        .prop_map(|version| ProtocolVersion::new(&version.as_bytes().try_into().unwrap()))
+        .prop_map(|version| {
+            ProtocolVersion::new(
+                &version
+                    .as_bytes()
+                    .try_into()
+                    .expect("version string always fits 7 bytes"),
+            )
+        })
         .no_shrink()
 }
 

@@ -27,8 +27,7 @@ impl PointerIcon {
     /// Initializes buffer with capacity for `size` pixels. This is method is provided to reduce
     /// memory allocations when decoding pointer image.
     pub fn init_with_capacity(&mut self, size: usize) -> &mut Vec<RGBA8> {
-        if self.pixels_rgba.capacity() < size {
-            let bytes_to_reserve = size.checked_sub(self.pixels_rgba.len()).unwrap();
+        if let Some(bytes_to_reserve) = size.checked_sub(self.pixels_rgba.len()) {
             self.pixels_rgba.reserve(bytes_to_reserve);
         }
 

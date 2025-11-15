@@ -58,7 +58,7 @@ pub mod ffi {
         }
 
         pub fn unwrap(&self) -> usize {
-            self.0.unwrap()
+            self.0.expect("`OptionalUsize` contains `None`")
         }
     }
 }

@@ -7,14 +7,14 @@ use web_sys::HtmlCanvasElement;
 type Surface = softbuffer::Surface<softbuffer::NoDisplayHandle, softbuffer::NoWindowHandle>;
 
 pub(crate) struct Canvas {
-    width: u32,
+    width: NonZeroU32,
     surface: Surface,
 }
 
 impl Canvas {
-    pub(crate) fn new(render_canvas: HtmlCanvasElement, width: u32, height: u32) -> anyhow::Result<Self> {
-        render_canvas.set_width(width);
-        render_canvas.set_height(height);
+    pub(crate) fn new(render_canvas: HtmlCanvasElement, width: NonZeroU32, height: NonZeroU32) -> anyhow::Result<Self> {
+        render_canvas.set_width(width.get());
+        render_canvas.set_height(height.get());
 
         #[cfg(target_arch = "wasm32")]
         let mut surface = {
@@ -31,9 +31,7 @@ impl Canvas {
             stub(render_canvas)
         };
 
-        surface
-            .resize(NonZeroU32::new(width).unwrap(), NonZeroU32::new(height).unwrap())
-            .expect("surface resize");
+        surface.resize(width, height).expect("surface resize");
 
         Ok(Self { width, surface })
     }
@@ -42,7 +40,7 @@ impl Canvas {
         let mut dst = self.surface.buffer_mut().expect("surface buffer");
 
         // NOTE: Since softbuffer is using u32, we really mean the width, not the stride
-        let surface_width = usize::try_from(self.width).unwrap();
+        let surface_width = usize::try_from(self.width.get()).expect("we don't handle `width` more than usize::MAX");
 
         for (dst_row, src_row) in dst
             .chunks_exact_mut(surface_width)
@@ -95,7 +93,7 @@ impl Canvas {
         self.surface
             .resize(width, height)
             .map_err(|err| anyhow!("canvas resize failed: {err}"))?;
-        self.width = width.get();
+        self.width = width;
 
         Ok(())
     }

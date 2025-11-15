@@ -339,7 +339,11 @@ impl FindLength for SecurityChoiceV33<'_> {
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         check_fixed_part_size!(in: bytes);
 
-        let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
+        let additional_length = match u32::from_be_bytes(
+            bytes[..4]
+                .try_into()
+                .expect("`bytes` is checked to have at least 4 bytes"),
+        ) {
             0 => string_check_length!(in: bytes, offset: 4, field: "reason") + 4,
             1.. => 0,
         };
@@ -460,7 +464,11 @@ impl FindLength for SecurityResultV38<'_> {
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         check_fixed_part_size!(in: bytes);
 
-        let additional_length = match u32::from_be_bytes(bytes[..4].try_into().unwrap()) {
+        let additional_length = match u32::from_be_bytes(
+            bytes[..4]
+                .try_into()
+                .expect("`bytes` is checked to have at least 4 bytes"),
+        ) {
             1..=2 => string_check_length!(in: bytes, offset: 4, field: "reason") + 4,
             0 | 3.. => 0,
         };

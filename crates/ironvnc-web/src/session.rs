@@ -3,7 +3,7 @@
 
 use core::any::Any;
 use core::cell::RefCell;
-use core::num::NonZeroU32;
+use core::num::{NonZeroU16, NonZeroU32};
 use core::str::FromStr as _;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -488,10 +488,15 @@ impl iron_remote_desktop::Session for Session {
 
         debug!("Initialize canvas");
 
+        let width = NonZeroU16::new(connection_result.server_init.framebuffer_width())
+            .ok_or_else(|| anyhow::anyhow!("server returned empty screen resolution"))?;
+        let height = NonZeroU16::new(connection_result.server_init.framebuffer_height())
+            .ok_or_else(|| anyhow::anyhow!("server returned empty screen resolution"))?;
+
         let mut canvas = Canvas::new(
             self.render_canvas.clone(),
-            u32::from(connection_result.server_init.framebuffer_width()),
-            u32::from(connection_result.server_init.framebuffer_height()),
+            NonZeroU32::from(width),
+            NonZeroU32::from(height),
         )
         .context("canvas initialization")?;
 

@@ -498,7 +498,9 @@ impl Encoding for ArdDisplayInfo2 {
     fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
         check_size!(in: bytes, size: Self::TAG_LENGTH);
 
-        let (tag, _) = bytes.split_first_chunk::<{ Self::TAG_LENGTH }>().unwrap();
+        let (tag, _) = bytes
+            .split_first_chunk::<{ Self::TAG_LENGTH }>()
+            .expect("`bytes` is checked to have at least Self::TAG_LENGTH bytes");
 
         let len = usize::from(u16::from_be_bytes(*tag));
 
