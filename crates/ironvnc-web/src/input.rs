@@ -1,6 +1,3 @@
-#![allow(dead_code)] // FIXME: Warnings because of stubbed functions and codepaths
-#![allow(unused_variables)] // FIXME: Currently all stubbed, just to maintain the ABI with IronRDP WASM module
-
 use iron_remote_desktop::RotationUnit;
 use ironvnc::input::{Keysym, MouseButton, NO_SYMBOL, TouchPhase};
 use smallvec::SmallVec;
@@ -20,6 +17,7 @@ pub(crate) enum InputEvent {
         delta_line_y: f32,
     },
     // TODO: Use this event for touchpad movements
+    #[expect(dead_code, reason = "to be used")]
     MouseWheelPixel {
         delta_pixel_x: f32,
         delta_pixel_y: f32,

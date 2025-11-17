@@ -59,7 +59,6 @@ tracing.workspace = true
 anyhow = "1"
 smallvec = "1.15"
 rand_chacha = { version = "0.9", features = ["os_rng"] }
-bytes = "1.9"
 
 # Enable WebAssembly support for a few crates
 getrandom = { version = "0.3", features = ["wasm_js"] }

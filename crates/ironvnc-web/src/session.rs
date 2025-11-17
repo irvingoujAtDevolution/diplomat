@@ -1,6 +1,3 @@
-#![allow(dead_code)] // FIXME: Warnings because of stubbed functions and codepaths
-#![allow(unused_variables)] // FIXME: Warnings because of stubbed functions and codepaths
-
 use core::any::Any;
 use core::cell::RefCell;
 use core::num::{NonZeroU16, NonZeroU32};
@@ -138,7 +135,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
     }
 
     /// Optional
-    fn server_domain(&self, server_domain: String) -> Self {
+    fn server_domain(&self, _server_domain: String) -> Self {
         warn!("server_domain is ignored by IronVNC");
         self.clone()
     }
@@ -365,7 +362,6 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             auth_token: Secret<String>,
             username: Option<String>,
             password: Option<Secret<String>>,
-            requested_desktop_size: Option<DesktopSize>,
             render_canvas: HtmlCanvasElement,
             clipboard_callbacks: Option<JsClipboardCallbacks>,
             set_cursor_style_callback: JsSetCursorStyleCallback,
@@ -408,7 +404,6 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                         .context("auth_token missing")?,
                     username: inner.username.clone(),
                     password: inner.password.clone().map(Secret::new),
-                    requested_desktop_size: inner.session_options.requested_desktop_size,
                     render_canvas: inner.render_canvas.clone().context("render_canvas missing")?,
                     clipboard_callbacks,
                     set_cursor_style_callback,
@@ -577,10 +572,10 @@ impl iron_remote_desktop::Session for Session {
 
     fn synchronize_lock_keys(
         &self,
-        scroll_lock: bool,
-        num_lock: bool,
-        caps_lock: bool,
-        kana_lock: bool,
+        _scroll_lock: bool,
+        _num_lock: bool,
+        _caps_lock: bool,
+        _kana_lock: bool,
     ) -> Result<(), Self::Error> {
         warn!("synchronize_lock_keys are not supported for now in IronVNC");
 
@@ -607,9 +602,9 @@ impl iron_remote_desktop::Session for Session {
         &self,
         width: u32,
         height: u32,
-        scale_factor: Option<u32>,
-        physical_width: Option<u32>,
-        physical_height: Option<u32>,
+        _scale_factor: Option<u32>,
+        _physical_width: Option<u32>,
+        _physical_height: Option<u32>,
     ) {
         let width = u16::try_from(width).unwrap_or(u16::MAX);
         let height = u16::try_from(height).unwrap_or(u16::MAX);
@@ -899,7 +894,6 @@ async fn ignite_session(
         set_cursor_style_callback,
         dynamic_resizing_supported_callback,
         canvas_resized_callback,
-        &[],
         &mut out,
         must_poll,
     )
@@ -937,7 +931,7 @@ async fn active_session(
         // Reset "filled" cursor prior to re-using the buffer.
         out.clear();
 
-        let (frame, must_poll) = 'io_loop: loop {
+        let must_poll = 'io_loop: loop {
             select! {
                 result = framed.read_frame(|src| session.find_frame_length(src, &ready_to_process)).fuse() => {
                     if let Some(frame) = result.context("read frame")? {
@@ -945,7 +939,7 @@ async fn active_session(
 
                         let must_poll = session.process_frame(&frame, &mut out, ready_to_process).context("process frame")?;
 
-                        break 'io_loop (frame, must_poll);
+                        break 'io_loop must_poll;
                     }
                 }
                 input_event = input_event_rx.recv().fuse() => {
@@ -1002,11 +996,10 @@ async fn active_session(
                         }
                     };
 
-                    break 'io_loop (bytes::Bytes::new(), must_poll);
+                    break 'io_loop must_poll;
                 }
             }
         };
-
         // Initial handling of any session event part enqueued during initialization.
         let flow = poll_session_events(
             &mut session,
@@ -1015,7 +1008,6 @@ async fn active_session(
             &set_cursor_style_callback,
             dynamic_resizing_supported_callback.as_ref(),
             canvas_resized_callback.as_ref(),
-            &frame,
             &mut out,
             must_poll,
         )
@@ -1059,7 +1051,6 @@ fn poll_session_events(
     set_cursor_style_callback: &JsSetCursorStyleCallback,
     dynamic_resizing_supported_callback: Option<&js_sys::Function>,
     canvas_resized_callback: Option<&js_sys::Function>,
-    frame: &[u8],
     out: &mut WriteBuf,
     must_poll: MustPoll,
 ) -> anyhow::Result<SessionFlow> {

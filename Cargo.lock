@@ -2848,7 +2848,6 @@ dependencies = [
  "anyhow",
  "async-channel",
  "base64",
- "bytes",
  "chrono",
  "futures-rustls",
  "futures-util",

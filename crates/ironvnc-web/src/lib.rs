@@ -1,5 +1,4 @@
 #![cfg_attr(doc, doc = include_str!("../README.md"))]
-#![allow(clippy::new_without_default)] // Default trait can’t be used by wasm consumer anyway
 
 // Silence the unused_crate_dependencies lint
 // These crates are added just to enable additional WASM features.
