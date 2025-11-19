@@ -151,6 +151,7 @@ impl FtDownloadContext {
         }
 
         let filesize: u64 = cast_int!(size, "filesize")?;
+        #[expect(clippy::as_conversions, reason = "truncating on purpose")]
         let size_low = (filesize & u64::from(u32::MAX)) as u32;
         UltraFileTransferHeaderResponse::accept(size_low)?.encode_buf(out)?;
 
@@ -315,7 +316,7 @@ impl FtUploadContext {
             .modified()
             .inspect_err(|err| warn!("failed to get last modified time of `{path}`: {err}"))
             .map(|modified| SystemTime {
-                year: modified.year() as u16,
+                year: u16::try_from(modified.year()).expect("modified time year is positive"),
                 month: u8::from(modified.month()),
                 day: modified.day(),
                 hour: modified.hour(),

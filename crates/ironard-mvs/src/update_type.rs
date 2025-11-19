@@ -198,7 +198,8 @@ impl Debug for MvsPrimaryHeader<'_> {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Copy, Clone)]
+#[repr(u8)]
 pub enum PrimaryTileType {
     White = 0,
     LastMatch = 1,
@@ -232,6 +233,10 @@ impl TryFrom<u8> for PrimaryTileType {
 }
 
 impl From<PrimaryTileType> for u8 {
+    #[expect(
+        clippy::as_conversions,
+        reason = "guarantees discriminant layout, and as is the only way to cast enum -> primitive"
+    )]
     fn from(value: PrimaryTileType) -> Self {
         value as u8
     }
@@ -270,7 +275,8 @@ impl Decode<'_> for MvsPartialHeader {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Copy, Clone)]
+#[repr(u8)]
 pub enum PartialTileType {
     None = 0,
     Dct = 1,
@@ -296,6 +302,10 @@ impl TryFrom<u8> for PartialTileType {
 }
 
 impl From<PartialTileType> for u8 {
+    #[expect(
+        clippy::as_conversions,
+        reason = "guarantees discriminant layout, and as is the only way to cast enum -> primitive"
+    )]
     fn from(value: PartialTileType) -> Self {
         value as u8
     }
@@ -334,7 +344,8 @@ impl<'de> Decode<'de> for MvsQuantizationHeader<'de> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Copy, Clone)]
+#[repr(u8)]
 enum UpdateType {
     Primary = 0,
     Partial = 1,
@@ -359,6 +370,10 @@ impl TryFrom<u8> for UpdateType {
 }
 
 impl From<UpdateType> for u8 {
+    #[expect(
+        clippy::as_conversions,
+        reason = "guarantees discriminant layout, and as is the only way to cast enum -> primitive"
+    )]
     fn from(value: UpdateType) -> Self {
         value as u8
     }

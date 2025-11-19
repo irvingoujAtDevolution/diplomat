@@ -92,11 +92,14 @@ impl Encode for FilePacket<'_> {
         let (size, length, payload) = match &self {
             FilePacket::Plain(data) => (FILE_PACKET_MODE_PLAIN, data.len(), data.as_bytes()),
             FilePacket::Compressed(data) => (FILE_PACKET_MODE_COMPRESSED, data.len(), data.as_bytes()),
-            FilePacket::Delta(length) => (
-                FILE_PACKET_MODE_DELTA,
-                cast_length!(*length, "delta length")?,
-                &[] as &[u8],
-            ),
+            FilePacket::Delta(length) => {
+                #[expect(
+                    clippy::as_conversions,
+                    reason = "`as` used here to help the compiler to infer target type"
+                )]
+                let payload = &[] as &[u8];
+                (FILE_PACKET_MODE_DELTA, cast_length!(*length, "delta length")?, payload)
+            }
         };
 
         UltraFileTransferSubHeader {

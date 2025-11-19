@@ -254,7 +254,7 @@ impl BodyFindLength for FramebufferUpdateRequest {
 
 impl EncodeBody for FramebufferUpdateRequest {
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        dst.write_u8(self.incremental as u8);
+        dst.write_u8(u8::from(self.incremental));
         dst.write_u16(self.x_position);
         dst.write_u16(self.y_position);
         dst.write_u16(self.width);

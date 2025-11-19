@@ -231,6 +231,10 @@ pub fn true_color_pixel_format() -> impl Strategy<Value = PixelFormat> {
     })
 }
 
+#[expect(
+    clippy::as_conversions,
+    reason = "`as` used here to help the compiler to infer target type"
+)]
 pub fn server_init_decoder() -> impl Strategy<Value = Box<dyn ServerInitDecoder>> {
     prop_oneof![
         LazyJust::new(|| Box::new(Rfc6143ServerInitDecoder) as Box<_>),
@@ -239,6 +243,10 @@ pub fn server_init_decoder() -> impl Strategy<Value = Box<dyn ServerInitDecoder>
     ]
 }
 
+#[expect(
+    clippy::as_conversions,
+    reason = "`as` used here to help the compiler to infer target type"
+)]
 pub fn server_init() -> impl Strategy<Value = Box<dyn ServerInit>> {
     prop_oneof![
         rfc6143_server_init().prop_map(|server_init| Box::new(server_init) as Box<_>),

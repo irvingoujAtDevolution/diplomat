@@ -136,8 +136,7 @@ pub(crate) fn encode_cursor(pointer: &PointerIcon) -> anyhow::Result<CursorStyle
     })
 }
 
-#[expect(clippy::cast_sign_loss)]
-#[expect(clippy::cast_possible_truncation)]
+#[expect(clippy::as_conversions, reason = "there is no other way to cast to u16 from f64")]
 fn f64_to_u16_saturating_cast(value: f64) -> u16 {
     value as u16
 }

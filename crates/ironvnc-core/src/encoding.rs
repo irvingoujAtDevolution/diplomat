@@ -17,6 +17,10 @@ use crate::{Error, FindLength};
 #[repr(transparent)]
 pub struct EncodingId(i32);
 
+#[expect(
+    clippy::as_conversions,
+    reason = "we want the IDs values to be specified the same we have them in the specification"
+)]
 impl EncodingId {
     /// Size of an encoding ID number when encoded using a 32-bit signed integer
     pub const S32_LENGTH: usize = size_of::<i32>();

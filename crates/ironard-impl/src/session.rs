@@ -356,6 +356,10 @@ fn ard_resize(width: usize, height: usize, ctx: &mut SessionCtx) {
                 if (width != session.ctx().framebuffer.width() || height != session.ctx().framebuffer.height())
                     && let Some(mut handler) = session.unregister_rectangle_handler(EncodingId::ARD_MVS)
                 {
+                    #[expect(
+                        clippy::as_conversions,
+                        reason = "`as` used here to help the compiler to infer target type"
+                    )]
                     let decoder = (handler.as_mut() as &mut dyn Any)
                         .downcast_mut::<MvsRectangleHandler>()
                         .expect("MvsDecoder is expected to be registered for EncodingId::ARD_MVS");
@@ -589,11 +593,23 @@ pub fn on_wheel(
         || momentum_phase == NSEVENT_PHASE_ENDED
         || momentum_phase == NSEVENT_PHASE_CANCELLED
     {
-        let delta_x = ctx.pointer.wheel_delta_x_acc.trunc() as i16;
-        let delta_y = ctx.pointer.wheel_delta_y_acc.trunc() as i16;
-
-        let scaled_x_position = (ctx.pointer.x as f64 / scale_factor).round() as u16;
-        let scaled_y_position = (ctx.pointer.y as f64 / scale_factor).round() as u16;
+        #[expect(clippy::as_conversions, reason = "there is no other way for casting f32 to i16")]
+        let (delta_x, delta_y) = {
+            (
+                ctx.pointer.wheel_delta_x_acc.trunc() as i16,
+                ctx.pointer.wheel_delta_y_acc.trunc() as i16,
+            )
+        };
+        #[expect(
+            clippy::as_conversions,
+            reason = "there is no other way when working with float <-> an integer type conversions"
+        )]
+        let (scaled_x_position, scaled_y_position) = {
+            (
+                (ctx.pointer.x as f64 / scale_factor).round() as u16,
+                (ctx.pointer.y as f64 / scale_factor).round() as u16,
+            )
+        };
 
         ArdScrollWheelEvent {
             version: 1,

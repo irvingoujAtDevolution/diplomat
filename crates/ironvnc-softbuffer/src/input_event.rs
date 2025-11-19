@@ -67,7 +67,8 @@ pub struct UiEventCallback {
 
 impl UiEventCallback {
     pub fn new<T: UiEventHandler + 'static>(handler: T) -> Self {
-        Self::from(Box::new(handler) as Box<dyn UiEventHandler>)
+        let handler: Box<dyn UiEventHandler> = Box::new(handler);
+        Self::from(handler)
     }
 
     pub fn on_event<E: Into<UiEvent>>(&mut self, event: E) {

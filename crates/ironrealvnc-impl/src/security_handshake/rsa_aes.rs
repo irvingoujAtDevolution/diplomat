@@ -19,9 +19,10 @@ impl TransportUpgrade for Ra2TransportUpgradeType {
     }
 
     fn context(&self) -> Option<Box<dyn TransportUpgradeTypeContext>> {
-        self.ra2_context
-            .as_ref()
-            .map(|context| Box::new(context.clone()) as Box<dyn TransportUpgradeTypeContext>)
+        self.ra2_context.as_ref().map(|context| {
+            let context: Box<dyn TransportUpgradeTypeContext> = Box::new(context.clone());
+            context
+        })
     }
 }
 

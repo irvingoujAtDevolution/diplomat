@@ -123,6 +123,7 @@ impl Primitive for u8 {
 }
 
 impl Primitive for u16 {
+    #[expect(clippy::as_conversions, reason = "truncation is expected behavior of this function")]
     fn truncate_to_u8(&self) -> u8 {
         *self as u8
     }
@@ -137,6 +138,7 @@ impl Primitive for u16 {
 }
 
 impl Primitive for u32 {
+    #[expect(clippy::as_conversions, reason = "truncation is expected behavior of this function")]
     fn truncate_to_u8(&self) -> u8 {
         *self as u8
     }

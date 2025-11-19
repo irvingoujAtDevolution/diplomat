@@ -33,6 +33,10 @@ impl BitsPerPixel {
     }
 
     /// Convert into `u8`.
+    #[expect(
+        clippy::as_conversions,
+        reason = "guarantees discriminant layout, and as is the only way to cast enum -> primitive"
+    )]
     pub fn as_u8(&self) -> u8 {
         *self as u8
     }

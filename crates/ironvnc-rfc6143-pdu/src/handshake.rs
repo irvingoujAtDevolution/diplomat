@@ -404,7 +404,9 @@ impl<'de> Decode<'de> for SecurityChoiceV33<'de> {
         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#security
         // The security-type may only take the value 0, 1 or 2.
         let security_type = match src.read_u32() {
-            value @ 0..=2 => SecurityType::from(value as u8),
+            value @ 0..=2 => {
+                SecurityType::from(u8::try_from(value).expect("value is within range 0..=2 which fits u8"))
+            }
             3.. => {
                 return Err(Error::InvalidMessage {
                     name: Self::NAME,

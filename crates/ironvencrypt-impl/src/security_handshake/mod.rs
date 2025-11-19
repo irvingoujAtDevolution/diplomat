@@ -426,15 +426,13 @@ fn vencrypt_security_select(
 
     match selected {
         VeNCryptSecuritySubtype::Plain => Some(Box::new(VeNCryptPlainSecurityHandshake::new(identity))),
-        VeNCryptSecuritySubtype::X509None => {
-            Some(Box::new(VeNCryptX509Handshake::none(NoSecurityHandshake)) as VeNCryptSecuritySubtypeHandshake)
-        }
-        VeNCryptSecuritySubtype::X509Vnc => Some(Box::new(VeNCryptX509Handshake::vnc(VncAuthenticationHandshake::new(
-            identity.into(),
-        ))) as VeNCryptSecuritySubtypeHandshake),
+        VeNCryptSecuritySubtype::X509None => Some(Box::new(VeNCryptX509Handshake::none(NoSecurityHandshake))),
+        VeNCryptSecuritySubtype::X509Vnc => Some(Box::new(VeNCryptX509Handshake::vnc(
+            VncAuthenticationHandshake::new(identity.into()),
+        ))),
         VeNCryptSecuritySubtype::X509Plain => Some(Box::new(VeNCryptX509Handshake::plain(
             VeNCryptPlainSecurityHandshake::new(identity),
-        )) as VeNCryptSecuritySubtypeHandshake),
+        ))),
         VeNCryptSecuritySubtype::Vnc => Some(Box::new(VeNCryptVncAuthenticationHandshake::new(
             VncAuthenticationHandshake::new(identity.into()),
         ))),

@@ -33,12 +33,12 @@ impl ArdCursorImageDecoder {
     ) -> anyhow::Result<()> {
         let hotspot_x = header.x_position;
         let hotspot_y = header.y_position;
-        let width = header.width;
-        let height = header.height;
+        let width = usize::from(header.width);
+        let height = usize::from(header.height);
 
-        let color_data_length = usize::from(width) * usize::from(height) * 4;
+        let color_data_length = width * height * 4;
         // Alpha channel represented separately from color data.
-        let bitmask_data_length = usize::from(width) * usize::from(height);
+        let bitmask_data_length = width * height;
 
         let expected_buffer_length = color_data_length + bitmask_data_length;
         if buffer.len() < expected_buffer_length {
@@ -50,24 +50,24 @@ impl ArdCursorImageDecoder {
             return Err(anyhow!("Invalid cursor image buffer length"));
         }
 
-        let mut framebuffer = Framebuffer::new(width.into(), height.into(), RGB8::default());
+        let mut framebuffer = Framebuffer::new(width, height, RGB8::default());
 
         self.decoder.decode(
             &buffer[..color_data_length],
             Region {
                 left: 0,
                 top: 0,
-                width: width.into(),
-                height: height.into(),
+                width,
+                height,
             },
             &mut framebuffer,
         )?;
 
-        let out_buffer = out.init_with_capacity(usize::from(width) * usize::from(height));
+        let out_buffer = out.init_with_capacity(width * height);
 
         framebuffer.buffer().rows().enumerate().for_each(|(row, stride)| {
             stride.iter().copied().enumerate().for_each(|(col, pixel)| {
-                let alpha = buffer[color_data_length + row * width as usize + col];
+                let alpha = buffer[color_data_length + row * width + col];
 
                 // Avoid division by zero
                 let alpha_div = if alpha == 0 { 1 } else { alpha };
@@ -75,8 +75,11 @@ impl ArdCursorImageDecoder {
                 // ARD cursor image format uses premultiplied alpha, therefore we need to reverse
                 // this operation to avoid alpha blending artifacts.
                 let reverse_alpha_premultiplied = |color: u8| {
-                    // INVARIANT: 0 <= color * 255 / alpha_div <= 255 : `f64 as u8` cast is safe
-                    (f64::from(color) * 255.0 / f64::from(alpha_div)) as u8
+                    // INVARIANT: 0 <= color * 255 / alpha_div <= 255
+                    #[expect(clippy::as_conversions, reason = "`f64 as u8` cast is safe due the INVARIANT above")]
+                    {
+                        (f64::from(color) * 255.0 / f64::from(alpha_div)) as u8
+                    }
                 };
 
                 out_buffer.push(RGBA8::new(
@@ -88,7 +91,7 @@ impl ArdCursorImageDecoder {
             });
         });
 
-        out.commit(hotspot_x, hotspot_y, width, height);
+        out.commit(hotspot_x, hotspot_y, header.width, header.height);
 
         Ok(())
     }

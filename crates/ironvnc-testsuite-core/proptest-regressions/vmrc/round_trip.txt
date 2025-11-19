@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 9a4bbeec6eb5e8655cec3d4043ecb3380b676c367ebf68d6b7fb418399c63748 # shrinks to (hint, payload) = (Audio, [127, 3, 0, 59, 0, 0, 0, 23, 204, 24, 151, 146, 152, 185, 128, 70, 107, 190, 130, 140, 120, 146, 152, 67, 142, 18, 18, 53, 83, 239, 159, 0, 102, 73, 68, 178, 75, 40, 174, 208, 15, 80, 209, 254, 123, 39, 165, 52, 121, 255, 116, 121, 33, 69, 129, 20, 200, 99, 214])
+cc 69d35ba2e09457b82fb930c5cff5888b4aef244e31ba36e42ed54863614f9ab7 # shrinks to message = AudioAck(AudioAck { audio_timestamp: -466826626831745025 })

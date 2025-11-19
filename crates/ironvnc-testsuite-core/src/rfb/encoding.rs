@@ -101,17 +101,17 @@ pub fn encoding_data(
                 vec(any::<u8>(), cursor_size).prop_map_into().no_shrink().boxed()
             }
             EncodingId::ZLIB_HALFTONE => vec(any::<u8>(), usize::from(len))
-                .prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat())
+                .prop_map(move |payload| [(u32::from(len)).to_be_bytes().as_slice(), payload.as_slice()].concat())
                 .prop_map_into()
                 .no_shrink()
                 .boxed(),
             EncodingId::ZLIB_16GRAY => vec(any::<u8>(), usize::from(len))
-                .prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat())
+                .prop_map(move |payload| [(u32::from(len)).to_be_bytes().as_slice(), payload.as_slice()].concat())
                 .prop_map_into()
                 .no_shrink()
                 .boxed(),
             EncodingId::ZLIB_THOUSANDS => vec(any::<u8>(), usize::from(len))
-                .prop_map(move |payload| [(len as u32).to_be_bytes().as_slice(), payload.as_slice()].concat())
+                .prop_map(move |payload| [(u32::from(len)).to_be_bytes().as_slice(), payload.as_slice()].concat())
                 .prop_map_into()
                 .no_shrink()
                 .boxed(),

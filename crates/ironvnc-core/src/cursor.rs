@@ -127,6 +127,7 @@ impl<'a> ReadCursor<'a> {
     }
 
     /// Packs two 32-bit integers into a single 64-bit integer.
+    #[expect(clippy::as_conversions, reason = "value truncation is intended")]
     fn pack_high_low_to_i64(high: i32, low: i32) -> i64 {
         (i64::from(high) << i32::BITS) | i64::from(low as u32)
     }
@@ -402,6 +403,7 @@ impl<'a> WriteCursor<'a> {
     }
 
     /// Unpacks two 32-bit BE-encoded unsigned integers from a single 64-bit buffer.
+    #[expect(clippy::as_conversions, reason = "value truncation is intended")]
     fn unpack_u64_to_high_low(value: u64) -> (u32, u32) {
         let mask = u64::from(u32::MAX);
 
@@ -474,6 +476,7 @@ impl<'a> WriteCursor<'a> {
     }
 
     /// Unpacks two 32-bit BE-encoded integers from a single 64-bit buffer.
+    #[expect(clippy::as_conversions, reason = "value truncation is intended")]
     fn unpack_i64_to_high_low(value: i64) -> (i32, i32) {
         let high = (value >> i32::BITS) as i32;
         let low = value as i32;

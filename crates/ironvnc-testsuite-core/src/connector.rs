@@ -9,6 +9,10 @@ use proptest::strategy::LazyJust;
 use crate::rand::DummyRand;
 use crate::rfb::{protocol_version, server_init, server_init_decoder, valid_security_type_v37};
 
+#[expect(
+    clippy::as_conversions,
+    reason = "`as` used here to help the compiler to infer target type"
+)]
 pub fn security_handshake() -> impl Strategy<Value = Box<dyn SecurityHandshake<SecurityType>>> {
     prop_oneof![
         LazyJust::new(|| Box::new(NoSecurityHandshake) as Box<_>),

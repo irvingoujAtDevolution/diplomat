@@ -66,13 +66,13 @@ fn copy_rect_encoding() {
 
     let src_left = 0;
     let src_top = 0;
-    let src_width = 2;
-    let src_height = 2;
+    let src_width = 2u16;
+    let src_height = 2u16;
 
-    let dst_top: usize = 0;
-    let dst_left: usize = 3;
-    let dst_width: usize = 2;
-    let dst_height: usize = 2;
+    let dst_top = 0;
+    let dst_left = 3;
+    let dst_width = 2;
+    let dst_height = 2;
 
     let filled_color = RGB8::new(0, 255, 0);
 
@@ -80,23 +80,23 @@ fn copy_rect_encoding() {
     session.ctx_mut().framebuffer.fill_region_with_pixel(
         filled_color,
         Region {
-            left: src_left,
-            top: src_top,
-            width: src_width,
-            height: src_height,
+            left: usize::from(src_left),
+            top: usize::from(src_top),
+            width: usize::from(src_width),
+            height: usize::from(src_height),
         },
     );
 
     let copy_rect = CopyRect {
-        src_x_position: src_left as u16,
-        src_y_position: src_top as u16,
+        src_x_position: src_left,
+        src_y_position: src_top,
     };
 
     let rectangle_header = RectangleHeader {
-        x_position: dst_left as u16,
-        y_position: dst_top as u16,
-        width: dst_width as u16,
-        height: dst_height as u16,
+        x_position: dst_left,
+        y_position: dst_top,
+        width: dst_width,
+        height: dst_height,
         encoding_type: CopyRect::ID,
     };
 
@@ -106,22 +106,26 @@ fn copy_rect_encoding() {
 
     // Ensure that source and destination rectangles are the same.
     assert_eq!(
-        session
-            .ctx()
-            .framebuffer
-            .to_owned_sub_image(src_left, src_top, src_width, src_height),
-        session
-            .ctx()
-            .framebuffer
-            .to_owned_sub_image(dst_left, dst_top, dst_width, dst_height)
+        session.ctx().framebuffer.to_owned_sub_image(
+            usize::from(src_left),
+            usize::from(src_top),
+            usize::from(src_width),
+            usize::from(src_height)
+        ),
+        session.ctx().framebuffer.to_owned_sub_image(
+            usize::from(dst_left),
+            usize::from(dst_top),
+            usize::from(dst_width),
+            usize::from(dst_height)
+        )
     );
 
     assert_eq!(
         SessionEvent::FramebufferUpdated {
-            top: dst_top as u16,
-            left: dst_left as u16,
-            width: dst_width as u16,
-            height: dst_height as u16,
+            top: dst_top,
+            left: dst_left,
+            width: dst_width,
+            height: dst_height,
         },
         session_events[0]
     );

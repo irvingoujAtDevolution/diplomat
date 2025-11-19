@@ -254,7 +254,13 @@ impl FramebufferUpdateHandler for VmrcFramebufferUpdateHandler {
         if bytes.len() >= 2 {
             // Can't use `cast_int!`, because on a negative `request_id` u8 will be more than 128,
             // which will cause error during `try_into` conversion, since the value exceeds the bounds.
-            self.request_id = bytes[1] as i8;
+            #[expect(
+                clippy::as_conversions,
+                reason = "using `as` purposely since the value overflow is expected"
+            )]
+            {
+                self.request_id = bytes[1] as i8;
+            };
         }
 
         self.render_start_time = Some(Duration::seconds(OffsetDateTime::now_utc().unix_timestamp()));
@@ -300,8 +306,16 @@ pub fn on_mouse_button(
     ctx.pointer.button_mask.set(mask, is_down);
 
     let display = ctx.current_display();
-    let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u32;
-    let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u32;
+    #[expect(
+        clippy::as_conversions,
+        reason = "there is no other way when working with float <-> an integer type conversions"
+    )]
+    let (scaled_x_position, scaled_y_position) = {
+        (
+            (ctx.pointer.x as f64 / display.scale_factor).round() as u32,
+            (ctx.pointer.y as f64 / display.scale_factor).round() as u32,
+        )
+    };
 
     VmrcClientMessage::PointerEvent2(PointerEvent2 {
         // VMRC Standalone app always sends absolute pointer events. We do the same.
@@ -323,8 +337,16 @@ pub fn on_mouse_move(to: MovePointerAction, ctx: &mut SessionCtx, out: &mut Writ
     ctx.pointer.y = to.y;
 
     let display = ctx.current_display();
-    let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u32;
-    let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u32;
+    #[expect(
+        clippy::as_conversions,
+        reason = "there is no other way when working with float <-> an integer type conversions"
+    )]
+    let (scaled_x_position, scaled_y_position) = {
+        (
+            (ctx.pointer.x as f64 / display.scale_factor).round() as u32,
+            (ctx.pointer.y as f64 / display.scale_factor).round() as u32,
+        )
+    };
 
     VmrcClientMessage::PointerEvent2(PointerEvent2 {
         // VMRC Standalone app always sends absolute pointer events. We do the same.
@@ -406,8 +428,16 @@ pub fn on_wheel(delta_line_x: f32, delta_line_y: f32, ctx: &mut SessionCtx, out:
         }
 
         let display = ctx.current_display();
-        let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u32;
-        let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u32;
+        #[expect(
+            clippy::as_conversions,
+            reason = "there is no other way when working with float <-> an integer type conversions"
+        )]
+        let (scaled_x_position, scaled_y_position) = {
+            (
+                (ctx.pointer.x as f64 / display.scale_factor).round() as u32,
+                (ctx.pointer.y as f64 / display.scale_factor).round() as u32,
+            )
+        };
 
         VmrcClientMessage::PointerEvent2(PointerEvent2 {
             // VMRC Standalone app always sends absolute pointer events. We do the same.

@@ -750,7 +750,8 @@ mod helpers {
                 action: &mut dyn SessionAction,
                 out: &mut WriteBuf,
             ) -> SessionResult<()> {
-                let action: &InnerT = (action as &dyn Any)
+                let action: &dyn Any = action;
+                let action: &InnerT = action
                     .downcast_ref()
                     .expect("action handler called with the wrong type");
                 self.inner.handle(ctx, action.clone(), out)

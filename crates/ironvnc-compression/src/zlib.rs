@@ -41,6 +41,10 @@ impl CompressionLevel {
 }
 
 impl From<CompressionLevel> for u32 {
+    #[expect(
+        clippy::as_conversions,
+        reason = "guarantees discriminant layout, and as is the only way to cast enum -> primitive"
+    )]
     fn from(value: CompressionLevel) -> Self {
         value as u32
     }

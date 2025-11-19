@@ -461,6 +461,10 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                     }
                 }
                 WindowEvent::CursorMoved { position, .. } => {
+                    #[expect(
+                        clippy::as_conversions,
+                        reason = "there is no other way when casting from float to an integer type"
+                    )]
                     input_callback.on_event(InputEvent::PointerMoved {
                         x: position.x as u16,
                         y: position.y as u16,
@@ -487,9 +491,15 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                                     TouchPhase::Cancelled => ironvnc_input::TouchPhase::Cancelled,
                                 };
 
+                                #[expect(
+                                    clippy::as_conversions,
+                                    reason = "there is no other way to cast from f64 to f32"
+                                )]
+                                let (delta_pixel_x, delta_pixel_y) = { (delta.x as f32, delta.y as f32) };
+
                                 input_callback.on_event(InputEvent::MouseWheelPixel {
-                                    delta_pixel_x: delta.x as f32,
-                                    delta_pixel_y: delta.y as f32,
+                                    delta_pixel_x,
+                                    delta_pixel_y,
                                     state: wheel_state,
                                 });
                             }

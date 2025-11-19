@@ -248,11 +248,10 @@ impl TunnelSettings {
         let (connection_result, erased) = connect_vnc(host, auth_identity, framed).await?;
         let mut idrac_connection_result = None;
 
-        let erased = erased.into_inner_no_leftover();
+        let erased: Box<dyn Any> = erased.into_inner_no_leftover();
 
         // We have passed the VNC connection, so we can remove the filter.
-        let Ok(mut stream) = (erased as Box<dyn Any>).downcast::<FilteredStream<transport::WsStream<CompatWsType>>>()
-        else {
+        let Ok(mut stream) = erased.downcast::<FilteredStream<transport::WsStream<CompatWsType>>>() else {
             bail!("unable to downcast the stream");
         };
 
@@ -264,7 +263,7 @@ impl TunnelSettings {
         }
         let stream = stream.into_inner();
 
-        let erased = LocalTokioFramed::new(Box::new(stream) as ErasedReadWrite);
+        let erased: LocalTokioFramed<ErasedReadWrite> = LocalTokioFramed::new(Box::new(stream));
 
         Ok((connection_result, erased, idrac_connection_result))
     }
@@ -287,6 +286,10 @@ impl TunnelSettings {
         {
             use futures_util::{SinkExt as _, StreamExt as _, future};
 
+            #[expect(
+                clippy::as_conversions,
+                reason = "`as` cast is essential to help compiler infer the target type"
+            )]
             let compat: CompatWsType = ws_stream
                 .filter_map(
                     (|item| {
@@ -471,13 +474,13 @@ where
         ConnectionState::Connected(result) => {
             // No security upgrade required at the stream level, early exit.
             let stream = framed.into_inner_no_leftover();
-            let erased = LocalTokioFramed::new(Box::new(stream) as ErasedReadWrite);
+            let erased: LocalTokioFramed<ErasedReadWrite> = LocalTokioFramed::new(Box::new(stream));
             return Ok((result, erased));
         }
         ConnectionState::TransportUpgrade(upgrade_type) => {
             let stream = framed.into_inner_no_leftover();
 
-            let upgraded = match upgrade_type.security_type() {
+            let upgraded: LocalTokioFramed<ErasedReadWrite> = match upgrade_type.security_type() {
                 SecurityType::VENCRYPT => {
                     let config = certificate_verification::danger::create_insecure_config();
                     let server_name = ServerName::try_from(host.clone()).context("invalid subject name")?;
@@ -487,20 +490,20 @@ where
                         .await
                         .context("TLS handshake failed")?;
 
-                    LocalTokioFramed::new(Box::new(tls_stream) as ErasedReadWrite)
+                    LocalTokioFramed::new(Box::new(tls_stream))
                 }
                 SecurityType::RSA_AES => {
-                    let context = upgrade_type
+                    let context: Box<dyn Any> = upgrade_type
                         .context()
                         .context("RA2 context is missed. Can't do transport upgrade")?;
 
-                    let Ok(context) = (context as Box<dyn Any>).downcast::<Ra2Context>() else {
+                    let Ok(context) = context.downcast::<Ra2Context>() else {
                         bail!("Ra2Context downcast failed");
                     };
 
                     let ra2_stream = TokioRa2Stream::new(stream, Ra2Codec::new(context));
 
-                    LocalTokioFramed::new(Box::new(ra2_stream) as ErasedReadWrite)
+                    LocalTokioFramed::new(Box::new(ra2_stream))
                 }
                 other => bail!("transport upgrade is not implemented for {other} security type"),
             };
@@ -704,12 +707,12 @@ async fn ignite_session(
 
     if let Some(desktop_size) = options.requested_desktop_size {
         let flags = if options.ultra_virtual_display {
-            UltraDisplayMode::Virtual.as_u32()
+            UltraDisplayMode::Virtual.as_u8()
         } else {
             0
         };
 
-        builder.set_desktop_size(desktop_size, flags);
+        builder.set_desktop_size(desktop_size, u32::from(flags));
     }
 
     if let Some(command) = options.idrac_command {
@@ -1124,7 +1127,7 @@ fn poll_session_events(
                 // TODO(#348): Implement software cursor rendering
             }
             SessionEvent::PointerMoved { x, y } => {
-                frontend_handle.emit_pointer_position(x as f64, y as f64);
+                frontend_handle.emit_pointer_position(f64::from(x), f64::from(y));
             }
             SessionEvent::Clipboard(clipboard) => {
                 frontend_handle.emit_clipboard_update(clipboard);
@@ -1182,6 +1185,10 @@ fn poll_session_events(
                         file_transfer_ctx.transferred_bytes += size;
 
                         let filename = file_transfer_ctx.filename.as_str();
+                        #[expect(
+                            clippy::as_conversions,
+                            reason = "there is no other way for getting a float from usize"
+                        )]
                         let completeness =
                             (file_transfer_ctx.transferred_bytes as f32 / file_transfer_ctx.size as f32) * 100.0;
 
@@ -1348,6 +1355,10 @@ fn request_framebuffer_full_update(session: &mut Session, out: &mut WriteBuf) ->
 }
 
 fn bytes_pretty_format(bytes: usize) -> String {
+    #[expect(
+        clippy::as_conversions,
+        reason = "there is no other way for getting a float from usize"
+    )]
     let mut bytes = bytes as f64;
 
     let mut out = String::new();

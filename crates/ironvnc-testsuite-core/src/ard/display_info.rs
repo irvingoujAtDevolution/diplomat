@@ -57,7 +57,9 @@ pub fn ard_display2() -> impl Strategy<Value = ArdDisplay2> {
                 flags,
                 pixel_format,
             )| ArdDisplay2 {
+                #[expect(clippy::as_conversions, reason = "there is no other way to cast from u64 to f64")]
                 backing_scale_factor: backing_scale_factor as f64,
+                #[expect(clippy::as_conversions, reason = "there is no other way to cast from u64 to f64")]
                 scale_factor: display_scale_factor as f64,
                 id,
                 top,

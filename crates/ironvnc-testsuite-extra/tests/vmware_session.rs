@@ -365,19 +365,19 @@ fn vmrc_set_desktop_size_action() {
         }
     }
 
-    let new_width = 10;
-    let new_height = 10;
+    let new_width = 10u8;
+    let new_height = 10u8;
 
     let action = SetDesktopSizeAction {
-        width: new_width,
-        height: new_height,
+        width: u16::from(new_width),
+        height: u16::from(new_height),
         flags: 0,
     };
     session_perform_action(&mut session, action, ready_to_process, &mut out).unwrap();
 
     let expected_msg = VmrcClientMessage::ResolutionRequest(ResolutionRequest {
-        width: new_width as i16,
-        height: new_height as i16,
+        width: i16::from(new_width),
+        height: i16::from(new_height),
     });
     assert_encoded_expected_message(expected_msg, &mut out);
 }
@@ -430,8 +430,8 @@ fn vmrc_move_pointer_action() {
 
     let expected_msg = VmrcClientMessage::PointerEvent2(PointerEvent2 {
         is_absolute: PointerEvent2::IS_ABSOLUTE,
-        mouse_x: pointer_x as u32,
-        mouse_y: pointer_y as u32,
+        mouse_x: u32::from(pointer_x),
+        mouse_y: u32::from(pointer_y),
         mouse_button_mask: 0,
         wheel_delta_x: 0,
         wheel_delta_y: 0,

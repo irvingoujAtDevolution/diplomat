@@ -85,42 +85,38 @@ struct ArbitrarySecurityHandshake(Box<dyn SecurityHandshake<SecurityType>>);
 impl<'a> Arbitrary<'a> for ArbitrarySecurityHandshake {
     fn arbitrary(u: &mut Unstructured<'a>) -> arbitrary::Result<Self> {
         match u.choose_index(11)? {
-            0 => Ok(ArbitrarySecurityHandshake(
-                Box::new(NoSecurityHandshake) as Box<dyn SecurityHandshake<SecurityType>>
-            )),
-            1 => Ok(ArbitrarySecurityHandshake(
-                Box::new(UltraSecurityHandshake::arbitrary::<UltraArbitraryHandshakeGenerator>(
+            0 => Ok(ArbitrarySecurityHandshake(Box::new(NoSecurityHandshake))),
+            1 => Ok(ArbitrarySecurityHandshake(Box::new(
+                UltraSecurityHandshake::arbitrary::<UltraArbitraryHandshakeGenerator>(
                     u,
                     Box::new(IronSecuritySelector),
-                )?) as Box<dyn SecurityHandshake<SecurityType>>,
-            )),
-            2 => Ok(ArbitrarySecurityHandshake(
-                Box::new(VncAuthenticationHandshake::arbitrary(u)?) as Box<dyn SecurityHandshake<SecurityType>>,
-            )),
-            3 => Ok(ArbitrarySecurityHandshake(
-                Box::new(DhSecurityHandshake::arbitrary(u)?) as Box<dyn SecurityHandshake<SecurityType>>
-            )),
-            4 => Ok(ArbitrarySecurityHandshake(
-                Box::new(AskToControlSecurityHandshake::arbitrary(u)?) as Box<dyn SecurityHandshake<SecurityType>>,
-            )),
-            5 => Ok(ArbitrarySecurityHandshake(
-                Box::new(AskToObserveSecurityHandshake::arbitrary(u)?) as Box<dyn SecurityHandshake<SecurityType>>,
-            )),
-            6 => Ok(ArbitrarySecurityHandshake(
-                Box::new(TightSecurityHandshake::arbitrary(u)?) as Box<dyn SecurityHandshake<SecurityType>>,
-            )),
-            7 => Ok(ArbitrarySecurityHandshake(
-                Box::new(RsaAesNeSecurityHandshake::arbitrary(u)?) as Box<dyn SecurityHandshake<SecurityType>>,
-            )),
-            8 => Ok(ArbitrarySecurityHandshake(
-                Box::new(RsaAesSecurityHandshake::arbitrary(u)?) as Box<dyn SecurityHandshake<SecurityType>>,
-            )),
-            9 => Ok(ArbitrarySecurityHandshake(
-                Box::new(MsLogon2SecurityHandshake::arbitrary(u)?) as Box<dyn SecurityHandshake<SecurityType>>,
-            )),
-            10 => Ok(ArbitrarySecurityHandshake(
-                Box::new(VeNCryptSecurityHandshake::arbitrary(u)?) as Box<dyn SecurityHandshake<SecurityType>>,
-            )),
+                )?,
+            ))),
+            2 => Ok(ArbitrarySecurityHandshake(Box::new(
+                VncAuthenticationHandshake::arbitrary(u)?,
+            ))),
+            3 => Ok(ArbitrarySecurityHandshake(Box::new(DhSecurityHandshake::arbitrary(u)?))),
+            4 => Ok(ArbitrarySecurityHandshake(Box::new(
+                AskToControlSecurityHandshake::arbitrary(u)?,
+            ))),
+            5 => Ok(ArbitrarySecurityHandshake(Box::new(
+                AskToObserveSecurityHandshake::arbitrary(u)?,
+            ))),
+            6 => Ok(ArbitrarySecurityHandshake(Box::new(TightSecurityHandshake::arbitrary(
+                u,
+            )?))),
+            7 => Ok(ArbitrarySecurityHandshake(Box::new(
+                RsaAesNeSecurityHandshake::arbitrary(u)?,
+            ))),
+            8 => Ok(ArbitrarySecurityHandshake(Box::new(
+                RsaAesSecurityHandshake::arbitrary(u)?,
+            ))),
+            9 => Ok(ArbitrarySecurityHandshake(Box::new(
+                MsLogon2SecurityHandshake::arbitrary(u)?,
+            ))),
+            10 => Ok(ArbitrarySecurityHandshake(Box::new(
+                VeNCryptSecurityHandshake::arbitrary(u)?,
+            ))),
             _ => unreachable!(),
         }
     }

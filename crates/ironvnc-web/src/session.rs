@@ -240,6 +240,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                 self.0.borrow_mut().session_options.enable_extended_clipboard = enable_extended_clipboard
             };
             |jpeg_quality_level: f64| {
+                #[expect(clippy::as_conversions, reason = "there is no other way to cast from f64 to u8")]
                 match jpeg_quality_level_to_encoding_id(jpeg_quality_level as u8) {
                     Ok(encoding) => {
                         self.0.borrow_mut().session_options.enabled_encodings.0.insert(encoding);
@@ -622,8 +623,10 @@ impl iron_remote_desktop::Session for Session {
         iron_remote_desktop::extension_match! {
             match ext;
             |wheel_speed_factor: f64| {
+                #[expect(clippy::as_conversions, reason = "there is no other way to cast from f64 to f32")]
+                let wheel_speed_factor = wheel_speed_factor as f32;
                 self.input_event_tx
-                    .try_send(UiEvent::SetWheelSpeedFactor(wheel_speed_factor as f32))
+                    .try_send(UiEvent::SetWheelSpeedFactor(wheel_speed_factor))
                     .context("input events channel is full")?
             };
         }
@@ -683,13 +686,13 @@ async fn connect(
         ConnectionState::Connected(result) => {
             // No security upgrade required at the stream level, early exit.
 
-            let erased = Box::new(framed.into_inner_no_leftover()) as ErasedReadWrite;
-            return Ok((result, erased));
+            let web_socket = Box::new(framed.into_inner_no_leftover());
+            return Ok((result, web_socket));
         }
         ConnectionState::TransportUpgrade(upgrade_type) => {
             let stream = framed.into_inner_no_leftover();
 
-            let upgraded = match upgrade_type.security_type() {
+            let upgraded: LocalFuturesFramed<ErasedReadWrite> = match upgrade_type.security_type() {
                 SecurityType::VENCRYPT => {
                     // TODO(@CBenoit): VNC clean path
 
@@ -705,20 +708,20 @@ async fn connect(
                         .await
                         .context("TLS handshake failed")?;
 
-                    LocalFuturesFramed::new(Box::new(tls_stream) as ErasedReadWrite)
+                    LocalFuturesFramed::new(Box::new(tls_stream))
                 }
                 SecurityType::RSA_AES => {
-                    let context = upgrade_type
+                    let context: Box<dyn Any> = upgrade_type
                         .context()
                         .context("RA2 context is missed. Can't do transport upgrade")?;
 
-                    let Ok(context) = (context as Box<dyn Any>).downcast::<Ra2Context>() else {
+                    let Ok(context) = context.downcast::<Ra2Context>() else {
                         return Err(anyhow!("failed to downcast to Ra2Context").into());
                     };
 
                     let ra2_stream = FuturesRa2Stream::new(stream, Ra2Codec::new(context));
 
-                    LocalFuturesFramed::new(Box::new(ra2_stream) as ErasedReadWrite)
+                    LocalFuturesFramed::new(Box::new(ra2_stream))
                 }
                 other => return Err(anyhow!("transport upgrade is not implemented for {other} security type").into()),
             };
@@ -866,7 +869,7 @@ async fn ignite_session(
 
     if let Some(desktop_size) = session_options.requested_desktop_size {
         let flags = if session_options.ultra_virtual_display {
-            UltraDisplayMode::Virtual.as_u32()
+            UltraDisplayMode::Virtual.as_u8()
         } else {
             0
         };
@@ -876,7 +879,7 @@ async fn ignite_session(
                 width: desktop_size.width,
                 height: desktop_size.height,
             },
-            flags,
+            u32::from(flags),
         );
     }
 

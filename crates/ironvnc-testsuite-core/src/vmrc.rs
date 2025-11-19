@@ -140,11 +140,11 @@ fn opcode_init() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
 }
 
 fn opcode_begin() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
-    (0..100i16)
+    (0..100usize)
         .prop_flat_map(|length| {
             (
                 prop::num::i16::ANY,
-                vec(prop::num::u8::ANY, length as usize).prop_map(VncSlice::from_bytes),
+                vec(prop::num::u8::ANY, length).prop_map(VncSlice::from_bytes),
             )
         })
         .prop_map(|(slot, data)| VmrcCacheUpdate {
@@ -154,11 +154,11 @@ fn opcode_begin() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
 }
 
 fn opcode_end() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
-    (0..100i16)
+    (0..100usize)
         .prop_flat_map(|length| {
             (
                 prop::num::i16::ANY,
-                vec(prop::num::u8::ANY, length as usize).prop_map(VncSlice::from_bytes),
+                vec(prop::num::u8::ANY, length).prop_map(VncSlice::from_bytes),
             )
         })
         .prop_map(|(slot, data)| VmrcCacheUpdate {
@@ -168,11 +168,11 @@ fn opcode_end() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
 }
 
 fn opcode_replay() -> impl Strategy<Value = OwnedVmrcCacheUpdate> {
-    (0..100i16)
+    (0..100usize)
         .prop_flat_map(|length| {
             (
                 prop::num::i16::ANY,
-                vec(prop::num::u8::ANY, length as usize).prop_map(VncSlice::from_bytes),
+                vec(prop::num::u8::ANY, length).prop_map(VncSlice::from_bytes),
             )
         })
         .prop_map(|(slot, data)| VmrcCacheUpdate {

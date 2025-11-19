@@ -117,7 +117,8 @@ fn download_delta_file_transfer() -> FileDownloadTestCase {
 
         for chunk in expected_payload.filled().chunks(ULTRA_FT_BLOCK_SIZE).take(2) {
             checksums.push(ultra_file_transfer_chunk_checksum(chunk));
-            file_packets.push(FilePacket::Delta(chunk.len() as u32));
+            let chunk_len = u32::try_from(chunk.len()).expect("failed to cast chunk length to u32");
+            file_packets.push(FilePacket::Delta(chunk_len));
 
             predefined.write_slice(chunk);
         }
@@ -408,7 +409,7 @@ fn input_file_packets(
 
                     zlib_buffer.filled_len()
                 }
-                FilePacket::Delta(delta) => *delta as usize,
+                FilePacket::Delta(delta) => usize::try_from(*delta).expect("failed to cast `delta` from u32 to usize"),
             };
 
             if matches!(packet, FilePacket::Delta(_)) {
@@ -431,9 +432,8 @@ fn input_file_packets(
 fn verify_written_data(session: &Session, expected_payload: &WriteBuf) {
     let ft_ctx = session.ctx().extensions.get::<UltraFileTransferCtx>().unwrap();
     let storage = ft_ctx.storage().unwrap();
-    let storage = (storage.as_ref() as &dyn Any)
-        .downcast_ref::<InMemoryStorage>()
-        .unwrap();
+    let storage: &dyn Any = storage.as_ref();
+    let storage = storage.downcast_ref::<InMemoryStorage>().unwrap();
 
     assert_eq!(expected_payload.filled(), storage.filled())
 }
@@ -610,7 +610,7 @@ fn file_upload(#[case] case: FileUploadTestCase) {
         let expected_message = UltraFileTransfer::FileTransferOffer(FileHeader {
             path: full_dst_path.clone(),
             status: FileStatus::Opened {
-                size: payload_size as u64,
+                size: u64::try_from(payload_size).expect("usize-to-u64"),
                 timestamp: Some(SystemTime {
                     year: 1970,
                     month: 1,
@@ -715,7 +715,7 @@ fn directory_upload() {
         let expected_message = UltraFileTransfer::FileTransferOffer(FileHeader {
             path: full_dst_path.clone(),
             status: FileStatus::Opened {
-                size: payload_size as u64,
+                size: u64::try_from(payload_size).expect("usize-to-u64"),
                 timestamp: Some(SystemTime {
                     year: 1970,
                     month: 1,
@@ -815,7 +815,7 @@ fn verify_file_packets(
                     }
                     FilePacket::Delta(compressed) => {
                         assert!(!should_be_compressed);
-                        *compressed as usize
+                        usize::try_from(*compressed).expect("failed to cast `compressed` from u32 to usize")
                     }
                 };
                 expected = &expected[next_start..];

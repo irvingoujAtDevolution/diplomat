@@ -19,7 +19,7 @@ impl SessionCallback {
     where
         F: FnOnce(&mut Session, &mut WriteBuf) -> SessionResult<()> + 'static,
     {
-        Self(Box::new(callback) as SessionCallbackType)
+        Self(Box::new(callback))
     }
     pub fn call(self, session: &mut Session, out: &mut WriteBuf) -> SessionResult<()> {
         self.0(session, out)

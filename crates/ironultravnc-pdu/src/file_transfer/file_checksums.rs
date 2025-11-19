@@ -75,6 +75,10 @@ impl<'a, 'de: 'a> Decode<'de> for FileChecksums<'a> {
                 Cow::Owned(checksums)
             }
         } else {
+            #[expect(
+                clippy::as_conversions,
+                reason = "`as` used here to help the compiler to infer target type"
+            )]
             Cow::Borrowed(&[] as &[u32])
         };
 

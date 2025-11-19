@@ -126,8 +126,16 @@ pub fn make_pointer_event_from_pointer_move_action(
     ctx.pointer.y = to.y;
 
     let display = ctx.current_display();
-    let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u16;
-    let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u16;
+    #[expect(
+        clippy::as_conversions,
+        reason = "there is no other way when working with float <-> an integer type conversions"
+    )]
+    let (scaled_x_position, scaled_y_position) = {
+        (
+            (ctx.pointer.x as f64 / display.scale_factor).round() as u16,
+            (ctx.pointer.y as f64 / display.scale_factor).round() as u16,
+        )
+    };
 
     Ok(PointerEvent {
         button_mask: ctx.pointer.button_mask,
@@ -161,8 +169,16 @@ pub fn make_pointer_event_from_mouse_action(
     ctx.pointer.button_mask.set(mask, is_down);
 
     let display = ctx.current_display();
-    let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u16;
-    let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u16;
+    #[expect(
+        clippy::as_conversions,
+        reason = "there is no other way when working with float <-> an integer type conversions"
+    )]
+    let (scaled_x_position, scaled_y_position) = {
+        (
+            (ctx.pointer.x as f64 / display.scale_factor).round() as u16,
+            (ctx.pointer.y as f64 / display.scale_factor).round() as u16,
+        )
+    };
 
     Ok(Some(PointerEvent {
         button_mask: ctx.pointer.button_mask,
@@ -244,8 +260,16 @@ pub fn on_wheel(delta_line_x: f32, delta_line_y: f32, ctx: &mut SessionCtx, out:
         }
 
         let display = ctx.current_display();
-        let scaled_x_position = (ctx.pointer.x as f64 / display.scale_factor).round() as u16;
-        let scaled_y_position = (ctx.pointer.y as f64 / display.scale_factor).round() as u16;
+        #[expect(
+            clippy::as_conversions,
+            reason = "there is no other way when working with float <-> an integer type conversions"
+        )]
+        let (scaled_x_position, scaled_y_position) = {
+            (
+                (ctx.pointer.x as f64 / display.scale_factor).round() as u16,
+                (ctx.pointer.y as f64 / display.scale_factor).round() as u16,
+            )
+        };
 
         // Scroll one line by pressing the "wheel scroll buttons".
         PointerEvent {

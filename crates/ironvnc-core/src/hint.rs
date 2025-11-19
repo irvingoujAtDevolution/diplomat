@@ -33,10 +33,12 @@ pub fn hint<T: GetHint>(value: &T) -> &'static dyn Hint {
 
 /// Downcasts the given hint.
 pub fn hint_downcast<T: Hint + Any>(hint: &dyn Hint) -> Option<&T> {
-    (hint as &dyn Any).downcast_ref()
+    let hint: &dyn Any = hint;
+    hint.downcast_ref()
 }
 
 /// Checks whether the down-casted hint is of type `T`.
 pub fn hint_is<T: Hint + Any>(hint: &dyn Hint) -> bool {
-    (hint as &dyn Any).is::<T>()
+    let hint: &dyn Any = hint;
+    hint.is::<T>()
 }

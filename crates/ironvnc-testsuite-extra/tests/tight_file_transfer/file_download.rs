@@ -24,13 +24,10 @@ struct FileDownloadTestCase {
 }
 
 fn file_download_data_mod_time() -> FileDownloadData<'static> {
-    FileDownloadData::new(
-        0,
-        FileData::ModTime(ModTime(
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as u32
-        )),
-    )
-    .unwrap()
+    let time_now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let time_now = u32::try_from(time_now).expect("failed to cast `time_now` from u64 to u32");
+
+    FileDownloadData::new(0, FileData::ModTime(ModTime(time_now))).unwrap()
 }
 
 fn download_empty_file() -> FileDownloadTestCase {
@@ -101,7 +98,7 @@ fn file_download(#[case] case: FileDownloadTestCase) {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
-            file_size: file_size as u64,
+            file_size: u64::try_from(file_size).expect("usize-to-u64"),
             // Not used in TightVNC.
             compression: false,
         },
@@ -125,9 +122,8 @@ fn file_download(#[case] case: FileDownloadTestCase) {
                 .unwrap()
                 .storage()
                 .unwrap();
-            let storage = (storage.as_ref() as &dyn Any)
-                .downcast_ref::<InMemoryStorage>()
-                .unwrap();
+            let storage: &dyn Any = storage.as_ref();
+            let storage = storage.downcast_ref::<InMemoryStorage>().unwrap();
             assert_eq!(expected_payload.filled(), storage.filled());
         }
 
@@ -173,7 +169,7 @@ fn file_download_ends_after_abort_action() {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
-            file_size: file_size as u64,
+            file_size: u64::try_from(file_size).expect("usize-to-u64"),
             // Not used in TightVNC.
             compression: false,
         },
@@ -243,7 +239,7 @@ fn file_download_ends_after_server_sent_fail() {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
-            file_size: file_size as u64,
+            file_size: u64::try_from(file_size).expect("usize-to-u64"),
             // Not used in TightVNC.
             compression: false,
         },
@@ -287,7 +283,7 @@ fn file_download_ends_after_session_end_action() {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
-            file_size: file_size as u64,
+            file_size: u64::try_from(file_size).expect("usize-to-u64"),
             // Not used in TightVNC.
             compression: false,
         },
@@ -357,7 +353,7 @@ fn file_download_ends_if_client_fails_to_create_storage() {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
-            file_size: file_size as u64,
+            file_size: u64::try_from(file_size).expect("usize-to-u64"),
             // Not used in TightVNC.
             compression: false,
         },
@@ -410,7 +406,7 @@ fn file_download_ends_if_client_fails_to_handle_file_data() {
         &mut session,
         FileDownloadAction {
             path: WinPathBuf::from(path),
-            file_size: file_size as u64,
+            file_size: u64::try_from(file_size).expect("usize-to-u64"),
             // Not used in TightVNC.
             compression: false,
         },

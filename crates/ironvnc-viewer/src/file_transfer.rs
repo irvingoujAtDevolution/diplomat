@@ -195,7 +195,14 @@ impl StorageAdvance for FileStorage {
 impl Storage for FileStorage {
     fn set_times(&mut self, times: FileTimes) -> anyhow::Result<()> {
         let offset_date_time_to_system_time = |time: OffsetDateTime| -> SystemTime {
-            SystemTime::UNIX_EPOCH + Duration::from_secs(time.unix_timestamp() as u64)
+            let unix_timestamp = time.unix_timestamp();
+            SystemTime::UNIX_EPOCH
+                + if unix_timestamp.is_positive() {
+                    let unix_timestamp = u64::try_from(unix_timestamp).expect("timestamp is known to not be negative");
+                    Duration::from_secs(unix_timestamp)
+                } else {
+                    Duration::from_secs(0)
+                }
         };
 
         let mut std_times = fs::FileTimes::new();
@@ -218,9 +225,9 @@ impl Storage for FileStorage {
     fn modified(&self) -> anyhow::Result<OffsetDateTime> {
         let metadata = self.file.get_ref().metadata().context("failed to access metadata")?;
         let modified = metadata.modified().context("failed to get modified")?;
-        Ok(OffsetDateTime::from_unix_timestamp(
-            modified.duration_since(SystemTime::UNIX_EPOCH)?.as_secs() as i64,
-        )?)
+        let modified_seconds = modified.duration_since(SystemTime::UNIX_EPOCH)?.as_secs();
+        let modified_seconds = i64::try_from(modified_seconds).context("modified time can't fit inside i64")?;
+        Ok(OffsetDateTime::from_unix_timestamp(modified_seconds)?)
     }
 
     fn size(&self) -> anyhow::Result<usize> {
