@@ -42,10 +42,10 @@ png = "0.17"
 bitreader = "0.3"
 # for the Diffie-Hellman (Ard) authentication security type
 rand_chacha = { version = "0.9", optional = true, features = ["os_rng"] }
-aes = { version = "0.9.0-rc.1", features = ["zeroize"] }
+aes = { version = "0.9.0-rc.2", features = ["zeroize"] }
 md5 = { version = "0.8", default-features = false }
-crypto-bigint = { version = "0.7.0-rc.9", default-features = false, features = ["alloc"] }
-cts = "0.7.0-rc.1"
+crypto-bigint = { version = "=0.7.0-rc.9", default-features = false, features = ["alloc"] }
+cts = "0.7.0-rc.2"
 
 [lints]
 workspace = true

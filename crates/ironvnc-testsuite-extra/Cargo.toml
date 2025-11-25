@@ -24,8 +24,8 @@ bytes = "1.9"
 tokio = { version = "1.47", features = ["rt", "macros"] }
 anyhow = "1.0"
 rand_chacha = { version = "0.9", features = ["os_rng"] }
-aes = { version = "0.9.0-rc.1", features = ["zeroize"] }
-cts = "0.7.0-rc.1"
+aes = { version = "0.9.0-rc.2", features = ["zeroize"] }
+cts = "0.7.0-rc.2"
 
 [dev-dependencies]
 ironvnc-rfc6143-pdu.workspace = true
