@@ -139,7 +139,7 @@ impl YCbCr {
             let h2 = u8x16::unpack_high(br2, g2);
 
             for (pack, pixels) in [l1, h1, l2, h2].iter().zip(pixels_chunks.chunks_mut(4)) {
-                let pack = pack.as_array_ref();
+                let pack = pack.as_array();
 
                 pixels[0] = RGB8::new(pack[2], pack[1], pack[0]);
                 pixels[1] = RGB8::new(pack[6], pack[5], pack[4]);
@@ -308,7 +308,7 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Resu
 
     let mut output = [0i16; 64];
     for (y, output) in [y0, y1, y2, y3, y4, y5, y6, y7].into_iter().zip(output.chunks_mut(8)) {
-        output.copy_from_slice(y.as_array_ref());
+        output.copy_from_slice(y.as_array());
     }
 
     Ok(output)
