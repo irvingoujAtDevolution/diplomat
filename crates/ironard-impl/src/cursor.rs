@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use anyhow::{Context as _, anyhow};
+use anyhow::{Context as _, bail};
 use ironard_pdu::ArdCursorImageAlpha;
 use ironvnc_compression::zlib;
 use ironvnc_core::{Decode as _, EncodingId, RectangleHeader, WriteBuf};
@@ -47,7 +47,7 @@ impl ArdCursorImageDecoder {
                 expected_buffer_length,
                 actual_buffer_length, "Received ARD cursor image with invalid buffer length"
             );
-            return Err(anyhow!("Invalid cursor image buffer length"));
+            bail!("Invalid cursor image buffer length");
         }
 
         let mut framebuffer = Framebuffer::new(width, height, RGB8::default());

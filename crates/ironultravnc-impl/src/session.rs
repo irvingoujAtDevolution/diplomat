@@ -499,12 +499,12 @@ pub fn on_directory_download(
     // "C:\Users\quest\[ test_folder ]".
     let folder_name = path.file_name();
     if folder_name.is_none() && folder_name.as_ref().is_some_and(|folder_name| folder_name.is_empty()) {
-        return Err(anyhow::anyhow!("invalid folder name"));
+        bail!("invalid folder name");
     }
 
     let base = path.parent().map(WinPath::as_str);
     if base.is_none() && base.is_some_and(|parent| parent.is_empty()) {
-        return Err(anyhow::anyhow!("can't extract base path from {path}"));
+        bail!("can't extract base path from {path}");
     }
 
     let folder_name = folder_name.expect("checked before");

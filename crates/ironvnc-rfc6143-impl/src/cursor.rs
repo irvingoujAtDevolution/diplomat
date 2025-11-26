@@ -1,4 +1,4 @@
-use anyhow::{Context as _, anyhow};
+use anyhow::{Context as _, bail};
 use ironvnc_core::{EncodingId, ReadCursor, RectangleHeader};
 use ironvnc_graphics::{Framebuffer, PixelsDecoder as _, PointerIcon, Region};
 use ironvnc_rfc6143_pdu::encoding::CursorImage;
@@ -42,7 +42,7 @@ impl CursorImageDecoder {
 
         // This check is required because `Framebuffer::new` could panic with zeroed dimensions.
         if width == 0 || height == 0 {
-            return Err(anyhow!("Cursor image has zero width or height"));
+            bail!("Cursor image has zero width or height");
         }
 
         let mut framebuffer = Framebuffer::new(width.into(), height.into(), RGB8::default());

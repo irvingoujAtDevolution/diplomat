@@ -5,7 +5,7 @@ use std::io::{BufReader, Cursor, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use anyhow::{Context as _, anyhow};
+use anyhow::{Context as _, anyhow, bail};
 use ironvnc::core::{StaticName, WriteBuf, cast_int};
 use ironvnc::file_transfer::{
     Container, FileSystemProvider, FileTimes, FileTransferStorage, OffsetDateTime, Storage, StorageAdvance,
@@ -78,7 +78,7 @@ impl FileSystemProvider for NativeFileSystemProvider {
     fn open_directory(&self, path: &str) -> anyhow::Result<Box<dyn Container>> {
         let path = PathBuf::from(path);
         if !path.is_dir() {
-            return Err(anyhow!("{} is not a directory", path.display()));
+            bail!("{} is not a directory", path.display());
         }
 
         Ok(Box::new(Folder { path }))
