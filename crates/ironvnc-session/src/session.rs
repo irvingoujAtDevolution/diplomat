@@ -85,12 +85,14 @@ pub struct SessionCtx {
 
 impl SessionCtx {
     pub fn current_display(&self) -> &DisplayCtx {
+        #[expect(clippy::missing_panics_doc, reason = "current display is always set")]
         self.displays
             .get(&self.current_display_id)
             .expect("current display is always set")
     }
 
     pub fn current_display_mut(&mut self) -> &mut DisplayCtx {
+        #[expect(clippy::missing_panics_doc, reason = "current display is always set")]
         self.displays
             .get_mut(&self.current_display_id)
             .expect("current display is always set")

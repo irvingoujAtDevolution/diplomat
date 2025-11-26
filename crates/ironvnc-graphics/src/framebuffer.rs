@@ -153,10 +153,12 @@ impl ImgRegion {
     }
 
     pub fn width(&self) -> NonZeroUsize {
+        #[expect(clippy::missing_panics_doc, reason = "panic is not possible per invariant")]
         NonZeroUsize::new(self.pixels.width()).expect("per invariant, width is never zero")
     }
 
     pub fn height(&self) -> NonZeroUsize {
+        #[expect(clippy::missing_panics_doc, reason = "panic is not possible per invariant")]
         NonZeroUsize::new(self.pixels.height()).expect("per invariant, height is never zero")
     }
 

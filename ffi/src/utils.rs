@@ -57,6 +57,11 @@ pub mod ffi {
             self.0.is_some()
         }
 
+        /// # Panics
+        ///
+        /// Panics if [`OptionalUsize`] contains the `None` variant.
+        /// Make sure to handle that via calling [`OptionalUsize::is_some()`] beforehand.
+        // FIXME: FFI should be panic free.
         pub fn unwrap(&self) -> usize {
             self.0.expect("`OptionalUsize` contains `None`")
         }

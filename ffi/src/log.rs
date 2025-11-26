@@ -14,6 +14,10 @@ pub mod ffi {
     pub struct Log;
 
     impl Log {
+        /// # Panics
+        ///
+        /// Panics if failed to set up logging.
+        // FIXME: FFI should be panic-free.
         pub fn init_with_env() {
             INIT_LOG.call_once(|| {
                 let log_file = std::env::var(IRONVNC_LOG_PATH).ok();

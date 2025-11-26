@@ -19,6 +19,9 @@ impl MockStream {
         }
     }
 
+    /// # Panics
+    ///
+    /// Panics if `message` encode fails.
     #[must_use]
     pub fn with<M: Encode + GetHint>(mut self, message: M) -> Self {
         let mut dst = BytesMut::new();
@@ -27,6 +30,9 @@ impl MockStream {
         self
     }
 
+    /// # Panics
+    ///
+    /// Panics if `message` encode fails.
     #[must_use]
     pub fn with_split<M: Encode + GetHint>(mut self, message: M, parts: usize) -> Self {
         let mut dst = BytesMut::new();
@@ -47,6 +53,9 @@ impl MockStream {
         self
     }
 
+    /// # Panics
+    ///
+    /// Panics if `message` encode fails.
     #[must_use]
     pub fn concat_to_last<M: Encode + GetHint>(mut self, message: M) -> Self {
         let mut dst = BytesMut::new();

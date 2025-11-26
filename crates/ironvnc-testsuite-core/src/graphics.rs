@@ -10,6 +10,9 @@ use proptest::strategy::{Just, Strategy};
 
 use crate::rfb::true_color_pixel_format;
 
+/// # Panics
+///
+/// Panics if `pixel_format` contains `red_max`, `green_max` or `blue_max` larger than [`u8::MAX`].
 pub fn color(pixel_format: &PixelFormat) -> impl Strategy<Value = RGB8> + use<> {
     (
         0..pixel_format.red_max,

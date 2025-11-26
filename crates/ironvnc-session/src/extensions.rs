@@ -84,17 +84,21 @@ impl Extensions {
     /// Gets a reference to a type previously inserted.
     pub fn get<T: Any + Send + Sync + 'static>(&self) -> Option<&T> {
         let type_id = TypeId::of::<T>();
-        self.map
-            .get(&type_id)
-            .map(|ext| ext.downcast_ref().expect("a value of type T"))
+        self.map.get(&type_id).map(|ext| {
+            #[expect(clippy::missing_panics_doc, reason = "`ext` is a value of type `T`")]
+            let ext = ext.downcast_ref().expect("a value of type T");
+            ext
+        })
     }
 
     /// Gets a mutable reference to type previously inserted.
     pub fn get_mut<T: Any + Send + Sync + 'static>(&mut self) -> Option<&mut T> {
         let type_id = TypeId::of::<T>();
-        self.map
-            .get_mut(&type_id)
-            .map(|ext| ext.downcast_mut().expect("a value of type T"))
+        self.map.get_mut(&type_id).map(|ext| {
+            #[expect(clippy::missing_panics_doc, reason = "`ext` is a value of type `T`")]
+            let ext = ext.downcast_mut().expect("a value of type T");
+            ext
+        })
     }
 
     /// Removes a type from this [`Extensions`].

@@ -21,6 +21,10 @@ impl IdracFilter {
 
     pub fn new(vcsid2: Key2, request_shared_session: bool, sharing_approval_mode: AccessMode) -> Self {
         // iDRAC doesn't operate with FrameBuffers, so it's fine to go with some random values
+        #[expect(
+            clippy::missing_panics_doc,
+            reason = "SessionBuilder::build doesn't fail with valid parameters"
+        )]
         let (mut session, must_poll) = Session::builder(Box::new(Rfc6143ServerInit {
             framebuffer_width: 1,
             framebuffer_height: 1,

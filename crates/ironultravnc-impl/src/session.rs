@@ -497,18 +497,19 @@ pub fn on_directory_download(
     // If request a download of a folder, we can't just ask the server to download a folder under the folder path,
     // like "C:\Users\quest\test_folder". We need to send a special path if we want to download a folder, like this
     // "C:\Users\quest\[ test_folder ]".
-    let folder_name = path.file_name();
-    if folder_name.is_none() && folder_name.as_ref().is_some_and(|folder_name| folder_name.is_empty()) {
+    let Some(folder_name) = path.file_name() else {
         bail!("invalid folder name");
+    };
+    if folder_name.is_empty() {
+        bail!("folder name is empty");
     }
 
-    let base = path.parent().map(WinPath::as_str);
-    if base.is_none() && base.is_some_and(|parent| parent.is_empty()) {
+    let Some(base) = path.parent().map(WinPath::as_str) else {
         bail!("can't extract base path from {path}");
+    };
+    if base.is_empty() {
+        bail!("base path of {path} is empty");
     }
-
-    let folder_name = folder_name.expect("checked before");
-    let base = base.expect("checked before");
 
     let path = format!("{base}\\[ {folder_name} ]");
 

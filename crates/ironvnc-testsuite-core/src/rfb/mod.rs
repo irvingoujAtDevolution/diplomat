@@ -43,6 +43,9 @@ pub fn vnc_string() -> impl Strategy<Value = VncString> {
     vec(any::<u8>(), 0..128).prop_map(VncString::from).no_shrink()
 }
 
+/// # Panics
+///
+/// Panics if failed to encode `message`.
 pub fn payload<M>(message: M) -> impl Strategy<Value = (M::Value, Vec<u8>)>
 where
     M: Strategy,

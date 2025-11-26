@@ -20,6 +20,9 @@ pub mod ultra;
 pub mod vencrypt;
 pub mod vmrc;
 
+/// # Panics
+///
+/// Panics if the written amount is not equal to the frame length.
 pub fn assert_amount_wrote_equal_frame_length_property<T>(message: T)
 where
     T: core::fmt::Debug + Encode + PartialEq,
@@ -32,6 +35,9 @@ where
     assert_eq!(cursor.pos(), expected_frame_length);
 }
 
+/// # Panics
+///
+/// Panics if the consumed amount is not equal to the frame length.
 pub fn assert_consumed_equal_frame_length_property<'a, T>(src: &'a [u8])
 where
     T: core::fmt::Debug + Decode<'a> + FindLength + PartialEq,
@@ -51,6 +57,9 @@ where
     assert_eq!(cursor.pos(), frame_length, "cursor position");
 }
 
+/// # Panics
+///
+/// Panics if decode-encode round trip fails.
 pub fn assert_decode_encode_round_trip_property<'a, T>(original_payload: &'a [u8])
 where
     T: core::fmt::Debug + Decode<'a> + Encode + PartialEq,
@@ -60,6 +69,9 @@ where
     pretty_assertions::assert_eq!(original_payload, round_tripped_payload);
 }
 
+/// # Panics
+///
+/// Panics if the encode-decode round trip fails.
 pub fn assert_encode_decode_round_trip_property<T>(message: T)
 where
     T: core::fmt::Debug + Encode + DecodeOwned + FindLength + PartialEq,

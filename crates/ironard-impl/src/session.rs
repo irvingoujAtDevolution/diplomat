@@ -147,8 +147,9 @@ pub fn on_display_info_2(
         ctx.extensions.insert(ReportNewDisplaysAvailableOnNextDisplayInfo2);
 
         // If the server reported only one display, it's the current display.
+        #[expect(clippy::missing_panics_doc, reason = "it's checked that one item is present")]
         if displays.len() == 1 {
-            ctx.current_display_id = *displays.iter().next().expect("one item is present").0
+            ctx.current_display_id = *displays.iter().next().expect("one item is present").0;
         }
         ctx.displays.clone_from(&displays);
 

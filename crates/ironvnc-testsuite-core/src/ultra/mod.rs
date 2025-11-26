@@ -46,6 +46,7 @@ pub fn chat() -> impl Strategy<Value = OwnedUltraChatMessage> {
 
 pub fn file_header_response() -> impl Strategy<Value = UltraFileTransferHeaderResponse> {
     prop_oneof![
+        #[expect(clippy::missing_panics_doc, reason = "the panic is not possible")]
         (0..u32::MAX - 1).prop_map(|file_size| UltraFileTransferHeaderResponse::accept(file_size)
             .expect("we pass correct values in range if 0..i32::MAX - 1 so I can't panic")),
         Just(UltraFileTransferHeaderResponse::reject())

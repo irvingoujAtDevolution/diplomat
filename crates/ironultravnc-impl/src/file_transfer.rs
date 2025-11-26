@@ -312,6 +312,7 @@ impl FtUploadContext {
 
         let size = storage.size()?;
 
+        #[expect(clippy::missing_panics_doc, reason = "modified time year is positive")]
         let timestamp = storage
             .modified()
             .inspect_err(|err| warn!("failed to get last modified time of `{path}`: {err}"))

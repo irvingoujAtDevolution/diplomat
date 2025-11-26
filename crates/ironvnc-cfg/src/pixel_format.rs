@@ -44,6 +44,7 @@ pub fn parse_pixel_format(s: &str) -> anyhow::Result<PixelFormat> {
     };
 
     let depth = red_depth + green_depth + blue_depth;
+    #[expect(clippy::missing_panics_doc, reason = "doesn't panic since we have a check above")]
     let bits_per_pixel =
         BitsPerPixel::from_pixel_depth(depth).expect("3 <= red_depth + green_depth + blue_depth <= 24");
 

@@ -56,6 +56,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
 }
 
 // Generates valid encoding data. The term "valid" in this context means valid for decoding/encoding.
+#[expect(clippy::missing_panics_doc, reason = "panics are justified and never happen")]
 pub fn encoding_data(
     width: u16,
     height: u16,

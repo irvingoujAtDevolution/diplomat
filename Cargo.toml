@@ -116,6 +116,7 @@ precedence_bits = "warn"
 rc_mutex = "warn"
 std_instead_of_core = "warn"
 unwrap_used = "warn"
+missing_panics_doc = "warn"
 
 # == Let’s not merge unintended == #
 print_stderr = "warn"
