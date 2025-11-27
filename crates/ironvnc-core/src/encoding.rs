@@ -395,12 +395,20 @@ pub trait Encoding {
     const TAG_LENGTH: usize;
 
     /// Writes the data for this encoding, including the tag.
+    /// # Errors
+    ///
+    /// Returns an error in case the tag can't be encoded.
     // NOTE(@CBenoit): this doesn’t really cover all needs for every encodings. We’ll refactor as necessity arises.
     // NOTE(@CBenoit): Also, should we refactor this to `write_tag`? Writing the effective payload is typically not
     // very relevant for this function (`dst.write_slice(…)`).
     fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error>;
 
-    /// Finds the length of a data that is needed to decode the encoding.
+    /// Finds the length of data that is needed to decode the encoding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error in case it's not possible to find the length for [`Encoding`]
+    /// (e.g., the message is not valid).
     fn find_data_length(
         bytes: &[u8],
         pixel_format: &PixelFormat,
@@ -420,6 +428,11 @@ pub trait Encoding {
     ///
     /// Note that we call the effective payload the part of the pixel data which is not the tag / header.
     /// E.g.: for the Zlib encoding, it would be the actual zlib-compressed payload.
+    ///
+    /// # Errors
+    ///
+    /// An error is returned An error is returned if the provided data is not enough to determine
+    /// the complete encoding length or does not include the entire encoding payload.
     fn unpack_payload<'de>(
         src: &'de [u8],
         pixel_format: &PixelFormat,
@@ -446,6 +459,9 @@ pub trait EncodingType {
     // In the past, we used the `TryFrom<EncodingId, Error = crate::Error>` trait bound, but it’s
     // just more convenient like this.
     /// Gets [`EncodingType`] from [`EncodingId`].
+    /// # Errors
+    ///
+    /// Returns an error if given [`EncodingId`] is not part of [`EncodingType`] subset of [`EncodingsId`]'s.
     fn from_encoding_id(id: EncodingId) -> Result<Self, Error>
     where
         Self: Sized;
@@ -454,9 +470,18 @@ pub trait EncodingType {
     fn is_pseudo(&self) -> bool;
 
     /// Writes the data for this encoding, including the tag.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error in case the tag can't be encoded.
     fn write_data(&self, dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error>;
 
     /// Finds the length of a data that is needed to decode the encoding type.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error in case it's not possible to find the length for the encoding type
+    /// (e.g., the message is not valid).
     fn find_data_length(
         &self,
         bytes: &[u8],
@@ -472,6 +497,11 @@ pub trait EncodingType {
     fn encoding_id(&self) -> EncodingId;
 
     /// Returns the actual payload of Encoding without a tag.
+    ///
+    /// # Errors
+    ///
+    /// An error is returned if the provided data is not enough to determine
+    /// the complete encoding length or does not include the entire encoding payload.
     fn unpack_payload<'de>(
         &self,
         src: &'de [u8],
@@ -549,7 +579,13 @@ pub trait EncodingSet {
     /// Returns an array of its [`EncodingId`]'s.
     fn values(&self) -> &[EncodingId];
 
-    /// Finds length of a given data.
+    /// Finds length of given data for the provided [`EncodingId`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error in case:
+    /// * The given [`EncodingId`] is not a part of [`EncodingSet`].
+    /// * It's not possible to find data length of the given [`EncodingId`] (e.g., the data is not valid).
     fn find_data_length(
         &self,
         id: EncodingId,
@@ -560,6 +596,12 @@ pub trait EncodingSet {
     ) -> Result<Option<usize>, Error>;
 
     /// Unpacks data from a binary input.
+    ///
+    /// # Errors
+    ///
+    /// An error is returned if:
+    /// 1. The given [`EncodingId`] is not a part of [`EncodingSet`].
+    /// 2. [`EncodingId::unpack_payload`] implementation failed.
     fn unpack_payload<'de>(
         &self,
         id: EncodingId,
@@ -570,6 +612,10 @@ pub trait EncodingSet {
     ) -> Result<&'de [u8], Error>;
 
     /// Returns the tag length of the Encoding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if [`EncodingSet`] doesn't contain the given [`EncodingId`].
     fn tag_length(&self, id: EncodingId) -> Result<usize, Error>;
 
     /// Return whether given [`EncodingId`] is in this set.
@@ -646,7 +692,13 @@ pub struct RectangleHeader {
 
 impl RectangleHeader {
     /// Writes [`Rectangle`] into a [`WriteCursor`] in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the provided buffer is too small to encode [`RectangleHeader`].
     pub fn write(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(name: "RectangleHeader", in: dst, size: Self::FIXED_PART_SIZE);
+
         dst.write_u16(self.x_position);
         dst.write_u16(self.y_position);
         dst.write_u16(self.width);
@@ -656,6 +708,10 @@ impl RectangleHeader {
         Ok(())
     }
     /// Reads [`Rectangle`] from a [`ReadCursor`] in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error in case the provided buffer is too small to read a [`Rectangle`].
     pub fn read(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_size!(name: "RectangleHeader", in: src, size: Self::FIXED_PART_SIZE);
 
@@ -764,7 +820,13 @@ impl<'data> Rectangle<'data> {
     /// Writing a rectangle using this method is generally not optimal.
     /// You should use `RectangleHeader` and write the pixel data in-place.
     /// The main motivation for this method is symmetry and testing convenience.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if [`RectangleHeader::write`] failed.
     pub fn write(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(name: "Rectangle", in: dst, size: self.length());
+
         self.header.write(dst)?;
         dst.write_slice(&self.encoding_data);
         Ok(())
@@ -776,6 +838,12 @@ impl<'data> Rectangle<'data> {
     }
 
     /// Reads [`Rectangle`] from a [`ReadCursor`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * [`RectangleHeader::read`] failed.
+    /// * Failed to find encoding data for parsed [`EncodingId`].
     pub fn read(
         src: &mut ReadCursor<'data>,
         encoding_set: &dyn EncodingSet,
@@ -806,6 +874,13 @@ impl<'data> Rectangle<'data> {
     }
 
     /// Finds the length of a [`Rectangle`] from binary input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a error in one of the following cases:
+    /// * It's not possible to find [`Rectangle`] header length.
+    /// * Failed to decode [`RectangleHeader`].
+    /// * Failed to find rectangle body length.
     pub fn find_length(
         bytes: &[u8],
         encoding_set: &dyn EncodingSet,
@@ -877,6 +952,11 @@ impl<'data> crate::ArbitraryWithContext<'data> for Rectangle<'data> {
 }
 
 /// Computes the exact required length for the encoding data of this rectangle.
+///
+/// # Errors
+///
+/// Returns an error in case it's not possible to find data length of the given [`Rectangle`]
+/// (e.g., the data is not valid).
 pub fn required_data_length_for_rectangle(
     encoding_set: &dyn EncodingSet,
     rectangle: &Rectangle<'_>,

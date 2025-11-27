@@ -8,6 +8,11 @@ pub trait FindLength {
     const FIXED_PART_SIZE: usize;
 
     /// Try to find the length of this frame given the first bytes.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to find the frame length
+    /// (e.g., the message is not valid).
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error>;
 }
 
@@ -19,6 +24,11 @@ pub trait FindLengthWithCtx: NeedsContext {
     const FIXED_PART_SIZE: usize;
 
     /// Try to find the length of the frame given the first bytes and context.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to find the frame length
+    /// (e.g., the message is not valid).
     fn find_frame_length_with_ctx(bytes: &[u8], ctx: Self::Context<'_>) -> Result<Option<usize>, Error>;
 }
 /// Finds the precise byte count required to decode the frame's body from a possibly partial input.
@@ -29,6 +39,11 @@ pub trait BodyFindLength {
     const BODY_FIXED_PART_SIZE: usize;
 
     /// Try to find the length of the frame's body given the first bytes.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to find the frame length
+    /// (e.g., the message is not valid).
     fn find_body_length(bytes: &[u8]) -> Result<Option<usize>, Error>;
 }
 
@@ -52,6 +67,11 @@ pub trait BodyFindLengthWithCtx: NeedsContext {
     const BODY_FIXED_PART_SIZE: usize;
 
     /// Try to find the length of the frame's body given the first bytes and context.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to find the frame length
+    /// (e.g., the message is not valid).
     fn find_body_length_with_ctx(bytes: &[u8], ctx: Self::Context<'_>) -> Result<Option<usize>, Error>;
 }
 

@@ -21,6 +21,10 @@ pub enum BitsPerPixel {
 
 impl BitsPerPixel {
     /// Returns bits-per-pixel based on the pixel's depth.
+    ///
+    /// # Errors
+    ///
+    /// An error is returned in case `depth` is not in [3; 24] range.
     pub fn from_pixel_depth(depth: u8) -> Result<Self, Error> {
         match depth {
             3..=8 => Ok(BitsPerPixel::Bpp8),
@@ -52,6 +56,10 @@ impl BitsPerPixel {
     }
 
     /// Reads `Self` from [`ReadCursor`] in-place.
+    ///
+    /// # Errors
+    ///
+    /// An error is returned is case the read BPP value is not 8, 16, or 32.
     pub fn read(src: &mut ReadCursor<'_>) -> Result<Self, &'static str> {
         match src.read_u8() {
             8 => Ok(Self::Bpp8),
@@ -71,7 +79,7 @@ impl BitsPerPixel {
 /// - Pixel depth should be the sum of bits used according to `red_max`, `green_max`, and `blue_max`.
 /// - `red_max`, `green_max` and `blue_max` are ultimately treated as bit masks with consecutive `1`s only.
 ///   E.g.: `00000001`, `00000011`, `00000111`, etc.
-/// - VNC "true color mode" is only enabled for 16 or 32 bpp, typically used along a color depth of 15, 16 or 24.
+/// - VNC "true color mode" is only enabled for 16 or 32 bpp, typically used along a color depth of 15, 16, or 24.
 ///   - Strictly speaking, only 24-bit depth is said to be "true color", 15/16-bit depths are called "high color".
 ///   - However, both "true color" and "high color" are enabled with the `true_color` flag of this structure.
 ///     This flag is used to specify that no color map (or palette) is required, i.e., the colors are encoded
@@ -146,6 +154,12 @@ impl PixelFormat {
     }
 
     /// Reads `Self` into [`WriteCursor`] in-place.
+    ///
+    /// # Errors
+    ///
+    /// An error returned in one of the following cases:
+    /// * The provided buffer is too small to parse a [`PixelFormat`].
+    /// * The decoded BBP value is not 8, 16, or 32.
     pub fn read(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_size!(name: "PixelFormat", in: src, size: Self::SIZE);
 

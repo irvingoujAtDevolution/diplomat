@@ -3,35 +3,66 @@ use crate::{Error, FindLength, NeedsContext, ReadCursor, StaticName, TypeTag};
 /// PDU that can be decoded from a binary input.
 pub trait Decode<'de>: Sized {
     /// Decodes a PDU from a binary input.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to decode the message
+    /// (e.g., too little data passed).
     fn decode(src: &'de [u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_cursor(&mut cursor)
     }
+
     /// Decodes a PDU from a cursor.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to decode the message
+    /// (e.g., too little data passed).
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>;
 }
 
 /// Similar to [`Decode`] but unconditionally returns an owned type.
 pub trait DecodeOwned: Sized {
     /// Decodes an owned PDU from a binary input.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to decode the message
+    /// (e.g., too little data passed).
     fn decode_owned(src: &[u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_owned_cursor(&mut cursor)
     }
 
     /// Decodes an owned PDU from a cursor.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to decode the message
+    /// (e.g., too little data passed).
     fn decode_owned_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error>;
 }
 
 /// PDU whose body can be decoded.
 pub trait DecodeBody<'de>: Sized {
-    /// Decodes body of a PDU from a binary input.
+    /// Decodes the body of a PDU from a binary input.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to decode the message
+    /// (e.g., too little data passed).
     fn decode_body(src: &'de [u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_body_cursor(&mut cursor)
     }
 
-    /// Decodes body of a PDU from a [`ReadCursor`].
+    /// Decodes the body of a PDU from a [`ReadCursor`].
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to decode the message
+    /// (e.g., too little data passed).
     fn decode_body_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error>;
 }
 
@@ -58,12 +89,22 @@ where
 /// PDU that can be decoded from a binary input and provided context.
 pub trait DecodeWithContext<'de>: Sized + NeedsContext {
     /// Decodes PDU from a binary input with provided context.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to decode the message
+    /// (e.g., too little data passed).
     fn decode_with_context(src: &'de [u8], ctx: Self::Context<'_>) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_cursor_with_context(&mut cursor, ctx)
     }
 
     /// Decodes PDU from a [`ReadCursor`] with provided context.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to decode the message
+    /// (e.g., too little data passed).
     fn decode_cursor_with_context(src: &mut ReadCursor<'de>, ctx: Self::Context<'_>) -> Result<Self, Error>;
 }
 
@@ -71,6 +112,10 @@ pub trait DecodeWithContext<'de>: Sized + NeedsContext {
 ///
 /// If more bytes are required to form the next frame, `Ok(None)` is returned.
 /// If a full frame is available, the bytes are consumed and `Ok(Some(frame))` is returned.
+///
+/// # Errors
+///
+/// Returns an error in case finding a frame length using `find_frame_length_fn` failed.
 #[cfg(feature = "bytes")]
 pub fn decode_frame<F>(src: &mut bytes::BytesMut, find_frame_length_fn: F) -> Result<Option<bytes::Bytes>, Error>
 where

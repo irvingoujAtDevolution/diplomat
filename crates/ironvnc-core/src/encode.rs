@@ -7,6 +7,11 @@ use crate::{Error, TypeTag, WriteBuf, WriteCursor};
 /// This trait is object-safe and may be used in a dynamic context.
 pub trait Encode {
     /// Encodes this PDU in-place into the provided buffer and returns the number of bytes written.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to encode the message
+    /// (e.g., the provided buffer is too small).
     fn encode(&self, dst: &mut [u8]) -> Result<usize, Error> {
         let mut cursor = WriteCursor::new(dst);
         self.encode_cursor(&mut cursor)?;
@@ -14,9 +19,19 @@ pub trait Encode {
     }
 
     /// Encodes this PDU in-place using the provided [`WriteCursor`].
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to encode the message
+    /// (e.g., the provided buffer is too small).
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error>;
 
     /// Same as [`Encode::encode`] but resizes the buffer when it is too small to fit the PDU.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to encode the message
+    /// (e.g., the provided buffer is too small).
     fn encode_buf(&self, buf: &mut WriteBuf) -> Result<usize, Error> {
         let frame_length = self.frame_length();
         let dst = buf.unfilled_to(frame_length);
@@ -27,6 +42,11 @@ pub trait Encode {
     }
 
     /// Same as [`Encode::encode`] but allocates and returns a new buffer each time.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to encode the message
+    /// (e.g., the provided buffer is too small).
     fn encode_vec(&self) -> Result<Vec<u8>, Error> {
         let frame_length = self.frame_length();
         let mut buf = ::alloc::vec![0; frame_length];
@@ -36,21 +56,41 @@ pub trait Encode {
     }
 
     /// Computes size in bytes required for encoding of this PDU.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to encode the message
+    /// (e.g., the provided buffer is too small).
     fn frame_length(&self) -> usize;
 }
 
 /// The trait which unifies the encoding for a different PDU's bodies that implement it.
 pub trait EncodeBody {
     /// Encodes this PDU's body in-place into the provided buffer.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to encode the message
+    /// (e.g., the provided buffer is too small).
     fn encode_body(&self, dst: &mut [u8]) -> Result<(), Error> {
         let mut cursor = WriteCursor::new(dst);
         self.encode_body_cursor(&mut cursor)
     }
 
     /// Encodes this PDU's body in-place into the provided buffer.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to encode the message
+    /// (e.g., the provided buffer is too small).
     fn encode_body_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error>;
 
     /// Computes size in bytes required for encoding of this PDU's body.
+    ///
+    /// # Errors
+    ///
+    /// An error can be returned in case it's not possible to encode the message
+    /// (e.g., the provided buffer is too small).
     fn body_length(&self) -> usize;
 }
 
@@ -69,6 +109,11 @@ where
 }
 
 /// Encodes and appends the PDU to the provided buffer.
+///
+/// # Errors
+///
+/// An error can be returned in case it's not possible to encode the message
+/// (e.g., the message is not valid).
 #[cfg(feature = "bytes")]
 pub fn encode_frame<T: Encode>(item: &T, buf: &mut bytes::BytesMut) -> Result<(), Error> {
     let initial_buf_len = buf.len();
