@@ -44,7 +44,16 @@ impl Encoding for Raw {
         let width = usize::from(rect_width);
         let height = usize::from(rect_height);
         let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
-        let len = width * height * bytes_per_pixel;
+
+        let pixels_count = width.checked_mul(height).ok_or(Error::FieldTooBig {
+            name: "RawEncoding",
+            field: "width * height",
+        })?;
+
+        let len = pixels_count.checked_mul(bytes_per_pixel).ok_or(Error::FieldTooBig {
+            name: "RawEncoding",
+            field: "pixels_count * bytes_per_pixel",
+        })?;
         Ok(Some(len))
     }
 }
@@ -77,12 +86,27 @@ impl Encoding for Cursor {
     ) -> Result<Option<usize>, Error> {
         let width = usize::from(rect_width);
         let height = usize::from(rect_height);
-        let byte_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
+        let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
 
-        let pixels_size = width * height * byte_per_pixel;
+        let pixels_count = width.checked_mul(height).ok_or(Error::FieldTooBig {
+            name: "Cursor",
+            field: "width * height",
+        })?;
+        let pixels_size = pixels_count.checked_mul(bytes_per_pixel).ok_or(Error::FieldTooBig {
+            name: "Cursor",
+            field: "pixels_size",
+        })?;
+
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`width` and `height` are checked above to be good"
+        )]
         let bitmask_size = width.div_ceil(8) * height;
 
-        let size = pixels_size + bitmask_size;
+        let size = pixels_size.checked_add(bitmask_size).ok_or(Error::FieldTooBig {
+            name: "CursorImage",
+            field: "size",
+        })?;
 
         Ok(Some(size))
     }
@@ -125,12 +149,27 @@ impl<'de> CursorImage<'de> {
 
         let width = usize::from(rect_width);
         let height = usize::from(rect_height);
-        let byte_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
+        let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
 
-        let pixels_size = width * height * byte_per_pixel;
+        let pixels_count = width.checked_mul(height).ok_or(Error::FieldTooBig {
+            name: "CursorImage",
+            field: "pixels_count",
+        })?;
+        let pixels_size = pixels_count.checked_mul(bytes_per_pixel).ok_or(Error::FieldTooBig {
+            name: "CursorImage",
+            field: "width * height",
+        })?;
+
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`width` and `height` are checked above to be good"
+        )]
         let bitmask_size = width.div_ceil(8) * height;
 
-        let size = pixels_size + bitmask_size;
+        let size = pixels_size.checked_add(bitmask_size).ok_or(Error::FieldTooBig {
+            name: "CursorImage",
+            field: "size",
+        })?;
 
         ensure_size!(name: "CursorImage", in: src, size: size);
         let data = src.read_slice(size);

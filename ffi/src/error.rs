@@ -28,6 +28,7 @@ impl From<ironvnc::core::Error> for Box<ffi::IronVncError> {
             ironvnc::core::Error::NotEnoughBytes { .. } => IronVncErrorKind::NotEnoughBytes,
             ironvnc::core::Error::InvalidMessage { .. } => IronVncErrorKind::InvalidMessage,
             ironvnc::core::Error::UnexpectedMessageType { .. } => IronVncErrorKind::UnexpectedMessageType,
+            ironvnc::core::Error::FieldTooBig { .. } => IronVncErrorKind::FieldTooBig,
             ironvnc::core::Error::Other { .. } => IronVncErrorKind::Generic,
         };
 
@@ -79,6 +80,8 @@ pub mod ffi {
         NotEnoughBytes,
         #[error("invalid message")]
         InvalidMessage,
+        #[error("field too big")]
+        FieldTooBig,
         #[error("Invalid message type")]
         UnexpectedMessageType,
         #[error("connector error")]

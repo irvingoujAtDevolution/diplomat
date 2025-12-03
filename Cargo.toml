@@ -97,6 +97,7 @@ unnecessary_safety_comment = "warn"
 missing_safety_doc = "warn"
 
 # == Correctness == #
+#arithmetic_side_effects = "warn"
 as_underscore = "warn"
 as_conversions = "warn"
 filetype_is_file = "warn"

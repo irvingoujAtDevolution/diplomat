@@ -178,7 +178,16 @@ impl FindLength for DhChallenge<'_> {
                 .expect("`bytes` is checked to have at least 4 bytes"),
         );
 
-        Ok(Some(Self::FIXED_PART_SIZE + usize::from(key_len) * 2))
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "can't overflow as `key_len` is never more than u16::MAX"
+        )]
+        let keys_size = usize::from(key_len) * 2;
+        let frame_length = Self::FIXED_PART_SIZE.checked_add(keys_size).ok_or(Error::FieldTooBig {
+            name: Self::NAME,
+            field: "frame_length",
+        })?;
+        Ok(Some(frame_length))
     }
 }
 
@@ -203,7 +212,11 @@ impl Encode for DhChallenge<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.prime_modulus.len() + self.public_value.len()
+        let frame_length = Self::FIXED_PART_SIZE
+            .saturating_add(self.prime_modulus.len())
+            .saturating_add(self.public_value.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -214,7 +227,12 @@ impl<'a, 'de: 'a> Decode<'de> for DhChallenge<'a> {
         let generator = src.read_u16();
         let key_len = usize::from(src.read_u16());
 
-        ensure_size!(in: src, size: key_len * 2);
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "can't overflow as `key_len` is never more than u16::MAX"
+        )]
+        let keys_size = key_len * 2;
+        ensure_size!(in: src, size: keys_size);
 
         let prime_modulus = src.read_slice(key_len);
         let server_public_key = src.read_slice(key_len);
@@ -260,7 +278,8 @@ impl<'a> DhResponse<'a> {
     }
 
     pub fn read(key_size: usize, src: &mut ReadCursor<'a>) -> Result<Self, Error> {
-        ensure_size!(in: src, size: key_size + DH_CREDENTIALS_LEN);
+        ensure_size!(in: src, size: key_size);
+        ensure_size!(in: src, size: DH_CREDENTIALS_LEN);
 
         Ok(Self {
             encrypted_credentials: src.read_slice(DH_CREDENTIALS_LEN).into(),
@@ -293,6 +312,10 @@ impl Encode for DhResponse<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.encrypted_credentials.len() + self.client_public_key.len()
+        let frame_length = Self::FIXED_PART_SIZE
+            .saturating_add(self.encrypted_credentials.len())
+            .saturating_add(self.client_public_key.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }

@@ -6,9 +6,9 @@ use core::fmt;
 use core::fmt::Debug;
 
 use ironvnc_core::{
-    Decode, Encode, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint, VncStr, WriteCursor,
-    check_fixed_part_size, decode_string, encode_string, ensure_fixed_part_size, impl_pdu_borrowing, impl_pdu_pod,
-    string_check_length,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint, StaticName as _, VncStr,
+    WriteCursor, check_fixed_part_size, decode_string, encode_string, ensure_fixed_part_size, impl_pdu_borrowing,
+    impl_pdu_pod, string_check_length,
 };
 
 pub trait ServerInit: Send + Sync + Debug {
@@ -167,7 +167,12 @@ impl FindLength for Rfc6143ServerInit<'_> {
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         check_fixed_part_size!(in: bytes);
         let name_len = string_check_length!(in: bytes, offset: Self::FIXED_PART_SIZE - 4, field: "name");
-        Ok(Some(Self::FIXED_PART_SIZE + name_len))
+
+        let frame_length = Self::FIXED_PART_SIZE.checked_add(name_len).ok_or(Error::FieldTooBig {
+            name: Self::NAME,
+            field: "frame_length",
+        })?;
+        Ok(Some(frame_length))
     }
 }
 
@@ -184,7 +189,9 @@ impl Encode for Rfc6143ServerInit<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.name.len()
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(self.name.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

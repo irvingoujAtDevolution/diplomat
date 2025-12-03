@@ -31,6 +31,12 @@ pub enum Error {
         /// Received message type.
         got: u8,
     },
+    FieldTooBig {
+        /// The message name.
+        name: &'static str,
+        /// The message field.
+        field: &'static str,
+    },
     /// Catch-all variant for handling unforeseen errors.
     Other {
         /// More context about the problem.
@@ -64,6 +70,9 @@ impl fmt::Display for Error {
             }
             Error::UnexpectedMessageType { name, got } => {
                 write!(f, "invalid message type ({got}) for {name}")
+            }
+            Error::FieldTooBig { name, field } => {
+                write!(f, "{field} of {name} is too big")
             }
             Error::Other { context } => {
                 write!(f, "other: {}", context.context)?;

@@ -183,11 +183,21 @@ impl FindLength for SecurityListV37<'_> {
         check_fixed_part_size!(in: bytes);
 
         let additional_length = match bytes[0] {
-            0 => string_check_length!(in: bytes, offset: 1, field: "reason") + 4,
+            0 => string_check_length!(in: bytes, offset: 1, field: "reason")
+                .checked_add(4)
+                .ok_or(Error::FieldTooBig {
+                    name: Self::NAME,
+                    field: "string length",
+                })?,
             1.. => usize::from(bytes[0]) * SecurityType::U8_LENGTH, // number-of-security-types * U8
         };
 
-        let total_length = Self::FIXED_PART_SIZE + additional_length;
+        let total_length = Self::FIXED_PART_SIZE
+            .checked_add(additional_length)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "length",
+            })?;
 
         Ok(Some(total_length))
     }
@@ -225,10 +235,12 @@ impl Encode for SecurityListV37<'_> {
     fn frame_length(&self) -> usize {
         let additional_length = match self {
             SecurityListV37::Success { security_types } => security_types.len() * SecurityType::U8_LENGTH,
-            SecurityListV37::Failure { reason } => reason.len() + 4,
+            SecurityListV37::Failure { reason } => reason.len().saturating_add(4),
         };
 
-        Self::FIXED_PART_SIZE + additional_length
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(additional_length);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -344,11 +356,22 @@ impl FindLength for SecurityChoiceV33<'_> {
                 .try_into()
                 .expect("`bytes` is checked to have at least 4 bytes"),
         ) {
-            0 => string_check_length!(in: bytes, offset: 4, field: "reason") + 4,
+            0 => string_check_length!(in: bytes, offset: 4, field: "reason")
+                .checked_add(4)
+                .ok_or(Error::FieldTooBig {
+                    name: Self::NAME,
+                    field: "string length",
+                })?,
             1.. => 0,
         };
 
-        Ok(Some(Self::FIXED_PART_SIZE + additional_length))
+        let frame_length = Self::FIXED_PART_SIZE
+            .checked_add(additional_length)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            })?;
+        Ok(Some(frame_length))
     }
 }
 
@@ -390,10 +413,12 @@ impl Encode for SecurityChoiceV33<'_> {
     fn frame_length(&self) -> usize {
         let additional_length = match self {
             SecurityChoiceV33::Success { .. } => 0,
-            SecurityChoiceV33::Failure { reason } => reason.len() + 4,
+            SecurityChoiceV33::Failure { reason } => reason.len().saturating_add(4),
         };
 
-        Self::FIXED_PART_SIZE + additional_length
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(additional_length);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -471,11 +496,23 @@ impl FindLength for SecurityResultV38<'_> {
                 .try_into()
                 .expect("`bytes` is checked to have at least 4 bytes"),
         ) {
-            1..=2 => string_check_length!(in: bytes, offset: 4, field: "reason") + 4,
+            1..=2 => string_check_length!(in: bytes, offset: 4, field: "reason")
+                .checked_add(4)
+                .ok_or(Error::FieldTooBig {
+                    name: Self::NAME,
+                    field: "string length",
+                })?,
             0 | 3.. => 0,
         };
 
-        Ok(Some(Self::FIXED_PART_SIZE + additional_length))
+        let frame_length = Self::FIXED_PART_SIZE
+            .checked_add(additional_length)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            })?;
+
+        Ok(Some(frame_length))
     }
 }
 
@@ -502,11 +539,13 @@ impl Encode for SecurityResultV38<'_> {
         let additional_length = match self {
             SecurityResultV38::Ok => 0,
             SecurityResultV38::Failed { reason } | SecurityResultV38::FailedTooManyAttempts { reason } => {
-                reason.len() + 4
+                reason.len().saturating_add(4)
             }
         };
 
-        Self::FIXED_PART_SIZE + additional_length
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(additional_length);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

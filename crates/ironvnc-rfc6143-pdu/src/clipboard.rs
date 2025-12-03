@@ -27,8 +27,14 @@ impl FindLength for Rfc6143Clipboard<'_> {
         })?;
 
         let length: usize = cast_length!(length, "VncClipboardBody", "body length")?;
+        let Some(frame_length) = Self::FIXED_PART_SIZE.checked_add(length) else {
+            return Err(Error::FieldTooBig {
+                name: "VncClipboardBody",
+                field: "frame_length",
+            });
+        };
 
-        Ok(Some(Self::FIXED_PART_SIZE + length))
+        Ok(Some(frame_length))
     }
 }
 
@@ -46,7 +52,9 @@ impl Encode for Rfc6143Clipboard<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.text.as_bytes().len()
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(self.text.as_bytes().len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

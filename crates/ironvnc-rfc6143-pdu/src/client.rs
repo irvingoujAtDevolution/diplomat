@@ -134,6 +134,7 @@ impl<'de> DecodeBody<'de> for SetPixelFormat {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct SetEncodings {
+    // INVARIANT: `encodings.len()` is less than u16::MAX.
     pub encodings: Vec<EncodingId>,
 }
 
@@ -162,6 +163,10 @@ impl BodyFindLength for SetEncodings {
                 .expect("`bytes` is checked to have at least 3 bytes"),
         ));
 
+        #[expect(clippy::arithmetic_side_effects, reason = "can't overflow")]
+        // The maximum number of encodings is 65,535 (u16::MAX). If we do,
+        // 65,535 * 4 (EncodingId::S32_LENGTH) + 3 (Self::BODY_FIXED_PART_SIZE) = 262,143.
+        // Which is even less than u32::MAX.
         Ok(Some(
             Self::BODY_FIXED_PART_SIZE + number_of_encodings * EncodingId::S32_LENGTH,
         ))
@@ -184,7 +189,9 @@ impl EncodeBody for SetEncodings {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE + self.encodings.len() * EncodingId::S32_LENGTH
+        #[expect(clippy::arithmetic_side_effects, reason = "can't overflow per invariant")]
+        let body_length = Self::BODY_FIXED_PART_SIZE + self.encodings.len() * EncodingId::S32_LENGTH;
+        body_length
     }
 }
 
@@ -196,7 +203,9 @@ impl<'de> DecodeBody<'de> for SetEncodings {
 
         let number_of_encodings = usize::from(src.read_u16());
 
-        ensure_size!(in: src, size: number_of_encodings * EncodingId::S32_LENGTH);
+        #[expect(clippy::arithmetic_side_effects, reason = "can't overflow per invariant")]
+        let size = number_of_encodings * EncodingId::S32_LENGTH;
+        ensure_size!(in: src, size: size);
 
         let encodings = core::iter::repeat_with(|| EncodingId::from(src.read_i32()))
             .take(number_of_encodings)

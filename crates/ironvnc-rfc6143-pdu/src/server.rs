@@ -107,7 +107,7 @@ impl BodyFindLengthWithCtx for FramebufferUpdate<'_> {
 
         let number_of_rectangles = usize::from(src.read_u16());
 
-        let mut size_for_all_rectangles = 0;
+        let mut size_for_all_rectangles = 0usize;
 
         for _ in 0..number_of_rectangles {
             let Some(rectangle_size) = Rectangle::find_length(src.remaining(), ctx.encoding_set, &ctx.pixel_format)?
@@ -115,7 +115,13 @@ impl BodyFindLengthWithCtx for FramebufferUpdate<'_> {
                 return Ok(None);
             };
 
-            size_for_all_rectangles += rectangle_size;
+            size_for_all_rectangles =
+                size_for_all_rectangles
+                    .checked_add(rectangle_size)
+                    .ok_or(Error::FieldTooBig {
+                        name: Self::NAME,
+                        field: "size_for_all_rectangles",
+                    })?;
 
             // Stop parsing after we receive LastRect
             if is_last_rect(rectangle_size, src.remaining()) {
@@ -125,7 +131,14 @@ impl BodyFindLengthWithCtx for FramebufferUpdate<'_> {
             src.advance(rectangle_size);
         }
 
-        return Ok(Some(Self::BODY_FIXED_PART_SIZE + size_for_all_rectangles));
+        let frame_size = Self::BODY_FIXED_PART_SIZE
+            .checked_add(size_for_all_rectangles)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_size",
+            })?;
+
+        return Ok(Some(frame_size));
 
         fn is_last_rect(rectangle_size: usize, bytes: &[u8]) -> bool {
             if rectangle_size != RectangleHeader::FIXED_PART_SIZE {
@@ -157,8 +170,9 @@ impl EncodeBody for FramebufferUpdate<'_> {
     fn body_length(&self) -> usize {
         let mut len = Self::BODY_FIXED_PART_SIZE;
         for rectangle in self.rectangles.iter() {
-            len += rectangle.length();
+            len = len.saturating_add(rectangle.length());
         }
+        debug_assert_ne!(len, usize::MAX);
         len
     }
 }
@@ -263,6 +277,7 @@ impl Color {
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct SetColorMapEntries {
     pub first_color: u16,
+    // INVARIANT: `colors.len()` < u16::MAX.
     pub colors: Vec<Color>,
 }
 
@@ -291,7 +306,13 @@ impl BodyFindLength for SetColorMapEntries {
                 .expect("`bytes` is checked to have at least 5 bytes"),
         ));
 
-        Ok(Some(Self::BODY_FIXED_PART_SIZE + number_of_colors * Color::SIZE))
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "can't overflow as `number_of_colors` can't be more than u16::MAX"
+        )]
+        let body_length = Self::BODY_FIXED_PART_SIZE + number_of_colors * Color::SIZE;
+
+        Ok(Some(body_length))
     }
 }
 
@@ -309,7 +330,9 @@ impl EncodeBody for SetColorMapEntries {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE + self.colors.len() * Color::SIZE
+        #[expect(clippy::arithmetic_side_effects, reason = "can't overflow per invariant")]
+        let body_length = Self::BODY_FIXED_PART_SIZE + self.colors.len() * Color::SIZE;
+        body_length
     }
 }
 
@@ -324,7 +347,9 @@ impl<'de> DecodeBody<'de> for SetColorMapEntries {
             colors: {
                 let number_of_color = usize::from(src.read_u16());
 
-                ensure_size!(in: src, size: number_of_color * Color::SIZE);
+                #[expect(clippy::arithmetic_side_effects, reason = "can't overflow per invariant")]
+                let colors_size = number_of_color * Color::SIZE;
+                ensure_size!(in: src, size: colors_size);
 
                 let mut colors = Vec::with_capacity(number_of_color);
                 for _ in 0..number_of_color {
