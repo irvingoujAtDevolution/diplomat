@@ -125,10 +125,10 @@ where
         return Ok(None);
     };
 
-    if src.len() < expected_frame_length {
+    if let Some(reserve_amount) = expected_frame_length.checked_sub(src.len()) {
         // The full packet has not arrived yet.
         // Reserve enough space in the buffer to fit the whole frame (good performance-wise).
-        src.reserve(expected_frame_length - src.len());
+        src.reserve(reserve_amount);
 
         // Inform the caller that more bytes are required to form the next frame.
         return Ok(None);

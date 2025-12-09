@@ -834,7 +834,9 @@ impl<'data> Rectangle<'data> {
 
     /// Returns a length of a [`Rectangle`]'s data.
     pub fn length(&self) -> usize {
-        RectangleHeader::FIXED_PART_SIZE + self.encoding_data.len()
+        let out = RectangleHeader::FIXED_PART_SIZE.saturating_add(self.encoding_data.len());
+        debug_assert_ne!(out, usize::MAX);
+        out
     }
 
     /// Reads [`Rectangle`] from a [`ReadCursor`].
@@ -906,7 +908,14 @@ impl<'data> Rectangle<'data> {
             return Ok(None);
         };
 
-        Ok(Some(RectangleHeader::FIXED_PART_SIZE + encoding_data_length))
+        let Some(length) = RectangleHeader::FIXED_PART_SIZE.checked_add(encoding_data_length) else {
+            return Err(Error::FieldTooBig {
+                name: "RectangleHeader",
+                field: "encoding_data_length",
+            });
+        };
+
+        Ok(Some(length))
     }
 
     /// Consumes the `Self` and returns [`OwnedRectangle`].
@@ -939,7 +948,11 @@ impl<'data> crate::ArbitraryWithContext<'data> for Rectangle<'data> {
             header.height,
         ) {
             // Generate remaining payload
-            Ok(Some(length)) => encoding_data.extend_from_slice(u.bytes(length - tag_length)?),
+            Ok(Some(length)) => {
+                debug_assert!(tag_length <= length);
+                let remaining_payload_length = length.saturating_sub(tag_length);
+                encoding_data.extend_from_slice(u.bytes(remaining_payload_length)?);
+            }
             // Tell the fuzzer the format was incorrect
             Ok(None) | Err(_) => return Err(arbitrary::Error::IncorrectFormat),
         }

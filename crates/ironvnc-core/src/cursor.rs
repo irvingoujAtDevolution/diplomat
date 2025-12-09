@@ -21,7 +21,8 @@ impl<'a> ReadCursor<'a> {
 
     /// Returns the size of the remaining bytes.
     pub fn len(&self) -> usize {
-        self.inner.len() - self.pos
+        debug_assert!(self.pos <= self.inner.len());
+        self.inner.len().saturating_sub(self.pos)
     }
 
     /// Returns `true` if there are no bytes left.
@@ -62,8 +63,9 @@ impl<'a> ReadCursor<'a> {
     /// Panics on unsuccessful conversion.
     #[track_caller]
     pub fn read_array<const N: usize>(&mut self) -> [u8; N] {
-        let bytes = &self.inner[self.pos..self.pos + N];
-        self.pos += N;
+        let bytes = &self.inner[self.pos..][..N];
+        self.pos = self.pos.saturating_add(N);
+        debug_assert_ne!(self.pos, usize::MAX);
         bytes.try_into().expect("N-elements array")
     }
 
@@ -74,8 +76,9 @@ impl<'a> ReadCursor<'a> {
     /// Panics on out-of-bounds access.
     #[track_caller]
     pub fn read_slice(&mut self, n: usize) -> &'a [u8] {
-        let bytes = &self.inner[self.pos..self.pos + n];
-        self.pos += n;
+        let bytes = &self.inner[self.pos..][..n];
+        self.pos = self.pos.saturating_add(n);
+        debug_assert_ne!(self.pos, usize::MAX);
         bytes
     }
 
@@ -220,7 +223,7 @@ impl<'a> ReadCursor<'a> {
     /// Panics on unsuccessful conversion.
     #[track_caller]
     pub fn peek<const N: usize>(&mut self) -> [u8; N] {
-        self.inner[self.pos..self.pos + N].try_into().expect("N-elements array")
+        self.inner[self.pos..][..N].try_into().expect("N-elements array")
     }
 
     /// Gets `N` elements from the underlying in-memory buffer. Does not update the internal pointer.
@@ -230,7 +233,7 @@ impl<'a> ReadCursor<'a> {
     /// Panics on out-of-bounds access.
     #[track_caller]
     pub fn peek_slice(&mut self, n: usize) -> &'a [u8] {
-        &self.inner[self.pos..self.pos + n]
+        &self.inner[self.pos..][..n]
     }
 
     /// Gets 8-bits unsigned integer from the underlying in-memory buffer. Does not update the internal pointer.
@@ -253,30 +256,30 @@ impl<'a> ReadCursor<'a> {
 
     /// Advances the pointer of the cursor on a given `len`.
     pub fn advance(&mut self, len: usize) {
-        self.pos += len;
+        self.pos = self.pos.saturating_add(len);
+        debug_assert_ne!(self.pos, usize::MAX);
     }
 
     /// Creates new [`ReadCursor`], advanced on a given `len` from `Self`.
     #[must_use]
     pub fn advanced(&'a self, len: usize) -> ReadCursor<'a> {
-        ReadCursor {
-            inner: self.inner,
-            pos: self.pos + len,
-        }
+        let pos = self.pos.saturating_add(len);
+        debug_assert_ne!(pos, usize::MAX);
+        ReadCursor { inner: self.inner, pos }
     }
 
     /// Rewinds pointer of a cursor on a given `len`.
     pub fn rewind(&mut self, len: usize) {
-        self.pos -= len;
+        debug_assert!(self.pos >= len);
+        self.pos = self.pos.saturating_sub(len);
     }
 
     /// Creates new [`ReadCursor`], rewound on a given `len` from `Self`.
     #[must_use]
     pub fn rewound(&'a self, len: usize) -> ReadCursor<'a> {
-        ReadCursor {
-            inner: self.inner,
-            pos: self.pos - len,
-        }
+        debug_assert!(self.pos >= len);
+        let pos = self.pos.saturating_sub(len);
+        ReadCursor { inner: self.inner, pos }
     }
 }
 
@@ -301,7 +304,8 @@ impl<'a> WriteCursor<'a> {
 
     /// Returns the size of the remaining bytes.
     pub fn len(&self) -> usize {
-        self.inner.len() - self.pos
+        debug_assert!(self.pos <= self.inner.len());
+        self.inner.len().saturating_sub(self.pos)
     }
 
     /// Returns `true` if there are no bytes left.
@@ -350,8 +354,9 @@ impl<'a> WriteCursor<'a> {
     /// Panics on out-of-bounds access.
     #[track_caller]
     pub fn write_array<const N: usize>(&mut self, array: &[u8; N]) {
-        self.inner[self.pos..self.pos + N].copy_from_slice(array);
-        self.pos += N;
+        self.inner[self.pos..][..N].copy_from_slice(array);
+        self.pos = self.pos.saturating_add(N);
+        debug_assert_ne!(self.pos, usize::MAX);
     }
 
     /// Writes a given slice of bytes into the underlying in-memory buffer.
@@ -362,8 +367,9 @@ impl<'a> WriteCursor<'a> {
     #[track_caller]
     pub fn write_slice(&mut self, slice: &[u8]) {
         let n = slice.len();
-        self.inner[self.pos..self.pos + n].copy_from_slice(slice);
-        self.pos += n;
+        self.inner[self.pos..][..n].copy_from_slice(slice);
+        self.pos = self.pos.saturating_add(n);
+        debug_assert_ne!(self.pos, usize::MAX);
     }
 
     /// Writes 8-bits unsigned integer into the underlying in-memory buffer.
@@ -502,29 +508,29 @@ impl<'a> WriteCursor<'a> {
 
     /// Advances the pointer of the cursor on a given `len`.`
     pub fn advance(&mut self, len: usize) {
-        self.pos += len;
+        self.pos = self.pos.saturating_add(len);
+        debug_assert_ne!(self.pos, usize::MAX);
     }
 
     /// Creates new [`ReadCursor`], advanced on a given `len` from `Self`.
     #[must_use]
     pub fn advanced(&'a mut self, len: usize) -> WriteCursor<'a> {
-        WriteCursor {
-            inner: self.inner,
-            pos: self.pos + len,
-        }
+        let pos = self.pos.saturating_add(len);
+        debug_assert_ne!(self.pos, usize::MAX);
+        WriteCursor { inner: self.inner, pos }
     }
 
     /// Rewinds pointer of a cursor on a given `len`.
     pub fn rewind(&mut self, len: usize) {
-        self.pos -= len;
+        debug_assert!(len <= self.pos);
+        self.pos = self.pos.saturating_sub(len);
     }
 
     /// Creates new [`ReadCursor`], rewound on a given `len` from `Self`.
     #[must_use]
     pub fn rewound(&'a mut self, len: usize) -> WriteCursor<'a> {
-        WriteCursor {
-            inner: self.inner,
-            pos: self.pos - len,
-        }
+        debug_assert!(len <= self.pos);
+        let pos = self.pos.saturating_sub(len);
+        WriteCursor { inner: self.inner, pos }
     }
 }

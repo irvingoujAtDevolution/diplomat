@@ -104,7 +104,9 @@ where
     }
 
     fn frame_length(&self) -> usize {
-        1 /* message-type */ + self.body_length() /* body */
+        let out = 1usize /* message-type */ .saturating_add(self.body_length()) /* body */;
+        debug_assert_ne!(out, usize::MAX);
+        out
     }
 }
 
@@ -120,7 +122,13 @@ pub fn encode_frame<T: Encode>(item: &T, buf: &mut bytes::BytesMut) -> Result<()
     let frame_length = item.frame_length();
 
     // Resize the destination buffer such that the whole frame can be written to it.
-    buf.resize(initial_buf_len + frame_length, 0);
+    let Some(to_resize) = initial_buf_len.checked_add(frame_length) else {
+        return Err(Error::FieldTooBig {
+            name: "encode_frame",
+            field: "destination buffer resize size",
+        });
+    };
+    buf.resize(to_resize, 0);
 
     // Encode in-place at the end.
     let dst = &mut buf[initial_buf_len..];

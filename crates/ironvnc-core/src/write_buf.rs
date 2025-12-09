@@ -66,8 +66,10 @@ impl WriteBuf {
     /// Ensures initialized and unfilled portion of the buffer is big enough for `additional` more bytes.
     #[inline]
     pub fn initialize(&mut self, additional: usize) {
-        if self.inner.len() < self.filled + additional {
-            self.inner.resize(self.filled + additional, 0);
+        let resize_to = self.filled.saturating_add(additional);
+        debug_assert_ne!(resize_to, usize::MAX);
+        if self.inner.len() < resize_to {
+            self.inner.resize(resize_to, 0);
         }
     }
 
@@ -76,7 +78,7 @@ impl WriteBuf {
     #[inline]
     pub fn unfilled_to(&mut self, n: usize) -> &mut [u8] {
         self.initialize(n);
-        &mut self.inner[self.filled..self.filled + n]
+        &mut self.inner[self.filled..][..n]
     }
 
     /// Returns a mutable reference to the unfilled part of the buffer.
@@ -89,8 +91,9 @@ impl WriteBuf {
     #[inline]
     pub fn write_array<const N: usize>(&mut self, array: [u8; N]) {
         self.initialize(N);
-        self.inner[self.filled..self.filled + N].copy_from_slice(&array);
-        self.filled += N;
+        self.inner[self.filled..][..N].copy_from_slice(&array);
+        self.filled = self.filled.saturating_add(N);
+        debug_assert_ne!(self.filled, usize::MAX);
     }
 
     /// Writes a slice of bytes into `Self`.
@@ -98,8 +101,9 @@ impl WriteBuf {
     pub fn write_slice(&mut self, slice: &[u8]) {
         let n = slice.len();
         self.initialize(n);
-        self.inner[self.filled..self.filled + n].copy_from_slice(slice);
-        self.filled += n;
+        self.inner[self.filled..][..n].copy_from_slice(slice);
+        self.filled = self.filled.saturating_add(n);
+        debug_assert_ne!(self.filled, usize::MAX);
     }
 
     /// Writes `u8` into `Self`.
@@ -156,7 +160,8 @@ impl WriteBuf {
     /// Advances the buffer’s cursor of `len` bytes.
     #[inline]
     pub fn advance(&mut self, len: usize) {
-        self.filled += len;
+        self.filled = self.filled.saturating_add(len);
+        debug_assert_ne!(self.filled, usize::MAX);
         debug_assert!(self.filled <= self.inner.len());
     }
 }

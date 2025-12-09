@@ -55,7 +55,16 @@ where
 
     fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
         check_fixed_part_size!(in: bytes);
-        Ok(Self::find_body_length(&bytes[1..])?.map(|body_length| body_length + 1))
+        let Some(body_length) = Self::find_body_length(&bytes[1..])? else {
+            return Ok(None);
+        };
+        let Some(length) = body_length.checked_add(1) else {
+            return Err(Error::FieldTooBig {
+                name: T::NAME,
+                field: "frame_length",
+            });
+        };
+        Ok(Some(length))
     }
 }
 
@@ -83,6 +92,15 @@ where
 
     fn find_frame_length_with_ctx(bytes: &[u8], ctx: Self::Context<'_>) -> Result<Option<usize>, Error> {
         check_fixed_part_size!(in: bytes);
-        Ok(Self::find_body_length_with_ctx(&bytes[1..], ctx)?.map(|body_length| body_length + 1))
+        let Some(body_length) = Self::find_body_length_with_ctx(&bytes[1..], ctx)? else {
+            return Ok(None);
+        };
+        let Some(length) = body_length.checked_add(1) else {
+            return Err(Error::FieldTooBig {
+                name: T::NAME,
+                field: "frame_length",
+            });
+        };
+        Ok(Some(length))
     }
 }
