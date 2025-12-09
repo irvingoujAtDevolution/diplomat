@@ -22,7 +22,7 @@ ironrealvnc-pdu.workspace = true
 ironrealvnc-impl.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 ironvnc-session.workspace = true
-bytes = "1.9"
+bytes = "1.11"
 tracing.workspace = true
 
 [lints]
