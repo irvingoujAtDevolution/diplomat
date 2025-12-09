@@ -23,7 +23,7 @@ ironvnc-session.workspace = true
 bytes = "1.11"
 tokio = { version = "1.48", features = ["rt", "macros"] }
 anyhow = "1.0"
-rand_chacha = { version = "0.9", features = ["os_rng"] }
+rand = { version = "0.10.0-rc.5", default-features = false, features = ["chacha", "os_rng", "alloc", "thread_rng"] }
 aes = { version = "0.9.0-rc.2", features = ["zeroize"] }
 cts = "0.7.0-rc.2"
 
@@ -57,8 +57,7 @@ ironvnc-vmware-pdu.workspace = true
 ironvnc-vmware-impl.workspace = true
 ironvnc-stream-filter.workspace = true
 ironvnc-input.workspace = true
-rsa = { version = "0.10.0-rc.9", default-features = false }
-rand = "0.9"
+rsa = { version = "0.10.0-rc.10", default-features = false }
 rstest = "0.26"
 pretty_assertions = "1.4"
 

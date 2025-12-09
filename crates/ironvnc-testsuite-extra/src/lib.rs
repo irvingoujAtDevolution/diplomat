@@ -3,9 +3,10 @@
     unused_crate_dependencies,
     reason = "false positives because there is both a library and a binary"
 )]
+#![allow(clippy::missing_panics_doc)]
 
-use rand_chacha::ChaCha8Rng;
-use rand_chacha::rand_core::{RngCore as _, SeedableRng as _};
+use rand::rngs::{ChaCha8Rng, OsRng};
+use rand::{RngCore as _, SeedableRng as _};
 
 pub mod mock;
 
@@ -16,7 +17,7 @@ pub const HOST_PATH: &str = r"D:\";
 pub const HOST_PATH: &str = "/home/user/";
 
 pub fn random_data(size: usize) -> Vec<u8> {
-    let mut rand = ChaCha8Rng::from_os_rng();
+    let mut rand = ChaCha8Rng::try_from_rng(&mut OsRng).expect("failed to construct ChaCha8Rng");
     let mut buf = vec![0; size];
 
     rand.fill_bytes(&mut buf);
@@ -25,6 +26,6 @@ pub fn random_data(size: usize) -> Vec<u8> {
 }
 
 pub fn make_rand() -> Box<ChaCha8Rng> {
-    let rand = ChaCha8Rng::from_os_rng();
+    let rand = ChaCha8Rng::try_from_rng(&mut OsRng).expect("failed to construct ChaCha8Rng");
     Box::new(rand)
 }

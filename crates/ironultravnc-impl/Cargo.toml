@@ -18,7 +18,7 @@ test = false
 [features]
 default = []
 std = ["ironvnc-core/std", "simd-adler32/std", "ironvnc-file-transfer/std"]
-arbitrary = ["std", "dep:arbitrary", "dep:rand_chacha", "ironvnc-connector/arbitrary", "ironvnc-rfc6143-pdu/arbitrary"]
+arbitrary = ["std", "dep:arbitrary", "dep:rand", "ironvnc-connector/arbitrary", "ironvnc-rfc6143-pdu/arbitrary"]
 
 [dependencies]
 ironvnc-core.workspace = true
@@ -39,7 +39,7 @@ anyhow = "1.0"
 simd-adler32 = { version = "0.3", default-features = false }
 
 # for the MSLogon2 authentication security type
-rand_chacha = { version = "0.9", optional = true, features = ["os_rng"] }
+rand = { version = "0.10.0-rc.5", default-features = false, features = ["chacha", "os_rng"], optional = true}
 cbc = { version = "0.2.0-rc.2", default-features = false }
 cipher = { version = "0.5.0-rc.1", features = ["block-padding"] }
 des = "0.9.0-rc.2"

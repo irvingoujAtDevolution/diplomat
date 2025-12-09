@@ -4,8 +4,8 @@ pub mod ffi {
     use ironvnc::connector::Sequence as _;
     use ironvnc::core::Secret;
     use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
-    use rand_chacha::ChaCha20Rng;
-    use rand_chacha::rand_core::SeedableRng as _;
+    use rand::SeedableRng as _;
+    use rand::rngs::{ChaCha20Rng, OsRng};
 
     use crate::connector::connector_state::ffi::ClientConnectorState;
     use crate::connector::ffi::NextFrameInfo;
@@ -57,10 +57,13 @@ pub mod ffi {
     pub struct GenericAuthIdentity(pub Option<ironvnc::connector::GenericAuthIdentity>);
 
     impl GenericAuthIdentity {
+        /// # Panics
+        ///
+        /// Panics if failed to create a rand.
         pub fn new_with_os_rand(username: &str, password: &str) -> Box<GenericAuthIdentity> {
             let username = if username.is_empty() { None } else { Some(username) };
             let password = if password.is_empty() { None } else { Some(password) };
-            let rand = ChaCha20Rng::from_os_rng();
+            let rand = ChaCha20Rng::try_from_rng(&mut OsRng).expect("failed to build ChaCha20Rng");
 
             Box::new(GenericAuthIdentity(Some(ironvnc::connector::GenericAuthIdentity::new(
                 username.map(String::from),

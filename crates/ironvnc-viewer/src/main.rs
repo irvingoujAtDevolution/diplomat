@@ -16,8 +16,8 @@ use ironvnc_viewer::cli::{Args, Coloring};
 use ironvnc_viewer::file_transfer_ui::NativeFileTransferUiFactory;
 use ironvnc_viewer::select_display::NativeDisplaySelectFactory;
 use ironvnc_viewer::session::{SessionOptions, TunnelSettings, VncSession};
-use rand_chacha::ChaCha20Rng;
-use rand_chacha::rand_core::SeedableRng as _;
+use rand::SeedableRng as _;
+use rand::rngs::{ChaCha20Rng, OsRng};
 use tracing::{debug, error, trace};
 
 fn main() -> anyhow::Result<()> {
@@ -49,7 +49,7 @@ fn main() -> anyhow::Result<()> {
 
     let enable_clipboard = !args.disable_clipboard;
 
-    let rand = ChaCha20Rng::from_os_rng();
+    let rand = ChaCha20Rng::try_from_rng(&mut OsRng).expect("");
     let vnc_session = VncSession::init(
         host,
         port,

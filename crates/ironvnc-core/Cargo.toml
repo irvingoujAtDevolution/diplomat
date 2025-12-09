@@ -18,7 +18,7 @@ test = false
 [features]
 default = []
 std = []
-arbitrary = ["std", "dep:arbitrary", "rand_core/os_rng"]
+arbitrary = ["std", "dep:arbitrary"]
 bytes = ["dep:bytes"]
 bstr = ["dep:bstr"]
 
@@ -26,7 +26,7 @@ bstr = ["dep:bstr"]
 bytes = { version = "1.11", optional = true }
 bstr = { version = "1.12", optional = true }
 arbitrary = { version = "1", features = ["derive"], optional = true }
-rand_core = "0.9"
+rand_core = "=0.10.0-rc-2"
 zeroize = "1.8"
 
 [lints]

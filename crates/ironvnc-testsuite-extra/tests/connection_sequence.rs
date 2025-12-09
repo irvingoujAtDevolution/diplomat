@@ -19,8 +19,8 @@ use ironvnc_rfc6143_pdu::initialisation::{
     ClientInit, Rfc6143ClientInit, Rfc6143OwnedServerInit, Rfc6143ServerInit, ServerInit as _,
 };
 use ironvnc_rfc6143_pdu::security::{DhChallenge, VncAuthenticationChallenge};
-use rand_chacha::ChaCha20Rng;
-use rand_chacha::rand_core::SeedableRng as _;
+use rand::SeedableRng as _;
+use rand::rngs::ChaCha20Rng;
 use rsa::{BoxedUint, RsaPrivateKey};
 use rstest::rstest;
 
