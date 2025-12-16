@@ -23,26 +23,26 @@ impl FileTransferWindow for NativeFileTransferWindow {
                 entries,
             } => self
                 .file_transfer_ui
-                .queue_message(FileTransferUiMessage::UpdateContent(FileTransferUiContent::Files {
+                .process_message(FileTransferUiMessage::UpdateContent(FileTransferUiContent::Files {
                     directory_path,
                     entries,
-                })),
+                }))?,
             FileTransferWindowContent::Drives { entries } => {
                 self.file_transfer_ui
-                    .queue_message(FileTransferUiMessage::UpdateContent(FileTransferUiContent::Drives {
+                    .process_message(FileTransferUiMessage::UpdateContent(FileTransferUiContent::Drives {
                         entries,
-                    }))
+                    }))?
             }
             FileTransferWindowContent::FileTransferStatus(status) => match status {
                 FileTransferStatus::InProgress(progress) => {
                     self.file_transfer_ui
-                        .queue_message(FileTransferUiMessage::FileTransferStateChanged(
+                        .process_message(FileTransferUiMessage::FileTransferStateChanged(
                             FileTransferState::Ongoing { progress },
-                        ))
+                        ))?
                 }
                 FileTransferStatus::Idle => self
                     .file_transfer_ui
-                    .queue_message(FileTransferUiMessage::FileTransferStateChanged(FileTransferState::Idle)),
+                    .process_message(FileTransferUiMessage::FileTransferStateChanged(FileTransferState::Idle))?,
             },
         }
 
@@ -50,18 +50,19 @@ impl FileTransferWindow for NativeFileTransferWindow {
     }
 
     fn upload_file(&mut self, path: PathBuf) -> anyhow::Result<()> {
-        self.file_transfer_ui.queue_message(FileTransferUiMessage::ItemDropped(
-            path.to_str()
-                .with_context(|| format!("{} is not valid UTF-8 string", path.display()))?
-                .to_owned(),
-        ));
+        self.file_transfer_ui
+            .process_message(FileTransferUiMessage::ItemDropped(
+                path.to_str()
+                    .with_context(|| format!("{} is not valid UTF-8 string", path.display()))?
+                    .to_owned(),
+            ))?;
 
         Ok(())
     }
 
     fn update_ui_settings(&mut self, settings: FileTransferUiSettings) -> anyhow::Result<()> {
         self.file_transfer_ui
-            .queue_message(FileTransferUiMessage::SetSettings(settings));
+            .process_message(FileTransferUiMessage::SetSettings(settings))?;
 
         Ok(())
     }
@@ -76,11 +77,12 @@ impl ChildWindow for NativeFileTransferWindow {
     fn process_window_event(&mut self, event: WindowEvent) -> anyhow::Result<()> {
         match event {
             WindowEvent::DroppedFile(path) => {
-                self.file_transfer_ui.queue_message(FileTransferUiMessage::ItemDropped(
-                    path.to_str()
-                        .with_context(|| format!("{} is not valid UTF-8 string", path.display()))?
-                        .to_owned(),
-                ));
+                self.file_transfer_ui
+                    .process_message(FileTransferUiMessage::ItemDropped(
+                        path.to_str()
+                            .with_context(|| format!("{} is not valid UTF-8 string", path.display()))?
+                            .to_owned(),
+                    ))?;
 
                 Ok(())
             }
@@ -119,7 +121,7 @@ impl FileTransferUiFactory for NativeFileTransferUiFactory {
             window,
             Color::from_rgb8(43, 42, 51),
         )?;
-        iced_window.queue_message(FileTransferUiMessage::SetSettings(ui_settings));
+        iced_window.process_message(FileTransferUiMessage::SetSettings(ui_settings))?;
         Ok(Box::new(NativeFileTransferWindow {
             file_transfer_ui: iced_window,
         }))

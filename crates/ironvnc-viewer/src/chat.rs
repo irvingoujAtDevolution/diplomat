@@ -23,7 +23,7 @@ impl ChildWindow for NativeChat {
 
 impl Chat for NativeChat {
     fn update(&mut self, message: String) -> anyhow::Result<()> {
-        self.chat.queue_message(ChatMessage::ServerMessage(message));
+        self.chat.process_message(ChatMessage::ServerMessage(message))?;
 
         Ok(())
     }

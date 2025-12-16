@@ -1,8 +1,9 @@
 use iced::widget::{button, column, container, scrollable, text};
-use iced::{Element, Task, Theme};
+use iced::{Element, Theme};
 use iced_core::{Color, Length};
-use iced_winit::runtime::Program;
 use ironvnc_softbuffer::RemoteDisplay;
+
+use crate::component::Component;
 
 pub trait DisplaySelector {
     fn select_display(&mut self, display_id: u32);
@@ -28,18 +29,17 @@ impl<S: DisplaySelector> DisplaySelectUi<S> {
     }
 }
 
-impl<S: DisplaySelector> Program for DisplaySelectUi<S> {
+impl<S: DisplaySelector> Component for DisplaySelectUi<S> {
     type Renderer = iced_tiny_skia::Renderer;
     type Theme = Theme;
     type Message = SelectDisplayMessage;
 
-    fn update(&mut self, message: Self::Message) -> Task<Self::Message> {
+    fn update(&mut self, message: Self::Message) {
         match message {
             SelectDisplayMessage::SelectDisplay(display_id) => {
                 self.display_selector.select_display(display_id);
             }
         }
-        Task::none()
     }
 
     fn view(&self) -> iced_core::Element<'_, Self::Message, Self::Theme, Self::Renderer> {

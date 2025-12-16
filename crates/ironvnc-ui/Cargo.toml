@@ -18,10 +18,10 @@ test = false
 [dependencies]
 ironvnc-softbuffer.workspace = true
 tracing.workspace = true
-iced = { version = "0.13", default-features = false, features = ["tiny-skia"] }
-iced_winit = "0.13"
-iced_tiny_skia = "0.13"
-iced_core = "0.13"
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "tokio", "wayland"] }
+iced_winit = "0.14"
+iced_tiny_skia = "0.14"
+iced_core = "0.14"
 anyhow = "1"
 time = { version = "0.3", default-features = false, features = ["macros"] }
 

@@ -1,9 +1,10 @@
 use std::collections::VecDeque;
 
+use iced::Element;
 use iced::widget::{Text, column, container, scrollable, text_input};
-use iced::{Element, Task, Theme};
-use iced_core::{Color, Length};
-use iced_winit::runtime::Program;
+use iced_core::{Color, Length, Theme};
+
+use crate::component::Component;
 
 pub trait ClientChatMessageSender {
     fn send_client_message(&mut self, message: String);
@@ -36,12 +37,12 @@ impl<S: ClientChatMessageSender> ChatUi<S> {
     }
 }
 
-impl<S: ClientChatMessageSender> Program for ChatUi<S> {
+impl<S: ClientChatMessageSender> Component for ChatUi<S> {
     type Renderer = iced_tiny_skia::Renderer;
     type Theme = Theme;
     type Message = ChatMessage;
 
-    fn update(&mut self, message: Self::Message) -> Task<Self::Message> {
+    fn update(&mut self, message: Self::Message) {
         match message {
             ChatMessage::ServerMessage(message) => {
                 if !message.is_empty() {
@@ -59,8 +60,6 @@ impl<S: ClientChatMessageSender> Program for ChatUi<S> {
                 }
             }
         }
-
-        Task::none()
     }
 
     fn view(&self) -> iced_core::Element<'_, Self::Message, Self::Theme, Self::Renderer> {

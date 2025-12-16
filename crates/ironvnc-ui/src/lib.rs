@@ -3,6 +3,7 @@ mod file_transfer_ui;
 mod select_display;
 mod window;
 
+mod component;
 pub(crate) mod custom_elements;
 
 pub use chat::{ChatMessage, ChatUi, ClientChatMessageSender};

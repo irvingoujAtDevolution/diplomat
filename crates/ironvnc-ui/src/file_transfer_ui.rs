@@ -1,14 +1,14 @@
+use iced::Theme;
 use iced::widget::{
     Button, Column, Scrollable, button, checkbox, column, container, progress_bar, row, scrollable, text, text_input,
 };
-use iced::{Task, Theme};
 use iced_core::Length;
-use iced_winit::runtime::Program;
 use ironvnc_softbuffer::{FileTransferUiSettings, RemoteDrive, RemoteItem, RemoteItemType};
 use time::UtcOffset;
 use time::macros::format_description;
 use tracing::warn;
 
+use crate::component::Component;
 use crate::custom_elements::{green_progress_bar, selected_button};
 
 const PARENT_DIR_NAME: &str = "..";
@@ -281,7 +281,7 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
     }
 
     fn compression_checkbox(&self) -> Column<'_, FileTransferUiMessage, Theme, iced_tiny_skia::Renderer> {
-        let mut checkbox = checkbox(COMPRESSION_CHECKBOX_TEXT, self.compression);
+        let mut checkbox = checkbox(self.compression).label(COMPRESSION_CHECKBOX_TEXT);
         if self.ui_settings.compression {
             checkbox = checkbox.on_toggle(FileTransferUiMessage::CompressionCheckboxToggled)
         }
@@ -292,12 +292,12 @@ impl<S: FileTransferUiMessageSender> FileTransferUi<S> {
     }
 }
 
-impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
+impl<S: FileTransferUiMessageSender> Component for FileTransferUi<S> {
     type Renderer = iced_tiny_skia::Renderer;
     type Theme = Theme;
     type Message = FileTransferUiMessage;
 
-    fn update(&mut self, message: Self::Message) -> Task<Self::Message> {
+    fn update(&mut self, message: Self::Message) {
         match message {
             FileTransferUiMessage::OpenDrive(drive) => {
                 self.selected = None;
@@ -379,7 +379,7 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
             FileTransferUiMessage::CompressionCheckboxToggled(value) => self.compression = value,
             FileTransferUiMessage::FileTransferStateChanged(state) => {
                 if let FileTransferState::Idle = state {
-                    let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
+                    self.update(FileTransferUiMessage::ReloadCurrentDirectory);
                 }
                 self.file_transfer_progress = state;
             }
@@ -387,14 +387,14 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
                 let path = self.current_directory.directory_path.clone();
 
                 self.file_transfer_ui.delete_item(path, file_name);
-                let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
+                self.update(FileTransferUiMessage::ReloadCurrentDirectory);
             }
             FileTransferUiMessage::CreateDirectory => {
                 if let InputState::Create { name } = &self.input_state {
                     let parent = self.current_directory.directory_path.clone();
 
                     self.file_transfer_ui.create_directory(parent, name.to_owned());
-                    let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
+                    self.update(FileTransferUiMessage::ReloadCurrentDirectory);
                 }
             }
             FileTransferUiMessage::ChangeInputState(new_state) => self.input_state = new_state,
@@ -409,7 +409,7 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
 
                     self.file_transfer_ui
                         .rename_item(path, selected.name.clone(), new_name.to_owned());
-                    let _ = self.update(FileTransferUiMessage::ReloadCurrentDirectory);
+                    self.update(FileTransferUiMessage::ReloadCurrentDirectory);
                 }
             }
             FileTransferUiMessage::SetSettings(settings) => {
@@ -419,8 +419,6 @@ impl<S: FileTransferUiMessageSender> Program for FileTransferUi<S> {
                 self.file_transfer_ui.cancel_file_transfer();
             }
         }
-
-        Task::none()
     }
 
     fn view(&self) -> iced_core::Element<'_, Self::Message, Self::Theme, Self::Renderer> {
