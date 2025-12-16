@@ -43,7 +43,7 @@ softbuffer = { version = "0.4", default-features = false }
 
 # Cursor handling
 base64 = "0.22"
-png = "0.17"
+png = "0.18"
 resize = { version = "0.8", features = ["std"], default-features = false }
 rgb = "0.8"
 

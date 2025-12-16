@@ -202,7 +202,7 @@ impl TightDecoder {
         let compressed_size = Tight::read_size(src)?;
         ensure_size!(in: src, size: compressed_size);
 
-        let mut compressed = src.read_slice(compressed_size);
+        let mut compressed = std::io::Cursor::new(src.read_slice(compressed_size));
         let mut decoder = Decoder::new(&mut compressed);
         decoder.set_transformations(Transformations::ALPHA | Transformations::EXPAND);
 
@@ -210,7 +210,11 @@ impl TightDecoder {
             context: ErrorContext::new("PngDecoder failed to read info").with_reason(format!("{err}")),
         })?;
 
-        let output_buffer_len = reader.output_buffer_size();
+        let Some(output_buffer_len) = reader.output_buffer_size() else {
+            return Err(Error::Other {
+                context: ErrorContext::new("PNG image is too big to be decoded"),
+            });
+        };
         let mut buffer = vec![0; output_buffer_len];
         let info = reader.next_frame(&mut buffer).map_err(|err| Error::Other {
             context: ErrorContext::new("PngDecoder failed to read the next frame").with_reason(format!("{err}")),
