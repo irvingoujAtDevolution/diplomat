@@ -38,7 +38,13 @@ impl Encoding for Zlib {
         // The tag only contains the length of the payload.
         let len: usize = cast_length!(u32::from_be_bytes(*tag), "Zlib encoding", "length")?;
 
-        Ok(Some(Self::TAG_LENGTH + len))
+        let Some(data_length) = Self::TAG_LENGTH.checked_add(len) else {
+            return Err(Error::FieldTooBig {
+                name: "ZlibEncoding",
+                field: "data_length",
+            });
+        };
+        Ok(Some(data_length))
     }
 }
 
@@ -183,7 +189,15 @@ impl Encoding for Hextile {
         let max_height = usize::from(rect_height);
         let max_width = usize::from(rect_width);
         while x_tile < max_width && y_tile < max_height {
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "`x_tile` is always smaller than `max_width`"
+            )]
             let tile_width = usize::min(HEXTILE_TILE_SIZE, max_width - x_tile);
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "`y_tile` is always smaller than `max_height`"
+            )]
             let tile_height = usize::min(HEXTILE_TILE_SIZE, max_height - y_tile);
 
             check_size!(in: src, size: 1);
@@ -205,11 +219,17 @@ impl Encoding for Hextile {
             } else {
                 let mut bg_fg_size = 0;
                 if sub_encoding.contains(HextileTileType::BACKGROUND_SPECIFIED) {
-                    bg_fg_size += bpp;
+                    #[expect(clippy::arithmetic_side_effects, reason = "`bpp` can't larger than u8::MAX")]
+                    {
+                        bg_fg_size += bpp;
+                    }
                 }
 
                 if sub_encoding.contains(HextileTileType::FOREGROUND_SPECIFIED) {
-                    bg_fg_size += bpp;
+                    #[expect(clippy::arithmetic_side_effects, reason = "`bpp` can't larger than u8::MAX")]
+                    {
+                        bg_fg_size += bpp;
+                    }
                 }
 
                 check_size!(in: src, size: bg_fg_size);
@@ -221,20 +241,46 @@ impl Encoding for Hextile {
 
                     let mut sub_rects_size = 0;
                     if sub_encoding.contains(HextileTileType::SUBRECTS_COLOURED) {
-                        sub_rects_size += sub_rects_count * bpp;
+                        #[expect(
+                            clippy::arithmetic_side_effects,
+                            reason = "`sub_rects_count` * `bpp` max is u16::MAX which can't overflow usize"
+                        )]
+                        {
+                            sub_rects_size += sub_rects_count * bpp;
+                        }
                     }
 
-                    sub_rects_size += sub_rects_count * 2;
-
+                    #[expect(
+                        clippy::arithmetic_side_effects,
+                        reason = "`sub_rects_count` * 2 max is 612 which can't overflow `sub_rects_size`\
+                    as it's max value at this point is u16::MAX"
+                    )]
+                    {
+                        sub_rects_size += sub_rects_count * 2;
+                    }
                     check_size!(in: src, size: sub_rects_size);
                     src.advance(sub_rects_size);
                 }
             }
 
-            x_tile += tile_width;
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "`x_tile` max value is u16::MAX, while `tile_width`\
+             max value is `HEXTILE_TILE_SIZE`(16) thus it can't overflow usize."
+            )]
+            {
+                x_tile += tile_width;
+            }
 
             if x_tile >= max_width {
-                y_tile += tile_height;
+                #[expect(
+                    clippy::arithmetic_side_effects,
+                    reason = "`y_tile` max value is u16::MAX, while `tile_height`\
+             max value is `HEXTILE_TILE_SIZE`(16) thus it can't overflow usize."
+                )]
+                {
+                    y_tile += tile_height;
+                }
 
                 if y_tile < max_height {
                     x_tile = 0;
@@ -242,7 +288,12 @@ impl Encoding for Hextile {
             }
         }
 
-        let size = src.pos() - start_pos;
+        let Some(size) = src.pos().checked_sub(start_pos) else {
+            return Err(Error::FieldTooBig {
+                name: "HextileEncoding",
+                field: "too much data",
+            });
+        };
 
         Ok(Some(size))
     }
@@ -400,7 +451,13 @@ impl Tight {
 
             if byte & 0x80 != 0 {
                 ensure_size!(in: src, size: 1);
-                size += usize::from(src.read_u8()) << 14;
+                #[expect(
+                    clippy::arithmetic_side_effects,
+                    reason = "u8::MAX << 4 = 4_194_304 which can't overflow usize"
+                )]
+                {
+                    size += usize::from(src.read_u8()) << 14;
+                }
             }
         }
 
@@ -411,6 +468,7 @@ impl Tight {
     // > The Tight encoding makes use of a new type TPIXEL (Tight pixel). This is the same as a PIXEL for the agreed pixel format,
     // > except where true-colour-flag is non-zero, bits-per-pixel is 32, depth is 24 and all of the bits making up the red, green and
     // > blue intensities are exactly 8 bits wide.
+    /// Returns a number of bytes needed to decode a pixel in Tight session. The max possible value is 4.
     pub fn bytes_per_pixel(pixel_format: &PixelFormat) -> usize {
         if pixel_format.depth == 24
             && pixel_format.red_max == 255
@@ -485,7 +543,19 @@ impl Encoding for Tight {
 
                 match filter {
                     TightFilter::Copy | TightFilter::Gradient => {
-                        let expected_data_length = usize::from(rect_height) * usize::from(rect_width) * bpp;
+                        let Some(number_of_pixels) = usize::from(rect_height).checked_mul(usize::from(rect_width))
+                        else {
+                            return Err(Error::FieldTooBig {
+                                name: "TightEncoding",
+                                field: "number_of_pixels",
+                            });
+                        };
+                        let Some(expected_data_length) = number_of_pixels.checked_mul(bpp) else {
+                            return Err(Error::FieldTooBig {
+                                name: "TightEncoding",
+                                field: "expected_data_length",
+                            });
+                        };
                         let Some(size) = read_compressed_data_size(&mut src, expected_data_length)? else {
                             return Ok(None);
                         };
@@ -496,20 +566,35 @@ impl Encoding for Tight {
                         // > The palette begins with an unsigned byte which value is the number of colors
                         // > in the palette minus 1 (i.e. 1 means 2 colors, 255 means 256 colors in the palette).
                         check_size!(in: src, size: 1);
-                        let palette_size = usize::from(src.read_u8()) + 1;
+                        #[expect(clippy::arithmetic_side_effects, reason = "u8::MAX + 1 can't overflow usize")]
+                        let palettes_count = usize::from(src.read_u8()) + 1;
 
-                        check_size!(in: src, size: palette_size * bpp);
-                        let _palette = src.read_slice(palette_size * bpp);
+                        #[expect(clippy::arithmetic_side_effects, reason = "(u8::MAX + 1) * 4 can't overflow usize")]
+                        let palettes_size = palettes_count * bpp;
+                        check_size!(in: src, size: palettes_size);
+                        let _palette = src.read_slice(palettes_size);
 
                         let rect_width = usize::from(rect_width);
                         let rect_height = usize::from(rect_height);
 
                         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
                         // > If the number of colors is 2, then each pixel is encoded in 1 bit, otherwise 8 bits are used to encode one pixel.
-                        let indexes_length = if palette_size == 2 {
-                            rect_width.div_ceil(8) * rect_height
+                        let indexes_length = if palettes_count == 2 {
+                            #[expect(
+                                clippy::arithmetic_side_effects,
+                                reason = "(u16::MAX / 8) * u16::MAX can't overflow usize"
+                            )]
+                            {
+                                rect_width.div_ceil(8) * rect_height
+                            }
                         } else {
-                            rect_width * rect_height
+                            let Some(indexes_length) = rect_height.checked_mul(rect_width) else {
+                                return Err(Error::FieldTooBig {
+                                    name: "TightEncoding",
+                                    field: "indexes_length",
+                                });
+                            };
+                            indexes_length
                         };
 
                         let Some(size) = read_compressed_data_size(&mut src, indexes_length)? else {
@@ -521,9 +606,21 @@ impl Encoding for Tight {
             }
         };
 
-        let additional = src.pos() - start_pos;
+        let Some(additional) = src.pos().checked_sub(start_pos) else {
+            return Err(Error::FieldTooBig {
+                name: "TightEncoding",
+                field: "additional",
+            });
+        };
 
-        Ok(Some(size + additional))
+        let Some(data_length) = size.checked_add(additional) else {
+            return Err(Error::FieldTooBig {
+                name: "TightEncoding",
+                field: "data_length",
+            });
+        };
+
+        Ok(Some(data_length))
     }
 }
 

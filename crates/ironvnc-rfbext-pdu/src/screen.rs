@@ -66,6 +66,7 @@ impl Hint for ScreenHint {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ExtendedDesktopSize {
+    // INVARIANT: `screens.len()` <= u8::MAX`. The screen count comes as `u8` in PDU.
     pub screens: Vec<Screen>,
 }
 
@@ -83,6 +84,10 @@ impl FindLength for ExtendedDesktopSize {
         check_size!(in: src, size: 1);
         let screens_count = usize::from(src.read_u8());
 
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "can't overflow as screens_count can't be more than u8::MAX"
+        )]
         Ok(Some(Self::FIXED_PART_SIZE + screens_count * Screen::FIXED_PART_SIZE))
     }
 }
@@ -96,8 +101,12 @@ impl<'de> Decode<'de> for ExtendedDesktopSize {
         Padding::<3>::read(src);
 
         let mut screens = Vec::with_capacity(screens_count);
-
-        ensure_size!(in: src, size: Screen::FIXED_PART_SIZE * screens_count);
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "can't overflow as screens_count can't be more than u8::MAX"
+        )]
+        let size = Screen::FIXED_PART_SIZE * screens_count;
+        ensure_size!(in: src, size: size);
 
         for _ in 0..screens_count {
             screens.push(Screen::decode_cursor(src)?);
@@ -126,7 +135,13 @@ impl Encode for ExtendedDesktopSize {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.screens.len() * Screen::FIXED_PART_SIZE
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "can't overflow as screens_count can't be more than u8::MAX"
+        )]
+        {
+            Self::FIXED_PART_SIZE + self.screens.len() * Screen::FIXED_PART_SIZE
+        }
     }
 }
 
@@ -224,9 +239,13 @@ impl BodyFindLength for SetDesktopSize {
         let _height = src.read_u16();
         let screens_count = usize::from(src.read_u8());
 
-        Ok(Some(
-            Self::BODY_FIXED_PART_SIZE + screens_count * Screen::FIXED_PART_SIZE,
-        ))
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "can't overflow as screens_count can't be more than u8::MAX"
+        )]
+        let body_length = Self::BODY_FIXED_PART_SIZE + screens_count * Screen::FIXED_PART_SIZE;
+
+        Ok(Some(body_length))
     }
 }
 
@@ -242,7 +261,13 @@ impl<'de> DecodeBody<'de> for SetDesktopSize {
 
         Padding::<1>::read(src);
 
-        ensure_size!(in: src, size: screens_count * Screen::FIXED_PART_SIZE);
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "can't overflow as screens_count can't be more than u8::MAX"
+        )]
+        let size = screens_count * Screen::FIXED_PART_SIZE;
+        ensure_size!(in: src, size: size);
+
         let screens = core::iter::repeat_with(|| Screen::decode_cursor(src))
             .take(screens_count)
             .collect::<Result<Vec<Screen>, Error>>()?;
@@ -273,7 +298,13 @@ impl EncodeBody for SetDesktopSize {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE + self.screens.len() * Screen::FIXED_PART_SIZE
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "can't overflow as screens_count can't be more than u8::MAX"
+        )]
+        {
+            Self::BODY_FIXED_PART_SIZE + self.screens.len() * Screen::FIXED_PART_SIZE
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 use ironvnc_core::{
     Decode, Encode, Encoding, EncodingId, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint,
-    VncStr, WriteCursor, cast_length, check_size, decode_string, encode_string, ensure_size, impl_pdu_borrowing,
+    StaticName as _, VncStr, WriteCursor, cast_length, check_size, decode_string, encode_string, ensure_size,
+    impl_pdu_borrowing,
 };
 
 #[derive(Debug, Copy, Clone)]
@@ -51,7 +52,14 @@ impl FindLength for DesktopName<'_> {
 
         let name_length: usize = cast_length!(src.read_u32(), "DesktopName", "Name length")?;
 
-        Ok(Some(Self::FIXED_PART_SIZE + name_length))
+        let Some(frame_length) = Self::FIXED_PART_SIZE.checked_add(name_length) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            });
+        };
+
+        Ok(Some(frame_length))
     }
 }
 
@@ -73,7 +81,9 @@ impl Encode for DesktopName<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.name.len()
+        let out = Self::FIXED_PART_SIZE.saturating_add(self.name.len());
+        debug_assert_ne!(out, usize::MAX);
+        out
     }
 }
 

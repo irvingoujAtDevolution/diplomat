@@ -37,7 +37,11 @@ impl Encode for RfbExtClipboard<'_> {
     fn frame_length(&self) -> usize {
         match self {
             RfbExtClipboard::Rfc6143(vnc_clipboard) => vnc_clipboard.frame_length(),
-            RfbExtClipboard::Extended(extended) => Self::FIXED_PART_SIZE + extended.frame_length(),
+            RfbExtClipboard::Extended(extended) => {
+                let out = Self::FIXED_PART_SIZE.saturating_add(extended.frame_length());
+                debug_assert_ne!(out, usize::MAX);
+                out
+            }
         }
     }
 }
@@ -76,6 +80,8 @@ pub enum ExtendedClipboard<'a> {
     /// [Source]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#7727extended-clipboard-pseudo-encoding
     Capabilities {
         /// List of supported formats on sender side and the max unsolicited size for each format
+        ///
+        /// INVARIANT: There can't be more than 16 clipboard formats.
         formats: BTreeMap<ClipboardFormat, u32>,
         /// List of supported actions on sender side
         actions: ActionsFlags,
@@ -114,11 +120,21 @@ impl ExtendedClipboard<'_> {
 
 impl Encode for ExtendedClipboard<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        ensure_size!(name: "ExtendedClipboard", in: dst, size: RfbExtClipboard::FIXED_PART_SIZE + self.frame_length());
+        let Some(size) = RfbExtClipboard::FIXED_PART_SIZE.checked_add(self.frame_length()) else {
+            return Err(Error::FieldTooBig {
+                name: "ExtendedClipboard",
+                field: "frame_length",
+            });
+        };
+        ensure_size!(name: "ExtendedClipboard", in: dst, size: size);
 
         Padding::<3>::write(dst);
 
         let length: i32 = cast_length!(self.frame_length(), "ClipboardRfc6143Body", "ExtendedClipboard length")?;
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "this doesn't overflow, because length is always positive"
+        )]
         dst.write_i32(-length);
 
         match self {
@@ -133,7 +149,9 @@ impl Encode for ExtendedClipboard<'_> {
                     .bits();
                 dst.write_u16(formats_flags);
 
-                ensure_size!(name: "max unsolicited size for each format", in: dst, size: formats.len() * Self::MAX_UNSOLICITED_SIZE_TAG_SIZE);
+                #[expect(clippy::arithmetic_side_effects, reason = "can't overflow since per invariant")]
+                let formats_size = formats.len() * Self::MAX_UNSOLICITED_SIZE_TAG_SIZE;
+                ensure_size!(name: "max unsolicited size for each format", in: dst, size: formats_size);
                 if formats_flags != 0 {
                     for max_size in formats.values() {
                         dst.write_u32(*max_size);
@@ -176,7 +194,10 @@ impl Encode for ExtendedClipboard<'_> {
                 {
                     0
                 } else {
-                    formats.len() * Self::MAX_UNSOLICITED_SIZE_TAG_SIZE
+                    #[expect(clippy::arithmetic_side_effects, reason = "can't overflow since per invariant")]
+                    {
+                        formats.len() * Self::MAX_UNSOLICITED_SIZE_TAG_SIZE
+                    }
                 }
             }
             ExtendedClipboard::Request { .. } => 0,
@@ -185,7 +206,9 @@ impl Encode for ExtendedClipboard<'_> {
             ExtendedClipboard::Provide { data, .. } => data.len(),
         };
 
-        body_length + Self::FIXED_PART_SIZE
+        let out = body_length.saturating_add(Self::FIXED_PART_SIZE);
+        debug_assert_ne!(out, usize::MAX);
+        out
     }
 }
 
@@ -200,7 +223,7 @@ impl<'a, 'de: 'a> Decode<'de> for ExtendedClipboard<'a> {
         let length = length.checked_abs().ok_or_else(|| Error::Other {
             context: ErrorContext::new("abs on clipboard length exceed valid range of values"),
         })?;
-        let mut clipboard_length: usize = cast_length!(length, "ExtendedClipboard", "body length")?;
+        let clipboard_length: usize = cast_length!(length, "ExtendedClipboard", "body length")?;
 
         ensure_size!(name: "ExtendedClipboard body", in: src, size: clipboard_length);
 
@@ -224,6 +247,7 @@ impl<'a, 'de: 'a> Decode<'de> for ExtendedClipboard<'a> {
         // 29-31 	Reserved for future actions
 
         let actions = ActionsFlags::from_bits_retain(src.read_u16());
+        // INVARIANT: `formats.iter().count()` <= 16.
         let formats = FormatsFlags::from_bits_retain(src.read_u16());
 
         let action = actions.iter().next().ok_or(Error::InvalidMessage {
@@ -232,13 +256,11 @@ impl<'a, 'de: 'a> Decode<'de> for ExtendedClipboard<'a> {
             reason: "server hasn't set any action",
         })?;
 
-        if clipboard_length >= Self::FIXED_PART_SIZE {
-            clipboard_length -= Self::FIXED_PART_SIZE;
-        } else {
+        let Some(mut clipboard_length) = clipboard_length.checked_sub(Self::FIXED_PART_SIZE) else {
             return Err(Error::Other {
                 context: ErrorContext::new("clipboard data length is less than ExtendedClipboard header"),
             });
-        }
+        };
 
         let out = match action {
             ActionsFlags::CAPS => {
@@ -247,9 +269,11 @@ impl<'a, 'de: 'a> Decode<'de> for ExtendedClipboard<'a> {
                 // Following flags is an array indicating the maximum unsolicited size for each format.
 
                 let formats_count = formats.iter().count();
-                ensure_size!(name: "max unsolicited size for each format", in: src, size: formats_count * Self::MAX_UNSOLICITED_SIZE_TAG_SIZE);
+                #[expect(clippy::arithmetic_side_effects, reason = "can't overflow since per invariant")]
+                let formats_size = formats_count * Self::MAX_UNSOLICITED_SIZE_TAG_SIZE;
+                ensure_size!(name: "max unsolicited size for each format", in: src, size: formats_size);
 
-                if clipboard_length < formats_count * Self::MAX_UNSOLICITED_SIZE_TAG_SIZE {
+                if clipboard_length < formats_size {
                     return Err(Error::Other {
                         context: ErrorContext::new(
                             "clipboard length doesn't include data length of max unsolicited size for each format",
@@ -269,7 +293,14 @@ impl<'a, 'de: 'a> Decode<'de> for ExtendedClipboard<'a> {
                         let format = ClipboardFormat::new(format.bits())
                             .expect("FormatFlags::iter yields distinct flag values. We mustn't panic here.");
                         capabilities_formats.insert(format, max_size);
-                        clipboard_length -= Self::MAX_UNSOLICITED_SIZE_TAG_SIZE;
+                        #[expect(
+                            clippy::arithmetic_side_effects,
+                            reason = "`clipboard_length` is checked to contain \
+                        `formats_count` * `Self::MAX_UNSOLICITED_SIZE_TAG_SIZE` amount of bytes"
+                        )]
+                        {
+                            clipboard_length -= Self::MAX_UNSOLICITED_SIZE_TAG_SIZE;
+                        }
                     }
                 }
 
@@ -310,7 +341,14 @@ impl<'a, 'de: 'a> Decode<'de> for ExtendedClipboard<'a> {
                 ensure_size!(name: "Zlib steam which contains pair of size and data for each format", in: src, size: clipboard_length);
 
                 let data = VncSlice::from_slice(src.read_slice(clipboard_length));
-                clipboard_length -= data.len();
+                let Some(result) = clipboard_length.checked_sub(data.len()) else {
+                    return Err(Error::FieldTooBig {
+                        name: "ExtendedClipboard",
+                        field: "clipboard data",
+                    });
+                };
+
+                clipboard_length = result;
 
                 Ok(Self::Provide {
                     formats: formats.into_iter().collect(),
