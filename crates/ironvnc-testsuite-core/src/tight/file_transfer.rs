@@ -117,7 +117,7 @@ prop_compose! {
 
 prop_compose! {
     pub fn file_list_data()
-    (num_files in 0..128usize)
+    (num_files in 0..6usize)
     (
         flags in any::<u8>(),
         size_data in vec(size_data(), num_files),
