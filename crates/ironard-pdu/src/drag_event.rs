@@ -1,6 +1,7 @@
 use ironvnc_core::{
-    BodyFindLength, DecodeBody, EncodeBody, Error, Hint, IntoOwned, Padding, ReadCursor, StaticHint, TypeTag, VncSlice,
-    WriteCursor, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size, impl_pdu_borrowing,
+    BodyFindLength, DecodeBody, EncodeBody, Error, Hint, IntoOwned, Padding, ReadCursor, StaticHint, StaticName as _,
+    TypeTag, VncSlice, WriteCursor, cast_length, check_body_fixed_part_size, ensure_body_fixed_part_size, ensure_size,
+    impl_pdu_borrowing,
 };
 
 #[derive(Debug)]
@@ -47,7 +48,14 @@ impl BodyFindLength for ArdServerDragEvent<'_> {
         let _reserved2 = src.read_u32();
         let data_size: usize = cast_length!(src.read_u32(), "data length")?;
 
-        Ok(Some(Self::BODY_FIXED_PART_SIZE + data_size))
+        let Some(body_length) = Self::BODY_FIXED_PART_SIZE.checked_add(data_size) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "body_length",
+            });
+        };
+
+        Ok(Some(body_length))
     }
 }
 
@@ -91,7 +99,9 @@ impl EncodeBody for ArdServerDragEvent<'_> {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE + self.data.len()
+        let body_length = Self::BODY_FIXED_PART_SIZE.saturating_add(self.data.len());
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 

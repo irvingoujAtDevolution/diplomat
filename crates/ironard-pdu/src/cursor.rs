@@ -1,7 +1,7 @@
 use ironvnc_core::{
     Decode, Encode, Encoding, EncodingId, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint,
-    VncSlice, WriteCursor, cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing,
-    impl_pdu_pod,
+    StaticName as _, VncSlice, WriteCursor, cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size,
+    impl_pdu_borrowing, impl_pdu_pod,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -41,7 +41,13 @@ impl FindLength for ArdCursorImageAlpha<'_> {
         let _cursor_id = src.read_u32();
         let cursor_length: usize = cast_length!(src.read_u32(), "ArdCursorImageAlpha-encoding", "CursorSize")?;
 
-        Ok(Some(Self::FIXED_PART_SIZE + cursor_length))
+        let Some(frame_length) = Self::FIXED_PART_SIZE.checked_add(cursor_length) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            });
+        };
+        Ok(Some(frame_length))
     }
 }
 
@@ -88,7 +94,9 @@ impl Encode for ArdCursorImageAlpha<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.cursor.len()
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(self.cursor.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

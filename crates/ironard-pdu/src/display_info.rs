@@ -95,9 +95,17 @@ impl FindLength for ArdDisplayInfo {
         let _height = src.read_u16();
         let _version = src.read_u32();
         let display_count = usize::from(src.read_u16());
-        Ok(Some(
-            Self::FIXED_PART_SIZE + ArdDisplay::FIXED_PART_SIZE * display_count,
-        ))
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`ArdDisplay::FIXED_PART_SIZE` * u16::MAX = 1_310_700 which can't overflow usize"
+        )]
+        let displays_size = ArdDisplay::FIXED_PART_SIZE * display_count;
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`display_size` max value 1_310_700 if we add `Self::FIXED_PART_SIZE` to it doesn't overflow usize"
+        )]
+        let frame_length = Self::FIXED_PART_SIZE + displays_size;
+        Ok(Some(frame_length))
     }
 }
 
@@ -110,7 +118,12 @@ impl Decode<'_> for ArdDisplayInfo {
         let version = src.read_u32();
         let display_count = usize::from(src.read_u16());
         let mut displays = Vec::with_capacity(display_count);
-        ensure_size!(in: src, size: ArdDisplay::FIXED_PART_SIZE * display_count);
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`ArdDisplay::FIXED_PART_SIZE` * u16::MAX = 1_310_700 which can't overflow usize"
+        )]
+        let displays_size = ArdDisplay::FIXED_PART_SIZE * display_count;
+        ensure_size!(in: src, size: displays_size);
         for _ in 0..display_count {
             displays.push(ArdDisplay::decode_cursor(src)?);
         }
@@ -145,7 +158,10 @@ impl Encode for ArdDisplayInfo {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.displays.len() * ArdDisplay::FIXED_PART_SIZE
+        let displays_size = self.displays.len().saturating_mul(ArdDisplay::FIXED_PART_SIZE);
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(displays_size);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -193,18 +209,22 @@ impl ArdDisplay2 {
     // A great article about it:
     // https://appleinsider.com/inside/macos/tips/what-is-display-scaling-on-mac-and-why-you-probably-shouldnt-worry-about-it.
     pub fn backing_width(&self) -> usize {
-        usize::from(self.backing_right - self.backing_left)
+        debug_assert!(self.backing_left <= self.backing_right);
+        usize::from(self.backing_right.saturating_sub(self.backing_left))
     }
 
     pub fn backing_height(&self) -> usize {
-        usize::from(self.backing_bottom - self.backing_top)
+        debug_assert!(self.backing_top <= self.backing_bottom);
+        usize::from(self.backing_bottom.saturating_sub(self.backing_top))
     }
 
     pub fn width(&self) -> usize {
-        usize::from(self.right - self.left)
+        debug_assert!(self.left <= self.right);
+        usize::from(self.right.saturating_sub(self.left))
     }
     pub fn height(&self) -> usize {
-        usize::from(self.bottom - self.top)
+        debug_assert!(self.top <= self.bottom);
+        usize::from(self.bottom.saturating_sub(self.top))
     }
 
     // The scale factor is the factor we need to adjust the mouse input for such a HiDPI display.
@@ -387,9 +407,17 @@ impl FindLength for ArdDisplayInfo2 {
 
         let display_count = usize::from(src.read_u16());
 
-        Ok(Some(
-            Self::FIXED_PART_SIZE + ArdDisplay2::FIXED_PART_SIZE * display_count,
-        ))
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`ArdDisplay::FIXED_PART_SIZE` * u16::MAX = 3_669_960 which can't overflow usize"
+        )]
+        let displays_size = ArdDisplay2::FIXED_PART_SIZE * display_count;
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`display_size` max value 3_669_960 if we add `Self::FIXED_PART_SIZE` to it doesn't overflow usize"
+        )]
+        let frame_length = Self::FIXED_PART_SIZE + displays_size;
+        Ok(Some(frame_length))
     }
 }
 
@@ -407,7 +435,12 @@ impl Decode<'_> for ArdDisplayInfo2 {
         let display_flags = src.read_u32();
 
         let display_count = usize::from(src.read_u16());
-        ensure_size!(in: src, size: ArdDisplay2::FIXED_PART_SIZE * display_count);
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`ArdDisplay::FIXED_PART_SIZE` * u16::MAX = 3_669_960 which can't overflow usize"
+        )]
+        let displays_size = ArdDisplay2::FIXED_PART_SIZE * display_count;
+        ensure_size!(in: src, size: displays_size);
         let mut displays = Vec::with_capacity(display_count);
         for _ in 0..display_count {
             displays.push(ArdDisplay2::decode_cursor(src)?);
@@ -452,7 +485,10 @@ impl Encode for ArdDisplayInfo2 {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.displays.len() * ArdDisplay2::FIXED_PART_SIZE
+        let frame_length =
+            Self::FIXED_PART_SIZE.saturating_add(self.displays.len().saturating_mul(ArdDisplay2::FIXED_PART_SIZE));
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -503,7 +539,11 @@ impl Encoding for ArdDisplayInfo2 {
             .expect("`bytes` is checked to have at least Self::TAG_LENGTH bytes");
 
         let len = usize::from(u16::from_be_bytes(*tag));
-
-        Ok(Some(Self::TAG_LENGTH + len))
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`len` max value is u16::MAX which if we add Self::TAG_LENGTH, can't overflow usize"
+        )]
+        let data_length = Self::TAG_LENGTH + len;
+        Ok(Some(data_length))
     }
 }

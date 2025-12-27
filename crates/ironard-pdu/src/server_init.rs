@@ -1,8 +1,8 @@
 use core::any::Any;
 
 use ironvnc_core::{
-    Decode, Encode, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint, VncStr, WriteCursor,
-    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, PixelFormat, ReadCursor, StaticHint, StaticName as _, VncStr,
+    WriteCursor, cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing,
 };
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
@@ -95,8 +95,13 @@ impl FindLength for ArdServerInit<'_> {
                 reason: "the extra length is too small to contain the name",
             });
         };
-
-        Ok(Some(Self::FIXED_PART_SIZE + name_length))
+        let Some(frame_length) = Self::FIXED_PART_SIZE.checked_add(name_length) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame length",
+            });
+        };
+        Ok(Some(frame_length))
     }
 }
 
@@ -109,7 +114,12 @@ impl Encode for ArdServerInit<'_> {
 
         self.pixel_format.write(dst);
 
-        let extra_length = Self::ARD_SERVER_INIT_EXTRA_FIELDS_SIZE + self.name.len();
+        let Some(extra_length) = Self::ARD_SERVER_INIT_EXTRA_FIELDS_SIZE.checked_add(self.name.len()) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "extra length",
+            });
+        };
         dst.write_u32(cast_length!(extra_length, "ARD server init extra length")?);
         dst.write_u16(self.reserved);
         dst.write_u32(self.server_flags);
@@ -120,7 +130,9 @@ impl Encode for ArdServerInit<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.name.len()
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(self.name.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

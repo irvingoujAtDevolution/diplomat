@@ -3,9 +3,9 @@ use alloc::vec::Vec;
 
 use ironvnc_core::{
     BodyFindLength, Decode, DecodeBody, Encode, EncodeBody, Error, ErrorContext, FindLength, Hint, IntoOwned, Padding,
-    ReadCursor, StaticHint, TypeTag, VncSlice, VncStr, VncString, WriteCursor, cast_length, check_body_fixed_part_size,
-    check_fixed_part_size, check_size, ensure_body_fixed_part_size, ensure_fixed_part_size, ensure_size,
-    impl_pdu_borrowing, impl_pdu_pod,
+    ReadCursor, StaticHint, StaticName as _, TypeTag, VncSlice, VncStr, VncString, WriteCursor, cast_length,
+    check_body_fixed_part_size, check_fixed_part_size, check_size, ensure_body_fixed_part_size, ensure_fixed_part_size,
+    ensure_size, impl_pdu_borrowing, impl_pdu_pod,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -73,7 +73,13 @@ impl BodyFindLength for ArdSendClipboard<'_> {
         let _uncompressed_size = src.read_u32();
         let compressed_size: usize = cast_length!(src.read_u32(), "compressed size")?;
 
-        Ok(Some(Self::BODY_FIXED_PART_SIZE + compressed_size))
+        let Some(body_length) = Self::BODY_FIXED_PART_SIZE.checked_add(compressed_size) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "body_length",
+            });
+        };
+        Ok(Some(body_length))
     }
 }
 
@@ -120,7 +126,9 @@ impl EncodeBody for ArdSendClipboard<'_> {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE + self.compressed_data.len()
+        let body_length = Self::BODY_FIXED_PART_SIZE.saturating_add(self.compressed_data.len());
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 
@@ -161,7 +169,7 @@ impl FindLength for ArdClipboardData<'_> {
 
         let items_count = src.read_u32();
 
-        let mut additional = 0;
+        let mut additional = 0usize;
         for _ in 0..items_count {
             let item_size = match ArdClipboardItem::find_frame_length(src.remaining()) {
                 Ok(Some(item_size)) => item_size,
@@ -170,10 +178,22 @@ impl FindLength for ArdClipboardData<'_> {
             };
 
             src.advance(item_size);
-            additional += item_size;
+            let Some(tmp) = additional.checked_add(item_size) else {
+                return Err(Error::FieldTooBig {
+                    name: Self::NAME,
+                    field: "additional",
+                });
+            };
+            additional = tmp;
         }
 
-        Ok(Some(Self::FIXED_PART_SIZE + additional))
+        let Some(frame_length) = Self::FIXED_PART_SIZE.checked_add(additional) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            });
+        };
+        Ok(Some(frame_length))
     }
 }
 
@@ -182,7 +202,13 @@ impl<'a, 'de: 'a> Decode<'de> for ArdClipboardData<'a> {
         ensure_fixed_part_size!(in: src);
 
         let items_count: usize = cast_length!(src.read_u32(), "items count")?;
-        ensure_size!(in: src, size: ArdClipboardItem::FIXED_PART_SIZE * items_count);
+        let Some(items_size) = ArdClipboardItem::FIXED_PART_SIZE.checked_mul(items_count) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "items_size",
+            });
+        };
+        ensure_size!(in: src, size: items_size);
 
         let mut items = Vec::with_capacity(items_count);
         for _ in 0..items_count {
@@ -208,7 +234,13 @@ impl Encode for ArdClipboardData<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.items.iter().map(ArdClipboardItem::frame_length).sum::<usize>()
+        let mut item_size = 0usize;
+        for item in self.items.iter() {
+            item_size = item_size.saturating_add(item.frame_length());
+        }
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(item_size);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -269,8 +301,13 @@ impl FindLength for ArdClipboardItem<'_> {
 
         check_size!(in: src, size: 4);
         let flavor_data_size: usize = cast_length!(src.read_u32(), "flavor data size")?;
-
-        Ok(Some(src.pos() + flavor_data_size))
+        let Some(frame_length) = src.pos().checked_add(flavor_data_size) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            });
+        };
+        Ok(Some(frame_length))
     }
 }
 
@@ -289,7 +326,13 @@ impl<'a, 'de: 'a> Decode<'de> for ArdClipboardItem<'a> {
         ensure_size!(in: src, size: 4);
         let flavors_count: usize = cast_length!(src.read_u32(), "flavors count")?;
 
-        ensure_size!(in: src, size: ArdClipboardFlavor::FIXED_PART_SIZE * flavors_count);
+        let Some(flavors_size) = ArdClipboardFlavor::FIXED_PART_SIZE.checked_mul(flavors_count) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "flavors_size",
+            });
+        };
+        ensure_size!(in: src, size: flavors_size);
         let mut flavors = Vec::with_capacity(flavors_count);
 
         for _ in 0..flavors_count {
@@ -333,10 +376,17 @@ impl Encode for ArdClipboardItem<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE
-            + self.identifier.len()
-            + self.flavor_data.len()
-            + self.flavors.iter().map(ArdClipboardFlavor::frame_length).sum::<usize>()
+        let mut flavors_size = 0usize;
+        for flavor in self.flavors.iter() {
+            flavors_size = flavors_size.saturating_add(flavor.frame_length());
+        }
+
+        let frame_length = Self::FIXED_PART_SIZE
+            .saturating_add(self.identifier.len())
+            .saturating_add(self.flavor_data.len())
+            .saturating_add(flavors_size);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -383,7 +433,19 @@ impl FindLength for ArdClipboardFlavor<'_> {
         check_size!(in: src, size: 4);
         let tag_type_length: usize = cast_length!(src.read_u32(), "tag type length")?;
 
-        Ok(Some(Self::FIXED_PART_SIZE + tag_class_length + tag_type_length))
+        let Some(tag_length) = tag_class_length.checked_add(tag_type_length) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "tag_length",
+            });
+        };
+        let Some(frame_length) = Self::FIXED_PART_SIZE.checked_add(tag_length) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            });
+        };
+        Ok(Some(frame_length))
     }
 }
 
@@ -418,7 +480,11 @@ impl Encode for ArdClipboardFlavor<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.tag_class.len() + self.tag_type.len()
+        let frame_length = Self::FIXED_PART_SIZE
+            .saturating_add(self.tag_class.len())
+            .saturating_add(self.tag_type.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -467,8 +533,13 @@ impl BodyFindLength for ArdServerClipboardResponse<'_> {
 
         let _uncompressed_size = src.read_u32();
         let compressed_size: usize = cast_length!(src.read_u32(), "compressed size")?;
-
-        Ok(Some(Self::BODY_FIXED_PART_SIZE + compressed_size))
+        let Some(body_length) = Self::BODY_FIXED_PART_SIZE.checked_add(compressed_size) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "body_length",
+            });
+        };
+        Ok(Some(body_length))
     }
 }
 
@@ -516,7 +587,9 @@ impl EncodeBody for ArdServerClipboardResponse<'_> {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE + self.compressed_data.len()
+        let body_length = Self::BODY_FIXED_PART_SIZE.saturating_add(self.compressed_data.len());
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 

@@ -23,8 +23,14 @@ impl Encoding for ZlibHalftone {
 
         // The tag only contains the length of the payload
         let len: usize = cast_length!(u32::from_be_bytes(*tag), "ZlibHalftone", "length")?;
+        let Some(data_length) = Self::TAG_LENGTH.checked_add(len) else {
+            return Err(Error::FieldTooBig {
+                name: "ZlibHalftoneEncoding",
+                field: "data_length",
+            });
+        };
 
-        Ok(Some(Self::TAG_LENGTH + len))
+        Ok(Some(data_length))
     }
 }
 
@@ -51,8 +57,14 @@ impl Encoding for Zlib16Gray {
 
         // The tag only contains the length of the payload
         let len: usize = cast_length!(u32::from_be_bytes(*tag), "Zlib16Gray", "length")?;
+        let Some(data_length) = Self::TAG_LENGTH.checked_add(len) else {
+            return Err(Error::FieldTooBig {
+                name: "Zlib16GrayEncoding",
+                field: "data_length",
+            });
+        };
 
-        Ok(Some(Self::TAG_LENGTH + len))
+        Ok(Some(data_length))
     }
 }
 
@@ -79,8 +91,13 @@ impl Encoding for ZlibThousands {
 
         // The tag only contains the length of the payload
         let len: usize = cast_length!(u32::from_be_bytes(*tag), "ZlibThousands", "length")?;
-
-        Ok(Some(Self::TAG_LENGTH + len))
+        let Some(data_length) = Self::TAG_LENGTH.checked_add(len) else {
+            return Err(Error::FieldTooBig {
+                name: "ZlibThousands",
+                field: "data_length",
+            });
+        };
+        Ok(Some(data_length))
     }
 }
 
@@ -109,7 +126,12 @@ impl Encoding for ArdMvs {
 
         // The tag only contains the length of the payload.
         let len: usize = cast_length!(u32::from_be_bytes(*tag), "ArdMvs", "length")?;
-
-        Ok(Some(Self::TAG_LENGTH + len))
+        let Some(data_length) = Self::TAG_LENGTH.checked_add(len) else {
+            return Err(Error::FieldTooBig {
+                name: "ArdMvsEncoding",
+                field: "data_length",
+            });
+        };
+        Ok(Some(data_length))
     }
 }

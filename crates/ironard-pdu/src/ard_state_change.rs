@@ -108,22 +108,20 @@ impl BodyFindLength for ArdStateChange<'_> {
         let mut src = ReadCursor::new(bytes);
         Padding::<1>::read(&mut src);
 
-        let size: usize = cast_length!(src.read_u16(), "size")?;
-        if size < 4 {
+        let size = src.read_u16();
+        let Some(payload_size) = size.checked_sub(4) else {
             return Err(Error::InvalidMessage {
                 name: ArdStateChange::NAME,
                 field: "size",
                 reason: "size is less than 4 bytes",
             });
-        }
+        };
 
-        // The size includes the size of flags and a message type(4 bytes) as well as the payload size after the fields.
-        // Payload actually present when size is more than 4 bytes.
-        if size == 4 {
-            return Ok(Some(Self::BODY_FIXED_PART_SIZE));
-        }
-
-        Ok(Some(Self::BODY_FIXED_PART_SIZE + size - 4))
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`payload_size` is less or equal to u16::MAX that can't overflow usize"
+        )]
+        Ok(Some(Self::BODY_FIXED_PART_SIZE + usize::from(payload_size)))
     }
 }
 
@@ -145,9 +143,9 @@ impl<'a, 'de: 'a> DecodeBody<'de> for ArdStateChange<'a> {
         let flags = src.read_u16();
         let message_type = ArdStateChangeEvent(src.read_u16());
 
-        let data = if size > 4 {
-            ensure_size!(in: src, size: size - 4);
-            VncSlice::from_slice(src.read_slice(size - 4))
+        let data = if let Some(payload_size) = size.checked_sub(4) {
+            ensure_size!(in: src, size: payload_size);
+            VncSlice::from_slice(src.read_slice(payload_size))
         } else {
             VncSlice::default()
         };
@@ -166,7 +164,13 @@ impl EncodeBody for ArdStateChange<'_> {
 
         Padding::<1>::write(dst);
 
-        dst.write_u16(cast_length!(self.data.len() + 4, "data size")?);
+        let Some(data_size) = self.data.len().checked_add(4) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "data_size",
+            });
+        };
+        dst.write_u16(cast_length!(data_size, "data size")?);
         dst.write_u16(self.flags);
         dst.write_u16(self.event_type.0);
         dst.write_slice(self.data.as_bytes());
@@ -175,7 +179,9 @@ impl EncodeBody for ArdStateChange<'_> {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE + self.data.len()
+        let body_length = Self::BODY_FIXED_PART_SIZE.saturating_add(self.data.len());
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 
