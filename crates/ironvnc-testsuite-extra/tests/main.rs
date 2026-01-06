@@ -1,4 +1,8 @@
 #![expect(clippy::unwrap_used, reason = "unwrap is fine in tests")]
+#![allow(
+    clippy::arithmetic_side_effects,
+    reason = "it's not necessary since tests run in debug anyway which enforce panic on integer overflow"
+)]
 
 //! Extra Tier Test Suite
 //!

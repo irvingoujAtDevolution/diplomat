@@ -4,6 +4,10 @@
     reason = "false positives because there is both a library and a binary"
 )]
 #![allow(clippy::missing_panics_doc)]
+#![allow(
+    clippy::arithmetic_side_effects,
+    reason = "it's not necessary since tests run in debug anyway which enforce panic on integer overflow"
+)]
 
 use rand::rngs::{ChaCha8Rng, SysRng};
 use rand::{RngCore as _, SeedableRng as _};

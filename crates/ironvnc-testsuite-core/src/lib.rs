@@ -3,6 +3,10 @@
     unused_crate_dependencies,
     reason = "false positives because there is both a library and a binary"
 )]
+#![allow(
+    clippy::arithmetic_side_effects,
+    reason = "it's not necessary since tests run in debug anyway which enforce panic on integer overflow"
+)]
 
 use ironvnc_core::{Decode, DecodeOwned, Encode, FindLength, ReadCursor, WriteCursor};
 
