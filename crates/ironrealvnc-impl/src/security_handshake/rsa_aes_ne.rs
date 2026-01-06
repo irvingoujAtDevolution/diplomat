@@ -538,7 +538,8 @@ impl Ra2Context {
     }
 
     pub fn decrypt(&mut self, message: RsaAesMessage<'_>) -> Result<Vec<u8>, ironvnc_core::Error> {
-        let msg_size: u16 = cast_length!(message.body_length(), "RsaAex decrypt", "message size")?;
+        let msg_size = message.body_length()?;
+        let msg_size: u16 = cast_length!(msg_size, "RsaAex decrypt", "message size")?;
         let payload = aead::Payload {
             msg: &message.encrypted_message,
             aad: &msg_size.to_be_bytes(),

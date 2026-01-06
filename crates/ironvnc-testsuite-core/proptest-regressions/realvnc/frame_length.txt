@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 2b7eab95c5eee6171d47594778c98fa3a338b092ff2c9860a2c1b5e286225679 # shrinks to message = ChallengeExchange { challenge: VncByteSlice(0x00000000000000000000000000000000000000000000000000000000000000001C7B2A191F1787B45408341568AFFCD58AD84A59FC32C8) }

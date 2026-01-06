@@ -1,8 +1,8 @@
 use core::mem::size_of;
 
 use ironvnc_core::{
-    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, VncSlice, WriteCursor, cast_length,
-    check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName as _, VncSlice, WriteCursor,
+    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing, impl_pdu_pod,
 };
 
 pub const HASH_SIZE: usize = 20;
@@ -46,7 +46,12 @@ impl FindLength for PublicKeyExchange<'_> {
         check_fixed_part_size!(in: src);
 
         let server_key_length: usize = cast_length!(src.read_u32(), "PublicKeyExchange", "server key length")?;
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "2 * (u16::MAX / 8) = 16_382 which can't overflow usize"
+        )]
         let components_size = 2 * (server_key_length / 8);
+        #[expect(clippy::arithmetic_side_effects, reason = "`components_size` max value is 16_382")]
         Ok(Some(Self::FIXED_PART_SIZE + components_size))
     }
 }
@@ -75,7 +80,13 @@ impl<'de> Decode<'de> for PublicKeyExchange<'de> {
 impl Encode for PublicKeyExchange<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         let key_length = self.modulus.len();
-        dst.write_u32(cast_length!(key_length * 8, "PublicKeyExchange", "server key length")?);
+        let Some(key_bits_length) = key_length.checked_mul(8) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "key_bits_length",
+            });
+        };
+        dst.write_u32(cast_length!(key_bits_length, "PublicKeyExchange", "server key length")?);
         dst.write_slice(&self.modulus);
 
         if self.public_exponent.len() != key_length {
@@ -93,7 +104,9 @@ impl Encode for PublicKeyExchange<'_> {
 
     fn frame_length(&self) -> usize {
         let key_length = self.modulus.len();
-        Self::FIXED_PART_SIZE + 2 * key_length
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(key_length.saturating_mul(2));
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -128,7 +141,11 @@ impl FindLength for ChallengeExchange<'_> {
         check_fixed_part_size!(in: src);
 
         let challenge_size = usize::from(src.read_u16());
-
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`challenge_size` max value is u16::MAX, which can't overflow usize \
+        if we add `Self::FIXED_PART_SIZE`"
+        )]
         Ok(Some(Self::FIXED_PART_SIZE + challenge_size))
     }
 }
@@ -160,7 +177,9 @@ impl Encode for ChallengeExchange<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.challenge.len()
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(self.challenge.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -307,14 +326,22 @@ pub struct RsaAesMessage<'a> {
     pub encrypted_message: VncSlice<'a>,
 }
 
-impl<'a> RsaAesMessage<'a> {
-    pub fn encrypted_body(&'a self) -> &'a [u8] {
-        let (encrypted_body, _) = self.encrypted_message.split_at(self.body_length());
-        encrypted_body
+impl RsaAesMessage<'_> {
+    pub fn encrypted_body(&self) -> Result<&[u8], Error> {
+        let encrypted_body_len = self.body_length()?;
+        let (encrypted_body, _) = self.encrypted_message.split_at(encrypted_body_len);
+        Ok(encrypted_body)
     }
 
-    pub fn body_length(&'a self) -> usize {
-        self.encrypted_message.len() - MAC_SIZE
+    pub fn body_length(&self) -> Result<usize, Error> {
+        self.encrypted_message
+            .len()
+            .checked_sub(MAC_SIZE)
+            .ok_or(Error::InvalidMessage {
+                name: Self::NAME,
+                field: "encrypted_message",
+                reason: "message length is less than MAC_SIZE (16 bytes)",
+            })
     }
 }
 
@@ -330,21 +357,29 @@ impl FindLength for RsaAesMessage<'_> {
         check_fixed_part_size!(in: src);
         let encrypted_message_len = src.read_u16();
 
-        Ok(Some(
-            Self::FIXED_PART_SIZE + usize::from(encrypted_message_len) + MAC_SIZE,
-        ))
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`Self::FIXED_PART_SIZE` + u16::MAX + `MAC_SIZE` can't overflow usize"
+        )]
+        let frame_length = Self::FIXED_PART_SIZE + usize::from(encrypted_message_len) + MAC_SIZE;
+        Ok(Some(frame_length))
     }
 }
 
 impl<'de> Decode<'de> for RsaAesMessage<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
-        let encrypted_message_len = usize::from(src.read_u16());
 
-        ensure_size!(in: src, size: encrypted_message_len + MAC_SIZE);
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "u16::MAX + `MAC_SIZE` can't overflow usize"
+        )]
+        let encrypted_message_len = usize::from(src.read_u16()) + MAC_SIZE;
+
+        ensure_size!(in: src, size: encrypted_message_len);
 
         Ok(Self {
-            encrypted_message: src.read_slice(encrypted_message_len + MAC_SIZE).into(),
+            encrypted_message: src.read_slice(encrypted_message_len).into(),
         })
     }
 }
@@ -358,7 +393,7 @@ impl Encode for RsaAesMessage<'_> {
             .ok_or(Error::InvalidMessage {
                 field: "encrypted message",
                 name: "RsaAesMessage",
-                reason: "encrypted message size is lest than MAC_SIZE(16 bytes)",
+                reason: "encrypted message size is less than MAC_SIZE (16 bytes)",
             })?;
 
         let size: u16 = cast_length!(size, "RsaAesMessage", "encrypted message size")?;
@@ -369,7 +404,9 @@ impl Encode for RsaAesMessage<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.encrypted_message.len()
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(self.encrypted_message.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
