@@ -41,8 +41,13 @@ impl BodyFindLength for FileUploadCancel<'_> {
 
         let mut src = ReadCursor::new(bytes);
         Padding::<1>::read(&mut src);
-        let reason_size: usize = cast_length!(src.read_u16(), "reason size")?;
+        let reason_size = usize::from(src.read_u16());
 
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`reason_size` max value is u16::MAX. \
+        if we add it to `Self::BODY_FIXED_PART_SIZE`, it can't overflow usize"
+        )]
         Ok(Some(Self::BODY_FIXED_PART_SIZE + reason_size))
     }
 }
@@ -59,7 +64,9 @@ impl EncodeBody for FileUploadCancel<'_> {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE + self.reason.len()
+        let body_length = Self::BODY_FIXED_PART_SIZE.saturating_add(self.reason.len());
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 

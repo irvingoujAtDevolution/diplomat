@@ -3,8 +3,8 @@ use core::any::Any;
 use core::fmt::{Debug, Display, Formatter};
 
 use ironvnc_core::{
-    Decode, Encode, Error, FindLength, Hint, IntoOwned, Padding, PixelFormat, ReadCursor, StaticHint, VncStr,
-    WriteCursor, cast_length, check_size, decode_string, encode_string, ensure_size, impl_pdu_borrowing,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, Padding, PixelFormat, ReadCursor, StaticHint, StaticName as _,
+    VncStr, WriteCursor, cast_length, check_size, decode_string, encode_string, ensure_size, impl_pdu_borrowing,
 };
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 
@@ -333,34 +333,47 @@ impl FindLength for TightServerInit<'_> {
         src.advance(Self::MAIN_FIXED_PART_SIZE - 4);
 
         let name_length: usize = cast_length!(src.read_u32(), "name length")?;
-
-        check_size!(in: src, size: name_length + Self::EXTENSION_FIXED_PART_SIZE);
-
+        check_size!(in: src, size: name_length);
         src.advance(name_length);
 
-        let server_messages_count: usize = cast_length!(src.read_u16(), "server messages count")?;
-        let client_messages_count: usize = cast_length!(src.read_u16(), "client messages count")?;
-        let encodings_count: usize = cast_length!(src.read_u16(), "encodings count")?;
+        check_size!(in: src, size: Self::EXTENSION_FIXED_PART_SIZE);
 
-        Ok(Some(
-            Self::FIXED_PART_SIZE
-                + name_length
-                + server_messages_count * TightServerMessage::FIXED_PART_SIZE
-                + client_messages_count * TightClientMessage::FIXED_PART_SIZE
-                + encodings_count * TightEncoding::FIXED_PART_SIZE,
-        ))
+        let server_messages_count = usize::from(src.read_u16());
+        let client_messages_count = usize::from(src.read_u16());
+        let encodings_count = usize::from(src.read_u16());
+
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`main_part` max value is
+            3_145_712 (32 + u16::MAX * 16 + u16::MAX * 16 + u16::MAX * 16) which can't overflow usize
+        "
+        )]
+        let main_part = Self::FIXED_PART_SIZE
+            + server_messages_count * TightServerMessage::FIXED_PART_SIZE
+            + client_messages_count * TightClientMessage::FIXED_PART_SIZE
+            + encodings_count * TightEncoding::FIXED_PART_SIZE;
+
+        let Some(frame_length) = main_part.checked_add(name_length) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "name_length",
+            });
+        };
+
+        Ok(Some(frame_length))
     }
 }
 
 impl Encode for TightServerInit<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        ensure_size!(in: dst, size: Self::MAIN_FIXED_PART_SIZE + self.name.len());
+        ensure_size!(in: dst, size: Self::MAIN_FIXED_PART_SIZE);
 
         dst.write_u16(self.framebuffer_width);
         dst.write_u16(self.framebuffer_height);
 
         self.pixel_format.write(dst);
 
+        ensure_size!(in: dst, size: self.name.len());
         encode_string!(dst, self.name, "name");
 
         ensure_size!(in: dst, size: Self::EXTENSION_FIXED_PART_SIZE);
@@ -393,11 +406,21 @@ impl Encode for TightServerInit<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE
-            + self.name.len()
-            + self.server_messages.len() * TightServerMessage::FIXED_PART_SIZE
-            + self.client_messages.len() * TightClientMessage::FIXED_PART_SIZE
-            + self.encodings.len() * TightEncoding::FIXED_PART_SIZE
+        let frame_length = Self::FIXED_PART_SIZE
+            .saturating_add(self.name.len())
+            .saturating_add(
+                self.server_messages
+                    .len()
+                    .saturating_mul(TightServerMessage::FIXED_PART_SIZE),
+            )
+            .saturating_add(
+                self.client_messages
+                    .len()
+                    .saturating_mul(TightClientMessage::FIXED_PART_SIZE),
+            )
+            .saturating_add(self.encodings.len().saturating_mul(TightEncoding::FIXED_PART_SIZE));
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -412,15 +435,19 @@ impl<'a> Decode<'a> for TightServerInit<'a> {
 
         ensure_size!(in: src, size: Self::EXTENSION_FIXED_PART_SIZE);
 
-        let server_messages_count: usize = cast_length!(src.read_u16(), "server messages count")?;
-        let client_messages_count: usize = cast_length!(src.read_u16(), "client messages count")?;
-        let encodings_count: usize = cast_length!(src.read_u16(), "encodings count")?;
+        let server_messages_count = usize::from(src.read_u16());
+        let client_messages_count = usize::from(src.read_u16());
+        let encodings_count = usize::from(src.read_u16());
 
         Padding::<2>::read(src);
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`server_messages_size` max value is 1_048_560 which can't overflow usize"
+        )]
+        let server_messages_size = server_messages_count * TightServerMessage::FIXED_PART_SIZE;
+        ensure_size!(in: src, size: server_messages_size);
 
-        ensure_size!(in: src, size: server_messages_count * TightServerMessage::FIXED_PART_SIZE);
-
-        let mut server_messages = Vec::with_capacity(server_messages_count * TightServerMessage::FIXED_PART_SIZE);
+        let mut server_messages = Vec::with_capacity(server_messages_count);
         for _ in 0..server_messages_count {
             server_messages.push(TightServerMessage::from(
                 src.read_i32(),
@@ -429,9 +456,14 @@ impl<'a> Decode<'a> for TightServerInit<'a> {
             ));
         }
 
-        ensure_size!(in: src, size: client_messages_count * TightClientMessage::FIXED_PART_SIZE);
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`client_messages_size` max value is 1_048_560 which can't overflow usize"
+        )]
+        let client_messages_size = client_messages_count * TightClientMessage::FIXED_PART_SIZE;
+        ensure_size!(in: src, size: client_messages_size);
 
-        let mut client_messages = Vec::with_capacity(client_messages_count * TightClientMessage::FIXED_PART_SIZE);
+        let mut client_messages = Vec::with_capacity(client_messages_count);
         for _ in 0..client_messages_count {
             client_messages.push(TightClientMessage::from(
                 src.read_i32(),
@@ -440,9 +472,14 @@ impl<'a> Decode<'a> for TightServerInit<'a> {
             ));
         }
 
-        ensure_size!(in: src, size: encodings_count * TightEncoding::FIXED_PART_SIZE);
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`encodings_size` max value is 1_048_560 which can't overflow usize"
+        )]
+        let encodings_size = encodings_count * TightEncoding::FIXED_PART_SIZE;
+        ensure_size!(in: src, size: encodings_size);
 
-        let mut encodings = Vec::with_capacity(encodings_count * TightEncoding::FIXED_PART_SIZE);
+        let mut encodings = Vec::with_capacity(encodings_count);
         for _ in 0..encodings_count {
             encodings.push(TightEncoding::from(
                 src.read_i32(),

@@ -1,6 +1,6 @@
 use ironvnc_core::{
-    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, VncStr, WriteCursor, cast_length,
-    check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName as _, VncStr, WriteCursor,
+    cast_length, check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_borrowing,
 };
 
 #[derive(Debug)]
@@ -46,7 +46,20 @@ impl FindLength for TightUnixLoginCredentials<'_> {
         let username_length: usize = cast_length!(src.read_u32(), "username length")?;
         let password_length: usize = cast_length!(src.read_u32(), "password length")?;
 
-        Ok(Some(Self::FIXED_PART_SIZE + username_length + password_length))
+        let Some(credentials_length) = username_length.checked_add(password_length) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "credentials_length",
+            });
+        };
+        let Some(frame_length) = Self::FIXED_PART_SIZE.checked_add(credentials_length) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            });
+        };
+
+        Ok(Some(frame_length))
     }
 }
 
@@ -64,7 +77,11 @@ impl Encode for TightUnixLoginCredentials<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.username.len() + self.password.len()
+        let frame_length = Self::FIXED_PART_SIZE
+            .saturating_add(self.username.len())
+            .saturating_add(self.password.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -75,7 +92,13 @@ impl<'a> Decode<'a> for TightUnixLoginCredentials<'a> {
         let username_length: usize = cast_length!(src.read_u32(), "username length")?;
         let password_length: usize = cast_length!(src.read_u32(), "password length")?;
 
-        ensure_size!(in: src, size: username_length + password_length);
+        let Some(credentials_length) = username_length.checked_add(password_length) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "credentials_length",
+            });
+        };
+        ensure_size!(in: src, size: credentials_length);
 
         let username = src.read_slice(username_length);
         let password = src.read_slice(password_length);

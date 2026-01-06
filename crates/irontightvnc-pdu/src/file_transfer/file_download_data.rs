@@ -70,15 +70,19 @@ impl BodyFindLength for FileDownloadData<'_> {
 
         let mut src = ReadCursor::new(bytes);
         let _compressed_level = src.read_u8();
-        let real_size: usize = cast_length!(src.read_u16(), "real file data size")?;
-        let compressed_size = cast_length!(src.read_u16(), "compressed file data size")?;
+        let real_size = src.read_u16();
+        let compressed_size = src.read_u16();
 
         let file_data_size = if real_size == compressed_size && compressed_size == 0 {
             ModTime::SIZE
         } else {
-            compressed_size
+            usize::from(compressed_size)
         };
-
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`file_data_size` max value is u16::MAX. \
+        if we add it to `Self::BODY_FIXED_PART_SIZE`, it can't overflow usize"
+        )]
         Ok(Some(Self::BODY_FIXED_PART_SIZE + file_data_size))
     }
 }
@@ -107,11 +111,12 @@ impl EncodeBody for FileDownloadData<'_> {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE
-            + match &self.file_data {
-                FileData::FileContent(data) => data.len(),
-                FileData::ModTime(_) => ModTime::SIZE,
-            }
+        let body_length = Self::BODY_FIXED_PART_SIZE.saturating_add(match &self.file_data {
+            FileData::FileContent(data) => data.len(),
+            FileData::ModTime(_) => ModTime::SIZE,
+        });
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 

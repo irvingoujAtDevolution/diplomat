@@ -2,8 +2,8 @@ use alloc::vec::Vec;
 use core::fmt::{Debug, Display, Formatter};
 
 use ironvnc_core::{
-    Decode, Encode, Error, FindLength, Hint, ReadCursor, StaticHint, WriteCursor, cast_length, check_fixed_part_size,
-    ensure_fixed_part_size, ensure_size, impl_pdu_pod,
+    Decode, Encode, Error, FindLength, Hint, ReadCursor, StaticHint, StaticName as _, WriteCursor, cast_length,
+    check_fixed_part_size, ensure_fixed_part_size, ensure_size, impl_pdu_pod,
 };
 
 const TGHT_VENDOR: &[u8; 4] = b"TGHT";
@@ -151,9 +151,21 @@ impl FindLength for TunnelList {
         let mut src = ReadCursor::new(bytes);
         let tunnels_count: usize = cast_length!(src.read_u32(), "tunnels count")?;
 
-        Ok(Some(
-            Self::FIXED_PART_SIZE + tunnels_count * TightTunnelCapability::FIXED_PART_SIZE,
-        ))
+        let Some(tunnels_size) = tunnels_count.checked_mul(TightTunnelCapability::FIXED_PART_SIZE) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "tunnels_size",
+            });
+        };
+
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`tunnels_size` max value 4_294_967_280. \
+        If add it to `Self::FIXED_PART_SIZE`, it won't overflow usize"
+        )]
+        let frame_length = Self::FIXED_PART_SIZE + tunnels_size;
+
+        Ok(Some(frame_length))
     }
 }
 
@@ -171,7 +183,13 @@ impl Encode for TunnelList {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.tunnels.len() * TightTunnelCapability::FIXED_PART_SIZE
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(
+            self.tunnels
+                .len()
+                .saturating_mul(TightTunnelCapability::FIXED_PART_SIZE),
+        );
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -179,9 +197,15 @@ impl Decode<'_> for TunnelList {
     fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let tunnels_count = cast_length!(src.read_u32(), "tunnels count")?;
+        let tunnels_count: usize = cast_length!(src.read_u32(), "tunnels count")?;
 
-        ensure_size!(in: src, size: tunnels_count * TightTunnelCapability::FIXED_PART_SIZE);
+        let Some(tunnels_size) = tunnels_count.checked_mul(TightTunnelCapability::FIXED_PART_SIZE) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "tunnels_size",
+            });
+        };
+        ensure_size!(in: src, size: tunnels_size);
 
         let mut tunnels = Vec::with_capacity(tunnels_count);
         for _ in 0..tunnels_count {
@@ -312,9 +336,20 @@ impl FindLength for SecuritySubtypeList {
         let mut src = ReadCursor::new(bytes);
         let subtypes_count: usize = cast_length!(src.read_u32(), "subtypes count")?;
 
-        Ok(Some(
-            Self::FIXED_PART_SIZE + subtypes_count * TightSecuritySubtype::FIXED_PART_SIZE,
-        ))
+        let Some(subtypes_size) = subtypes_count.checked_mul(TightSecuritySubtype::FIXED_PART_SIZE) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "subtypes_size",
+            });
+        };
+
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`subtypes_size` max value 4_294_967_280. \
+        If add it to `Self::FIXED_PART_SIZE`, it won't overflow usize"
+        )]
+        let frame_length = Self::FIXED_PART_SIZE + subtypes_size;
+        Ok(Some(frame_length))
     }
 }
 
@@ -332,7 +367,13 @@ impl Encode for SecuritySubtypeList {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.security_subtypes.len() * TightSecuritySubtype::FIXED_PART_SIZE
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(
+            self.security_subtypes
+                .len()
+                .saturating_mul(TightSecuritySubtype::FIXED_PART_SIZE),
+        );
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -340,9 +381,14 @@ impl Decode<'_> for SecuritySubtypeList {
     fn decode_cursor(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        let subtypes_count = cast_length!(src.read_u32(), "subtypes count")?;
-
-        ensure_size!(in: src, size: subtypes_count * TightSecuritySubtype::FIXED_PART_SIZE);
+        let subtypes_count: usize = cast_length!(src.read_u32(), "subtypes count")?;
+        let Some(subtypes_size) = subtypes_count.checked_mul(TightSecuritySubtype::FIXED_PART_SIZE) else {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "subtypes_size",
+            });
+        };
+        ensure_size!(in: src, size: subtypes_size);
 
         let mut security_subtypes = Vec::with_capacity(subtypes_count);
         for _ in 0..subtypes_count {

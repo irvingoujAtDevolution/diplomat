@@ -162,13 +162,16 @@ impl BodyFindLength for FileListData<'_> {
 
         let mut src = ReadCursor::new(bytes);
         let _flags = src.read_u8();
-        let num_files: usize = cast_length!(src.read_u16(), "num files")?;
+        let num_files = usize::from(src.read_u16());
         let _data_size = src.read_u16();
-        let compressed_size: usize = cast_length!(src.read_u16(), "compressed size")?;
+        let compressed_size = usize::from(src.read_u16());
 
-        Ok(Some(
-            Self::BODY_FIXED_PART_SIZE + SizeData::FIXED_PART_SIZE * num_files + compressed_size,
-        ))
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`body_length` max value is 589_822 (7 + 4 * u16::MAX + u16::MAX). It can't overflow usize"
+        )]
+        let body_length = Self::BODY_FIXED_PART_SIZE + SizeData::FIXED_PART_SIZE * num_files + compressed_size;
+        Ok(Some(body_length))
     }
 }
 
@@ -198,9 +201,11 @@ impl EncodeBody for FileListData<'_> {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE
-            + SizeData::FIXED_PART_SIZE * self.size_data.len()
-            + filenames_summary_length(&self.filenames)
+        let body_length = Self::BODY_FIXED_PART_SIZE
+            .saturating_add(SizeData::FIXED_PART_SIZE.saturating_mul(self.size_data.len()))
+            .saturating_add(filenames_summary_length(&self.filenames));
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 
@@ -255,5 +260,5 @@ impl_pdu_borrowing!(FileListData, OwnedFileListData);
 
 fn filenames_summary_length(filenames: &[VncStr<'_>]) -> usize {
     // We need to add 1 byte to filename length for null-terminator
-    filenames.iter().map(|filename| filename.len() + 1).sum()
+    filenames.iter().map(|filename| filename.len().saturating_add(1)).sum()
 }

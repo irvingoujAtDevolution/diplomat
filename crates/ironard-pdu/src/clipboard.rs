@@ -555,7 +555,7 @@ impl<'a, 'de: 'a> DecodeBody<'de> for ArdServerClipboardResponse<'a> {
 
         let uncompressed_size = src.read_u32();
 
-        let compressed_size: usize = cast_length!(src.read_u32(), "compressed data size")?;
+        let compressed_size = cast_length!(src.read_u32(), "compressed data size")?;
         ensure_size!(in: src, size: compressed_size);
         let compressed_data = VncSlice::from_slice(src.read_slice(compressed_size));
 
