@@ -38,7 +38,7 @@ use ironvnc_cfg::{
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
 use rand::SeedableRng as _;
-use rand::rngs::{ChaCha20Rng, OsRng};
+use rand::rngs::{ChaCha20Rng, SysRng};
 use tracing::{debug, error, info, instrument, trace, warn};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
@@ -284,7 +284,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
 
         info!("Connect to VNC host");
 
-        let rand = ChaCha20Rng::try_from_rng(&mut OsRng).expect("failed to build ChaCha20Rng");
+        let rand = ChaCha20Rng::try_from_rng(&mut SysRng).expect("failed to build ChaCha20Rng");
         let auth_identity = GenericAuthIdentity::new(ctx.username, ctx.password, Some(Box::new(rand)));
         let (input_event_tx, input_event_rx) = async_channel::bounded(10);
 

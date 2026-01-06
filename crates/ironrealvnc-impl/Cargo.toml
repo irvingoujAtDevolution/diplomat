@@ -27,7 +27,7 @@ ironrealvnc-pdu.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
 
 # for the RSA-AES authentication security type
-rand = {version = "0.10.0-rc.5", default-features = false, features = ["chacha", "os_rng"], optional = true}
+rand = {version = "0.10.0-rc.6", default-features = false, features = ["chacha", "sys_rng"], optional = true}
 rsa = { version = "0.10.0-rc.10", default-features = false }
 eax = { version = "0.6.0-rc.2" , default-features = false, features = ["alloc"] }
 sha1 = { version = "0.11.0-rc.3", default-features = false }

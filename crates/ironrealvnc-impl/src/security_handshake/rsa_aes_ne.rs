@@ -39,9 +39,9 @@ pub struct RsaAesNeAuthIdentity {
 impl<'a> arbitrary::Arbitrary<'a> for RsaAesNeAuthIdentity {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         use rand::SeedableRng as _;
-        use rand::rngs::{ChaCha8Rng, OsRng};
+        use rand::rngs::{ChaCha8Rng, SysRng};
 
-        let rand = ChaCha8Rng::try_from_rng(&mut OsRng).map_err(|_| arbitrary::Error::IncorrectFormat)?;
+        let rand = ChaCha8Rng::try_from_rng(&mut SysRng).map_err(|_| arbitrary::Error::IncorrectFormat)?;
         Ok(RsaAesNeAuthIdentity {
             username: u.arbitrary()?,
             password: u.arbitrary()?,

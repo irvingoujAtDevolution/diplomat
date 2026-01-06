@@ -4,7 +4,7 @@ use http::header::{ACCEPT, CONTENT_TYPE};
 use ironvnc::core::Secret;
 use ironvnc::idrac_pdu::client_messages::{KEY2_LENGTH, Key2};
 use rand::distr::Alphanumeric;
-use rand::rngs::{ChaCha8Rng, OsRng};
+use rand::rngs::{ChaCha8Rng, SysRng};
 use rand::{Rng as _, SeedableRng as _};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
@@ -28,7 +28,7 @@ impl SessionTypeName {
     const SESSION_TYPE_NAME_LENGTH: usize = 16;
 
     fn new() -> Self {
-        let rand = ChaCha8Rng::try_from_rng(&mut OsRng).expect("failed to construct ChaCha8Rng");
+        let rand = ChaCha8Rng::try_from_rng(&mut SysRng).expect("failed to construct ChaCha8Rng");
         let inner = rand
             .sample_iter(&Alphanumeric)
             .take(Self::SESSION_TYPE_NAME_LENGTH)

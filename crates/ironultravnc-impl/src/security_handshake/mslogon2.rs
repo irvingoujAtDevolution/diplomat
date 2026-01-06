@@ -33,9 +33,9 @@ pub struct MsLogon2AuthIdentity {
 impl<'a> arbitrary::Arbitrary<'a> for MsLogon2AuthIdentity {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         use rand::SeedableRng as _;
-        use rand::rngs::{ChaCha8Rng, OsRng};
+        use rand::rngs::{ChaCha8Rng, SysRng};
 
-        let rand = ChaCha8Rng::try_from_rng(&mut OsRng).map_err(|_| arbitrary::Error::IncorrectFormat)?;
+        let rand = ChaCha8Rng::try_from_rng(&mut SysRng).map_err(|_| arbitrary::Error::IncorrectFormat)?;
         Ok(MsLogon2AuthIdentity {
             username: u.arbitrary()?,
             password: u.arbitrary()?,
