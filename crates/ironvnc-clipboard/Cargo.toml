@@ -26,7 +26,7 @@ ironrdp-cliprdr-format = "0.1"
 
 anyhow = "1"
 flate2 = { version = "1.1", features = ["zlib-rs"] }
-tokio = { version = "1.48", default-features = false, features = ["sync"], optional = true }
+tokio = { version = "1.49", default-features = false, features = ["sync"], optional = true }
 tracing = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
