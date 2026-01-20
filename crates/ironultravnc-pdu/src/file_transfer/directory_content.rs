@@ -88,11 +88,14 @@ impl Encode for DirectoryContentRequest<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        UltraFileTransferSubHeader::FIXED_PART_SIZE
-            + match &self.0 {
-                LocationRequest::DrivesList => 0,
-                LocationRequest::DirectoryContent(path) => path.len(),
-            }
+        let path_length = match &self.0 {
+            LocationRequest::DrivesList => 0,
+            LocationRequest::DirectoryContent(path) => path.len(),
+        };
+
+        let body_length = UltraFileTransferSubHeader::FIXED_PART_SIZE.saturating_add(path_length);
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 

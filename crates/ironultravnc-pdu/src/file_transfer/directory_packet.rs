@@ -34,13 +34,13 @@ impl<'a> FileData<'a> {
     pub fn decode_cursor(src: &mut ReadCursor<'a>, length: usize) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        if length < FileData::FIXED_PART_SIZE {
-            return Err(Error::InvalidMessage {
+        let name_length = length
+            .checked_sub(FileData::FIXED_PART_SIZE)
+            .ok_or(Error::InvalidMessage {
                 name: Self::NAME,
                 field: "data",
                 reason: "data length is less than is expected to parse FileData",
-            });
-        }
+            })?;
 
         // UltraVNC sends WIN32_FIND_DATA over the packet.
         // WIN32_FIND_DATA has its data as `DWORD`s and `FILETIME`s (2 `DWORD`s).
@@ -59,7 +59,6 @@ impl<'a> FileData<'a> {
         // Skip dwReserved0 amd dwReserved1.
         Padding::<8>::read(src);
 
-        let name_length = length - FileData::FIXED_PART_SIZE;
         ensure_size!(in: src, size: name_length);
         let name = VncStr::from_slice(src.read_slice(name_length));
 
@@ -106,7 +105,9 @@ impl Encode for FileData<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        FileData::FIXED_PART_SIZE + self.name.len()
+        let frame_length = FileData::FIXED_PART_SIZE.saturating_add(self.name.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -268,7 +269,9 @@ impl Encode for Drives {
     }
 
     fn frame_length(&self) -> usize {
-        self.0.len() * Drive::FIXED_PART_SIZE
+        let frame_length = self.0.len().saturating_mul(Drive::FIXED_PART_SIZE);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -349,6 +352,10 @@ impl Encode for DirectoryPacket<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "self.frame_length() >= UltraFileTransferSubHeader::FIXED_PART_SIZE, so no underflow can occur"
+        )]
         let length = cast_length!(
             self.frame_length() - UltraFileTransferSubHeader::FIXED_PART_SIZE,
             "length"
@@ -367,7 +374,9 @@ impl Encode for DirectoryPacket<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        UltraFileTransferSubHeader::FIXED_PART_SIZE + self.data.len()
+        let frame_length = UltraFileTransferSubHeader::FIXED_PART_SIZE.saturating_add(self.data.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

@@ -130,6 +130,10 @@ impl Encode for CommandRequest<'_> {
         UltraFileTransferSubHeader {
             content_param,
             size: 0,
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "self.frame_length() >= UltraFileTransferSubHeader::FIXED_PART_SIZE, so no underflow can occur"
+            )]
             length: self.frame_length() - UltraFileTransferSubHeader::FIXED_PART_SIZE,
         }
         .encode_cursor(dst)?;
@@ -144,13 +148,19 @@ impl Encode for CommandRequest<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        UltraFileTransferSubHeader::FIXED_PART_SIZE
-            + self.item.len()
-            + if let CommandType::Rename { ref new_path } = self.ty {
-                new_path.len() + size_of_val(&RENAME_COMMAND_PATHS_SEPARATOR)
-            } else {
-                0
-            }
+        let new_path_length = if let CommandType::Rename { ref new_path } = self.ty {
+            new_path
+                .len()
+                .saturating_add(size_of_val(&RENAME_COMMAND_PATHS_SEPARATOR))
+        } else {
+            0
+        };
+
+        let frame_length = UltraFileTransferSubHeader::FIXED_PART_SIZE
+            .saturating_add(self.item.len())
+            .saturating_add(new_path_length);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -305,6 +315,10 @@ impl Encode for CommandResponse<'_> {
         UltraFileTransferSubHeader {
             content_param,
             size: self.status.into(),
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "self.frame_length() >= UltraFileTransferSubHeader::FIXED_PART_SIZE, so no underflow can occur"
+            )]
             length: self.frame_length() - UltraFileTransferSubHeader::FIXED_PART_SIZE,
         }
         .encode_cursor(dst)?;
@@ -319,13 +333,19 @@ impl Encode for CommandResponse<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        UltraFileTransferSubHeader::FIXED_PART_SIZE
-            + self.item.len()
-            + if let CommandType::Rename { ref new_path } = self.ty {
-                new_path.len() + size_of_val(&RENAME_COMMAND_PATHS_SEPARATOR)
-            } else {
-                0
-            }
+        let new_path_length = if let CommandType::Rename { ref new_path } = self.ty {
+            new_path
+                .len()
+                .saturating_add(size_of_val(&RENAME_COMMAND_PATHS_SEPARATOR))
+        } else {
+            0
+        };
+
+        let body_length = UltraFileTransferSubHeader::FIXED_PART_SIZE
+            .saturating_add(self.item().len())
+            .saturating_add(new_path_length);
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 

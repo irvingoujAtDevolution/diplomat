@@ -28,7 +28,12 @@ impl FindLength for UltraFileTransferSubHeader {
 
         let length: usize = cast_length!(src.read_u32(), "length")?;
 
-        Ok(Some(Self::FIXED_PART_SIZE + length))
+        let frame_length = Self::FIXED_PART_SIZE.checked_add(length).ok_or(Error::FieldTooBig {
+            name: Self::NAME,
+            field: "frame_length",
+        })?;
+
+        Ok(Some(frame_length))
     }
 }
 

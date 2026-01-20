@@ -1,7 +1,7 @@
 use ironvnc_core::{
-    BodyFindLength, DecodeBody, EncodeBody, Error, GetHint, Hint, IntoOwned, Padding, ReadCursor, TypeTag, VncStr,
-    WriteCursor, cast_length, check_body_fixed_part_size, encode_string, ensure_body_fixed_part_size, ensure_size,
-    impl_pdu_borrowing,
+    BodyFindLength, DecodeBody, EncodeBody, Error, GetHint, Hint, IntoOwned, Padding, ReadCursor, StaticName as _,
+    TypeTag, VncStr, WriteCursor, cast_length, check_body_fixed_part_size, encode_string, ensure_body_fixed_part_size,
+    ensure_size, impl_pdu_borrowing,
 };
 
 const CHAT_OPEN: usize = 0xFFFFFFFF;
@@ -63,13 +63,20 @@ impl BodyFindLength for UltraChatMessage<'_> {
         Padding::<3>::read(&mut src);
         let length: usize = cast_length!(src.read_u32(), "length")?;
 
-        let additional = if UltraChatCommand::try_from(length).is_ok() {
+        let text_length = if UltraChatCommand::try_from(length).is_ok() {
             0
         } else {
             length
         };
 
-        Ok(Some(Self::BODY_FIXED_PART_SIZE + additional))
+        let body_length = Self::BODY_FIXED_PART_SIZE
+            .checked_add(text_length)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "body_length",
+            })?;
+
+        Ok(Some(body_length))
     }
 }
 
@@ -111,11 +118,14 @@ impl EncodeBody for UltraChatMessage<'_> {
     }
 
     fn body_length(&self) -> usize {
-        Self::BODY_FIXED_PART_SIZE
-            + match &self {
-                UltraChatMessage::Text(text) => text.len(),
-                UltraChatMessage::Command(_) => 0,
-            }
+        let text_length = match &self {
+            UltraChatMessage::Text(text) => text.len(),
+            UltraChatMessage::Command(_) => 0,
+        };
+
+        let body_length = Self::BODY_FIXED_PART_SIZE.saturating_add(text_length);
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 

@@ -1,8 +1,8 @@
 use core::fmt::{Display, Formatter};
 
 use ironvnc_core::{
-    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, VncSlice, WriteCursor, cast_int,
-    cast_length, check_fixed_part_size, ensure_size, impl_pdu_borrowing,
+    Decode, Encode, Error, FindLength, Hint, IntoOwned, ReadCursor, StaticHint, StaticName as _, VncSlice, WriteCursor,
+    cast_int, cast_length, check_fixed_part_size, ensure_size, impl_pdu_borrowing,
 };
 
 use crate::file_transfer::ContentParam;
@@ -60,7 +60,12 @@ impl FindLength for FilePacket<'_> {
         if size == FILE_PACKET_MODE_DELTA {
             Ok(Some(Self::FIXED_PART_SIZE))
         } else {
-            Ok(Some(length + Self::FIXED_PART_SIZE))
+            let frame_length = length.checked_add(Self::FIXED_PART_SIZE).ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            })?;
+
+            Ok(Some(frame_length))
         }
     }
 }
@@ -115,12 +120,15 @@ impl Encode for FilePacket<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        UltraFileTransferSubHeader::FIXED_PART_SIZE
-            + match self {
-                FilePacket::Plain(data) => data.len(),
-                FilePacket::Compressed(data) => data.len(),
-                FilePacket::Delta(_) => 0,
-            }
+        let data_length = match self {
+            FilePacket::Plain(data) => data.len(),
+            FilePacket::Compressed(data) => data.len(),
+            FilePacket::Delta(_) => 0,
+        };
+
+        let frame_length = UltraFileTransferSubHeader::FIXED_PART_SIZE.saturating_add(data_length);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

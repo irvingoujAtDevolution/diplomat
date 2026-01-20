@@ -90,10 +90,15 @@ impl Encode for FileChecksums<'_> {
     fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
         ensure_size!(in: dst, size: self.frame_length());
 
+        let length = self.0.len().checked_mul(CHECKSUM_SIZE).ok_or(Error::FieldTooBig {
+            name: Self::NAME,
+            field: "checksums_length",
+        })?;
+
         UltraFileTransferSubHeader {
             content_param: ContentParam(0),
             size: 0,
-            length: self.0.len() * CHECKSUM_SIZE,
+            length,
         }
         .encode_cursor(dst)?;
 
@@ -111,7 +116,10 @@ impl Encode for FileChecksums<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        UltraFileTransferSubHeader::FIXED_PART_SIZE + self.0.len() * CHECKSUM_SIZE
+        let checksums_length = self.0.len().saturating_mul(CHECKSUM_SIZE);
+        let frame_length = UltraFileTransferSubHeader::FIXED_PART_SIZE.saturating_add(checksums_length);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

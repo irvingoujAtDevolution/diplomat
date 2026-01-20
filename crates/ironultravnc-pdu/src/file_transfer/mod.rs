@@ -279,7 +279,14 @@ impl BodyFindLength for UltraFileTransfer<'_> {
             return Ok(None);
         };
 
-        Ok(Some(Self::BODY_FIXED_PART_SIZE + sub_packet_length))
+        let body_length = Self::BODY_FIXED_PART_SIZE
+            .checked_add(sub_packet_length)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "body_length",
+            })?;
+
+        Ok(Some(body_length))
     }
 }
 
@@ -374,37 +381,27 @@ impl EncodeBody for UltraFileTransfer<'_> {
     }
 
     fn body_length(&self) -> usize {
-        match self {
-            UltraFileTransfer::DirectoryContentRequest(content_request) => {
-                Self::BODY_FIXED_PART_SIZE + content_request.frame_length()
-            }
-            UltraFileTransfer::DirectoryPacket(packet) => Self::BODY_FIXED_PART_SIZE + packet.frame_length(),
-            UltraFileTransfer::FileTransferRequest(file_transfer) => {
-                Self::BODY_FIXED_PART_SIZE + file_transfer.frame_length()
-            }
-            UltraFileTransfer::FileHeader(file_header) => Self::BODY_FIXED_PART_SIZE + file_header.frame_length(),
-            UltraFileTransfer::FilePacket(file_packet) => Self::BODY_FIXED_PART_SIZE + file_packet.frame_length(),
-            UltraFileTransfer::Eof => Self::BODY_FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE,
-            UltraFileTransfer::Abort(abort) => Self::BODY_FIXED_PART_SIZE + abort.frame_length(),
-            UltraFileTransfer::FileTransferOffer(file_header) => {
-                Self::BODY_FIXED_PART_SIZE + file_header.frame_length()
-            }
-            UltraFileTransfer::FileAcceptHeader(file_accept) => Self::BODY_FIXED_PART_SIZE + file_accept.frame_length(),
-            UltraFileTransfer::CommandRequest(command_request) => {
-                Self::BODY_FIXED_PART_SIZE + command_request.frame_length()
-            }
-            UltraFileTransfer::CommandResponse(command_response) => {
-                Self::BODY_FIXED_PART_SIZE + command_response.frame_length()
-            }
-            UltraFileTransfer::FileChecksums(file_checksums) => {
-                Self::BODY_FIXED_PART_SIZE + file_checksums.frame_length()
-            }
-            UltraFileTransfer::FileTransferAccess(file_transfer_access) => {
-                Self::BODY_FIXED_PART_SIZE + file_transfer_access.frame_length()
-            }
-            UltraFileTransfer::SessionStart => Self::BODY_FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE,
-            UltraFileTransfer::SessionEnd => Self::BODY_FIXED_PART_SIZE + UltraFileTransferSubHeader::FIXED_PART_SIZE,
-        }
+        let sub_packet_length = match self {
+            UltraFileTransfer::DirectoryContentRequest(content_request) => content_request.frame_length(),
+            UltraFileTransfer::DirectoryPacket(packet) => packet.frame_length(),
+            UltraFileTransfer::FileTransferRequest(file_transfer) => file_transfer.frame_length(),
+            UltraFileTransfer::FileHeader(file_header) => file_header.frame_length(),
+            UltraFileTransfer::FilePacket(file_packet) => file_packet.frame_length(),
+            UltraFileTransfer::Eof => UltraFileTransferSubHeader::FIXED_PART_SIZE,
+            UltraFileTransfer::Abort(abort) => abort.frame_length(),
+            UltraFileTransfer::FileTransferOffer(file_header) => file_header.frame_length(),
+            UltraFileTransfer::FileAcceptHeader(file_accept) => file_accept.frame_length(),
+            UltraFileTransfer::CommandRequest(command_request) => command_request.frame_length(),
+            UltraFileTransfer::CommandResponse(command_response) => command_response.frame_length(),
+            UltraFileTransfer::FileChecksums(file_checksums) => file_checksums.frame_length(),
+            UltraFileTransfer::FileTransferAccess(file_transfer_access) => file_transfer_access.frame_length(),
+            UltraFileTransfer::SessionStart => UltraFileTransferSubHeader::FIXED_PART_SIZE,
+            UltraFileTransfer::SessionEnd => UltraFileTransferSubHeader::FIXED_PART_SIZE,
+        };
+
+        let body_length = Self::BODY_FIXED_PART_SIZE.saturating_add(sub_packet_length);
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 

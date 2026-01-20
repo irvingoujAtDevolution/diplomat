@@ -89,7 +89,9 @@ impl Encode for FileAcceptHeader<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        UltraFileTransferSubHeader::FIXED_PART_SIZE + self.path.len()
+        let frame_length = UltraFileTransferSubHeader::FIXED_PART_SIZE.saturating_add(self.path.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

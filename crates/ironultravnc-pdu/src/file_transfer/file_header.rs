@@ -130,33 +130,11 @@ impl<'de> Decode<'de> for SystemTime {
         // Ultra assumes it always takes 16 bytes.
         let payload = src.read_slice(Self::FIXED_PART_SIZE);
 
-        let mut payload_next_field = 0;
-        let month = read_field::<u16, u8>(&payload[payload_next_field..2], "month", &SystemTime::validate_month)?;
-        payload_next_field += 2;
-
-        payload_next_field += 1; // Skip backslash.
-
-        let day = read_field::<u16, u8>(&payload[payload_next_field..][..2], "day", &SystemTime::validate_day)?;
-
-        payload_next_field += 2;
-
-        payload_next_field += 1; // Skip backslash.
-
-        let year = read_field::<u32, u16>(&payload[payload_next_field..][..4], "year", &SystemTime::validate_year)?;
-        payload_next_field += 4;
-
-        payload_next_field += 1; // Skip white space.
-
-        let hour = read_field::<u16, u8>(&payload[payload_next_field..][..2], "hour", &SystemTime::validate_hour)?;
-        payload_next_field += 2;
-
-        payload_next_field += 1; // Skip double dot.
-
-        let minute = read_field::<u16, u8>(
-            &payload[payload_next_field..][..2],
-            "minute",
-            &SystemTime::validate_minute,
-        )?;
+        let month = read_field::<u16, u8>(&payload[..2], "month", &SystemTime::validate_month)?;
+        let day = read_field::<u16, u8>(&payload[3..][..2], "day", &SystemTime::validate_day)?;
+        let year = read_field::<u32, u16>(&payload[6..][..4], "year", &SystemTime::validate_year)?;
+        let hour = read_field::<u16, u8>(&payload[11..][..2], "hour", &SystemTime::validate_hour)?;
+        let minute = read_field::<u16, u8>(&payload[14..][..2], "minute", &SystemTime::validate_minute)?;
 
         return Ok(Self {
             year,
@@ -264,7 +242,14 @@ impl FindLength for FileHeader<'_> {
             return Ok(None);
         };
 
-        Ok(Some(sub_header_length + 4 /* size high */))
+        let frame_length = sub_header_length
+            .checked_add(4 /* size high */)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            })?;
+
+        Ok(Some(frame_length))
     }
 }
 
@@ -324,10 +309,19 @@ impl Encode for FileHeader<'_> {
             FileStatus::Failed => (0, u32::MAX, u32::MAX),
         };
 
+        let header_length = self
+            .path
+            .len()
+            .checked_add(additional_length)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "header_length",
+            })?;
+
         UltraFileTransferSubHeader {
             content_param: ContentParam(0),
             size: size_low,
-            length: self.path.len() + additional_length,
+            length: header_length,
         }
         .encode_cursor(dst)?;
 
@@ -348,14 +342,18 @@ impl Encode for FileHeader<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE
-            + self.path.len()
-            + match &self.status {
-                FileStatus::Opened { timestamp: Some(_), .. } => {
-                    SystemTime::FIXED_PART_SIZE + 1 /* coma */
-                }
-                FileStatus::Failed | FileStatus::Opened { timestamp: None, .. } => 0,
+        let timestamp_length = match &self.status {
+            FileStatus::Opened { timestamp: Some(_), .. } => {
+                SystemTime::FIXED_PART_SIZE + 1 /* coma */
             }
+            FileStatus::Failed | FileStatus::Opened { timestamp: None, .. } => 0,
+        };
+
+        let frame_length = Self::FIXED_PART_SIZE
+            .saturating_add(self.path.len())
+            .saturating_add(timestamp_length);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
