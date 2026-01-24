@@ -440,10 +440,7 @@ impl<'a> Decode<'a> for TightServerInit<'a> {
         let encodings_count = usize::from(src.read_u16());
 
         Padding::<2>::read(src);
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`server_messages_size` max value is 1_048_560 which can't overflow usize"
-        )]
+
         let server_messages_size = server_messages_count * TightServerMessage::FIXED_PART_SIZE;
         ensure_size!(in: src, size: server_messages_size);
 
@@ -456,10 +453,6 @@ impl<'a> Decode<'a> for TightServerInit<'a> {
             ));
         }
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`client_messages_size` max value is 1_048_560 which can't overflow usize"
-        )]
         let client_messages_size = client_messages_count * TightClientMessage::FIXED_PART_SIZE;
         ensure_size!(in: src, size: client_messages_size);
 
@@ -472,10 +465,6 @@ impl<'a> Decode<'a> for TightServerInit<'a> {
             ));
         }
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`encodings_size` max value is 1_048_560 which can't overflow usize"
-        )]
         let encodings_size = encodings_count * TightEncoding::FIXED_PART_SIZE;
         ensure_size!(in: src, size: encodings_size);
 

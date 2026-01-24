@@ -95,10 +95,6 @@ impl FindLength for ArdDisplayInfo {
         let _height = src.read_u16();
         let _version = src.read_u32();
         let display_count = usize::from(src.read_u16());
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`ArdDisplay::FIXED_PART_SIZE` * u16::MAX = 1_310_700 which can't overflow usize"
-        )]
         let displays_size = ArdDisplay::FIXED_PART_SIZE * display_count;
         #[expect(
             clippy::arithmetic_side_effects,
@@ -118,10 +114,6 @@ impl Decode<'_> for ArdDisplayInfo {
         let version = src.read_u32();
         let display_count = usize::from(src.read_u16());
         let mut displays = Vec::with_capacity(display_count);
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`ArdDisplay::FIXED_PART_SIZE` * u16::MAX = 1_310_700 which can't overflow usize"
-        )]
         let displays_size = ArdDisplay::FIXED_PART_SIZE * display_count;
         ensure_size!(in: src, size: displays_size);
         for _ in 0..display_count {
@@ -407,10 +399,6 @@ impl FindLength for ArdDisplayInfo2 {
 
         let display_count = usize::from(src.read_u16());
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`ArdDisplay::FIXED_PART_SIZE` * u16::MAX = 3_669_960 which can't overflow usize"
-        )]
         let displays_size = ArdDisplay2::FIXED_PART_SIZE * display_count;
         #[expect(
             clippy::arithmetic_side_effects,
@@ -435,10 +423,6 @@ impl Decode<'_> for ArdDisplayInfo2 {
         let display_flags = src.read_u32();
 
         let display_count = usize::from(src.read_u16());
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`ArdDisplay::FIXED_PART_SIZE` * u16::MAX = 3_669_960 which can't overflow usize"
-        )]
         let displays_size = ArdDisplay2::FIXED_PART_SIZE * display_count;
         ensure_size!(in: src, size: displays_size);
         let mut displays = Vec::with_capacity(display_count);
@@ -539,10 +523,6 @@ impl Encoding for ArdDisplayInfo2 {
             .expect("`bytes` is checked to have at least Self::TAG_LENGTH bytes");
 
         let len = usize::from(u16::from_be_bytes(*tag));
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`len` max value is u16::MAX which if we add Self::TAG_LENGTH, can't overflow usize"
-        )]
         let data_length = Self::TAG_LENGTH + len;
         Ok(Some(data_length))
     }

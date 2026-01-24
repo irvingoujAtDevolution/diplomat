@@ -101,10 +101,7 @@ impl<'de> Decode<'de> for ExtendedDesktopSize {
         Padding::<3>::read(src);
 
         let mut screens = Vec::with_capacity(screens_count);
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "can't overflow as screens_count can't be more than u8::MAX"
-        )]
+
         let size = Screen::FIXED_PART_SIZE * screens_count;
         ensure_size!(in: src, size: size);
 
@@ -261,10 +258,6 @@ impl<'de> DecodeBody<'de> for SetDesktopSize {
 
         Padding::<1>::read(src);
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "can't overflow as screens_count can't be more than u8::MAX"
-        )]
         let size = screens_count * Screen::FIXED_PART_SIZE;
         ensure_size!(in: src, size: size);
 

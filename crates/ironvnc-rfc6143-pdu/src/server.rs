@@ -347,7 +347,6 @@ impl<'de> DecodeBody<'de> for SetColorMapEntries {
             colors: {
                 let number_of_color = usize::from(src.read_u16());
 
-                #[expect(clippy::arithmetic_side_effects, reason = "can't overflow per invariant")]
                 let colors_size = number_of_color * Color::SIZE;
                 ensure_size!(in: src, size: colors_size);
 

@@ -178,10 +178,6 @@ impl FindLength for DhChallenge<'_> {
                 .expect("`bytes` is checked to have at least 4 bytes"),
         );
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "can't overflow as `key_len` is never more than u16::MAX"
-        )]
         let keys_size = usize::from(key_len) * 2;
         let frame_length = Self::FIXED_PART_SIZE.checked_add(keys_size).ok_or(Error::FieldTooBig {
             name: Self::NAME,
@@ -227,10 +223,6 @@ impl<'a, 'de: 'a> Decode<'de> for DhChallenge<'a> {
         let generator = src.read_u16();
         let key_len = usize::from(src.read_u16());
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "can't overflow as `key_len` is never more than u16::MAX"
-        )]
         let keys_size = key_len * 2;
         ensure_size!(in: src, size: keys_size);
 

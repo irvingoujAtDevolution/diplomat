@@ -76,11 +76,6 @@ impl BodyFindLength for FileListRequest<'_> {
         let _flags = src.read_u8();
         let dirname_size = usize::from(src.read_u16());
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`dirname_size` max value is u16::MAX. \
-        if we add it to `Self::BODY_FIXED_PART_SIZE`, it can't overflow usize"
-        )]
         Ok(Some(Self::BODY_FIXED_PART_SIZE + dirname_size))
     }
 }

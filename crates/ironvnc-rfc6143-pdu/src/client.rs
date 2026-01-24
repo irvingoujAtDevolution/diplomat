@@ -203,7 +203,6 @@ impl<'de> DecodeBody<'de> for SetEncodings {
 
         let number_of_encodings = usize::from(src.read_u16());
 
-        #[expect(clippy::arithmetic_side_effects, reason = "can't overflow per invariant")]
         let size = number_of_encodings * EncodingId::S32_LENGTH;
         ensure_size!(in: src, size: size);
 

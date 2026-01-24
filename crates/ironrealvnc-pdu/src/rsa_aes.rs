@@ -141,11 +141,7 @@ impl FindLength for ChallengeExchange<'_> {
         check_fixed_part_size!(in: src);
 
         let challenge_size = usize::from(src.read_u16());
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`challenge_size` max value is u16::MAX, which can't overflow usize \
-        if we add `Self::FIXED_PART_SIZE`"
-        )]
+
         Ok(Some(Self::FIXED_PART_SIZE + challenge_size))
     }
 }
@@ -370,10 +366,6 @@ impl<'de> Decode<'de> for RsaAesMessage<'de> {
     fn decode_cursor(src: &mut ReadCursor<'de>) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "u16::MAX + `MAC_SIZE` can't overflow usize"
-        )]
         let encrypted_message_len = usize::from(src.read_u16()) + MAC_SIZE;
 
         ensure_size!(in: src, size: encrypted_message_len);

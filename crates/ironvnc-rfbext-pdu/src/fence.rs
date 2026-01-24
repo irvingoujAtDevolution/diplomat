@@ -106,10 +106,6 @@ impl BodyFindLength for Fence<'_> {
         let _flags = src.read_u32();
         let length = usize::from(src.read_u8());
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "can't overflow since length can't be more than u8::MAX"
-        )]
         Ok(Some(Self::BODY_FIXED_PART_SIZE + length))
     }
 }

@@ -117,10 +117,6 @@ impl BodyFindLength for ArdStateChange<'_> {
             });
         };
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`payload_size` is less or equal to u16::MAX that can't overflow usize"
-        )]
         Ok(Some(Self::BODY_FIXED_PART_SIZE + usize::from(payload_size)))
     }
 }

@@ -43,11 +43,6 @@ impl BodyFindLength for FileUploadCancel<'_> {
         Padding::<1>::read(&mut src);
         let reason_size = usize::from(src.read_u16());
 
-        #[expect(
-            clippy::arithmetic_side_effects,
-            reason = "`reason_size` max value is u16::MAX. \
-        if we add it to `Self::BODY_FIXED_PART_SIZE`, it can't overflow usize"
-        )]
         Ok(Some(Self::BODY_FIXED_PART_SIZE + reason_size))
     }
 }

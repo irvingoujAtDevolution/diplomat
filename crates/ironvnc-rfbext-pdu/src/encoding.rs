@@ -566,10 +566,9 @@ impl Encoding for Tight {
                         // > The palette begins with an unsigned byte which value is the number of colors
                         // > in the palette minus 1 (i.e. 1 means 2 colors, 255 means 256 colors in the palette).
                         check_size!(in: src, size: 1);
-                        #[expect(clippy::arithmetic_side_effects, reason = "u8::MAX + 1 can't overflow usize")]
+
                         let palettes_count = usize::from(src.read_u8()) + 1;
 
-                        #[expect(clippy::arithmetic_side_effects, reason = "(u8::MAX + 1) * 4 can't overflow usize")]
                         let palettes_size = palettes_count * bpp;
                         check_size!(in: src, size: palettes_size);
                         let _palette = src.read_slice(palettes_size);
