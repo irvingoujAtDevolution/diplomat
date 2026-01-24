@@ -178,6 +178,11 @@ impl MessageHandler for FileListDataHandler {
             } else {
                 let parent_dir = dir.parent();
 
+                #[expect(
+                    clippy::arithmetic_side_effects,
+                    reason = "`message.size_data().len()` max value is u16::MAX.\
+                Therefore, u16::MAX + 1 can't overflow usize"
+                )]
                 let num_entries = message.size_data().len() + usize::from(parent_dir.is_some());
                 let mut entries = Vec::with_capacity(num_entries);
 

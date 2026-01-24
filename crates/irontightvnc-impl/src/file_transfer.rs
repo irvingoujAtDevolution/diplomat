@@ -160,7 +160,13 @@ impl FileUploadCtx {
             let chunk = &mut self.read_buffer[..size];
             self.storage.read_exact(chunk)?;
 
-            self.remaining_bytes -= size;
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "`self.remaining_bytes` >= `size`, so it can't underflow"
+            )]
+            {
+                self.remaining_bytes -= size;
+            }
 
             FileData::FileContent(VncSlice::from_slice(chunk))
         } else {
