@@ -379,8 +379,15 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 let message = context.decrypt(message).map_err(ConnectorError::payload)?;
                 let credentials_subtype = CredentialsSubtype::decode(&message).map_err(ConnectorError::payload)?;
 
+                let username_size = self.identity.username.len().min(usize::from(u8::MAX));
+                let password_size = self.identity.password.as_ref().len().min(usize::from(u8::MAX));
+
+                #[expect(
+                    clippy::arithmetic_side_effects,
+                    reason = "1 + u8::MAX + 1 + u8::MAX = 513, which can't overflow usize"
+                )]
                 let mut credentials = Vec::with_capacity(
-                    1 /* length-username */ + self.identity.username.len() + 1 /* length-password */ + self.identity.password.as_ref().len(),
+                    1 /* length-username */ + username_size + 1 /* length-password */ + password_size,
                 );
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
@@ -389,13 +396,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // The username and password should be UTF-8 encoded.
                 match credentials_subtype.subtype {
                     CredentialsRequirement::UsernamePassword => {
-                        let username_size: u8 = cast_length!(
-                            self.identity.username.len().min(usize::from(u8::MAX)),
-                            "Credentials",
-                            "password size"
-                        )
-                        .map_err(ConnectorError::payload)?;
-
+                        let username_size = u8::try_from(username_size).expect("`username_size` <= u8::MAX");
                         credentials.push(username_size);
 
                         let (username, _) = self.identity.username.as_bytes().split_at(usize::from(username_size));
@@ -407,12 +408,7 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     }
                 };
 
-                let password_size: u8 = cast_length!(
-                    self.identity.password.as_ref().len().min(usize::from(u8::MAX)),
-                    "Credentials",
-                    "password size"
-                )
-                .map_err(ConnectorError::payload)?;
+                let password_size = u8::try_from(password_size).expect("`password_size` <= u8::MAX");
                 credentials.push(password_size);
 
                 let (password, _) = self
@@ -617,6 +613,10 @@ fn calculate_public_exponent(key: &dyn PublicKeyParts) -> Vec<u8> {
     let mut public_exponent = key.e().to_be_bytes().to_vec();
     if public_exponent.len() < modulus.len() {
         // add padding to public exponent if needed
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`modulus.len()` >= `public_exponent.len()`, so it can't overflow"
+        )]
         let mut padding = vec![0u8; modulus.len() - public_exponent.len()];
         padding.extend_from_slice(&public_exponent);
         public_exponent = padding;
