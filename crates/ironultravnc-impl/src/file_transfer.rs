@@ -3,7 +3,7 @@ use alloc::string::String;
 use alloc::vec::{IntoIter, Vec};
 use alloc::{format, vec};
 
-use anyhow::Context as _;
+use anyhow::{Context as _, anyhow};
 use ironultravnc_pdu::file_transfer::{
     Abort, FileChecksums, FileHeader, FilePacket, FileStatus, SystemTime, UltraFileTransfer,
     UltraFileTransferHeaderResponse, UltraFileTransferVersion,
@@ -261,7 +261,10 @@ impl FtDownloadContext {
             }
         };
 
-        self.remaining_bytes -= read;
+        self.remaining_bytes = self
+            .remaining_bytes
+            .checked_sub(read)
+            .ok_or_else(|| anyhow!("received more file data than expected"))?;
 
         Ok(read)
     }
@@ -372,7 +375,13 @@ impl FtUploadContext {
         let chunk = &mut self.read_buffer[0..size];
         self.storage.read_exact(chunk)?;
 
-        self.remaining_bytes -= size;
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`self.remaining_bytes` >= `size`, so it can't underflow"
+        )]
+        {
+            self.remaining_bytes -= size;
+        }
 
         let delta_packet = if let Some(checksums) = &mut self.checksums {
             let expected = adler32(&&*chunk);
@@ -446,7 +455,13 @@ fn compute_storage_checksums(storage: &mut FileTransferStorage, mut filesize: us
         let hash = ultra_file_transfer_chunk_checksum(&buffer[..available]);
         checksums.push(hash);
 
-        filesize -= available;
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`filesize` >= `available`, so it can't underflow"
+        )]
+        {
+            filesize -= available;
+        }
     }
 
     Ok(checksums)

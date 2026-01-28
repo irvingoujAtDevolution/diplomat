@@ -117,7 +117,10 @@ pub(crate) fn handle_directory_packet(packet: DirectoryPacket<'_>, ctx: &mut Ses
                 const HUNDRED_NANOSECONDS: i64 = 10_000_000;
 
                 let seconds_since_windows_epoch = file_time / HUNDRED_NANOSECONDS;
-                let unix_timestamp = seconds_since_windows_epoch - WINDOWS_TO_UNIX_EPOCH_SECONDS;
+
+                // In practice, `seconds_since_windows_epoch` can't be negative.
+                // `saturating_sub` is used defensively to prevent underflow if the value is corrupted.
+                let unix_timestamp = seconds_since_windows_epoch.saturating_sub(WINDOWS_TO_UNIX_EPOCH_SECONDS);
 
                 if unix_timestamp < 0 {
                     return None;

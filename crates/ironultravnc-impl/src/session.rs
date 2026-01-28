@@ -437,6 +437,10 @@ impl FramebufferUpdateHandler for UltraFramebufferUpdate {
                 bottom: 0,
             };
 
+            if update.rectangles.is_empty() {
+                return;
+            }
+
             for rectangle in &update.rectangles {
                 let header = rectangle.header;
 
@@ -451,14 +455,25 @@ impl FramebufferUpdateHandler for UltraFramebufferUpdate {
 
                 updated_region.left = updated_region.left.min(header.x_position);
                 updated_region.top = updated_region.top.min(header.y_position);
-                updated_region.right = updated_region.right.max(header.x_position + header.width);
-                updated_region.bottom = updated_region.bottom.max(header.y_position + header.height);
+                updated_region.right = updated_region.right.max(header.x_position.saturating_add(header.width));
+                updated_region.bottom = updated_region
+                    .bottom
+                    .max(header.y_position.saturating_add(header.height));
             }
 
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "`updated_region.right` >= `updated_region.left`, so it can't underflow"
+            )]
+            let updated_region_width = usize::from(updated_region.right - updated_region.left);
+            #[expect(
+                clippy::arithmetic_side_effects,
+                reason = "`updated_region.bottom` >= `updated_region.top`, so it can't underflow"
+            )]
+            let updated_region_height = usize::from(updated_region.bottom - updated_region.top);
+
             // If we received a full framebuffer update, we can set incremental to true.
-            if usize::from(updated_region.right - updated_region.left) == self.framebuffer_width
-                && usize::from(updated_region.bottom - updated_region.top) == self.framebuffer_height
-            {
+            if updated_region_width == self.framebuffer_width && updated_region_height == self.framebuffer_height {
                 self.initial_framebuffer = false;
                 self.incremental = true;
             }

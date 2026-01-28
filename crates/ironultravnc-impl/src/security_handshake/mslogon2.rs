@@ -140,24 +140,34 @@ impl Sequence for MsLogon2SecurityHandshake {
                     &public_value,
                 )?;
 
+                // INVARIANT: `data.len()` <= `MSLOGON_DH_KEY_SIZE`.
                 let prepend_padding = |data: &[u8]| -> Vec<u8> {
+                    #[expect(
+                        clippy::arithmetic_side_effects,
+                        reason = "`data.len()` <= `MSLOGON_DH_KEY_SIZE` per invariant, so it can't underflow"
+                    )]
                     let mut tmp = vec![0u8; MSLOGON_DH_KEY_SIZE - data.len()];
                     tmp.extend_from_slice(data);
                     tmp
                 };
 
+                // `shared_secret` <= `MSLOGON_DH_KEY_SIZE` because we called `dh_authenticate` with key size of `MSLOGON_DH_KEY_SIZE`.
                 shared_secret = prepend_padding(&shared_secret);
+                // `client_public_value` <= `MSLOGON_DH_KEY_SIZE` because we called `dh_authenticate` with key size of `MSLOGON_DH_KEY_SIZE`.
                 client_public_value = prepend_padding(&client_public_value);
 
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id45
                 // The client should encrypt the username and password using DES in CBC mode, respectively.
                 // Both fields should be encoded using UTF-8, NULL terminated and
                 // padded with random data so the length of each is 256 and 64 bytes respectively.
-                if self.identity.username.len() + 1 > MSLOGON_ENCRYPTED_USERNAME_SIZE {
+
+                // The username is limited to `MSLOGON_ENCRYPTED_USERNAME_SIZE` bytes plus NULL terminator.
+                if self.identity.username.len() > MSLOGON_ENCRYPTED_USERNAME_SIZE - 1 {
                     return Err(ConnectorError::general("username is too big"));
                 }
 
-                if self.identity.password.as_ref().len() + 1 > MSLOGON_ENCRYPTED_PASSWORD_SIZE {
+                // The password is limited to `MSLOGON_ENCRYPTED_PASSWORD_SIZE` bytes plus NULL terminator.
+                if self.identity.password.as_ref().len() > MSLOGON_ENCRYPTED_PASSWORD_SIZE - 1 {
                     return Err(ConnectorError::general("password is too big"));
                 }
 
@@ -229,7 +239,15 @@ impl Sequence for MsLogon2SecurityHandshake {
                     out[..data.len()].copy_from_slice(data);
                     out[data.len()] = 0;
 
+                    #[expect(
+                        clippy::arithmetic_side_effects,
+                        reason = "`data.len()` + 1 <= `N` per invariant, so it can't underflow"
+                    )]
                     let to_pad = N - data.len() - 1;
+                    #[expect(
+                        clippy::arithmetic_side_effects,
+                        reason = "`data.len()` + 1 can't overflow per invariant"
+                    )]
                     rand.write_random_bytes(to_pad, &mut WriteCursor::new(&mut out[data.len() + 1..]));
 
                     out
