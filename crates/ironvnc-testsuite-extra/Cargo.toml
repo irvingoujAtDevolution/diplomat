@@ -57,7 +57,7 @@ ironvnc-vmware-pdu.workspace = true
 ironvnc-vmware-impl.workspace = true
 ironvnc-stream-filter.workspace = true
 ironvnc-input.workspace = true
-rsa = { version = "0.10.0-rc.10", default-features = false }
+rsa = { version = "0.10.0-rc.14", default-features = false }
 rstest = "0.26"
 pretty_assertions = "1.4"
 

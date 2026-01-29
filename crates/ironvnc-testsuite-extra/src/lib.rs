@@ -10,7 +10,7 @@
 )]
 
 use rand::rngs::{ChaCha8Rng, SysRng};
-use rand::{RngCore as _, SeedableRng as _};
+use rand::{Rng as _, SeedableRng as _};
 
 pub mod mock;
 

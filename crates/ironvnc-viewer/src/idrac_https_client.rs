@@ -5,7 +5,7 @@ use ironvnc::core::Secret;
 use ironvnc::idrac_pdu::client_messages::{KEY2_LENGTH, Key2};
 use rand::distr::Alphanumeric;
 use rand::rngs::{ChaCha8Rng, SysRng};
-use rand::{Rng as _, SeedableRng as _};
+use rand::{RngExt as _, SeedableRng as _};
 use reqwest::{Client, Url};
 use serde::{Deserialize, Serialize};
 use {form_urlencoded, reqwest};
