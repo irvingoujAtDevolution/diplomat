@@ -283,6 +283,10 @@ impl FindLength for VeNCryptSecuritySubtypeList {
         let mut src = ReadCursor::new(bytes);
         let subtypes_count = usize::from(src.read_u8());
 
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "Self::FIXED_PART_SIZE + u8::MAX * VeNCryptSecuritySubtype::FIXED_PART_SIZE = 1021 which can't overflow usize"
+        )]
         Ok(Some(
             Self::FIXED_PART_SIZE + subtypes_count * VeNCryptSecuritySubtype::FIXED_PART_SIZE,
         ))
@@ -305,7 +309,14 @@ impl Encode for VeNCryptSecuritySubtypeList {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.security_subtypes.len() * VeNCryptSecuritySubtype::FIXED_PART_SIZE
+        let security_subtypes_length = self
+            .security_subtypes
+            .len()
+            .saturating_mul(VeNCryptSecuritySubtype::FIXED_PART_SIZE);
+
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(security_subtypes_length);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -358,7 +369,19 @@ impl FindLength for VeNCryptPlainCredentials<'_> {
         let username_length: usize = cast_length!(src.read_u32(), "VeNCryptPlain", "username-length")?;
         let password_length: usize = cast_length!(src.read_u32(), "VeNCryptPlain", "password-length")?;
 
-        Ok(Some(Self::FIXED_PART_SIZE + username_length + password_length))
+        let credentials_length = username_length.checked_add(password_length).ok_or(Error::FieldTooBig {
+            name: Self::NAME,
+            field: "credentials_length",
+        })?;
+
+        let frame_length = Self::FIXED_PART_SIZE
+            .checked_add(credentials_length)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            })?;
+
+        Ok(Some(frame_length))
     }
 }
 
@@ -374,7 +397,9 @@ impl Encode for VeNCryptPlainCredentials<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.username.len() + self.password.len()
+        let out = Self::FIXED_PART_SIZE.saturating_add(self.username.len().saturating_add(self.password.len()));
+        debug_assert_ne!(out, usize::MAX);
+        out
     }
 }
 
@@ -385,7 +410,12 @@ impl<'a> Decode<'a> for VeNCryptPlainCredentials<'a> {
         let username_length: usize = cast_length!(src.read_u32(), "VeNCryptPlain", "username-length")?;
         let password_length: usize = cast_length!(src.read_u32(), "VeNCryptPlain", "password-length")?;
 
-        ensure_size!(name: "VeNCryptPlain", in: src, size: username_length + password_length);
+        let credentials_length = username_length.checked_add(password_length).ok_or(Error::FieldTooBig {
+            name: Self::NAME,
+            field: "credentials_length",
+        })?;
+
+        ensure_size!(name: "VeNCryptPlain", in: src, size: credentials_length);
 
         Ok(Self {
             username: VncStr::from_slice(src.read_slice(username_length)),
