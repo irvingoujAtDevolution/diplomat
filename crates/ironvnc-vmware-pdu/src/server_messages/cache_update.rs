@@ -28,6 +28,12 @@ impl FindLength for VmrcCacheUpdate<'_> {
                 length
             }
         };
+
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`length` max value is i16::MAX.\
+        `Self::FIXED_PART_SIZE` + i16::MAX = 32_772, which can't overflow usize"
+        )]
         Ok(Some(Self::FIXED_PART_SIZE + length))
     }
 }
@@ -68,7 +74,10 @@ impl Encode for VmrcCacheUpdate<'_> {
             CacheOperation::End { data } => data.len(),
             CacheOperation::Replay { data } => data.len(),
         };
-        Self::FIXED_PART_SIZE + length
+
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(length);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

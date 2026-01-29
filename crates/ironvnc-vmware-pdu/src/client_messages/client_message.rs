@@ -1,6 +1,6 @@
 use ironvnc_core::{
     BodyFindLength, DecodeBody, Encode as _, EncodeBody, Error, ErrorContext, FindLength as _, GetHint, Hint,
-    ReadCursor, StaticName as _, TypeTag, WriteCursor, cast_int, cast_length, check_body_fixed_part_size,
+    ReadCursor, StaticName as _, TypeTag, WriteCursor, cast_int, check_body_fixed_part_size,
     ensure_body_fixed_part_size, ensure_size, impl_pdu_pod,
 };
 
@@ -70,7 +70,7 @@ impl BodyFindLength for VmrcClientMessage {
 
         let _sub_type = src.read_u8();
 
-        let length: usize = cast_length!(src.read_u16(), "length")?;
+        let length = usize::from(src.read_u16());
         if length < Self::FIXED_PART_SIZE {
             return Err(Error::Other {
                 context: ErrorContext::new("invalid length").with_reason(format!(
@@ -81,6 +81,10 @@ impl BodyFindLength for VmrcClientMessage {
             });
         }
 
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`length` >= `Self::FIXED_PART_SIZE`, so `length` - 1 can't underflow"
+        )]
         Ok(Some(length - 1))
     }
 }
@@ -115,7 +119,10 @@ impl EncodeBody for VmrcClientMessage {
             VmrcClientMessage::ResolutionRequest(resolution_request) => resolution_request.frame_length(),
             VmrcClientMessage::PointerEvent2(event) => event.frame_length(),
         };
-        message_len + Self::BODY_FIXED_PART_SIZE
+
+        let body_length = message_len.saturating_add(Self::BODY_FIXED_PART_SIZE);
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 
@@ -124,16 +131,12 @@ impl<'de> DecodeBody<'de> for VmrcClientMessage {
         ensure_body_fixed_part_size!(in: src);
         let subtype = ClientHeaderSubType(src.read_u8());
 
-        let length: usize = cast_length!(src.read_u16(), "length")?;
-        if length < Self::FIXED_PART_SIZE {
-            return Err(Error::InvalidMessage {
-                name: Self::NAME,
-                field: "length",
-                reason: "length can't be lower than the size of the header",
-            });
-        }
-
-        let message_len = length - Self::FIXED_PART_SIZE;
+        let length = usize::from(src.read_u16());
+        let message_len = length.checked_sub(Self::FIXED_PART_SIZE).ok_or(Error::InvalidMessage {
+            name: Self::NAME,
+            field: "length",
+            reason: "length can't be lower than the size of the header",
+        })?;
 
         match subtype {
             ClientHeaderSubType::CAPS => Ok(Self::Caps(ClientCaps::decode_cursor(src, message_len)?)),

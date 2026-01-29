@@ -28,7 +28,13 @@ impl FindLength for Audio<'_> {
         let length = src.read_i32();
 
         let length: usize = cast_length!(length, "length")?;
-        Ok(Some(Self::FIXED_PART_SIZE + length))
+
+        let frame_length = Self::FIXED_PART_SIZE.checked_add(length).ok_or(Error::FieldTooBig {
+            name: Self::NAME,
+            field: "frame_length",
+        })?;
+
+        Ok(Some(frame_length))
     }
 }
 impl<'a> Audio<'a> {
@@ -37,7 +43,13 @@ impl<'a> Audio<'a> {
         ensure_fixed_part_size!(in: src);
         let data_length: usize = cast_length!(src.read_i32(), "length")?;
 
-        let message_size = data_length + Self::FIXED_PART_SIZE;
+        let message_size = data_length
+            .checked_add(Self::FIXED_PART_SIZE)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "message_size",
+            })?;
+
         if message_size != length {
             return Err(Error::Other {
                 context: ErrorContext::new("invalid length").with_reason(format!(
@@ -85,7 +97,9 @@ impl Encode for Audio<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.data.len()
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(self.data.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

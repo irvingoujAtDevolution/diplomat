@@ -1,6 +1,6 @@
 use ironvnc_core::{
     Encode, Encoding, EncodingId, Error, ErrorContext, GetHint, Hint, IntoOwned, Padding, PixelFormat, ReadCursor,
-    StaticName, VncSlice, WriteCursor, cast_length, check_size, ensure_fixed_part_size, ensure_size,
+    StaticName, VncSlice, WriteCursor, check_size, ensure_fixed_part_size, ensure_size,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -20,7 +20,11 @@ impl<'a> VmrcCursorUpdate<'a> {
 
         match code {
             VmrcCursorUpdateTypeCode::Classic => {
-                ensure_size!(in: src, size: size * 2);
+                let cursor_data_length = size.checked_mul(2).ok_or(Error::FieldTooBig {
+                    name: Self::NAME,
+                    field: "cursor_length",
+                })?;
+                ensure_size!(in: src, size: cursor_data_length);
                 Ok(VmrcCursorUpdate::Classic {
                     inner: VmrcClassicCursorUpdateType::new(src.read_slice(size), src.read_slice(size))?,
                 })
@@ -62,17 +66,34 @@ impl VmrcCursorUpdate<'_> {
         check_size!(in: bytes, size: 1);
         let code = VmrcCursorUpdateTypeCode::try_from(bytes[0])?;
 
-        let size = rect_width * rect_height * u16::from(pixel_format.bits_per_pixel.bytes_per_pixel());
+        let num_pixels = usize::from(rect_width)
+            .checked_mul(usize::from(rect_height))
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "num_pixels",
+            })?;
 
-        let size: usize = cast_length!(
-            match code {
-                VmrcCursorUpdateTypeCode::Classic => size * 2,
-                VmrcCursorUpdateTypeCode::Alpha => size,
-            },
-            "size"
-        )?;
+        let size = num_pixels
+            .checked_mul(usize::from(pixel_format.bits_per_pixel.bytes_per_pixel()))
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "size",
+            })?;
 
-        Ok(Some(Self::FIXED_PART_SIZE + size))
+        let size = match code {
+            VmrcCursorUpdateTypeCode::Classic => size.checked_mul(2).ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "size",
+            })?,
+            VmrcCursorUpdateTypeCode::Alpha => size,
+        };
+
+        let frame_length = Self::FIXED_PART_SIZE.checked_add(size).ok_or(Error::FieldTooBig {
+            name: Self::NAME,
+            field: "frame_length",
+        })?;
+
+        Ok(Some(frame_length))
     }
 }
 
@@ -97,11 +118,14 @@ impl Encode for VmrcCursorUpdate<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE
-            + match self {
-                VmrcCursorUpdate::Classic { inner } => inner.frame_length(),
-                VmrcCursorUpdate::Alpha { inner } => inner.frame_length(),
-            }
+        let cursor_data_length = match self {
+            VmrcCursorUpdate::Classic { inner } => inner.frame_length(),
+            VmrcCursorUpdate::Alpha { inner } => inner.frame_length(),
+        };
+
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(cursor_data_length);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
@@ -196,7 +220,9 @@ impl Encode for VmrcClassicCursorUpdateType<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        self.and_mask.len() * 2
+        let frame_length = self.and_mask.len().saturating_mul(2);
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 
