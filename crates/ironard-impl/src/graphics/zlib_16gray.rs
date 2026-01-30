@@ -84,7 +84,16 @@ impl PixelsDecoder for Zlib16GrayDecoder {
         self.zlib_decompressor.decompress(raw_data, &mut decompressed_data)?;
         let mut cursor = ReadCursor::new(decompressed_data.filled());
 
-        ensure_size!(name: "Zlib16GrayDecoder", in: cursor, size: region.width.div_ceil(ZLIB_16GRAY_PIXELS_PER_BYTE) * region.height);
+        let image_buffer_size = region
+            .width
+            .div_ceil(ZLIB_16GRAY_PIXELS_PER_BYTE)
+            .checked_mul(region.height)
+            .ok_or(Error::FieldTooBig {
+                name: "Zlib16GrayDecoder",
+                field: "image_buffer_size",
+            })?;
+
+        ensure_size!(name: "Zlib16GrayDecoder", in: cursor, size: image_buffer_size);
 
         let mut pixels = framebuffer.buffer_mut();
         let mut sub_image_pixels = pixels.sub_image_mut(region.left, region.top, region.width, region.height);
@@ -133,7 +142,16 @@ impl PixelsEncoder for Zlib16GrayEncoder {
             return Ok(Vec::new());
         }
 
-        let mut buf = vec![0; data.width().div_ceil(ZLIB_16GRAY_PIXELS_PER_BYTE) * data.height()];
+        let image_buffer_size = data
+            .width()
+            .div_ceil(ZLIB_16GRAY_PIXELS_PER_BYTE)
+            .checked_mul(data.height())
+            .ok_or(Error::FieldTooBig {
+                name: "ZlibHalftoneEncoder",
+                field: "image_buffer_size",
+            })?;
+
+        let mut buf = vec![0; image_buffer_size];
         let mut cursor = WriteCursor::new(&mut buf);
 
         let color_palette_hash_map: HashMap<RGB8, u8> = ZLIB_16GRAY_COLOR_PALETTE_BPP32
@@ -158,7 +176,15 @@ impl PixelsEncoder for Zlib16GrayEncoder {
                             .with_reason(format!("unknown pixel value {pixel}")),
                     })?;
 
-                    shift -= BITS_PER_PIXEL;
+                    #[expect(
+                        clippy::arithmetic_side_effects,
+                        reason = "the initial value of the `shift` is `BITS_PER_BYTE` (8).\
+                     Each loop iteration decreases it by `BITS_PER_PIXEL` (4). In total there are `ZLIB_16GRAY_PIXELS_PER_BYTE` (2) iterations.\
+                     Thus, the value of `shift` can't underflow."
+                    )]
+                    {
+                        shift -= BITS_PER_PIXEL;
+                    }
 
                     pixels |= color_idx << shift;
                 }

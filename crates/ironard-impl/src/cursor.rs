@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use anyhow::{Context as _, bail};
+use anyhow::{Context as _, anyhow, bail};
 use ironard_pdu::ArdCursorImageAlpha;
 use ironvnc_compression::zlib;
 use ironvnc_core::{Decode as _, EncodingId, RectangleHeader, WriteBuf};
@@ -36,11 +36,21 @@ impl ArdCursorImageDecoder {
         let width = usize::from(header.width);
         let height = usize::from(header.height);
 
-        let color_data_length = width * height * 4;
-        // Alpha channel represented separately from color data.
-        let bitmask_data_length = width * height;
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "already checked in the `ArdCursorImageDecoder::handle`"
+        )]
+        let num_pixels = width * height;
 
-        let expected_buffer_length = color_data_length + bitmask_data_length;
+        let color_data_length = num_pixels
+            .checked_mul(4)
+            .ok_or_else(|| anyhow!("cursor color data buffer length is too big"))?;
+        // Alpha channel represented separately from color data.
+        let bitmask_data_length = num_pixels;
+
+        let expected_buffer_length = color_data_length
+            .checked_add(bitmask_data_length)
+            .ok_or_else(|| anyhow!("cursor image buffer length is too big"))?;
         if buffer.len() < expected_buffer_length {
             let actual_buffer_length = buffer.len();
             error!(
@@ -63,10 +73,14 @@ impl ArdCursorImageDecoder {
             &mut framebuffer,
         )?;
 
-        let out_buffer = out.init_with_capacity(width * height);
+        let out_buffer = out.init_with_capacity(num_pixels);
 
         framebuffer.buffer().rows().enumerate().for_each(|(row, stride)| {
             stride.iter().copied().enumerate().for_each(|(col, pixel)| {
+                #[expect(
+                    clippy::arithmetic_side_effects,
+                    reason = "the calculated index is always within the buffer length, so it can't overflow"
+                )]
                 let alpha = buffer[color_data_length + row * width + col];
 
                 // Avoid division by zero
@@ -159,12 +173,22 @@ impl RectangleHandler for ArdCursorImageDecoder {
 
         let bytes_per_pixel = usize::from(ctx.current_display().pixel_format.bits_per_pixel.bytes_per_pixel());
 
-        let color_buffer_size = usize::from(header.width) * usize::from(header.height) * bytes_per_pixel;
-        let alpha_buffer_size = usize::from(header.width) * usize::from(header.height);
+        let num_pixels = usize::from(header.width)
+            .checked_mul(usize::from(header.height))
+            .ok_or_else(|| anyhow!("cursor width and height are too big"))?;
+
+        let color_buffer_size = num_pixels
+            .checked_mul(bytes_per_pixel)
+            .ok_or_else(|| anyhow!("cursor color buffer size is too big"))?;
+        let alpha_buffer_size = num_pixels;
+
+        let buffer_size = color_buffer_size
+            .checked_add(alpha_buffer_size)
+            .ok_or_else(|| anyhow!("cursor image buffer size is too big"))?;
 
         let mut zlib_decompressor = zlib::Decompressor::new(zlib::DecompressionConfig::default().with_header());
 
-        let mut decompressed = WriteBuf::from_vec(Vec::with_capacity(color_buffer_size + alpha_buffer_size));
+        let mut decompressed = WriteBuf::from_vec(Vec::with_capacity(buffer_size));
 
         zlib_decompressor
             .decompress(cursor_image.cursor.as_bytes(), &mut decompressed)

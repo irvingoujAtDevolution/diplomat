@@ -1,6 +1,6 @@
 use core::any::Any;
 
-use anyhow::Context as _;
+use anyhow::{Context as _, anyhow};
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
     ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID, ARD_SCROLL_WHEEL_EVENT_ID, ArdAutoFrameUpdate,
@@ -643,6 +643,15 @@ pub fn on_wheel(
 pub fn compress_ard_clipboard_data(data: &ArdClipboardData<'_>) -> SessionResult<(VncSlice<'static>, u32)> {
     let data = data.encode_vec()?;
 
+    // Because of the usage of `FlushCompress::Sync`, we need to explicitly set the size of an output buffer based on the size of the input buffer.
+    // Otherwise, some amount of payload can be lost between compression and decompression routine.
+    // FreeVNC sets start length to uncompressed data length with addition of 64 bytes. We do the same.
+    // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/vnc.c#L3075.
+    let output_buffer_size = data
+        .len()
+        .checked_add(64)
+        .ok_or_else(|| anyhow!("ARD clipboard data has too many items"))?;
+
     let mut compressed_data = WriteBuf::new();
     let mut compressor = Compressor::new(
         CompressionConfig::default()
@@ -657,11 +666,7 @@ pub fn compress_ard_clipboard_data(data: &ArdClipboardData<'_>) -> SessionResult
             // FreeVNC uses default level of compression, we do the same, as it seems like a good middle-ground.
             // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/zlib.c#L59.
             .with_level(CompressionLevel::default())
-            // Because of the usage of `FlushCompress::Sync`, we need to explicitly set the size of an output buffer based on the size of the input buffer.
-            // Otherwise, some amount of payload can be lost between compression and decompression routine.
-            // FreeVNC sets start length to uncompressed data length with addition of 64 bytes. We do the same.
-            // FreeVNC reference - https://github.com/Devolutions/freevnc/blob/006adf6faf5a07a81dd560376c58a8a8eb4111a1/libfreevnc/vnc.c#L3075.
-            .with_output_buffer_size(data.len() + 64),
+            .with_output_buffer_size(output_buffer_size),
     );
 
     compressor.compress(&data, &mut compressed_data)?;

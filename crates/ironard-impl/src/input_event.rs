@@ -20,7 +20,13 @@ impl ArdInputEncryptor {
         let current_time = Duration::seconds(OffsetDateTime::now_utc().unix_timestamp());
         let time_interval = self
             .last_event_time
-            .map(|last_event_time| (current_time - last_event_time).whole_microseconds().try_into())
+            .map(|last_event_time| {
+                #[expect(
+                    clippy::arithmetic_side_effects,
+                    reason = "`current_time` is always > `last_event_time`, so it can't underflow"
+                )]
+                (current_time - last_event_time).whole_microseconds().try_into()
+            })
             .transpose()?
             .unwrap_or(0);
 
@@ -38,7 +44,13 @@ impl ArdInputEncryptor {
         let current_time = Duration::seconds(OffsetDateTime::now_utc().unix_timestamp());
         let time_interval = self
             .last_event_time
-            .map(|last_event_time| (current_time - last_event_time).whole_microseconds().try_into())
+            .map(|last_event_time| {
+                #[expect(
+                    clippy::arithmetic_side_effects,
+                    reason = "`current_time` is always > `last_event_time`, so it can't underflow"
+                )]
+                (current_time - last_event_time).whole_microseconds().try_into()
+            })
             .transpose()?
             .unwrap_or(0);
 
