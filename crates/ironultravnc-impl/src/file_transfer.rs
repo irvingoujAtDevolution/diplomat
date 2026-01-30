@@ -3,7 +3,7 @@ use alloc::string::String;
 use alloc::vec::{IntoIter, Vec};
 use alloc::{format, vec};
 
-use anyhow::{Context as _, anyhow};
+use anyhow::Context as _;
 use ironultravnc_pdu::file_transfer::{
     Abort, FileChecksums, FileHeader, FilePacket, FileStatus, SystemTime, UltraFileTransfer,
     UltraFileTransferHeaderResponse, UltraFileTransferVersion,
@@ -264,7 +264,7 @@ impl FtDownloadContext {
         self.remaining_bytes = self
             .remaining_bytes
             .checked_sub(read)
-            .ok_or_else(|| anyhow!("received more file data than expected"))?;
+            .context("received more file data than expected")?;
 
         Ok(read)
     }

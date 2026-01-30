@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use anyhow::{Context as _, anyhow, bail};
+use anyhow::{Context as _, bail};
 use ironard_pdu::ArdCursorImageAlpha;
 use ironvnc_compression::zlib;
 use ironvnc_core::{Decode as _, EncodingId, RectangleHeader, WriteBuf};
@@ -44,13 +44,13 @@ impl ArdCursorImageDecoder {
 
         let color_data_length = num_pixels
             .checked_mul(4)
-            .ok_or_else(|| anyhow!("cursor color data buffer length is too big"))?;
+            .context("cursor color data buffer length is too big")?;
         // Alpha channel represented separately from color data.
         let bitmask_data_length = num_pixels;
 
         let expected_buffer_length = color_data_length
             .checked_add(bitmask_data_length)
-            .ok_or_else(|| anyhow!("cursor image buffer length is too big"))?;
+            .context("cursor image buffer length is too big")?;
         if buffer.len() < expected_buffer_length {
             let actual_buffer_length = buffer.len();
             error!(
@@ -175,16 +175,16 @@ impl RectangleHandler for ArdCursorImageDecoder {
 
         let num_pixels = usize::from(header.width)
             .checked_mul(usize::from(header.height))
-            .ok_or_else(|| anyhow!("cursor width and height are too big"))?;
+            .context("cursor width and height are too big")?;
 
         let color_buffer_size = num_pixels
             .checked_mul(bytes_per_pixel)
-            .ok_or_else(|| anyhow!("cursor color buffer size is too big"))?;
+            .context("cursor color buffer size is too big")?;
         let alpha_buffer_size = num_pixels;
 
         let buffer_size = color_buffer_size
             .checked_add(alpha_buffer_size)
-            .ok_or_else(|| anyhow!("cursor image buffer size is too big"))?;
+            .context("cursor image buffer size is too big")?;
 
         let mut zlib_decompressor = zlib::Decompressor::new(zlib::DecompressionConfig::default().with_header());
 

@@ -485,9 +485,9 @@ impl iron_remote_desktop::Session for Session {
         debug!("Initialize canvas");
 
         let width = NonZeroU16::new(connection_result.server_init.framebuffer_width())
-            .ok_or_else(|| anyhow::anyhow!("server returned empty screen resolution"))?;
+            .context("server returned empty screen resolution")?;
         let height = NonZeroU16::new(connection_result.server_init.framebuffer_height())
-            .ok_or_else(|| anyhow::anyhow!("server returned empty screen resolution"))?;
+            .context("server returned empty screen resolution")?;
 
         let mut canvas = Canvas::new(
             self.render_canvas.clone(),

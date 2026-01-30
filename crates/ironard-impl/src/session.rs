@@ -1,6 +1,6 @@
 use core::any::Any;
 
-use anyhow::{Context as _, anyhow};
+use anyhow::Context as _;
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
     ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID, ARD_SCROLL_WHEEL_EVENT_ID, ArdAutoFrameUpdate,
@@ -650,7 +650,7 @@ pub fn compress_ard_clipboard_data(data: &ArdClipboardData<'_>) -> SessionResult
     let output_buffer_size = data
         .len()
         .checked_add(64)
-        .ok_or_else(|| anyhow!("ARD clipboard data has too many items"))?;
+        .context("ARD clipboard data has too many items")?;
 
     let mut compressed_data = WriteBuf::new();
     let mut compressor = Compressor::new(
