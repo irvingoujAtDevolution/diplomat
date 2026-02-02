@@ -10,7 +10,8 @@ pub use graceful_shutdown::GracefulShutdown;
 pub use host_power_state::HostPowerState;
 use ironvnc_core::{
     BodyFindLength, Decode as _, DecodeBody, Encode as _, EncodeBody, Error, FindLength as _, GetHint, Hint,
-    ReadCursor, TypeTag, WriteCursor, check_body_fixed_part_size, ensure_body_fixed_part_size, impl_pdu_pod,
+    ReadCursor, StaticName as _, TypeTag, WriteCursor, check_body_fixed_part_size, ensure_body_fixed_part_size,
+    impl_pdu_pod,
 };
 pub use key2_request::Key2Request;
 pub use keyboard_led_status::KeyboardLedStatus;
@@ -248,7 +249,14 @@ impl BodyFindLength for IDracServerMessage {
             return Ok(None);
         };
 
-        Ok(Some(Self::BODY_FIXED_PART_SIZE + message_len))
+        let body_length = Self::BODY_FIXED_PART_SIZE
+            .checked_add(message_len)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "body_length",
+            })?;
+
+        Ok(Some(body_length))
     }
 }
 
@@ -310,7 +318,9 @@ impl EncodeBody for IDracServerMessage {
             IDracServerMessage::VFlashBootSelection(vflash_boot_selection) => vflash_boot_selection.frame_length(),
         };
 
-        Self::BODY_FIXED_PART_SIZE + message_len
+        let body_length = Self::BODY_FIXED_PART_SIZE.saturating_add(message_len);
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 

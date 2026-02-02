@@ -33,7 +33,9 @@ impl Encode for Chat<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.message.len()
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(self.message.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

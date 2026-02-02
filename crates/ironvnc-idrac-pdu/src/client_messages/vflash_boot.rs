@@ -17,6 +17,10 @@ impl FindLength for VFlashBoot<'_> {
 
         let length: usize = cast_int!(bytes[0], "length")?;
 
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`Self::FIXED_PART_SIZE` + u8::MAX = 256, which can't overflow usize"
+        )]
         Ok(Some(Self::FIXED_PART_SIZE + length))
     }
 }
@@ -32,7 +36,9 @@ impl Encode for VFlashBoot<'_> {
     }
 
     fn frame_length(&self) -> usize {
-        Self::FIXED_PART_SIZE + self.id.len()
+        let frame_length = Self::FIXED_PART_SIZE.saturating_add(self.id.len());
+        debug_assert_ne!(frame_length, usize::MAX);
+        frame_length
     }
 }
 

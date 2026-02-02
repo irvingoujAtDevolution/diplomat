@@ -167,6 +167,11 @@ impl BodyFindLength for IDracClientMessage<'_> {
             return Ok(None);
         };
 
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`message_len` max value is 65_537 (chat message). \
+        `Self::BODY_FIXED_PART_SIZE` + 65_537 = 65_539, which can't overflow usize"
+        )]
         Ok(Some(Self::BODY_FIXED_PART_SIZE + message_len))
     }
 }
@@ -208,7 +213,9 @@ impl EncodeBody for IDracClientMessage<'_> {
             IDracClientMessage::WindowClose(window_close) => window_close.frame_length(),
         };
 
-        Self::BODY_FIXED_PART_SIZE + message_len
+        let body_length = Self::BODY_FIXED_PART_SIZE.saturating_add(message_len);
+        debug_assert_ne!(body_length, usize::MAX);
+        body_length
     }
 }
 
