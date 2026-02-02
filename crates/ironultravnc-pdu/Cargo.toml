@@ -22,7 +22,7 @@ arbitrary = ["std", "dep:arbitrary", "ironvnc-core/arbitrary"]
 
 [dependencies]
 ironvnc-core.workspace = true
-bytemuck = "1.24"
+bytemuck = "1.25"
 arbitrary = { version = "1", features = ["derive"], optional = true }
 
 [lints]
