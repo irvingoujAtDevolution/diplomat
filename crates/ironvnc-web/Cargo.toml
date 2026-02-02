@@ -65,7 +65,7 @@ getrandom = { version = "0.4.0-rc.1", features = ["wasm_js"] }
 chrono = { version = "0.4", features = ["wasmbind"] }
 time = { version = "0.3", features = ["wasm-bindgen"] }
 ring = { version = "0.17", features = ["wasm32_unknown_unknown_js"] }
-rustls-pki-types = { version = "1.13", default-features = false, features = ["web"] }
+rustls-pki-types = { version = "1.14", default-features = false, features = ["web"] }
 
 [lints]
 workspace = true
