@@ -107,6 +107,9 @@ impl EncodeBody for ArdViewerInfo {
 }
 
 impl ArdViewerInfo {
+    /// # Errors
+    ///
+    /// Returns an error in case the command is invalid. Valid commands are in the range [0; 223].
     pub fn set_viewer_command_support(mut self, cmd: u8, support: bool) -> Result<Self, Error> {
         let command_bit_idx: u8 = cmd & 7;
         let command_byte_idx = usize::from(cmd / 7);
