@@ -29,6 +29,9 @@ pub struct FileUploadData<'a> {
 }
 
 impl<'a> FileUploadData<'a> {
+    /// # Errors
+    ///
+    /// Returns an error in case the `file_data` is `FileData::FileContent` and length of the content is greater than `u16::MAX`.
     pub fn new(compressed_level: u8, file_data: FileData<'a>) -> Result<Self, Error> {
         let real_size = match &file_data {
             FileData::FileContent(data) => cast_length!(data.len(), "compressed file data size")?,

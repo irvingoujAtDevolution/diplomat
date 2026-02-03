@@ -103,6 +103,9 @@ pub struct FileListData<'a> {
 }
 
 impl<'a> FileListData<'a> {
+    /// # Errors
+    ///
+    /// Returns an error in case the total length of all `filenames` (with null-terminator) is greater than `u16::MAX`.
     pub fn new(flags: TightFileListFlags, size_data: Vec<SizeData>, filenames: Vec<VncStr<'a>>) -> Result<Self, Error> {
         Ok(Self {
             flags,

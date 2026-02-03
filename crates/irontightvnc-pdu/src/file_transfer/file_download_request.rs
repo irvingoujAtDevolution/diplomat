@@ -29,6 +29,9 @@ pub struct FileDownloadRequest<'a> {
 }
 
 impl<'a> FileDownloadRequest<'a> {
+    /// # Errors
+    ///
+    /// Returns an error in case the `filename` length is greater than [`MAX_PATH`] bytes.
     pub fn new(compressed_level: u8, position: u32, filename: VncStr<'a>) -> Result<Self, Error> {
         if filename.len() > MAX_PATH {
             return Err(Error::InvalidMessage {

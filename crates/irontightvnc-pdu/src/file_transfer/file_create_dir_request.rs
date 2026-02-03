@@ -26,6 +26,9 @@ pub struct FileCreateDirRequest<'a> {
 }
 
 impl<'a> FileCreateDirRequest<'a> {
+    /// # Errors
+    ///
+    /// Returns an error in case the `dirname` length is greater than [`MAX_PATH`] bytes.
     pub fn new(dirname: VncStr<'a>) -> Result<Self, Error> {
         if dirname.len() > MAX_PATH {
             return Err(Error::InvalidMessage {

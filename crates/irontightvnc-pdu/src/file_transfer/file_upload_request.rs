@@ -28,6 +28,9 @@ pub struct FileUploadRequest<'a> {
 }
 
 impl<'a> FileUploadRequest<'a> {
+    /// # Errors
+    ///
+    /// Returns an error in case the `filename` length is greater than 260 bytes.
     pub fn new(compressed_level: u8, position: u32, filename: VncStr<'a>) -> Result<Self, Error> {
         if filename.len() > 260 {
             return Err(Error::InvalidMessage {
