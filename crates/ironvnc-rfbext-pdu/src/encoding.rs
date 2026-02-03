@@ -429,6 +429,10 @@ impl Tight {
     const GRADIENT_FILTER_MARKER: u8 = 0x02;
 
     /// Read size of compressed Tight data.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the `src` does not contain enough bytes to read the size of compressed Tight data.
     pub fn read_size(src: &mut ReadCursor<'_>) -> Result<usize, Error> {
         // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#tight-encoding
         // > length is compactly represented in one, two or three bytes, according to the following scheme:
