@@ -31,6 +31,11 @@ impl<'a> FileData<'a> {
          + 2 /* padding */;
 
     // Can't implement Decode trait since we need to pass length to find out the file name size.
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * `length` is less than [`FileData::FIXED_PART_SIZE`].
+    /// * `src` does not contain enough data to read the [`FileData`].
     pub fn decode_cursor(src: &mut ReadCursor<'a>, length: usize) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
 
@@ -77,6 +82,9 @@ impl<'a> FileData<'a> {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if `src.len()` is less than [`FileData::FIXED_PART_SIZE`].
     pub fn decode(src: &'a [u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_cursor(&mut cursor, src.len())
@@ -226,6 +234,11 @@ pub struct Drives(pub Vec<Drive>);
 
 impl Drives {
     // Can't implement Decode trait since we need to pass length to find out the count of drives.
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * `length` is not a multiple of [`Drive::FIXED_PART_SIZE`].
+    /// * `src` does not contain enough data to read "`length` / [`Drive::FIXED_PART_SIZE`]" [`Drive`]s.
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         ensure_size!(in: src, size: length);
 
@@ -247,6 +260,9 @@ impl Drives {
         Ok(Self(drives))
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if `src.len()` is not a multiple of [`Drive::FIXED_PART_SIZE`].
     pub fn decode(src: &[u8]) -> Result<Self, Error> {
         let mut cursor = ReadCursor::new(src);
         Self::decode_cursor(&mut cursor, src.len())

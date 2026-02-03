@@ -531,7 +531,11 @@ impl Hint for UltraFileTransferHeaderResponseHint {
 }
 
 impl UltraFileTransferHeaderResponse {
-    /// Client accepts the file advertised by the server in [FileHeader] message .
+    /// Client accepts the file advertised by the server in [FileHeader] message.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `file_size` is equal to `u32::MAX`
     pub fn accept(file_size: u32) -> Result<Self, Error> {
         if file_size == u32::MAX {
             return Err(Error::Other {

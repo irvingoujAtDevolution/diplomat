@@ -34,6 +34,9 @@ pub enum FilePacket<'a> {
 }
 
 impl FilePacket<'_> {
+    /// # Errors
+    ///
+    /// Returns an error if `self` is `FilePacket::Delta(delta)` and `delta` cannot be represented as `usize`.
     pub fn size(&self) -> Result<usize, Error> {
         match &self {
             FilePacket::Plain(slice) => Ok(slice.len()),

@@ -52,6 +52,10 @@ pub struct CommandRequest<'a> {
 }
 
 impl<'a> CommandRequest<'a> {
+    /// # Errors
+    ///
+    /// Returns an error if `ty` is `CommandType::Rename { new_path }`
+    /// and either `item` or `new_path` contains the `*` character.
     pub fn new(ty: CommandType<'a>, item: VncStr<'a>) -> Result<Self, Error> {
         validate_rename_command(&ty, &item, Self::NAME)?;
 
@@ -222,6 +226,10 @@ pub struct CommandResponse<'a> {
 }
 
 impl<'a> CommandResponse<'a> {
+    /// # Errors
+    ///
+    /// Returns an error if `ty` is `CommandType::Rename { new_path }`
+    /// and either `item` or `new_path` contains the `*` character.
     pub fn new(ty: CommandType<'a>, item: VncStr<'a>, status: CommandResponseStatus) -> Result<Self, Error> {
         validate_rename_command(&ty, &item, Self::NAME)?;
 
@@ -391,7 +399,7 @@ fn decode_rename_command_paths<'a>(body: &'a [u8], name: &'static str) -> Result
     Ok((current_path, new_path))
 }
 
-/// `ty` must be `CommandType::Rename`, and both `item` and `new_path` must not contain `*`, otherwise an error is returned.
+/// If `ty` is `CommandType::Rename`, both `item` and `new_path` must not contain `*`, otherwise an error is returned.
 fn validate_rename_command(ty: &CommandType<'_>, item: &VncStr<'_>, name: &'static str) -> Result<(), Error> {
     if let CommandType::Rename { new_path } = ty {
         if item.contains(&RENAME_COMMAND_PATHS_SEPARATOR) {
