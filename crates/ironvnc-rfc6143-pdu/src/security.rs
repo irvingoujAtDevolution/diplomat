@@ -262,20 +262,32 @@ impl IntoOwned for DhResponse<'_> {
 }
 
 impl<'a> DhResponse<'a> {
-    pub fn write(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+    /// # Errors:
+    ///
+    /// Returns an error if the `dst` does not have enough space to write the entire structure.
+    fn write(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        ensure_size!(in: dst, size: self.encrypted_credentials.len());
         dst.write_slice(self.encrypted_credentials.as_ref());
+
+        ensure_size!(in: dst, size: self.client_public_key.len());
         dst.write_slice(self.client_public_key.as_ref());
 
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if the `src` does not have enough bytes to read the entire structure.
     pub fn read(key_size: usize, src: &mut ReadCursor<'a>) -> Result<Self, Error> {
-        ensure_size!(in: src, size: key_size);
-        ensure_size!(in: src, size: DH_CREDENTIALS_LEN);
-
         Ok(Self {
-            encrypted_credentials: src.read_slice(DH_CREDENTIALS_LEN).into(),
-            client_public_key: src.read_slice(key_size).into(),
+            encrypted_credentials: {
+                ensure_size!(in: src, size: DH_CREDENTIALS_LEN);
+                src.read_slice(DH_CREDENTIALS_LEN).into()
+            },
+            client_public_key: {
+                ensure_size!(in: src, size: key_size);
+                src.read_slice(key_size).into()
+            },
         })
     }
 }

@@ -136,6 +136,11 @@ impl CursorImage<'_> {
 }
 
 impl<'de> CursorImage<'de> {
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * The calculated total data size exceeds `usize::MAX`.
+    /// * The `src` does not contain enough bytes to read the complete image data.
     pub fn decode(
         src: &mut ReadCursor<'de>,
         pixel_format: &PixelFormat,

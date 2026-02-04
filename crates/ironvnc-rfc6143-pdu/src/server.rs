@@ -258,6 +258,9 @@ impl Color {
         dst.write_u16(self.blue);
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if the `src` does not have enough bytes ([`Color::SIZE`]) to read the entire structure.
     pub fn read(src: &mut ReadCursor<'_>) -> Result<Self, Error> {
         ensure_size!(name: "Color", in: src, size: Self::SIZE);
 
