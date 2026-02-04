@@ -16,6 +16,9 @@ pub struct ConnectedClient {
 impl ConnectedClient {
     const FIXED_PART_SIZE: usize = 4 /* client id */ + USER_NAME_LENGTH + IP_ADDR_LENGTH;
 
+    /// # Errors
+    ///
+    /// Returns an error if the `dst` doesn't have enough space to write the [`ConnectedClient`].
     pub fn encode_cursor(&self, dst: &mut WriteCursor<'_>, end_of_message: bool) -> Result<(), Error> {
         // Server skips the last byte if it is the end of the message.
         //
@@ -35,6 +38,9 @@ impl ConnectedClient {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if the `src` doesn't have enough data to read the [`ConnectedClient`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, end_of_message: bool) -> Result<Self, Error> {
         // Server skips the last byte if it is the end of the message.
         //
