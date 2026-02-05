@@ -35,7 +35,7 @@ rgb = { version = "0.8", default-features = false }
 imgref = "1.12"
 
 # for the VNC authentication security type
-des = "0.9.0-rc.2"
+des = "0.9.0-rc.3"
 cts = "0.7.0-rc.2"
 
 [lints]

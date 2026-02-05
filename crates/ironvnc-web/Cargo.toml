@@ -58,10 +58,10 @@ tracing.workspace = true
 # Utils
 anyhow = "1"
 smallvec = "1.15"
-rand = { version = "0.10.0-rc.8", default-features = false, features = ["chacha", "sys_rng"] }
+rand = { version = "0.10.0-rc.9", default-features = false, features = ["chacha", "sys_rng"] }
 
 # Enable WebAssembly support for a few crates
-getrandom = { version = "0.4.0-rc.1", features = ["wasm_js"] }
+getrandom = { version = "0.4", features = ["wasm_js"] }
 chrono = { version = "0.4", features = ["wasmbind"] }
 time = { version = "0.3", features = ["wasm-bindgen"] }
 ring = { version = "0.17", features = ["wasm32_unknown_unknown_js"] }

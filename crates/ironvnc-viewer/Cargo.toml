@@ -42,7 +42,7 @@ tokio-tungstenite = { version = "0.28", default-features = false, features = ["c
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json"] }
 transport = { git = "https://github.com/Devolutions/devolutions-gateway.git", rev = "06e91dfe" }
 futures-util = "0.3"
-rand = { version = "0.10.0-rc.6", default-features = false, features = ["chacha", "sys_rng"] }
+rand = { version = "0.10.0-rc.9", default-features = false, features = ["chacha", "sys_rng"] }
 form_urlencoded = { version = "1.2", default-features = false, features = ["alloc"] }
 
 zip = { version = "7.0", default-features = false, features = ["deflate"] }
