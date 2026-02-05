@@ -1,8 +1,7 @@
 use alloc::format;
-use alloc::vec::Vec;
 
 use bitreader::BitReader;
-use ironvnc_core::{Error, ErrorContext, cast_int, cast_length};
+use ironvnc_core::{Error, ErrorContext, cast_int};
 
 use crate::check_bitreader;
 use crate::constants::{MVS_HUFF_TABLE_BITS_AC_LUMINANCE, MVS_HUFF_TABLE_VAL_AC_LUMINANCE, MVS_JPEG_TRANSPOSE_ORDER};
@@ -17,7 +16,7 @@ use crate::constants::{MVS_HUFF_TABLE_BITS_AC_LUMINANCE, MVS_HUFF_TABLE_VAL_AC_L
 #[derive(Debug, PartialEq)]
 pub struct HuffTable {
     pub bits: [u8; 17],
-    pub values: Vec<u8>,
+    pub values: [u8; 162],
 }
 
 impl HuffTable {
@@ -28,10 +27,10 @@ impl HuffTable {
             reason = "allowed to trigger when compiling without `internal` feature enabled"
         )
     )]
-    pub fn ac_luminance() -> Self {
+    pub const fn ac_luminance() -> Self {
         HuffTable {
             bits: MVS_HUFF_TABLE_BITS_AC_LUMINANCE,
-            values: MVS_HUFF_TABLE_VAL_AC_LUMINANCE.to_vec(),
+            values: MVS_HUFF_TABLE_VAL_AC_LUMINANCE,
         }
     }
 }
@@ -60,7 +59,12 @@ impl DerivedTable {
             reason = "allowed to trigger when compiling without `internal` feature enabled"
         )
     )]
-    pub fn new() -> Result<Self, Error> {
+    #[expect(
+        clippy::missing_panics_doc,
+        reason = "this function creates a constant Huffman derived table,\
+    so it cannot panic if the implementation is correct"
+    )]
+    pub fn new() -> Self {
         let huff_table = HuffTable::ac_luminance();
 
         let mut huffsize = [0u8; 257];
@@ -75,13 +79,9 @@ impl DerivedTable {
                 i += 1;
                 j = 1;
             } else {
-                if k > 256 {
-                    return Err(Error::Other {
-                        context: ErrorContext::new("Huff derived table creation failed"),
-                    });
-                }
+                debug_assert!(k <= 256, "Huff derived table creation failed");
 
-                huffsize[k] = cast_length!(i, "Huff derived table", "huff size")?;
+                huffsize[k] = u8::try_from(i).expect("i < 17");
                 k += 1;
                 j += 1;
             }
@@ -132,12 +132,12 @@ impl DerivedTable {
         for (i, bit) in huff_table.bits.iter().enumerate().skip(1) {
             if *bit != 0 {
                 {
-                    let huffcode_val: i32 = cast_length!(huffcode[j], "Huff derived table", "huff code")?;
-                    let j: i32 = cast_length!(j, "Huff derived table", "al offset")?;
+                    let huffcode_val = i32::try_from(huffcode[j]).expect("huff code should fit into i32");
+                    let j = i32::try_from(j).expect("al offset should fit into i32");
                     val_offset[i] = j - huffcode_val;
                 }
                 j += usize::from(*bit);
-                max_code[i] = cast_length!(huffcode[j - 1], "Huff derived table", "max code")?;
+                max_code[i] = i32::try_from(huffcode[j - 1]).expect("max code should fit into i32");
             } else {
                 max_code[i] = -1;
             }
@@ -153,11 +153,11 @@ impl DerivedTable {
                 if i > *bit {
                     break;
                 }
-                let mut lookbits: usize = cast_length!(huffcode[k] << (8 - j), "Huff derived table", "look bits")?;
+                let mut lookbits = usize::try_from(huffcode[k] << (8 - j)).expect("look bits should fit into usize");
 
                 let crt = 1 << (8 - j);
                 for _ in 0..crt {
-                    look_nbits[lookbits] = cast_length!(j, "Huff derived table", "look nbits")?;
+                    look_nbits[lookbits] = u8::try_from(j).expect("look nbits should fit into u8");
                     look_sym[lookbits] = huff_table.values[k];
                     lookbits += 1;
                 }
@@ -166,13 +166,13 @@ impl DerivedTable {
             }
         }
 
-        Ok(Self {
+        Self {
             max_code,
             val_offset,
             huff_table,
             look_nbits,
             look_sym,
-        })
+        }
     }
 
     #[cfg_attr(
@@ -269,5 +269,11 @@ impl DerivedTable {
         };
 
         Ok(i32::from(value))
+    }
+}
+
+impl Default for DerivedTable {
+    fn default() -> Self {
+        Self::new()
     }
 }

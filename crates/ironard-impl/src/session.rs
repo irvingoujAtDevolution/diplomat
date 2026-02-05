@@ -369,7 +369,7 @@ fn ard_resize(width: usize, height: usize, ctx: &mut SessionCtx) {
                         is_mvs_used = true;
 
                         let is_global_screen = session.ctx().current_display_id == MAIN_SCREEN_ID;
-                        decoder.1.pending_resize(width, height, is_global_screen)?;
+                        decoder.1.pending_resize(width, height, is_global_screen);
                     }
 
                     session.register_rectangle_handler(handler);

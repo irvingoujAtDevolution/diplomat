@@ -32,7 +32,7 @@ fn compare_mvs_derived_table_with_expected() {
         ],
     };
 
-    let actual = DerivedTable::new().unwrap();
+    let actual = DerivedTable::new();
 
     assert_eq!(expected.max_code, actual.max_code);
     assert_eq!(expected.val_offset, actual.val_offset);

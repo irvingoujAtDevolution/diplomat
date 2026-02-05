@@ -56,7 +56,7 @@ fn ycc_to_rgb_convert() {
     .collect::<Vec<RGB8>>();
 
     let simd_constants = SimdConstants::new();
-    let actual = ycbcr.into_rgb(&simd_constants).unwrap();
+    let actual = ycbcr.into_rgb(&simd_constants);
     assert_eq!(&expected, actual.buf());
 }
 
@@ -117,8 +117,6 @@ fn invert_dct() {
     let chrominance_multipliers = i16x8_array_from_slice(&create_multiplier_table(&chrominance_quantization)[64..]);
 
     let simd_constants = SimdConstants::new();
-    let actual = ycrcb
-        .inverse_dct(&luminance_multipliers, &chrominance_multipliers, &simd_constants)
-        .unwrap();
+    let actual = ycrcb.inverse_dct(&luminance_multipliers, &chrominance_multipliers, &simd_constants);
     assert_eq!(expected, actual);
 }

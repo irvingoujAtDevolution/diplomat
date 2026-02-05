@@ -78,7 +78,7 @@ impl YCbCr {
     }
 
     #[inline(always)]
-    pub fn into_rgb(self, constants: &SimdConstants) -> Result<Img<[RGB8; 64]>, Error> {
+    pub fn into_rgb(self, constants: &SimdConstants) -> Img<[RGB8; 64]> {
         let mut pixels = [RGB8::default(); 64];
 
         for (((y, cb), cr), pixels_chunks) in self
@@ -148,21 +148,17 @@ impl YCbCr {
             }
         }
 
-        Ok(Img::new(pixels, MVS_TILE_SIZE, MVS_TILE_SIZE))
+        Img::new(pixels, MVS_TILE_SIZE, MVS_TILE_SIZE)
     }
 
     #[inline(always)]
-    pub fn inverse_dct(
-        &self,
-        luma_quant: &[i16x8; 8],
-        chroma_quant: &[i16x8; 8],
-        constants: &SimdConstants,
-    ) -> Result<YCbCr, Error> {
-        Ok(YCbCr {
-            y: inverse_dct(luma_quant, &self.y[..], constants)?,
-            cb: inverse_dct(chroma_quant, &self.cb[..], constants)?,
-            cr: inverse_dct(chroma_quant, &self.cr[..], constants)?,
-        })
+    #[must_use]
+    pub fn inverse_dct(&self, luma_quant: &[i16x8; 8], chroma_quant: &[i16x8; 8], constants: &SimdConstants) -> YCbCr {
+        YCbCr {
+            y: inverse_dct(luma_quant, &self.y[..], constants),
+            cb: inverse_dct(chroma_quant, &self.cb[..], constants),
+            cr: inverse_dct(chroma_quant, &self.cr[..], constants),
+        }
     }
 }
 
@@ -173,7 +169,7 @@ impl Default for YCbCr {
 }
 
 #[inline(always)]
-fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Result<[i16; 64], Error> {
+fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> [i16; 64] {
     use wide::i16x8;
 
     let x = i16x8_array_from_slice(coeff);
@@ -311,7 +307,7 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> Resu
         output.copy_from_slice(y.as_array());
     }
 
-    Ok(output)
+    output
 }
 
 #[cfg_attr(
