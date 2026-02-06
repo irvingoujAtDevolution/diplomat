@@ -67,6 +67,9 @@ impl NextFrameInfo {
         Self { find_length_fn, hint }
     }
 
+    /// # Errors
+    ///
+    /// Returns an error if `self.find_length_fn` fails to find the length (e.g., the data is malformed).
     pub fn frame_length(&self, bytes: &[u8]) -> Result<Option<usize>, ironvnc_core::Error> {
         (self.find_length_fn)(bytes)
     }
@@ -78,6 +81,10 @@ impl NextFrameInfo {
 
 pub trait Sequence: Send + Sync {
     /// Performs a single step. Returns the number of bytes written into the `output` buffer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the step fails (e.g., malformed input or too small output buffer).
     fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> ConnectorResult<usize>;
 
     /// Peeks at next frame bytes and returns information about it.

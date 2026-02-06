@@ -12,6 +12,9 @@ pub trait ServerInitDecoderProvider: Send + Sync + Debug {
 }
 
 pub trait ServerInitDecoder: Send + Sync + Debug {
+    /// # Errors
+    ///
+    /// Returns an error if it's not possible to decode the ServerInit message (e.g., too little data passed).
     fn decode(&self, src: &[u8]) -> Result<Box<dyn ServerInit>, Error>;
 
     fn next_frame_info(&self) -> Option<NextFrameInfo>;

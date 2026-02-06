@@ -239,6 +239,15 @@ impl ClientConnector {
         self.state = next_state;
     }
 
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * The method is called with the connector in wrong connector state
+    ///   (i.e. [`ClientConnector::next_frame_info`] returns `Some`).
+    /// * Security handshake step fails.
+    /// * The connector is in the transport upgrade state (i.e. transport hasn't been upgraded).
+    /// * The connector is in a failed state.
+    /// * The connector is already in the connected state.
     pub fn step_no_input(&mut self, out: &mut WriteBuf) -> ConnectorResult<usize> {
         self.step(&[], out)
     }
@@ -521,6 +530,11 @@ impl Sequence for ClientConnector {
     }
 }
 
+/// # Errors
+///
+/// Returns an error in one of the following cases:
+/// * The `input` data is malformed.
+/// * The connection fails due to the server returning a failure.
 pub fn decode_security_types(input: &[u8], version: ProtocolVersion) -> ConnectorResult<Vec<SecurityType>> {
     let security_types = if version >= ProtocolVersion::V3_7 {
         match SecurityListV37::decode(input)
@@ -547,6 +561,9 @@ pub fn decode_security_types(input: &[u8], version: ProtocolVersion) -> Connecto
     Ok(security_types)
 }
 
+/// # Errors
+///
+/// Returns an error if [`SecurityChoiceV37::encode_buf`] fails.
 pub fn encode_selected_security_type(
     output: &mut WriteBuf,
     security_type: SecurityType,
@@ -569,6 +586,9 @@ pub fn encode_selected_security_type(
 }
 
 pub trait SecuritySelector: Send + Sync + Debug {
+    /// # Errors
+    ///
+    /// Returns an error if the implementation of this method fails.
     fn select_security(
         &self,
         types: &[SecurityType],
