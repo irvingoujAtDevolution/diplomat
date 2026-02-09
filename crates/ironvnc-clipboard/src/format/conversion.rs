@@ -5,6 +5,9 @@ use ironvnc_clipboard_types::ClipboardFormat;
 use crate::format::FormatKind;
 use crate::{utf8_to_utf16_lossy, utf16_to_utf8_lossy};
 
+/// # Errors
+///
+/// Returns an error if the `data` is malformed or does not match the `source_kind` format.
 pub fn convert_to_vnc(source_kind: FormatKind, target_kind: ClipboardFormat, data: &[u8]) -> anyhow::Result<Vec<u8>> {
     match source_kind {
         FormatKind::TextUtf8 => {
@@ -52,6 +55,9 @@ pub fn convert_to_vnc(source_kind: FormatKind, target_kind: ClipboardFormat, dat
     }
 }
 
+/// # Errors
+///
+/// Returns an error if the `data` is malformed or does not match the `source_format` format.
 pub fn convert_from_vnc(
     source_format: ClipboardFormat,
     target_kind: FormatKind,

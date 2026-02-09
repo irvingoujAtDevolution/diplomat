@@ -8,6 +8,10 @@ use ironvnc_clipboard_types::ClipboardFormat;
 use ironvnc_core::cast_int;
 
 /// Decodes zlib stream with VNC format data.
+///
+/// # Errors
+///
+/// Returns an error if it fails to decompress the data.
 pub fn decode_formats(
     format_flags: &BTreeSet<ClipboardFormat>,
     data: &[u8],
@@ -31,6 +35,9 @@ pub fn decode_formats(
     Ok(formats)
 }
 
+/// # Errors
+///
+/// Returns an error if it fails to compress the data.
 pub fn compress_formats(formats: impl Iterator<Item = Vec<u8>>) -> anyhow::Result<Vec<u8>> {
     let mut encoder = ZlibEncoder::new(Vec::new(), flate2::Compression::default());
 
