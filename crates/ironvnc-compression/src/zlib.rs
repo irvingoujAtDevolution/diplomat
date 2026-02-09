@@ -79,6 +79,12 @@ impl Decompressor {
     }
 
     /// Decompresses the input data via Zlib algorithm.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * The `compressed` data is invalid.
+    /// * The total data length decompressed by [`Decompressor`] cannot be represented as `usize`.
     pub fn decompress(&mut self, mut compressed: &[u8], output: &mut WriteBuf) -> Result<(), Error> {
         let mut buf = [0; CHUNK_SIZE];
 
@@ -208,6 +214,12 @@ impl Compressor {
     }
 
     /// Compresses the input data via Zlib algorithm.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * The [`Compress::compress`] fails.
+    /// * The [`Decompress::total_in`] or [`Decompress::total_out`] cannot be presented as `usize`.
     pub fn compress(&mut self, mut input: &[u8], output: &mut WriteBuf) -> Result<(), Error> {
         output.initialize(self.output_buffer_size);
 
