@@ -35,7 +35,7 @@ ironvnc-rfc6143-impl.workspace = true
 ironvnc-rfbext-impl.workspace = true
 ironvnc-vmware-pdu = { workspace = true, features = ["std"] }
 ironvnc-cfg.workspace = true
-proptest = "1.9"
+proptest = "1.10"
 rand_core = "0.10"
 pretty_assertions = "1.4"
 
