@@ -5,6 +5,8 @@ use ironvnc_core::{
 use crate::server_messages::{IDracString, IpAddress, UserName};
 use crate::{IP_ADDR_LENGTH, USER_NAME_LENGTH};
 
+const MAX_NUM_CONNECTED_CLIENTS: u32 = 1024;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct ConnectedClient {
@@ -175,6 +177,15 @@ impl Decode<'_> for ClientListAuthKey {
         let user_prev = src.read_u32_le();
         let user_name = src.read_array();
         let num_connected_clients = src.read_u32_le();
+
+        // We enforce a reasonable limit on the number of connected clients to avoid potential
+        // allocation failures when allocating `Vec<ConnectedClient>`.
+        if num_connected_clients > MAX_NUM_CONNECTED_CLIENTS {
+            return Err(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "number of connected clients",
+            });
+        }
 
         // Server skips the last byte if it is the end of the message.
         //
