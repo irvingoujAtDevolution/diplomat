@@ -175,6 +175,13 @@ impl DerivedTable {
         }
     }
 
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * The `coeffs` slice length is less than 64.
+    /// * The [`Self::jpeg_huff_decode`] fails.
+    /// * The [`BitReader::read_u32`] fails.
+    /// * The integer casting fails.
     #[cfg_attr(
         not(feature = "internal"),
         expect(
@@ -186,7 +193,7 @@ impl DerivedTable {
         if coeffs.len() < 64 {
             return Err(Error::Other {
                 context: ErrorContext::new("Derived table expand huff failed").with_reason(format!(
-                    "Incoming coeffs len  is {}, but has to be at least 64",
+                    "Incoming coeffs len is {}, but has to be at least 64",
                     coeffs.len()
                 )),
             });

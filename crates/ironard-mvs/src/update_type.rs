@@ -98,6 +98,9 @@ pub struct MvsPrimaryHeader<'a> {
 }
 
 impl MvsPrimaryHeader<'_> {
+    /// # Errors
+    ///
+    /// Returns an error in case the [`BitReader`] fails to read bits.
     #[cfg_attr(
         not(feature = "internal"),
         expect(

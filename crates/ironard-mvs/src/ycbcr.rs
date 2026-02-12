@@ -310,6 +310,9 @@ fn inverse_dct(q: &[i16x8; 8], coeff: &[i16], constants: &SimdConstants) -> [i16
     output
 }
 
+/// # Errors
+///
+/// Returns an error in case the given `y`, `cb`, or `cr` values are out of valid range.
 #[cfg_attr(
     not(feature = "internal"),
     expect(

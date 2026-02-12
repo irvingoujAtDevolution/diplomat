@@ -31,6 +31,11 @@ impl Tile {
             height: MVS_TILE_SIZE,
         }
     }
+
+    /// # Errors
+    ///
+    /// Returns an error in case the [`Tile`]'s top-left corner lays outside
+    /// the `[left..left + width]` x-range or the `[top..top + height]` y-range.
     pub fn normalize_tile(&self, left: usize, top: usize, width: usize, height: usize) -> Result<Tile, Error> {
         let left_max = left + width;
         if !(left..left_max).contains(&self.left) {
@@ -59,11 +64,20 @@ impl Tile {
         Ok(tile)
     }
 
+    /// # Errors
+    ///
+    /// Returns an error in case the [`Tile`]'s top-left corner lays outside
+    /// the `[region.left..region.left + region.width]` x-range
+    /// or the `[region.top..region.top + region.height]` y-range.
     pub fn normalize_tile_region(&self, region: Region) -> Result<Tile, Error> {
         let tile = self.normalize_tile(region.left, region.top, region.width, region.height)?;
         Ok(tile)
     }
 
+    /// # Errors
+    ///
+    /// Returns an error in case the [`Tile`]'s top-left corner lays outside
+    /// the `[0..framebuffer.width()]` x-range or the `[0..framebuffer.height()]` y-range.
     pub fn normalize_tile_framebuffer(&self, framebuffer: &Framebuffer) -> Result<Tile, Error> {
         let tile = self.normalize_tile(0, 0, framebuffer.width(), framebuffer.height())?;
 

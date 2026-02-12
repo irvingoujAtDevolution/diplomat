@@ -15,6 +15,12 @@ fn read_leading_ones_count(reader: &mut BitReader<'_>) -> Result<usize, Error> {
     Ok(count)
 }
 
+/// # Errors
+///
+/// Returns an error in one of the following cases:
+/// * The [`BitReader`] fails to read or skip bits.
+/// * The leading ones count is more than 38.
+/// * The integer casting fails.
 #[cfg_attr(
     not(feature = "internal"),
     expect(
@@ -82,6 +88,12 @@ pub fn expand_dc_rice(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     Ok(i_val)
 }
 
+/// # Errors
+///
+/// Returns an error in one of the following cases:
+/// * The [`BitReader`] fails to read or skip bits.
+/// * The leading ones count is more than 18.
+/// * The integer casting fails.
 #[cfg_attr(
     not(feature = "internal"),
     expect(
@@ -144,6 +156,12 @@ pub fn expand_ac_rice_low(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     Ok(i_val)
 }
 
+/// # Errors
+///
+/// Returns an error in one of the following cases:
+/// * The [`BitReader`] fails to read or skip bits.
+/// * The leading ones count is more than 32.
+/// * The integer casting fails.
 #[cfg_attr(
     not(feature = "internal"),
     expect(
@@ -196,6 +214,9 @@ pub fn expand_ac_rice_high(reader: &mut BitReader<'_>) -> Result<i16, Error> {
     Ok(i_val)
 }
 
+/// # Errors
+///
+/// Returns an error in case the [`BitReader`] fails to read bits.
 #[cfg_attr(
     not(feature = "internal"),
     expect(

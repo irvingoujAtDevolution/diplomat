@@ -86,6 +86,9 @@ pub struct MvsDecoder {
 }
 
 impl MvsDecoder {
+    /// # Errors
+    ///
+    /// Returns an error in case `width` or `height` is zero.
     pub fn new(width: usize, height: usize) -> Result<Self, Error> {
         if width == 0 || height == 0 {
             return Err(Error::Other {
@@ -115,6 +118,9 @@ impl MvsDecoder {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns an error in case `width` or `height` is zero.
     pub fn reset(&mut self, width: usize, height: usize) -> Result<(), Error> {
         if width == 0 || height == 0 {
             return Err(Error::Other {
