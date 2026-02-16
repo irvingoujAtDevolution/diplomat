@@ -39,6 +39,13 @@ impl FindLength for Audio<'_> {
 }
 impl<'a> Audio<'a> {
     // Can't implement Decode trait since we need to pass length to validate length.
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * The sum of `data length` (read from input) and [`Audio::FIXED_PART_SIZE`] cannot be represented as `usize`.
+    /// * `length` is not equal to the message length computed as sum of
+    ///   `data length` (read from input) and [`Audio::FIXED_PART_SIZE`].
+    /// * `src` does not have enough data to read the [`Audio`].
     pub fn decode_cursor(src: &mut ReadCursor<'a>, length: usize) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
         let data_length: usize = cast_length!(src.read_i32(), "length")?;

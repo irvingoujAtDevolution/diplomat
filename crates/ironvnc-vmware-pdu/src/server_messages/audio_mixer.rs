@@ -32,6 +32,11 @@ impl AudioMixer {
     const FIXED_PART_SIZE: usize = 4 /* channel id */ + 4 /* message type */ + 4 /* data */ + 4 /* flags */;
 
     // Can't implement Decode trait since we need to pass length to validate length.
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * `length` is not equal to [`AudioMixer::FIXED_PART_SIZE`].
+    /// * `src` does not have enough data to read the [`AudioMixer`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != Self::FIXED_PART_SIZE {
             return Err(Error::Other {

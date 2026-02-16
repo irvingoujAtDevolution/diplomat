@@ -11,6 +11,12 @@ pub enum VmrcCursorUpdate<'a> {
 }
 
 impl<'a> VmrcCursorUpdate<'a> {
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * `code` (read from input) is `VmrcCursorUpdateTypeCode::Classic` and
+    ///   the `size * 2` cannot be represented as `usize`.
+    /// * `raw_data` does not have enough data to read the [`VmrcCursorUpdate`].
     pub fn decode_cursor(raw_data: &'a [u8], size: usize) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: raw_data);
         let mut src = ReadCursor::new(raw_data);
@@ -184,6 +190,9 @@ pub struct VmrcClassicCursorUpdateType<'a> {
 }
 
 impl<'a> VmrcClassicCursorUpdateType<'a> {
+    /// # Errors
+    ///
+    /// Returns an error if the `and_mask.len()` is not equal to `xor_mask.len()`.
     pub fn new(and_mask: &'a [u8], xor_mask: &'a [u8]) -> Result<Self, Error> {
         let and_mask_len = and_mask.len();
         let xor_mask_len = xor_mask.len();

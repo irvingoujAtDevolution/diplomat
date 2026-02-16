@@ -42,6 +42,11 @@ impl Encode for ClientCaps {
 impl ClientCaps {
     const FIXED_PART_SIZE: usize = 4 /* caps */;
     // Can't implement Decode trait since we need to pass length to validate length.
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * `length` is not equal to [`ClientCaps::FIXED_PART_SIZE`].
+    /// * `src` does not have enough data to read the [`ClientCaps`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != ClientCaps::FIXED_PART_SIZE {
             return Err(Error::Other {

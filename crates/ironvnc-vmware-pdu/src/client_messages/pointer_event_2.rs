@@ -48,6 +48,11 @@ impl PointerEvent2 {
     pub const IS_ABSOLUTE: u8 = 1;
 
     // Can't implement Decode trait since we need to pass length to validate length.
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * `length` is not equal to [`PointerEvent2::FIXED_PART_SIZE`].
+    /// * `src` does not have enough data to read the [`PointerEvent2`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != Self::FIXED_PART_SIZE {
             return Err(Error::Other {

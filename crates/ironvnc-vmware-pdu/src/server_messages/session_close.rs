@@ -32,6 +32,11 @@ impl Encode for SessionClose {
 }
 
 impl SessionClose {
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * `length` is not equal to [`SessionClose::FIXED_PART_SIZE`].
+    /// * `src` does not have enough data to read the [`SessionClose`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != SessionClose::FIXED_PART_SIZE {
             return Err(Error::Other {

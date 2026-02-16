@@ -32,6 +32,11 @@ impl Encode for Heartbeat {
 }
 
 impl Heartbeat {
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * `length` is not equal to [`Heartbeat::FIXED_PART_SIZE`].
+    /// * `src` does not have enough data to read the [`Heartbeat`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != Heartbeat::FIXED_PART_SIZE {
             return Err(Error::Other {

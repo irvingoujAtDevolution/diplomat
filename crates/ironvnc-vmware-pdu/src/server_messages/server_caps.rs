@@ -48,6 +48,11 @@ impl Encode for VmrcServerCaps {
 impl VmrcServerCaps {
     const FIXED_PART_SIZE: usize = 4 /* caps */;
     // Can't implement Decode trait since we need to pass length to validate length.
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * `length` is not equal to [`VmrcServerCaps::FIXED_PART_SIZE`].
+    /// * `src` does not have enough data to read the [`VmrcServerCaps`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != VmrcServerCaps::FIXED_PART_SIZE {
             return Err(Error::Other {

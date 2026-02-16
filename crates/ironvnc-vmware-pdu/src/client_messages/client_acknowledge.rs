@@ -28,6 +28,11 @@ impl Encode for ClientAcknowledge {
 impl ClientAcknowledge {
     const FIXED_PART_SIZE: usize = 1 /* request id */ + 1 /* padding */ + 2 /* render time */;
 
+    /// # Errors
+    ///
+    /// Returns an error in one of the following cases:
+    /// * `length` is not equal to [`ClientAcknowledge::FIXED_PART_SIZE`].
+    /// * `src` does not have enough data to read the [`ClientAcknowledge`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != ClientAcknowledge::FIXED_PART_SIZE {
             return Err(Error::Other {
