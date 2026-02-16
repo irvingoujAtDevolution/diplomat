@@ -23,7 +23,7 @@ arbitrary = ["std", "dep:arbitrary", "bitflags/arbitrary", "ironvnc-core/arbitra
 [dependencies]
 ironvnc-core.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
-bitflags = "2.10"
+bitflags = "2.11"
 
 [lints]
 workspace = true
