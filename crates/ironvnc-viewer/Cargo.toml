@@ -45,7 +45,7 @@ futures-util = "0.3"
 rand = { version = "0.10.0", default-features = false, features = ["chacha", "sys_rng"] }
 form_urlencoded = { version = "1.2", default-features = false, features = ["alloc"] }
 
-zip = { version = "7.0", default-features = false, features = ["deflate"] }
+zip = { version = "8.0", default-features = false, features = ["deflate"] }
 walkdir = "2.5"
 
 [lints]
