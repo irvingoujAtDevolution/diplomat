@@ -2,7 +2,9 @@ use std::collections::HashMap;
 
 use ironvnc_compression::zlib;
 use ironvnc_compression::zlib::CompressionConfig;
-use ironvnc_core::{Error, ErrorContext, PixelFormat, ReadCursor, WriteBuf, WriteCursor, cast_length, ensure_size};
+use ironvnc_core::{
+    CheckedPixelFormat, Error, ErrorContext, ReadCursor, WriteBuf, WriteCursor, cast_length, ensure_size,
+};
 use ironvnc_graphics::{
     COLOR_DARK, COLOR_WHITE, Framebuffer, ImgRef, ImgRefMut, PixelsDecoder, PixelsEncoder, Region, scale_pixel,
     validate_region,
@@ -25,40 +27,34 @@ const SEVENTH_PIXEL_MASK: u8 = 0x02;
 const EIGHTH_PIXEL_MASK: u8 = 0x01;
 
 pub struct ZlibHalftoneDecoder {
-    display_pixel_format: PixelFormat,
+    display_pixel_format: CheckedPixelFormat,
     zlib_decompressor: zlib::Decompressor,
     pixels_scale_function: PixelsScaleFn,
 }
 
 impl ZlibHalftoneDecoder {
-    pub fn new(display_pixel_format: PixelFormat) -> Result<Self, Error> {
-        if !display_pixel_format.is_well_defined() {
-            return Err(Error::Other {
-                context: ErrorContext::new("display pixel format is not well-defined"),
-            });
-        }
-
-        let pixels_scale_function: PixelsScaleFn = if display_pixel_format != PixelFormat::BPP32_COMMON {
+    pub fn new(display_pixel_format: CheckedPixelFormat) -> Self {
+        let pixels_scale_function: PixelsScaleFn = if display_pixel_format != CheckedPixelFormat::BPP32_COMMON {
             |mut pixels: ImgRefMut<'_, RGB8>, display_pixel_format| {
                 for pixel in pixels.pixels_mut() {
-                    *pixel = scale_pixel(*pixel, &PixelFormat::BPP32_COMMON, &display_pixel_format);
+                    *pixel = scale_pixel(*pixel, &CheckedPixelFormat::BPP32_COMMON, &display_pixel_format);
                 }
             }
         } else {
             |_, _| {}
         };
 
-        Ok(Self {
+        Self {
             display_pixel_format,
             zlib_decompressor: zlib::Decompressor::new(zlib::DecompressionConfig::default().with_header()),
             pixels_scale_function,
-        })
+        }
     }
 }
 
 impl Default for ZlibHalftoneDecoder {
     fn default() -> Self {
-        Self::new(PixelFormat::BPP32_COMMON).expect("PixelFormat::BPP32_COMMON is well-defined")
+        Self::new(CheckedPixelFormat::BPP32_COMMON)
     }
 }
 
@@ -117,15 +113,15 @@ impl PixelsDecoder for ZlibHalftoneDecoder {
 }
 
 pub struct ZlibHalftoneEncoder {
-    display_pixel_format: PixelFormat,
+    display_pixel_format: CheckedPixelFormat,
     zlib_compressor: zlib::Compressor,
     pixel_scale_function: PixelScaleFn,
 }
 
 impl ZlibHalftoneEncoder {
-    pub fn new(display_pixel_format: PixelFormat) -> Self {
-        let pixel_scale_function = if display_pixel_format != PixelFormat::BPP32_COMMON {
-            |pixel, display_pixel_format| scale_pixel(pixel, &display_pixel_format, &PixelFormat::BPP32_COMMON)
+    pub fn new(display_pixel_format: CheckedPixelFormat) -> Self {
+        let pixel_scale_function = if display_pixel_format != CheckedPixelFormat::BPP32_COMMON {
+            |pixel, display_pixel_format| scale_pixel(pixel, &display_pixel_format, &CheckedPixelFormat::BPP32_COMMON)
         } else {
             |pixel, _| pixel
         };
@@ -140,7 +136,7 @@ impl ZlibHalftoneEncoder {
 
 impl Default for ZlibHalftoneEncoder {
     fn default() -> Self {
-        Self::new(PixelFormat::BPP32_COMMON)
+        Self::new(CheckedPixelFormat::BPP32_COMMON)
     }
 }
 

@@ -1,6 +1,7 @@
 use anyhow::Context as _;
 use ironvnc_core::{
-    Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, WriteBuf, cast_int,
+    CheckedPixelFormat, Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _,
+    WriteBuf, cast_int,
 };
 use ironvnc_graphics::Region;
 use ironvnc_rfbext_pdu::continuous_updates::{EnableContinuousUpdates, EndOfContinuousUpdates};
@@ -50,29 +51,31 @@ impl SessionPreset for RfbextPreset {
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::DESKTOP_NAME, on_desktop_name)));
 
-        let pixel_format = session.ctx().current_display().pixel_format;
+        let source_pixel_format = CheckedPixelFormat::new(session.ctx().current_display().pixel_format)
+            .context("source pixel format is not well-formed")?;
 
         session.register_rectangle_handler((
             EncodingId::ZLIB,
             graphics::ZlibDecoder::new(
-                ironvnc_rfc6143_impl::raw::RawDecoder::new(pixel_format).context("failed to initialize Raw decoder")?,
+                ironvnc_rfc6143_impl::raw::RawDecoder::new(source_pixel_format)
+                    .context("failed to initialize Raw decoder")?,
             ),
         ));
 
         session.register_rectangle_handler((
             EncodingId::HEXTILE,
-            HextileDecoder::new(pixel_format).context("failed to initialize Hextile decoder")?,
+            HextileDecoder::new(source_pixel_format).context("failed to initialize Hextile decoder")?,
         ));
 
         session.register_rectangle_handler((
             EncodingId::TIGHT,
-            TightDecoder::new(pixel_format).context("failed to initialize Tight decoder")?,
+            TightDecoder::new(source_pixel_format).context("failed to initialize Tight decoder")?,
         ));
 
         // For TightDecoder is responsible for decoding TIGHT_PNG encoding as well.
         session.register_rectangle_handler((
             EncodingId::TIGHT_PNG,
-            TightDecoder::new(pixel_format).context("failed to initialize TightPNG decoder")?,
+            TightDecoder::new(source_pixel_format).context("failed to initialize TightPNG decoder")?,
         ));
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::COPY_RECT, on_copy_rect)));

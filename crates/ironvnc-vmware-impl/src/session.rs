@@ -1,6 +1,7 @@
 use anyhow::Context as _;
 use ironvnc_core::{
-    Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _, WriteBuf, cast_int,
+    CheckedPixelFormat, Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _,
+    WriteBuf, cast_int,
 };
 use ironvnc_input::TouchPhase;
 use ironvnc_rfc6143_impl::raw::RawDecoder;
@@ -38,9 +39,11 @@ impl SessionPreset for VmrcPreset {
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
         session.register_rectangle_handler(make_rectangle_handler(on_led_state));
 
+        let source_pixel_format = CheckedPixelFormat::new(session.ctx().current_display().pixel_format)
+            .context("source pixel format is not well-formed")?;
+
         session.register_rectangle_handler(VmrcCursorUpdateDecoder::new(
-            RawDecoder::new(session.ctx().current_display().pixel_format)
-                .context("failed to initialize Raw decoder")?,
+            RawDecoder::new(source_pixel_format).context("failed to initialize Raw decoder")?,
         ));
 
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_state));

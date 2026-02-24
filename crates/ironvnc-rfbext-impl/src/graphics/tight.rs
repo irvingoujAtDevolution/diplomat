@@ -1,7 +1,7 @@
 use bitreader::BitReader;
 use imgref::Img;
 use ironvnc_compression::zlib::{DecompressionConfig, Decompressor};
-use ironvnc_core::{Error, ErrorContext, PixelFormat, ReadCursor, StaticName, WriteBuf, ensure_size};
+use ironvnc_core::{CheckedPixelFormat, Error, ErrorContext, ReadCursor, StaticName, WriteBuf, ensure_size};
 use ironvnc_graphics::{DecodePixelFn, Framebuffer, PixelsDecoder, Region, get_decode_pixel_fn, validate_region};
 use ironvnc_rfbext_pdu::encoding::{Tight, TightCompressionMethod, TightFilter};
 use png::{Decoder, Transformations};
@@ -26,37 +26,25 @@ pub struct TightDecoder {
     pixel_from_bytes_fn: DecodePixelFn,
     bpp: usize,
     decompressors: [Decompressor; 4],
-    source_pixel_format: PixelFormat,
-    display_pixel_format: PixelFormat,
+    source_pixel_format: CheckedPixelFormat,
+    display_pixel_format: CheckedPixelFormat,
     zlib_buffer: WriteBuf,
 }
 
 impl TightDecoder {
     /// Constructs a new [`TightDecoder`].
     pub fn new_with_display_pixel_format(
-        source_pixel_format: PixelFormat,
-        display_pixel_format: PixelFormat,
+        source_pixel_format: CheckedPixelFormat,
+        display_pixel_format: CheckedPixelFormat,
     ) -> Result<Self, Error> {
-        if !source_pixel_format.is_well_defined() {
-            return Err(Error::Other {
-                context: ErrorContext::new("source pixel format max values must be in the range [1; 255]"),
-            });
-        }
-
-        if !display_pixel_format.is_well_defined() {
-            return Err(Error::Other {
-                context: ErrorContext::new("display pixel format max values must be in the range [1; 255]"),
-            });
-        }
-
         let zlib_config = DecompressionConfig::default().with_header();
 
-        let bpp = Tight::bytes_per_pixel(&source_pixel_format);
+        let bpp = Tight::bytes_per_pixel(source_pixel_format.raw());
         debug!("Tight decoder using {bpp} bytes per pixel");
 
         let pixel_from_bytes_fn: DecodePixelFn = match bpp {
             // TPIXEL in use
-            Tight::TPIXEL_SIZE => |_: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor<'_>| -> RGB8 {
+            Tight::TPIXEL_SIZE => |_: &CheckedPixelFormat, _: &CheckedPixelFormat, src: &mut ReadCursor<'_>| -> RGB8 {
                 let bytes = src.read_slice(Tight::TPIXEL_SIZE);
                 RGB8::new(bytes[0], bytes[1], bytes[2])
             },
@@ -79,8 +67,8 @@ impl TightDecoder {
     }
 
     /// Constructs a new [`TightDecoder`] with [`PixelFormat::BPP32_COMMON`] as a display pixel format.
-    pub fn new(source_pixel_format: PixelFormat) -> Result<Self, Error> {
-        Self::new_with_display_pixel_format(source_pixel_format, PixelFormat::BPP32_COMMON)
+    pub fn new(source_pixel_format: CheckedPixelFormat) -> Result<Self, Error> {
+        Self::new_with_display_pixel_format(source_pixel_format, CheckedPixelFormat::BPP32_COMMON)
     }
 
     fn read_tight_data<'a>(
@@ -170,7 +158,7 @@ impl TightDecoder {
         const BPP: usize = 3;
 
         let pixel_from_bytes_fn: DecodePixelFn = {
-            |_: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor<'_>| -> RGB8 {
+            |_: &CheckedPixelFormat, _: &CheckedPixelFormat, src: &mut ReadCursor<'_>| -> RGB8 {
                 let bytes = src.read_slice(BPP);
                 RGB8 {
                     r: bytes[0],
@@ -224,7 +212,7 @@ impl TightDecoder {
         const BPP: usize = 4;
 
         let pixel_from_bytes_fn: DecodePixelFn = {
-            |_: &PixelFormat, _: &PixelFormat, src: &mut ReadCursor<'_>| -> RGB8 {
+            |_: &CheckedPixelFormat, _: &CheckedPixelFormat, src: &mut ReadCursor<'_>| -> RGB8 {
                 let bytes = src.read_slice(BPP);
                 RGB8 {
                     r: bytes[0],
@@ -356,9 +344,9 @@ impl TightDecoder {
         let source_pixel_format = self.source_pixel_format;
         let destination_pixel_format = self.display_pixel_format;
         let bpp = self.bpp;
-        let red_max = i16::try_from(source_pixel_format.red_max).expect("red_max < 256");
-        let green_max = i16::try_from(source_pixel_format.green_max).expect("green_max < 256");
-        let blue_max = i16::try_from(source_pixel_format.blue_max).expect("blue_max < 256");
+        let red_max = i16::from(source_pixel_format.red_max());
+        let green_max = i16::from(source_pixel_format.green_max());
+        let blue_max = i16::from(source_pixel_format.blue_max());
 
         let mut prev_row = [RGB8::default(); TIGHT_MAX_SIZE];
         let mut this_row = [RGB8::default(); TIGHT_MAX_SIZE];
@@ -493,8 +481,8 @@ impl StaticName for TightDecoder {
 
 fn draw_raw_pixels(
     raw_pixels: &[u8],
-    source_pixel_format: PixelFormat,
-    display_pixel_format: PixelFormat,
+    source_pixel_format: CheckedPixelFormat,
+    display_pixel_format: CheckedPixelFormat,
     pixel_from_bytes_fn: DecodePixelFn,
     bpp: usize,
     region: Region,

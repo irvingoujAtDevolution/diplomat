@@ -1,5 +1,6 @@
 use ironard_impl::{Zlib16GrayDecoder, ZlibHalftoneDecoder, ZlibThousandsDecoder};
 use ironard_mvs::MvsDecoder;
+use ironvnc_core::CheckedPixelFormat;
 use ironvnc_graphics::PixelsDecoder as _;
 use ironvnc_rfbext_impl::{HextileDecoder, TightDecoder, ZlibDecoder};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
@@ -15,7 +16,11 @@ fn raw_encoding(context: &mut EncodingContext<'_>) {
         data,
     } = context;
 
-    let Ok(mut decoder) = RawDecoder::new(*pixel_format) else {
+    let Ok(source_pixel_format) = CheckedPixelFormat::new(*pixel_format) else {
+        return;
+    };
+
+    let Ok(mut decoder) = RawDecoder::new(source_pixel_format) else {
         return;
     };
 
@@ -30,7 +35,11 @@ fn zlib_encoding(context: &mut EncodingContext<'_>) {
         data,
     } = context;
 
-    let Ok(raw_decoder) = RawDecoder::new(*pixel_format) else {
+    let Ok(source_pixel_format) = CheckedPixelFormat::new(*pixel_format) else {
+        return;
+    };
+
+    let Ok(raw_decoder) = RawDecoder::new(source_pixel_format) else {
         return;
     };
 
@@ -46,9 +55,11 @@ fn zlib_halftone_encoding(context: &mut EncodingContext<'_>) {
         data,
     } = context;
 
-    let Ok(mut decoder) = ZlibHalftoneDecoder::new(*pixel_format) else {
+    let Ok(source_pixel_format) = CheckedPixelFormat::new(*pixel_format) else {
         return;
     };
+
+    let mut decoder = ZlibHalftoneDecoder::new(source_pixel_format);
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -60,9 +71,11 @@ fn zlib_16gray_encoding(context: &mut EncodingContext<'_>) {
         data,
     } = context;
 
-    let Ok(mut decoder) = Zlib16GrayDecoder::new(*pixel_format) else {
+    let Ok(source_pixel_format) = CheckedPixelFormat::new(*pixel_format) else {
         return;
     };
+
+    let mut decoder = Zlib16GrayDecoder::new(source_pixel_format);
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -74,7 +87,11 @@ fn zlib_thousands_encoding(context: &mut EncodingContext<'_>) {
         data,
     } = context;
 
-    let Ok(mut decoder) = ZlibThousandsDecoder::new(*pixel_format) else {
+    let Ok(source_pixel_format) = CheckedPixelFormat::new(*pixel_format) else {
+        return;
+    };
+
+    let Ok(mut decoder) = ZlibThousandsDecoder::new(source_pixel_format) else {
         return;
     };
 
@@ -104,7 +121,11 @@ fn hextile_encoding(context: &mut EncodingContext<'_>) {
         pixel_format,
     } = context;
 
-    let Ok(mut decoder) = HextileDecoder::new(*pixel_format) else {
+    let Ok(source_pixel_format) = CheckedPixelFormat::new(*pixel_format) else {
+        return;
+    };
+
+    let Ok(mut decoder) = HextileDecoder::new(source_pixel_format) else {
         return;
     };
 
@@ -119,7 +140,11 @@ fn tight_encoding(context: &mut EncodingContext<'_>) {
         pixel_format,
     } = context;
 
-    let Ok(mut decoder) = TightDecoder::new(*pixel_format) else {
+    let Ok(source_pixel_format) = CheckedPixelFormat::new(*pixel_format) else {
+        return;
+    };
+
+    let Ok(mut decoder) = TightDecoder::new(source_pixel_format) else {
         return;
     };
     let _ = decoder.decode(data, *region, framebuffer);
@@ -133,7 +158,11 @@ fn vmrc_cursor_encoding(context: &mut EncodingContext<'_>) {
         pixel_format,
     } = context;
 
-    let Ok(raw_decoder) = RawDecoder::new(*pixel_format) else {
+    let Ok(source_pixel_format) = CheckedPixelFormat::new(*pixel_format) else {
+        return;
+    };
+
+    let Ok(raw_decoder) = RawDecoder::new(source_pixel_format) else {
         return;
     };
 

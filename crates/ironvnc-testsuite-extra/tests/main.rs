@@ -24,6 +24,7 @@ mod connection_sequence;
 mod filtered_stream;
 mod fuzz_regression;
 mod idrac_messages;
+mod pixel_format;
 mod rfbext_clipboard;
 mod rfbext_session;
 mod session;

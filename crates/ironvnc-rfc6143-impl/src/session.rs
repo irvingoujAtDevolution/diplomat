@@ -1,5 +1,7 @@
 use anyhow::Context as _;
-use ironvnc_core::{self, Decode as _, Encode as _, EncodingId, FindLength as _, TypeTag as _, VncStr, WriteBuf};
+use ironvnc_core::{
+    self, CheckedPixelFormat, Decode as _, Encode as _, EncodingId, FindLength as _, TypeTag as _, VncStr, WriteBuf,
+};
 use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_pdu::client::{ClientCutText, KeyEvent, MouseButtonMask, PointerEvent};
 use ironvnc_rfc6143_pdu::server::{Bell, ServerCutText, SetColorMapEntries};
@@ -16,8 +18,10 @@ pub fn rfc6143_preset(session: &mut Session) -> SessionResult<()> {
     session.register_message_handler(make_message_handler(on_set_color_map_entries));
     session.register_message_handler(ServerCutTextHandler);
 
-    let raw_decoder = crate::raw::RawDecoder::new(session.ctx_mut().current_display().pixel_format)
-        .context("failed to initialize Raw decoder")?;
+    let source_pixel_format = CheckedPixelFormat::new(session.ctx().current_display().pixel_format)
+        .context("source pixel format is not well-formed")?;
+
+    let raw_decoder = crate::raw::RawDecoder::new(source_pixel_format).context("failed to initialize Raw decoder")?;
     session.register_rectangle_handler((EncodingId::RAW, raw_decoder.clone()));
     session.register_rectangle_handler(CursorImageDecoder::new(raw_decoder));
 

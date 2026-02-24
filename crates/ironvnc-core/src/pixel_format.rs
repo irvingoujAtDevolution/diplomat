@@ -184,12 +184,4 @@ impl PixelFormat {
 
         Ok(pixel_format)
     }
-
-    /// Checks whether the pixel format is well-defined.
-    ///
-    /// A pixel format is considered well-defined if the maximum values for
-    /// each color fall within the range of 1 to 255 (inclusive).
-    pub fn is_well_defined(&self) -> bool {
-        (1..256).contains(&self.red_max) && (1..256).contains(&self.green_max) && (1..256).contains(&self.blue_max)
-    }
 }

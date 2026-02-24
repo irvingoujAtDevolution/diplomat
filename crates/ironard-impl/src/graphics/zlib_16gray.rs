@@ -2,7 +2,9 @@ use std::collections::HashMap;
 
 use ironvnc_compression::zlib;
 use ironvnc_compression::zlib::{CompressionConfig, DecompressionConfig};
-use ironvnc_core::{Error, ErrorContext, PixelFormat, ReadCursor, WriteBuf, WriteCursor, cast_length, ensure_size};
+use ironvnc_core::{
+    CheckedPixelFormat, Error, ErrorContext, ReadCursor, WriteBuf, WriteCursor, cast_length, ensure_size,
+};
 use ironvnc_graphics::{
     COLOR_DARK, COLOR_GRAY1, COLOR_GRAY2, COLOR_GRAY3, COLOR_GRAY4, COLOR_GRAY5, COLOR_GRAY6, COLOR_GRAY7, COLOR_GRAY8,
     COLOR_GRAY9, COLOR_GRAY10, COLOR_GRAY11, COLOR_GRAY12, COLOR_GRAY13, COLOR_GRAY14, COLOR_WHITE, Framebuffer,
@@ -39,40 +41,34 @@ const FIRST_PIXEL_SHIFT: usize = 4;
 const SECOND_PIXEL_MASK: u8 = 0xF;
 
 pub struct Zlib16GrayDecoder {
-    display_pixel_format: PixelFormat,
+    display_pixel_format: CheckedPixelFormat,
     zlib_decompressor: zlib::Decompressor,
     pixels_scale_function: PixelsScaleFn,
 }
 
 impl Zlib16GrayDecoder {
-    pub fn new(display_pixel_format: PixelFormat) -> Result<Self, Error> {
-        if !display_pixel_format.is_well_defined() {
-            return Err(Error::Other {
-                context: ErrorContext::new("display pixel format is not well-defined"),
-            });
-        }
-
-        let pixels_scale_function: PixelsScaleFn = if display_pixel_format != PixelFormat::BPP32_COMMON {
+    pub fn new(display_pixel_format: CheckedPixelFormat) -> Self {
+        let pixels_scale_function: PixelsScaleFn = if display_pixel_format != CheckedPixelFormat::BPP32_COMMON {
             |mut pixels: ImgRefMut<'_, RGB8>, display_pixel_format| {
                 for pixel in pixels.pixels_mut() {
-                    *pixel = scale_pixel(*pixel, &PixelFormat::BPP32_COMMON, &display_pixel_format);
+                    *pixel = scale_pixel(*pixel, &CheckedPixelFormat::BPP32_COMMON, &display_pixel_format);
                 }
             }
         } else {
             |_, _| {}
         };
 
-        Ok(Self {
+        Self {
             display_pixel_format,
             zlib_decompressor: zlib::Decompressor::new(DecompressionConfig::default().with_header()),
             pixels_scale_function,
-        })
+        }
     }
 }
 
 impl Default for Zlib16GrayDecoder {
     fn default() -> Self {
-        Self::new(PixelFormat::BPP32_COMMON).expect("PixelFormat::BPP32_COMMON is well-defined")
+        Self::new(CheckedPixelFormat::BPP32_COMMON)
     }
 }
 

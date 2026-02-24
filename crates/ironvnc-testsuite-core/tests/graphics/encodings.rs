@@ -1,21 +1,21 @@
 use ironard_impl::{
-    ZLIB_16GRAY_COLOR_PALETTE_BPP32, ZLIB_HALFTONE_COLOR_PALETTE_BPP32, ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT,
-    Zlib16GrayDecoder, Zlib16GrayEncoder, ZlibHalftoneDecoder, ZlibHalftoneEncoder, ZlibThousandsDecoder,
-    ZlibThousandsEncoder,
+    ZLIB_16GRAY_COLOR_PALETTE_BPP32, ZLIB_HALFTONE_COLOR_PALETTE_BPP32, Zlib16GrayDecoder, Zlib16GrayEncoder,
+    ZlibHalftoneDecoder, ZlibHalftoneEncoder, ZlibThousandsDecoder, ZlibThousandsEncoder,
 };
-use ironvnc_core::PixelFormat;
+use ironvnc_core::{CheckedPixelFormat, PixelFormat};
 use ironvnc_graphics::{Framebuffer, PixelsDecoder as _, PixelsEncoder as _, RGB8, Region, scale_pixel};
 use ironvnc_rfbext_impl::{ZlibDecoder, ZlibEncoder};
 use ironvnc_rfc6143_impl::raw::{RawDecoder, RawEncoder};
 use ironvnc_testsuite_core::graphics::{
-    framebuffer_with_rectangle_and_pixel_format, framebuffer_with_rectangle_with_pixels_from_palette_and_pixel_format,
-    framebuffer_with_rectangle_with_scaled_pixels_and_pixel_format,
+    framebuffer_with_rectangle_and_well_formed_pixel_format,
+    framebuffer_with_rectangle_with_pixels_from_palette_and_well_formed_pixel_format,
+    framebuffer_with_rectangle_with_scaled_pixels_and_well_formed_pixel_format,
 };
 use proptest::proptest;
 
 #[test]
 fn raw_encoding_roundtrip() {
-    proptest!(|((mut framebuffer, rectangle, pixel_format) in framebuffer_with_rectangle_and_pixel_format())| {
+    proptest!(|((mut framebuffer, rectangle, pixel_format) in framebuffer_with_rectangle_and_well_formed_pixel_format())| {
         let mut encoder = RawEncoder::new(pixel_format);
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
@@ -35,14 +35,14 @@ fn raw_encoding_roundtrip() {
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             // Raw encoding can be lossy with 16/15/8 bpp.
             // So we have to check not whether they are identical, but rather close enough.
-            assert!(pixels_eq(actual, expected, find_allowed_errors(pixel_format)));
+            assert!(pixels_eq(actual, expected, find_allowed_errors(pixel_format.raw())));
         }
     });
 }
 
 #[test]
 fn zlib_encoding_roundtrip() {
-    proptest!(|((mut framebuffer, rectangle, pixel_format) in framebuffer_with_rectangle_and_pixel_format())| {
+    proptest!(|((mut framebuffer, rectangle, pixel_format) in framebuffer_with_rectangle_and_well_formed_pixel_format())| {
         let mut encoder = ZlibEncoder::new(RawEncoder::new(pixel_format));
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
@@ -63,21 +63,21 @@ fn zlib_encoding_roundtrip() {
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             // Raw encoding can be lossy with 16/15/8 bpp.
             // So we have to check not whether they are identical, but rather close enough.
-            assert!(pixels_eq(actual, expected, find_allowed_errors(pixel_format)));
+            assert!(pixels_eq(actual, expected, find_allowed_errors(pixel_format.raw())));
         }
     });
 }
 
 #[test]
 fn zlib_halftone_encoding_roundtrip() {
-    proptest!(|((mut framebuffer, rectangle, display_pixel_format) in framebuffer_with_rectangle_with_scaled_pixels_and_pixel_format(&ZLIB_HALFTONE_COLOR_PALETTE_BPP32))| {
+    proptest!(|((mut framebuffer, rectangle, display_pixel_format) in framebuffer_with_rectangle_with_scaled_pixels_and_well_formed_pixel_format(&ZLIB_HALFTONE_COLOR_PALETTE_BPP32))| {
         let mut encoder = ZlibHalftoneEncoder::new(display_pixel_format);
 
         let framebuffer_initial = framebuffer.clone();
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
-        let mut decoder = ZlibHalftoneDecoder::new(display_pixel_format).expect("should not fail as `display_pixel_format` is well-defined");
+        let mut decoder = ZlibHalftoneDecoder::new(display_pixel_format);
 
         let region = Region {
             left: rectangle.left(),
@@ -91,7 +91,7 @@ fn zlib_halftone_encoding_roundtrip() {
         let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
 
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
-            assert!(pixels_eq(actual, expected, find_allowed_errors(display_pixel_format)));
+            assert!(pixels_eq(actual, expected, find_allowed_errors(display_pixel_format.raw())));
         }
 
         assert!(not_updated_pixels_eq(&framebuffer_initial, &framebuffer, region));
@@ -100,12 +100,12 @@ fn zlib_halftone_encoding_roundtrip() {
 
 #[test]
 fn zlib_16gray_encoding_roundtrip() {
-    proptest!(|((mut framebuffer, mut rectangle, display_pixel_format) in framebuffer_with_rectangle_with_pixels_from_palette_and_pixel_format(&ZLIB_16GRAY_COLOR_PALETTE_BPP32))| {
+    proptest!(|((mut framebuffer, mut rectangle, display_pixel_format) in framebuffer_with_rectangle_with_pixels_from_palette_and_well_formed_pixel_format(&ZLIB_16GRAY_COLOR_PALETTE_BPP32))| {
         let mut encoder = Zlib16GrayEncoder::default();
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
-        let mut decoder = Zlib16GrayDecoder::new(display_pixel_format).expect("should not fail as `display_pixel_format` is well-defined");
+        let mut decoder = Zlib16GrayDecoder::new(display_pixel_format);
 
         let framebuffer_initial = framebuffer.clone();
 
@@ -125,11 +125,11 @@ fn zlib_16gray_encoding_roundtrip() {
         // because of the pixel conversion error. This mismatch prevents the original pixel from being restored
         // and makes it impossible to find correct pixel index in the palette.
         for pixel in rectangle.pixels_mut() {
-            *pixel = scale_pixel(*pixel, &PixelFormat::BPP32_COMMON, &display_pixel_format);
+            *pixel = scale_pixel(*pixel, &CheckedPixelFormat::BPP32_COMMON, &display_pixel_format);
         }
 
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
-            assert!(pixels_eq(actual, expected, find_allowed_errors(display_pixel_format)));
+            assert!(pixels_eq(actual, expected, find_allowed_errors(display_pixel_format.raw())));
         }
 
         assert!(not_updated_pixels_eq(&framebuffer_initial, &framebuffer, region));
@@ -138,7 +138,7 @@ fn zlib_16gray_encoding_roundtrip() {
 
 #[test]
 fn zlib_thousands_encoding_roundtrip() {
-    proptest!(|((mut framebuffer, rectangle, _) in framebuffer_with_rectangle_and_pixel_format())| {
+    proptest!(|((mut framebuffer, rectangle, _) in framebuffer_with_rectangle_and_well_formed_pixel_format())| {
         let mut encoder = ZlibThousandsEncoder::default();
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
@@ -159,12 +159,12 @@ fn zlib_thousands_encoding_roundtrip() {
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             // Raw encoding can be lossy with 16/15/8 bpp.
             // So we have to check not whether they are identical, but rather close enough.
-            assert!(pixels_eq(actual, expected, find_allowed_errors(ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT)));
+            assert!(pixels_eq(actual, expected, find_allowed_errors(CheckedPixelFormat::ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT.raw())));
         }
     });
 }
 
-fn find_allowed_errors(destination_pixel_format: PixelFormat) -> RGB8 {
+fn find_allowed_errors(destination_pixel_format: &PixelFormat) -> RGB8 {
     // The allowed error depends on:
     //
     //  a) The number of bits the format can hold

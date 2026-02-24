@@ -1,6 +1,6 @@
 #![expect(clippy::unwrap_used, reason = "unwrap is allowed in tests")]
 
-use ironvnc_core::PixelFormat;
+use ironvnc_core::{CheckedPixelFormat, PixelFormat};
 use ironvnc_graphics::{Framebuffer, ImgRegion, ImgVec, RGB8, scale_pixel};
 use proptest::collection::vec;
 use proptest::prelude::prop;
@@ -28,8 +28,20 @@ pub fn color(pixel_format: &PixelFormat) -> impl Strategy<Value = RGB8> + use<> 
         })
 }
 
-pub fn scaled_color_from_palette(pixel_format: PixelFormat, palette: &'static [RGB8]) -> impl Strategy<Value = RGB8> {
-    select(palette).prop_map(move |color| scale_pixel(color, &PixelFormat::BPP32_COMMON, &pixel_format))
+pub fn well_formed_pixel_format() -> impl Strategy<Value = CheckedPixelFormat> {
+    #[expect(
+        clippy::missing_panics_doc,
+        reason = "true_color_pixel_format generates well-formed pixel format"
+    )]
+    true_color_pixel_format()
+        .prop_map(|pixel_format| CheckedPixelFormat::new(pixel_format).expect("pixel format is well-formed"))
+}
+
+pub fn scaled_color_from_palette(
+    pixel_format: CheckedPixelFormat,
+    palette: &'static [RGB8],
+) -> impl Strategy<Value = RGB8> {
+    select(palette).prop_map(move |color| scale_pixel(color, &CheckedPixelFormat::BPP32_COMMON, &pixel_format))
 }
 
 pub fn pixels(pixel_format: &PixelFormat, width: usize, height: usize) -> impl Strategy<Value = ImgVec<RGB8>> + use<> {
@@ -39,7 +51,7 @@ pub fn pixels(pixel_format: &PixelFormat, width: usize, height: usize) -> impl S
 pub fn scaled_pixels_from_palette(
     width: usize,
     height: usize,
-    pixel_format: PixelFormat,
+    pixel_format: CheckedPixelFormat,
     palette: &'static [RGB8],
 ) -> impl Strategy<Value = ImgVec<RGB8>> {
     vec(scaled_color_from_palette(pixel_format, palette), width * height)
@@ -86,7 +98,7 @@ pub fn framebuffer() -> impl Strategy<Value = Framebuffer> {
 }
 
 pub fn framebuffer_with_scaled_pixels_from_palette(
-    pixel_format: PixelFormat,
+    pixel_format: CheckedPixelFormat,
     palette: &'static [RGB8],
 ) -> impl Strategy<Value = Framebuffer> {
     (4..32usize, 4..32usize)
@@ -122,7 +134,7 @@ pub fn rectangle_in_dimension(
 pub fn rectangle_in_dimension_with_scaled_pixels_from_palette(
     buffer_width: usize,
     buffer_height: usize,
-    pixel_format: PixelFormat,
+    pixel_format: CheckedPixelFormat,
     palette: &'static [RGB8],
 ) -> impl Strategy<Value = ImgRegion> {
     (0..(buffer_width - 2), 0..(buffer_height - 2))
@@ -150,24 +162,24 @@ pub fn rectangle_in_dimension_with_scaled_pixels_from_palette(
 }
 
 prop_compose! {
-    pub fn framebuffer_with_rectangle_and_pixel_format()
+    pub fn framebuffer_with_rectangle_and_well_formed_pixel_format()
         (
             framebuffer in framebuffer(),
-            pixel_format in true_color_pixel_format(),
+            pixel_format in well_formed_pixel_format(),
         )
         (
-            rectangle in rectangle_in_dimension(framebuffer.width(), framebuffer.height(), pixel_format),
+            rectangle in rectangle_in_dimension(framebuffer.width(), framebuffer.height(), pixel_format.into_raw()),
             framebuffer in Just(framebuffer),
             pixel_format in Just(pixel_format),
-        ) -> (Framebuffer, ImgRegion, PixelFormat) {
+        ) -> (Framebuffer, ImgRegion, CheckedPixelFormat) {
             (framebuffer, rectangle, pixel_format)
         }
 }
 
-pub fn framebuffer_with_rectangle_with_scaled_pixels_and_pixel_format(
+pub fn framebuffer_with_rectangle_with_scaled_pixels_and_well_formed_pixel_format(
     palette: &'static [RGB8],
-) -> impl Strategy<Value = (Framebuffer, ImgRegion, PixelFormat)> {
-    true_color_pixel_format()
+) -> impl Strategy<Value = (Framebuffer, ImgRegion, CheckedPixelFormat)> {
+    well_formed_pixel_format()
         .prop_flat_map(move |display_pixel_format| {
             (
                 framebuffer_with_scaled_pixels_from_palette(display_pixel_format, palette),
@@ -189,19 +201,19 @@ pub fn framebuffer_with_rectangle_with_scaled_pixels_and_pixel_format(
         .prop_map(|(rectangle, framebuffer, display_pixel_format)| (framebuffer, rectangle, display_pixel_format))
 }
 
-pub fn framebuffer_with_rectangle_with_pixels_from_palette_and_pixel_format(
+pub fn framebuffer_with_rectangle_with_pixels_from_palette_and_well_formed_pixel_format(
     palette: &'static [RGB8],
-) -> impl Strategy<Value = (Framebuffer, ImgRegion, PixelFormat)> {
+) -> impl Strategy<Value = (Framebuffer, ImgRegion, CheckedPixelFormat)> {
     (
-        framebuffer_with_scaled_pixels_from_palette(PixelFormat::BPP32_COMMON, palette),
-        true_color_pixel_format(),
+        framebuffer_with_scaled_pixels_from_palette(CheckedPixelFormat::BPP32_COMMON, palette),
+        well_formed_pixel_format(),
     )
         .prop_flat_map(move |(framebuffer, display_pixel_format)| {
             (
                 rectangle_in_dimension_with_scaled_pixels_from_palette(
                     framebuffer.width(),
                     framebuffer.height(),
-                    PixelFormat::BPP32_COMMON,
+                    CheckedPixelFormat::BPP32_COMMON,
                     palette,
                 ),
                 Just(framebuffer),

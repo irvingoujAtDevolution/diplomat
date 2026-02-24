@@ -15,8 +15,9 @@ use ironvnc_compression::zlib::{
     CompressionConfig, CompressionLevel, Compressor, DecompressionConfig, Decompressor, FlushCompress,
 };
 use ironvnc_core::{
-    Decode as _, DecodeOwned as _, Encode as _, EncodingId, Error, FindLength as _, Map, RectangleHeader, Secret,
-    StaticName as _, TypeTag as _, VncSlice, VncStr, WriteBuf, cast_int, cast_length, float_eq,
+    CheckedPixelFormat, Decode as _, DecodeOwned as _, Encode as _, EncodingId, Error, FindLength as _, Map,
+    RectangleHeader, Secret, StaticName as _, TypeTag as _, VncSlice, VncStr, WriteBuf, cast_int, cast_length,
+    float_eq,
 };
 use ironvnc_graphics::COLOR_DARK;
 use ironvnc_input::{MouseButton, TouchPhase};
@@ -67,9 +68,11 @@ impl SessionPreset for ArdPreset {
         session.register_action_handler(make_action_handler(on_set_clipboard_sync));
         session.register_action_handler(make_action_handler(on_ard_set_display_action));
 
+        let source_pixel_format = CheckedPixelFormat::new(session.ctx().current_display().pixel_format)
+            .context("source pixel format is not well-formed")?;
+
         session.register_rectangle_handler(ArdCursorImageDecoder::new(
-            RawDecoder::new(session.ctx().current_display().pixel_format)
-                .context("failed to initialize Raw decoder")?,
+            RawDecoder::new(source_pixel_format).context("failed to initialize Raw decoder")?,
         ));
 
         session.register_rectangle_handler((

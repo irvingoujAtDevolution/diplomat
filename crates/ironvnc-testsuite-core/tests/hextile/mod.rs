@@ -1,19 +1,6 @@
-use ironvnc_core::{BitsPerPixel, PixelFormat};
+use ironvnc_core::{BitsPerPixel, CheckedPixelFormat, PixelFormat};
 use ironvnc_graphics::{COLOR_DARK, Framebuffer, PixelsDecoder as _, RGB8, Region};
 use ironvnc_rfbext_impl::HextileDecoder;
-
-pub(crate) const DEFAULT_PIXEL_FORMAT: PixelFormat = PixelFormat {
-    bits_per_pixel: BitsPerPixel::Bpp32,
-    depth: 24,
-    big_endian: true,
-    true_color: true,
-    red_max: 255,
-    green_max: 255,
-    blue_max: 255,
-    red_shift: 16,
-    green_shift: 8,
-    blue_shift: 0,
-};
 
 const EXPECTED: [RGB8; 16] = [
     RGB8 { r: 255, g: 0, b: 0 },
@@ -34,9 +21,25 @@ const EXPECTED: [RGB8; 16] = [
     RGB8 { r: 255, g: 0, b: 0 },
 ];
 
+fn default_pixel_format() -> CheckedPixelFormat {
+    CheckedPixelFormat::new(PixelFormat {
+        bits_per_pixel: BitsPerPixel::Bpp32,
+        depth: 24,
+        big_endian: true,
+        true_color: true,
+        red_max: 255,
+        green_max: 255,
+        blue_max: 255,
+        red_shift: 16,
+        green_shift: 8,
+        blue_shift: 0,
+    })
+    .expect("pixel format is well-formed")
+}
+
 #[test]
 fn hextile_raw_tile() {
-    let mut decoder = HextileDecoder::new(DEFAULT_PIXEL_FORMAT).unwrap();
+    let mut decoder = HextileDecoder::new(default_pixel_format()).unwrap();
 
     let width = 4;
     let height = 4;
@@ -64,7 +67,7 @@ fn hextile_raw_tile() {
 
 #[test]
 fn hextile_solid_background() {
-    let mut decoder = HextileDecoder::new(DEFAULT_PIXEL_FORMAT).unwrap();
+    let mut decoder = HextileDecoder::new(default_pixel_format()).unwrap();
 
     let width = 4;
     let height = 4;
@@ -90,7 +93,7 @@ fn hextile_solid_background() {
 
 #[test]
 fn hextile_fg_bg_subrects() {
-    let mut decoder = HextileDecoder::new(DEFAULT_PIXEL_FORMAT).unwrap();
+    let mut decoder = HextileDecoder::new(default_pixel_format()).unwrap();
     let width = 4;
     let height = 4;
     let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
@@ -128,7 +131,7 @@ fn hextile_fg_bg_subrects() {
 
 #[test]
 fn hextile_bg_with_empty_frame_afterwards() {
-    let mut decoder = HextileDecoder::new(DEFAULT_PIXEL_FORMAT).unwrap();
+    let mut decoder = HextileDecoder::new(default_pixel_format()).unwrap();
 
     let width = 8;
     let height = 4;
@@ -158,7 +161,7 @@ fn hextile_bg_with_empty_frame_afterwards() {
 
 #[test]
 fn hextile_bg_with_coloured_subrects() {
-    let mut decoder = HextileDecoder::new(DEFAULT_PIXEL_FORMAT).unwrap();
+    let mut decoder = HextileDecoder::new(default_pixel_format()).unwrap();
     let width = 4;
     let height = 4;
     let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
@@ -201,7 +204,7 @@ fn hextile_bg_with_coloured_subrects() {
 
 #[test]
 fn hextile_use_cached_fg_bg_if_not_specified() {
-    let mut decoder = HextileDecoder::new(DEFAULT_PIXEL_FORMAT).unwrap();
+    let mut decoder = HextileDecoder::new(default_pixel_format()).unwrap();
     let width: u8 = 4;
     let height = 18;
     let mut framebuffer = Framebuffer::new(usize::from(width), height, COLOR_DARK);

@@ -1,12 +1,12 @@
 use alloc::vec::Vec;
 use core::ops::BitOrAssign;
 
-use ironvnc_core::{BitsPerPixel, Error, PixelFormat, ReadCursor};
+use ironvnc_core::{BitsPerPixel, CheckedPixelFormat, Error, ReadCursor};
 use rgb::RGB8;
 
 use crate::{Framebuffer, Region};
 
-pub type DecodePixelFn = fn(&PixelFormat, &PixelFormat, &mut ReadCursor<'_>) -> RGB8;
+pub type DecodePixelFn = fn(&CheckedPixelFormat, &CheckedPixelFormat, &mut ReadCursor<'_>) -> RGB8;
 
 /// Encoding decoder trait
 pub trait PixelsDecoder: Send + Sync {
@@ -153,8 +153,8 @@ impl Primitive for u32 {
 }
 
 pub fn decode_pixel_from_reader<const N: usize, T, ByteOrder>(
-    source_pixel_format: &PixelFormat,
-    _: &PixelFormat,
+    source_pixel_format: &CheckedPixelFormat,
+    _: &CheckedPixelFormat,
     src: &mut ReadCursor<'_>,
 ) -> RGB8
 where
@@ -164,8 +164,8 @@ where
 }
 
 pub fn decode_pixel_from_reader_scaled<const N: usize, T, ByteOrder>(
-    source_pixel_format: &PixelFormat,
-    display_pixel_format: &PixelFormat,
+    source_pixel_format: &CheckedPixelFormat,
+    display_pixel_format: &CheckedPixelFormat,
     src: &mut ReadCursor<'_>,
 ) -> RGB8
 where
@@ -174,31 +174,30 @@ where
     decode_pixel_from_bytes_scaled::<N, T, ByteOrder>(source_pixel_format, display_pixel_format, src.read_array::<N>())
 }
 
-pub fn decode_pixel_from_bytes<const N: usize, T, ByteOrder>(source_pixel_format: &PixelFormat, bytes: [u8; N]) -> RGB8
+pub fn decode_pixel_from_bytes<const N: usize, T, ByteOrder>(
+    source_pixel_format: &CheckedPixelFormat,
+    bytes: [u8; N],
+) -> RGB8
 where
     T: FromBytes<N, ByteOrder> + Primitive,
 {
     let pixel_data = T::from_bytes(bytes);
 
-    // We assume the shifted values are ending up on the 8 least significant bits.
-    // Rationale: to our knowledge, no VNC server will ever advertise `red-max > 255 (0xFF)`, `green-max > 255 (0xFF)` or `blue-max > 255 (0xFF)`.
-    // Since the compiler has no way to prove this, we exceptionally use truncating casts.
+    let red_shifted = pixel_data.rshifted(source_pixel_format.red_shift());
+    let red = red_shifted.truncate_to_u8() & source_pixel_format.red_max();
 
-    let red_shifted = pixel_data.rshifted(source_pixel_format.red_shift);
-    let red = red_shifted.truncate_to_u8() & source_pixel_format.red_max.truncate_to_u8();
+    let green_shifted = pixel_data.rshifted(source_pixel_format.green_shift());
+    let green = green_shifted.truncate_to_u8() & source_pixel_format.green_max();
 
-    let green_shifted = pixel_data.rshifted(source_pixel_format.green_shift);
-    let green = green_shifted.truncate_to_u8() & source_pixel_format.green_max.truncate_to_u8();
-
-    let blue_shifted = pixel_data.rshifted(source_pixel_format.blue_shift);
-    let blue = blue_shifted.truncate_to_u8() & source_pixel_format.blue_max.truncate_to_u8();
+    let blue_shifted = pixel_data.rshifted(source_pixel_format.blue_shift());
+    let blue = blue_shifted.truncate_to_u8() & source_pixel_format.blue_max();
 
     RGB8::new(red, green, blue)
 }
 
 pub fn decode_pixel_from_bytes_scaled<const N: usize, T, ByteOrder>(
-    source_pixel_format: &PixelFormat,
-    display_pixel_format: &PixelFormat,
+    source_pixel_format: &CheckedPixelFormat,
+    display_pixel_format: &CheckedPixelFormat,
     bytes: [u8; N],
 ) -> RGB8
 where
@@ -210,7 +209,11 @@ where
     scale_pixel(pixel, source_pixel_format, display_pixel_format)
 }
 
-pub fn scale_pixel(pixel: RGB8, source_pixel_format: &PixelFormat, display_pixel_format: &PixelFormat) -> RGB8 {
+pub fn scale_pixel(
+    pixel: RGB8,
+    source_pixel_format: &CheckedPixelFormat,
+    display_pixel_format: &CheckedPixelFormat,
+) -> RGB8 {
     // This mapping were taken from TigerVNC codebase. It scales the color from one bit depth to another
     // by multiplying the source value by the destination's maximum color value, adding a half-step offset
     // for rounding, and then dividing by the source format's maximum value.
@@ -218,31 +221,34 @@ pub fn scale_pixel(pixel: RGB8, source_pixel_format: &PixelFormat, display_pixel
     // This code ensures proportional color mapping between different color representations.
     //
     // TigerVNC reference: https://github.com/TigerVNC/tigervnc/blob/24a89098ffa13b33bc5bb712530e1e19ee948823/tests/unit/conv.cxx#L79-L81
-    let red = ((u16::from(pixel.r) * display_pixel_format.red_max + source_pixel_format.red_max / 2)
-        / source_pixel_format.red_max)
-        .truncate_to_u8();
-    let green = ((u16::from(pixel.g) * display_pixel_format.green_max + source_pixel_format.green_max / 2)
-        / source_pixel_format.green_max)
-        .truncate_to_u8();
-    let blue = ((u16::from(pixel.b) * display_pixel_format.blue_max + source_pixel_format.blue_max / 2)
-        / source_pixel_format.blue_max)
-        .truncate_to_u8();
+    let red = ((u16::from(pixel.r) * u16::from(display_pixel_format.red_max())
+        + u16::from(source_pixel_format.red_max()) / 2)
+        / u16::from(source_pixel_format.red_max()))
+    .truncate_to_u8();
+    let green = ((u16::from(pixel.g) * u16::from(display_pixel_format.green_max())
+        + u16::from(source_pixel_format.green_max()) / 2)
+        / u16::from(source_pixel_format.green_max()))
+    .truncate_to_u8();
+    let blue = ((u16::from(pixel.b) * u16::from(display_pixel_format.blue_max())
+        + u16::from(source_pixel_format.blue_max()) / 2)
+        / u16::from(source_pixel_format.blue_max()))
+    .truncate_to_u8();
 
     RGB8::new(red, green, blue)
 }
 
 fn decode_pixels_from_reader_fn<const N: usize, T, ByteOrder>(
-    display_pixel_format: &PixelFormat,
-    source_pixel_format: &PixelFormat,
+    display_pixel_format: &CheckedPixelFormat,
+    source_pixel_format: &CheckedPixelFormat,
 ) -> DecodePixelFn
 where
     T: FromBytes<N, ByteOrder> + Primitive,
 {
     // Scale the pixel only if color depth values differ.
     // It’s important to not compare the whole struct, as the other fields are irrelevant.
-    if display_pixel_format.red_max != source_pixel_format.red_max
-        || display_pixel_format.green_max != source_pixel_format.green_max
-        || display_pixel_format.blue_max != source_pixel_format.blue_max
+    if display_pixel_format.red_max() != source_pixel_format.red_max()
+        || display_pixel_format.green_max() != source_pixel_format.green_max()
+        || display_pixel_format.blue_max() != source_pixel_format.blue_max()
     {
         decode_pixel_from_reader_scaled::<N, T, ByteOrder>
     } else {
@@ -251,16 +257,16 @@ where
 }
 
 pub fn get_decode_pixel_fn(
-    source_pixel_format: &PixelFormat,
-    display_pixel_format: &PixelFormat,
+    source_pixel_format: &CheckedPixelFormat,
+    display_pixel_format: &CheckedPixelFormat,
 ) -> Result<DecodePixelFn, Error> {
-    match source_pixel_format.bits_per_pixel {
+    match source_pixel_format.bits_per_pixel() {
         BitsPerPixel::Bpp8 => Ok(decode_pixels_from_reader_fn::<1, u8, LE>(
             source_pixel_format,
             display_pixel_format,
         )),
         BitsPerPixel::Bpp16 => {
-            if source_pixel_format.big_endian {
+            if source_pixel_format.big_endian() {
                 Ok(decode_pixels_from_reader_fn::<2, u16, BE>(
                     source_pixel_format,
                     display_pixel_format,
@@ -273,7 +279,7 @@ pub fn get_decode_pixel_fn(
             }
         }
         BitsPerPixel::Bpp32 => {
-            if source_pixel_format.big_endian {
+            if source_pixel_format.big_endian() {
                 Ok(decode_pixels_from_reader_fn::<4, u32, BE>(
                     source_pixel_format,
                     display_pixel_format,

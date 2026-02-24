@@ -1,4 +1,6 @@
-use ironvnc_core::{Encoding as _, Error, ErrorContext, PixelFormat, ReadCursor, StaticName, cast_int, ensure_size};
+use ironvnc_core::{
+    CheckedPixelFormat, Encoding as _, Error, ErrorContext, ReadCursor, StaticName, cast_int, ensure_size,
+};
 use ironvnc_graphics::{COLOR_DARK, Framebuffer, PixelsDecoder, RGB8, Region, validate_region};
 use ironvnc_rfbext_pdu::encoding::{HEXTILE_TILE_SIZE, HextileTileType};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
@@ -11,10 +13,10 @@ pub struct HextileDecoder {
 }
 
 impl HextileDecoder {
-    pub fn new(pixel_format: PixelFormat) -> Result<Self, Error> {
+    pub fn new(pixel_format: CheckedPixelFormat) -> Result<Self, Error> {
         Ok(Self {
             raw_decoder: RawDecoder::new(pixel_format)?,
-            bytes_per_pixel: usize::from(pixel_format.bits_per_pixel.bytes_per_pixel()),
+            bytes_per_pixel: usize::from(pixel_format.bytes_per_pixel()),
         })
     }
 
@@ -29,7 +31,7 @@ impl HextileDecoder {
     ) -> Result<(), Error> {
         let Some(raw_length) = Raw::find_data_length(
             src.remaining(),
-            self.raw_decoder.source_pixel_format(),
+            self.raw_decoder.source_pixel_format().raw(),
             cast_int!(tile_width, "Hextile decoder", "tile_width")?,
             cast_int!(tile_height, "Hextile decoder", "tile_width")?,
         )?

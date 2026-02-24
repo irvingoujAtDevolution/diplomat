@@ -38,6 +38,8 @@ mod padding;
 pub use self::padding::*;
 mod pixel_format;
 pub use self::pixel_format::*;
+mod checked_pixel_format;
+pub use self::checked_pixel_format::*;
 mod security;
 pub use self::security::*;
 mod string;
