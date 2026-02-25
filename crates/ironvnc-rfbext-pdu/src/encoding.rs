@@ -172,7 +172,7 @@ impl Encoding for Hextile {
         rect_width: u16,
         rect_height: u16,
     ) -> Result<Option<usize>, Error> {
-        let bpp = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
+        let bpp = usize::from(pixel_format.bytes_per_pixel());
 
         let mut src = ReadCursor::new(bytes);
         let start_pos = src.pos();
@@ -481,7 +481,7 @@ impl Tight {
         {
             Tight::TPIXEL_SIZE
         } else {
-            usize::from(pixel_format.bits_per_pixel.bytes_per_pixel())
+            usize::from(pixel_format.bytes_per_pixel())
         }
     }
 }

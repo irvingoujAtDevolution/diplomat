@@ -80,7 +80,7 @@ impl VmrcCursorUpdate<'_> {
             })?;
 
         let size = num_pixels
-            .checked_mul(usize::from(pixel_format.bits_per_pixel.bytes_per_pixel()))
+            .checked_mul(usize::from(pixel_format.bytes_per_pixel()))
             .ok_or(Error::FieldTooBig {
                 name: Self::NAME,
                 field: "size",

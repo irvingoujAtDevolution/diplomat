@@ -77,7 +77,7 @@ impl CheckedPixelFormat {
     ///
     /// Value can't be greater than 4.
     pub fn bytes_per_pixel(&self) -> u8 {
-        self.0.bits_per_pixel.bytes_per_pixel()
+        self.0.bytes_per_pixel()
     }
 
     /// Amount of bits skipped to get to the red component from

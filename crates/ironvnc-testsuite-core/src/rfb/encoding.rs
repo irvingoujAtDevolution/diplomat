@@ -63,7 +63,7 @@ pub fn encoding_data(
     pixel_format: PixelFormat,
     encoding_id: EncodingId,
 ) -> BoxedStrategy<VncVec> {
-    let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
+    let bytes_per_pixel = usize::from(pixel_format.bytes_per_pixel());
 
     (1..32u16)
         .prop_flat_map(move |len| match encoding_id {

@@ -184,4 +184,11 @@ impl PixelFormat {
 
         Ok(pixel_format)
     }
+
+    /// Returns the bytes per pixel of the pixel format.
+    ///
+    /// Value can't be greater than 4.
+    pub fn bytes_per_pixel(&self) -> u8 {
+        self.bits_per_pixel.bytes_per_pixel()
+    }
 }

@@ -199,7 +199,7 @@ pub fn vmrc_led_state() -> impl Strategy<Value = VmrcLedState> {
 }
 
 pub fn vmrc_cursor_update(width: u16, height: u16, pixel_format: PixelFormat) -> impl Strategy<Value = Vec<u8>> {
-    let size = usize::from(width * height * u16::from(pixel_format.bits_per_pixel.bytes_per_pixel()));
+    let size = usize::from(width * height * u16::from(pixel_format.bytes_per_pixel()));
 
     #[expect(clippy::missing_panics_doc, reason = "the panic is not possible")]
     prop_oneof![classic_cursor_update(size), alpha_cursor_update(size)]

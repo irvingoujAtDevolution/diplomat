@@ -43,7 +43,7 @@ impl Encoding for Raw {
     ) -> Result<Option<usize>, Error> {
         let width = usize::from(rect_width);
         let height = usize::from(rect_height);
-        let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
+        let bytes_per_pixel = usize::from(pixel_format.bytes_per_pixel());
 
         let pixels_count = width.checked_mul(height).ok_or(Error::FieldTooBig {
             name: "RawEncoding",
@@ -86,7 +86,7 @@ impl Encoding for Cursor {
     ) -> Result<Option<usize>, Error> {
         let width = usize::from(rect_width);
         let height = usize::from(rect_height);
-        let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
+        let bytes_per_pixel = usize::from(pixel_format.bytes_per_pixel());
 
         let pixels_count = width.checked_mul(height).ok_or(Error::FieldTooBig {
             name: "Cursor",
@@ -154,7 +154,7 @@ impl<'de> CursorImage<'de> {
 
         let width = usize::from(rect_width);
         let height = usize::from(rect_height);
-        let bytes_per_pixel = usize::from(pixel_format.bits_per_pixel.bytes_per_pixel());
+        let bytes_per_pixel = usize::from(pixel_format.bytes_per_pixel());
 
         let pixels_count = width.checked_mul(height).ok_or(Error::FieldTooBig {
             name: "CursorImage",
