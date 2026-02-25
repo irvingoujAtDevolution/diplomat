@@ -56,27 +56,15 @@ impl SessionPreset for RfbextPreset {
 
         session.register_rectangle_handler((
             EncodingId::ZLIB,
-            graphics::ZlibDecoder::new(
-                ironvnc_rfc6143_impl::raw::RawDecoder::new(source_pixel_format)
-                    .context("failed to initialize Raw decoder")?,
-            ),
+            graphics::ZlibDecoder::new(ironvnc_rfc6143_impl::raw::RawDecoder::new(source_pixel_format)),
         ));
 
-        session.register_rectangle_handler((
-            EncodingId::HEXTILE,
-            HextileDecoder::new(source_pixel_format).context("failed to initialize Hextile decoder")?,
-        ));
+        session.register_rectangle_handler((EncodingId::HEXTILE, HextileDecoder::new(source_pixel_format)));
 
-        session.register_rectangle_handler((
-            EncodingId::TIGHT,
-            TightDecoder::new(source_pixel_format).context("failed to initialize Tight decoder")?,
-        ));
+        session.register_rectangle_handler((EncodingId::TIGHT, TightDecoder::new(source_pixel_format)));
 
         // For TightDecoder is responsible for decoding TIGHT_PNG encoding as well.
-        session.register_rectangle_handler((
-            EncodingId::TIGHT_PNG,
-            TightDecoder::new(source_pixel_format).context("failed to initialize TightPNG decoder")?,
-        ));
+        session.register_rectangle_handler((EncodingId::TIGHT_PNG, TightDecoder::new(source_pixel_format)));
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::COPY_RECT, on_copy_rect)));
 

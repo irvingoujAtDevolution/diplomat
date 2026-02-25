@@ -42,9 +42,7 @@ impl SessionPreset for VmrcPreset {
         let source_pixel_format = CheckedPixelFormat::new(session.ctx().current_display().pixel_format)
             .context("source pixel format is not well-formed")?;
 
-        session.register_rectangle_handler(VmrcCursorUpdateDecoder::new(
-            RawDecoder::new(source_pixel_format).context("failed to initialize Raw decoder")?,
-        ));
+        session.register_rectangle_handler(VmrcCursorUpdateDecoder::new(RawDecoder::new(source_pixel_format)));
 
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_state));
 

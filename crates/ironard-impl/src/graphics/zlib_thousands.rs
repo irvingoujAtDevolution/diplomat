@@ -7,17 +7,17 @@ use rgb::RGB8;
 pub struct ZlibThousandsDecoder(ZlibDecoder);
 
 impl ZlibThousandsDecoder {
-    pub fn new(display_pixel_format: CheckedPixelFormat) -> Result<Self, Error> {
-        Ok(Self(ZlibDecoder::new(RawDecoder::new_with_display_pixel_format(
+    pub fn new(display_pixel_format: CheckedPixelFormat) -> Self {
+        Self(ZlibDecoder::new(RawDecoder::new_with_display_pixel_format(
             CheckedPixelFormat::RGB555BE,
             display_pixel_format,
-        )?)))
+        )))
     }
 }
 
 impl Default for ZlibThousandsDecoder {
     fn default() -> Self {
-        Self::new(CheckedPixelFormat::RGB888LE).expect("CheckedPixelFormat::RGB888LE is well-formed")
+        Self::new(CheckedPixelFormat::RGB888LE)
     }
 }
 

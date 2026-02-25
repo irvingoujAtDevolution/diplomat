@@ -29,18 +29,18 @@ impl RawDecoder {
     pub fn new_with_display_pixel_format(
         source_pixel_format: CheckedPixelFormat,
         display_pixel_format: CheckedPixelFormat,
-    ) -> Result<Self, Error> {
-        let decode_pixel_fn = get_decode_pixel_fn(&source_pixel_format, &display_pixel_format)?;
+    ) -> Self {
+        let decode_pixel_fn = get_decode_pixel_fn(&source_pixel_format, &display_pixel_format);
 
-        Ok(Self {
+        Self {
             source_pixel_format,
             display_pixel_format,
             decode_pixel_fn,
-        })
+        }
     }
 
     /// Constructs a new [`RawDecoder`] with [`PixelFormat::RGB888LE`] as a display pixel format.
-    pub fn new(source_pixel_format: CheckedPixelFormat) -> Result<Self, Error> {
+    pub fn new(source_pixel_format: CheckedPixelFormat) -> Self {
         Self::new_with_display_pixel_format(source_pixel_format, CheckedPixelFormat::RGB888LE)
     }
 

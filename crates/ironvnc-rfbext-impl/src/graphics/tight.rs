@@ -36,7 +36,7 @@ impl TightDecoder {
     pub fn new_with_display_pixel_format(
         source_pixel_format: CheckedPixelFormat,
         display_pixel_format: CheckedPixelFormat,
-    ) -> Result<Self, Error> {
+    ) -> Self {
         let zlib_config = DecompressionConfig::default().with_header();
 
         let bpp = Tight::bytes_per_pixel(source_pixel_format.raw());
@@ -48,10 +48,10 @@ impl TightDecoder {
                 let bytes = src.read_slice(Tight::TPIXEL_SIZE);
                 RGB8::new(bytes[0], bytes[1], bytes[2])
             },
-            _ => get_decode_pixel_fn(&source_pixel_format, &display_pixel_format)?,
+            _ => get_decode_pixel_fn(&source_pixel_format, &display_pixel_format),
         };
 
-        Ok(Self {
+        Self {
             bpp,
             source_pixel_format,
             display_pixel_format,
@@ -63,11 +63,11 @@ impl TightDecoder {
                 Decompressor::new(zlib_config),
             ],
             zlib_buffer: Default::default(),
-        })
+        }
     }
 
     /// Constructs a new [`TightDecoder`] with [`PixelFormat::RGB888LE`] as a display pixel format.
-    pub fn new(source_pixel_format: CheckedPixelFormat) -> Result<Self, Error> {
+    pub fn new(source_pixel_format: CheckedPixelFormat) -> Self {
         Self::new_with_display_pixel_format(source_pixel_format, CheckedPixelFormat::RGB888LE)
     }
 

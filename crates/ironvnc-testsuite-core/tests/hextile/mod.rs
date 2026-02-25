@@ -23,7 +23,7 @@ const EXPECTED: [RGB8; 16] = [
 
 #[test]
 fn hextile_raw_tile() {
-    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE).unwrap();
+    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE);
 
     let width = 4;
     let height = 4;
@@ -51,7 +51,7 @@ fn hextile_raw_tile() {
 
 #[test]
 fn hextile_solid_background() {
-    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE).unwrap();
+    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE);
 
     let width = 4;
     let height = 4;
@@ -77,7 +77,7 @@ fn hextile_solid_background() {
 
 #[test]
 fn hextile_fg_bg_subrects() {
-    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE).unwrap();
+    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE);
     let width = 4;
     let height = 4;
     let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
@@ -115,7 +115,7 @@ fn hextile_fg_bg_subrects() {
 
 #[test]
 fn hextile_bg_with_empty_frame_afterwards() {
-    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE).unwrap();
+    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE);
 
     let width = 8;
     let height = 4;
@@ -145,7 +145,7 @@ fn hextile_bg_with_empty_frame_afterwards() {
 
 #[test]
 fn hextile_bg_with_coloured_subrects() {
-    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE).unwrap();
+    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE);
     let width = 4;
     let height = 4;
     let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
@@ -188,7 +188,7 @@ fn hextile_bg_with_coloured_subrects() {
 
 #[test]
 fn hextile_use_cached_fg_bg_if_not_specified() {
-    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE).unwrap();
+    let mut decoder = HextileDecoder::new(CheckedPixelFormat::RGB888BE);
     let width: u8 = 4;
     let height = 18;
     let mut framebuffer = Framebuffer::new(usize::from(width), height, COLOR_DARK);

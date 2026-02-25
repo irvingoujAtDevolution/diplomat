@@ -20,7 +20,7 @@ fn raw_encoding_roundtrip() {
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
-        let mut decoder = RawDecoder::new(pixel_format).expect("should not fail as `pixel_format` is well-defined");
+        let mut decoder = RawDecoder::new(pixel_format);
         let region = Region {
             left: rectangle.left(),
             top: rectangle.top(),
@@ -47,7 +47,7 @@ fn zlib_encoding_roundtrip() {
 
         let encoded_pixels = encoder.encode(rectangle.pixels()).unwrap();
 
-        let mut decoder = ZlibDecoder::new(RawDecoder::new(pixel_format).expect("should not fail as `pixel_format` is well-defined"));
+        let mut decoder = ZlibDecoder::new(RawDecoder::new(pixel_format));
 
         let region = Region {
             left: rectangle.left(),

@@ -259,36 +259,21 @@ where
 pub fn get_decode_pixel_fn(
     source_pixel_format: &CheckedPixelFormat,
     display_pixel_format: &CheckedPixelFormat,
-) -> Result<DecodePixelFn, Error> {
+) -> DecodePixelFn {
     match source_pixel_format.bits_per_pixel() {
-        BitsPerPixel::Bpp8 => Ok(decode_pixels_from_reader_fn::<1, u8, LE>(
-            source_pixel_format,
-            display_pixel_format,
-        )),
+        BitsPerPixel::Bpp8 => decode_pixels_from_reader_fn::<1, u8, LE>(source_pixel_format, display_pixel_format),
         BitsPerPixel::Bpp16 => {
             if source_pixel_format.big_endian() {
-                Ok(decode_pixels_from_reader_fn::<2, u16, BE>(
-                    source_pixel_format,
-                    display_pixel_format,
-                ))
+                decode_pixels_from_reader_fn::<2, u16, BE>(source_pixel_format, display_pixel_format)
             } else {
-                Ok(decode_pixels_from_reader_fn::<2, u16, LE>(
-                    source_pixel_format,
-                    display_pixel_format,
-                ))
+                decode_pixels_from_reader_fn::<2, u16, LE>(source_pixel_format, display_pixel_format)
             }
         }
         BitsPerPixel::Bpp32 => {
             if source_pixel_format.big_endian() {
-                Ok(decode_pixels_from_reader_fn::<4, u32, BE>(
-                    source_pixel_format,
-                    display_pixel_format,
-                ))
+                decode_pixels_from_reader_fn::<4, u32, BE>(source_pixel_format, display_pixel_format)
             } else {
-                Ok(decode_pixels_from_reader_fn::<4, u32, LE>(
-                    source_pixel_format,
-                    display_pixel_format,
-                ))
+                decode_pixels_from_reader_fn::<4, u32, LE>(source_pixel_format, display_pixel_format)
             }
         }
     }

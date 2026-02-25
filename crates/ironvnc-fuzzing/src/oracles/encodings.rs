@@ -20,10 +20,7 @@ fn raw_encoding(context: &mut EncodingContext<'_>) {
         return;
     };
 
-    let Ok(mut decoder) = RawDecoder::new(source_pixel_format) else {
-        return;
-    };
-
+    let mut decoder = RawDecoder::new(source_pixel_format);
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -39,9 +36,7 @@ fn zlib_encoding(context: &mut EncodingContext<'_>) {
         return;
     };
 
-    let Ok(raw_decoder) = RawDecoder::new(source_pixel_format) else {
-        return;
-    };
+    let raw_decoder = RawDecoder::new(source_pixel_format);
 
     let mut decoder = ZlibDecoder::new(raw_decoder);
     let _ = decoder.decode(data, *region, framebuffer);
@@ -91,10 +86,7 @@ fn zlib_thousands_encoding(context: &mut EncodingContext<'_>) {
         return;
     };
 
-    let Ok(mut decoder) = ZlibThousandsDecoder::new(source_pixel_format) else {
-        return;
-    };
-
+    let mut decoder = ZlibThousandsDecoder::new(source_pixel_format);
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -125,10 +117,7 @@ fn hextile_encoding(context: &mut EncodingContext<'_>) {
         return;
     };
 
-    let Ok(mut decoder) = HextileDecoder::new(source_pixel_format) else {
-        return;
-    };
-
+    let mut decoder = HextileDecoder::new(source_pixel_format);
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -144,9 +133,7 @@ fn tight_encoding(context: &mut EncodingContext<'_>) {
         return;
     };
 
-    let Ok(mut decoder) = TightDecoder::new(source_pixel_format) else {
-        return;
-    };
+    let mut decoder = TightDecoder::new(source_pixel_format);
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
@@ -162,9 +149,7 @@ fn vmrc_cursor_encoding(context: &mut EncodingContext<'_>) {
         return;
     };
 
-    let Ok(raw_decoder) = RawDecoder::new(source_pixel_format) else {
-        return;
-    };
+    let raw_decoder = RawDecoder::new(source_pixel_format);
 
     let mut decoder = VmrcCursorUpdateDecoder::new(raw_decoder);
     let _ = decoder.decode(data, *region, framebuffer);

@@ -13,11 +13,11 @@ pub struct HextileDecoder {
 }
 
 impl HextileDecoder {
-    pub fn new(pixel_format: CheckedPixelFormat) -> Result<Self, Error> {
-        Ok(Self {
-            raw_decoder: RawDecoder::new(pixel_format)?,
+    pub fn new(pixel_format: CheckedPixelFormat) -> Self {
+        Self {
+            raw_decoder: RawDecoder::new(pixel_format),
             bytes_per_pixel: usize::from(pixel_format.bytes_per_pixel()),
-        })
+        }
     }
 
     fn decode_raw(

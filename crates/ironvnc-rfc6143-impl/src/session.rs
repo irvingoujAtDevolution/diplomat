@@ -21,7 +21,7 @@ pub fn rfc6143_preset(session: &mut Session) -> SessionResult<()> {
     let source_pixel_format = CheckedPixelFormat::new(session.ctx().current_display().pixel_format)
         .context("source pixel format is not well-formed")?;
 
-    let raw_decoder = crate::raw::RawDecoder::new(source_pixel_format).context("failed to initialize Raw decoder")?;
+    let raw_decoder = crate::raw::RawDecoder::new(source_pixel_format);
     session.register_rectangle_handler((EncodingId::RAW, raw_decoder.clone()));
     session.register_rectangle_handler(CursorImageDecoder::new(raw_decoder));
 
