@@ -229,7 +229,7 @@ impl FramebufferUpdateHandler for VmrcFramebufferUpdateHandler {
         let current_time = Duration::seconds(OffsetDateTime::now_utc().unix_timestamp());
         let render_time = self
             .render_start_time
-            .map(|render_start_time| (current_time - render_start_time).whole_microseconds())
+            .map(|render_start_time| (current_time - render_start_time).whole_milliseconds())
             .unwrap_or(0);
 
         let render_time: i16 = cast_int!(render_time, "VmrcFramebufferUpdateHandler", "render_time")?;
