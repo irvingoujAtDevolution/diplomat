@@ -31,7 +31,7 @@ pub(crate) fn rfbext_session_bootstrap(width: u16, height: u16) -> (Session, Rea
     let (mut session, must_poll) = Session::builder(Box::new(Rfc6143OwnedServerInit {
         framebuffer_width: width,
         framebuffer_height: height,
-        pixel_format: PixelFormat::BPP32_COMMON,
+        pixel_format: PixelFormat::RGB888LE,
         name: "".into(),
     }))
     .with_encoding_set(RfbExtEncodingSet)

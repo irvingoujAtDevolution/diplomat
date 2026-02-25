@@ -72,7 +72,7 @@ fn session_bootstrap(
     let (mut session, must_poll) = Session::builder(Box::new(TightServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
-        pixel_format: PixelFormat::BPP32_COMMON,
+        pixel_format: PixelFormat::RGB888LE,
         name: "".into(),
         server_messages,
         client_messages,

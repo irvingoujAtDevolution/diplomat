@@ -21,10 +21,25 @@ use crate::{BitsPerPixel, Error, ErrorContext, PixelFormat};
 pub struct CheckedPixelFormat(PixelFormat);
 
 impl CheckedPixelFormat {
-    /// Preset for 32 bits-per-pixel.
-    pub const BPP32_COMMON: Self = Self(PixelFormat::BPP32_COMMON);
+    /// Preset for 24-bit RGB color with 8 bits per color component in little-endian byte order.
+    pub const RGB888LE: Self = Self(PixelFormat::RGB888LE);
 
-    pub const ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT: CheckedPixelFormat = Self(PixelFormat {
+    /// Preset for 24-bit RGB color with 8 bits per color component in big-endian byte order.
+    pub const RGB888BE: Self = Self(PixelFormat {
+        bits_per_pixel: BitsPerPixel::Bpp32,
+        depth: 24,
+        big_endian: true,
+        true_color: true,
+        red_max: 255,
+        green_max: 255,
+        blue_max: 255,
+        red_shift: 16,
+        green_shift: 8,
+        blue_shift: 0,
+    });
+
+    /// Preset for 15-bit RGB color with 5 bits per color component in big-endian byte order.
+    pub const RGB555BE: CheckedPixelFormat = Self(PixelFormat {
         bits_per_pixel: BitsPerPixel::Bpp16,
         depth: 15,
         big_endian: true,

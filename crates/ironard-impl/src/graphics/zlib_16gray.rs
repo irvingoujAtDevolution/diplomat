@@ -48,10 +48,10 @@ pub struct Zlib16GrayDecoder {
 
 impl Zlib16GrayDecoder {
     pub fn new(display_pixel_format: CheckedPixelFormat) -> Self {
-        let pixels_scale_function: PixelsScaleFn = if display_pixel_format != CheckedPixelFormat::BPP32_COMMON {
+        let pixels_scale_function: PixelsScaleFn = if display_pixel_format != CheckedPixelFormat::RGB888LE {
             |mut pixels: ImgRefMut<'_, RGB8>, display_pixel_format| {
                 for pixel in pixels.pixels_mut() {
-                    *pixel = scale_pixel(*pixel, &CheckedPixelFormat::BPP32_COMMON, &display_pixel_format);
+                    *pixel = scale_pixel(*pixel, &CheckedPixelFormat::RGB888LE, &display_pixel_format);
                 }
             }
         } else {
@@ -68,7 +68,7 @@ impl Zlib16GrayDecoder {
 
 impl Default for Zlib16GrayDecoder {
     fn default() -> Self {
-        Self::new(CheckedPixelFormat::BPP32_COMMON)
+        Self::new(CheckedPixelFormat::RGB888LE)
     }
 }
 

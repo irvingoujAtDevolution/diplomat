@@ -35,7 +35,7 @@ fn session_bootstrap(ctx: IDracContext) -> (Session, ReadyToProcess) {
     let (mut session, must_poll) = Session::builder(Box::new(Rfc6143ServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
-        pixel_format: PixelFormat::BPP32_COMMON,
+        pixel_format: PixelFormat::RGB888LE,
         name: "".into(),
     }))
     .with_preset(IDracPreset { ctx })

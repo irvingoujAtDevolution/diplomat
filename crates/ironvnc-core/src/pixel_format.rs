@@ -120,8 +120,8 @@ impl PixelFormat {
     /// Size of a type.
     pub const SIZE: usize = 16;
 
-    /// Preset for 32 bits-per-pixel.
-    pub const BPP32_COMMON: Self = PixelFormat {
+    /// Preset for 24-bit RGB color with 8 bits per color component in little-endian byte order.
+    pub const RGB888LE: Self = PixelFormat {
         bits_per_pixel: BitsPerPixel::Bpp32,
         depth: 24,
         big_endian: false,

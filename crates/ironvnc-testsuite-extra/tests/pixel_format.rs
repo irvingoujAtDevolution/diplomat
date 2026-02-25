@@ -196,8 +196,9 @@ fn pixel_format_not_well_formed(#[case] test_pixel_format: PixelFormat) {
 }
 
 #[rstest]
-#[case::rgb888le(PixelFormat::BPP32_COMMON)]
-#[case::rgb555le(CheckedPixelFormat::ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT.into_raw())]
+#[case::rgb888le(PixelFormat::RGB888LE)]
+#[case::rgb888be(CheckedPixelFormat::RGB888BE.into_raw())]
+#[case::rgb555le(CheckedPixelFormat::RGB555BE.into_raw())]
 fn assure_well_known_pixel_formats_presets_are_checked(#[case] pixel_format: PixelFormat) {
     let _ = CheckedPixelFormat::new(pixel_format).unwrap();
 }

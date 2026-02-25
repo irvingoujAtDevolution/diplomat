@@ -125,7 +125,7 @@ fn zlib_16gray_encoding_roundtrip() {
         // because of the pixel conversion error. This mismatch prevents the original pixel from being restored
         // and makes it impossible to find correct pixel index in the palette.
         for pixel in rectangle.pixels_mut() {
-            *pixel = scale_pixel(*pixel, &CheckedPixelFormat::BPP32_COMMON, &display_pixel_format);
+            *pixel = scale_pixel(*pixel, &CheckedPixelFormat::RGB888LE, &display_pixel_format);
         }
 
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
@@ -159,7 +159,7 @@ fn zlib_thousands_encoding_roundtrip() {
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             // Raw encoding can be lossy with 16/15/8 bpp.
             // So we have to check not whether they are identical, but rather close enough.
-            assert!(pixels_eq(actual, expected, find_allowed_errors(CheckedPixelFormat::ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT.raw())));
+            assert!(pixels_eq(actual, expected, find_allowed_errors(CheckedPixelFormat::RGB555BE.raw())));
         }
     });
 }
@@ -172,12 +172,12 @@ fn find_allowed_errors(destination_pixel_format: &PixelFormat) -> RGB8 {
     //
     // TigerVNC reference: https://github.com/TigerVNC/tigervnc/blob/24a89098ffa13b33bc5bb712530e1e19ee948823/tests/unit/conv.cxx#L83C3-L90
 
-    // In tests, we use PixelFormat::BPP32_COMMON, so it's fine to have it hardcoded here.
-    let red_coding_bits = PixelFormat::BPP32_COMMON.red_max.trailing_ones();
-    let green_coding_bits = PixelFormat::BPP32_COMMON.green_max.trailing_ones();
-    let blue_coding_bits = PixelFormat::BPP32_COMMON.blue_max.trailing_ones();
+    // In tests, we use PixelFormat::RGB888LE, so it's fine to have it hardcoded here.
+    let red_coding_bits = PixelFormat::RGB888LE.red_max.trailing_ones();
+    let green_coding_bits = PixelFormat::RGB888LE.green_max.trailing_ones();
+    let blue_coding_bits = PixelFormat::RGB888LE.blue_max.trailing_ones();
 
-    let source_pixel_format = PixelFormat::BPP32_COMMON;
+    let source_pixel_format = PixelFormat::RGB888LE;
     let source_red_bits = source_pixel_format.red_max.trailing_ones();
     let source_green_bits = source_pixel_format.green_max.trailing_ones();
     let source_blue_bits = source_pixel_format.blue_max.trailing_ones();

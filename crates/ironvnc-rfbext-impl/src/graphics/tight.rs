@@ -66,9 +66,9 @@ impl TightDecoder {
         })
     }
 
-    /// Constructs a new [`TightDecoder`] with [`PixelFormat::BPP32_COMMON`] as a display pixel format.
+    /// Constructs a new [`TightDecoder`] with [`PixelFormat::RGB888LE`] as a display pixel format.
     pub fn new(source_pixel_format: CheckedPixelFormat) -> Result<Self, Error> {
-        Self::new_with_display_pixel_format(source_pixel_format, CheckedPixelFormat::BPP32_COMMON)
+        Self::new_with_display_pixel_format(source_pixel_format, CheckedPixelFormat::RGB888LE)
     }
 
     fn read_tight_data<'a>(

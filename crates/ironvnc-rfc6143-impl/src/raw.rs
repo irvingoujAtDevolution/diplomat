@@ -39,9 +39,9 @@ impl RawDecoder {
         })
     }
 
-    /// Constructs a new [`RawDecoder`] with [`PixelFormat::BPP32_COMMON`] as a display pixel format.
+    /// Constructs a new [`RawDecoder`] with [`PixelFormat::RGB888LE`] as a display pixel format.
     pub fn new(source_pixel_format: CheckedPixelFormat) -> Result<Self, Error> {
-        Self::new_with_display_pixel_format(source_pixel_format, CheckedPixelFormat::BPP32_COMMON)
+        Self::new_with_display_pixel_format(source_pixel_format, CheckedPixelFormat::RGB888LE)
     }
 
     pub fn source_pixel_format(&self) -> CheckedPixelFormat {
@@ -102,9 +102,9 @@ impl RawEncoder {
         }
     }
 
-    /// Constructs a new [`RawEncoder`] with [`PixelFormat::BPP32_COMMON`] as a display pixel format.
+    /// Constructs a new [`RawEncoder`] with [`PixelFormat::RGB888LE`] as a display pixel format.
     pub fn new(destination_pixel_format: CheckedPixelFormat) -> Self {
-        Self::new_with_display_pixel_format(CheckedPixelFormat::BPP32_COMMON, destination_pixel_format)
+        Self::new_with_display_pixel_format(CheckedPixelFormat::RGB888LE, destination_pixel_format)
     }
 
     fn encode_pixel<T>(&self, pixel: RGB8) -> T

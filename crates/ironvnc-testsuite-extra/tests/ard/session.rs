@@ -80,7 +80,7 @@ fn handle_ard_display_info() {
             version: 1,
             displays: vec![ArdDisplay {
                 display_flags: Default::default(),
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             }],
         },
         ready_to_process,

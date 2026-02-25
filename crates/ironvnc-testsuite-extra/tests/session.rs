@@ -13,7 +13,7 @@ fn transfer_session_state_successfully() {
     let (mut session_from, _) = SessionBuilder::new(Box::new(Rfc6143OwnedServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
-        pixel_format: PixelFormat::BPP32_COMMON,
+        pixel_format: PixelFormat::RGB888LE,
         name: "".into(),
     }))
     .build()
@@ -22,7 +22,7 @@ fn transfer_session_state_successfully() {
     let (mut session_to, _) = SessionBuilder::new(Box::new(Rfc6143OwnedServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
-        pixel_format: PixelFormat::BPP32_COMMON,
+        pixel_format: PixelFormat::RGB888LE,
         name: "".into(),
     }))
     .build()

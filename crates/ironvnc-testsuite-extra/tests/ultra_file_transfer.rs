@@ -147,7 +147,7 @@ fn session_bootstrap(
     let (mut session, must_poll) = Session::builder(Box::new(Rfc6143ServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
-        pixel_format: PixelFormat::BPP32_COMMON,
+        pixel_format: PixelFormat::RGB888LE,
         name: "".into(),
     }))
     .with_preset(UltraPreset)
@@ -1244,7 +1244,7 @@ fn start_session_with_not_available_file_transfer() -> (Session, ReadyToProcess)
     let (mut session, must_poll) = Session::builder(Box::new(Rfc6143ServerInit {
         framebuffer_width: 1,
         framebuffer_height: 1,
-        pixel_format: PixelFormat::BPP32_COMMON,
+        pixel_format: PixelFormat::RGB888LE,
         name: "".into(),
     }))
     .with_preset(UltraPreset)

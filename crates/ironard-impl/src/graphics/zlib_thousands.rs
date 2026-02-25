@@ -9,7 +9,7 @@ pub struct ZlibThousandsDecoder(ZlibDecoder);
 impl ZlibThousandsDecoder {
     pub fn new(display_pixel_format: CheckedPixelFormat) -> Result<Self, Error> {
         Ok(Self(ZlibDecoder::new(RawDecoder::new_with_display_pixel_format(
-            CheckedPixelFormat::ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT,
+            CheckedPixelFormat::RGB555BE,
             display_pixel_format,
         )?)))
     }
@@ -17,7 +17,7 @@ impl ZlibThousandsDecoder {
 
 impl Default for ZlibThousandsDecoder {
     fn default() -> Self {
-        Self::new(CheckedPixelFormat::BPP32_COMMON).expect("CheckedPixelFormat::BPP32_COMMON is well-formed")
+        Self::new(CheckedPixelFormat::RGB888LE).expect("CheckedPixelFormat::RGB888LE is well-formed")
     }
 }
 
@@ -33,14 +33,14 @@ impl ZlibThousandsEncoder {
     pub fn new_with_display_pixel_format(display_pixel_format: CheckedPixelFormat) -> Self {
         Self(ZlibEncoder::new(RawEncoder::new_with_display_pixel_format(
             display_pixel_format,
-            CheckedPixelFormat::ZLIB_THOUSANDS_SOURCE_PIXEL_FORMAT,
+            CheckedPixelFormat::RGB555BE,
         )))
     }
 }
 
 impl Default for ZlibThousandsEncoder {
     fn default() -> Self {
-        Self::new_with_display_pixel_format(CheckedPixelFormat::BPP32_COMMON)
+        Self::new_with_display_pixel_format(CheckedPixelFormat::RGB888LE)
     }
 }
 

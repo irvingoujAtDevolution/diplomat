@@ -41,7 +41,7 @@ pub fn scaled_color_from_palette(
     pixel_format: CheckedPixelFormat,
     palette: &'static [RGB8],
 ) -> impl Strategy<Value = RGB8> {
-    select(palette).prop_map(move |color| scale_pixel(color, &CheckedPixelFormat::BPP32_COMMON, &pixel_format))
+    select(palette).prop_map(move |color| scale_pixel(color, &CheckedPixelFormat::RGB888LE, &pixel_format))
 }
 
 pub fn pixels(pixel_format: &PixelFormat, width: usize, height: usize) -> impl Strategy<Value = ImgVec<RGB8>> + use<> {
@@ -93,7 +93,7 @@ prop_compose! {
 
 pub fn framebuffer() -> impl Strategy<Value = Framebuffer> {
     (4..32usize, 4..32usize)
-        .prop_flat_map(|(width, height)| pixels(&PixelFormat::BPP32_COMMON, width, height))
+        .prop_flat_map(|(width, height)| pixels(&PixelFormat::RGB888LE, width, height))
         .prop_map(Framebuffer::from_pixels)
 }
 
@@ -205,7 +205,7 @@ pub fn framebuffer_with_rectangle_with_pixels_from_palette_and_well_formed_pixel
     palette: &'static [RGB8],
 ) -> impl Strategy<Value = (Framebuffer, ImgRegion, CheckedPixelFormat)> {
     (
-        framebuffer_with_scaled_pixels_from_palette(CheckedPixelFormat::BPP32_COMMON, palette),
+        framebuffer_with_scaled_pixels_from_palette(CheckedPixelFormat::RGB888LE, palette),
         well_formed_pixel_format(),
     )
         .prop_flat_map(move |(framebuffer, display_pixel_format)| {
@@ -213,7 +213,7 @@ pub fn framebuffer_with_rectangle_with_pixels_from_palette_and_well_formed_pixel
                 rectangle_in_dimension_with_scaled_pixels_from_palette(
                     framebuffer.width(),
                     framebuffer.height(),
-                    CheckedPixelFormat::BPP32_COMMON,
+                    CheckedPixelFormat::RGB888LE,
                     palette,
                 ),
                 Just(framebuffer),

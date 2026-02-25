@@ -39,7 +39,7 @@ fn resolution_quality_high_implies_full_resolution() {
             backing_bottom: 1200,
             backing_right: 1600,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -112,7 +112,7 @@ fn resolution_quality_high_scale_factor_2_screens() {
                 backing_bottom: 1080,
                 backing_right: 1920,
                 flags: 0x01,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
             ArdDisplay2 {
                 backing_scale_factor: 2.0,
@@ -127,7 +127,7 @@ fn resolution_quality_high_scale_factor_2_screens() {
                 backing_bottom: 1080,
                 backing_right: 3840,
                 flags: 0x0,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
         ],
     };
@@ -238,7 +238,7 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
             backing_bottom: 1200,
             backing_right: 1600,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -289,7 +289,7 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
             backing_bottom: 1200,
             backing_right: 1600,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -327,7 +327,7 @@ fn resolution_quality_high_implies_full_resolution_after_resize() {
             backing_bottom: 1050,
             backing_right: 1680,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -403,7 +403,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dp
             backing_bottom: height,
             backing_right: width,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -479,7 +479,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_full_hd_to_high_dp
             backing_bottom: 1050,
             backing_right: 1680,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -554,7 +554,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
             backing_bottom: 1200,
             backing_right: 1600,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -605,7 +605,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
             backing_bottom: 1200,
             backing_right: 1600,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -646,7 +646,7 @@ fn resolution_quality_high_implies_full_resolution_going_from_high_dpi_resolutio
             backing_bottom: height,
             backing_right: width,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -731,7 +731,7 @@ fn resolution_quality_low_implies_scaled_resolution() {
             backing_bottom: 1200,
             backing_right: 1600,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -782,7 +782,7 @@ fn resolution_quality_low_implies_scaled_resolution() {
             backing_bottom: 600,
             backing_right: 800,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -828,7 +828,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
             backing_bottom: 1200,
             backing_right: 1600,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -879,7 +879,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
             backing_bottom: 600,
             backing_right: 800,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -914,7 +914,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
             backing_bottom: 525,
             backing_right: 840,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -948,7 +948,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
             backing_bottom: 525,
             backing_right: 840,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -982,7 +982,7 @@ fn resolution_quality_low_implies_scaled_resolution_after_resize() {
             backing_bottom: 840,
             backing_right: 525,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -1031,7 +1031,7 @@ fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_d
             backing_bottom: height,
             backing_right: width,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -1107,7 +1107,7 @@ fn resolution_quality_low_implies_scaled_resolution_going_from_full_hd_to_high_d
             backing_bottom: 1152,
             backing_right: 2048,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -1197,7 +1197,7 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
             backing_bottom: 1152,
             backing_right: 2048,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -1262,7 +1262,7 @@ fn resolution_quality_low_doesnt_imply_scaled_resolution_going_from_high_dpi_to_
             backing_bottom: height,
             backing_right: width,
             flags: 0x01,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
         }],
     };
 
@@ -1354,7 +1354,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_global_screen() {
                 backing_bottom: 1152,
                 backing_right: 2048,
                 flags: 0x01,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
             ArdDisplay2 {
                 backing_scale_factor: 1.0,
@@ -1369,7 +1369,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_global_screen() {
                 backing_bottom: 1050,
                 backing_right: 3728,
                 flags: 0x00,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
         ],
     };
@@ -1405,7 +1405,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_global_screen() {
                 backing_bottom: 576,
                 backing_right: 1024,
                 flags: 0x01,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
             ArdDisplay2 {
                 backing_scale_factor: 1.0,
@@ -1420,7 +1420,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_global_screen() {
                 backing_bottom: 525,
                 backing_right: 1864,
                 flags: 0x00,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
         ],
     };
@@ -1492,7 +1492,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
                 backing_bottom: 1152,
                 backing_right: 2048,
                 flags: 0x01,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
             ArdDisplay2 {
                 backing_scale_factor: 1.0,
@@ -1507,7 +1507,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
                 backing_bottom: 1050,
                 backing_right: 3728,
                 flags: 0x00,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
         ],
     };
@@ -1543,7 +1543,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
                 backing_bottom: 576,
                 backing_right: 1024,
                 flags: 0x01,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
             ArdDisplay2 {
                 backing_scale_factor: 1.0,
@@ -1558,7 +1558,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
                 backing_bottom: 525,
                 backing_right: 1864,
                 flags: 0x00,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
         ],
     };
@@ -1625,7 +1625,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
                 backing_bottom: 576,
                 backing_right: 1024,
                 flags: 0x01,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
             ArdDisplay2 {
                 backing_scale_factor: 1.0,
@@ -1640,7 +1640,7 @@ fn resolution_quality_low_imply_scaled_resolution_when_switching_from_high_dpi_s
                 backing_bottom: 525,
                 backing_right: 1864,
                 flags: 0x00,
-                pixel_format: PixelFormat::BPP32_COMMON,
+                pixel_format: PixelFormat::RGB888LE,
             },
         ],
     };

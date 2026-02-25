@@ -64,7 +64,7 @@ impl ArdSessionBuilder {
         let (mut session, must_poll) = Session::builder(Box::new(Rfc6143OwnedServerInit {
             framebuffer_width: self.width,
             framebuffer_height: self.height,
-            pixel_format: PixelFormat::BPP32_COMMON,
+            pixel_format: PixelFormat::RGB888LE,
             name: "".into(),
         }))
         .with_encoding_set(ArdSessionEncodingSet)

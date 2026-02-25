@@ -409,7 +409,7 @@ fn empty_palette_test_case() -> TestCase {
 #[case::tight_compressed_binary_palette(compressed_binary_palette_test_case())]
 #[case::tight_empty_palette(empty_palette_test_case())]
 fn tight_test(#[case] case: TestCase) {
-    let mut decoder = TightDecoder::new(CheckedPixelFormat::BPP32_COMMON).unwrap();
+    let mut decoder = TightDecoder::new(CheckedPixelFormat::RGB888LE).unwrap();
     let mut framebuffer = Framebuffer::new(case.width, case.height, COLOR_DARK);
 
     for (data, region) in case.input {
@@ -422,7 +422,7 @@ fn tight_test(#[case] case: TestCase) {
 
 #[test]
 fn tight_jpeg() {
-    let mut decoder = TightDecoder::new(CheckedPixelFormat::BPP32_COMMON).unwrap();
+    let mut decoder = TightDecoder::new(CheckedPixelFormat::RGB888LE).unwrap();
 
     let width = 4;
     let height = 4;
