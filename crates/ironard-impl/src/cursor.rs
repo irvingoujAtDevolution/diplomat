@@ -28,6 +28,7 @@ impl ArdCursorImageDecoder {
     fn decode_cursor_image(
         &mut self,
         header: &RectangleHeader,
+        bytes_per_pixel: usize,
         buffer: &[u8],
         out: &mut PointerIcon,
     ) -> anyhow::Result<()> {
@@ -43,7 +44,7 @@ impl ArdCursorImageDecoder {
         let num_pixels = width * height;
 
         let color_data_length = num_pixels
-            .checked_mul(4)
+            .checked_mul(bytes_per_pixel)
             .context("cursor color data buffer length is too big")?;
         // Alpha channel represented separately from color data.
         let bitmask_data_length = num_pixels;
@@ -194,7 +195,7 @@ impl RectangleHandler for ArdCursorImageDecoder {
             .decompress(cursor_image.cursor.as_bytes(), &mut decompressed)
             .context("ARD cursor image decompression")?;
 
-        match self.decode_cursor_image(&header, decompressed.filled(), &mut pointer_icon) {
+        match self.decode_cursor_image(&header, bytes_per_pixel, decompressed.filled(), &mut pointer_icon) {
             Ok(()) => {
                 // Update cache and session.
                 self.cache.insert(cursor_image.cursor_id, pointer_icon.clone());
