@@ -140,6 +140,38 @@ impl CacheOperation<'_> {
             CacheOperation::Replay { .. } => OperationCode::Replay,
         }
     }
+
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        match &self {
+            CacheOperation::Init { length, cache_entries } => {
+                dst.write_i16(*length);
+                ensure_size!(name: "Opcode", in: dst, size: CacheOperation::INIT_LENGTH);
+                Padding::<8>::write(dst);
+                dst.write_i16(*cache_entries);
+                Padding::<4>::write(dst);
+            }
+            CacheOperation::Begin { data } => {
+                let length: i16 = cast_int!(data.len(), "Opcode", "length")?;
+                dst.write_i16(length);
+                ensure_size!(name: "Opcode", in: dst, size: data.len());
+                dst.write_slice(data.as_bytes());
+            }
+            CacheOperation::End { data } => {
+                let length: i16 = cast_int!(data.len(), "Opcode", "length")?;
+                dst.write_i16(length);
+                ensure_size!(name: "Opcode", in: dst, size: data.len());
+                dst.write_slice(data.as_bytes());
+            }
+            CacheOperation::Replay { data } => {
+                let length: i16 = cast_int!(data.len(), "Opcode", "length")?;
+                dst.write_i16(length);
+                ensure_size!(name: "Opcode", in: dst, size: data.len());
+                dst.write_slice(data.as_bytes());
+            }
+        }
+
+        Ok(())
+    }
 }
 
 impl IntoOwned for CacheOperation<'_> {
@@ -204,40 +236,6 @@ impl<'de> CacheOperation<'de> {
                 })
             }
         }
-    }
-}
-
-impl CacheOperation<'_> {
-    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
-        match &self {
-            CacheOperation::Init { length, cache_entries } => {
-                dst.write_i16(*length);
-                ensure_size!(name: "Opcode", in: dst, size: CacheOperation::INIT_LENGTH);
-                Padding::<8>::write(dst);
-                dst.write_i16(*cache_entries);
-                Padding::<4>::write(dst);
-            }
-            CacheOperation::Begin { data } => {
-                let length: i16 = cast_int!(data.len(), "Opcode", "length")?;
-                dst.write_i16(length);
-                ensure_size!(name: "Opcode", in: dst, size: data.len());
-                dst.write_slice(data.as_bytes());
-            }
-            CacheOperation::End { data } => {
-                let length: i16 = cast_int!(data.len(), "Opcode", "length")?;
-                dst.write_i16(length);
-                ensure_size!(name: "Opcode", in: dst, size: data.len());
-                dst.write_slice(data.as_bytes());
-            }
-            CacheOperation::Replay { data } => {
-                let length: i16 = cast_int!(data.len(), "Opcode", "length")?;
-                dst.write_i16(length);
-                ensure_size!(name: "Opcode", in: dst, size: data.len());
-                dst.write_slice(data.as_bytes());
-            }
-        }
-
-        Ok(())
     }
 }
 

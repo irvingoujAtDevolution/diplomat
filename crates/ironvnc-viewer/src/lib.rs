@@ -1,7 +1,8 @@
 #![cfg_attr(doc, doc = include_str!("../README.md"))]
 
 // Silence the unused_crate_dependencies lint.
-use {rand as _, tracing_subscriber as _};
+use rand as _;
+use tracing_subscriber as _;
 
 pub mod certificate_verification;
 pub mod chat;

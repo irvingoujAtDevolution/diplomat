@@ -1,8 +1,7 @@
 use anyhow::{Context as _, anyhow};
 use http::{HeaderName, HeaderValue};
 use ironvnc::core::Secret;
-use reqwest;
-use reqwest::{Client, Url};
+use reqwest::{self, Client, Url};
 use serde::de::Visitor;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use tracing::trace;

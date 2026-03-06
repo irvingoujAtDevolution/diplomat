@@ -2,8 +2,12 @@
 
 // Silence the unused_crate_dependencies lint
 // These crates are added just to enable additional WASM features.
+use chrono as _;
+use getrandom as _;
+use ring as _;
+use rustls_pki_types as _;
+use time as _;
 use tracing::debug;
-use {chrono as _, getrandom as _, ring as _, rustls_pki_types as _, time as _};
 
 use crate::clipboard::{ClipboardData, ClipboardItem};
 
