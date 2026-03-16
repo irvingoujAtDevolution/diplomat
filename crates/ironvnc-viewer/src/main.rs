@@ -15,7 +15,7 @@ use ironvnc_viewer::chat::NativeChatFactory;
 use ironvnc_viewer::cli::{Args, Coloring};
 use ironvnc_viewer::file_transfer_ui::NativeFileTransferUiFactory;
 use ironvnc_viewer::select_display::NativeDisplaySelectFactory;
-use ironvnc_viewer::session::{SessionOptions, TunnelSettings, VncSession};
+use ironvnc_viewer::session::{Dump, SessionOptions, TunnelSettings, VncSession};
 use rand::SeedableRng as _;
 use rand::rngs::{ChaCha20Rng, SysRng};
 use tracing::{debug, error, trace};
@@ -204,5 +204,9 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         sharing_approval_mode: args.sharing_approval_mode.0,
         idrac_command: args.idrac_command,
         wheel_speed_factor: args.wheel_speed_factor,
+        dump: Dump {
+            record: args.record_traffic,
+            replay: args.replay_traffic,
+        },
     })
 }

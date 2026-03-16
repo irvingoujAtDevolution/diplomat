@@ -7,6 +7,7 @@ use tracing_subscriber as _;
 pub mod certificate_verification;
 pub mod chat;
 pub mod cli;
+mod dump;
 pub mod file_transfer;
 pub mod file_transfer_ui;
 pub mod idrac_https_client;

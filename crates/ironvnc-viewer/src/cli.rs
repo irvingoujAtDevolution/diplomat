@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use clap::{Parser, Subcommand, ValueEnum};
 use ironvnc::core::{PixelFormat, Secret};
 use ironvnc::session::{DesktopSize, ResolutionQuality};
@@ -155,6 +157,18 @@ pub struct Args {
     /// If none is set, color is enabled only for TTY outputs and when `TERM` is not `dumb`.
     #[arg(long = "color", default_value = "auto")]
     pub coloring: Coloring,
+
+    /// Dump VNC session traffic to a file.
+    ///
+    /// Note: Only server-to-client traffic is recorded; data sent from the client
+    /// to the server is not captured.
+    #[arg(long)]
+    pub record_traffic: Option<PathBuf>,
+
+    /// Replay previously recorded server-to-client traffic from the specified file
+    /// instead of connecting to a real server.
+    #[arg(long, conflicts_with = "record_traffic")]
+    pub replay_traffic: Option<PathBuf>,
 }
 
 #[derive(Subcommand, Debug)]

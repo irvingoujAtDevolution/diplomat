@@ -2812,6 +2812,7 @@ dependencies = [
  "ironvnc-softbuffer",
  "ironvnc-tokio",
  "ironvnc-ui",
+ "memmap2",
  "native-dialog",
  "rand 0.10.0",
  "reqwest",

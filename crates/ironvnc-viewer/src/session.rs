@@ -1,5 +1,6 @@
 use core::any::Any;
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context as _, bail};
@@ -63,10 +64,16 @@ use tracing::{debug, error, info, instrument, trace, warn};
 
 use crate::certificate_verification;
 use crate::cli::IDracCommand;
+use crate::dump::{RecordTraffic, ReplayTraffic};
 use crate::file_transfer::{NativeFileSystemProvider, NativeZipArchiver};
 use crate::idrac_https_client::IdracHttpsClient;
 use crate::vmrc_https_client::VmrcHttpsClient;
 use crate::vnc_ui_event_handler::VncUiEventHandler;
+
+pub struct Dump {
+    pub record: Option<PathBuf>,
+    pub replay: Option<PathBuf>,
+}
 
 pub struct SessionOptions {
     pub enable_cursor: bool,
@@ -83,6 +90,7 @@ pub struct SessionOptions {
     pub sharing_approval_mode: AccessMode,
     pub idrac_command: Option<IDracCommand>,
     pub wheel_speed_factor: f32,
+    pub dump: Dump,
 }
 
 pub struct VncSession {
@@ -370,7 +378,7 @@ impl VncSession {
 
         info!(%host, %port, "Connecting to server...");
 
-        let connect_result = connect(host, port, auth_identity, tunnel_settings)
+        let connect_result = connect(host, port, auth_identity, tunnel_settings, &options.dump)
             .await
             .context("connect");
 
@@ -429,6 +437,7 @@ async fn connect(
     port: u16,
     auth_identity: GenericAuthIdentity,
     tunnel_settings: Option<TunnelSettings>,
+    dump: &Dump,
 ) -> anyhow::Result<(
     ConnectionResult,
     LocalTokioFramed<ErasedReadWrite>,
@@ -436,10 +445,24 @@ async fn connect(
 )> {
     match tunnel_settings {
         None => {
-            let stream = TcpStream::connect((host.clone(), port))
-                .await
-                .context("couldn't connect to host using TCP")?;
-            let framed = LocalTokioFramed::new(stream);
+            let stream: ErasedReadWrite = if let Some(ref replay) = dump.replay {
+                Box::new(ReplayTraffic::new(replay.clone())?)
+            } else {
+                let stream = TcpStream::connect((host.clone(), port))
+                    .await
+                    .context("couldn't connect to host using TCP")?;
+                Box::new(stream)
+            };
+
+            let framed = if let Some(ref record_path) = dump.record {
+                #[expect(
+                    clippy::as_conversions,
+                    reason = "`as` cast is essential to help compiler infer the target type"
+                )]
+                LocalTokioFramed::new(Box::new(RecordTraffic::new(record_path.clone(), stream)?) as ErasedReadWrite)
+            } else {
+                LocalTokioFramed::new(stream)
+            };
 
             trace!("TCP connection established");
 
@@ -473,8 +496,9 @@ where
     let mut upgraded = match connection_state {
         ConnectionState::Connected(result) => {
             // No security upgrade required at the stream level, early exit.
-            let stream = framed.into_inner_no_leftover();
-            let erased: LocalTokioFramed<ErasedReadWrite> = LocalTokioFramed::new(Box::new(stream));
+            let stream = framed.into_inner();
+            let erased: LocalTokioFramed<ErasedReadWrite> =
+                LocalTokioFramed::new_with_leftover(Box::new(stream.0), stream.1);
             return Ok((result, erased));
         }
         ConnectionState::TransportUpgrade(upgrade_type) => {

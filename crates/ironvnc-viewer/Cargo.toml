@@ -48,5 +48,7 @@ form_urlencoded = { version = "1.2", default-features = false, features = ["allo
 zip = { version = "8.2", default-features = false, features = ["deflate"] }
 walkdir = "2.5"
 
+memmap2 = "0.9"
+
 [lints]
 workspace = true
