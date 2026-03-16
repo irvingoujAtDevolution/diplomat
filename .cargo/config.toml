@@ -6,3 +6,8 @@ rustflags = ["-Ctarget-feature=+simd128,+bulk-memory"]
 
 [target.wasm32-unknown-unknown]
 rustflags = ["-Ctarget-feature=+simd128,+bulk-memory"]
+
+[build]
+# Force LLVM to eliminate redundant jump instructions, which can improve performance in some cases.
+# zlib-rs's reference - https://github.com/trifectatechfoundation/zlib-rs/blob/e8f07dfbad66ad5f50fe6ed8e88c3e8d5b208a11/README.md?plain=1#L50-L58.
+rustflags = ["-Cllvm-args=-enable-dfa-jump-thread"]

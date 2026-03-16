@@ -18,6 +18,7 @@ use rgb::RGB8;
 pub struct ZlibDecoder {
     raw_decoder: RawDecoder,
     zlib_decompressor: zlib::Decompressor,
+    zlib_buf: Vec<u8>,
 }
 
 impl ZlibDecoder {
@@ -25,6 +26,7 @@ impl ZlibDecoder {
         Self {
             raw_decoder,
             zlib_decompressor: zlib::Decompressor::new(zlib::DecompressionConfig::default().with_header()),
+            zlib_buf: Vec::with_capacity(2048),
         }
     }
 
@@ -43,9 +45,13 @@ impl ZlibDecoder {
 
 impl PixelsDecoder for ZlibDecoder {
     fn decode(&mut self, raw_data: &[u8], region: Region, framebuffer: &mut Framebuffer) -> Result<(), Error> {
-        let mut decompressed_data = WriteBuf::new();
-        self.zlib_decompressor.decompress(raw_data, &mut decompressed_data)?;
-        self.raw_decoder.decode(decompressed_data.filled(), region, framebuffer)
+        // Move the internal Vec into a temporary WriteBuf without shrinking its capacity.
+        let mut zlib_buf = WriteBuf::from_vec(core::mem::take(&mut self.zlib_buf));
+        self.zlib_decompressor.decompress(raw_data, &mut zlib_buf)?;
+        let result = self.raw_decoder.decode(zlib_buf.filled(), region, framebuffer);
+        // Recover the Vec to retain its (possibly grown) capacity for the next decode call.
+        self.zlib_buf = zlib_buf.into_inner();
+        result
     }
 }
 
