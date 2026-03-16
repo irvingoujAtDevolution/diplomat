@@ -28,7 +28,7 @@ ironvnc = { workspace = true, features = ["full"] }
 
 anyhow = "1.0"
 bytes = { version = "1.11", default-features = false }
-clap = { version = "4.5", features = ["derive"] }
+clap = { version = "4.6", features = ["derive"] }
 tokio = { version = "1.50", default-features = false, features = ["rt", "net", "macros"] }
 tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "local-time"] }
 tracing.workspace = true
