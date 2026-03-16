@@ -104,7 +104,11 @@ impl ReplayTraffic {
         let file = File::open(path.as_path())?;
         file.lock().context("failed to lock file")?;
 
-        // SAFETY: The file is locked by our process, so it won't be modified by other processes.
+        // SAFETY: The file is locked by our process. It shouldn't be modified by other processes,
+        // but it's possible. We prefer still to use a memory-mapped file, although it's possible
+        // to have a UB with it, but:
+        // * It's not production code
+        // * No one in the system is expected to modify the file.
         let mmap = unsafe { Mmap::map(&file)? };
         // Advise OS that we will read the memory file sequentially,
         // so it can unload a memory page after we finish reading it.
