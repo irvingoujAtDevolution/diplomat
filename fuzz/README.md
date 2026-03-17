@@ -39,3 +39,11 @@ That being said, it should be very hard to encode invalid states using `ironvnc`
 ### `client_connector`
 
 Feeds random payloads to client connector in arbitrary states.
+
+### `encodings`
+
+Tries to decode frames from arbitrary binary payloads without panicking.
+
+### `framebuffer_update`
+
+Encodes arbitrary framebuffer update messages and ensures the round-trip encoding and decoding is consistent.
