@@ -125,9 +125,14 @@ where
         return Ok(None);
     };
 
-    if let Some(reserve_amount) = expected_frame_length.checked_sub(src.len()) {
+    if src.len() < expected_frame_length {
         // The full packet has not arrived yet.
         // Reserve enough space in the buffer to fit the whole frame (good performance-wise).
+        #[expect(
+            clippy::arithmetic_side_effects,
+            reason = "`expected_frame_length` > `src.len()`, so it can't underflow"
+        )]
+        let reserve_amount = expected_frame_length - src.len();
         src.reserve(reserve_amount);
 
         // Inform the caller that more bytes are required to form the next frame.
