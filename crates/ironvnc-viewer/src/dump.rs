@@ -131,7 +131,7 @@ impl AsyncRead for ReplayTraffic {
         let buf_remaining = buf.remaining();
 
         if mmap_len == 0 {
-            return Poll::Ready(Ok(()));
+            return Poll::Ready(Err(Error::from(std::io::ErrorKind::UnexpectedEof)));
         }
 
         let to_read = core::cmp::min(mmap_len, buf_remaining);
