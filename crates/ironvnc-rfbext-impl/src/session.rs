@@ -300,23 +300,18 @@ fn on_copy_rect(ctx: &mut SessionCtx, header: RectangleHeader, payload: &[u8]) -
     let copy_rect = CopyRect::decode(payload)?;
 
     debug!(?copy_rect, ?header, "Got a CopyRect");
-
-    let src = ctx.framebuffer.to_owned_sub_image(
-        usize::from(copy_rect.src_x_position),
-        usize::from(copy_rect.src_y_position),
-        usize::from(header.width),
-        usize::from(header.height),
-    );
-
-    ctx.framebuffer.fill_region_with_pixels(
-        src.as_ref(),
-        Region {
-            left: usize::from(header.x_position),
-            top: usize::from(header.y_position),
-            width: usize::from(header.width),
-            height: usize::from(header.height),
-        },
-    );
+    ctx.framebuffer
+        .copy_from_within(
+            header.x_position,
+            header.y_position,
+            Region {
+                left: usize::from(copy_rect.src_x_position),
+                top: usize::from(copy_rect.src_y_position),
+                width: usize::from(header.width),
+                height: usize::from(header.height),
+            },
+        )
+        .context("failed to copy framebuffer from within")?;
 
     ctx.event_queue.enqueue(SessionEvent::FramebufferUpdated {
         top: header.y_position,

@@ -69,9 +69,9 @@ pub fn validate_region(region: &Region, framebuffer: &Framebuffer) -> Result<(),
     if framebuffer.height() < region.top + region.height {
         return Err(Error::Other {
             context: ErrorContext::new("region exceeds framebuffer height").with_reason(alloc::format!(
-                "region right: {}, framebuffer height: {}",
+                "region bottom: {}, framebuffer height: {}",
                 region.top + region.height,
-                framebuffer.width()
+                framebuffer.height()
             )),
         });
     }
@@ -252,6 +252,103 @@ impl Framebuffer {
             .rows_mut()
             .flat_map(|row| row.iter_mut())
             .for_each(|dst_pixel| *dst_pixel = pixel);
+    }
+
+    /// Copies pixels from the source region to the destination coordinates of [`Framebuffer`]. Source and destination regions may overlap.
+    ///
+    /// This function performs bounds checks to ensure that the source region and destination coordinates are within the framebuffer.
+    /// The pixels copying is highly efficient as the function selects the best copying strategy depending on the region overlap properties.
+    pub fn copy_from_within(&mut self, dst_x: u16, dst_y: u16, src: Region) -> Result<(), Error> {
+        validate_region(&src, self)?;
+
+        let dst_x = usize::from(dst_x);
+        let dst_y = usize::from(dst_y);
+
+        if dst_x + src.width > self.width() || dst_y + src.height > self.height() {
+            return Err(Error::Other {
+                context: ErrorContext::new("destination is outside of the framebuffer"),
+            });
+        }
+
+        let stride = self.0.stride();
+        let mut buf = self.buffer_mut();
+        let buf = buf.buf_mut();
+
+        let overlap = ((dst_x + src.width) > src.left)
+            && (dst_x < (src.left + src.width))
+            && ((dst_y + src.height) > src.top)
+            && (dst_y < (src.top + src.height));
+
+        if !overlap {
+            let mut src_offset = (src.top * stride) + src.left;
+            let mut dst_offset = (dst_y * stride) + dst_x;
+            let buf_ptr = buf.as_mut_ptr();
+            for _ in 0..src.height {
+                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
+                // `src_offset` always less than `buf.len()` because of the earlier bounds checks.
+                let src_ptr = unsafe { buf_ptr.add(src_offset) };
+                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
+                // `dst_offset` is always less than `buf.len()` because of the earlier bounds checks.
+                let dst_ptr = unsafe { buf_ptr.add(dst_offset) };
+                // SAFETY: `src_ptr` and `dst_ptr` are valid for reads and writes of `src.width` pixels.
+                // `src_offset` and `dst_offset` are always less than `buf.len()` because of the earlier bounds checks.
+                unsafe { core::ptr::copy_nonoverlapping(src_ptr, dst_ptr, src.width) }
+                src_offset += stride;
+                dst_offset += stride;
+            }
+            return Ok(());
+        }
+
+        if src.top < dst_y {
+            // Copy down, thus we don't overwrite the source.
+            let mut src_offset = ((src.top + src.height - 1) * stride) + src.left;
+            let mut dst_offset = ((dst_y + src.height - 1) * stride) + dst_x;
+            let buf_ptr = buf.as_mut_ptr();
+            for _ in 0..src.height {
+                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
+                // `src_offset` always less than `buf.len()` because of the earlier bounds checks.
+                let src_ptr = unsafe { buf_ptr.add(src_offset) };
+                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
+                // `dst_offset` is always less than `buf.len()` because of the earlier bounds checks.
+                let dst_ptr = unsafe { buf_ptr.add(dst_offset) };
+                // SAFETY: `src_ptr` and `dst_ptr` are valid for reads and writes of `src.width` pixels.
+                // `src_offset` and `dst_offset` are always less than `buf.len()` because of the earlier bounds checks.
+                unsafe { core::ptr::copy_nonoverlapping(src_ptr, dst_ptr, src.width) }
+
+                src_offset -= stride;
+                dst_offset -= stride;
+            }
+        } else if src.top > dst_y {
+            // Copy up, thus we don't overwrite the source.
+            let mut src_offset = (src.top * stride) + src.left;
+            let mut dst_offset = (dst_y * stride) + dst_x;
+            for _ in 0..src.height {
+                let buf_ptr = buf.as_mut_ptr();
+                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
+                // `src_offset` always less than `buf.len()` because of the earlier bounds checks.
+                let src_ptr = unsafe { buf_ptr.add(src_offset) };
+                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
+                // `dst_offset` is always less than `buf.len()` because of the earlier bounds checks.
+                let dst_ptr = unsafe { buf_ptr.add(dst_offset) };
+                // SAFETY: `src_ptr` and `dst_ptr` are valid for reads and writes of `src.width` pixels.
+                // `src_offset` and `dst_offset` are always less than `buf.len()` because of the earlier bounds checks.
+                unsafe { core::ptr::copy_nonoverlapping(src_ptr, dst_ptr, src.width) }
+
+                src_offset += stride;
+                dst_offset += stride;
+            }
+        } else {
+            // Overlap is possible.
+            let mut src_offset = (src.top * stride) + src.left;
+            let mut dst_offset = (dst_y * stride) + dst_x;
+            for _ in 0..src.height {
+                buf.copy_within(src_offset..src_offset + src.width, dst_offset);
+                src_offset += stride;
+                dst_offset += stride;
+            }
+        }
+
+        Ok(())
     }
 }
 
