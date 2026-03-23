@@ -237,6 +237,46 @@ pub fn scale_pixel(
     RGB8::new(red, green, blue)
 }
 
+fn decode_pixel888le_from_reader_scaled(
+    source_pixel_format: &CheckedPixelFormat,
+    display_pixel_format: &CheckedPixelFormat,
+    src: &mut ReadCursor<'_>,
+) -> RGB8 {
+    let pixel = decode_pixel888le_from_bytes(src.read_array::<4>());
+    scale_pixel(pixel, source_pixel_format, display_pixel_format)
+}
+
+fn decode_pixel888le_from_reader(_: &CheckedPixelFormat, _: &CheckedPixelFormat, src: &mut ReadCursor<'_>) -> RGB8 {
+    decode_pixel888le_from_bytes(src.read_array::<4>())
+}
+
+fn decode_pixel888le_from_bytes(bytes: [u8; 4]) -> RGB8 {
+    let blue = bytes[0];
+    let green = bytes[1];
+    let red = bytes[2];
+    RGB8::new(red, green, blue)
+}
+
+fn decode_pixel888be_from_reader_scaled(
+    source_pixel_format: &CheckedPixelFormat,
+    display_pixel_format: &CheckedPixelFormat,
+    src: &mut ReadCursor<'_>,
+) -> RGB8 {
+    let pixel = decode_pixel888be_from_bytes(src.read_array::<4>());
+    scale_pixel(pixel, source_pixel_format, display_pixel_format)
+}
+
+fn decode_pixel888be_from_reader(_: &CheckedPixelFormat, _: &CheckedPixelFormat, src: &mut ReadCursor<'_>) -> RGB8 {
+    decode_pixel888be_from_bytes(src.read_array::<4>())
+}
+
+fn decode_pixel888be_from_bytes(bytes: [u8; 4]) -> RGB8 {
+    let red = bytes[1];
+    let green = bytes[2];
+    let blue = bytes[3];
+    RGB8::new(red, green, blue)
+}
+
 fn decode_pixels_from_reader_fn<const N: usize, T, ByteOrder>(
     display_pixel_format: &CheckedPixelFormat,
     source_pixel_format: &CheckedPixelFormat,
@@ -246,10 +286,7 @@ where
 {
     // Scale the pixel only if color depth values differ.
     // It’s important to not compare the whole struct, as the other fields are irrelevant.
-    if display_pixel_format.red_max() != source_pixel_format.red_max()
-        || display_pixel_format.green_max() != source_pixel_format.green_max()
-        || display_pixel_format.blue_max() != source_pixel_format.blue_max()
-    {
+    if source_pixel_format.is_color_depth_different(display_pixel_format) {
         decode_pixel_from_reader_scaled::<N, T, ByteOrder>
     } else {
         decode_pixel_from_reader::<N, T, ByteOrder>
@@ -270,6 +307,16 @@ pub fn get_decode_pixel_fn(
             }
         }
         BitsPerPixel::Bpp32 => {
+            if source_pixel_format.is_rgb_888() {
+                let need_scaling = source_pixel_format.is_color_depth_different(display_pixel_format);
+                return match (need_scaling, source_pixel_format.big_endian()) {
+                    (true, true) => decode_pixel888be_from_reader_scaled,
+                    (true, false) => decode_pixel888le_from_reader_scaled,
+                    (false, true) => decode_pixel888be_from_reader,
+                    (false, false) => decode_pixel888le_from_reader,
+                };
+            }
+
             if source_pixel_format.big_endian() {
                 decode_pixels_from_reader_fn::<4, u32, BE>(source_pixel_format, display_pixel_format)
             } else {

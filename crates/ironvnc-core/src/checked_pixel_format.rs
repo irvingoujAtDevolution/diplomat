@@ -130,6 +130,27 @@ impl CheckedPixelFormat {
     pub fn into_raw(self) -> PixelFormat {
         self.0
     }
+
+    /// Check if the [`Self`] is 4 bytes 24-bit RGB color with 8 bits per color component.
+    pub fn is_rgb_888(&self) -> bool {
+        self.0.bits_per_pixel == BitsPerPixel::Bpp32
+            && self.0.depth == 24
+            && self.0.true_color
+            && self.0.red_max == 255
+            && self.0.green_max == 255
+            && self.0.blue_max == 255
+            && self.0.red_shift == 16
+            && self.0.green_shift == 8
+            && self.0.blue_shift == 0
+    }
+
+    /// Compare if two [`CheckedPixelFormat`] color components differ,
+    /// which implies scaling is needed to convert from one to the other pixel system.
+    pub fn is_color_depth_different(&self, other: &CheckedPixelFormat) -> bool {
+        self.red_max() != other.red_max()
+            || self.green_max() != other.green_max()
+            || self.blue_max() != other.blue_max()
+    }
 }
 
 impl AsRef<PixelFormat> for CheckedPixelFormat {
