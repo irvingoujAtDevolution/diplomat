@@ -51,7 +51,7 @@ impl VmrcServerCaps {
     /// # Errors
     ///
     /// Returns an error in one of the following cases:
-    /// * `length` is not equal to [`VmrcServerCaps::FIXED_PART_SIZE`].
+    /// * `length` is not equal to [`VmrcServerCaps`]'s size.
     /// * `src` does not have enough data to read the [`VmrcServerCaps`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != VmrcServerCaps::FIXED_PART_SIZE {

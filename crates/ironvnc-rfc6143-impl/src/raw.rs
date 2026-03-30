@@ -14,7 +14,7 @@ use rgb::RGB8;
 /// [Raw encoding] decoder
 ///
 /// The data consists of width * height pixel values (where width and height are the width and height of the rectangle).
-/// See [`PixelFormat`] to learn how pixels are represented in memory.
+/// See [`PixelFormat`](ironvnc_core::PixelFormat) to learn how pixels are represented in memory.
 ///
 /// [Raw encoding]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#raw-encoding
 #[derive(Debug, Clone)]
@@ -39,7 +39,7 @@ impl RawDecoder {
         }
     }
 
-    /// Constructs a new [`RawDecoder`] with [`PixelFormat::RGB888LE`] as a display pixel format.
+    /// Constructs a new [`RawDecoder`] with [`CheckedPixelFormat::RGB888LE`] as a display pixel format.
     pub fn new(source_pixel_format: CheckedPixelFormat) -> Self {
         Self::new_with_display_pixel_format(source_pixel_format, CheckedPixelFormat::RGB888LE)
     }
@@ -81,7 +81,7 @@ impl PixelsDecoder for RawDecoder {
 /// [Raw encoding] encoder
 ///
 /// The data consists of width * height pixel values (where width and height are the width and height of the rectangle).
-/// See [`PixelFormat`] to learn how pixels are represented in memory.
+/// See [`PixelFormat`](ironvnc_core::PixelFormat) to learn how pixels are represented in memory.
 ///
 /// [Raw encoding]: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#raw-encoding
 #[derive(Debug, Clone)]
@@ -102,7 +102,7 @@ impl RawEncoder {
         }
     }
 
-    /// Constructs a new [`RawEncoder`] with [`PixelFormat::RGB888LE`] as a display pixel format.
+    /// Constructs a new [`RawEncoder`] with [`CheckedPixelFormat::RGB888LE`] as a display pixel format.
     pub fn new(destination_pixel_format: CheckedPixelFormat) -> Self {
         Self::new_with_display_pixel_format(CheckedPixelFormat::RGB888LE, destination_pixel_format)
     }

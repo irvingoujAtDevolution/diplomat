@@ -31,7 +31,7 @@ impl ClientAcknowledge {
     /// # Errors
     ///
     /// Returns an error in one of the following cases:
-    /// * `length` is not equal to [`ClientAcknowledge::FIXED_PART_SIZE`].
+    /// * `length` is not equal to [`ClientAcknowledge`]'s size.
     /// * `src` does not have enough data to read the [`ClientAcknowledge`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != ClientAcknowledge::FIXED_PART_SIZE {

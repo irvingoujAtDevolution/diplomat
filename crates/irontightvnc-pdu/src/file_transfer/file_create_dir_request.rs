@@ -10,7 +10,7 @@ use crate::file_transfer::MAX_PATH;
 ///
 /// This is _client_ to _server_ message that requests the server to create a specified directory.
 ///
-/// ```с
+/// ```c
 /// typedef struct _rfbFileCreateDirRequestMsg {
 ///     CARD8 type;
 ///     CARD8 unused;

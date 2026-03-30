@@ -141,6 +141,11 @@ pub struct Args {
     #[arg(long)]
     pub force_firmware_v7: Option<bool>,
 
+    #[expect(
+        rustdoc::invalid_html_tags,
+        reason = "<COLORING> is a HTML tag, but it's an issue for Markdown rendering, not CLI output.\
+         We prefer clearer CLI output. "
+    )]
     /// Controls colored output.
     ///
     /// <COLORING> is one of:

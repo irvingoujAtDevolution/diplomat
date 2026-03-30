@@ -54,7 +54,7 @@ pub trait FileSystemProvider: Send + Sync + Debug {
     /// Returns [`None`] if the path terminates in `..`.
     fn file_name<'a>(&self, path: &'a str) -> Option<&'a str>;
 
-    /// Creates a boxed clone of the current [`FileSystemAPIProvider`].
+    /// Creates a boxed clone of the current [`FileSystemProvider`].
     fn boxed_clone(&self) -> Box<dyn FileSystemProvider>;
 }
 

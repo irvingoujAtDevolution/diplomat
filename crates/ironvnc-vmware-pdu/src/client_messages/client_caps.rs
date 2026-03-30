@@ -45,7 +45,7 @@ impl ClientCaps {
     /// # Errors
     ///
     /// Returns an error in one of the following cases:
-    /// * `length` is not equal to [`ClientCaps::FIXED_PART_SIZE`].
+    /// * `length` is not equal to [`ClientCaps`]'s size.
     /// * `src` does not have enough data to read the [`ClientCaps`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != ClientCaps::FIXED_PART_SIZE {

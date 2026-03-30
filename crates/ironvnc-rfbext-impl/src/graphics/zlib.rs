@@ -30,7 +30,7 @@ impl ZlibDecoder {
         }
     }
 
-    /// Performs the equivalent of replacing the decompression state of the inner [zlib decompressor][`flate2::mem::Decompress`]
+    /// Performs the equivalent of replacing the decompression state of the inner [zlib decompressor][`zlib::Decompressor`]
     /// with a freshly allocated copy.
     ///
     /// This function may not allocate memory, though, and attempts to reuse any

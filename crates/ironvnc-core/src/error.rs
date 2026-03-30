@@ -31,6 +31,7 @@ pub enum Error {
         /// Received message type.
         got: u8,
     },
+    /// A message field exceeds the maximum allowed size.
     FieldTooBig {
         /// The message name.
         name: &'static str,

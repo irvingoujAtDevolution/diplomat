@@ -2,7 +2,7 @@ use core::{fmt, mem};
 
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-/// Struct that securely holds a value of any type `T` by overriding [`Debug`] and [`Display`] traits to not print the underlying value.
+/// Struct that securely holds a value of any type `T` by overriding [`Debug`](fmt::Debug) and [`Display`](fmt::Display) traits to not print the underlying value.
 /// This way a secret can't be leaked accidentally by being logged.
 ///
 /// # Note:

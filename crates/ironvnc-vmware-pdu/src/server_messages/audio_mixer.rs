@@ -35,7 +35,7 @@ impl AudioMixer {
     /// # Errors
     ///
     /// Returns an error in one of the following cases:
-    /// * `length` is not equal to [`AudioMixer::FIXED_PART_SIZE`].
+    /// * `length` is not equal to [`AudioMixer`]'s size.
     /// * `src` does not have enough data to read the [`AudioMixer`].
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         if length != Self::FIXED_PART_SIZE {

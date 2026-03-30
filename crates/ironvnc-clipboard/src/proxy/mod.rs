@@ -8,7 +8,7 @@ mod extended;
 mod format_mapping;
 mod text_only;
 
-/// Trait for sending client [`VncClipboardMessage`] messages to the VNC server.
+/// Trait for sending client [`Clipboard`] messages to the VNC server.
 pub trait ClientClipboardMessageSender {
     fn send_clipboard_message(&self, message: Clipboard);
 }

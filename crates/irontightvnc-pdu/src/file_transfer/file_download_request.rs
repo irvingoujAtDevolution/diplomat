@@ -10,7 +10,7 @@ use crate::file_transfer::MAX_PATH;
 ///
 /// This is _client_ to _server_ message that requests the download of the specified file from the server.
 ///
-/// ```с
+/// ```c
 /// typedef struct _rfbFileDownloadRequestMsg {
 ///     CARD8 type;
 ///     CARD8 compressedLevel;

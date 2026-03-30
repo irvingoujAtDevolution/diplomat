@@ -97,7 +97,7 @@ impl SessionAction for DeleteRemoteFileAction {}
 /// Although, it's defined like "rename" in _UltraVNC_ file transfer protocol,
 /// the server uses [`MoveFile`] to rename, so it should be possible to move a file with this action.
 ///
-/// [MoveFile]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefile
+/// [`MoveFile`]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefile
 #[derive(Clone)]
 pub struct RenameRemoteItemAction {
     /// Path to a file or directory to rename.

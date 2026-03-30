@@ -461,7 +461,7 @@ pub trait EncodingType {
     /// Gets [`EncodingType`] from [`EncodingId`].
     /// # Errors
     ///
-    /// Returns an error if given [`EncodingId`] is not part of [`EncodingType`] subset of [`EncodingsId`]'s.
+    /// Returns an error if given [`EncodingId`] is not part of [`EncodingType`] subset of [`EncodingId`]'s.
     fn from_encoding_id(id: EncodingId) -> Result<Self, Error>
     where
         Self: Sized;
@@ -601,7 +601,7 @@ pub trait EncodingSet {
     ///
     /// An error is returned if:
     /// 1. The given [`EncodingId`] is not a part of [`EncodingSet`].
-    /// 2. [`EncodingId::unpack_payload`] implementation failed.
+    /// 2. [`Encoding::unpack_payload()`] implementation failed.
     fn unpack_payload<'de>(
         &self,
         id: EncodingId,

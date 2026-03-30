@@ -9,7 +9,7 @@ use crate::{FileData, ModTime, TightFileTransferHint};
 ///
 /// This is _server_ to _client_ message that sends the downloading file data to the client.
 ///
-/// ```с
+/// ```c
 /// typedef struct _rfbFileDownloadDataMsg {
 ///     CARD8 type;
 ///     CARD8 compressLevel;

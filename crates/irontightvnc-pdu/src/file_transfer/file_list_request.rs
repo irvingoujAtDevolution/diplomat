@@ -21,7 +21,7 @@ bitflags! {
 ///
 /// This is _client_ to _server_ message that requests the content of the specified location on the server side.
 ///
-/// ```с
+/// ```c
 /// typedef struct _rfbFileListRequestMsg {
 ///     CARD8 type;
 ///     CARD8 flags;

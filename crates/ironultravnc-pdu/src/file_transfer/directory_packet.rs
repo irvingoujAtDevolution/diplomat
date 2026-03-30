@@ -34,7 +34,7 @@ impl<'a> FileData<'a> {
     /// # Errors
     ///
     /// Returns an error in one of the following cases:
-    /// * `length` is less than [`FileData::FIXED_PART_SIZE`].
+    /// * `length` is less than [`FileData`]'s header size.
     /// * `src` does not contain enough data to read the [`FileData`].
     pub fn decode_cursor(src: &mut ReadCursor<'a>, length: usize) -> Result<Self, Error> {
         ensure_fixed_part_size!(in: src);
@@ -237,8 +237,8 @@ impl Drives {
     /// # Errors
     ///
     /// Returns an error in one of the following cases:
-    /// * `length` is not a multiple of [`Drive::FIXED_PART_SIZE`].
-    /// * `src` does not contain enough data to read "`length` / [`Drive::FIXED_PART_SIZE`]" [`Drive`]s.
+    /// * `length` is not a multiple of [`Drive`]'s sizes.
+    /// * `src` does not contain enough data to read "`length` / [`Drive`]'s header size" [`Drive`]s.
     pub fn decode_cursor(src: &mut ReadCursor<'_>, length: usize) -> Result<Self, Error> {
         ensure_size!(in: src, size: length);
 

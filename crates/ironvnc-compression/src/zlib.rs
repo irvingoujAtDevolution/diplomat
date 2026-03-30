@@ -123,7 +123,7 @@ impl Decompressor {
         Ok(())
     }
 
-    /// Performs the equivalent of replacing the decompression state of the inner [decompressor][`flate2::mem::Decompress`]
+    /// Performs the equivalent of replacing the decompression state of the inner [decompressor][`flate2::Decompress`]
     /// with a freshly allocated copy.
     ///
     /// This function may not allocate memory, though, and attempts to reuse any
