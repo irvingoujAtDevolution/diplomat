@@ -94,25 +94,35 @@ pub fn tight_encoding() -> impl Strategy<Value = TightEncoding> {
     ]
 }
 
-prop_compose! {
-    pub fn tight_server_init()
-        (
-            framebuffer_width in (1..u16::MAX).no_shrink(),
-            framebuffer_height in (1..u16::MAX).no_shrink(),
-            pixel_format in unsound_pixel_format(),
-            name in vnc_string(),
-            server_messages in vec(tight_server_message(), 0..10usize),
-            client_messages in vec(tight_client_message(), 0..20usize),
-            encodings in vec(tight_encoding(), 0..20usize),
-        ) -> OwnedTightServerInit {
-        TightServerInit {
-            framebuffer_width,
-            framebuffer_height,
-            pixel_format,
-            name,
-            server_messages,
-            client_messages,
-            encodings,
-        }
-    }
+pub fn tight_server_init() -> impl Strategy<Value = OwnedTightServerInit> {
+    (
+        (1..u16::MAX).no_shrink(),
+        (1..u16::MAX).no_shrink(),
+        unsound_pixel_format(),
+        vnc_string(),
+        vec(tight_server_message(), 0..10usize),
+        vec(tight_client_message(), 0..20usize),
+        vec(tight_encoding(), 0..20usize),
+    )
+        .prop_map(
+            |(
+                framebuffer_width,
+                framebuffer_height,
+                pixel_format,
+                name,
+                server_messages,
+                client_messages,
+                encodings,
+            )| {
+                TightServerInit {
+                    framebuffer_width,
+                    framebuffer_height,
+                    pixel_format,
+                    name,
+                    server_messages,
+                    client_messages,
+                    encodings,
+                }
+            },
+        )
 }

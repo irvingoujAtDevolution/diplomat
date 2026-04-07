@@ -278,16 +278,10 @@ pub fn set_pixel_format() -> impl Strategy<Value = SetPixelFormat> {
     unsound_pixel_format().prop_map(|pixel_format| SetPixelFormat { pixel_format })
 }
 
-prop_compose! {
-    pub fn set_encodings()
-        (number_of_encodings in 1..10usize)
-        (
-            encodings in vec(encoding_id(), number_of_encodings),
-        ) -> SetEncodings {
-        SetEncodings {
-            encodings,
-        }
-    }
+pub fn set_encodings() -> impl Strategy<Value = SetEncodings> {
+    (1..10usize)
+        .prop_flat_map(|number_of_encodings| vec(encoding_id(), number_of_encodings))
+        .prop_map(|encodings| SetEncodings { encodings })
 }
 
 pub fn framebuffer_update_request() -> impl Strategy<Value = FramebufferUpdateRequest> {
@@ -330,32 +324,32 @@ pub fn pointer_event() -> impl Strategy<Value = PointerEvent> {
         })
 }
 
-prop_compose! {
-    pub fn framebuffer_update_with_pixel_format()
-    (
-        // Big amount of rectangles will cause high memory usage and time consuming values generation.
-        number_of_rectangles in 1..3usize,
-        pixel_format in unsound_pixel_format(),
-    )
-    (
-        rectangles in vec(rectangle(pixel_format), number_of_rectangles).prop_filter("LastRect should be the last rectangle in a message", |rect_vec| {
-            if let Some(idx) = rect_vec.iter().position(|rect| rect.header.encoding_type == EncodingId::LAST_RECT) {
-                rect_vec.len() - 1 == idx
-            } else {
-                true
-            }
-        }),
-        pixel_format in Just(pixel_format),
-    ) -> (PixelFormat, OwnedFramebufferUpdate) {
-        // To decode the FramebufferUpdate message we need PixelFormat.
-        // The `PixelFormat` is used for testing decoding logic.
-        (
-            pixel_format,
-            FramebufferUpdate {
-                rectangles,
-            }
-        )
-    }
+pub fn framebuffer_update_with_pixel_format() -> impl Strategy<Value = (PixelFormat, OwnedFramebufferUpdate)> {
+    // Big amount of rectangles will cause high memory usage and time consuming values generation.
+    (1..3usize, unsound_pixel_format())
+        .prop_flat_map(|(number_of_rectangles, pixel_format)| {
+            (
+                vec(rectangle(pixel_format), number_of_rectangles).prop_filter(
+                    "LastRect should be the last rectangle in a message",
+                    |rect_vec| {
+                        if let Some(idx) = rect_vec
+                            .iter()
+                            .position(|rect| rect.header.encoding_type == EncodingId::LAST_RECT)
+                        {
+                            rect_vec.len() - 1 == idx
+                        } else {
+                            true
+                        }
+                    },
+                ),
+                Just(pixel_format),
+            )
+        })
+        .prop_map(|(rectangles, pixel_format)| {
+            // To decode the FramebufferUpdate message we need PixelFormat.
+            // The `PixelFormat` is used for testing decoding logic.
+            (pixel_format, FramebufferUpdate { rectangles })
+        })
 }
 
 pub fn framebuffer_update() -> impl Strategy<Value = OwnedFramebufferUpdate> {
@@ -371,18 +365,10 @@ pub fn color() -> impl Strategy<Value = Color> {
         .prop_map(|(red, green, blue)| Color { red, green, blue })
 }
 
-prop_compose! {
-    pub fn set_color_map_entries()
-        (len in 1..10usize)
-        (
-            first_color in prop::num::u16::ANY,
-            colors in vec(color(), len),
-        ) -> SetColorMapEntries {
-        SetColorMapEntries {
-            first_color,
-            colors,
-        }
-    }
+pub fn set_color_map_entries() -> impl Strategy<Value = SetColorMapEntries> {
+    (1..10usize)
+        .prop_flat_map(|len| (prop::num::u16::ANY, vec(color(), len)))
+        .prop_map(|(first_color, colors)| SetColorMapEntries { first_color, colors })
 }
 
 pub fn bell() -> impl Strategy<Value = Bell> {
@@ -408,32 +394,22 @@ pub fn screen() -> impl Strategy<Value = Screen> {
         })
 }
 
-prop_compose! {
-    pub fn extended_desktop_size()
-        (screen_count in 0..10usize)
-        (screens in vec(screen(), screen_count))
-    -> ExtendedDesktopSize {
-        ExtendedDesktopSize {
-            screens,
-        }
-    }
+pub fn extended_desktop_size() -> impl Strategy<Value = ExtendedDesktopSize> {
+    (0..10usize)
+        .prop_flat_map(|screen_count| vec(screen(), screen_count))
+        .prop_map(|screens| ExtendedDesktopSize { screens })
 }
 
-prop_compose! {
-    pub fn set_desktop_size()
-        (screen_count in 0..3usize)
-        (
-            width in prop::num::u16::ANY.no_shrink(),
-            height in prop::num::u16::ANY.no_shrink(),
-            screens in vec(screen(), screen_count),
-        )
-    -> SetDesktopSize {
-         SetDesktopSize {
-            width,
-            height,
-            screens,
-        }
-    }
+pub fn set_desktop_size() -> impl Strategy<Value = SetDesktopSize> {
+    (0..3usize)
+        .prop_flat_map(|screen_count| {
+            (
+                prop::num::u16::ANY.no_shrink(),
+                prop::num::u16::ANY.no_shrink(),
+                vec(screen(), screen_count),
+            )
+        })
+        .prop_map(|(width, height, screens)| SetDesktopSize { width, height, screens })
 }
 
 pub fn desktop_size() -> impl Strategy<Value = DesktopSize> {
@@ -444,45 +420,36 @@ pub fn last_rect() -> impl Strategy<Value = LastRect> {
     Just(LastRect)
 }
 
-prop_compose! {
-    pub fn enable_continuous_updates()
+pub fn enable_continuous_updates() -> impl Strategy<Value = EnableContinuousUpdates> {
     (
-        enable_flag in prop::bool::ANY.no_shrink(),
-        x_position in prop::num::u16::ANY.no_shrink(),
-        y_position in prop::num::u16::ANY.no_shrink(),
-        width in prop::num::u16::ANY.no_shrink(),
-        height in prop::num::u16::ANY.no_shrink(),
+        prop::bool::ANY.no_shrink(),
+        prop::num::u16::ANY.no_shrink(),
+        prop::num::u16::ANY.no_shrink(),
+        prop::num::u16::ANY.no_shrink(),
+        prop::num::u16::ANY.no_shrink(),
     )
-    -> EnableContinuousUpdates {
-         EnableContinuousUpdates {
-            enable_flag,
-            x_position,
-            y_position,
-            width,
-            height,
-        }
-    }
+        .prop_map(
+            |(enable_flag, x_position, y_position, width, height)| EnableContinuousUpdates {
+                enable_flag,
+                x_position,
+                y_position,
+                width,
+                height,
+            },
+        )
 }
 
 pub fn end_of_continuous_updates() -> impl Strategy<Value = EndOfContinuousUpdates> {
     Just(EndOfContinuousUpdates)
 }
 
-prop_compose! {
-    pub fn fence()
-    (
-        payload_length in 0..5usize,
-    )
-    (
-        bit_shift in 0..16usize,
-        payload in vec(prop::num::u8::ANY, payload_length),
-    )
-    -> OwnedFence {
-         Fence {
+pub fn fence() -> impl Strategy<Value = OwnedFence> {
+    (0..5usize)
+        .prop_flat_map(|payload_length| (0..16usize, vec(prop::num::u8::ANY, payload_length)))
+        .prop_map(|(bit_shift, payload)| Fence {
             flags: FenceFlags::from_bits_retain(1 << bit_shift),
             payload: payload.into(),
-        }
-    }
+        })
 }
 
 pub fn copy_rect() -> impl Strategy<Value = CopyRect> {

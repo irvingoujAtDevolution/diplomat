@@ -21,144 +21,73 @@ fn file_data() -> impl Strategy<Value = FileData<'static>> {
     ]
 }
 
-prop_compose! {
-    pub fn file_list_request()
-    (
-        flags in any::<u8>(),
-        dirname in filename()
-    ) -> OwnedFileListRequest {
-        FileListRequest::new(TightFileListFlags::from_bits_retain(flags), dirname).expect("dirname size is less than 256 bytes")
-    }
+#[expect(clippy::missing_panics_doc, reason = "panic is not possible")]
+pub fn file_list_request() -> impl Strategy<Value = OwnedFileListRequest> {
+    (any::<u8>(), filename()).prop_map(|(flags, dirname)| {
+        FileListRequest::new(TightFileListFlags::from_bits_retain(flags), dirname)
+            .expect("dirname size is less than 256 bytes")
+    })
 }
 
-prop_compose! {
-    pub fn file_download_request()
-    (
-        compressed_level in 0..10u8,
-        position in any::<u32>(),
-        filename in filename()
-    ) -> OwnedFileDownloadRequest {
-        FileDownloadRequest::new(
-            compressed_level,
-            position,
-            filename
-        ).expect("filename size is less than 256 bytes")
-    }
+#[expect(clippy::missing_panics_doc, reason = "panic is not possible")]
+pub fn file_download_request() -> impl Strategy<Value = OwnedFileDownloadRequest> {
+    (0..10u8, any::<u32>(), filename()).prop_map(|(compressed_level, position, filename)| {
+        FileDownloadRequest::new(compressed_level, position, filename).expect("filename size is less than 256 bytes")
+    })
 }
 
-prop_compose! {
-    pub fn file_upload_request()
-    (
-        compressed_level in 0..10u8,
-        position in any::<u32>(),
-        filename in filename()
-    ) -> OwnedFileUploadRequest {
-        FileUploadRequest::new(
-            compressed_level,
-            position,
-            filename
-        ).expect("filename size is less than 261 bytes")
-    }
+#[expect(clippy::missing_panics_doc, reason = "panic is not possible")]
+pub fn file_upload_request() -> impl Strategy<Value = OwnedFileUploadRequest> {
+    (0..10u8, any::<u32>(), filename()).prop_map(|(compressed_level, position, filename)| {
+        FileUploadRequest::new(compressed_level, position, filename).expect("filename size is less than 261 bytes")
+    })
 }
 
-prop_compose! {
-    pub fn file_upload_data()
-    (
-        compressed_level in 0..10u8,
-        file_data in file_data()
-    ) -> OwnedFileUploadData {
+#[expect(clippy::missing_panics_doc, reason = "panic is not possible")]
+pub fn file_upload_data() -> impl Strategy<Value = OwnedFileUploadData> {
+    (0..10u8, file_data()).prop_map(|(compressed_level, file_data)| {
         FileUploadData::new(compressed_level, file_data).expect("file content size is less than u16::MAX")
-    }
+    })
 }
 
-prop_compose! {
-    pub fn file_download_cancel()
-    (
-        reason in vnc_string()
-    ) -> OwnedFileDownloadCancel {
-        FileDownloadCancel {
-            reason,
-        }
-    }
+pub fn file_download_cancel() -> impl Strategy<Value = OwnedFileDownloadCancel> {
+    vnc_string().prop_map(|reason| FileDownloadCancel { reason })
 }
 
-prop_compose! {
-    pub fn file_upload_failed()
-    (
-        reason in vnc_string()
-    ) -> OwnedFileUploadFailed {
-        FileUploadFailed {
-            reason,
-        }
-    }
+pub fn file_upload_failed() -> impl Strategy<Value = OwnedFileUploadFailed> {
+    vnc_string().prop_map(|reason| FileUploadFailed { reason })
 }
 
-prop_compose! {
-    pub fn file_create_dir_request()
-    (
-        dirname in filename()
-    ) -> OwnedFileCreateDirRequest {
-        FileCreateDirRequest::new(dirname).expect("dirname size is less than 256 bytes")
-    }
+#[expect(clippy::missing_panics_doc, reason = "panic is not possible")]
+pub fn file_create_dir_request() -> impl Strategy<Value = OwnedFileCreateDirRequest> {
+    filename().prop_map(|dirname| FileCreateDirRequest::new(dirname).expect("dirname size is less than 256 bytes"))
 }
 
-prop_compose! {
-    pub fn size_data()
-    (
-        size in any::<u32>(),
-        data in any::<u32>(),
-    ) -> SizeData {
-        SizeData {
-            size,
-            data,
-        }
-    }
+fn size_data() -> impl Strategy<Value = SizeData> {
+    (any::<u32>(), any::<u32>()).prop_map(|(size, data)| SizeData { size, data })
 }
 
-prop_compose! {
-    pub fn file_list_data()
-    (num_files in 0..6usize)
-    (
-        flags in any::<u8>(),
-        size_data in vec(size_data(), num_files),
-        filenames in vec(filename(), num_files)
-    ) -> OwnedFileListData {
-        FileListData::new(
-            TightFileListFlags::from_bits_retain(flags),
-            size_data,
-            filenames,
-        ).expect("filenames summary length is less than u16::MAX")
-    }
+#[expect(clippy::missing_panics_doc, reason = "panic is not possible")]
+pub fn file_list_data() -> impl Strategy<Value = OwnedFileListData> {
+    (0..6usize)
+        .prop_flat_map(|num_files| (any::<u8>(), vec(size_data(), num_files), vec(filename(), num_files)))
+        .prop_map(|(flags, size_data, filenames)| {
+            FileListData::new(TightFileListFlags::from_bits_retain(flags), size_data, filenames)
+                .expect("filenames summary length is less than u16::MAX")
+        })
 }
 
-prop_compose! {
-    pub fn file_download_data()
-    (
-        compress_level in 0..10u8,
-        file_data in file_data()
-    ) -> OwnedFileDownloadData {
+#[expect(clippy::missing_panics_doc, reason = "panic is not possible")]
+pub fn file_download_data() -> impl Strategy<Value = OwnedFileDownloadData> {
+    (0..10u8, file_data()).prop_map(|(compress_level, file_data)| {
         FileDownloadData::new(compress_level, file_data).expect("file content size is less than u16::MAX")
-    }
+    })
 }
 
-prop_compose! {
-    pub fn file_upload_cancel()
-    (
-        reason in vnc_string()
-    ) -> OwnedFileUploadCancel {
-        FileUploadCancel {
-            reason,
-        }
-    }
+pub fn file_upload_cancel() -> impl Strategy<Value = OwnedFileUploadCancel> {
+    vnc_string().prop_map(|reason| FileUploadCancel { reason })
 }
 
-prop_compose! {
-    pub fn file_download_failed()
-    (
-        reason in vnc_string()
-    ) -> OwnedFileDownloadFailed {
-        FileDownloadFailed {
-            reason,
-        }
-    }
+pub fn file_download_failed() -> impl Strategy<Value = OwnedFileDownloadFailed> {
+    vnc_string().prop_map(|reason| FileDownloadFailed { reason })
 }

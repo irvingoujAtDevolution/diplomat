@@ -11,7 +11,7 @@ use ironvnc_core::{Hint, StaticHint as _, VncSlice};
 use proptest::array::{uniform16, uniform32};
 use proptest::collection::vec;
 use proptest::prelude::*;
-use proptest::{prop_compose, prop_oneof};
+use proptest::prop_oneof;
 
 use crate::rfb::{payload, pointer_event, unsound_pixel_format, vnc_string};
 
@@ -51,113 +51,99 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     .no_shrink()
 }
 
-prop_compose! {
-    pub fn ard_auto_frame_update()
-        (
-            enabled in prop::bool::ANY,
-            interval in prop::num::u32::ANY,
-            x_pos in prop::num::u16::ANY,
-            y_pos in prop::num::u16::ANY,
-            width in prop::num::u16::ANY,
-            height in prop::num::u16::ANY,
-        ) -> ArdAutoFrameUpdate {
-        ArdAutoFrameUpdate {
+pub fn ard_auto_frame_update() -> impl Strategy<Value = ArdAutoFrameUpdate> {
+    (
+        prop::bool::ANY,
+        prop::num::u32::ANY,
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+    )
+        .prop_map(|(enabled, interval, x_pos, y_pos, width, height)| ArdAutoFrameUpdate {
             enabled,
             interval,
             x_pos,
             y_pos,
             width,
             height,
-        }
-    }
+        })
 }
 
-prop_compose! {
-    pub fn ard_cursor_image_alpha()
-        (
-            cursor_length in 0..32usize
-        )
-        (
-            cursor in vec(prop::num::u8::ANY, cursor_length),
-            cursor_id in prop::num::u32::ANY
-        ) -> OwnedArdCursorImageAlpha {
-            ArdCursorImageAlpha {
-                cursor_id,
-                cursor: cursor.into(),
-            }
-        }
+pub fn ard_cursor_image_alpha() -> impl Strategy<Value = OwnedArdCursorImageAlpha> {
+    (0..32usize)
+        .prop_flat_map(|cursor_length| (vec(prop::num::u8::ANY, cursor_length), prop::num::u32::ANY))
+        .prop_map(|(cursor, cursor_id)| ArdCursorImageAlpha {
+            cursor_id,
+            cursor: cursor.into(),
+        })
 }
 
 pub fn ard_cursor_position() -> impl Strategy<Value = ArdCursorPosition> {
     Just(ArdCursorPosition)
 }
 
-prop_compose! {
-    pub fn ard_set_display()
-        (
-            global in prop::bool::ANY,
-            reserved in prop::num::u16::ANY,
-            screen_id in prop::num::u32::ANY,
-        ) -> ArdSetDisplay {
-            ArdSetDisplay {
-                global,
-                reserved,
-                screen_id,
-            }
+pub fn ard_set_display() -> impl Strategy<Value = ArdSetDisplay> {
+    (prop::bool::ANY, prop::num::u16::ANY, prop::num::u32::ANY).prop_map(|(global, reserved, screen_id)| {
+        ArdSetDisplay {
+            global,
+            reserved,
+            screen_id,
         }
+    })
 }
 
-prop_compose! {
-    pub fn ard_set_server_scaling()
-        (
-            scaling_factor in prop::num::f64::POSITIVE
-        ) -> ArdSetServerScaling {
-            ArdSetServerScaling {
-                scaling_factor
-            }
-        }
+pub fn ard_set_server_scaling() -> impl Strategy<Value = ArdSetServerScaling> {
+    prop::num::f64::POSITIVE.prop_map(|scaling_factor| ArdSetServerScaling { scaling_factor })
 }
 
-prop_compose! {
-    pub fn ard_server_drag_event()
-        (data_length in 0..32usize)
-        (
-            reserved in prop::num::u16::ANY,
-            session_id in prop::num::u32::ANY,
-            reserved2 in prop::num::u32::ANY,
-            data in vec(prop::num::u8::ANY, data_length)
-        ) -> OwnedArdServerDragEvent {
-            ArdServerDragEvent {
-                reserved,
-                session_id,
-                reserved2,
-                data: data.into(),
-            }
-        }
+pub fn ard_server_drag_event() -> impl Strategy<Value = OwnedArdServerDragEvent> {
+    (0..32usize)
+        .prop_flat_map(|data_length| {
+            (
+                prop::num::u16::ANY,
+                prop::num::u32::ANY,
+                prop::num::u32::ANY,
+                vec(prop::num::u8::ANY, data_length),
+            )
+        })
+        .prop_map(|(reserved, session_id, reserved2, data)| ArdServerDragEvent {
+            reserved,
+            session_id,
+            reserved2,
+            data: data.into(),
+        })
 }
 
-prop_compose! {
-    pub fn ard_scroll_wheel_event()
+pub fn ard_scroll_wheel_event() -> impl Strategy<Value = ArdScrollWheelEvent> {
+    (
         (
-            version in prop::num::u16::ANY,
-            tp in prop::num::u16::ANY,
-            delta_x in prop::num::i16::ANY,
-            delta_y in prop::num::i16::ANY,
-            delta_z in prop::num::i16::ANY,
-            fixed_delta_x in prop::num::u32::ANY,
-            fixed_delta_y in prop::num::u32::ANY,
-            fixed_delta_z in prop::num::u32::ANY,
-            point_delta_x in prop::num::u32::ANY,
-            point_delta_y in prop::num::u32::ANY,
-            point_delta_z in prop::num::u32::ANY,
-            scroll_phase in prop::num::u32::ANY,
-            momentum_phase in prop::num::u32::ANY,
-            scroll_count in prop::num::u32::ANY,
-            flags in prop::num::u32::ANY,
-            x in prop::num::u16::ANY,
-            y in prop::num::u16::ANY,
-        ) -> ArdScrollWheelEvent {
-            ArdScrollWheelEvent {
+            prop::num::u16::ANY,
+            prop::num::u16::ANY,
+            prop::num::i16::ANY,
+            prop::num::i16::ANY,
+            prop::num::i16::ANY,
+            prop::num::u32::ANY,
+            prop::num::u32::ANY,
+            prop::num::u32::ANY,
+            prop::num::u32::ANY,
+        ),
+        (
+            prop::num::u32::ANY,
+            prop::num::u32::ANY,
+            prop::num::u32::ANY,
+            prop::num::u32::ANY,
+            prop::num::u32::ANY,
+            prop::num::u32::ANY,
+            prop::num::u16::ANY,
+            prop::num::u16::ANY,
+        ),
+    )
+        .prop_map(
+            |(
+                (version, tp, delta_x, delta_y, delta_z, fixed_delta_x, fixed_delta_y, fixed_delta_z, point_delta_x),
+                (point_delta_y, point_delta_z, scroll_phase, momentum_phase, scroll_count, flags, x, y),
+            )| ArdScrollWheelEvent {
                 version,
                 tp,
                 delta_x,
@@ -175,8 +161,8 @@ prop_compose! {
                 flags,
                 x,
                 y,
-            }
-        }
+            },
+        )
 }
 
 pub fn ard_encrypted_input_event() -> impl Strategy<Value = ArdEncryptedInputEvent> {

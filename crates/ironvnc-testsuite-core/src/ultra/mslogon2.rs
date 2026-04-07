@@ -3,34 +3,32 @@ use ironultravnc_pdu::mslogon2::{
 };
 use proptest::arbitrary::StrategyFor;
 use proptest::prelude::any;
-use proptest::prop_compose;
+use proptest::strategy::Strategy;
 
-prop_compose! {
-    pub fn mslogon2_dh_challenge()
-        (
-            generator in proptest::array::uniform8(any::<u8>()),
-            modulus in proptest::array::uniform8(any::<u8>()),
-            public_value in proptest::array::uniform8(any::<u8>()),
-        ) -> MsLogon2DhChallenge {
-        MsLogon2DhChallenge {
+pub fn mslogon2_dh_challenge() -> impl Strategy<Value = MsLogon2DhChallenge> {
+    (
+        proptest::array::uniform8(any::<u8>()),
+        proptest::array::uniform8(any::<u8>()),
+        proptest::array::uniform8(any::<u8>()),
+    )
+        .prop_map(|(generator, modulus, public_value)| MsLogon2DhChallenge {
             generator,
             modulus,
             public_value,
-        }
-    }
+        })
 }
 
-prop_compose! {
-    pub fn mslogon2_response()
-        (
-            public_value in proptest::array::uniform8(any::<u8>()),
-            encrypted_username in proptest::array::uniform::<StrategyFor<u8>, MSLOGON_ENCRYPTED_USERNAME_SIZE>(any::<u8>()),
-            encrypted_password in proptest::array::uniform::<StrategyFor<u8>, MSLOGON_ENCRYPTED_PASSWORD_SIZE>(any::<u8>()),
-        ) -> MsLogon2Response {
-        MsLogon2Response {
-            public_value,
-            encrypted_username,
-            encrypted_password,
-        }
-    }
+pub fn mslogon2_response() -> impl Strategy<Value = MsLogon2Response> {
+    (
+        proptest::array::uniform8(any::<u8>()),
+        proptest::array::uniform::<StrategyFor<u8>, MSLOGON_ENCRYPTED_USERNAME_SIZE>(any::<u8>()),
+        proptest::array::uniform::<StrategyFor<u8>, MSLOGON_ENCRYPTED_PASSWORD_SIZE>(any::<u8>()),
+    )
+        .prop_map(
+            |(public_value, encrypted_username, encrypted_password)| MsLogon2Response {
+                public_value,
+                encrypted_username,
+                encrypted_password,
+            },
+        )
 }

@@ -37,27 +37,16 @@ pub fn public_key_exchange() -> impl Strategy<Value = OwnedPublicKeyExchange> {
         })
 }
 
-prop_compose! {
-    pub fn challenge_exchange()
-        (size in 1..256u16)
-        (
-            challenge in vec(num::u8::ANY, usize::from(size))
-        ) -> OwnedChallengeExchange {
-        ChallengeExchange {
+pub fn challenge_exchange() -> impl Strategy<Value = OwnedChallengeExchange> {
+    (1..256u16)
+        .prop_flat_map(|size| vec(num::u8::ANY, usize::from(size)))
+        .prop_map(|challenge| ChallengeExchange {
             challenge: challenge.into(),
-        }
-    }
+        })
 }
 
-prop_compose! {
-    pub fn hash_exchange()
-    (
-        hash in prop::array::uniform20(0u8..),
-    ) -> HashExchange {
-        HashExchange {
-            hash,
-        }
-    }
+pub fn hash_exchange() -> impl Strategy<Value = HashExchange> {
+    prop::array::uniform20(0u8..).prop_map(|hash| HashExchange { hash })
 }
 
 pub fn credentials_subtype() -> impl Strategy<Value = CredentialsSubtype> {
@@ -68,14 +57,10 @@ pub fn credentials_subtype() -> impl Strategy<Value = CredentialsSubtype> {
     .prop_map(|subtype| CredentialsSubtype { subtype })
 }
 
-prop_compose! {
-    pub fn rsa_aes_message()
-    (len in 18..100usize)
-    (
-        data in vec(num::u8::ANY, len),
-    ) -> OwnedRsaAesMessage {
-        RsaAesMessage {
-            encrypted_message: data.into()
-        }
-    }
+pub fn rsa_aes_message() -> impl Strategy<Value = OwnedRsaAesMessage> {
+    (18..100usize)
+        .prop_flat_map(|len| vec(num::u8::ANY, len))
+        .prop_map(|data| RsaAesMessage {
+            encrypted_message: data.into(),
+        })
 }

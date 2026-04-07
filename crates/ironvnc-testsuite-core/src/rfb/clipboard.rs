@@ -56,68 +56,45 @@ fn extended_clipboard() -> impl Strategy<Value = ExtendedClipboard<'static>> {
     ]
 }
 
-prop_compose! {
-    fn extended_clipboard_capabilities()
-        (
-            formats_count in 1..3usize,
-            actions_count in 1..3usize,
-        )
-        (
-            formats in extended_clipboard_capabilities_formats(formats_count),
-            mut actions in  extended_clipboard_actions(actions_count),
-        ) -> ExtendedClipboard<'static> {
+fn extended_clipboard_capabilities() -> impl Strategy<Value = ExtendedClipboard<'static>> {
+    (1..3usize, 1..3usize)
+        .prop_flat_map(|(formats_count, actions_count)| {
+            (
+                extended_clipboard_capabilities_formats(formats_count),
+                extended_clipboard_actions(actions_count),
+            )
+        })
+        .prop_map(|(formats, mut actions)| {
             actions.insert(ActionsFlags::CAPS);
 
-            ExtendedClipboard::Capabilities {
-                formats,
-                actions,
-            }
-        }
+            ExtendedClipboard::Capabilities { formats, actions }
+        })
 }
 
-prop_compose! {
-    fn extended_clipboard_request()
-        (
-            formats_count in 1..3usize,
-        )
-        (
-            formats in extended_clipboard_formats(formats_count),
-        ) -> ExtendedClipboard<'static> {
-            ExtendedClipboard::Request {
-                formats,
-            }
-        }
+fn extended_clipboard_request() -> impl Strategy<Value = ExtendedClipboard<'static>> {
+    (1..3usize)
+        .prop_flat_map(extended_clipboard_formats)
+        .prop_map(|formats| ExtendedClipboard::Request { formats })
 }
 
-prop_compose! {
-    fn extended_clipboard_notify()
-        (
-            formats_count in 1..3usize,
-        )
-        (
-            formats in extended_clipboard_formats(formats_count),
-        ) -> ExtendedClipboard<'static> {
-            ExtendedClipboard::Notify {
-                formats,
-            }
-        }
+fn extended_clipboard_notify() -> impl Strategy<Value = ExtendedClipboard<'static>> {
+    (1..3usize)
+        .prop_flat_map(extended_clipboard_formats)
+        .prop_map(|formats| ExtendedClipboard::Notify { formats })
 }
 
-prop_compose! {
-    fn extended_clipboard_provide()
-        (
-            data_length in 0..32usize,
-            formats_count in 1..3usize,
-        )
-        (
-            formats in extended_clipboard_formats(formats_count),
-            data in vec(prop::num::u8::ANY, data_length),
-        ) -> ExtendedClipboard<'static> {
-            ExtendedClipboard::Provide {
-                data: data.into(),
-                formats,
-            }
-        }
+fn extended_clipboard_provide() -> impl Strategy<Value = ExtendedClipboard<'static>> {
+    (0..32usize, 1..3usize)
+        .prop_flat_map(|(data_length, formats_count)| {
+            (
+                extended_clipboard_formats(formats_count),
+                vec(prop::num::u8::ANY, data_length),
+            )
+        })
+        .prop_map(|(formats, data)| ExtendedClipboard::Provide {
+            data: data.into(),
+            formats,
+        })
 }
 
 fn extended_clipboard_formats(count: usize) -> impl Strategy<Value = FormatsFlags> {

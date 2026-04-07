@@ -19,28 +19,15 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     .no_shrink()
 }
 
-prop_compose! {
-    pub fn vencrypt_protocol_version()
-        (
-            major_version in any::<u8>(),
-            minor_version in any::<u8>(),
-        ) -> VeNCryptProtocolVersion {
-        VeNCryptProtocolVersion {
-            major_version,
-            minor_version,
-        }
-    }
+pub fn vencrypt_protocol_version() -> impl Strategy<Value = VeNCryptProtocolVersion> {
+    (any::<u8>(), any::<u8>()).prop_map(|(major_version, minor_version)| VeNCryptProtocolVersion {
+        major_version,
+        minor_version,
+    })
 }
 
-prop_compose! {
-    pub fn vencrypt_acknowledgment()
-        (
-            ack in any::<u8>(),
-        ) -> VeNCryptAcknowledgment {
-        VeNCryptAcknowledgment {
-            ack,
-        }
-    }
+pub fn vencrypt_acknowledgment() -> impl Strategy<Value = VeNCryptAcknowledgment> {
+    any::<u8>().prop_map(|ack| VeNCryptAcknowledgment { ack })
 }
 
 pub fn vencrypt_security_type() -> impl Strategy<Value = VeNCryptSecuritySubtype> {
@@ -57,30 +44,19 @@ pub fn vencrypt_security_type() -> impl Strategy<Value = VeNCryptSecuritySubtype
     ]
 }
 
-prop_compose! {
-    pub fn vencrypt_security_list()
-        (size in 0..5usize)
-        (
-            security_subtypes in vec(vencrypt_security_type(), size)
-        ) -> VeNCryptSecuritySubtypeList {
-        VeNCryptSecuritySubtypeList {
-            security_subtypes,
-        }
-    }
+pub fn vencrypt_security_list() -> impl Strategy<Value = VeNCryptSecuritySubtypeList> {
+    (0..5usize)
+        .prop_flat_map(|size| vec(vencrypt_security_type(), size))
+        .prop_map(|security_subtypes| VeNCryptSecuritySubtypeList { security_subtypes })
 }
 
-prop_compose! {
-    pub fn vencrypt_plain()
-        (   username_length in (0..20usize),
-            password_length in (0..20usize),
-        )
-        (
-            username in vec(any::<u8>(), username_length),
-            password in vec(any::<u8>(), password_length),
-        ) -> VeNCryptPlainCredentialsOwned {
-        VeNCryptPlainCredentialsOwned {
+pub fn vencrypt_plain() -> impl Strategy<Value = VeNCryptPlainCredentialsOwned> {
+    (0..20usize, 0..20usize)
+        .prop_flat_map(|(username_length, password_length)| {
+            (vec(any::<u8>(), username_length), vec(any::<u8>(), password_length))
+        })
+        .prop_map(|(username, password)| VeNCryptPlainCredentialsOwned {
             username: VncStr::from_bytes(username),
             password: VncStr::from_bytes(password),
-        }
-    }
+        })
 }
