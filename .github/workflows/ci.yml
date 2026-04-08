@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Prepare runner
         run: cargo xtask check install -v
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v6
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.7.3
@@ -72,7 +72,7 @@ jobs:
             runner: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.7.3
@@ -92,7 +92,7 @@ jobs:
     needs: formatting
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.7.3
@@ -121,7 +121,7 @@ jobs:
             runner: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.7.3
@@ -141,7 +141,7 @@ jobs:
     needs: formatting
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2.7.3
@@ -151,7 +151,7 @@ jobs:
           workspaces: fuzz -> target
 
       - name: Fuzz subcommand installation cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cargo/bin/cargo-fuzz
           key: ${{ runner.os }}-binary-cargo-fuzz
