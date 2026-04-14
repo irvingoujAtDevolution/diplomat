@@ -24,8 +24,8 @@ bytes = "1.11"
 tokio = { version = "1.50", features = ["rt", "macros"] }
 anyhow = "1.0"
 rand = { version = "0.10.0", default-features = false, features = ["chacha", "sys_rng", "alloc", "thread_rng"] }
-aes = { version = "0.9.0-rc.4", features = ["zeroize"] }
-cts = "0.7.0-rc.3"
+aes = { version = "0.9", features = ["zeroize"] }
+cts = "0.7"
 
 [dev-dependencies]
 ironvnc-rfc6143-pdu.workspace = true
@@ -57,7 +57,7 @@ ironvnc-vmware-pdu.workspace = true
 ironvnc-vmware-impl.workspace = true
 ironvnc-stream-filter.workspace = true
 ironvnc-input.workspace = true
-rsa = { version = "0.10.0-rc.15", default-features = false }
+rsa = { version = "0.10.0-rc.17", default-features = false }
 rstest = "0.26"
 pretty_assertions = "1.4"
 
