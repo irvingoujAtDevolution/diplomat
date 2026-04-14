@@ -23,7 +23,7 @@ ironvnc-session.workspace = true
 bytes = "1.11"
 tokio = { version = "1.50", features = ["rt", "macros"] }
 anyhow = "1.0"
-rand = { version = "0.10.0", default-features = false, features = ["chacha", "sys_rng", "alloc", "thread_rng"] }
+rand = { version = "0.10.1", default-features = false, features = ["chacha", "sys_rng", "alloc", "thread_rng"] }
 aes = { version = "0.9", features = ["zeroize"] }
 cts = "0.7"
 
