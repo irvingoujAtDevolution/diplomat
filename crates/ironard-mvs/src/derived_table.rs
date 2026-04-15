@@ -59,10 +59,13 @@ impl DerivedTable {
             reason = "allowed to trigger when compiling without `internal` feature enabled"
         )
     )]
-    #[expect(
-        clippy::missing_panics_doc,
-        reason = "this function creates a constant Huffman derived table,\
-    so it cannot panic if the implementation is correct"
+    #[cfg_attr(
+        feature = "internal",
+        expect(
+            clippy::missing_panics_doc,
+            reason = "this function creates a constant Huffman derived table,
+        so it cannot panic if the implementation is correct"
+        )
     )]
     pub fn new() -> Self {
         let huff_table = HuffTable::ac_luminance();
