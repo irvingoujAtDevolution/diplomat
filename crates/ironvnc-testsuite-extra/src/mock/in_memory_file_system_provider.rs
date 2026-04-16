@@ -67,11 +67,11 @@ struct Folder {
 
 impl Container for Folder {
     fn path(&self) -> Option<String> {
-        self.path.as_path().as_os_str().to_str().map(ToString::to_string)
+        self.path.as_path().as_os_str().to_str().map(str::to_owned)
     }
 
     fn file_name(&self) -> Option<String> {
-        self.path.file_name().and_then(OsStr::to_str).map(ToString::to_string)
+        self.path.file_name().and_then(OsStr::to_str).map(str::to_owned)
     }
 
     fn boxed_clone(&self) -> Box<dyn Container> {

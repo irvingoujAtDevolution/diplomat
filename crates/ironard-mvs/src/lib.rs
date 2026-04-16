@@ -3,8 +3,8 @@
 
 extern crate alloc;
 
-cfg_if::cfg_if! {
-   if #[cfg(feature = "internal")] {
+cfg_select! {
+   feature = "internal" => {
         pub mod constants;
         pub mod derived_table;
         pub mod golomb_rice;
@@ -12,7 +12,8 @@ cfg_if::cfg_if! {
         pub mod update_type;
         pub mod ycbcr;
         pub mod cache;
-    } else {
+    }
+    _ => {
         mod cache;
         mod constants;
         mod derived_table;
@@ -338,7 +339,7 @@ impl MvsDecoder {
 
                         tile_context.fidelity_size = fidelity_size;
 
-                        for (y, jpeg_index) in tile_context.y.iter_mut().zip(MVS_JPEG_TRANSPOSE_ORDER.into_iter()) {
+                        for (y, jpeg_index) in tile_context.y.iter_mut().zip(MVS_JPEG_TRANSPOSE_ORDER) {
                             *y = cast_int!(coeffs.y[jpeg_index], "MVS decode primary", "tile y save")?;
                         }
 
@@ -767,7 +768,7 @@ fn mvs_partial_dct_calc_y_coeff(tile: &TileContext, reader: &mut BitReader<'_>) 
     if tile.fidelity_size < MVS_HIGH_QUALITY_COUNT {
         for (jpeg_index, old_coeff) in MVS_JPEG_TRANSPOSE_ORDER
             .into_iter()
-            .zip(tile.y.into_iter())
+            .zip(tile.y)
             .take(fidelity_size)
             .skip(coeff_index)
         {
@@ -776,7 +777,7 @@ fn mvs_partial_dct_calc_y_coeff(tile: &TileContext, reader: &mut BitReader<'_>) 
 
         for (jpeg_index, old_coeff) in MVS_JPEG_TRANSPOSE_ORDER
             .into_iter()
-            .zip(tile.y.into_iter())
+            .zip(tile.y)
             .take(coeff_count)
             .skip(usize::from(tile.fidelity_size) + fidelity_index)
         {
@@ -785,7 +786,7 @@ fn mvs_partial_dct_calc_y_coeff(tile: &TileContext, reader: &mut BitReader<'_>) 
     } else {
         for (jpeg_index, old_coeff) in MVS_JPEG_TRANSPOSE_ORDER
             .into_iter()
-            .zip(tile.y.into_iter())
+            .zip(tile.y)
             .take(fidelity_size)
             .skip(coeff_index)
         {
@@ -794,7 +795,7 @@ fn mvs_partial_dct_calc_y_coeff(tile: &TileContext, reader: &mut BitReader<'_>) 
 
         for (jpeg_index, old_coeff) in MVS_JPEG_TRANSPOSE_ORDER
             .into_iter()
-            .zip(tile.y.into_iter())
+            .zip(tile.y)
             .take(coeff_count)
             .skip(usize::from(tile.fidelity_size) + fidelity_index)
         {

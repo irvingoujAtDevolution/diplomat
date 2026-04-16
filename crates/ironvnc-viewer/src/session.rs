@@ -934,7 +934,7 @@ async fn active_session_impl(
                             })
                             .collect::<Vec<(u32, RemoteDisplay)>>();
 
-                            available_displays.sort_by(|first, second| first.0.cmp(&second.0));
+                            available_displays.sort_by_key(|display| display.0);
 
                             frontend_handle.emit_select_display(available_displays);
                             continue;

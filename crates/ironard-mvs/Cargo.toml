@@ -22,7 +22,6 @@ std = ["ironvnc-core/std"]
 arbitrary = ["std", "dep:arbitrary"]
 
 [dependencies]
-cfg-if = { version = "1.0", features = [] }
 ironvnc-core.workspace = true # for Error only
 ironvnc-graphics.workspace = true
 tracing.workspace = true

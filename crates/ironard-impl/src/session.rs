@@ -221,10 +221,10 @@ pub fn on_display_info_2(
 
     fn displays_equal(lhs: &Map<u32, DisplayCtx>, rhs: &Map<u32, DisplayCtx>) -> bool {
         let mut lhs = lhs.iter().map(|(k, v)| (*k, *v)).collect::<Vec<(u32, DisplayCtx)>>();
-        lhs.sort_by(|first, second| first.0.cmp(&second.0));
+        lhs.sort_by_key(|(display_id, _)| *display_id);
 
         let mut rhs = rhs.iter().map(|(k, v)| (*k, *v)).collect::<Vec<(u32, DisplayCtx)>>();
-        rhs.sort_by(|first, second| first.0.cmp(&second.0));
+        rhs.sort_by_key(|(display_id, _)| *display_id);
 
         lhs.len() == rhs.len()
             && lhs.iter().zip(rhs).all(|(l, r)| {

@@ -112,7 +112,7 @@ struct Folder {
 
 impl Container for Folder {
     fn path(&self) -> Option<String> {
-        self.path.as_path().as_os_str().to_str().map(ToString::to_string)
+        self.path.as_path().as_os_str().to_str().map(str::to_owned)
     }
 
     fn file_name(&self) -> Option<String> {
@@ -120,7 +120,7 @@ impl Container for Folder {
             .as_path()
             .file_name()
             .and_then(OsStr::to_str)
-            .map(ToString::to_string)
+            .map(str::to_owned)
     }
 
     fn boxed_clone(&self) -> Box<dyn Container> {
@@ -243,7 +243,7 @@ impl Storage for FileStorage {
         self.path
             .as_path()
             .to_str()
-            .map(ToString::to_string)
+            .map(str::to_owned)
             .with_context(|| format!("{} is a non UTF-8 path", self.path.display()))
     }
 

@@ -476,7 +476,6 @@ version = "0.1.0"
 dependencies = [
  "arbitrary",
  "bitreader",
- "cfg-if",
  "ironvnc-core",
  "ironvnc-graphics",
  "tracing",

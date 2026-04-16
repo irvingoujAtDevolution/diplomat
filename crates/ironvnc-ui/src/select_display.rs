@@ -21,7 +21,7 @@ pub struct DisplaySelectUi<S: DisplaySelector> {
 
 impl<S: DisplaySelector> DisplaySelectUi<S> {
     pub fn new(display_selector: S, mut displays: Vec<(u32, RemoteDisplay)>) -> Self {
-        displays.sort_by(|(lhs_id, _), (rhs_id, _)| lhs_id.cmp(rhs_id));
+        displays.sort_by_key(|(display_id, _)| *display_id);
         DisplaySelectUi {
             displays,
             display_selector,

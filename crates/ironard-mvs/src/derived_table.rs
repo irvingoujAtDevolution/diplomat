@@ -156,13 +156,12 @@ impl DerivedTable {
                 if i > *bit {
                     break;
                 }
-                let mut lookbits = usize::try_from(huffcode[k] << (8 - j)).expect("look bits should fit into usize");
-
+                let lookbits = usize::try_from(huffcode[k] << (8 - j)).expect("look bits should fit into usize");
                 let crt = 1 << (8 - j);
-                for _ in 0..crt {
+
+                for lookbits in (lookbits..).take(crt) {
                     look_nbits[lookbits] = u8::try_from(j).expect("look nbits should fit into u8");
                     look_sym[lookbits] = huff_table.values[k];
-                    lookbits += 1;
                 }
 
                 k += 1;
