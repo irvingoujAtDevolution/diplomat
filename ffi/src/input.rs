@@ -209,6 +209,35 @@ pub mod ffi {
         X1,
         X2,
     }
+
+    pub enum TouchPhase {
+        Started,
+        Moved,
+        Ended,
+        Cancelled,
+    }
+}
+
+impl From<ironvnc::input::TouchPhase> for ffi::TouchPhase {
+    fn from(value: ironvnc::input::TouchPhase) -> Self {
+        match value {
+            ironvnc::input::TouchPhase::Started => ffi::TouchPhase::Started,
+            ironvnc::input::TouchPhase::Moved => ffi::TouchPhase::Moved,
+            ironvnc::input::TouchPhase::Ended => ffi::TouchPhase::Ended,
+            ironvnc::input::TouchPhase::Cancelled => ffi::TouchPhase::Cancelled,
+        }
+    }
+}
+
+impl From<ffi::TouchPhase> for ironvnc::input::TouchPhase {
+    fn from(val: ffi::TouchPhase) -> Self {
+        match val {
+            ffi::TouchPhase::Started => ironvnc::input::TouchPhase::Started,
+            ffi::TouchPhase::Moved => ironvnc::input::TouchPhase::Moved,
+            ffi::TouchPhase::Ended => ironvnc::input::TouchPhase::Ended,
+            ffi::TouchPhase::Cancelled => ironvnc::input::TouchPhase::Cancelled,
+        }
+    }
 }
 
 impl From<ironvnc::input::MouseButton> for ffi::MouseButton {

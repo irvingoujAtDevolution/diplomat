@@ -78,6 +78,11 @@ pub mod ffi {
                 super::action::ActionInner::Key(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::PointerMoved(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::MouseButton(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::MouseWheel(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::TouchWheel(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::SetArdDisplay(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::SetArdServerScaling(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::ArdScrollWheel(action) => self.0.process_action(action, out, token)?,
             };
 
             Ok(Box::new(must_poll.into()))

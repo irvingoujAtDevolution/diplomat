@@ -85,6 +85,68 @@ public partial class Action: IDisposable
         }
     }
 
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action MouseWheel(float deltaLineX, float deltaLineY)
+    {
+        unsafe
+        {
+            Raw.Action* retVal = Raw.Action.MouseWheel(deltaLineX, deltaLineY);
+            return new Action(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action TouchWheel(float deltaPixelX, float deltaPixelY, TouchPhase state)
+    {
+        unsafe
+        {
+            Raw.TouchPhase stateRaw;
+            stateRaw = (Raw.TouchPhase)state;
+            Raw.Action* retVal = Raw.Action.TouchWheel(deltaPixelX, deltaPixelY, stateRaw);
+            return new Action(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action SetArdDisplay(uint displayId)
+    {
+        unsafe
+        {
+            Raw.Action* retVal = Raw.Action.SetArdDisplay(displayId);
+            return new Action(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action SetArdServerScaling(double scalingFactor)
+    {
+        unsafe
+        {
+            Raw.Action* retVal = Raw.Action.SetArdServerScaling(scalingFactor);
+            return new Action(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action ArdScrollWheel(short deltaX, short deltaY, short deltaZ, uint fixedDeltaX, uint fixedDeltaY, uint fixedDeltaZ, uint pointDeltaX, uint pointDeltaY, uint pointDeltaZ, uint scrollPhase, uint momentumPhase, uint scrollCount, uint flags)
+    {
+        unsafe
+        {
+            Raw.Action* retVal = Raw.Action.ArdScrollWheel(deltaX, deltaY, deltaZ, fixedDeltaX, fixedDeltaY, fixedDeltaZ, pointDeltaX, pointDeltaY, pointDeltaZ, scrollPhase, momentumPhase, scrollCount, flags);
+            return new Action(retVal);
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

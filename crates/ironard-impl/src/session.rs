@@ -67,6 +67,8 @@ impl SessionPreset for ArdPreset {
         session.register_action_handler(make_action_handler(on_viewer_info));
         session.register_action_handler(make_action_handler(on_set_clipboard_sync));
         session.register_action_handler(make_action_handler(on_ard_set_display_action));
+        session.register_action_handler(make_action_handler(on_ard_set_server_scaling_action));
+        session.register_action_handler(make_action_handler(on_ard_scroll_wheel_action));
 
         let source_pixel_format = CheckedPixelFormat::new(session.ctx().current_display().pixel_format)
             .context("source pixel format is not well-formed")?;
@@ -458,12 +460,104 @@ pub struct ArdSetServerScalingAction {
 
 impl SessionAction for ArdSetServerScalingAction {}
 
-fn on_ard_set_server_scaling_action(
+pub fn on_ard_set_server_scaling_action(
     ArdSetServerScalingAction { scaling_factor }: ArdSetServerScalingAction,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
     debug!(?scaling_factor, "Sending SetServerScaling");
     ArdSetServerScaling { scaling_factor }.encode_buf(out)?;
+
+    Ok(())
+}
+
+/// Direct, lossless ARD scroll-wheel action that mirrors the wire `ArdScrollWheelEvent`
+/// PDU field-for-field (except `x` / `y`, which are read from the session's tracked
+/// pointer position). Intended for Cocoa-side consumers that have an `NSEvent` in hand
+/// and want to forward every dimension (precise pixel deltas, phase, momentum phase,
+/// scroll count, flags) without going through the generic
+/// [`ironvnc_rfc6143_impl::MouseWheelAction`] / [`ironvnc_rfc6143_impl::TouchWheelAction`]
+/// path, which zero most of the PDU fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ArdScrollWheelAction {
+    /// Rounded line deltas (typically NSEvent.deltaX/Y rounded to i16).
+    pub delta_x: i16,
+    pub delta_y: i16,
+    pub delta_z: i16,
+    /// 16.16 fixed-point representation of the raw float deltas.
+    pub fixed_delta_x: u32,
+    pub fixed_delta_y: u32,
+    pub fixed_delta_z: u32,
+    /// Precise pixel deltas (typically `NSEvent.scrollingDeltaX/Y` reinterpreted as
+    /// `f32::to_bits`).
+    pub point_delta_x: u32,
+    pub point_delta_y: u32,
+    pub point_delta_z: u32,
+    /// `NSEventPhase.rawValue` for the scroll itself
+    /// (`Began` / `Stationary` / `Changed` / `Ended` / `Cancelled` / `MayBegin`).
+    pub scroll_phase: u32,
+    /// `NSEventPhase.rawValue` for the momentum phase that follows a fling.
+    pub momentum_phase: u32,
+    pub scroll_count: u32,
+    /// `NSEvent.modifierFlags.rawValue` and/or other implementation-defined flag bits.
+    pub flags: u32,
+}
+
+impl SessionAction for ArdScrollWheelAction {}
+
+pub fn on_ard_scroll_wheel_action(
+    action: ArdScrollWheelAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let scale_factor = ctx.current_display().scale_factor;
+
+    #[expect(
+        clippy::as_conversions,
+        reason = "there is no other way when working with float <-> an integer type conversions"
+    )]
+    let (scaled_x_position, scaled_y_position) = {
+        (
+            (ctx.pointer.x as f64 / scale_factor).round() as u16,
+            (ctx.pointer.y as f64 / scale_factor).round() as u16,
+        )
+    };
+
+    let ArdScrollWheelAction {
+        delta_x,
+        delta_y,
+        delta_z,
+        fixed_delta_x,
+        fixed_delta_y,
+        fixed_delta_z,
+        point_delta_x,
+        point_delta_y,
+        point_delta_z,
+        scroll_phase,
+        momentum_phase,
+        scroll_count,
+        flags,
+    } = action;
+
+    ArdScrollWheelEvent {
+        version: 1,
+        tp: u16::from(ARD_SCROLL_WHEEL_EVENT_ID),
+        delta_x,
+        delta_y,
+        delta_z,
+        fixed_delta_x,
+        fixed_delta_y,
+        fixed_delta_z,
+        point_delta_x,
+        point_delta_y,
+        point_delta_z,
+        scroll_phase,
+        momentum_phase,
+        scroll_count,
+        flags,
+        x: scaled_x_position,
+        y: scaled_y_position,
+    }
+    .encode_buf(out)?;
 
     Ok(())
 }

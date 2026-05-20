@@ -28,6 +28,21 @@ public partial struct Action
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Action_mouse_button", ExactSpelling = true)]
     public static unsafe extern Action* MouseButton([MarshalAs(UnmanagedType.U1)] bool isDown, MouseButton button);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Action_mouse_wheel", ExactSpelling = true)]
+    public static unsafe extern Action* MouseWheel(float deltaLineX, float deltaLineY);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Action_touch_wheel", ExactSpelling = true)]
+    public static unsafe extern Action* TouchWheel(float deltaPixelX, float deltaPixelY, TouchPhase state);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Action_set_ard_display", ExactSpelling = true)]
+    public static unsafe extern Action* SetArdDisplay(uint displayId);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Action_set_ard_server_scaling", ExactSpelling = true)]
+    public static unsafe extern Action* SetArdServerScaling(double scalingFactor);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Action_ard_scroll_wheel", ExactSpelling = true)]
+    public static unsafe extern Action* ArdScrollWheel(short deltaX, short deltaY, short deltaZ, uint fixedDeltaX, uint fixedDeltaY, uint fixedDeltaZ, uint pointDeltaX, uint pointDeltaY, uint pointDeltaZ, uint scrollPhase, uint momentumPhase, uint scrollCount, uint flags);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Action_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(Action* self);
 }
