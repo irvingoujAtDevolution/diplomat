@@ -460,7 +460,7 @@ pub struct ArdSetServerScalingAction {
 
 impl SessionAction for ArdSetServerScalingAction {}
 
-pub fn on_ard_set_server_scaling_action(
+fn on_ard_set_server_scaling_action(
     ArdSetServerScalingAction { scaling_factor }: ArdSetServerScalingAction,
     out: &mut WriteBuf,
 ) -> SessionResult<()> {
@@ -504,7 +504,7 @@ pub struct ArdScrollWheelAction {
 
 impl SessionAction for ArdScrollWheelAction {}
 
-pub fn on_ard_scroll_wheel_action(
+fn on_ard_scroll_wheel_action(
     action: ArdScrollWheelAction,
     ctx: &mut SessionCtx,
     out: &mut WriteBuf,
