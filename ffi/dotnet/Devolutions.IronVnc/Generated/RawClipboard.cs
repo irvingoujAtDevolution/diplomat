@@ -16,6 +16,12 @@ public partial struct Clipboard
 {
     private const string NativeLib = "DevolutionsIronVnc";
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Clipboard_get_kind", ExactSpelling = true)]
+    public static unsafe extern ClipboardKind GetKind(Clipboard* self);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Clipboard_get_text", ExactSpelling = true)]
+    public static unsafe extern ClipboardFfiResultVoidBoxIronVncError GetText(Clipboard* self, DiplomatWriteable* @out);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Clipboard_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(Clipboard* self);
 }

@@ -11,6 +11,7 @@ pub mod ffi {
     use crate::core::write_buf::ffi::WriteBuf;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
     use crate::graphics::frame_buffer::ffi::FrameBuffer;
+    use crate::graphics::pointer_icon::ffi::PointerIcon;
     use crate::utils::ffi::{Bytes, OptionalUsize};
     use crate::{borrow, consume};
 
@@ -83,6 +84,7 @@ pub mod ffi {
                 super::action::ActionInner::SetArdDisplay(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::SetArdServerScaling(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::ArdScrollWheel(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::CutText(action) => self.0.process_action(action, out, token)?,
             };
 
             Ok(Box::new(must_poll.into()))
@@ -106,6 +108,15 @@ pub mod ffi {
 
         pub fn get_frame_buffer(&self) -> Box<FrameBuffer> {
             Box::new(FrameBuffer(self.0.ctx().framebuffer.clone()))
+        }
+
+        /// Returns a snapshot of the current remote pointer (cursor) sprite. The
+        /// returned [`PointerIcon`] is an independent clone of the session's pointer
+        /// state — subsequent server updates will not mutate it. Re-fetch after each
+        /// [`crate::session::event::ffi::SessionEventEnum::PointerIconChanged`] event
+        /// to pick up the new sprite.
+        pub fn get_pointer_icon(&self) -> Box<PointerIcon> {
+            Box::new(PointerIcon(self.0.ctx().pointer_icon.clone()))
         }
 
         pub fn get_displays(&self) -> Box<Displays> {

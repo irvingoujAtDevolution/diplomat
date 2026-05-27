@@ -147,6 +147,23 @@ public partial class Action: IDisposable
         }
     }
 
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action SendClipboardText(string text)
+    {
+        unsafe
+        {
+            byte[] textBuf = DiplomatUtils.StringToUtf8(text);
+            nuint textBufLength = (nuint)textBuf.Length;
+            fixed (byte* textBufPtr = textBuf)
+            {
+                Raw.Action* retVal = Raw.Action.SendClipboardText(textBufPtr, textBufLength);
+                return new Action(retVal);
+            }
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

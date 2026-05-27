@@ -206,6 +206,28 @@ public partial class SessionEvent: IDisposable
         }
     }
 
+    /// <exception cref="IronVncException"></exception>
+    /// <returns>
+    /// A <c>Clipboard</c> allocated on Rust side.
+    /// </returns>
+    public Clipboard GetClipboard()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("SessionEvent");
+            }
+            Raw.SessionEventFfiResultBoxClipboardBoxIronVncError result = Raw.SessionEvent.GetClipboard(_inner);
+            if (!result.isOk)
+            {
+                throw new IronVncException(new IronVncError(result.Err));
+            }
+            Raw.Clipboard* retVal = result.Ok;
+            return new Clipboard(retVal);
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

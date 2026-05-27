@@ -1,5 +1,7 @@
 use ironvnc::ard_impl::{ArdScrollWheelAction, ArdSetDisplayAction, ArdSetServerScalingAction};
-use ironvnc::rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction};
+use ironvnc::rfc6143_impl::{
+    CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
+};
 
 #[diplomat::bridge]
 pub mod ffi {
@@ -121,6 +123,24 @@ pub mod ffi {
                 },
             ))))
         }
+
+        /// Send a text clipboard payload to the server (client → server direction).
+        ///
+        /// Wraps the RFC 6143 `CutTextAction`, which the ARD preset overrides with
+        /// its own UTF-8-aware compressed-clipboard PDU (Apple's `com.apple.ostype` /
+        /// `utf8` flavor). On non-ARD servers the action falls back to the legacy
+        /// `ClientCutText` PDU, which is ISO-8859-1 by spec — characters outside that
+        /// range may be clobbered by the receiving server. ASCII round-trips cleanly
+        /// on both paths.
+        pub fn send_clipboard_text(text: &diplomat_runtime::DiplomatStr) -> Box<Action> {
+            // `DiplomatStr` is `&[u8]` of UTF-8 bytes by Diplomat contract; the conversion
+            // is infallible in practice, but treat ill-formed input as empty text rather
+            // than panicking across the FFI boundary.
+            let text = core::str::from_utf8(text).unwrap_or_default().to_owned();
+            Box::new(Action(Some(ActionInner::CutText(
+                ironvnc::rfc6143_impl::CutTextAction { text },
+            ))))
+        }
     }
 }
 
@@ -134,4 +154,5 @@ pub enum ActionInner {
     SetArdDisplay(ArdSetDisplayAction),
     SetArdServerScaling(ArdSetServerScalingAction),
     ArdScrollWheel(ArdScrollWheelAction),
+    CutText(CutTextAction),
 }

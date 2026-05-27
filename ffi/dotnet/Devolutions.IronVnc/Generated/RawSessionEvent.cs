@@ -34,6 +34,9 @@ public partial struct SessionEvent
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionEvent_get_framebuffer_set_resizing", ExactSpelling = true)]
     public static unsafe extern SessionEventFfiResultBoolBoxIronVncError GetFramebufferSetResizing(SessionEvent* self);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionEvent_get_clipboard", ExactSpelling = true)]
+    public static unsafe extern SessionEventFfiResultBoxClipboardBoxIronVncError GetClipboard(SessionEvent* self);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionEvent_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(SessionEvent* self);
 }

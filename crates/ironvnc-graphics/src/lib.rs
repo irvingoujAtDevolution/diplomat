@@ -15,7 +15,7 @@ pub use pixel::{
     decode_pixel_from_bytes_scaled, decode_pixel_from_reader, decode_pixel_from_reader_scaled, get_decode_pixel_fn,
     scale_pixel,
 };
-pub use rgb::{FromSlice, RGB, RGB8, RGBA8};
+pub use rgb::{ComponentBytes, FromSlice, RGB, RGB8, RGBA8};
 
 pub use crate::pointer::PointerIcon;
 

@@ -29,6 +29,58 @@ public partial class Clipboard: IDisposable
         _inner = handle;
     }
 
+    public ClipboardKind GetKind()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("Clipboard");
+            }
+            Raw.ClipboardKind retVal = Raw.Clipboard.GetKind(_inner);
+            return (ClipboardKind)retVal;
+        }
+    }
+
+    /// <exception cref="IronVncException"></exception>
+    public void GetText(DiplomatWriteable writeable)
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("Clipboard");
+            }
+            Raw.ClipboardFfiResultVoidBoxIronVncError result = Raw.Clipboard.GetText(_inner, &writeable);
+            if (!result.isOk)
+            {
+                throw new IronVncException(new IronVncError(result.Err));
+            }
+        }
+    }
+
+    /// <exception cref="IronVncException"></exception>
+    public string GetText()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("Clipboard");
+            }
+            DiplomatWriteable writeable = new DiplomatWriteable();
+            Raw.ClipboardFfiResultVoidBoxIronVncError result = Raw.Clipboard.GetText(_inner, &writeable);
+            if (!result.isOk)
+            {
+                writeable.Dispose();
+                throw new IronVncException(new IronVncError(result.Err));
+            }
+            string retVal = writeable.ToUnicode();
+            writeable.Dispose();
+            return retVal;
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

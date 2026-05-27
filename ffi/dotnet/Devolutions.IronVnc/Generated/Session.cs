@@ -290,6 +290,22 @@ public partial class Session: IDisposable
     }
 
     /// <returns>
+    /// A <c>PointerIcon</c> allocated on Rust side.
+    /// </returns>
+    public PointerIcon GetPointerIcon()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("Session");
+            }
+            Raw.PointerIcon* retVal = Raw.Session.GetPointerIcon(_inner);
+            return new PointerIcon(retVal);
+        }
+    }
+
+    /// <returns>
     /// A <c>Displays</c> allocated on Rust side.
     /// </returns>
     public Displays GetDisplays()

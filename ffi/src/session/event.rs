@@ -1,5 +1,9 @@
 #[diplomat::bridge]
 pub mod ffi {
+    use core::fmt::Write as _;
+
+    use diplomat_runtime::DiplomatWriteable;
+
     use crate::core::write_buf::ffi::WriteBuf;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
     use crate::session::ffi::Session;
@@ -108,6 +112,16 @@ pub mod ffi {
                 _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
             }
         }
+
+        /// Extract the clipboard payload from a `Clipboard` event. The event is consumed.
+        /// Returns `IncorrectEnumType` if called on any other variant.
+        pub fn get_clipboard(&mut self) -> Result<Box<Clipboard>, Box<IronVncError>> {
+            let event = consume!(self);
+            match event {
+                ironvnc::session::SessionEvent::Clipboard(clipboard) => Ok(Box::new(Clipboard(clipboard))),
+                _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
+            }
+        }
     }
 
     #[diplomat::opaque]
@@ -193,4 +207,35 @@ pub mod ffi {
 
     #[diplomat::opaque]
     pub struct Clipboard(pub ironvnc_clipboard_types::Clipboard);
+
+    /// Discriminator for the [`Clipboard`] payload. Only `Text` is fully unwrapped on
+    /// the FFI today; `Extended` is reported for forward-compat but its inner
+    /// `ExtendedClipboard` variants (Capabilities / Request / Peek / Notify / Provide)
+    /// are not yet exposed across the boundary.
+    pub enum ClipboardKind {
+        Text,
+        Extended,
+    }
+
+    impl Clipboard {
+        pub fn get_kind(&self) -> ClipboardKind {
+            match &self.0 {
+                ironvnc_clipboard_types::Clipboard::Text(_) => ClipboardKind::Text,
+                ironvnc_clipboard_types::Clipboard::Extended(_) => ClipboardKind::Extended,
+            }
+        }
+
+        /// Writes the UTF-8 text payload into `out`. Returns `IncorrectEnumType` when
+        /// the variant is `Extended` — call [`Clipboard::get_kind`] first to avoid that.
+        pub fn get_text(&self, out: &mut DiplomatWriteable) -> Result<(), Box<IronVncError>> {
+            match &self.0 {
+                ironvnc_clipboard_types::Clipboard::Text(text) => {
+                    let _ = write!(out, "{text}");
+                    out.flush();
+                    Ok(())
+                }
+                _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
+            }
+        }
+    }
 }

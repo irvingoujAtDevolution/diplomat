@@ -43,6 +43,9 @@ public partial struct Action
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Action_ard_scroll_wheel", ExactSpelling = true)]
     public static unsafe extern Action* ArdScrollWheel(short deltaX, short deltaY, short deltaZ, uint fixedDeltaX, uint fixedDeltaY, uint fixedDeltaZ, uint pointDeltaX, uint pointDeltaY, uint pointDeltaZ, uint scrollPhase, uint momentumPhase, uint scrollCount, uint flags);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Action_send_clipboard_text", ExactSpelling = true)]
+    public static unsafe extern Action* SendClipboardText(byte* text, nuint textSz);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Action_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(Action* self);
 }
