@@ -16,7 +16,7 @@ where
 
 impl From<anyhow::Error> for Box<ffi::IronVncError> {
     fn from(error: anyhow::Error) -> Self {
-        let repr = error.to_string();
+        let repr = format!("{error:#}");
         let kind = IronVncErrorKind::Generic;
         Box::new(ffi::IronVncError(IronVncErrorInner { repr, kind }))
     }

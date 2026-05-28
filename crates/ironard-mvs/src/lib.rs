@@ -238,7 +238,8 @@ impl MvsDecoder {
                             tile_id - 1
                         };
 
-                        let match_tile = Tile::new(match_id, self.tiles_per_row).normalize_tile_region(region)?;
+                        let match_tile =
+                            Tile::new(match_id, self.tiles_per_row).normalize_tile_framebuffer(framebuffer)?;
 
                         copy_tile(tile, match_tile, framebuffer);
                         let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
@@ -253,7 +254,12 @@ impl MvsDecoder {
                                 .with_reason(format!("tile_id: {tile_id}, tiles_per_row: {}", self.tiles_per_row)),
                         })?;
 
-                        let match_tile = Tile::new(match_id, self.tiles_per_row).normalize_tile_region(region)?;
+                        // Same framebuffer-scoped check as LastMatch above: UpperMatch
+                        // necessarily references the row above the current tile, which is
+                        // outside the region when the current tile is on the region's top
+                        // row.
+                        let match_tile =
+                            Tile::new(match_id, self.tiles_per_row).normalize_tile_framebuffer(framebuffer)?;
 
                         copy_tile(tile, match_tile, framebuffer);
                         let tile = self.tiles.get_mut(tile_id).ok_or_else(|| Error::Other {
