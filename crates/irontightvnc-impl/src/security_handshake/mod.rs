@@ -24,8 +24,8 @@ type TightSecuritySubtypeHandshake = Box<dyn SecurityHandshake<TightSecuritySubt
 #[derive(Debug, Default)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct TightAuthIdentity {
-    username: String,
-    password: Secret<String>,
+    pub(super) username: Option<String>,
+    pub(super) password: Option<Secret<String>>,
 }
 
 impl TryFrom<&mut GenericAuthIdentity> for TightAuthIdentity {
@@ -35,29 +35,35 @@ impl TryFrom<&mut GenericAuthIdentity> for TightAuthIdentity {
         let GenericAuthIdentity { username, password, .. } = value;
 
         Ok(Self {
-            username: username
-                .take()
-                .ok_or_else(|| ConnectorError::bad_credentials("username is required for Tight authentication"))?,
-            password: password
-                .take()
-                .ok_or_else(|| ConnectorError::bad_credentials("password is required for Tight authentication"))?,
+            username: username.take(),
+            password: password.take(),
         })
     }
 }
 
-impl From<TightAuthIdentity> for VncAuthenticationAuthIdentity {
-    fn from(value: TightAuthIdentity) -> Self {
-        let TightAuthIdentity { password, .. } = value;
+impl TryFrom<TightAuthIdentity> for VncAuthenticationAuthIdentity {
+    type Error = ConnectorError;
 
-        VncAuthenticationAuthIdentity::new(password.map())
+    fn try_from(value: TightAuthIdentity) -> Result<Self, Self::Error> {
+        let password = value
+            .password
+            .ok_or_else(|| ConnectorError::bad_credentials("password is required for Tight VNC authentication"))?;
+
+        Ok(VncAuthenticationAuthIdentity::new(password.map()))
     }
 }
 
-impl From<TightAuthIdentity> for VeNCryptAuthIdentity {
-    fn from(value: TightAuthIdentity) -> Self {
-        let TightAuthIdentity { username, password } = value;
+impl TryFrom<TightAuthIdentity> for VeNCryptAuthIdentity {
+    type Error = ConnectorError;
 
-        VeNCryptAuthIdentity::new(username, password)
+    fn try_from(value: TightAuthIdentity) -> Result<Self, Self::Error> {
+        let TightAuthIdentity { username, password } = value;
+        let username = username
+            .ok_or_else(|| ConnectorError::bad_credentials("username is required for Tight VeNCrypt authentication"))?;
+        let password = password
+            .ok_or_else(|| ConnectorError::bad_credentials("password is required for Tight VeNCrypt authentication"))?;
+
+        Ok(VeNCryptAuthIdentity::new(username, password))
     }
 }
 
@@ -193,7 +199,7 @@ impl Sequence for TightSecurityHandshake {
                 // If number-of-auth-types is non-zero, the client has to request an authentication type from the list
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#723tight-security-type
                 let next_state = if !security_subtypes.is_empty() {
-                    let handshake = select_security_subtype(&security_subtypes, mem::take(&mut self.auth_identity))
+                    let handshake = select_security_subtype(&security_subtypes, mem::take(&mut self.auth_identity))?
                         .ok_or_else(|| ConnectorError::general("server did not send any supported security subtype"))?;
 
                     let security_subtype = handshake.security_type();
@@ -393,27 +399,27 @@ fn select_tunnel(tunnels: &[TightTunnelCapability]) -> Option<TightTunnelCapabil
 fn select_security_subtype(
     security_subtypes: &[TightSecuritySubtype],
     identity: TightAuthIdentity,
-) -> Option<TightSecuritySubtypeHandshake> {
+) -> ConnectorResult<Option<TightSecuritySubtypeHandshake>> {
     // Since the server sends security subtypes in order of preference, we should select the first supported one.
     for subtype in security_subtypes {
         match *subtype {
-            TightSecuritySubtype::NONE => return Some(Box::new(TightNoSecurityHandshake::new())),
+            TightSecuritySubtype::NONE => return Ok(Some(Box::new(TightNoSecurityHandshake::new()))),
             TightSecuritySubtype::VNC_AUTHENTICATION => {
-                return Some(Box::new(TightVncAuthenticationHandshake::new(
-                    VncAuthenticationHandshake::new(identity.into()),
-                )));
+                return Ok(Some(Box::new(TightVncAuthenticationHandshake::new(
+                    VncAuthenticationHandshake::new(identity.try_into()?),
+                ))));
             }
             TightSecuritySubtype::VENCRYPT => {
-                return Some(Box::new(TightVeNCryptSecurityHandshake::new(
-                    VeNCryptSecurityHandshake::new(identity.into()),
-                )));
+                return Ok(Some(Box::new(TightVeNCryptSecurityHandshake::new(
+                    VeNCryptSecurityHandshake::new(identity.try_into()?),
+                ))));
             }
             TightSecuritySubtype::UNIX_LOGIN_AUTHENTICATION => {
-                return Some(Box::new(TightUnixLoginSecurityHandshake::new(identity)));
+                return Ok(Some(Box::new(TightUnixLoginSecurityHandshake::try_new(identity)?)));
             }
             _ => (),
         };
     }
 
-    None
+    Ok(None)
 }

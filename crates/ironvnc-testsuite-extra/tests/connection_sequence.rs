@@ -1026,6 +1026,41 @@ fn v38_tight_vnc_security_case() -> TestCase {
     }
 }
 
+// Regression: when the server advertises TIGHT and the negotiated sub-auth is
+// VNC_AUTHENTICATION (password-only), the connector must not require a username.
+fn v38_tight_vnc_security_password_only_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VNC_AUTHENTICATION],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Ok)
+            .with(tight_server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: Box::new(tight_server_init()),
+            authenticated_data: None,
+        },
+    }
+}
+
 fn v38_tight_unix_login_security_case() -> TestCase {
     TestCase {
         stream: MockStream::new()
@@ -1321,6 +1356,7 @@ fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
 #[case::v38_real_authentication(v38_real_authentication_case())]
 #[case::v38_tight_none_security(v38_tight_none_security_case())]
 #[case::v38_tight_vnc_security(v38_tight_vnc_security_case())]
+#[case::v38_tight_vnc_security_password_only(v38_tight_vnc_security_password_only_case())]
 #[case::v38_tight_unix_login_security(v38_tight_unix_login_security_case())]
 #[case::v38_tight_vencrypt_none_security(v38_tight_vencrypt_none_security_case())]
 #[case::v38_tight_vencrypt_vnc_security(v38_tight_vencrypt_vnc_security_case())]

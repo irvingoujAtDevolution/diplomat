@@ -1,10 +1,11 @@
+use alloc::string::String;
 use core::any::Any;
 
 use irontightvnc_pdu::{TightSecuritySubtype, TightUnixLoginCredentials};
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt as _, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
 };
-use ironvnc_core::{Encode as _, WriteBuf};
+use ironvnc_core::{Encode as _, Secret, WriteBuf};
 
 use crate::TightAuthIdentity;
 
@@ -36,16 +37,26 @@ impl State for TightUnixLoginAuthState {
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub(super) struct TightUnixLoginSecurityHandshake {
-    auth_identity: TightAuthIdentity,
+    username: String,
+    password: Secret<String>,
     state: TightUnixLoginAuthState,
 }
 
 impl TightUnixLoginSecurityHandshake {
-    pub(super) fn new(auth_identity: TightAuthIdentity) -> Self {
-        Self {
-            auth_identity,
+    pub(super) fn try_new(identity: TightAuthIdentity) -> ConnectorResult<Self> {
+        let TightAuthIdentity { username, password } = identity;
+        let username = username.ok_or_else(|| {
+            ConnectorError::bad_credentials("username is required for Tight Unix Login authentication")
+        })?;
+        let password = password.ok_or_else(|| {
+            ConnectorError::bad_credentials("password is required for Tight Unix Login authentication")
+        })?;
+
+        Ok(Self {
+            username,
+            password,
             state: TightUnixLoginAuthState::default(),
-        }
+        })
     }
 }
 
@@ -54,8 +65,8 @@ impl Sequence for TightUnixLoginSecurityHandshake {
         match &self.state {
             TightUnixLoginAuthState::Credentials => {
                 let written = TightUnixLoginCredentials {
-                    username: self.auth_identity.username.as_str().into(),
-                    password: self.auth_identity.password.as_ref().as_str().into(),
+                    username: self.username.as_str().into(),
+                    password: self.password.as_ref().as_str().into(),
                 }
                 .encode_buf(output)
                 .map_err(ConnectorError::payload)?;
