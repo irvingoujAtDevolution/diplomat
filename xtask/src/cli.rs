@@ -18,7 +18,8 @@ TASKS:
   check wasm          Ensures wasm module is compatible for the web
   check locks         Checks for lock files that needs to be updated
   web install         Install dependencies required to build Web Client
-  web build           Build WASM target and Web Client
+  web build [--dev]
+                      Build WASM target and Web Client
   fuzz install        Installs required dependencies for fuzzing
   fuzz run            Fuzz all targets for a few seconds
   fuzz corpus-min [--target <NAME>]
@@ -85,7 +86,9 @@ pub enum Action {
     },
     FfiBuildBindings,
     WebInstall,
-    WebBuild,
+    WebBuild {
+        dev: bool,
+    },
 }
 
 pub fn parse_args() -> anyhow::Result<Args> {
@@ -109,7 +112,9 @@ pub fn parse_args() -> anyhow::Result<Args> {
             },
             Some("web") => match args.subcommand()?.as_deref() {
                 Some("install") | None => Action::WebInstall,
-                Some("build") => Action::WebBuild,
+                Some("build") => Action::WebBuild {
+                    dev: args.contains("--dev"),
+                },
                 Some(_) => anyhow::bail!("Unknown web action"),
             },
             Some("fuzz") => match args.subcommand()?.as_deref() {
