@@ -4,13 +4,12 @@
   "email": "thepulticula@gmail.com",
   "contributors": [],
   "description": "VNC backend for iron-remote-desktop",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "main": "iron-remote-desktop-vnc.js",
   "types": "index.d.ts",
   "files": [
     "iron-remote-desktop-vnc.js",
     "index.d.ts"
   ],
-  "dependencies": {
-  }
+  "dependencies": {}
 }
