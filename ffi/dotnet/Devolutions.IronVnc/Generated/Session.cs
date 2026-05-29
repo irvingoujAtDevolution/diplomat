@@ -305,6 +305,27 @@ public partial class Session: IDisposable
         }
     }
 
+    /// <exception cref="IronVncException"></exception>
+    public void CopySubImageBgra(nuint x, nuint y, nuint width, nuint height, byte[] @out)
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("Session");
+            }
+            nuint outLength = (nuint)@out.Length;
+            fixed (byte* outPtr = @out)
+            {
+                Raw.SessionFfiResultVoidBoxIronVncError result = Raw.Session.CopySubImageBgra(_inner, x, y, width, height, outPtr, outLength);
+                if (!result.isOk)
+                {
+                    throw new IronVncException(new IronVncError(result.Err));
+                }
+            }
+        }
+    }
+
     /// <returns>
     /// A <c>Displays</c> allocated on Rust side.
     /// </returns>

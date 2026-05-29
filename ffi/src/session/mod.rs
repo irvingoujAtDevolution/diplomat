@@ -119,6 +119,76 @@ pub mod ffi {
             Box::new(PointerIcon(self.0.ctx().pointer_icon.clone()))
         }
 
+        /// Copies a rectangular region of the framebuffer straight into the
+        /// caller-supplied byte slice, in packed `BGRA8` layout. Each pixel takes four
+        /// bytes (`B, G, R, A=0xFF`), row-major, top-left first.
+        ///
+        /// This is the fast path that bypasses [`Session::get_frame_buffer`] (which
+        /// clones the entire framebuffer) and the legacy [`FrameBuffer::to_owned_sub_image`]
+        /// → [`crate::graphics::frame_buffer::ffi::ImgRegion::get_rgba_buf`] chain.
+        /// Useful for native render paths that consume BGRA (Metal `bgra8Unorm`,
+        /// Avalonia `WriteableBitmap`, Core Graphics, etc.) and want to avoid the
+        /// per-frame R↔B swap.
+        ///
+        /// A zero-area region (`width == 0` or `height == 0`) is treated as a no-op
+        /// and returns `Ok(())` without touching `out`. This mirrors the convention
+        /// in existing IronVnc consumers (web, viewer, the .NET example) which all
+        /// skip zero-width framebuffer updates rather than dispatch them.
+        ///
+        /// Returns `OutOfBounds` when the requested region (`x..x+width`,
+        /// `y..y+height`) falls outside the framebuffer, or when `x+width` /
+        /// `y+height` would overflow `usize`.
+        ///
+        /// Returns `BufferTooSmall` when `out.len() < width * height * 4`.
+        ///
+        /// The unused tail of a larger `out` is left untouched.
+        pub fn copy_sub_image_bgra(
+            &self,
+            x: usize,
+            y: usize,
+            width: usize,
+            height: usize,
+            out: &mut [u8],
+        ) -> Result<(), Box<IronVncError>> {
+            // Zero-area requests are a no-op. Important: `ImgRef::sub_image` panics
+            // with a null stride when width is zero, so we must reject before reaching
+            // it.
+            if width == 0 || height == 0 {
+                return Ok(());
+            }
+
+            let framebuffer = &self.0.ctx().framebuffer;
+
+            // Bounds: the requested region must fit inside the framebuffer.
+            let right = x.checked_add(width).ok_or(IronVncErrorKind::OutOfBounds)?;
+            let bottom = y.checked_add(height).ok_or(IronVncErrorKind::OutOfBounds)?;
+            if right > framebuffer.width() || bottom > framebuffer.height() {
+                return Err(IronVncErrorKind::OutOfBounds.into());
+            }
+
+            // Bounds: the destination must hold width * height * 4 bytes.
+            let required = width
+                .checked_mul(height)
+                .and_then(|p| p.checked_mul(4))
+                .ok_or(IronVncErrorKind::BufferTooSmall)?;
+            if out.len() < required {
+                return Err(IronVncErrorKind::BufferTooSmall.into());
+            }
+
+            let sub = framebuffer.buffer().sub_image(x, y, width, height);
+            let mut dst = 0;
+            for row in sub.rows() {
+                for px in row {
+                    out[dst] = px.b;
+                    out[dst + 1] = px.g;
+                    out[dst + 2] = px.r;
+                    out[dst + 3] = 0xFF;
+                    dst += 4;
+                }
+            }
+            Ok(())
+        }
+
         pub fn get_displays(&self) -> Box<Displays> {
             Box::new(Displays(self.0.ctx().displays.clone().into_iter().collect()))
         }

@@ -21,5 +21,6 @@ public enum IronVncErrorKind
     UnexpectedMessageType = 5,
     ConnectorError = 6,
     BufferTooSmall = 7,
-    UnknownKeyboardKey = 8,
+    OutOfBounds = 8,
+    UnknownKeyboardKey = 9,
 }

@@ -88,6 +88,8 @@ pub mod ffi {
         ConnectorError,
         #[error("Buffer too small")]
         BufferTooSmall,
+        #[error("Region outside of bounds")]
+        OutOfBounds,
         #[error("Unknown Keyboard key")]
         UnknownKeyboardKey,
     }

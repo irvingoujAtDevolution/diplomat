@@ -43,6 +43,9 @@ public partial struct Session
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_get_pointer_icon", ExactSpelling = true)]
     public static unsafe extern PointerIcon* GetPointerIcon(Session* self);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_copy_sub_image_bgra", ExactSpelling = true)]
+    public static unsafe extern SessionFfiResultVoidBoxIronVncError CopySubImageBgra(Session* self, nuint x, nuint y, nuint width, nuint height, byte* @out, nuint outSz);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "Session_get_displays", ExactSpelling = true)]
     public static unsafe extern Displays* GetDisplays(Session* self);
 
