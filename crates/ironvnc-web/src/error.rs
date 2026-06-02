@@ -1,4 +1,4 @@
-use iron_remote_desktop::IronErrorKind;
+use iron_remote_desktop::{IronErrorKind, RDCleanPathDetails};
 use ironvnc::connector::{ConnectorError, ConnectorErrorKind};
 
 pub(crate) struct IronError {
@@ -20,6 +20,10 @@ impl iron_remote_desktop::IronError for IronError {
 
     fn kind(&self) -> IronErrorKind {
         self.kind
+    }
+
+    fn rdcleanpath_details(&self) -> Option<RDCleanPathDetails> {
+        None
     }
 }
 
