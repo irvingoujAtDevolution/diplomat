@@ -5,3 +5,10 @@ bench/target
 dependencies
 .cargo/local_root
 
+# Benchmark capture corpus (large recordings, generated at runtime)
+/bench-corpus
+
+# .NET build output
+[Bb]in/
+[Oo]bj/
+

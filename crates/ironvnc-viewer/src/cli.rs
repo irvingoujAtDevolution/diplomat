@@ -1,3 +1,4 @@
+use core::time::Duration;
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -174,6 +175,66 @@ pub struct Args {
     /// instead of connecting to a real server.
     #[arg(long, conflicts_with = "record_traffic")]
     pub replay_traffic: Option<PathBuf>,
+
+    /// Write a JSON sidecar manifest capturing session-level state (protocol version, pixel
+    /// format, framebuffer size, enabled encodings) to the specified file when the session is
+    /// ignited.
+    ///
+    /// Used to replay or benchmark a recorded VNC session deterministically.
+    #[arg(long)]
+    pub record_manifest: Option<PathBuf>,
+
+    /// Write a small JSON file containing a CRC32 over the final framebuffer's canonical RGB8 bytes
+    /// (row-major, 3 bytes per pixel, no stride padding) to the specified file at session teardown.
+    ///
+    /// Used as the deterministic ground truth for benchmarking a recorded VNC session.
+    #[arg(long)]
+    pub record_checksum: Option<PathBuf>,
+
+    /// Record the traffic dump + manifest + checksum into this directory under one auto-derived,
+    /// descriptive base name (`<server>_<WxH>_<pixel-triplet>`, e.g. `Firefox_2560x1440_rgb888le`),
+    /// so the three related files share a stem and recordings can be told apart at a glance.
+    ///
+    /// Mutually exclusive with the explicit `--record-traffic` / `--record-manifest` /
+    /// `--record-checksum` paths. Direct (non-tunnel) connections only.
+    #[arg(long, conflicts_with_all = ["record_traffic", "record_manifest", "record_checksum", "replay_traffic"])]
+    pub record_dir: Option<PathBuf>,
+
+    /// Gracefully end the active session after this many seconds.
+    ///
+    /// Intended for headless / scripted runs (e.g. benchmark corpus recording). When the timer
+    /// fires, the main loop breaks and the normal teardown path runs — flushing any recording
+    /// (`--record-traffic`) and writing the final-framebuffer checksum (`--record-checksum`).
+    #[arg(long, value_parser = parse_exit_after_secs)]
+    pub exit_after_secs: Option<Duration>,
+}
+
+/// Parses `--exit-after-secs`, rejecting values that cannot become a `Duration` up front. Without
+/// this, `Duration::from_secs_f64` would panic on negative/NaN/infinite/overflowing input instead
+/// of yielding a clean CLI error.
+fn parse_exit_after_secs(s: &str) -> Result<Duration, String> {
+    let value: f64 = s.parse().map_err(|e| format!("invalid number: {e}"))?;
+    Duration::try_from_secs_f64(value).map_err(|_| "must be a finite, non-negative duration in range".to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use core::time::Duration;
+
+    use super::parse_exit_after_secs;
+
+    #[test]
+    fn parse_exit_after_secs_accepts_fractional_seconds() {
+        assert_eq!(parse_exit_after_secs("1.5").unwrap(), Duration::from_millis(1500));
+    }
+
+    #[test]
+    fn parse_exit_after_secs_rejects_values_that_would_panic() {
+        assert!(parse_exit_after_secs("-1").is_err());
+        assert!(parse_exit_after_secs("NaN").is_err());
+        assert!(parse_exit_after_secs("inf").is_err());
+        assert!(parse_exit_after_secs("1e30").is_err());
+    }
 }
 
 #[derive(Subcommand, Debug)]

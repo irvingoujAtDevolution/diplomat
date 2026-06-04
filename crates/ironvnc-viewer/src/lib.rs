@@ -11,6 +11,7 @@ mod dump;
 pub mod file_transfer;
 pub mod file_transfer_ui;
 pub mod idrac_https_client;
+mod manifest;
 pub mod select_display;
 pub mod session;
 pub mod vmrc_https_client;

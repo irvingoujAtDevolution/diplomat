@@ -207,6 +207,10 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         dump: Dump {
             record: args.record_traffic,
             replay: args.replay_traffic,
+            manifest: args.record_manifest,
+            checksum: args.record_checksum,
+            record_dir: args.record_dir,
         },
+        exit_after: args.exit_after_secs,
     })
 }

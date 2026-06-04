@@ -1,52 +1,198 @@
 use core::pin::{Pin, pin};
 use core::task::{Context, Poll};
+use core::time::Duration;
 use std::fs::File;
 use std::io::{Error, Write as _};
 use std::path::PathBuf;
+use std::sync::mpsc::{Receiver as StdReceiver, RecvTimeoutError};
+use std::thread::JoinHandle;
 
 use anyhow::Context as _;
 use memmap2::Mmap;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::Sender;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
-const RECORD_CHANNEL_BUFFER_SIZE: usize = 1028;
+/// Bounded capacity (in messages) of the capture channel. The disk writer normally keeps up easily
+/// — VNC traffic is only a few MB/s — so this is reached only if the sink is pathologically slow or
+/// wedged, in which case the producer fails loud rather than growing memory without bound.
+const RECORD_QUEUE_CAPACITY: usize = 2048;
+
+/// Upper bound on how long `Drop` waits for the writer thread to flush and finish. Prevents a
+/// writer wedged on a hung sink (e.g. a stale network mount) from hanging process exit forever.
+const WRITER_JOIN_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Message to the recording writer thread.
+enum WriterMsg {
+    /// A block of captured bytes to write (or buffer in memory until the file is opened).
+    Data(Vec<u8>),
+    /// Open the output file at this path, flushing any bytes buffered so far into it. Sent once for
+    /// a deferred recording (see [`RecordTraffic::new_deferred`]).
+    Open(PathBuf),
+    /// Stop the writer loop (then flush + finish). Sent by `RecordTraffic`'s `Drop` so teardown does
+    /// not depend on every sender being dropped — a deferred `OpenHandle` may still hold a clone.
+    Close,
+}
+
+/// Handle to supply a deferred recording's output path once it is known (e.g. after the VNC
+/// handshake, when the server name / framebuffer size are available). Until [`OpenHandle::open`] is
+/// called, the captured bytes are buffered in memory by the writer thread.
+pub(crate) struct OpenHandle {
+    tx: Sender<WriterMsg>,
+}
+
+impl OpenHandle {
+    /// Opens the deferred recording's file at `path`, flushing the buffered bytes into it. A no-op
+    /// if the writer thread has already gone away (session torn down early).
+    pub(crate) fn open(self, path: PathBuf) {
+        if let Err(e) = self.tx.try_send(WriterMsg::Open(path)) {
+            error!(error = %e, "Error opening deferred recording (writer gone or channel full)");
+        }
+    }
+}
 
 pub(crate) struct RecordTraffic<S> {
-    record_data_send_channel: Sender<Vec<u8>>,
+    // `Option` so `Drop` can close the channel (drop the sender) *before* joining the writer thread,
+    // which is what lets the thread's `blocking_recv` loop terminate.
+    record_data_send_channel: Option<Sender<WriterMsg>>,
+    // Owned so teardown can join it: without the join, process exit can race the background writer
+    // and truncate the capture mid-write.
+    writer_thread: Option<JoinHandle<()>>,
+    // Signalled by the writer thread right before it returns, so `Drop` can wait with a timeout
+    // instead of an unbounded `join` that could hang on a wedged sink.
+    writer_done: StdReceiver<()>,
     stream: S,
 }
 
 impl<S> RecordTraffic<S> {
+    /// Records to `output_path`, opened immediately.
     pub(crate) fn new(output_path: PathBuf, stream: S) -> anyhow::Result<Self> {
-        let mut output_file = File::create(output_path.as_path())?;
-        let (record_data_send_channel, mut record_data_recv_channel) =
-            mpsc::channel::<Vec<u8>>(RECORD_CHANNEL_BUFFER_SIZE);
-        std::thread::spawn(move || {
-            let mut write_error = false;
-            while let Some(data) = record_data_recv_channel.blocking_recv() {
-                if let Err(e) = output_file.write_all(&data) {
-                    error!("Error writing to the recording file: {}", e);
-                    write_error = true;
-                    break;
-                }
-            }
+        let output_file = File::create(output_path.as_path())?;
+        Ok(Self::spawn(stream, Some(output_file), Some(output_path)))
+    }
 
-            if write_error {
-                error!(
-                    "Session recording may be incomplete due to a write error; file: {}",
-                    output_path.display()
-                );
-            } else {
-                info!("Session recording saved to {}", output_path.display());
-            }
+    /// Records to a file opened later via the returned [`OpenHandle`]; captured bytes are buffered in
+    /// memory until then. Used by `--record-dir`, where the descriptive filename can only be derived
+    /// after the VNC handshake (server name / framebuffer size / pixel format).
+    pub(crate) fn new_deferred(stream: S) -> (Self, OpenHandle) {
+        let record = Self::spawn(stream, None, None);
+        let tx = record
+            .record_data_send_channel
+            .as_ref()
+            .expect("sender set by spawn")
+            .clone();
+        (record, OpenHandle { tx })
+    }
+
+    fn spawn(stream: S, file: Option<File>, path: Option<PathBuf>) -> Self {
+        // Bounded channel: `poll_read` runs on the async runtime and cannot block to apply real
+        // backpressure, so when the writer cannot keep up the producer fails loud (panics) rather
+        // than growing memory without bound. The disk writer normally drains far faster than VNC
+        // traffic arrives, so the bound is only ever hit if the sink is wedged. The timed join on
+        // `Drop` bounds the writer's lifetime and flushes the tail.
+        let (record_data_send_channel, record_data_recv_channel) = mpsc::channel::<WriterMsg>(RECORD_QUEUE_CAPACITY);
+        let (writer_done_tx, writer_done) = std::sync::mpsc::channel::<()>();
+        let writer_thread = std::thread::spawn(move || {
+            run_writer(record_data_recv_channel, file, path, writer_done_tx);
         });
 
-        Ok(Self {
-            record_data_send_channel,
+        Self {
+            record_data_send_channel: Some(record_data_send_channel),
+            writer_thread: Some(writer_thread),
+            writer_done,
             stream,
-        })
+        }
+    }
+}
+
+/// Background writer loop: drains [`WriterMsg`]s, writing `Data` to `file` (or buffering it in
+/// memory until an `Open` arrives when `file` is `None`), and flushes on exit.
+fn run_writer(
+    mut recv: mpsc::Receiver<WriterMsg>,
+    mut file: Option<File>,
+    mut path: Option<PathBuf>,
+    writer_done_tx: std::sync::mpsc::Sender<()>,
+) {
+    // Signals completion on drop (normal return OR panic), so `Drop`'s `recv_timeout` unblocks as
+    // soon as the writer is truly done rather than waiting the full timeout.
+    let _done = writer_done_tx;
+    let mut buffered: Vec<u8> = Vec::new();
+
+    // This is a local dev/bench recorder: any I/O failure means the capture is unusable, so we
+    // `expect`/`panic!` rather than limp on and silently produce a truncated file.
+    while let Some(msg) = recv.blocking_recv() {
+        match msg {
+            WriterMsg::Close => break,
+            WriterMsg::Open(new_path) => {
+                let mut f = File::create(&new_path)
+                    .unwrap_or_else(|e| panic!("create recording file {}: {e}", new_path.display()));
+                if !buffered.is_empty() {
+                    f.write_all(&buffered).expect("flush buffered recording data");
+                    buffered = Vec::new();
+                }
+                file = Some(f);
+                path = Some(new_path);
+            }
+            WriterMsg::Data(data) => match &mut file {
+                Some(f) => f.write_all(&data).expect("write recording data to file"),
+                // Deferred recording, before `Open`: buffer in memory.
+                None => buffered.extend_from_slice(&data),
+            },
+        }
+    }
+
+    if let Some(mut f) = file {
+        // Flush the OS buffers before the file handle goes away, so a graceful teardown leaves a
+        // complete capture on disk.
+        f.flush().expect("flush recording file");
+    } else if !buffered.is_empty() {
+        // Deferred recording that never received an `Open` (session ended before the handshake): the
+        // buffered bytes have nowhere to go.
+        warn!(
+            buffered_bytes = buffered.len(),
+            "Deferred recording was never opened; buffered capture bytes discarded"
+        );
+    }
+
+    let dest = path.map_or_else(|| "(unopened)".to_owned(), |p| p.display().to_string());
+    info!(file = %dest, "Session recording saved");
+}
+
+impl<S> Drop for RecordTraffic<S> {
+    fn drop(&mut self) {
+        // Tell the writer to stop, then drop our sender. We send an explicit `Close` rather than rely
+        // on the channel closing: a deferred recording's `OpenHandle` may still hold a sender clone
+        // (e.g. the handshake failed before `open` consumed it), in which case the channel would NOT
+        // close and the writer's `blocking_recv` would never return `None` — making the join below
+        // wait the full timeout. `Close` makes the writer's loop exit immediately either way.
+        if let Some(sender) = self.record_data_send_channel.take() {
+            let _ = sender.try_send(WriterMsg::Close);
+        }
+
+        let Some(handle) = self.writer_thread.take() else {
+            return;
+        };
+
+        // Bounded wait: the writer signals `writer_done` on return. If it does not finish within the
+        // timeout (e.g. blocked in `write_all`/`flush` on a hung sink), give up and detach the thread
+        // rather than hanging process exit on an un-timeoutable `join`.
+        match self.writer_done.recv_timeout(WRITER_JOIN_TIMEOUT) {
+            Ok(()) | Err(RecvTimeoutError::Disconnected) => {
+                // Writer signalled completion (or the sender was dropped): the join is now instant.
+                if handle.join().is_err() {
+                    error!("Recording writer thread panicked; capture may be incomplete");
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                error!(
+                    timeout_secs = WRITER_JOIN_TIMEOUT.as_secs(),
+                    "Recording writer thread did not finish within the timeout (sink may be stalled); \
+                     detaching, capture may be incomplete"
+                );
+                // Intentionally drop `handle` without joining so exit is not blocked.
+            }
+        }
     }
 }
 
@@ -78,8 +224,14 @@ impl<S: AsyncRead + Unpin> AsyncRead for RecordTraffic<S> {
                 if read != 0 {
                     // Write the read data to the output file.
                     let block_to_record = buf.filled()[buf_filled_before..][..read].to_vec();
-                    if let Err(e) = this.record_data_send_channel.blocking_send(block_to_record) {
-                        error!("Error sending recorded data: {}", e);
+                    if let Some(sender) = &this.record_data_send_channel {
+                        // Hand the block to the writer thread. A full channel means the disk writer
+                        // cannot keep up; a closed one means it has died. This is a local dev/bench
+                        // recorder, so fail loud rather than balloon memory or silently drop capture
+                        // bytes (which would corrupt the recording).
+                        if let Err(e) = sender.try_send(WriterMsg::Data(block_to_record)) {
+                            panic!("recording capture channel send failed (writer stalled or gone): {e}");
+                        }
                     }
                 }
                 Poll::Ready(Ok(()))

@@ -40,6 +40,20 @@ impl<S> Framed<S> {
     pub fn peek(&self) -> &[u8] {
         &self.buf
     }
+
+    /// Decodes a single frame already present in the internal buffer, WITHOUT reading any new
+    /// bytes from the underlying stream. Returns `None` when no complete frame is currently
+    /// buffered.
+    ///
+    /// Used to drain frames that have already been received (and recorded) but not yet processed —
+    /// e.g. on a graceful `--exit-after-secs` shutdown, so the final framebuffer reflects exactly
+    /// the bytes captured by `RecordTraffic`.
+    pub fn try_decode_buffered_frame<F>(&mut self, find_frame_length_fn: F) -> io::Result<Option<Bytes>>
+    where
+        F: FnOnce(&[u8]) -> Result<Option<usize>, ironvnc_core::Error>,
+    {
+        Ok(ironvnc_core::decode_frame(&mut self.buf, find_frame_length_fn)?)
+    }
 }
 
 impl<S> Framed<S>
@@ -161,5 +175,43 @@ where
         self.stream.write_all(buf).await?;
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bytes::BytesMut;
+
+    use super::Framed;
+
+    #[test]
+    fn try_decode_buffered_frame_decodes_one_complete_frame() {
+        let mut framed = Framed {
+            stream: (),
+            buf: BytesMut::from(&b"abcde"[..]),
+        };
+
+        let frame = framed
+            .try_decode_buffered_frame(|src| Ok((src.len() >= 3).then_some(3)))
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(&*frame, b"abc");
+        assert_eq!(&*framed.buf, b"de");
+    }
+
+    #[test]
+    fn try_decode_buffered_frame_returns_none_for_incomplete_frame() {
+        let mut framed = Framed {
+            stream: (),
+            buf: BytesMut::from(&b"ab"[..]),
+        };
+
+        let frame = framed
+            .try_decode_buffered_frame(|src| Ok((src.len() >= 3).then_some(3)))
+            .unwrap();
+
+        assert!(frame.is_none());
+        assert_eq!(&*framed.buf, b"ab");
     }
 }

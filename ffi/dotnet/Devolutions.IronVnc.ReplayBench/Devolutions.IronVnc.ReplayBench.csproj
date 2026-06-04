@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Devolutions.IronVnc.ReplayBench</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Devolutions.IronVnc/Devolutions.IronVnc.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.IO.Hashing" Version="8.0.0" />
+  </ItemGroup>
+
+  <!--
+    Copy the native lib next to the exe. The Devolutions.IronVnc .targets that normally does this
+    is a NuGet build/-folder import that only fires for PackageReference consumers, not the
+    ProjectReference we use here. xtask (`cargo xtask ffi build`) produces the lib at
+    dependencies/runtimes/<rid>/native/, so we copy from there into the app base directory where
+    the .NET native loader probes.
+  -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <None Include="$(MSBuildThisFileDirectory)..\..\..\dependencies\runtimes\win-x64\native\DevolutionsIronVnc.dll">
+      <Link>DevolutionsIronVnc.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </None>
+  </ItemGroup>
+
+</Project>

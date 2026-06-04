@@ -1,6 +1,7 @@
 use core::any::Any;
+use core::time::Duration;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context as _, bail};
@@ -64,15 +65,21 @@ use tracing::{debug, error, info, instrument, trace, warn};
 
 use crate::certificate_verification;
 use crate::cli::IDracCommand;
-use crate::dump::{RecordTraffic, ReplayTraffic};
+use crate::dump::{OpenHandle, RecordTraffic, ReplayTraffic};
 use crate::file_transfer::{NativeFileSystemProvider, NativeZipArchiver};
 use crate::idrac_https_client::IdracHttpsClient;
+use crate::manifest::{self, EncodingManifest, PixelFormatManifest, SessionManifest};
 use crate::vmrc_https_client::VmrcHttpsClient;
 use crate::vnc_ui_event_handler::VncUiEventHandler;
 
 pub struct Dump {
     pub record: Option<PathBuf>,
     pub replay: Option<PathBuf>,
+    pub manifest: Option<PathBuf>,
+    pub checksum: Option<PathBuf>,
+    /// `--record-dir`: record the `.vnc` + manifest + checksum into this directory under one
+    /// session-derived base name. Mutually exclusive with the explicit `--record-*` paths.
+    pub record_dir: Option<PathBuf>,
 }
 
 pub struct SessionOptions {
@@ -91,6 +98,8 @@ pub struct SessionOptions {
     pub idrac_command: Option<IDracCommand>,
     pub wheel_speed_factor: f32,
     pub dump: Dump,
+    /// Gracefully end the active session after this duration. See `--exit-after-secs`.
+    pub exit_after: Option<Duration>,
 }
 
 pub struct VncSession {
@@ -203,7 +212,10 @@ impl TunnelSettings {
 
         trace!("WSS connection established");
 
-        connect_vnc(host, auth_identity, framed).await
+        // The tunnel transport is always TLS/WebSocket; the `transport_upgraded` flag from connect_vnc
+        // is therefore irrelevant here (the caller marks tunnel captures unreplayable).
+        let (connection_result, erased, _) = connect_vnc(host, auth_identity, framed).await?;
+        Ok((connection_result, erased))
     }
 
     async fn connect_to_idrac_tunnel(
@@ -253,7 +265,7 @@ impl TunnelSettings {
 
         trace!("WSS connection established");
 
-        let (connection_result, erased) = connect_vnc(host, auth_identity, framed).await?;
+        let (connection_result, erased, _) = connect_vnc(host, auth_identity, framed).await?;
         let mut idrac_connection_result = None;
 
         let erased: Box<dyn Any> = erased.into_inner_no_leftover();
@@ -372,7 +384,7 @@ impl VncSession {
             host,
             port,
             auth_identity,
-            options,
+            mut options,
             tunnel_settings,
         } = self;
 
@@ -382,7 +394,7 @@ impl VncSession {
             .await
             .context("connect");
 
-        let (connection_result, mut framed, idrac_data) = match connect_result {
+        let (connection_result, mut framed, idrac_data, transport_upgraded, open_handle) = match connect_result {
             Ok(value) => value,
             Err(error) => {
                 frontend_handle.emit_connection_failure(error);
@@ -402,15 +414,49 @@ impl VncSession {
             connection_result.server_init.framebuffer_height(),
         );
 
+        // `--record-dir`: now that the handshake is done and `server_init` is known, derive the
+        // descriptive base name, open the deferred `.vnc` recording, and point the manifest +
+        // checksum sidecars at the matching filenames so all three share one base.
+        if let Some(record_dir) = options.dump.record_dir.clone() {
+            let server_init = &connection_result.server_init;
+            // The triplet reflects the server's wire pixel format (what the recorded bytes are in).
+            // It can differ from the manifest's negotiated current-display format only if a custom
+            // source format was requested — which the replay harness rejects anyway.
+            let base = manifest::derive_base_name(
+                &String::from_utf8_lossy(server_init.name().as_bytes()),
+                usize::from(server_init.framebuffer_width()),
+                usize::from(server_init.framebuffer_height()),
+                &server_init.pixel_format(),
+            );
+            if let Some(handle) = open_handle {
+                handle.open(record_dir.join(format!("{base}.vnc")));
+            }
+            options.dump.manifest = Some(record_dir.join(format!("{base}.json")));
+            options.dump.checksum = Some(record_dir.join(format!("{base}.checksum.json")));
+            info!(dir = %record_dir.display(), %base, "recording session to auto-named files");
+        }
+
         let wheel_speed_factor = options.wheel_speed_factor;
 
         info!("Start active session");
 
+        // Snapshot the checksum path before `options` is moved into `ignite_session`; it is consumed
+        // at session teardown to record the final-framebuffer ground-truth checksum.
+        let checksum_path = options.dump.checksum.clone();
+        // Snapshot the optional graceful-exit timer before `options` is moved.
+        let exit_after = options.exit_after;
+
         let run_session = || async {
-            let (session, ready_to_process) =
-                ignite_session(&mut framed, &frontend_handle, connection_result, options, idrac_data)
-                    .await
-                    .context("ignite session")?;
+            let (session, ready_to_process) = ignite_session(
+                &mut framed,
+                &frontend_handle,
+                connection_result,
+                options,
+                idrac_data,
+                transport_upgraded,
+            )
+            .await
+            .context("ignite session")?;
 
             active_session(
                 framed,
@@ -419,6 +465,8 @@ impl VncSession {
                 session,
                 wheel_speed_factor,
                 ready_to_process,
+                checksum_path,
+                exit_after,
             )
             .await
             .context("active session")?;
@@ -442,6 +490,12 @@ async fn connect(
     ConnectionResult,
     LocalTokioFramed<ErasedReadWrite>,
     Option<IdracConnectionResult>,
+    // `transport_upgraded`: true when the stream was wrapped in TLS/RA2, so a raw-stream recording is
+    // encrypted and not wire-level replayable. Tunnels (VMRC/iDRAC) always count as upgraded.
+    bool,
+    // `--record-dir` deferred-recording handle: the caller supplies the descriptive `.vnc` path once
+    // `server_init` is known. `None` unless `--record-dir` is set on a direct (non-tunnel) connection.
+    Option<OpenHandle>,
 )> {
     match tunnel_settings {
         None => {
@@ -454,31 +508,46 @@ async fn connect(
                 Box::new(stream)
             };
 
-            let framed = if let Some(ref record_path) = dump.record {
-                #[expect(
-                    clippy::as_conversions,
-                    reason = "`as` cast is essential to help compiler infer the target type"
-                )]
-                LocalTokioFramed::new(Box::new(RecordTraffic::new(record_path.clone(), stream)?) as ErasedReadWrite)
+            // `--record-dir`: defer the .vnc open until the caller derives the name post-handshake.
+            // Otherwise honour the explicit `--record-traffic` path, or don't record.
+            #[expect(
+                clippy::as_conversions,
+                reason = "`as` cast is essential to help compiler infer the target type"
+            )]
+            let (framed, open_handle) = if dump.record_dir.is_some() {
+                let (record, handle) = RecordTraffic::new_deferred(stream);
+                (LocalTokioFramed::new(Box::new(record) as ErasedReadWrite), Some(handle))
+            } else if let Some(ref record_path) = dump.record {
+                let record = RecordTraffic::new(record_path.clone(), stream)?;
+                (LocalTokioFramed::new(Box::new(record) as ErasedReadWrite), None)
             } else {
-                LocalTokioFramed::new(stream)
+                (LocalTokioFramed::new(stream), None)
             };
 
             trace!("TCP connection established");
 
-            let (connection_result, erased) = connect_vnc(host, auth_identity, framed).await?;
+            let (connection_result, erased, transport_upgraded) = connect_vnc(host, auth_identity, framed).await?;
 
-            Ok((connection_result, erased, None))
+            Ok((connection_result, erased, None, transport_upgraded, open_handle))
         }
-        Some(tunnel_settings) => tunnel_settings.connect_to_tunnel(host, port, auth_identity).await,
+        Some(tunnel_settings) => {
+            let (connection_result, framed, idrac) =
+                tunnel_settings.connect_to_tunnel(host, port, auth_identity).await?;
+            // Tunnels run over TLS/WebSocket; their captures are not wire-level replayable, and the
+            // raw stream is not recorded, so there is no deferred .vnc handle.
+            Ok((connection_result, framed, idrac, true, None))
+        }
     }
 }
 
+/// Returns `(connection_result, framed, transport_upgraded)`. `transport_upgraded` is true when the
+/// VNC security handshake wrapped the stream in TLS (VeNCrypt) or RA2 — meaning any traffic recorded
+/// at the raw stream layer is encrypted and cannot be wire-level replayed.
 async fn connect_vnc<S>(
     host: String,
     auth_identity: GenericAuthIdentity,
     mut framed: LocalTokioFramed<S>,
-) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>)>
+) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>, bool)>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + 'static,
 {
@@ -499,7 +568,7 @@ where
             let stream = framed.into_inner();
             let erased: LocalTokioFramed<ErasedReadWrite> =
                 LocalTokioFramed::new_with_leftover(Box::new(stream.0), stream.1);
-            return Ok((result, erased));
+            return Ok((result, erased, false));
         }
         ConnectionState::TransportUpgrade(upgrade_type) => {
             let stream = framed.into_inner_no_leftover();
@@ -544,11 +613,41 @@ where
         .context("VNC connection sequence failed")?;
 
     match connection_state {
-        ConnectionState::Connected(result) => Ok((result, upgraded)),
+        ConnectionState::Connected(result) => Ok((result, upgraded, true)),
         ConnectionState::TransportUpgrade(_) => {
             bail!("double security upgrade attempted (this is a bug?)")
         }
     }
+}
+
+/// Builds the manifest's enabled-encoding list: the requested set (sorted by id for byte-reproducible
+/// output), plus — for ARD sessions — the effective genuine encoding implied by the quality mode
+/// (which isn't in the user's explicit set). Mirrors the ARD branch of `with_encoding_filter`, so the
+/// C# harness can correctly reject unsupported ARD-quality captures (ZLIB_THOUSANDS / ZLIB_16GRAY /
+/// ZLIB_HALFTONE).
+fn enabled_encodings_manifest(
+    requested: &HashSet<EncodingId>,
+    version: ProtocolVersion,
+    quality_mode: ArdQualityMode,
+) -> Vec<EncodingManifest> {
+    let mut encodings: Vec<EncodingManifest> = requested.iter().copied().map(EncodingManifest::from).collect();
+
+    if version == ProtocolVersion::V_ARD {
+        let effective = match quality_mode {
+            ArdQualityMode::Adaptive => EncodingId::ARD_MVS,
+            ArdQualityMode::High => EncodingId::ZLIB_THOUSANDS,
+            ArdQualityMode::Medium => EncodingId::ZLIB_16GRAY,
+            ArdQualityMode::Low => EncodingId::ZLIB_HALFTONE,
+            ArdQualityMode::Full => EncodingId::ZLIB,
+        };
+        let effective_manifest = EncodingManifest::from(effective);
+        if !encodings.iter().any(|e| e.id == effective_manifest.id) {
+            encodings.push(effective_manifest);
+        }
+    }
+
+    encodings.sort_by_key(|e| e.id);
+    encodings
 }
 
 async fn ignite_session(
@@ -557,6 +656,7 @@ async fn ignite_session(
     connection_result: ConnectionResult,
     options: SessionOptions,
     idrac_connection_result: Option<IdracConnectionResult>,
+    transport_upgraded: bool,
 ) -> anyhow::Result<(Session, ReadyToProcess)> {
     let ConnectionResult {
         version,
@@ -566,6 +666,14 @@ async fn ignite_session(
     } = connection_result;
 
     let mut builder = Session::builder(server_init.boxed_clone());
+
+    // Snapshot what the manifest needs before `options` is partially moved into the encoding filter
+    // closure below.
+    let enabled_encodings_snapshot = options.enabled_encodings.clone();
+    let source_pixel_format_requested = options.source_pixel_format.is_some();
+    let resolution_quality_snapshot = options.resolution_quality;
+    let quality_mode_snapshot = options.quality_mode;
+    let manifest_path = options.dump.manifest.clone();
 
     let enabled_encodings = &options.enabled_encodings;
 
@@ -767,6 +875,35 @@ async fn ignite_session(
         transfer_session_state(&mut result.session, &mut session);
     };
 
+    if let Some(manifest_path) = &manifest_path {
+        let ctx = session.ctx();
+        let manifest = SessionManifest {
+            protocol_version: version.to_string(),
+            server_name: String::from_utf8_lossy(ctx.server_name.as_bytes()).into_owned(),
+            framebuffer_width: ctx.framebuffer.width(),
+            framebuffer_height: ctx.framebuffer.height(),
+            pixel_format: PixelFormatManifest::from(&ctx.current_display().pixel_format),
+            source_pixel_format_requested,
+            allow_setting_pixel_format,
+            resolution_quality: format!("{resolution_quality_snapshot:?}"),
+            enabled_encodings: enabled_encodings_manifest(&enabled_encodings_snapshot, version, quality_mode_snapshot),
+            // A capture is wire-level replayable only if the recorded bytes are plaintext VNC. A
+            // transport upgrade (TLS VeNCrypt / RA2 / tunnel) encrypts everything after the
+            // handshake, so the recording cannot be replayed by the byte-stream harness.
+            replayable: !transport_upgraded,
+        };
+
+        manifest::write(manifest_path, &manifest).context("write session manifest")?;
+        info!(path = %manifest_path.display(), replayable = !transport_upgraded, "wrote session manifest");
+
+        if transport_upgraded && options.dump.record.is_some() {
+            warn!(
+                "Transport was upgraded (TLS/RA2/tunnel): the recorded traffic is encrypted and is \
+                 NOT wire-level replayable. The manifest is marked replayable=false."
+            );
+        }
+    }
+
     let mut out = WriteBuf::new();
 
     // Initial handling of any session event which may be enqueued during session initialization.
@@ -783,7 +920,23 @@ async fn ignite_session(
     Ok((session, ready_to_process))
 }
 
+/// Computes the canonical RGB8 CRC32 over the final framebuffer and writes it to `checksum_path` as
+/// the deterministic ground truth, logging on error.
+fn write_final_checksum(checksum_path: &Path, framebuffer: &Framebuffer) {
+    let crc = crc32fast::hash(framebuffer.as_rgb8_bytes());
+
+    if let Err(error) = manifest::write_checksum(checksum_path, crc) {
+        error!(error = %error, "Error while writing framebuffer checksum");
+    } else {
+        info!(path = %checksum_path.display(), crc32 = %format!("{crc:08x}"), "wrote framebuffer checksum");
+    }
+}
+
 #[instrument("session", skip_all)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "session params threaded directly from CLI options"
+)]
 async fn active_session(
     mut framed: LocalTokioFramed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
@@ -791,6 +944,8 @@ async fn active_session(
     mut session: Session,
     wheel_speed_factor: f32,
     ready_to_process: ReadyToProcess,
+    checksum_path: Option<PathBuf>,
+    exit_after: Option<Duration>,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
@@ -802,8 +957,19 @@ async fn active_session(
         wheel_speed_factor,
         ready_to_process,
         &mut out,
+        exit_after,
     )
     .await;
+
+    // The framebuffer now holds the final decoded state. Compute the canonical RGB8 CRC32 ground
+    // truth before shutting down the session, if a checksum path was provided. Only do this when the
+    // session ended successfully (normal termination, including the `--exit-after-secs` break path
+    // which returns Ok); a failed/truncated session must not emit a misleading "ground truth".
+    if session_result.is_ok()
+        && let Some(checksum_path) = &checksum_path
+    {
+        write_final_checksum(checksum_path, &session.ctx().framebuffer);
+    }
 
     let _ = session
         .shutdown(&mut out)
@@ -818,6 +984,10 @@ async fn active_session(
     session_result
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "session params threaded directly from CLI options"
+)]
 async fn active_session_impl(
     framed: &mut LocalTokioFramed<ErasedReadWrite>,
     frontend_handle: &FrontendHandle,
@@ -826,12 +996,47 @@ async fn active_session_impl(
     wheel_speed_factor: f32,
     mut ready_to_process: ReadyToProcess,
     out: &mut WriteBuf,
+    exit_after: Option<Duration>,
 ) -> anyhow::Result<()> {
+    // Optional graceful-exit timer (driven by `--exit-after-secs`). Pinned once so the deadline is
+    // anchored at session start; when `exit_after` is `None`, the corresponding select! branch is
+    // guarded off and never polled.
+    let exit_timer = exit_after.map(tokio::time::sleep);
+    tokio::pin!(exit_timer);
+
+    // Set once the exit-after timer fires: stop reading from the stream and instead apply only the
+    // frames already buffered in `framed` (received and recorded, but not yet processed), so the
+    // final-framebuffer checksum reflects exactly the recorded byte stream. See `--exit-after-secs`.
+    let mut draining = false;
+
     'main_loop: loop {
         // Reset "filled" cursor prior to re-using the buffer.
         out.clear();
         let (frame, must_poll) = 'io_loop: loop {
+            if draining {
+                // Drain a single already-buffered complete frame (no socket read). When none
+                // remain, every recorded frame has been applied and the session ends gracefully.
+                match framed
+                    .try_decode_buffered_frame(|src| session.find_frame_length(src, &ready_to_process))
+                    .context("decode buffered frame")?
+                {
+                    Some(frame) => {
+                        trace!(length = frame.len(), "Draining buffered frame");
+                        let must_poll = session
+                            .process_frame(&frame, out, ready_to_process)
+                            .context("process frame")?;
+                        break 'io_loop (frame, must_poll);
+                    }
+                    None => break 'main_loop,
+                }
+            }
+
             tokio::select! {
+                () = async { match exit_timer.as_mut().as_pin_mut() { Some(s) => s.await, None => core::future::pending().await } } => {
+                    info!("exit-after timer fired; draining buffered frames then ending session");
+                    draining = true;
+                    continue 'io_loop;
+                }
                 result = framed.read_frame(|src| session.find_frame_length(src, &ready_to_process)) => {
                     if let Some(frame) = result.context("read frame")? {
                         trace!(length = frame.len(), "Frame received");

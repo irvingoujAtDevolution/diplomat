@@ -3,7 +3,7 @@ use core::num::NonZeroUsize;
 
 use imgref::{ImgRef, ImgRefMut, ImgVec};
 use ironvnc_core::{Error, ErrorContext};
-use rgb::RGB8;
+use rgb::{ComponentBytes as _, RGB8};
 
 const MAX_REGION_WIDTH: usize = 1 << 16;
 const MAX_REGION_HEIGHT: usize = 1 << 16;
@@ -216,6 +216,14 @@ impl Framebuffer {
 
     pub fn buffer_mut(&mut self) -> ImgRefMut<'_, RGB8> {
         self.0.as_mut()
+    }
+
+    /// The pixels as canonical row-major RGB8 bytes (`width * height * 3`, no padding), suitable
+    /// for hashing as a format-independent image fingerprint. The framebuffer is stored
+    /// contiguously (stride == width), so the backing slice is exactly the RGB8 representation.
+    pub fn as_rgb8_bytes(&self) -> &[u8] {
+        debug_assert_eq!(self.0.stride(), self.0.width(), "framebuffer must be contiguous");
+        self.0.buf().as_bytes()
     }
 
     /// Return pixels within [left, left + width] and [top, top + height] range of the current [`Framebuffer`]
