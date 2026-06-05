@@ -25,7 +25,7 @@ ironvnc-core.workspace = true
 ironvnc-rfc6143-pdu.workspace = true
 tracing.workspace = true
 arbitrary = { version = "1", features = ["derive"], optional = true }
-ironrdp-error = { version = "0.1", default-features = false }
+ironrdp-error = { version = "0.2", default-features = false }
 
 [lints]
 workspace = true

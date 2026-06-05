@@ -41,8 +41,10 @@ impl From<ironvnc::core::Error> for Box<ffi::IronVncError> {
 
 impl From<ironvnc::connector::ConnectorError> for Box<ffi::IronVncError> {
     fn from(value: ironvnc::connector::ConnectorError) -> Self {
-        let kind = match value.kind {
-            ironvnc::connector::ConnectorErrorKind::Payload(err) => return err.into(),
+        let repr = value.report().to_string();
+
+        let kind = match value.kind() {
+            ironvnc::connector::ConnectorErrorKind::Payload(err) => return err.clone().into(),
             ironvnc::connector::ConnectorErrorKind::BadCredentials => IronVncErrorKind::ConnectorError,
             ironvnc::connector::ConnectorErrorKind::LogonFailure(_) => IronVncErrorKind::ConnectorError,
             ironvnc::connector::ConnectorErrorKind::WrongPassword(_) => IronVncErrorKind::ConnectorError,
@@ -50,10 +52,7 @@ impl From<ironvnc::connector::ConnectorError> for Box<ffi::IronVncError> {
             ironvnc::connector::ConnectorErrorKind::General => IronVncErrorKind::Generic,
         };
 
-        Box::new(ffi::IronVncError(IronVncErrorInner {
-            repr: value.context.to_owned(),
-            kind,
-        }))
+        Box::new(ffi::IronVncError(IronVncErrorInner { repr, kind }))
     }
 }
 

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0bfc2aaf2142f6216f770aad3e29bf53809ed26e780862353ac12acb005d1e6b # shrinks to (mut connector, _message_name, payload) = (ClientConnector { state: ExchangeSecurity { version: ProtocolVersion("003.003") }, security_selector: IronSecuritySelector, auth_identity: GenericAuthIdentity { password: None, username: None, .. }, client_init_creator: IronClientInitCreator, server_init_decoder_provider: IronServerInitDecoderProvider }, HandshakePduHint::SecurityChoiceV33, [0, 0, 0, 0, 0, 0, 0, 42, 63, 79, 35, 21, 244, 218, 90, 81, 22, 176, 228, 27, 228, 3, 250, 69, 124, 8, 50, 70, 26, 135, 112, 62, 180, 73, 232, 100, 213, 107, 224, 162, 253, 62, 12, 198, 201, 148, 5, 145, 228, 156])

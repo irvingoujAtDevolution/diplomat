@@ -187,14 +187,11 @@ impl ConnectorErrorExt for ConnectorError {
     fn from_server_authentication_failure_reason(context: &'static str, reason: impl Into<VncString>) -> Self {
         let reason = reason.into();
         let err_msg = format!("{reason}").to_lowercase();
-        let mut err = Self::logon_failure(context);
 
         if err_msg.contains("authentication rejected") | err_msg.contains("authentication failed") {
-            err.kind = ConnectorErrorKind::WrongPassword(Some(reason));
+            Self::new(context, ConnectorErrorKind::WrongPassword(Some(reason)))
         } else {
-            err.kind = ConnectorErrorKind::LogonFailure(Some(reason))
+            Self::new(context, ConnectorErrorKind::LogonFailure(Some(reason)))
         }
-
-        err
     }
 }

@@ -163,6 +163,11 @@ impl ProxyImpl for ExtendedProxyImpl {
                 });
                 Ok(Some(extended_message))
             }
+            CliprdrMessage::SendFileContentsRequest(_) | CliprdrMessage::SendFileContentsResponse(_) => {
+                // File transfer via clipboard is not supported in VNC protocol.
+                warn!("Clipboard file contents transfer is not supported, ignoring");
+                Ok(None)
+            }
             CliprdrMessage::Error(error) => {
                 // We can't do much here, as VNC clipboard protocol does not support error
                 // reporting.

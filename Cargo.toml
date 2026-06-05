@@ -57,6 +57,7 @@ ironvnc-file-transfer = { version = "0.1", path = "crates/ironvnc-file-transfer"
 ironvnc-ui = { version = "0.1", path = "crates/ironvnc-ui" }
 ironvnc-cfg = { version = "0.1", path = "crates/ironvnc-cfg" }
 
+expect-test = "1"
 tracing = "0.1"
 
 [workspace.lints.rust]

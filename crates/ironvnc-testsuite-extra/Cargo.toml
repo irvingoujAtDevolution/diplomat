@@ -60,6 +60,7 @@ ironvnc-input.workspace = true
 rsa = { version = "0.10.0-rc.18", default-features = false }
 rstest = "0.26"
 pretty_assertions = "1.4"
+expect-test.workspace = true
 
 [lints]
 workspace = true

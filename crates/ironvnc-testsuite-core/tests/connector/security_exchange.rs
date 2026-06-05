@@ -101,7 +101,7 @@ fn security_exchange() {
                 //# connection failed (e.g., the server cannot support the desired
                 //# protocol version).
 
-                assert_eq!(e.context, "connection failed");
+                assert!(e.report().to_string().contains("connection failed"));
             }
         }
     })

@@ -38,6 +38,7 @@ ironvnc-cfg.workspace = true
 proptest = "1.11"
 rand_core = "0.10"
 pretty_assertions = "1.4"
+expect-test.workspace = true
 
 [dev-dependencies]
 ironard-mvs = { workspace = true, features = ["internal"] } # NOTE: avoid feature unification for "internal" gate

@@ -38,7 +38,7 @@ impl From<anyhow::Error> for IronError {
 
 impl From<ConnectorError> for IronError {
     fn from(value: ConnectorError) -> Self {
-        let kind = match value.kind {
+        let kind = match value.kind() {
             ConnectorErrorKind::Payload(_) => IronErrorKind::General,
             ConnectorErrorKind::Reason(_) => IronErrorKind::General,
             ConnectorErrorKind::BadCredentials => IronErrorKind::General,

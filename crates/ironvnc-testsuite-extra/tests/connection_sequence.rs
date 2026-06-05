@@ -1,5 +1,6 @@
 use core::time::Duration;
 
+use expect_test::{Expect, expect};
 use ironard_impl::ArdServerInitDecoder;
 use ironard_pdu::{ArdClientInit, ArdClientInitFlags, OwnedArdServerInit};
 use ironultravnc_pdu::mslogon2::MsLogon2DhChallenge;
@@ -8,8 +9,7 @@ use ironvencrypt_pdu::{
 };
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_connector::{
-    ClientConnector, ClientInitCreator, ConnectorError, ConnectorErrorExt as _, ConnectorErrorKind,
-    GenericAuthIdentity, ServerInitDecoder, ServerInitDecoderProvider,
+    ClientConnector, ClientInitCreator, GenericAuthIdentity, ServerInitDecoder, ServerInitDecoderProvider,
 };
 use ironvnc_core::{BitsPerPixel, PixelFormat, Secret, SecurityType, VncStr, VncString};
 use ironvnc_rfc6143_pdu::handshake::{
@@ -1483,7 +1483,7 @@ async fn connect_to_idrac() {
 struct FailureTestCase {
     stream: MockStream,
     connector: ClientConnector,
-    result: ConnectorError,
+    expected: Expect,
 }
 
 fn v33_failed_case() -> FailureTestCase {
@@ -1506,7 +1506,18 @@ fn v33_failed_case() -> FailureTestCase {
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
         ),
-        result: ConnectorError::logon_failure("security handshake failed"),
+        expected: expect![[r#"
+            Custom {
+                kind: Other,
+                error: Error {
+                    context: "security handshake failed",
+                    kind: LogonFailure(
+                        None,
+                    ),
+                    source: None,
+                },
+            }
+        "#]],
     }
 }
 
@@ -1530,10 +1541,18 @@ fn v33_failed_too_many_attempts_case() -> FailureTestCase {
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
         ),
-        result: ConnectorError::new(
-            "security handshake failed because of too many attempts",
-            ConnectorErrorKind::LogonFailure(None),
-        ),
+        expected: expect![[r#"
+            Custom {
+                kind: Other,
+                error: Error {
+                    context: "security handshake failed because of too many attempts",
+                    kind: LogonFailure(
+                        None,
+                    ),
+                    source: None,
+                },
+            }
+        "#]],
     }
 }
 
@@ -1566,10 +1585,20 @@ fn v38_failed_ultra_case() -> FailureTestCase {
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
         ),
-        result: ConnectorError::new(
-            "security handshake failed",
-            ConnectorErrorKind::WrongPassword(Some(reason)),
-        ),
+        expected: expect![[r#"
+            Custom {
+                kind: Other,
+                error: Error {
+                    context: "security handshake failed",
+                    kind: WrongPassword(
+                        Some(
+                            VncStr("authentication rejected"),
+                        ),
+                    ),
+                    source: None,
+                },
+            }
+        "#]],
     }
 }
 
@@ -1602,10 +1631,20 @@ fn v38_failed_too_many_attempts_ultra_case() -> FailureTestCase {
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
         ),
-        result: ConnectorError::new(
-            "security handshake failed because of too many attempts",
-            ConnectorErrorKind::WrongPassword(Some(reason)),
-        ),
+        expected: expect![[r#"
+            Custom {
+                kind: Other,
+                error: Error {
+                    context: "security handshake failed because of too many attempts",
+                    kind: WrongPassword(
+                        Some(
+                            VncStr("authentication rejected"),
+                        ),
+                    ),
+                    source: None,
+                },
+            }
+        "#]],
     }
 }
 
@@ -1634,10 +1673,20 @@ fn v38_failed_tight_case() -> FailureTestCase {
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
         ),
-        result: ConnectorError::new(
-            "security handshake failed",
-            ConnectorErrorKind::WrongPassword(Some(reason)),
-        ),
+        expected: expect![[r#"
+            Custom {
+                kind: Other,
+                error: Error {
+                    context: "security handshake failed",
+                    kind: WrongPassword(
+                        Some(
+                            VncStr("Authentication failed"),
+                        ),
+                    ),
+                    source: None,
+                },
+            }
+        "#]],
     }
 }
 
@@ -1666,10 +1715,20 @@ fn v38_failed_too_many_attempts_tight_case() -> FailureTestCase {
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
         ),
-        result: ConnectorError::new(
-            "security handshake failed because of too many attempts",
-            ConnectorErrorKind::WrongPassword(Some(reason)),
-        ),
+        expected: expect![[r#"
+            Custom {
+                kind: Other,
+                error: Error {
+                    context: "security handshake failed because of too many attempts",
+                    kind: WrongPassword(
+                        Some(
+                            VncStr("Authentication failed"),
+                        ),
+                    ),
+                    source: None,
+                },
+            }
+        "#]],
     }
 }
 
@@ -1702,10 +1761,20 @@ fn v38_failed_tiger_case() -> FailureTestCase {
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
         ),
-        result: ConnectorError::new(
-            "security handshake failed",
-            ConnectorErrorKind::WrongPassword(Some(reason)),
-        ),
+        expected: expect![[r#"
+            Custom {
+                kind: Other,
+                error: Error {
+                    context: "security handshake failed",
+                    kind: WrongPassword(
+                        Some(
+                            VncStr("Authentication failed"),
+                        ),
+                    ),
+                    source: None,
+                },
+            }
+        "#]],
     }
 }
 
@@ -1738,10 +1807,20 @@ fn v38_failed_too_many_attempts_tiger_case() -> FailureTestCase {
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
         ),
-        result: ConnectorError::new(
-            "security handshake failed because of too many attempts",
-            ConnectorErrorKind::WrongPassword(Some(reason)),
-        ),
+        expected: expect![[r#"
+            Custom {
+                kind: Other,
+                error: Error {
+                    context: "security handshake failed because of too many attempts",
+                    kind: WrongPassword(
+                        Some(
+                            VncStr("Authentication failed"),
+                        ),
+                    ),
+                    source: None,
+                },
+            }
+        "#]],
     }
 }
 
@@ -1774,10 +1853,20 @@ fn v38_failed_unknown_case() -> FailureTestCase {
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
         ),
-        result: ConnectorError::new(
-            "security handshake failed",
-            ConnectorErrorKind::LogonFailure(Some(reason)),
-        ),
+        expected: expect![[r#"
+            Custom {
+                kind: Other,
+                error: Error {
+                    context: "security handshake failed",
+                    kind: LogonFailure(
+                        Some(
+                            VncStr("Some unknown message"),
+                        ),
+                    ),
+                    source: None,
+                },
+            }
+        "#]],
     }
 }
 
@@ -1810,10 +1899,20 @@ fn v38_failed_too_many_attempts_unknown_case() -> FailureTestCase {
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
         ),
-        result: ConnectorError::new(
-            "security handshake failed because of too many attempts",
-            ConnectorErrorKind::LogonFailure(Some(reason)),
-        ),
+        expected: expect![[r#"
+            Custom {
+                kind: Other,
+                error: Error {
+                    context: "security handshake failed because of too many attempts",
+                    kind: LogonFailure(
+                        Some(
+                            VncStr("Some unknown message"),
+                        ),
+                    ),
+                    source: None,
+                },
+            }
+        "#]],
     }
 }
 
@@ -1834,7 +1933,7 @@ async fn connection_failed(#[case] test_case: FailureTestCase) {
     let FailureTestCase {
         stream,
         mut connector,
-        result: expected_result,
+        expected,
     } = test_case;
 
     let mut framed = LocalTokioFramed::new(stream);
@@ -1842,7 +1941,7 @@ async fn connection_failed(#[case] test_case: FailureTestCase) {
     match ironvnc_async::connector::connect(&mut framed, &mut connector).await {
         Ok(_) => unreachable!("connect must end with error"),
         Err(err) => {
-            assert_eq!(err.to_string(), expected_result.to_string())
+            expected.assert_debug_eq(&err);
         }
     }
 }

@@ -322,8 +322,8 @@ impl Sequence for ClientConnector {
                 //# Once the protocol version has been decided, the server and client
                 //# must agree on the type of security to be used on the connection.
 
-                let security_types =
-                    decode_security_types(input, version).map_err(|err| ConnectorError::general(err.context))?;
+                let security_types = decode_security_types(input, version)
+                    .map_err(|e| ConnectorError::general("decode security types").with_source(e))?;
 
                 let handshake = self
                     .security_selector
