@@ -2900,7 +2900,6 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "smallvec",
- "softbuffer",
  "time",
  "tracing",
  "wasm-bindgen",
