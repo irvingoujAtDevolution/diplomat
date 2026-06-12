@@ -18,7 +18,7 @@ TASKS:
   check wasm          Ensures wasm module is compatible for the web
   check locks         Checks for lock files that needs to be updated
   web install         Install dependencies required to build Web Client
-  web build [--dev]
+  web build [--dev] [--features <comma-separated>]
                       Build WASM target and Web Client
   fuzz install        Installs required dependencies for fuzzing
   fuzz run            Fuzz all targets for a few seconds
@@ -88,6 +88,7 @@ pub enum Action {
     WebInstall,
     WebBuild {
         dev: bool,
+        features: Option<String>,
     },
 }
 
@@ -114,6 +115,7 @@ pub fn parse_args() -> anyhow::Result<Args> {
                 Some("install") | None => Action::WebInstall,
                 Some("build") => Action::WebBuild {
                     dev: args.contains("--dev"),
+                    features: args.opt_value_from_str("--features")?,
                 },
                 Some(_) => anyhow::bail!("Unknown web action"),
             },

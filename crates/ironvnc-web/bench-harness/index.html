@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>IronVNC web end-to-end render benchmark</title>
+<style>
+  body { font-family: ui-monospace, Consolas, monospace; background:#0f1420; color:#e6ebf5; padding:24px; }
+  h1 { font-size:18px; color:#4cc9f0; }
+  #result { white-space:pre-wrap; background:#0b0f18; border:1px solid #2a3650; border-radius:8px; padding:16px; }
+  #render { border:1px solid #2a3650; max-width:480px; height:auto; image-rendering:pixelated; }
+  .err { color:#ff6b81; }
+</style>
+</head>
+<body>
+<h1>IronVNC web end-to-end render benchmark (decode → extract → convert → present)</h1>
+<p id="status">loading wasm…</p>
+<pre id="result">running…</pre>
+<canvas id="render" width="16" height="16"></canvas>
+
+<script type="module" src="./bench.js"></script>
+</body>
+</html>

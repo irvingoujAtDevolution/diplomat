@@ -745,6 +745,42 @@ async fn connect(
     }
 }
 
+/// Assemble the encoding set + presets shared by every `ironvnc-web` session, so the production
+/// client (`ignite_session`) and the bench replay (`bench::setup_replay`) register the exact same
+/// decoders and cannot drift. The caller supplies the encoding filter: production gates it on the
+/// runtime `SessionOptions`, while the bench — replaying a fixed capture whose client→server writes
+/// are discarded — advertises everything.
+pub(crate) fn apply_web_session_presets(
+    builder: ironvnc::session::SessionBuilder,
+    version: ProtocolVersion,
+    security: SecurityType,
+    authenticated_data: Option<AuthenticatedData>,
+    encoding_filter: impl FnMut(EncodingId) -> bool + 'static,
+) -> anyhow::Result<ironvnc::session::SessionBuilder> {
+    let mut builder = builder
+        .with_encoding_set(IronEncodingSet)
+        .with_preset(rfc6143_preset)
+        .with_preset(RfbextPreset)
+        .with_preset(VmrcPreset)
+        .with_encoding_filter(encoding_filter);
+
+    if version == ProtocolVersion::V_ARD {
+        let Some(AuthenticatedData::ArdSessionKey(session_key)) = authenticated_data else {
+            bail!("authenticated to ARD server, but session key is not set");
+        };
+
+        builder.add_preset(ArdPreset { session_key });
+        builder.add_setup_action(ArdAutoPasteboardAction::sync());
+        builder.add_setup_action(SetViewerInfoAction);
+    }
+
+    if security == SecurityType::ULTRA {
+        builder.add_preset(UltraPreset);
+    }
+
+    Ok(builder)
+}
+
 #[expect(clippy::too_many_arguments)]
 async fn ignite_session(
     writer_tx: &async_channel::Sender<Vec<u8>>,
@@ -792,80 +828,58 @@ async fn ignite_session(
         }
     }
 
-    builder = builder
-        .with_encoding_set(IronEncodingSet)
-        .with_preset(rfc6143_preset)
-        .with_preset(RfbextPreset)
-        .with_preset(VmrcPreset)
-        .with_encoding_filter(move |id| {
-            let enabled = &session_options.enabled_encodings.0;
+    builder = apply_web_session_presets(builder, version, security, authenticated_data, move |id| {
+        let enabled = &session_options.enabled_encodings.0;
 
-            match id {
-                EncodingId::ARD_MVS => {
-                    version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Adaptive
-                }
-                EncodingId::ZLIB => {
-                    // Enable Zlib for non-ARD session, or for ARD session with `ArdQualityMode::Full`
-                    version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Full
-                        || enabled.contains(&id) && version != ProtocolVersion::V_ARD
-                }
-                EncodingId::ZLIB_THOUSANDS => {
-                    version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::High
-                }
-                EncodingId::ZLIB_16GRAY => {
-                    version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Medium
-                }
-                EncodingId::ZLIB_HALFTONE => {
-                    version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Low
-                }
-
-                // Pseudo-encodings
-                EncodingId::CURSOR => session_options.enable_cursor,
-                EncodingId::EXTENDED_CLIPBOARD => session_options.enable_extended_clipboard,
-                EncodingId::EXTENDED_DESKTOP_SIZE => true,
-                EncodingId::DESKTOP_SIZE => true,
-                EncodingId::CONTINUOUS_UPDATES => true,
-                EncodingId::FENCE => true,
-                EncodingId::COPY_RECT => true,
-                EncodingId::DESKTOP_NAME => true,
-                EncodingId::LAST_RECT => true,
-                EncodingId::ARD_CURSOR_POSITION
-                | EncodingId::ARD_DISPLAY_INFO
-                | EncodingId::ARD_CURSOR_IMAGE_ALPHA
-                | EncodingId::ARD_DISPLAY_INFO_2 => version == ProtocolVersion::V_ARD,
-                EncodingId::VMWARE_SERVER_CAPS
-                | EncodingId::VMWARE_H264_MULTIMON
-                | EncodingId::VMWARE_TOPOLOGY_CHANGE
-                | EncodingId::VMWARE_UPDATE_CACHE
-                | EncodingId::VMWARE_OFF_SCREEN_COPY_RECT
-                | EncodingId::VMWARE_CURSOR
-                | EncodingId::VMWARE_CURSOR_POSITION
-                | EncodingId::VMWARE_CURSOR_STATE
-                | EncodingId::VMWARE_KEY_REPEAT
-                | EncodingId::VMWARE_LED_STATE
-                | EncodingId::VMWARE_SERVER_PUSH_2 => session_options.vm_id.is_some(),
-
-                // Fallback by checking the set of explicitly enabled genuine encodings.
-                _ => enabled.contains(&id),
+        match id {
+            EncodingId::ARD_MVS => {
+                version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Adaptive
             }
-        });
+            EncodingId::ZLIB => {
+                // Enable Zlib for non-ARD session, or for ARD session with `ArdQualityMode::Full`
+                version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Full
+                    || enabled.contains(&id) && version != ProtocolVersion::V_ARD
+            }
+            EncodingId::ZLIB_THOUSANDS => {
+                version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::High
+            }
+            EncodingId::ZLIB_16GRAY => {
+                version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Medium
+            }
+            EncodingId::ZLIB_HALFTONE => {
+                version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Low
+            }
 
-    if version == ProtocolVersion::V_ARD {
-        let session_key = if let Some(AuthenticatedData::ArdSessionKey(session_key)) = authenticated_data {
-            session_key
-        } else {
-            bail!("authenticated to ARD server, but session key is not set");
-        };
+            // Pseudo-encodings
+            EncodingId::CURSOR => session_options.enable_cursor,
+            EncodingId::EXTENDED_CLIPBOARD => session_options.enable_extended_clipboard,
+            EncodingId::EXTENDED_DESKTOP_SIZE => true,
+            EncodingId::DESKTOP_SIZE => true,
+            EncodingId::CONTINUOUS_UPDATES => true,
+            EncodingId::FENCE => true,
+            EncodingId::COPY_RECT => true,
+            EncodingId::DESKTOP_NAME => true,
+            EncodingId::LAST_RECT => true,
+            EncodingId::ARD_CURSOR_POSITION
+            | EncodingId::ARD_DISPLAY_INFO
+            | EncodingId::ARD_CURSOR_IMAGE_ALPHA
+            | EncodingId::ARD_DISPLAY_INFO_2 => version == ProtocolVersion::V_ARD,
+            EncodingId::VMWARE_SERVER_CAPS
+            | EncodingId::VMWARE_H264_MULTIMON
+            | EncodingId::VMWARE_TOPOLOGY_CHANGE
+            | EncodingId::VMWARE_UPDATE_CACHE
+            | EncodingId::VMWARE_OFF_SCREEN_COPY_RECT
+            | EncodingId::VMWARE_CURSOR
+            | EncodingId::VMWARE_CURSOR_POSITION
+            | EncodingId::VMWARE_CURSOR_STATE
+            | EncodingId::VMWARE_KEY_REPEAT
+            | EncodingId::VMWARE_LED_STATE
+            | EncodingId::VMWARE_SERVER_PUSH_2 => session_options.vm_id.is_some(),
 
-        builder.add_preset(ArdPreset { session_key });
-
-        builder.add_setup_action(ArdAutoPasteboardAction::sync());
-        builder.add_setup_action(SetViewerInfoAction);
-    }
-
-    if security == SecurityType::ULTRA {
-        builder.add_preset(UltraPreset);
-    }
+            // Fallback by checking the set of explicitly enabled genuine encodings.
+            _ => enabled.contains(&id),
+        }
+    })?;
 
     if let Some(desktop_size) = session_options.requested_desktop_size {
         let flags = if session_options.ultra_virtual_display {
@@ -1041,13 +1055,16 @@ async fn active_session(
 }
 
 #[must_use]
-enum SessionFlow {
+pub(crate) enum SessionFlow {
     Continue(ReadyToProcess),
     Terminate,
 }
 
+/// Drains pending session events through the production handlers: canvas resize, dirty-region
+/// extract + draw, cursor/clipboard/JS callbacks. Shared with the bench replay (feature `bench`),
+/// which passes `None`/no-op callbacks and reads the render stats off `canvas.stats`.
 #[expect(clippy::too_many_arguments)]
-fn poll_session_events(
+pub(crate) fn poll_session_events(
     session: &mut ironvnc::session::Session,
     canvas: &mut Canvas,
     mut clipboard_backend: Option<&mut VncWebClipboard>,
@@ -1090,6 +1107,8 @@ fn poll_session_events(
                     continue;
                 }
 
+                #[cfg(feature = "bench")]
+                let extract_start = canvas.now();
                 let region = extract_partial_image(
                     &session.ctx_mut().framebuffer,
                     Region {
@@ -1099,6 +1118,11 @@ fn poll_session_events(
                         height: usize::from(height),
                     },
                 );
+                #[cfg(feature = "bench")]
+                {
+                    let elapsed = canvas.now() - extract_start;
+                    canvas.stats.extract_ms += elapsed;
+                }
 
                 canvas.draw(&region).context("canvas draw")?;
             }
@@ -1148,7 +1172,7 @@ fn poll_session_events(
     }
 }
 
-fn extract_partial_image(framebuffer: &Framebuffer, region: Region) -> ImgRegion {
+pub(crate) fn extract_partial_image(framebuffer: &Framebuffer, region: Region) -> ImgRegion {
     // PERF: needs actual benchmark to find a better heuristic
     if region.height > 64 || region.width > 512 {
         // Faster for high-height and bigger images

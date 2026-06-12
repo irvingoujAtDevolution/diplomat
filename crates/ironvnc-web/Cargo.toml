@@ -20,6 +20,15 @@ crate-type = ["cdylib", "rlib"]
 [features]
 default = ["panic_hook"]
 panic_hook = ["iron-remote-desktop/panic_hook"]
+# WASM streaming render benchmark entry point (`run_web_bench_stream`); see src/bench.rs.
+bench = [
+    "dep:crc32fast",
+    "dep:serde",
+    "dep:serde-wasm-bindgen",
+    "web-sys/Window",
+    "web-sys/Performance",
+    "web-sys/ReadableStreamDefaultReader",
+]
 
 [dependencies]
 ironvnc = { workspace = true, features = ["full"] }
@@ -54,6 +63,9 @@ tracing.workspace = true
 
 # Utils
 anyhow = "1"
+crc32fast = { version = "1", optional = true }
+serde = { version = "1.0", default-features = false, features = ["derive", "alloc"], optional = true }
+serde-wasm-bindgen = { version = "0.6", optional = true }
 smallvec = "1.15"
 rand = { version = "0.10.1", default-features = false, features = ["chacha", "sys_rng"] }
 

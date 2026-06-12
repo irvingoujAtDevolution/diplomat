@@ -688,7 +688,7 @@ pub fn web_install(sh: &Shell) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn web_build(sh: &Shell, wasm_pack_dev: bool) -> anyhow::Result<()> {
+pub fn web_build(sh: &Shell, wasm_pack_dev: bool, features: Option<&str>) -> anyhow::Result<()> {
     {
         let rust_flags = if wasm_pack_dev {
             "-Ctarget-feature=+simd128,+bulk-memory --cfg getrandom_backend=\"wasm_js\""
@@ -698,11 +698,15 @@ pub fn web_build(sh: &Shell, wasm_pack_dev: bool) -> anyhow::Result<()> {
         };
 
         let _env_guard = sh.push_env("RUSTFLAGS", rust_flags);
-        if wasm_pack_dev {
-            run_cmd_in!(sh, IRONVNC_WEB_PATH, "wasm-pack build --target web --dev")?
-        } else {
-            run_cmd_in!(sh, IRONVNC_WEB_PATH, "wasm-pack build --target web --release")?;
-        }
+        let _dir_guard = sh.push_dir(IRONVNC_WEB_PATH);
+        let mode = if wasm_pack_dev { "--dev" } else { "--release" };
+        let feature_args: Vec<&str> = match features {
+            Some(features) if !features.is_empty() => vec!["--features", features],
+            _ => Vec::new(),
+        };
+        cmd!(sh, "wasm-pack build --target web {mode}")
+            .args(feature_args)
+            .run()?;
     }
 
     let ironvnc_web_js_file_path = sh.current_dir().join(IRONVNC_WEB_PACKAGE_JS_PATH);

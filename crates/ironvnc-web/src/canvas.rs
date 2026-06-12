@@ -3,7 +3,26 @@ use core::num::NonZeroU32;
 use anyhow::{Context as _, anyhow};
 use ironvnc::graphics::ImgRegion;
 use wasm_bindgen::{Clamped, JsCast as _};
+#[cfg(feature = "bench")]
+use web_sys::Performance;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
+
+/// Render-stage accumulators (milliseconds + counts) collected by the production render path
+/// itself when compiled with the `bench` feature. `extract_ms` is fed by the session event drain
+/// (`session::poll_session_events`); the rest by [`Canvas::draw`] and [`Canvas::resize`].
+#[cfg(feature = "bench")]
+#[derive(Default, Clone, Copy)]
+pub(crate) struct RenderStats {
+    /// `extract_partial_image` sub-image copy of the dirty region.
+    pub extract_ms: f64,
+    /// RGB8 → RGBA (alpha 255) pack into the scratch buffer.
+    pub convert_ms: f64,
+    /// `ImageData` construction + `put_image_data` blit.
+    pub present_ms: f64,
+    pub rects: u64,
+    pub pixels: u64,
+    pub resizes: u64,
+}
 
 /// Production web render surface. Owns the canvas's 2D context and a reusable RGBA scratch buffer:
 /// each dirty region's RGB8 pixels are packed to RGBA (alpha 255) in a single pass into the scratch,
@@ -17,6 +36,10 @@ pub(crate) struct Canvas {
     canvas: HtmlCanvasElement,
     ctx: CanvasRenderingContext2d,
     rgba: Vec<u8>,
+    #[cfg(feature = "bench")]
+    perf: Performance,
+    #[cfg(feature = "bench")]
+    pub(crate) stats: RenderStats,
 }
 
 impl Canvas {
@@ -28,6 +51,13 @@ impl Canvas {
             canvas: render_canvas,
             ctx,
             rgba: Vec::new(),
+            #[cfg(feature = "bench")]
+            perf: web_sys::window()
+                .context("no window")?
+                .performance()
+                .context("no performance")?,
+            #[cfg(feature = "bench")]
+            stats: RenderStats::default(),
         })
     }
 
@@ -41,15 +71,40 @@ impl Canvas {
         if self.rgba.len() < needed {
             self.rgba.resize(needed, 0);
         }
+
+        #[cfg(feature = "bench")]
+        let t0 = self.perf.now();
         convert_rgba(&mut self.rgba[..needed], region);
-        blit(&self.ctx, &self.rgba[..needed], region)
+        #[cfg(feature = "bench")]
+        let t1 = self.perf.now();
+        blit(&self.ctx, &self.rgba[..needed], region)?;
+        #[cfg(feature = "bench")]
+        {
+            self.stats.convert_ms += t1 - t0;
+            self.stats.present_ms += self.perf.now() - t1;
+            self.stats.rects += 1;
+            self.stats.pixels += u64::try_from(region.width().get() * region.height().get()).unwrap_or(u64::MAX);
+        }
+
+        Ok(())
     }
 
     /// Setting width/height resets the backing store; the 2D context persists.
     pub(crate) fn resize(&mut self, width: NonZeroU32, height: NonZeroU32) -> anyhow::Result<()> {
         self.canvas.set_width(width.get());
         self.canvas.set_height(height.get());
+        #[cfg(feature = "bench")]
+        {
+            self.stats.resizes += 1;
+        }
         Ok(())
+    }
+
+    /// `performance.now()` for stage timing outside `Canvas` (e.g. the extract step in the session
+    /// event drain), so callers don't need their own `Performance` handle.
+    #[cfg(feature = "bench")]
+    pub(crate) fn now(&self) -> f64 {
+        self.perf.now()
     }
 }
 

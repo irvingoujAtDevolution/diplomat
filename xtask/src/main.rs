@@ -53,7 +53,7 @@ fn main() -> anyhow::Result<()> {
         Action::CheckWasm => tasks::check_wasm(&sh)?,
         Action::CheckLocks => tasks::check_locks(&sh)?,
         Action::WebInstall => tasks::web_install(&sh)?,
-        Action::WebBuild { dev } => tasks::web_build(&sh, dev)?,
+        Action::WebBuild { dev, features } => tasks::web_build(&sh, dev, features.as_deref())?,
         Action::FuzzInstall => tasks::fuzz_install(&sh)?,
         Action::FuzzRun { duration, target } => tasks::fuzz_run(&sh, duration, target)?,
         Action::FuzzCorpusMin { target } => tasks::fuzz_corpus_minify(&sh, target)?,

@@ -11,6 +11,8 @@ use tracing::debug;
 
 use crate::clipboard::{ClipboardData, ClipboardItem};
 
+#[cfg(feature = "bench")]
+mod bench;
 mod canvas;
 mod clipboard;
 mod cursor;
