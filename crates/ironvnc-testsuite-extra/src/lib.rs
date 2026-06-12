@@ -8,6 +8,7 @@
     clippy::arithmetic_side_effects,
     reason = "it's not necessary since tests run in debug anyway which enforce panic on integer overflow"
 )]
+#![allow(clippy::panic, reason = "panics are fine in tests")]
 
 use rand::rngs::{ChaCha8Rng, SysRng};
 use rand::{Rng as _, SeedableRng as _};

@@ -47,7 +47,7 @@ ironvnc-async.workspace = true
 ironvnc-tokio.workspace = true
 ironvnc-fuzzing.workspace = true
 ironvnc-graphics.workspace = true
-ironvnc-session.workspace = true
+ironvnc-session = { workspace = true, features = ["test-utils"]}
 ironvnc-clipboard-types.workspace = true
 ironultravnc-impl = { workspace = true, features = ["std"] }
 ironvnc-compression = { workspace = true, features = ["zlib"] }

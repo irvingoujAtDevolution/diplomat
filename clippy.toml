@@ -1,2 +1,3 @@
 semicolon-outside-block-ignore-multiline = true
 allow-unwrap-in-tests = true
+allow-panic-in-tests = true

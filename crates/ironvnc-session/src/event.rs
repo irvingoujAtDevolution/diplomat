@@ -32,7 +32,12 @@ impl Debug for SessionCallback {
     }
 }
 
+#[cfg(any(test, feature = "test-utils"))]
 impl PartialEq for SessionCallback {
+    #[expect(
+        clippy::panic,
+        reason = "intentional: this impl exists only to satisfy trait bounds in tests"
+    )]
     fn eq(&self, _: &Self) -> bool {
         panic!(
             "We can't compare two SessionCallback.\
@@ -99,7 +104,8 @@ impl IntoIterator for EventQueue {
 ///
 /// This typically indicates that something received from the server should be handled by a higher layer of the
 /// application (e.g.: drawing the framebuffer, hiding the cursor, etc).
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
+#[cfg_attr(any(test, feature = "test-utils"), derive(PartialEq))]
 pub enum SessionEvent {
     /// Server enabled or disabled framebuffer resizing capability
     FramebufferSetResizing {

@@ -19,6 +19,7 @@ test = false
 default = []
 std = ["ironvnc-core/std"]
 arbitrary = ["std", "ironvnc-core/arbitrary"]
+test-utils = []
 
 [dependencies]
 ironvnc-core.workspace = true

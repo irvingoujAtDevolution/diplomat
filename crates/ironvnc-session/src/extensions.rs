@@ -49,7 +49,12 @@ impl Debug for Extension {
     }
 }
 
+#[cfg(any(test, feature = "test-utils"))]
 impl PartialEq for Extension {
+    #[expect(
+        clippy::panic,
+        reason = "intentional: this impl exists only to satisfy trait bounds in tests"
+    )]
     fn eq(&self, _: &Self) -> bool {
         panic!(
             "We shouldn't compare two Extension.\

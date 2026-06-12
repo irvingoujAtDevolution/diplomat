@@ -5,6 +5,7 @@
 #![allow(clippy::cast_possible_wrap)]
 #![allow(clippy::cast_sign_loss)]
 #![allow(clippy::missing_panics_doc)]
+#![allow(clippy::panic)]
 
 pub mod encodings;
 pub mod generators;

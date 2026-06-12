@@ -108,6 +108,10 @@ impl<S> RecordTraffic<S> {
 
 /// Background writer loop: drains [`WriterMsg`]s, writing `Data` to `file` (or buffering it in
 /// memory until an `Open` arrives when `file` is `None`), and flushes on exit.
+#[expect(
+    clippy::panic,
+    reason = "dev/bench recorder: any I/O failure means the capture is unusable"
+)]
 fn run_writer(
     mut recv: mpsc::Receiver<WriterMsg>,
     mut file: Option<File>,
@@ -230,7 +234,10 @@ impl<S: AsyncRead + Unpin> AsyncRead for RecordTraffic<S> {
                         // recorder, so fail loud rather than balloon memory or silently drop capture
                         // bytes (which would corrupt the recording).
                         if let Err(e) = sender.try_send(WriterMsg::Data(block_to_record)) {
-                            panic!("recording capture channel send failed (writer stalled or gone): {e}");
+                            #[expect(clippy::panic, reason = "dev/bench recorder: fail loud on channel errors")]
+                            {
+                                panic!("recording capture channel send failed (writer stalled or gone): {e}");
+                            }
                         }
                     }
                 }
