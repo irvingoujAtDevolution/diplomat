@@ -360,14 +360,23 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                 WindowEvent::ScaleFactorChanged {
                     mut inner_size_writer, ..
                 } => {
-                    let current_size = window.inner_size();
+                    cfg_select! {
+                        target_os = "macos" => {
+                            let _ = inner_size_writer;
+                            // On macOS, when the scale factor changes, the window size is automatically
+                            // adjusted by the system to keep the same physical size. So, we don't need to do anything here.
+                        }
+                        _ => {
+                            let current_size = window.inner_size();
 
-                    // Keep physical window dimensions constant since the Surface buffer is written in the physical pixels, not logical.
-                    match inner_size_writer
-                        .request_inner_size(PhysicalSize::new(current_size.width, current_size.height))
-                    {
-                        Ok(_) => (),
-                        Err(err) => *exit_result_ref = Err(anyhow::Error::new(err)),
+                            // Keep physical window dimensions constant since the Surface buffer is written in the physical pixels, not logical.
+                            match inner_size_writer
+                                .request_inner_size(PhysicalSize::new(current_size.width, current_size.height))
+                            {
+                                Ok(_) => (),
+                                Err(err) => *exit_result_ref = Err(anyhow::Error::new(err)),
+                            }
+                        }
                     }
                 }
                 WindowEvent::CloseRequested => event_loop.exit(),
