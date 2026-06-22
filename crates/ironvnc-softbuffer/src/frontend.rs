@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use anyhow::Context as _;
 use ironvnc_clipboard::CliprdrProxyTx;
+use ironvnc_graphics::ImgRegion;
 use ironvnc_input::{Keysym, NO_SYMBOL};
 use softbuffer::Surface;
 use tracing::{debug, error, info, trace, warn};
@@ -44,6 +45,11 @@ struct FrontendState {
     chat_factory: Option<Box<dyn ChatFactory>>,
     select_display_factory: Option<Box<dyn SelectDisplayFactory>>,
     file_transfer_ui_factory: Option<Box<dyn FileTransferUiFactory>>,
+    // On macOS, `softbuffer::Buffer::present_with_damage` does not preserve the undamaged content.
+    // Keep a full-frame backup so we can update only the changed regions while still
+    // presenting a complete image.
+    #[cfg(target_os = "macos")]
+    backup_buffer: Vec<u32>,
 }
 
 pub struct Frontend {
@@ -70,6 +76,8 @@ impl Frontend {
                 chat_factory: None,
                 select_display_factory: None,
                 file_transfer_ui_factory: None,
+                #[cfg(target_os = "macos")]
+                backup_buffer: Vec::new(),
             },
         })
     }
@@ -181,63 +189,58 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                 let surface_width = usize::try_from(physical_size.width)
                     .expect("we don't handle `physical_size.width` more than usize::MAX");
 
-                for region in &regions {
-                    for (dst_row, src_row) in dst
-                        .chunks_exact_mut(surface_width)
-                        .skip(region.top())
-                        .zip(region.pixels().rows())
-                    {
-                        // TODO(@CBenoit): if softbuffer allows us to work with &[u8] instead,
+                cfg_select! {
+                    target_os = "macos" => {
+                         let surface_height = physical_size
+                            .height
+                            .try_into()
+                            .expect("we don't handle `physical_size.height` more than usize::MAX");
+
+                        present_with_damaged_macos(
+                            &mut dst,
+                            PhysicalSize::new(surface_width, surface_height),
+                            &regions,
+                            &mut self.backup_buffer,
+                        );
+
+                        // Notify winit that we’re about to submit buffer to the windowing system
+                        window.pre_present_notify();
+                        // Present the buffer, actually drawing into the window
+                        dst.present().expect("buffer present")
+                    }
+                    _ => {
+                         // TODO(@CBenoit): if softbuffer allows us to work with &[u8] instead,
                         //     we can use `rgb::AsPixels` trait to get a nice performance boost
                         //     https://docs.rs/rgb/latest/rgb/trait.AsPixels.html
                         //     We need to stay tuned for softbuffer API updates.
                         //     Relevant issue: https://github.com/rust-windowing/softbuffer/issues/98
                         // See also: https://github.com/Devolutions/IronVNC/pull/212#discussion_r1418026517
+                        fill_region(&regions, dst.as_mut(), surface_width);
 
-                        dst_row
-                            .iter_mut()
-                            .skip(region.left())
-                            .zip(src_row)
-                            .for_each(|(dst, src)| {
-                                // Alpha is expected to be always 0.
-                                // From softbuffer(https://docs.rs/softbuffer/latest/softbuffer/struct.Buffer.html) documentation:
-                                //     Within each u32 the highest order 8 bits are to be set to 0.
-                                //     The next highest order 8 bits are the red channel, then the green channel, and
-                                //     then the blue channel in the lowest-order 8 bits. See the examples for
-                                //     one way to build this format using bitwise operations.
-                                //
-                                //     Pixel format (u32):
-                                //     00000000RRRRRRRRGGGGGGGGBBBBBBBB
-                                //     0: Bit is 0 R: Red channel G: Green channel B: Blue channel
+                        let damage_regions: Vec<_> = regions
+                            .iter()
+                            .map(|region| {
+                                let width = NonZeroU32::try_from(region.width())
+                                    .expect("we don't handle `region.width` more than u32::MAX");
+                                let height = NonZeroU32::try_from(region.height())
+                                    .expect("we don't handle `region.height` more than u32::MAX");
 
-                                *dst = u32::from_be_bytes([0, src.r, src.g, src.b]);
-                            });
+                                softbuffer::Rect {
+                                    x: u32::try_from(region.left()).expect("we don't handle `left` more than u32::MAX"),
+                                    y: u32::try_from(region.top()).expect("we don't handle `top` more than u32::MAX"),
+                                    width,
+                                    height,
+                                }
+                            })
+                            .collect();
+
+                        // Notify winit that we’re about to submit buffer to the windowing system
+                        window.pre_present_notify();
+                        // Present the buffer, actually drawing into the window
+                        dst.present_with_damage(damage_regions.as_slice())
+                            .expect("buffer present");
                     }
                 }
-
-                let damage_regions: Vec<_> = regions
-                    .iter()
-                    .map(|region| {
-                        let width = NonZeroU32::try_from(region.width())
-                            .expect("we don't handle `region.width` more than u32::MAX");
-                        let height = NonZeroU32::try_from(region.height())
-                            .expect("we don't handle `region.height` more than u32::MAX");
-
-                        softbuffer::Rect {
-                            x: u32::try_from(region.left()).expect("we don't handle `left` more than u32::MAX"),
-                            y: u32::try_from(region.top()).expect("we don't handle `top` more than u32::MAX"),
-                            width,
-                            height,
-                        }
-                    })
-                    .collect();
-
-                // Notify winit that we’re about to submit buffer to the windowing system
-                window.pre_present_notify();
-
-                // Present the buffer, actually drawing into the window
-                dst.present_with_damage(damage_regions.as_slice())
-                    .expect("buffer present");
             }
             RemoteEvent::ConnectionFailure(error) => {
                 *exit_result_ref = Err(error);
@@ -1006,4 +1009,64 @@ fn handle_select_display_event(
     }
 
     Ok(())
+}
+
+fn fill_region(regions: &[ImgRegion], dst: &mut [u32], width: usize) {
+    for region in regions {
+        for (dst_row, src_row) in dst
+            .chunks_exact_mut(width)
+            .skip(region.top())
+            .zip(region.pixels().rows())
+        {
+            dst_row
+                .iter_mut()
+                .skip(region.left())
+                .zip(src_row)
+                .for_each(|(dst, src)| {
+                    // Alpha is expected to be always 0.
+                    // From softbuffer(https://docs.rs/softbuffer/latest/softbuffer/struct.Buffer.html) documentation:
+                    //     Within each u32 the highest order 8 bits are to be set to 0.
+                    //     The next highest order 8 bits are the red channel, then the green channel, and
+                    //     then the blue channel in the lowest-order 8 bits. See the examples for
+                    //     one way to build this format using bitwise operations.
+                    //
+                    //     Pixel format (u32):
+                    //     00000000RRRRRRRRGGGGGGGGBBBBBBBB
+                    //     0: Bit is 0 R: Red channel G: Green channel B: Blue channel
+
+                    *dst = u32::from_be_bytes([0, src.r, src.g, src.b]);
+                });
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn present_with_damaged_macos(
+    dst: &mut softbuffer::Buffer<'_, Rc<Window>, Rc<Window>>,
+    physical_size: PhysicalSize<usize>,
+    regions: &[ImgRegion],
+    backup_buffer: &mut Vec<u32>,
+) {
+    let len = physical_size.width * physical_size.height;
+    if backup_buffer.len() != len {
+        backup_buffer.clear();
+        backup_buffer.resize(len, 0);
+    }
+
+    // If `age` is 0, then we need to redraw everything, as the content is undefined.
+    // If `age` > 0, we can reuse the previous content of the buffer.
+    if dst.age() == 0 {
+        fill_region(regions, backup_buffer.as_mut(), physical_size.width);
+
+        for (dst_row, src_row) in dst
+            .as_mut()
+            .chunks_exact_mut(physical_size.width)
+            .zip(backup_buffer[..].chunks_exact(physical_size.width))
+        {
+            dst_row.copy_from_slice(src_row);
+        }
+    } else {
+        fill_region(regions, backup_buffer.as_mut(), physical_size.width);
+        fill_region(regions, dst.as_mut(), physical_size.width);
+    }
 }
