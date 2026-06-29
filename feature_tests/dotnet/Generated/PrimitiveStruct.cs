@@ -5,7 +5,6 @@ using System.Runtime.InteropServices;
 using Somelib.Diplomat;
 
 namespace Somelib;
-
 [StructLayout(LayoutKind.Sequential)]
 public partial struct PrimitiveStruct
 {
@@ -16,7 +15,7 @@ public partial struct PrimitiveStruct
     public nint D;
     public byte E;
 
-    internal Raw.PrimitiveStruct AsFFI() => new Raw.PrimitiveStruct
+    internal unsafe Raw.PrimitiveStruct AsFFI() => new Raw.PrimitiveStruct
     {
         X = this.X,
         A = this.A,
@@ -26,7 +25,7 @@ public partial struct PrimitiveStruct
         E = this.E,
     };
 
-    internal static PrimitiveStruct FromFFI(Raw.PrimitiveStruct raw) => new PrimitiveStruct
+    internal static unsafe PrimitiveStruct FromFFI(Raw.PrimitiveStruct raw) => new PrimitiveStruct
     {
         X = raw.X,
         A = raw.A,

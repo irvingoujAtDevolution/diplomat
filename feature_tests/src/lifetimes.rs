@@ -405,6 +405,41 @@ pub mod ffi {
         }
     }
 
+    /// A struct holding a borrowed opaque reference, used to test `StructLifetime`
+    /// keep-alive edge generation in the .NET backend.
+    #[diplomat::attr(not(dotnet), disable)]
+    pub struct WrappedFoo<'a> {
+        pub inner: &'a Foo<'a>,
+    }
+
+    impl<'a> WrappedFoo<'a> {
+        /// Constructs a `WrappedFoo` borrowing from the given `Foo`.
+        /// Disabled for .NET: struct-returning methods with opaque-param borrows
+        /// aren't yet supported; C# callers populate the struct field directly.
+        #[diplomat::attr(dotnet, disable)]
+        pub fn new(foo: &'a Foo<'a>) -> Self {
+            WrappedFoo { inner: foo }
+        }
+    }
+
+    impl<'a> Foo<'a> {
+        /// Returns the wrapped inner `Foo`, borrowing through `wrapped`'s struct lifetime.
+        #[diplomat::attr(not(dotnet), disable)]
+        pub fn borrow_wrapped(wrapped: WrappedFoo<'a>) -> &'a Foo<'a> {
+            wrapped.inner
+        }
+    }
+
+    impl Foo<'static> {
+        /// dotnet-only: creates a `Foo` holding a `'static` byte slice so tests
+        /// can get a real owner without needing a runtime-borrowed string input.
+        #[diplomat::attr(not(dotnet), disable)]
+        pub fn new_static_for_test() -> Box<Foo<'static>> {
+            static BYTES: &[u8] = b"test";
+            Box::new(Foo(BYTES))
+        }
+    }
+
     // GC-race probe for the GC.KeepAlive fix: `drops_during_spin` sleeps without
     // touching `self`, then reports drops during the call — >= 1 means the
     // receiver was finalized mid-call (the UAF). dotnet-only to avoid churning

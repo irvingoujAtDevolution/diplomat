@@ -5,20 +5,19 @@ using System.Runtime.InteropServices;
 using Somelib.Diplomat;
 
 namespace Somelib;
-
 [StructLayout(LayoutKind.Sequential)]
 public partial struct ErrorStruct
 {
     public int I;
     public int J;
 
-    internal Raw.ErrorStruct AsFFI() => new Raw.ErrorStruct
+    internal unsafe Raw.ErrorStruct AsFFI() => new Raw.ErrorStruct
     {
         I = this.I,
         J = this.J,
     };
 
-    internal static ErrorStruct FromFFI(Raw.ErrorStruct raw) => new ErrorStruct
+    internal static unsafe ErrorStruct FromFFI(Raw.ErrorStruct raw) => new ErrorStruct
     {
         I = raw.I,
         J = raw.J,

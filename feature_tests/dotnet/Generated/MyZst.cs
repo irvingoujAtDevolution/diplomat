@@ -5,16 +5,15 @@ using System.Runtime.InteropServices;
 using Somelib.Diplomat;
 
 namespace Somelib;
-
 [StructLayout(LayoutKind.Sequential)]
 public partial struct MyZst
 {
 
-    internal Raw.MyZst AsFFI() => new Raw.MyZst
+    internal unsafe Raw.MyZst AsFFI() => new Raw.MyZst
     {
     };
 
-    internal static MyZst FromFFI(Raw.MyZst raw) => new MyZst
+    internal static unsafe MyZst FromFFI(Raw.MyZst raw) => new MyZst
     {
     };
 }

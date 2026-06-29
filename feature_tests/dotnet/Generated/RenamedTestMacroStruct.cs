@@ -5,18 +5,17 @@ using System.Runtime.InteropServices;
 using Somelib.Diplomat;
 
 namespace Somelib;
-
 [StructLayout(LayoutKind.Sequential)]
 public partial struct RenamedTestMacroStruct
 {
     public nuint A;
 
-    internal Raw.RenamedTestMacroStruct AsFFI() => new Raw.RenamedTestMacroStruct
+    internal unsafe Raw.RenamedTestMacroStruct AsFFI() => new Raw.RenamedTestMacroStruct
     {
         A = this.A,
     };
 
-    internal static RenamedTestMacroStruct FromFFI(Raw.RenamedTestMacroStruct raw) => new RenamedTestMacroStruct
+    internal static unsafe RenamedTestMacroStruct FromFFI(Raw.RenamedTestMacroStruct raw) => new RenamedTestMacroStruct
     {
         A = raw.A,
     };

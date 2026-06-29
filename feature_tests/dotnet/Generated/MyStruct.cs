@@ -5,7 +5,6 @@ using System.Runtime.InteropServices;
 using Somelib.Diplomat;
 
 namespace Somelib;
-
 [StructLayout(LayoutKind.Sequential)]
 public partial struct MyStruct
 {
@@ -17,7 +16,7 @@ public partial struct MyStruct
     public uint F;
     public MyEnum G;
 
-    internal Raw.MyStruct AsFFI() => new Raw.MyStruct
+    internal unsafe Raw.MyStruct AsFFI() => new Raw.MyStruct
     {
         A = this.A,
         B = this.B,
@@ -28,7 +27,7 @@ public partial struct MyStruct
         G = this.G,
     };
 
-    internal static MyStruct FromFFI(Raw.MyStruct raw) => new MyStruct
+    internal static unsafe MyStruct FromFFI(Raw.MyStruct raw) => new MyStruct
     {
         A = raw.A,
         B = raw.B,

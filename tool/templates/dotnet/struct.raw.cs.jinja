@@ -7,7 +7,7 @@ using {{ namespace }}.Diplomat;
 namespace {{ namespace }}.Raw;
 
 [StructLayout(LayoutKind.Sequential)]
-internal partial struct {{ name }}
+internal{% if has_pointer_fields %} unsafe{% endif %} partial struct {{ name }}
 {
     {%- for field in fields %}
     {#- C#'s default marshaling of `bool` is `BOOL` (4 bytes) — wrong for
@@ -16,7 +16,11 @@ internal partial struct {{ name }}
     {%- if field.field_type.is_bool() %}
     [MarshalAs(UnmanagedType.U1)]
     {%- endif %}
+    {%- if field.field_type.is_opaque_ref() %}
+    public unsafe Raw.{{ field.field_type }}* {{ field.name }};
+    {%- else %}
     public {{ field.field_type }} {{ field.name }};
+    {%- endif %}
     {%- endfor %}
 
 

@@ -5,16 +5,15 @@ using System.Runtime.InteropServices;
 using Somelib.Diplomat;
 
 namespace Somelib;
-
 [StructLayout(LayoutKind.Sequential)]
 public partial struct RenamedRenamedCachedIncludeZST
 {
 
-    internal Raw.RenamedRenamedCachedIncludeZST AsFFI() => new Raw.RenamedRenamedCachedIncludeZST
+    internal unsafe Raw.RenamedRenamedCachedIncludeZST AsFFI() => new Raw.RenamedRenamedCachedIncludeZST
     {
     };
 
-    internal static RenamedRenamedCachedIncludeZST FromFFI(Raw.RenamedRenamedCachedIncludeZST raw) => new RenamedRenamedCachedIncludeZST
+    internal static unsafe RenamedRenamedCachedIncludeZST FromFFI(Raw.RenamedRenamedCachedIncludeZST raw) => new RenamedRenamedCachedIncludeZST
     {
     };
 }

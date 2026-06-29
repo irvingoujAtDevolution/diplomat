@@ -14,8 +14,10 @@
 //! are *separate* C# types (in `Raw.X` vs `X` namespaces) even though they
 //! share `[StructLayout(Sequential)]` layout.
 
+use std::collections::BTreeMap;
+
 use askama::Template;
-use diplomat_core::hir::{self, StructDef};
+use diplomat_core::hir::{self, Lifetime, MaybeStatic, StructDef};
 
 use crate::dotnet::r#gen::method::{self, MethodInfo, PropertyInfo};
 use crate::dotnet::r#gen::{DotnetPrimitives, ItemGenContext};
@@ -40,6 +42,9 @@ pub(super) struct StructField {
 enum StructFieldType {
     Primitive(DotnetPrimitives),
     Enum(String),
+    /// A borrowed opaque reference (`&'a T`). The idiomatic field holds the
+    /// managed wrapper class; the raw field holds `Raw.T*`.
+    OpaqueRef(String),
 }
 
 impl StructFieldType {
@@ -49,6 +54,10 @@ impl StructFieldType {
     fn is_bool(&self) -> bool {
         matches!(self, Self::Primitive(p) if p.is_bool())
     }
+
+    fn is_opaque_ref(&self) -> bool {
+        matches!(self, Self::OpaqueRef(_))
+    }
 }
 
 impl std::fmt::Display for StructFieldType {
@@ -56,8 +65,23 @@ impl std::fmt::Display for StructFieldType {
         match self {
             Self::Primitive(p) => p.fmt(f),
             Self::Enum(name) => f.write_str(name),
+            Self::OpaqueRef(name) => f.write_str(name),
         }
     }
+}
+
+/// A generated `FieldsForLifetimeX()` method on the idiomatic struct.
+///
+/// Each method returns `object[]` containing the GC-rooted managed wrappers
+/// for every opaque field that directly carries the named lifetime. Method
+/// codegen calls these when building keep-alive edge arrays for borrowed
+/// returns that borrow through this struct's lifetime.
+#[derive(Clone)]
+pub(super) struct LifetimeFieldsMethod {
+    /// PascalCase lifetime name (e.g. `"A"` for `'a`, `"Body"` for `'body`).
+    pub(super) lifetime_name: String,
+    /// C# field names whose values carry this lifetime.
+    pub(super) field_names: Vec<String>,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,6 +96,9 @@ struct RawStructTemplate<'ctx, 'tcx> {
     fields: Vec<StructField>,
     methods: Vec<MethodInfo<'tcx>>,
     namespace: &'ctx str,
+    /// True when any field renders as a pointer (`Raw.T*`) in the raw struct,
+    /// requiring the struct declaration to be marked `unsafe`.
+    has_pointer_fields: bool,
 }
 
 #[derive(Template)]
@@ -83,6 +110,13 @@ struct ImplStructTemplate<'ctx, 'tcx> {
     fields: Vec<StructField>,
     methods: Vec<MethodInfo<'tcx>>,
     properties: Vec<PropertyInfo>,
+    /// Per-lifetime list of field names to expose via `FieldsForLifetimeX()`.
+    /// Empty when no opaque-ref fields exist.
+    lifetime_fields_methods: Vec<LifetimeFieldsMethod>,
+    /// True when the struct has at least one opaque-ref field. Suppresses
+    /// `[StructLayout(Sequential)]` on the idiomatic struct (which cannot be
+    /// Sequential when it holds managed reference-type fields).
+    has_opaque_fields: bool,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -98,11 +132,13 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         fields: Vec<StructField>,
         methods: Vec<MethodInfo<'tcx>>,
     ) -> String {
+        let has_pointer_fields = fields.iter().any(|f| f.field_type.is_opaque_ref());
         RawStructTemplate {
             namespace: self.namespace,
             name: display_name,
             fields,
             methods,
+            has_pointer_fields,
         }
         .render()
         .expect("Failed to render struct raw template")
@@ -113,8 +149,10 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         display_name: String,
         fields: Vec<StructField>,
         methods: Vec<MethodInfo<'tcx>>,
+        lifetime_fields_methods: Vec<LifetimeFieldsMethod>,
     ) -> String {
         let properties = method::collect_properties(&methods);
+        let has_opaque_fields = fields.iter().any(|f| f.field_type.is_opaque_ref());
 
         ImplStructTemplate {
             name: display_name,
@@ -122,6 +160,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             fields,
             methods,
             properties,
+            lifetime_fields_methods,
+            has_opaque_fields,
         }
         .render()
         .expect("Failed to render struct impl template")
@@ -139,10 +179,17 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 let field_type = match &field.ty {
                     hir::Type::Primitive(p) => StructFieldType::Primitive(self.lower_primitive(p)?),
                     hir::Type::Enum(enum_path) => StructFieldType::Enum(self.enum_name(enum_path)),
+                    hir::Type::Opaque(opaque_path) => {
+                        let name = self
+                            .formatter
+                            .fmt_type_name(opaque_path.tcx_id.into())
+                            .into_owned();
+                        StructFieldType::OpaqueRef(name)
+                    }
                     other => {
                         self.errors.push_error(format!(
-                            "[.NET backend] only primitive and enum struct fields are \
-                             supported; field `{}` has unsupported type {:?}",
+                            "[.NET backend] struct field `{}` has unsupported type {:?}; \
+                             only primitive, enum, and borrowed opaque fields are supported",
                             field.name, other
                         ));
                         return None;
@@ -157,5 +204,65 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 })
             })
             .collect()
+    }
+
+    /// Compute `FieldsForLifetimeX()` methods for a struct's opaque-ref fields.
+    ///
+    /// For each lifetime in the struct, collects the names of opaque fields
+    /// that carry that lifetime. Only the directly-carrying fields are included;
+    /// transitivity is handled by method codegen (via [`BorrowingParamVisitor`]).
+    pub(super) fn lower_lifetime_fields_methods(
+        &self,
+        struct_def: &'tcx StructDef,
+        fields: &[StructField],
+    ) -> Vec<LifetimeFieldsMethod> {
+        // Map from def-lifetime to C# field names carrying it.
+        let mut lt_to_fields: BTreeMap<Lifetime, Vec<String>> = BTreeMap::new();
+
+        for (field_def, field) in struct_def.fields.iter().zip(fields.iter()) {
+            if !field.field_type.is_opaque_ref() {
+                continue;
+            }
+            for lt in field_def.ty.lifetimes() {
+                let MaybeStatic::NonStatic(lt) = lt else {
+                    continue;
+                };
+                lt_to_fields
+                    .entry(lt)
+                    .or_default()
+                    .push(field.name.clone());
+            }
+        }
+
+        if lt_to_fields.is_empty() {
+            return Vec::new();
+        }
+
+        let env = &struct_def.lifetimes;
+        lt_to_fields
+            .into_iter()
+            .map(|(lt, field_names)| {
+                let lt_name = capitalize_first(env.fmt_lifetime(lt).as_ref());
+                // Deduplicate: a field with two uses of the same lifetime only
+                // needs to appear once (e.g. `foo: &'a Foo<'a>`).
+                let mut seen = std::collections::HashSet::new();
+                let field_names = field_names
+                    .into_iter()
+                    .filter(|n| seen.insert(n.clone()))
+                    .collect();
+                LifetimeFieldsMethod {
+                    lifetime_name: lt_name,
+                    field_names,
+                }
+            })
+            .collect()
+    }
+}
+
+fn capitalize_first(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        None => String::new(),
+        Some(c) => c.to_uppercase().collect::<String>() + chars.as_str(),
     }
 }

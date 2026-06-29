@@ -5,20 +5,19 @@ using System.Runtime.InteropServices;
 using Somelib.Diplomat;
 
 namespace Somelib;
-
 [StructLayout(LayoutKind.Sequential)]
 public partial struct RenamedStructWithAttrs
 {
     public bool A;
     public uint B;
 
-    internal Raw.RenamedStructWithAttrs AsFFI() => new Raw.RenamedStructWithAttrs
+    internal unsafe Raw.RenamedStructWithAttrs AsFFI() => new Raw.RenamedStructWithAttrs
     {
         A = this.A,
         B = this.B,
     };
 
-    internal static RenamedStructWithAttrs FromFFI(Raw.RenamedStructWithAttrs raw) => new RenamedStructWithAttrs
+    internal static unsafe RenamedStructWithAttrs FromFFI(Raw.RenamedStructWithAttrs raw) => new RenamedStructWithAttrs
     {
         A = raw.A,
         B = raw.B,

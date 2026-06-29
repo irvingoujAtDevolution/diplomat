@@ -5,16 +5,15 @@ using System.Runtime.InteropServices;
 using Somelib.Diplomat;
 
 namespace Somelib;
-
 [StructLayout(LayoutKind.Sequential)]
 public partial struct RenamedDeprecatedStruct
 {
 
-    internal Raw.RenamedDeprecatedStruct AsFFI() => new Raw.RenamedDeprecatedStruct
+    internal unsafe Raw.RenamedDeprecatedStruct AsFFI() => new Raw.RenamedDeprecatedStruct
     {
     };
 
-    internal static RenamedDeprecatedStruct FromFFI(Raw.RenamedDeprecatedStruct raw) => new RenamedDeprecatedStruct
+    internal static unsafe RenamedDeprecatedStruct FromFFI(Raw.RenamedDeprecatedStruct raw) => new RenamedDeprecatedStruct
     {
     };
 }

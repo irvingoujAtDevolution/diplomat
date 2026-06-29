@@ -5,18 +5,17 @@ using System.Runtime.InteropServices;
 using Somelib.Diplomat;
 
 namespace Somelib;
-
 [StructLayout(LayoutKind.Sequential)]
 public partial struct CyclicStructB
 {
     public byte Field;
 
-    internal Raw.CyclicStructB AsFFI() => new Raw.CyclicStructB
+    internal unsafe Raw.CyclicStructB AsFFI() => new Raw.CyclicStructB
     {
         Field = this.Field,
     };
 
-    internal static CyclicStructB FromFFI(Raw.CyclicStructB raw) => new CyclicStructB
+    internal static unsafe CyclicStructB FromFFI(Raw.CyclicStructB raw) => new CyclicStructB
     {
         Field = raw.Field,
     };

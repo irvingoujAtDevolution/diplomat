@@ -5,20 +5,19 @@ using System.Runtime.InteropServices;
 using Somelib.Diplomat;
 
 namespace Somelib;
-
 [StructLayout(LayoutKind.Sequential)]
 public partial struct ImportedStruct
 {
     public UnimportedEnum Foo;
     public byte Count;
 
-    internal Raw.ImportedStruct AsFFI() => new Raw.ImportedStruct
+    internal unsafe Raw.ImportedStruct AsFFI() => new Raw.ImportedStruct
     {
         Foo = this.Foo,
         Count = this.Count,
     };
 
-    internal static ImportedStruct FromFFI(Raw.ImportedStruct raw) => new ImportedStruct
+    internal static unsafe ImportedStruct FromFFI(Raw.ImportedStruct raw) => new ImportedStruct
     {
         Foo = raw.Foo,
         Count = raw.Count,

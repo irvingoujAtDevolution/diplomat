@@ -3,29 +3,52 @@
 using System;
 using System.Runtime.InteropServices;
 using {{ namespace }}.Diplomat;
+{%- if has_opaque_fields %}
+using System.Linq;
+{%- endif %}
 
 namespace {{ namespace }};
 
+{%- if has_opaque_fields %}
+{#- Structs with managed reference-type fields cannot have LayoutKind.Sequential. #}
+{%- else %}
 [StructLayout(LayoutKind.Sequential)]
+{%- endif %}
 public partial struct {{ name }}
 {
     {%- for field in fields %}
     public {{ field.field_type }} {{ field.name }};
     {%- endfor %}
 
-    internal Raw.{{ name }} AsFFI() => new Raw.{{ name }}
+    internal unsafe Raw.{{ name }} AsFFI() => new Raw.{{ name }}
     {
         {%- for field in fields %}
+        {%- if field.field_type.is_opaque_ref() %}
+        {{ field.name }} = this.{{ field.name }}!.AsFFI(),
+        {%- else %}
         {{ field.name }} = this.{{ field.name }},
+        {%- endif %}
         {%- endfor %}
     };
 
-    internal static {{ name }} FromFFI(Raw.{{ name }} raw) => new {{ name }}
+    internal static unsafe {{ name }} FromFFI(Raw.{{ name }} raw) => new {{ name }}
     {
         {%- for field in fields %}
+        {%- if field.field_type.is_opaque_ref() %}
+        {{ field.name }} = new {{ field.field_type }}(RustHandle<Raw.{{ field.field_type }}>.Borrowed(raw.{{ field.name }}), System.Array.Empty<object>()),
+        {%- else %}
         {{ field.name }} = raw.{{ field.name }},
+        {%- endif %}
         {%- endfor %}
     };
+
+    {%- for lm in lifetime_fields_methods %}
+
+    public object[] FieldsForLifetime{{ lm.lifetime_name }}()
+    {
+        return new object[] { {% for field_name in lm.field_names %}this.{{ field_name }}{% if !loop.last %}, {% endif %}{% endfor %} };
+    }
+    {%- endfor %}
 
     {%- for property in properties %}
 

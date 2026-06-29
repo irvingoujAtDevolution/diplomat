@@ -173,13 +173,16 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         // partial struct to emit. Methods are lowered once and shared
         // between the raw and idiomatic templates (see `gen_opaque`).
         let fields = self.lower_fields(struct_def)?;
+        let lifetime_fields_methods =
+            self.lower_lifetime_fields_methods(struct_def, &fields);
         let methods: Vec<MethodInfo<'tcx>> = struct_def
             .methods
             .iter()
             .filter_map(|m| self.build_method_info(StructMethodContext::new(m)))
             .collect();
         let raw = self.gen_struct_raw(display_name.clone(), fields.clone(), methods.clone());
-        let content = self.gen_struct_impl(display_name, fields, methods);
+        let content =
+            self.gen_struct_impl(display_name, fields, methods, lifetime_fields_methods);
         Some((Some(raw), content))
     }
 

@@ -304,24 +304,17 @@ impl DotnetReturnType {
     fn opaque_construction(
         name: &str,
         raw_expr: &RawExpr,
-        edges: &[String],
+        edges: &BorrowEdges,
         ownership: Ownership,
     ) -> String {
-        let edges_array = || {
-            if edges.is_empty() {
-                "System.Array.Empty<object>()".to_string()
-            } else {
-                format!("new object[] {{ {} }}", edges.join(", "))
-            }
-        };
         match ownership {
             Ownership::Owned if edges.is_empty() => format!("new {name}({raw_expr})"),
-            Ownership::Owned => format!("new {name}({raw_expr}, {})", edges_array()),
+            Ownership::Owned => format!("new {name}({raw_expr}, {})", edges.to_array_expr()),
             // `new {name}(...)` (not `{name}.Borrowed(...)`) so the type always
             // resolves even when the wrapper has a same-named method.
             Ownership::Borrowed => format!(
                 "new {name}(RustHandle<Raw.{name}>.Borrowed({raw_expr}), {})",
-                edges_array()
+                edges.to_array_expr()
             ),
         }
     }
@@ -331,7 +324,7 @@ impl DotnetReturnType {
     fn idiomatic_value_expr(
         &self,
         raw_expr: RawExpr,
-        edges: &[String],
+        edges: &BorrowEdges,
         ownership: Ownership,
     ) -> String {
         match self {
@@ -353,7 +346,7 @@ impl DotnetReturnType {
     fn tagged_option_expr(
         &self,
         option_expr: RawExpr,
-        edges: &[String],
+        edges: &BorrowEdges,
         ownership: Ownership,
     ) -> String {
         format!(
@@ -367,7 +360,7 @@ impl DotnetReturnType {
     fn nullable_pointer_option_expr(
         &self,
         raw_expr: RawExpr,
-        edges: &[String],
+        edges: &BorrowEdges,
         ownership: Ownership,
     ) -> String {
         match self {
@@ -457,6 +450,48 @@ pub(super) struct ReturnLowering {
 // Method info
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// Edges that keep borrowed-from objects alive while the returned value lives.
+///
+/// Direct edges are single GC-rooted object references (variable names such as
+/// `"this"` or `"foo"`). Spread edges are `object[]`-returning expressions
+/// that come from struct lifetime field accessors (e.g.
+/// `"wrapped.FieldsForLifetimeA()"`); they are concatenated into the final
+/// array using LINQ `Concat().ToArray()`.
+#[derive(Clone, Default)]
+pub(super) struct BorrowEdges {
+    pub(super) direct: Vec<String>,
+    pub(super) spread: Vec<String>,
+}
+
+impl BorrowEdges {
+    pub(super) fn is_empty(&self) -> bool {
+        self.direct.is_empty() && self.spread.is_empty()
+    }
+
+    /// C# array expression for the `_edges` constructor argument.
+    pub(super) fn to_array_expr(&self) -> String {
+        if self.spread.is_empty() {
+            if self.direct.is_empty() {
+                "System.Array.Empty<object>()".to_string()
+            } else {
+                format!("new object[] {{ {} }}", self.direct.join(", "))
+            }
+        } else {
+            let base = if self.direct.is_empty() {
+                "System.Array.Empty<object>()".to_string()
+            } else {
+                format!("new object[] {{ {} }}", self.direct.join(", "))
+            };
+            let chain: String = self
+                .spread
+                .iter()
+                .map(|s| format!(".Concat({})", s))
+                .collect();
+            format!("{}{}.ToArray()", base, chain)
+        }
+    }
+}
+
 /// Pre-processed view of a single HIR `Method`. Carries both raw-layer and
 /// idiomatic-layer render data — templates pick the side they want.
 ///
@@ -482,7 +517,7 @@ pub(super) struct MethodInfo<'ctx> {
     pub(super) lifetime_warning: bool,
     /// Rooted by the returned wrapper so the GC can't free a borrowed-from
     /// parent while the child lives. Cf. `keep_alive_targets` (per-call only).
-    pub(super) keep_alive_edges: Vec<String>,
+    pub(super) keep_alive_edges: BorrowEdges,
     /// `Borrowed` for a borrowed opaque return — the wrapper is built
     /// non-owning so it never frees a pointer Rust still owns.
     pub(super) ownership: Ownership,
@@ -676,7 +711,7 @@ impl MethodInfo<'_> {
         R::Error: Display,
     {
         let raw_expr = raw_expr.try_into().unwrap_or_else(|err| panic!("{err}"));
-        let edges = self.keep_alive_edges.as_slice();
+        let edges = &self.keep_alive_edges;
         let ownership = self.ownership;
 
         if let Some(option_info) = &self.option_info {
@@ -852,7 +887,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
     /// slice (we only pin those while the call runs), or through a struct — it
     /// gives up and returns `None` with an error, instead of generating code
     /// that could crash.
-    fn borrowed_output_keep_alive_edges(&self, method: &'tcx Method) -> Option<Vec<String>> {
+    fn borrowed_output_keep_alive_edges(&self, method: &'tcx Method) -> Option<BorrowEdges> {
         let mut visitor = method.borrowing_param_visitor(self.tcx, false);
 
         if let Some(param_self) = method.param_self.as_ref() {
@@ -869,7 +904,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             visitor.visit_param(&param.ty, &arg_name);
         }
 
-        let mut edges = Vec::new();
+        let mut direct: Vec<String> = Vec::new();
+        let mut spread: Vec<String> = Vec::new();
 
         for edge in visitor
             .borrow_map()
@@ -879,8 +915,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             match edge.kind {
                 LifetimeEdgeKind::OpaqueParam => {
                     let expr = edge.param_name;
-                    if !edges.contains(&expr) {
-                        edges.push(expr);
+                    if !direct.contains(&expr) {
+                        direct.push(expr);
                     }
                 }
                 // Slice/string params are only pinned for the call, so a
@@ -894,14 +930,23 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                     ));
                     return None;
                 }
-                // No struct edge-plumbing yet.
-                LifetimeEdgeKind::StructLifetime(..) => {
-                    self.errors.push_error(
-                        "[.NET backend] return value borrows through a struct lifetime; \
-                         keep-alive edges for struct-borrowed returns are not yet supported"
-                            .to_string(),
-                    );
-                    return None;
+                // Ask the struct for the fields that carry this lifetime via
+                // the generated FieldsForLifetimeX() method.
+                LifetimeEdgeKind::StructLifetime(env, def_lt, is_option) => {
+                    if is_option {
+                        self.errors.push_error(format!(
+                            "[.NET backend] return value borrows through an optional struct \
+                             parameter `{}`; optional struct lifetime edges are not yet supported",
+                            edge.param_name
+                        ));
+                        return None;
+                    }
+                    let lt_name = capitalize_first(env.fmt_lifetime(def_lt).as_ref());
+                    let call =
+                        format!("{}.FieldsForLifetime{}()", edge.param_name, lt_name);
+                    if !spread.contains(&call) {
+                        spread.push(call);
+                    }
                 }
                 other => {
                     self.errors.push_error(format!(
@@ -912,7 +957,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             }
         }
 
-        Some(edges)
+        Some(BorrowEdges { direct, spread })
     }
 
     fn property_accessor(
@@ -1595,6 +1640,16 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 return None;
             }
         })
+    }
+}
+
+/// Capitalize the first character of a string, leaving the rest unchanged.
+/// Used to build PascalCase lifetime names for `FieldsForLifetimeX()` methods.
+fn capitalize_first(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        None => String::new(),
+        Some(c) => c.to_uppercase().collect::<String>() + chars.as_str(),
     }
 }
 
