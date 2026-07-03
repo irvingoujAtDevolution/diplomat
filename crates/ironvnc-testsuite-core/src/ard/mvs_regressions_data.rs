@@ -1,4 +1,4 @@
-use ironvnc_graphics::{COLOR_DARK, Framebuffer, ImgVec, Region};
+use ironvnc_graphics::{COLOR_DARK, Framebuffer, ImgVec, PixelLayout, Region};
 
 pub struct MvsRegressionContext {
     pub region: Region,
@@ -36,7 +36,7 @@ fn rectangle_out_of_framebuffer() -> MvsRegressionContext {
             width,
             height,
         },
-        framebuffer: Framebuffer::new(1, 1, COLOR_DARK),
+        framebuffer: Framebuffer::new(1, 1, PixelLayout::Rgba, COLOR_DARK),
         data,
     }
 }
@@ -67,7 +67,7 @@ fn expand_ac_rice_low_panic() -> MvsRegressionContext {
             width,
             height,
         },
-        framebuffer: Framebuffer::new(width, height, COLOR_DARK),
+        framebuffer: Framebuffer::new(width, height, PixelLayout::Rgba, COLOR_DARK),
         data,
     }
 }
@@ -77,7 +77,10 @@ fn expand_ac_rice_low_panic() -> MvsRegressionContext {
 fn match_tile_id_lay_out_rectangle() -> MvsRegressionContext {
     let width = 1;
     let height = 4;
-    let framebuffer = Framebuffer::from_pixels(ImgVec::new(vec![COLOR_DARK; width * height], width, height));
+    let framebuffer = Framebuffer::from_pixels(
+        ImgVec::new(vec![COLOR_DARK; width * height], width, height),
+        PixelLayout::Rgba,
+    );
 
     let data = vec![
         1, 109, 118, 115, 44, 0, 255, 249, 0, 0, 0, 0, 0, 0, 162, 1, 0, 4, 1, 0, 0, 0, 0, 96, 0, 0, 0, 0, 1, 1, 0, 1,

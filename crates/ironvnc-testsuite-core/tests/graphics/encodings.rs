@@ -3,7 +3,9 @@ use ironard_impl::{
     ZlibHalftoneDecoder, ZlibHalftoneEncoder, ZlibThousandsDecoder, ZlibThousandsEncoder,
 };
 use ironvnc_core::{CheckedPixelFormat, PixelFormat};
-use ironvnc_graphics::{Framebuffer, PixelsDecoder as _, PixelsEncoder as _, RGB8, Region, scale_pixel};
+use ironvnc_graphics::{
+    Framebuffer, ImgVec, PixelLayout, PixelsDecoder as _, PixelsEncoder as _, RGB8, Region, scale_pixel,
+};
 use ironvnc_rfbext_impl::{ZlibDecoder, ZlibEncoder};
 use ironvnc_rfc6143_impl::raw::{RawDecoder, RawEncoder};
 use ironvnc_testsuite_core::graphics::{
@@ -30,7 +32,8 @@ fn raw_encoding_roundtrip() {
 
         decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
 
-        let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
+        let decoded_framebuffer = framebuffer.to_rgb_image();
+        let decoded_rectangle = decoded_framebuffer.sub_image(region.left, region.top, region.width, region.height);
 
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             // Raw encoding can be lossy with 16/15/8 bpp.
@@ -58,7 +61,8 @@ fn zlib_encoding_roundtrip() {
 
         decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
 
-        let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
+        let decoded_framebuffer = framebuffer.to_rgb_image();
+        let decoded_rectangle = decoded_framebuffer.sub_image(region.left, region.top, region.width, region.height);
 
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             // Raw encoding can be lossy with 16/15/8 bpp.
@@ -88,7 +92,8 @@ fn zlib_halftone_encoding_roundtrip() {
 
         decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
 
-        let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
+        let decoded_framebuffer = framebuffer.to_rgb_image();
+        let decoded_rectangle = decoded_framebuffer.sub_image(region.left, region.top, region.width, region.height);
 
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             assert!(pixels_eq(actual, expected, find_allowed_errors(display_pixel_format.raw())));
@@ -118,7 +123,8 @@ fn zlib_16gray_encoding_roundtrip() {
 
         decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
 
-        let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
+        let decoded_framebuffer = framebuffer.to_rgb_image();
+        let decoded_rectangle = decoded_framebuffer.sub_image(region.left, region.top, region.width, region.height);
 
         // Rectangle contains unscaled pixels, so we need to scale them to check the decoder.
         // We can't pass scaled pixels to the encoder and then scale them back (as ZlibHalftone does)
@@ -154,7 +160,8 @@ fn zlib_thousands_encoding_roundtrip() {
 
         decoder.decode(&encoded_pixels, region, &mut framebuffer).unwrap();
 
-        let decoded_rectangle = framebuffer.buffer().sub_image(region.left, region.top, region.width, region.height);
+        let decoded_framebuffer = framebuffer.to_rgb_image();
+        let decoded_rectangle = decoded_framebuffer.sub_image(region.left, region.top, region.width, region.height);
 
         for (expected, actual) in rectangle.pixels().rows().zip(decoded_rectangle.rows()) {
             // Raw encoding can be lossy with 16/15/8 bpp.
@@ -162,6 +169,55 @@ fn zlib_thousands_encoding_roundtrip() {
             assert!(pixels_eq(actual, expected, find_allowed_errors(CheckedPixelFormat::RGB555BE.raw())));
         }
     });
+}
+
+// An odd width (partial trailing byte) and a second row (per-row byte re-alignment) are the
+// fragile parts of the fused palette decoders, so they get a deterministic anchor here.
+#[test]
+fn zlib_halftone_decode_odd_width_two_rows() {
+    let dark = ZLIB_HALFTONE_COLOR_PALETTE_BPP32[0];
+    let white = ZLIB_HALFTONE_COLOR_PALETTE_BPP32[1];
+    let pixels = ImgVec::new(vec![white, dark, white, dark, dark, white], 3, 2);
+
+    let mut encoder = ZlibHalftoneEncoder::new(CheckedPixelFormat::RGB888LE);
+    let encoded = encoder.encode(pixels.as_ref()).unwrap();
+
+    let mut framebuffer = Framebuffer::new(3, 2, PixelLayout::Rgba, dark);
+    let region = Region {
+        left: 0,
+        top: 0,
+        width: 3,
+        height: 2,
+    };
+    let mut decoder = ZlibHalftoneDecoder::new(CheckedPixelFormat::RGB888LE);
+    decoder.decode(&encoded, region, &mut framebuffer).unwrap();
+
+    assert_eq!(framebuffer.to_rgb_image().buf(), pixels.buf());
+}
+
+#[test]
+fn zlib_16gray_decode_odd_width_two_rows() {
+    let palette = &ZLIB_16GRAY_COLOR_PALETTE_BPP32;
+    let pixels = ImgVec::new(
+        vec![palette[3], palette[5], palette[9], palette[0], palette[15], palette[1]],
+        3,
+        2,
+    );
+
+    let mut encoder = Zlib16GrayEncoder::default();
+    let encoded = encoder.encode(pixels.as_ref()).unwrap();
+
+    let mut framebuffer = Framebuffer::new(3, 2, PixelLayout::Rgba, palette[0]);
+    let region = Region {
+        left: 0,
+        top: 0,
+        width: 3,
+        height: 2,
+    };
+    let mut decoder = Zlib16GrayDecoder::new(CheckedPixelFormat::RGB888LE);
+    decoder.decode(&encoded, region, &mut framebuffer).unwrap();
+
+    assert_eq!(framebuffer.to_rgb_image().buf(), pixels.buf());
 }
 
 fn find_allowed_errors(destination_pixel_format: &PixelFormat) -> RGB8 {
@@ -206,10 +262,12 @@ fn not_updated_pixels_eq(
     updated_framebuffer: &Framebuffer,
     update_region: Region,
 ) -> bool {
-    initial_framebuffer
-        .buffer()
+    let initial = initial_framebuffer.to_rgb_image();
+    let updated = updated_framebuffer.to_rgb_image();
+
+    initial
         .pixels()
-        .zip(updated_framebuffer.buffer().pixels())
+        .zip(updated.pixels())
         .enumerate()
         .all(|(i, (actual, expected))| {
             let col_idx = i % initial_framebuffer.width();

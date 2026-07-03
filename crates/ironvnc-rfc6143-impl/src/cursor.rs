@@ -1,6 +1,6 @@
 use anyhow::{Context as _, bail};
 use ironvnc_core::{EncodingId, ReadCursor, RectangleHeader};
-use ironvnc_graphics::{Framebuffer, PixelsDecoder as _, PointerIcon, Region};
+use ironvnc_graphics::{Framebuffer, PixelLayout, PixelsDecoder as _, PointerIcon, Region};
 use ironvnc_rfc6143_pdu::encoding::CursorImage;
 use ironvnc_session::{DisplayCtx, RectangleHandler, SessionEvent};
 use rgb::{RGB8, RGBA8};
@@ -45,7 +45,7 @@ impl CursorImageDecoder {
             bail!("Cursor image has zero width or height");
         }
 
-        let mut framebuffer = Framebuffer::new(width.into(), height.into(), RGB8::default());
+        let mut framebuffer = Framebuffer::new(width.into(), height.into(), PixelLayout::Rgba, RGB8::default());
 
         self.decoder
             .decode(
@@ -62,7 +62,9 @@ impl CursorImageDecoder {
 
         let out_buffer = out.init_with_capacity(usize::from(width) * usize::from(height));
 
-        framebuffer.buffer().rows().enumerate().for_each(|(row, stride)| {
+        let sprite = framebuffer.to_rgb_image();
+        let sprite = sprite.as_ref();
+        sprite.rows().enumerate().for_each(|(row, stride)| {
             stride.iter().copied().enumerate().for_each(|(col, pixel)| {
                 let bitmask_bit = col % 8;
 

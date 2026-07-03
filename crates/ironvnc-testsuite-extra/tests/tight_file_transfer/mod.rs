@@ -9,7 +9,9 @@ use irontightvnc_pdu::{TightClientMessage, TightServerInit, TightServerMessage};
 use ironvnc_core::{DecodeOwned, PixelFormat, WellDefinedPdu, WriteBuf};
 use ironvnc_file_transfer::FileSystemProvider;
 use ironvnc_file_transfer::action::FileTransferSessionOpenAction;
-use ironvnc_session::{FileTransferEvent, ReadyToProcess, Session, SessionAction, SessionEvent, SessionResult};
+use ironvnc_session::{
+    FileTransferEvent, PixelLayout, ReadyToProcess, Session, SessionAction, SessionEvent, SessionResult,
+};
 use ironvnc_testsuite_extra::mock::MockZipArchiver;
 
 const FILE_DATA_CHUNK_SIZE: usize = 8192;
@@ -69,15 +71,18 @@ fn session_bootstrap(
         server_messages.push(TightServerMessage::FILE_DOWNLOAD_FAILED);
     }
 
-    let (mut session, must_poll) = Session::builder(Box::new(TightServerInit {
-        framebuffer_width: 1,
-        framebuffer_height: 1,
-        pixel_format: PixelFormat::RGB888LE,
-        name: "".into(),
-        server_messages,
-        client_messages,
-        encodings: vec![],
-    }))
+    let (mut session, must_poll) = Session::builder(
+        Box::new(TightServerInit {
+            framebuffer_width: 1,
+            framebuffer_height: 1,
+            pixel_format: PixelFormat::RGB888LE,
+            name: "".into(),
+            server_messages,
+            client_messages,
+            encodings: vec![],
+        }),
+        PixelLayout::Rgba,
+    )
     .with_preset(TightPreset { supported_messages })
     .build()
     .unwrap();

@@ -9,7 +9,7 @@ use ironvnc_core::{
     DecodeWithContext as _, Encode as _, EncodingId, EncodingSet, FindLengthWithCtx as _, Map, PixelFormat,
     TypeTag as _, VncString, WriteBuf, cast_int,
 };
-use ironvnc_graphics::{COLOR_DARK, Framebuffer, PointerIcon};
+use ironvnc_graphics::{COLOR_DARK, Framebuffer, PixelLayout, PointerIcon};
 use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, MouseButtonMask};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use ironvnc_rfc6143_pdu::server::{FramebufferUpdate, FramebufferUpdateContext};
@@ -168,16 +168,21 @@ impl FramebufferUpdateHandler for DefaultFramebufferUpdateHandler {
 }
 
 impl Session {
-    pub fn builder(server_init: Box<dyn ServerInit>) -> SessionBuilder {
-        SessionBuilder::new(server_init)
+    pub fn builder(server_init: Box<dyn ServerInit>, layout: PixelLayout) -> SessionBuilder {
+        SessionBuilder::new(server_init, layout)
     }
 
-    pub(crate) fn new(encoding_set: Box<dyn EncodingSet>, server_init: Box<dyn ServerInit>) -> (Self, MustPoll) {
+    pub(crate) fn new(
+        encoding_set: Box<dyn EncodingSet>,
+        server_init: Box<dyn ServerInit>,
+        layout: PixelLayout,
+    ) -> (Self, MustPoll) {
         let session = Self {
             ctx: SessionCtx {
                 framebuffer: Framebuffer::new(
                     usize::from(server_init.framebuffer_width()),
                     usize::from(server_init.framebuffer_height()),
+                    layout,
                     COLOR_DARK,
                 ),
                 encoding_set,

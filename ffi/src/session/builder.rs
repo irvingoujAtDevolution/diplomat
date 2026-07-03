@@ -73,7 +73,7 @@ pub mod ffi {
     impl SessionBuilder {
         pub fn new(server_init: &ServerInit) -> Box<SessionBuilder> {
             let server_init = server_init.0.boxed_clone();
-            let builder = ironvnc::session::Session::builder(server_init);
+            let builder = ironvnc::session::Session::builder(server_init, ironvnc::graphics::PixelLayout::Bgra);
             Box::new(SessionBuilder(Some(builder)))
         }
 

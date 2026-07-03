@@ -1,37 +1,29 @@
 use core::num::NonZeroU32;
 
 use anyhow::{Context as _, anyhow};
-use ironvnc::graphics::ImgRegion;
+use ironvnc::graphics::{BYTES_PER_PIXEL, Framebuffer, PixelLayout, Region};
 use wasm_bindgen::{Clamped, JsCast as _};
 #[cfg(feature = "bench")]
 use web_sys::Performance;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement, ImageData};
 
 /// Render-stage accumulators (milliseconds + counts) collected by the production render path
-/// itself when compiled with the `bench` feature. `extract_ms` is fed by the session event drain
-/// (`session::poll_session_events`); the rest by [`Canvas::draw`] and [`Canvas::resize`].
+/// itself when compiled with the `bench` feature. `extract_ms` and `convert_ms` are zero-filled
+/// stubs retained for bench output schema compatibility.
 #[cfg(feature = "bench")]
 #[derive(Default, Clone, Copy)]
 pub(crate) struct RenderStats {
-    /// `extract_partial_image` sub-image copy of the dirty region.
     pub extract_ms: f64,
-    /// RGB8 → RGBA (alpha 255) pack into the scratch buffer.
     pub convert_ms: f64,
-    /// `ImageData` construction + `put_image_data` blit.
+    /// Row packing (sub-width regions) plus `ImageData` construction and `put_image_data` blit.
     pub present_ms: f64,
     pub rects: u64,
     pub pixels: u64,
     pub resizes: u64,
 }
 
-/// Production web render surface. Owns the canvas's 2D context and a reusable RGBA scratch buffer:
-/// each dirty region's RGB8 pixels are packed to RGBA (alpha 255) in a single pass into the scratch,
-/// then blitted with `put_image_data`.
-///
-/// This replaced a softbuffer-backed path that did RGB8 → u32 `0RGB` (our convert) and then let
-/// softbuffer repack u32 → RGBA per frame into a freshly allocated buffer — two pixel passes plus a
-/// per-frame allocation. The direct path is roughly 2.6× faster overall (present/blit ~15×) with
-/// byte-identical output.
+/// Web render surface. Owns the HTML canvas element's 2D context and a reusable scratch buffer
+/// for sub-width dirty regions.
 pub(crate) struct Canvas {
     canvas: HtmlCanvasElement,
     ctx: CanvasRenderingContext2d,
@@ -61,29 +53,72 @@ impl Canvas {
         })
     }
 
-    pub(crate) fn draw(&mut self, region: &ImgRegion) -> anyhow::Result<()> {
-        let needed = region
-            .width()
-            .get()
-            .checked_mul(region.height().get())
-            .and_then(|pixels| pixels.checked_mul(4))
-            .context("dirty region size overflows usize")?;
-        if self.rgba.len() < needed {
-            self.rgba.resize(needed, 0);
-        }
+    /// Blits `region` of `framebuffer` onto the canvas. `framebuffer` must use
+    /// [`PixelLayout::Rgba`] — the full-width fast path hands the native bytes straight to
+    /// `ImageData`, which is RGBA, so any other layout would swap R and B.
+    ///
+    /// Errors when `region` does not lie within `framebuffer`; a resize can be processed while
+    /// updates for the old geometry are still queued, so stale regions must be skippable rather
+    /// than silently blit with a wrong stride.
+    pub(crate) fn draw(&mut self, framebuffer: &Framebuffer, region: Region) -> anyhow::Result<()> {
+        let in_bounds = region
+            .left
+            .checked_add(region.width)
+            .zip(region.top.checked_add(region.height))
+            .is_some_and(|(right, bottom)| right <= framebuffer.width() && bottom <= framebuffer.height());
+        anyhow::ensure!(in_bounds, "draw region lies outside the framebuffer");
+        debug_assert_eq!(framebuffer.layout(), PixelLayout::Rgba, "canvas ImageData is RGBA");
 
         #[cfg(feature = "bench")]
         let t0 = self.perf.now();
-        convert_rgba(&mut self.rgba[..needed], region);
-        #[cfg(feature = "bench")]
-        let t1 = self.perf.now();
-        blit(&self.ctx, &self.rgba[..needed], region)?;
+
+        if region.left == 0 && region.width == framebuffer.width() {
+            // Full-width rows are contiguous in the RGBA8 backing buffer, so a single slice of
+            // as_native_bytes() feeds ImageData directly: zero copy, zero conversion.
+            let bytes_per_row = framebuffer
+                .width()
+                .checked_mul(BYTES_PER_PIXEL)
+                .context("framebuffer row byte width overflows")?;
+            let start = region
+                .top
+                .checked_mul(bytes_per_row)
+                .context("region byte offset overflows")?;
+            let end = start
+                .checked_add(
+                    region
+                        .height
+                        .checked_mul(bytes_per_row)
+                        .context("region byte length overflows")?,
+                )
+                .context("region byte end overflows")?;
+            blit(&self.ctx, &framebuffer.as_native_bytes()[start..end], &region)?;
+        } else {
+            let needed = region
+                .width
+                .checked_mul(region.height)
+                .and_then(|px| px.checked_mul(BYTES_PER_PIXEL))
+                .context("dirty region size overflows usize")?;
+            if self.rgba.len() < needed {
+                self.rgba.resize(needed, 0);
+            }
+            framebuffer
+                .copy_sub_image(
+                    region.left,
+                    region.top,
+                    region.width,
+                    region.height,
+                    &mut self.rgba[..needed],
+                )
+                .context("copy dirty region")?;
+            blit(&self.ctx, &self.rgba[..needed], &region)?;
+        }
+
         #[cfg(feature = "bench")]
         {
-            self.stats.convert_ms += t1 - t0;
-            self.stats.present_ms += self.perf.now() - t1;
+            self.stats.present_ms += self.perf.now() - t0;
             self.stats.rects += 1;
-            self.stats.pixels += u64::try_from(region.width().get() * region.height().get()).unwrap_or(u64::MAX);
+            self.stats.pixels +=
+                u64::try_from(region.width).unwrap_or(u64::MAX) * u64::try_from(region.height).unwrap_or(u64::MAX);
         }
 
         Ok(())
@@ -100,22 +135,10 @@ impl Canvas {
         Ok(())
     }
 
-    /// `performance.now()` for stage timing outside `Canvas` (e.g. the extract step in the session
-    /// event drain), so callers don't need their own `Performance` handle.
+    /// Returns the current high-resolution timestamp in milliseconds via `performance.now()`.
     #[cfg(feature = "bench")]
     pub(crate) fn now(&self) -> f64 {
         self.perf.now()
-    }
-}
-
-/// Packs the region's RGB8 pixels into `dst` as RGBA (alpha 255), one pass. `dst` must be exactly
-/// `region.width() * region.height() * 4` bytes.
-fn convert_rgba(dst: &mut [u8], region: &ImgRegion) {
-    for (out, src) in dst.chunks_exact_mut(4).zip(region.pixels().rows().flatten()) {
-        out[0] = src.r;
-        out[1] = src.g;
-        out[2] = src.b;
-        out[3] = 255;
     }
 }
 
@@ -130,11 +153,11 @@ fn context_2d(canvas: &HtmlCanvasElement) -> anyhow::Result<CanvasRenderingConte
 }
 
 /// Blits `rgba` (a `region`-sized RGBA buffer) onto the canvas at the region's origin.
-fn blit(ctx: &CanvasRenderingContext2d, rgba: &[u8], region: &ImgRegion) -> anyhow::Result<()> {
-    let width = u32::try_from(region.width().get()).context("region width exceeds u32")?;
-    let height = u32::try_from(region.height().get()).context("region height exceeds u32")?;
-    let left = u32::try_from(region.left()).context("region left exceeds u32")?;
-    let top = u32::try_from(region.top()).context("region top exceeds u32")?;
+fn blit(ctx: &CanvasRenderingContext2d, rgba: &[u8], region: &Region) -> anyhow::Result<()> {
+    let width = u32::try_from(region.width).context("region width exceeds u32")?;
+    let height = u32::try_from(region.height).context("region height exceeds u32")?;
+    let left = u32::try_from(region.left).context("region left exceeds u32")?;
+    let top = u32::try_from(region.top).context("region top exceeds u32")?;
 
     let image = ImageData::new_with_u8_clamped_array_and_sh(Clamped(rgba), width, height)
         .map_err(|err| anyhow!("ImageData::new failed: {err:?}"))?;

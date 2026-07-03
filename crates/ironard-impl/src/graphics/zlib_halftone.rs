@@ -6,7 +6,7 @@ use ironvnc_core::{
     CheckedPixelFormat, Error, ErrorContext, ReadCursor, WriteBuf, WriteCursor, cast_length, ensure_size,
 };
 use ironvnc_graphics::{
-    COLOR_DARK, COLOR_WHITE, Framebuffer, ImgRef, ImgRefMut, PixelsDecoder, PixelsEncoder, Region, scale_pixel,
+    COLOR_DARK, COLOR_WHITE, Framebuffer, ImgRef, ImgRefMut, ImgVec, PixelsDecoder, PixelsEncoder, Region, scale_pixel,
     validate_region,
 };
 use rgb::RGB8;
@@ -77,8 +77,14 @@ impl PixelsDecoder for ZlibHalftoneDecoder {
 
         ensure_size!(name: "ZlibHalftoneDecoder", in: cursor, size: image_buffer_size);
 
-        let mut pixels = framebuffer.buffer_mut();
-        let mut sub_image_pixels = pixels.sub_image_mut(region.left, region.top, region.width, region.height);
+        // The framebuffer stores packed native bytes, so decode into an owned RGB8 scratch and
+        // hand it to fill_region_with_pixels, which converts to the native layout.
+        let mut sub_image = ImgVec::new(
+            vec![RGB8::default(); region.width * region.height],
+            region.width,
+            region.height,
+        );
+        let mut sub_image_pixels = sub_image.as_mut();
 
         for row in sub_image_pixels.rows_mut() {
             let mut row_iter = row.chunks_exact_mut(ZLIB_HALFTONE_PIXELS_PER_BYTE);
@@ -107,6 +113,8 @@ impl PixelsDecoder for ZlibHalftoneDecoder {
         }
 
         (self.pixels_scale_function)(sub_image_pixels, self.display_pixel_format);
+
+        framebuffer.fill_region_with_pixels(sub_image.as_ref(), region);
 
         Ok(())
     }

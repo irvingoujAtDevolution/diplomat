@@ -13,6 +13,7 @@ mod session;
 
 // FIXME(@CBenoit): using `anyhow` for experimenting around, but we should consider using another error type in the future.
 pub use anyhow::Result as SessionResult;
+pub use ironvnc_graphics::{Framebuffer, PixelLayout};
 
 pub use self::builder::*;
 pub use self::desktop_size::*;

@@ -16,7 +16,7 @@ use iron_remote_desktop::{CursorStyle, DesktopSize, Extension, IronErrorKind};
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, SetViewerInfoAction};
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{EncodingId, PixelFormat, Secret, SecurityType, WriteBuf};
-use ironvnc::graphics::{Framebuffer, ImgRegion, Region};
+use ironvnc::graphics::{PixelLayout, Region};
 use ironvnc::idrac_pdu::AccessMode;
 use ironvnc::input::Keysym;
 use ironvnc::realvnc_impl::Ra2Context;
@@ -799,7 +799,7 @@ async fn ignite_session(
         authenticated_data,
     } = connection_result;
 
-    let mut builder = ironvnc::session::Session::builder(server_init);
+    let mut builder = ironvnc::session::Session::builder(server_init, PixelLayout::Rgba);
 
     let enabled_encodings = &session_options.enabled_encodings.0;
 
@@ -1107,24 +1107,28 @@ pub(crate) fn poll_session_events(
                     continue;
                 }
 
-                #[cfg(feature = "bench")]
-                let extract_start = canvas.now();
-                let region = extract_partial_image(
-                    &session.ctx_mut().framebuffer,
-                    Region {
-                        left: usize::from(left),
-                        top: usize::from(top),
-                        width: usize::from(width),
-                        height: usize::from(height),
-                    },
-                );
-                #[cfg(feature = "bench")]
+                let framebuffer = &session.ctx_mut().framebuffer;
+                let region = Region {
+                    left: usize::from(left),
+                    top: usize::from(top),
+                    width: usize::from(width),
+                    height: usize::from(height),
+                };
+
+                // A resize handled mid-message shrinks the framebuffer while updates for the old
+                // geometry are still queued; those stale regions are repainted right after, so skip.
+                if region.left + region.width > framebuffer.width() || region.top + region.height > framebuffer.height()
                 {
-                    let elapsed = canvas.now() - extract_start;
-                    canvas.stats.extract_ms += elapsed;
+                    warn!(
+                        ?region,
+                        framebuffer_width = framebuffer.width(),
+                        framebuffer_height = framebuffer.height(),
+                        "Skipping stale framebuffer update region"
+                    );
+                    continue;
                 }
 
-                canvas.draw(&region).context("canvas draw")?;
+                canvas.draw(framebuffer, region).context("canvas draw")?;
             }
             SessionEvent::PointerIconRestored => {
                 set_cursor_style_callback.call(CursorStyle::Default);
@@ -1169,22 +1173,5 @@ pub(crate) fn poll_session_events(
         Ok(SessionFlow::Terminate)
     } else {
         Ok(SessionFlow::Continue(session.poll_end(must_poll)))
-    }
-}
-
-pub(crate) fn extract_partial_image(framebuffer: &Framebuffer, region: Region) -> ImgRegion {
-    // PERF: needs actual benchmark to find a better heuristic
-    if region.height > 64 || region.width > 512 {
-        // Faster for high-height and bigger images
-        let pixels = framebuffer.to_owned_sub_image(0, region.top, framebuffer.width(), region.height);
-        // INVARIANTS: `Framebuffer::to_owned_sub_image`
-        // returns an `ImgVec<RGB8>` that contains `ImgVec::width()` * `ImgVec::height()` number of bytes.
-        ImgRegion::new(0, region.top, pixels)
-    } else {
-        // Faster for low-height and smaller images
-        let pixels = framebuffer.to_owned_sub_image(region.left, region.top, region.width, region.height);
-        // INVARIANTS: `Framebuffer::to_owned_sub_image`
-        // returns an `ImgVec<RGB8>` that contains `ImgVec::width()` * `ImgVec::height()` number of bytes.
-        ImgRegion::new(region.left, region.top, pixels)
     }
 }

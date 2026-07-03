@@ -7,7 +7,7 @@ use ironvnc_idrac_impl::IDracPreset;
 use ironvnc_idrac_pdu::client_messages::Key2;
 use ironvnc_idrac_pdu::{AccessMode, IDRAC_MESSAGE_TYPE};
 use ironvnc_rfc6143_pdu::initialisation::Rfc6143ServerInit;
-use ironvnc_session::{MustPoll, ReadyToProcess, Session, SessionBuilder, SessionEvent};
+use ironvnc_session::{MustPoll, PixelLayout, ReadyToProcess, Session, SessionBuilder, SessionEvent};
 use tracing::trace;
 
 pub struct IdracFilter {
@@ -25,12 +25,16 @@ impl IdracFilter {
             clippy::missing_panics_doc,
             reason = "SessionBuilder::build doesn't fail with valid parameters"
         )]
-        let (mut session, must_poll) = Session::builder(Box::new(Rfc6143ServerInit {
-            framebuffer_width: 1,
-            framebuffer_height: 1,
-            pixel_format: PixelFormat::RGB888LE,
-            name: "iDRAC WebSocket stream filter".into(),
-        }))
+        // Dummy session for stream filtering; its framebuffer is never rendered, so the layout is arbitrary.
+        let (mut session, must_poll) = Session::builder(
+            Box::new(Rfc6143ServerInit {
+                framebuffer_width: 1,
+                framebuffer_height: 1,
+                pixel_format: PixelFormat::RGB888LE,
+                name: "iDRAC WebSocket stream filter".into(),
+            }),
+            PixelLayout::Rgba,
+        )
         .with_preset(IDracPreset::new(vcsid2, request_shared_session, sharing_approval_mode))
         .build()
         .expect("SessionBuilder::build shouldn't fail with valid parameters");
@@ -99,12 +103,15 @@ impl StreamFilter for IdracFilter {
     fn take_virtual_session(&mut self) -> Session {
         let mut session = core::mem::replace(
             &mut self.session,
-            SessionBuilder::new(Box::new(Rfc6143ServerInit {
-                framebuffer_width: 1,
-                framebuffer_height: 1,
-                pixel_format: PixelFormat::RGB888LE,
-                name: "".into(),
-            }))
+            SessionBuilder::new(
+                Box::new(Rfc6143ServerInit {
+                    framebuffer_width: 1,
+                    framebuffer_height: 1,
+                    pixel_format: PixelFormat::RGB888LE,
+                    name: "".into(),
+                }),
+                PixelLayout::Rgba,
+            )
             .build()
             .expect("SessionBuilder::build shouldn't fail with valid parameters")
             .0,

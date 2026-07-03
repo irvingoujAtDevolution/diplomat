@@ -3,7 +3,7 @@ extern crate alloc;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use imgref::{ImgRef, ImgRefMut};
+use imgref::ImgRef;
 use ironvnc_core::{BitsPerPixel, CheckedPixelFormat, Error, ReadCursor, WriteCursor, ensure_size};
 use ironvnc_graphics::{
     BE, DecodePixelFn, Framebuffer, LE, PixelsDecoder, PixelsEncoder, Primitive, Region, ToBytes, get_decode_pixel_fn,
@@ -51,10 +51,6 @@ impl RawDecoder {
     pub fn decode_pixel(&self, src: &mut ReadCursor<'_>) -> RGB8 {
         (self.decode_pixel_fn)(&self.source_pixel_format, &self.display_pixel_format, src)
     }
-
-    fn decode_pixels(&self, cursor: &mut ReadCursor<'_>, mut pixels: ImgRefMut<'_, RGB8>) {
-        pixels.pixels_mut().for_each(|pixel| *pixel = self.decode_pixel(cursor));
-    }
 }
 
 impl PixelsDecoder for RawDecoder {
@@ -68,11 +64,13 @@ impl PixelsDecoder for RawDecoder {
                     * region.height
         );
 
-        let mut pixels = framebuffer.buffer_mut();
-        let damaged = pixels.sub_image_mut(region.left, region.top, region.width, region.height);
-        let mut cursor = ReadCursor::new(raw_data);
-
-        self.decode_pixels(&mut cursor, damaged);
+        framebuffer.fill_region_decoding(
+            region,
+            raw_data,
+            self.source_pixel_format,
+            self.display_pixel_format,
+            self.decode_pixel_fn,
+        );
 
         Ok(())
     }

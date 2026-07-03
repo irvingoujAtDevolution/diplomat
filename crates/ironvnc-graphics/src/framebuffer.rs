@@ -1,12 +1,29 @@
+use alloc::vec::Vec;
 use alloc::{format, vec};
 use core::num::NonZeroUsize;
 
 use imgref::{ImgRef, ImgRefMut, ImgVec};
-use ironvnc_core::{Error, ErrorContext};
-use rgb::{ComponentBytes as _, RGB8};
+use ironvnc_core::{CheckedPixelFormat, Error, ErrorContext, ReadCursor};
+use rgb::RGB8;
+
+use crate::pixel::DecodePixelFn;
 
 const MAX_REGION_WIDTH: usize = 1 << 16;
 const MAX_REGION_HEIGHT: usize = 1 << 16;
+/// Bytes per stored pixel for the framebuffer.
+pub const BYTES_PER_PIXEL: usize = 4;
+const ALPHA_OPAQUE: u8 = 0xFF;
+
+/// Byte length of a `width * height` framebuffer. The dimensions come from `u16` wire values, so on
+/// a 64-bit host the product always fits; on wasm32 (`usize == u32`) `width * height * bytes` can
+/// overflow, which would silently under-allocate and let later writes run past the buffer. We catch
+/// that here so it fails loudly instead of corrupting memory.
+fn framebuffer_byte_len(width: usize, height: usize) -> usize {
+    width
+        .checked_mul(height)
+        .and_then(|pixels| pixels.checked_mul(BYTES_PER_PIXEL))
+        .expect("framebuffer dimensions overflow usize")
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -15,6 +32,44 @@ pub struct Region {
     pub top: usize,
     pub width: usize,
     pub height: usize,
+}
+
+/// Byte order of a stored pixel, picked to match whatever surface ultimately consumes the bytes
+/// so the framebuffer can be handed over without a per-pixel channel swap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub enum PixelLayout {
+    /// Bytes stored R,G,B,255 — what HTML canvas `ImageData` consumes directly.
+    Rgba,
+    /// Bytes stored B,G,R,255 — what WPF/Avalonia `WriteableBitmap` consumes directly.
+    Bgra,
+}
+
+impl PixelLayout {
+    #[inline]
+    fn write_rgb(self, dst: &mut [u8; BYTES_PER_PIXEL], pixel: RGB8) {
+        match self {
+            PixelLayout::Rgba => {
+                dst[0] = pixel.r;
+                dst[1] = pixel.g;
+                dst[2] = pixel.b;
+            }
+            PixelLayout::Bgra => {
+                dst[0] = pixel.b;
+                dst[1] = pixel.g;
+                dst[2] = pixel.r;
+            }
+        }
+        dst[3] = ALPHA_OPAQUE;
+    }
+
+    #[inline]
+    fn read_rgb(self, src: &[u8; BYTES_PER_PIXEL]) -> RGB8 {
+        match self {
+            PixelLayout::Rgba => RGB8::new(src[0], src[1], src[2]),
+            PixelLayout::Bgra => RGB8::new(src[2], src[1], src[0]),
+        }
+    }
 }
 
 pub fn validate_region(region: &Region, framebuffer: &Framebuffer) -> Result<(), Error> {
@@ -56,21 +111,28 @@ pub fn validate_region(region: &Region, framebuffer: &Framebuffer) -> Result<(),
         });
     }
 
-    if framebuffer.width() < region.left + region.width {
+    let right = region.left.checked_add(region.width).ok_or_else(|| Error::Other {
+        context: ErrorContext::new("region exceeds framebuffer width"),
+    })?;
+    let bottom = region.top.checked_add(region.height).ok_or_else(|| Error::Other {
+        context: ErrorContext::new("region exceeds framebuffer height"),
+    })?;
+
+    if framebuffer.width() < right {
         return Err(Error::Other {
             context: ErrorContext::new("region exceeds framebuffer width").with_reason(alloc::format!(
                 "region right: {}, framebuffer width: {}",
-                region.left + region.width,
+                right,
                 framebuffer.width()
             )),
         });
     }
 
-    if framebuffer.height() < region.top + region.height {
+    if framebuffer.height() < bottom {
         return Err(Error::Other {
             context: ErrorContext::new("region exceeds framebuffer height").with_reason(alloc::format!(
                 "region bottom: {}, framebuffer height: {}",
-                region.top + region.height,
+                bottom,
                 framebuffer.height()
             )),
         });
@@ -174,7 +236,12 @@ impl ImgRegion {
 }
 
 #[derive(Debug, Clone)]
-pub struct Framebuffer(ImgVec<RGB8>);
+pub struct Framebuffer {
+    width: usize,
+    height: usize,
+    layout: PixelLayout,
+    pixels: Vec<u8>,
+}
 
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for Framebuffer {
@@ -189,98 +256,152 @@ impl<'a> arbitrary::Arbitrary<'a> for Framebuffer {
             return Err(arbitrary::Error::IncorrectFormat);
         }
 
-        Ok(Self(arbitrary_pixels(u, width, height)?))
+        let layout = PixelLayout::arbitrary(u)?;
+        Ok(Self::from_pixels(arbitrary_pixels(u, width, height)?, layout))
     }
 }
 
 impl Framebuffer {
-    pub fn new(width: usize, height: usize, background_color: RGB8) -> Self {
-        Self(ImgVec::new(vec![background_color; width * height], width, height))
+    pub fn new(width: usize, height: usize, layout: PixelLayout, background_color: RGB8) -> Self {
+        let mut framebuffer = Self {
+            width: 0,
+            height: 0,
+            layout,
+            pixels: Vec::new(),
+        };
+        framebuffer.reset_with_color(width, height, background_color);
+        framebuffer
     }
 
-    pub fn from_pixels(pixels: ImgVec<RGB8>) -> Self {
-        Self(pixels)
+    pub fn from_pixels(pixels: ImgVec<RGB8>, layout: PixelLayout) -> Self {
+        let width = pixels.width();
+        let height = pixels.height();
+        let mut framebuffer = Self {
+            width,
+            height,
+            layout,
+            pixels: vec![0; framebuffer_byte_len(width, height)],
+        };
+        let region = framebuffer.full_region();
+        framebuffer.fill_region_with_pixels(pixels.as_ref(), region);
+        framebuffer
     }
 
     pub fn width(&self) -> usize {
-        self.0.width()
+        self.width
     }
 
     pub fn height(&self) -> usize {
-        self.0.height()
+        self.height
     }
 
-    pub fn buffer(&self) -> ImgRef<'_, RGB8> {
-        self.0.as_ref()
+    pub fn layout(&self) -> PixelLayout {
+        self.layout
     }
 
-    pub fn buffer_mut(&mut self) -> ImgRefMut<'_, RGB8> {
-        self.0.as_mut()
+    pub fn to_rgb_image(&self) -> ImgVec<RGB8> {
+        self.to_owned_sub_image(0, 0, self.width, self.height)
     }
 
-    /// The pixels as canonical row-major RGB8 bytes (`width * height * 3`, no padding), suitable
-    /// for hashing as a format-independent image fingerprint. The framebuffer is stored
-    /// contiguously (stride == width), so the backing slice is exactly the RGB8 representation.
-    pub fn as_rgb8_bytes(&self) -> &[u8] {
-        debug_assert_eq!(self.0.stride(), self.0.width(), "framebuffer must be contiguous");
-        self.0.buf().as_bytes()
-    }
-
-    /// Return pixels within [left, left + width] and [top, top + height] range of the current [`Framebuffer`]
-    pub fn to_owned_sub_image(&self, left: usize, top: usize, width: usize, height: usize) -> ImgVec<RGB8> {
-        // HACK: wait for https://github.com/kornelski/imgref/issues/22
-        let (pixels, width, height) = self.buffer().sub_image(left, top, width, height).to_contiguous_buf();
-        ImgVec::new(pixels.into_owned(), width, height)
-    }
-
-    /// Clears the buffer, resizes it to new size with a new background color
-    pub fn reset_with_color(&mut self, width: usize, height: usize, background_color: RGB8) {
-        let mut buf = core::mem::take(self.0.buf_mut());
-        buf.clear();
-        buf.resize(width * height, background_color);
-
-        self.0 = ImgVec::new(buf, width, height);
-    }
-
-    pub fn fill_region_with_pixels(&mut self, pixels: ImgRef<'_, RGB8>, region: Region) {
-        let mut destination = self
+    pub fn to_rgb_bytes(&self) -> Vec<u8> {
+        let layout = self.layout;
+        let mut out = Vec::with_capacity(self.width * self.height * 3);
+        for pixel in self
+            .pixels
+            .as_chunks::<BYTES_PER_PIXEL>()
             .0
-            .sub_image_mut(region.left, region.top, region.width, region.height);
-        for (dst, src) in destination.rows_mut().zip(pixels.rows()) {
-            let row_size = usize::min(dst.len(), src.len());
-            dst[..row_size].copy_from_slice(&src[..row_size]);
+            .iter()
+            .map(|chunk| layout.read_rgb(chunk))
+        {
+            out.push(pixel.r);
+            out.push(pixel.g);
+            out.push(pixel.b);
+        }
+        out
+    }
+
+    pub fn reset_with_color(&mut self, width: usize, height: usize, background_color: RGB8) {
+        self.width = width;
+        self.height = height;
+        self.pixels.clear();
+        self.pixels.resize(framebuffer_byte_len(width, height), 0);
+        let region = self.full_region();
+        self.fill_region_with_pixel(background_color, region);
+    }
+
+    /// Decode `src` straight into the region in one pass: each pixel is read with `decode` and
+    /// converted to the native storage layout at the moment it is written. Keeping the decode and
+    /// the write fused in one loop avoids intermediate buffers. The caller must have validated
+    /// `region` and sized `src` for it.
+    pub fn fill_region_decoding(
+        &mut self,
+        region: Region,
+        src: &[u8],
+        source_pixel_format: CheckedPixelFormat,
+        display_pixel_format: CheckedPixelFormat,
+        decode: DecodePixelFn,
+    ) {
+        self.debug_assert_region_in_bounds(&region);
+        let mut cursor = ReadCursor::new(src);
+        let layout = self.layout;
+        let row_len = region.width * BYTES_PER_PIXEL;
+        for row in region.top..region.top + region.height {
+            let start = self.pixel_offset(region.left, row);
+            let row_bytes = &mut self.pixels[start..start + row_len];
+            for chunk in row_bytes.as_chunks_mut::<BYTES_PER_PIXEL>().0 {
+                layout.write_rgb(chunk, decode(&source_pixel_format, &display_pixel_format, &mut cursor));
+            }
         }
     }
 
-    pub fn fill_region_with_pixel(&mut self, pixel: RGB8, region: Region) {
-        let mut destination = self
-            .0
-            .sub_image_mut(region.left, region.top, region.width, region.height);
-        destination
-            .rows_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|dst_pixel| *dst_pixel = pixel);
+    /// The caller must have validated `region` against the framebuffer bounds.
+    pub fn fill_region_with_pixels(&mut self, pixels: ImgRef<'_, RGB8>, region: Region) {
+        self.debug_assert_region_in_bounds(&region);
+        let layout = self.layout;
+        let row_len = region.width * BYTES_PER_PIXEL;
+        for (row, src_row) in (region.top..region.top + region.height).zip(pixels.rows()) {
+            let start = self.pixel_offset(region.left, row);
+            let row_bytes = &mut self.pixels[start..start + row_len];
+            for (chunk, pixel) in row_bytes
+                .as_chunks_mut::<BYTES_PER_PIXEL>()
+                .0
+                .iter_mut()
+                .zip(src_row.iter().take(region.width).copied())
+            {
+                layout.write_rgb(chunk, pixel);
+            }
+        }
     }
 
-    /// Copies pixels from the source region to the destination coordinates of [`Framebuffer`]. Source and destination regions may overlap.
-    ///
-    /// This function performs bounds checks to ensure that the source region and destination coordinates are within the framebuffer.
-    /// The pixels copying is highly efficient as the function selects the best copying strategy depending on the region overlap properties.
+    /// The caller must have validated `region` against the framebuffer bounds.
+    pub fn fill_region_with_pixel(&mut self, pixel: RGB8, region: Region) {
+        self.debug_assert_region_in_bounds(&region);
+        let mut pattern = [0u8; BYTES_PER_PIXEL];
+        self.layout.write_rgb(&mut pattern, pixel);
+        let row_len = region.width * BYTES_PER_PIXEL;
+        for row in region.top..region.top + region.height {
+            let start = self.pixel_offset(region.left, row);
+            let row_bytes = &mut self.pixels[start..start + row_len];
+            for chunk in row_bytes.as_chunks_mut::<BYTES_PER_PIXEL>().0 {
+                *chunk = pattern;
+            }
+        }
+    }
+
     pub fn copy_from_within(&mut self, dst_x: u16, dst_y: u16, src: Region) -> Result<(), Error> {
         validate_region(&src, self)?;
 
         let dst_x = usize::from(dst_x);
         let dst_y = usize::from(dst_y);
 
-        if dst_x + src.width > self.width() || dst_y + src.height > self.height() {
+        if dst_x + src.width > self.width || dst_y + src.height > self.height {
             return Err(Error::Other {
                 context: ErrorContext::new("destination is outside of the framebuffer"),
             });
         }
 
-        let stride = self.0.stride();
-        let mut buf = self.buffer_mut();
-        let buf = buf.buf_mut();
+        let stride = self.width * BYTES_PER_PIXEL;
+        let src_width = src.width * BYTES_PER_PIXEL;
 
         let overlap = ((dst_x + src.width) > src.left)
             && (dst_x < (src.left + src.width))
@@ -288,19 +409,10 @@ impl Framebuffer {
             && (dst_y < (src.top + src.height));
 
         if !overlap {
-            let mut src_offset = (src.top * stride) + src.left;
-            let mut dst_offset = (dst_y * stride) + dst_x;
-            let buf_ptr = buf.as_mut_ptr();
+            let mut src_offset = (src.top * stride) + src.left * BYTES_PER_PIXEL;
+            let mut dst_offset = (dst_y * stride) + dst_x * BYTES_PER_PIXEL;
             for _ in 0..src.height {
-                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
-                // `src_offset` always less than `buf.len()` because of the earlier bounds checks.
-                let src_ptr = unsafe { buf_ptr.add(src_offset) };
-                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
-                // `dst_offset` is always less than `buf.len()` because of the earlier bounds checks.
-                let dst_ptr = unsafe { buf_ptr.add(dst_offset) };
-                // SAFETY: `src_ptr` and `dst_ptr` are valid for reads and writes of `src.width` pixels.
-                // `src_offset` and `dst_offset` are always less than `buf.len()` because of the earlier bounds checks.
-                unsafe { core::ptr::copy_nonoverlapping(src_ptr, dst_ptr, src.width) }
+                self.pixels.copy_within(src_offset..src_offset + src_width, dst_offset);
                 src_offset += stride;
                 dst_offset += stride;
             }
@@ -308,55 +420,125 @@ impl Framebuffer {
         }
 
         if src.top < dst_y {
-            // Copy down, thus we don't overwrite the source.
-            let mut src_offset = ((src.top + src.height - 1) * stride) + src.left;
-            let mut dst_offset = ((dst_y + src.height - 1) * stride) + dst_x;
-            let buf_ptr = buf.as_mut_ptr();
-            for _ in 0..src.height {
-                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
-                // `src_offset` always less than `buf.len()` because of the earlier bounds checks.
-                let src_ptr = unsafe { buf_ptr.add(src_offset) };
-                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
-                // `dst_offset` is always less than `buf.len()` because of the earlier bounds checks.
-                let dst_ptr = unsafe { buf_ptr.add(dst_offset) };
-                // SAFETY: `src_ptr` and `dst_ptr` are valid for reads and writes of `src.width` pixels.
-                // `src_offset` and `dst_offset` are always less than `buf.len()` because of the earlier bounds checks.
-                unsafe { core::ptr::copy_nonoverlapping(src_ptr, dst_ptr, src.width) }
-
-                src_offset -= stride;
-                dst_offset -= stride;
-            }
-        } else if src.top > dst_y {
-            // Copy up, thus we don't overwrite the source.
-            let mut src_offset = (src.top * stride) + src.left;
-            let mut dst_offset = (dst_y * stride) + dst_x;
-            for _ in 0..src.height {
-                let buf_ptr = buf.as_mut_ptr();
-                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
-                // `src_offset` always less than `buf.len()` because of the earlier bounds checks.
-                let src_ptr = unsafe { buf_ptr.add(src_offset) };
-                // SAFETY: `buf_ptr` is valid for reads and writes of `buf.len()` pixels.
-                // `dst_offset` is always less than `buf.len()` because of the earlier bounds checks.
-                let dst_ptr = unsafe { buf_ptr.add(dst_offset) };
-                // SAFETY: `src_ptr` and `dst_ptr` are valid for reads and writes of `src.width` pixels.
-                // `src_offset` and `dst_offset` are always less than `buf.len()` because of the earlier bounds checks.
-                unsafe { core::ptr::copy_nonoverlapping(src_ptr, dst_ptr, src.width) }
-
-                src_offset += stride;
-                dst_offset += stride;
+            let mut src_offset = ((src.top + src.height - 1) * stride) + src.left * BYTES_PER_PIXEL;
+            let mut dst_offset = ((dst_y + src.height - 1) * stride) + dst_x * BYTES_PER_PIXEL;
+            for i in 0..src.height {
+                self.pixels.copy_within(src_offset..src_offset + src_width, dst_offset);
+                if i + 1 != src.height {
+                    src_offset -= stride;
+                    dst_offset -= stride;
+                }
             }
         } else {
-            // Overlap is possible.
-            let mut src_offset = (src.top * stride) + src.left;
-            let mut dst_offset = (dst_y * stride) + dst_x;
+            let mut src_offset = (src.top * stride) + src.left * BYTES_PER_PIXEL;
+            let mut dst_offset = (dst_y * stride) + dst_x * BYTES_PER_PIXEL;
             for _ in 0..src.height {
-                buf.copy_within(src_offset..src_offset + src.width, dst_offset);
+                self.pixels.copy_within(src_offset..src_offset + src_width, dst_offset);
                 src_offset += stride;
                 dst_offset += stride;
             }
         }
 
         Ok(())
+    }
+
+    /// Copies the `[left, left + width) × [top, top + height)` window out as canonical `RGB8`,
+    /// converting from the native storage layout.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the requested window does not fit inside the framebuffer. Reading past the
+    /// bounds would otherwise splice in pixels from neighbouring rows, so we refuse loudly rather
+    /// than return a silently wrong image.
+    pub fn to_owned_sub_image(&self, left: usize, top: usize, width: usize, height: usize) -> ImgVec<RGB8> {
+        let in_bounds = left
+            .checked_add(width)
+            .zip(top.checked_add(height))
+            .is_some_and(|(right, bottom)| right <= self.width && bottom <= self.height);
+        assert!(in_bounds, "sub-image window is outside the framebuffer");
+
+        let layout = self.layout;
+        let row_len = width * BYTES_PER_PIXEL;
+        let mut pixels = Vec::with_capacity(width * height);
+        for row in top..top + height {
+            let start = self.pixel_offset(left, row);
+            let row_bytes = &self.pixels[start..start + row_len];
+            pixels.extend(
+                row_bytes
+                    .as_chunks::<BYTES_PER_PIXEL>()
+                    .0
+                    .iter()
+                    .map(|chunk| layout.read_rgb(chunk)),
+            );
+        }
+        ImgVec::new(pixels, width, height)
+    }
+
+    /// Returns the raw stored bytes in the framebuffer's native pixel layout.
+    pub fn as_native_bytes(&self) -> &[u8] {
+        &self.pixels
+    }
+
+    pub fn copy_sub_image(&self, x: usize, y: usize, width: usize, height: usize, out: &mut [u8]) -> Result<(), Error> {
+        if width == 0 || height == 0 {
+            return Ok(());
+        }
+
+        validate_region(
+            &Region {
+                left: x,
+                top: y,
+                width,
+                height,
+            },
+            self,
+        )?;
+
+        let required = width
+            .checked_mul(height)
+            .and_then(|pixels| pixels.checked_mul(BYTES_PER_PIXEL))
+            .ok_or_else(|| Error::Other {
+                context: ErrorContext::new("destination buffer is too small"),
+            })?;
+        if out.len() < required {
+            return Err(Error::Other {
+                context: ErrorContext::new("destination buffer is too small"),
+            });
+        }
+
+        let src_row_len = width * BYTES_PER_PIXEL;
+        let mut dst = 0;
+        for row in y..y + height {
+            let src = self.pixel_offset(x, row);
+            out[dst..dst + src_row_len].copy_from_slice(&self.pixels[src..src + src_row_len]);
+            dst += src_row_len;
+        }
+
+        Ok(())
+    }
+
+    fn pixel_offset(&self, x: usize, y: usize) -> usize {
+        (y * self.width + x) * BYTES_PER_PIXEL
+    }
+
+    fn full_region(&self) -> Region {
+        Region {
+            left: 0,
+            top: 0,
+            width: self.width,
+            height: self.height,
+        }
+    }
+
+    fn debug_assert_region_in_bounds(&self, region: &Region) {
+        debug_assert!(
+            region
+                .left
+                .checked_add(region.width)
+                .zip(region.top.checked_add(region.height))
+                .is_some_and(|(right, bottom)| right <= self.width && bottom <= self.height),
+            "region must lie within the framebuffer (the caller validates)",
+        );
     }
 }
 

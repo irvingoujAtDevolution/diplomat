@@ -8,7 +8,9 @@ mod pixel;
 mod pointer;
 
 #[rustfmt::skip]
-pub use crate::framebuffer::{ImgRegion, Framebuffer, Region, validate_region};
+pub use crate::framebuffer::{
+    BYTES_PER_PIXEL, Framebuffer, ImgRegion, PixelLayout, Region, validate_region,
+};
 pub use imgref::{Img, ImgExt, ImgRef, ImgRefMut, ImgVec};
 pub use pixel::{
     BE, DecodePixelFn, FromBytes, LE, PixelsDecoder, PixelsEncoder, Primitive, ToBytes, decode_pixel_from_bytes,

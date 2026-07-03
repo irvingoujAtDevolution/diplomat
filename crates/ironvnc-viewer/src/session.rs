@@ -21,7 +21,7 @@ use ironvnc::file_transfer::action::{
     FileTransferSessionOpenAction, FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction,
     RequestDrivesAction,
 };
-use ironvnc::graphics::{Framebuffer, ImgRegion};
+use ironvnc::graphics::{Framebuffer, ImgRegion, PixelLayout};
 use ironvnc::idrac_impl::{
     BootOperationAction, IDracPreset, PowerOperationAction, UpdateStatisticsAction, VFlashBootAction,
     transfer_session_state,
@@ -665,7 +665,7 @@ async fn ignite_session(
         security,
     } = connection_result;
 
-    let mut builder = Session::builder(server_init.boxed_clone());
+    let mut builder = Session::builder(server_init.boxed_clone(), PixelLayout::Rgba);
 
     // Snapshot what the manifest needs before `options` is partially moved into the encoding filter
     // closure below.
@@ -923,7 +923,7 @@ async fn ignite_session(
 /// Computes the canonical RGB8 CRC32 over the final framebuffer and writes it to `checksum_path` as
 /// the deterministic ground truth, logging on error.
 fn write_final_checksum(checksum_path: &Path, framebuffer: &Framebuffer) {
-    let crc = crc32fast::hash(framebuffer.as_rgb8_bytes());
+    let crc = crc32fast::hash(&framebuffer.to_rgb_bytes());
 
     if let Err(error) = manifest::write_checksum(checksum_path, crc) {
         error!(error = %error, "Error while writing framebuffer checksum");

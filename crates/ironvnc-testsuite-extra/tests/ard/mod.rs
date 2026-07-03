@@ -2,7 +2,7 @@ use ironard_impl::{AES128_KEY_LEN, ArdPreset};
 use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc_core::{PixelFormat, Secret, define_encoding_set};
 use ironvnc_rfc6143_pdu::initialisation::Rfc6143OwnedServerInit;
-use ironvnc_session::{ReadyToProcess, ResolutionQuality, Session};
+use ironvnc_session::{PixelLayout, ReadyToProcess, ResolutionQuality, Session};
 
 mod cursor;
 mod scale_factor;
@@ -61,12 +61,15 @@ impl ArdSessionBuilder {
             }
         }
 
-        let (mut session, must_poll) = Session::builder(Box::new(Rfc6143OwnedServerInit {
-            framebuffer_width: self.width,
-            framebuffer_height: self.height,
-            pixel_format: PixelFormat::RGB888LE,
-            name: "".into(),
-        }))
+        let (mut session, must_poll) = Session::builder(
+            Box::new(Rfc6143OwnedServerInit {
+                framebuffer_width: self.width,
+                framebuffer_height: self.height,
+                pixel_format: PixelFormat::RGB888LE,
+                name: "".into(),
+            }),
+            PixelLayout::Rgba,
+        )
         .with_encoding_set(ArdSessionEncodingSet)
         .with_preset(ArdPreset {
             session_key: self.session_key,

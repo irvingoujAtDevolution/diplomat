@@ -10,7 +10,7 @@ use ironard_mvs::MvsDecoder;
 use ironard_mvs::constants::{MVS_CHROMINANCE_QUANTIZATION, MVS_LUMINANCE_QUANTIZATION};
 use ironard_mvs::misc::{MVS_TILE_SIZE, Tile};
 use ironard_mvs::update_type::{MvsPrimaryHeader, PrimaryTileType};
-use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, PixelsDecoder as _, RGB8, Region};
+use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, PixelLayout, PixelsDecoder as _, RGB8, Region};
 use rstest::rstest;
 use wide::i16x8;
 
@@ -28,7 +28,7 @@ fn mvs_primary_white_decode() {
     let width = 800;
     let height = 600;
 
-    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let mut framebuffer = Framebuffer::new(width, height, PixelLayout::Rgba, COLOR_DARK);
     let region = Region {
         left: 0,
         top: 0,
@@ -39,7 +39,7 @@ fn mvs_primary_white_decode() {
     let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
     decoder.decode(&mvs_message_white, region, &mut framebuffer).unwrap();
 
-    assert!(framebuffer.buffer().pixels().all(|pixel| pixel == COLOR_WHITE));
+    assert!(framebuffer.to_rgb_image().pixels().all(|pixel| pixel == COLOR_WHITE));
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn mvs_primary_black_white_decode() {
     let width = 800;
     let height = 600;
 
-    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let mut framebuffer = Framebuffer::new(width, height, PixelLayout::Rgba, COLOR_DARK);
     let region = Region {
         left: 0,
         top: 0,
@@ -67,7 +67,7 @@ fn mvs_primary_black_white_decode() {
         .unwrap();
 
     let line_size = 400;
-    for (i, pair) in framebuffer.buffer().buf().chunks(8).enumerate() {
+    for (i, pair) in framebuffer.to_rgb_image().buf().chunks(8).enumerate() {
         let (first, second) = if (i / line_size) % 2 == 0 {
             (COLOR_WHITE, COLOR_DARK)
         } else {
@@ -87,7 +87,7 @@ fn mvs_primary_aqua_blue_decode() {
     let width = 800;
     let height = 600;
 
-    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let mut framebuffer = Framebuffer::new(width, height, PixelLayout::Rgba, COLOR_DARK);
     let region = Region {
         left: 0,
         top: 0,
@@ -101,7 +101,7 @@ fn mvs_primary_aqua_blue_decode() {
         .unwrap();
     let expected = RGB8::new(0x45, 0x7A, 0xC0);
 
-    assert!(framebuffer.buffer().pixels().all(|color| color == expected));
+    assert!(framebuffer.to_rgb_image().pixels().all(|color| color == expected));
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn mvs_two_color_black_decode() {
     let width = 800;
     let height = 600;
 
-    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let mut framebuffer = Framebuffer::new(width, height, PixelLayout::Rgba, COLOR_DARK);
     let region = Region {
         left: 0,
         top: 0,
@@ -126,7 +126,7 @@ fn mvs_two_color_black_decode() {
 
     let expected = RGB8::new(0x01, 0x01, 0x01);
 
-    assert!(framebuffer.buffer().pixels().all(|color| color == expected));
+    assert!(framebuffer.to_rgb_image().pixels().all(|color| color == expected));
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn mvs_primary_dct_decode() {
     let width = 800;
     let height = 600;
 
-    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let mut framebuffer = Framebuffer::new(width, height, PixelLayout::Rgba, COLOR_DARK);
     let region = Region {
         left: 0,
         top: 0,
@@ -169,8 +169,8 @@ fn mvs_primary_dct_decode() {
     let expected_mvs_yellow_blue_decoded = fs::read("test_data/mvs/mvs_test_yellow_blue.bin").unwrap();
     let expected = from_bytes_to_pixels(&expected_mvs_yellow_blue_decoded);
 
-    let actual = framebuffer.buffer();
-    assert_eq!(&expected, actual.buf());
+    let actual = framebuffer.to_rgb_image();
+    assert_eq!(expected.as_slice(), actual.buf().as_slice());
 }
 
 #[test]
@@ -182,7 +182,7 @@ fn mvs_quantization_decode() {
     let width = 800;
     let height = 600;
 
-    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let mut framebuffer = Framebuffer::new(width, height, PixelLayout::Rgba, COLOR_DARK);
     let region = Region {
         left: 0,
         top: 0,
@@ -816,7 +816,7 @@ fn mvs_test_desktop() {
 
     let width = 800;
     let height = 600;
-    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let mut framebuffer = Framebuffer::new(width, height, PixelLayout::Rgba, COLOR_DARK);
     let mut decoder = MvsDecoder::new(width, height).expect("MvsDecoder::new shouldn't fail");
 
     let desktops = vec![
@@ -830,7 +830,7 @@ fn mvs_test_desktop() {
     let expected_desktop_decoded = fs::read("test_data/mvs/mvs_test_desktop.bin").unwrap();
     let expected = from_bytes_to_pixels(&expected_desktop_decoded);
 
-    for (expected, actual) in expected.chunks(width).zip(framebuffer.buffer().rows()) {
+    for (expected, actual) in expected.chunks(width).zip(framebuffer.to_rgb_image().rows()) {
         assert_eq!(expected, actual);
     }
 }

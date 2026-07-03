@@ -1,5 +1,5 @@
 use ironvnc_core::{EncodingId, Error, RectangleHeader, WriteBuf};
-use ironvnc_graphics::{Framebuffer, PixelsDecoder, RGB8, RGBA8, Region, validate_region};
+use ironvnc_graphics::{Framebuffer, PixelLayout, PixelsDecoder, RGB8, RGBA8, Region, validate_region};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_session::{RectangleHandler, SessionCtx, SessionEvent, SessionResult};
 use ironvnc_vmware_pdu::server_messages::VmrcCursorUpdate;
@@ -64,7 +64,7 @@ impl RectangleHandler for VmrcCursorUpdateDecoder {
         let width = header.width;
         let height = header.height;
 
-        let mut framebuffer = Framebuffer::new(width.into(), height.into(), RGB8::default());
+        let mut framebuffer = Framebuffer::new(width.into(), height.into(), PixelLayout::Rgba, RGB8::default());
 
         match self.decode(
             payload,
@@ -86,9 +86,10 @@ impl RectangleHandler for VmrcCursorUpdateDecoder {
         }
 
         let buf = ctx.pointer_icon.init_with_capacity(usize::from(width * height));
-        framebuffer
-            .buffer()
-            .into_iter()
+        let sprite = framebuffer.to_rgb_image();
+        sprite
+            .as_ref()
+            .pixels()
             .for_each(|item| buf.push(RGBA8::new(item.r, item.g, item.b, 255)));
 
         ctx.pointer_icon.commit(hotspot_x, hotspot_y, width, height);

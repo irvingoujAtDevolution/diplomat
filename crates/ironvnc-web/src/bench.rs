@@ -6,10 +6,9 @@
 //! ```text
 //! read_frame            -> framing + copy of the captured bytes
 //!   process_frame        -> DECODE (RAW / ZLIB decompress, apply to framebuffer)
-//!     extract_partial_image -> sub-image copy of the dirty region
 //!     canvas.draw:
-//!         convert           -> RGB8 -> RGBA (alpha 255) pack into the scratch buffer
-//!         present           -> `ImageData` + `put_image_data` blit
+//!         present           -> full-width: direct slice of the RGBA8 buffer; sub-width: row
+//!                              pack into the scratch buffer, then `ImageData` + `put_image_data`
 //! ```
 //!
 //! The capture is streamed from a JS `ReadableStream` chunk-by-chunk, so a multi-GB capture replays
@@ -27,6 +26,7 @@ use anyhow::{Context as _, bail};
 use futures_util::io::{AsyncRead, AsyncWrite};
 use ironvnc::connector::{ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{Secret, WriteBuf};
+use ironvnc::graphics::PixelLayout;
 use ironvnc::session::{MustPoll, Session};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
@@ -210,7 +210,7 @@ where
     // captures) so the bench cannot drift from ironvnc-web/session.rs. A replay discards
     // client->server writes, so the encoding filter is moot — advertise everything.
     let (session, must_poll) = crate::session::apply_web_session_presets(
-        Session::builder(server_init),
+        Session::builder(server_init, PixelLayout::Rgba),
         version,
         security,
         authenticated_data,
@@ -350,10 +350,10 @@ fn fps_stats(acc: &Accum, frame_ms: &mut [f64]) -> Fps {
 }
 
 /// One streaming replay pass through the production render path (`poll_session_events` →
-/// `extract_partial_image` → `Canvas::draw`), collecting per-frame render times
-/// (decode + extract + convert + present per frame, excluding the I/O wait between frames).
-/// Stage timings and rect/pixel/resize counts are collected by the production path itself
-/// (`RenderStats`, feature `bench`); this driver only times read/decode and aggregates.
+/// `Canvas::draw`), collecting per-frame render times (decode + present per frame, excluding the
+/// I/O wait between frames). Stage timings and rect/pixel/resize counts are collected by the
+/// production path itself (`RenderStats`, feature `bench`); this driver only times read/decode and
+/// aggregates.
 /// Returns `(accumulators, per-frame ms, final width, final height, replay ms, final crc32)`.
 async fn run_stream_pass(
     canvas_el: &HtmlCanvasElement,
@@ -402,7 +402,7 @@ async fn run_stream_pass(
     {
         SessionFlow::Continue(token) => token,
         SessionFlow::Terminate => {
-            let crc = crc32fast::hash(session.ctx().framebuffer.as_rgb8_bytes());
+            let crc = crc32fast::hash(&session.ctx().framebuffer.to_rgb_bytes());
             return Ok((acc, frame_ms, fb_width, fb_height, 0.0, crc));
         }
     };
@@ -467,7 +467,7 @@ async fn run_stream_pass(
 
     let framebuffer = &session.ctx().framebuffer;
     let (final_width, final_height) = (framebuffer.width(), framebuffer.height());
-    let crc = crc32fast::hash(framebuffer.as_rgb8_bytes());
+    let crc = crc32fast::hash(&framebuffer.to_rgb_bytes());
 
     Ok((acc, frame_ms, final_width, final_height, replay_ms, crc))
 }

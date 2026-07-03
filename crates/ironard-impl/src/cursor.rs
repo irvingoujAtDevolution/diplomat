@@ -4,7 +4,7 @@ use anyhow::{Context as _, bail};
 use ironard_pdu::ArdCursorImageAlpha;
 use ironvnc_compression::zlib;
 use ironvnc_core::{Decode as _, EncodingId, RectangleHeader, WriteBuf};
-use ironvnc_graphics::{Framebuffer, PixelsDecoder as _, PointerIcon, Region};
+use ironvnc_graphics::{Framebuffer, PixelLayout, PixelsDecoder as _, PointerIcon, Region};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_session::{RectangleHandler, SessionEvent};
 use rgb::{RGB8, RGBA8};
@@ -61,7 +61,7 @@ impl ArdCursorImageDecoder {
             bail!("Invalid cursor image buffer length");
         }
 
-        let mut framebuffer = Framebuffer::new(width, height, RGB8::default());
+        let mut framebuffer = Framebuffer::new(width, height, PixelLayout::Rgba, RGB8::default());
 
         self.decoder.decode(
             &buffer[..color_data_length],
@@ -76,7 +76,9 @@ impl ArdCursorImageDecoder {
 
         let out_buffer = out.init_with_capacity(num_pixels);
 
-        framebuffer.buffer().rows().enumerate().for_each(|(row, stride)| {
+        let sprite = framebuffer.to_rgb_image();
+        let sprite = sprite.as_ref();
+        sprite.rows().enumerate().for_each(|(row, stride)| {
             stride.iter().copied().enumerate().for_each(|(col, pixel)| {
                 #[expect(
                     clippy::arithmetic_side_effects,

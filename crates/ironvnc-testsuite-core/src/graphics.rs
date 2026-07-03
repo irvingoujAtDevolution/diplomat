@@ -1,7 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "unwrap is allowed in tests")]
 
 use ironvnc_core::{CheckedPixelFormat, PixelFormat};
-use ironvnc_graphics::{Framebuffer, ImgRegion, ImgVec, RGB8, scale_pixel};
+use ironvnc_graphics::{Framebuffer, ImgRegion, ImgVec, PixelLayout, RGB8, scale_pixel};
 use proptest::collection::vec;
 use proptest::prelude::prop;
 use proptest::sample::select;
@@ -83,7 +83,7 @@ pub fn rectangle_with_pixel_format() -> impl Strategy<Value = (PixelFormat, ImgR
 pub fn framebuffer() -> impl Strategy<Value = Framebuffer> {
     (4..32usize, 4..32usize)
         .prop_flat_map(|(width, height)| pixels(&PixelFormat::RGB888LE, width, height))
-        .prop_map(Framebuffer::from_pixels)
+        .prop_map(|pixels| Framebuffer::from_pixels(pixels, PixelLayout::Rgba))
 }
 
 pub fn framebuffer_with_scaled_pixels_from_palette(
@@ -92,7 +92,7 @@ pub fn framebuffer_with_scaled_pixels_from_palette(
 ) -> impl Strategy<Value = Framebuffer> {
     (4..32usize, 4..32usize)
         .prop_flat_map(move |(width, height)| scaled_pixels_from_palette(width, height, pixel_format, palette))
-        .prop_map(Framebuffer::from_pixels)
+        .prop_map(|pixels| Framebuffer::from_pixels(pixels, PixelLayout::Rgba))
 }
 
 pub fn rectangle_in_dimension(

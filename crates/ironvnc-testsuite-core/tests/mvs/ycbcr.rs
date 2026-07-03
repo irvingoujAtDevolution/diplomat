@@ -57,7 +57,7 @@ fn ycc_to_rgb_convert() {
 
     let simd_constants = SimdConstants::new();
     let actual = ycbcr.into_rgb(&simd_constants);
-    assert_eq!(&expected, actual.buf());
+    assert_eq!(expected.as_slice(), actual.buf().as_slice());
 }
 
 #[test]

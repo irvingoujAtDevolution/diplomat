@@ -112,7 +112,7 @@ pub mod ffi {
 
         /// Returns a snapshot of the current remote pointer (cursor) sprite. The
         /// returned [`PointerIcon`] is an independent clone of the session's pointer
-        /// state — subsequent server updates will not mutate it. Re-fetch after each
+        /// state; subsequent server updates will not mutate it. Re-fetch after each
         /// [`crate::session::event::ffi::SessionEventEnum::PointerIconChanged`] event
         /// to pick up the new sprite.
         pub fn get_pointer_icon(&self) -> Box<PointerIcon> {
@@ -120,20 +120,13 @@ pub mod ffi {
         }
 
         /// Copies a rectangular region of the framebuffer straight into the
-        /// caller-supplied byte slice, in packed `BGRA8` layout. Each pixel takes four
-        /// bytes (`B, G, R, A=0xFF`), row-major, top-left first.
+        /// caller-supplied byte slice, in packed `BGRA8` layout: each pixel is four
+        /// bytes (`B, G, R, A=0xFF`), row-major, top-left first. Intended for native
+        /// render paths that consume BGRA directly (Metal `bgra8Unorm`, Avalonia
+        /// `WriteableBitmap`, Core Graphics) and so avoid a per-frame R/B swap.
         ///
-        /// This is the fast path that bypasses [`Session::get_frame_buffer`] (which
-        /// clones the entire framebuffer) and the legacy [`FrameBuffer::to_owned_sub_image`]
-        /// → [`crate::graphics::frame_buffer::ffi::ImgRegion::get_rgba_buf`] chain.
-        /// Useful for native render paths that consume BGRA (Metal `bgra8Unorm`,
-        /// Avalonia `WriteableBitmap`, Core Graphics, etc.) and want to avoid the
-        /// per-frame R↔B swap.
-        ///
-        /// A zero-area region (`width == 0` or `height == 0`) is treated as a no-op
-        /// and returns `Ok(())` without touching `out`. This mirrors the convention
-        /// in existing IronVnc consumers (web, viewer, the .NET example) which all
-        /// skip zero-width framebuffer updates rather than dispatch them.
+        /// A zero-area region (`width == 0` or `height == 0`) is a no-op that returns
+        /// `Ok(())` without touching `out`.
         ///
         /// Returns `OutOfBounds` when the requested region (`x..x+width`,
         /// `y..y+height`) falls outside the framebuffer, or when `x+width` /
@@ -159,14 +152,18 @@ pub mod ffi {
 
             let framebuffer = &self.0.ctx().framebuffer;
 
-            // Bounds: the requested region must fit inside the framebuffer.
-            let right = x.checked_add(width).ok_or(IronVncErrorKind::OutOfBounds)?;
-            let bottom = y.checked_add(height).ok_or(IronVncErrorKind::OutOfBounds)?;
-            if right > framebuffer.width() || bottom > framebuffer.height() {
-                return Err(IronVncErrorKind::OutOfBounds.into());
-            }
+            // The BGRA promise below holds only because the FFI builder pins the session layout;
+            // a raw native-byte copy of an Rgba framebuffer would silently swap R and B.
+            debug_assert_eq!(
+                framebuffer.layout(),
+                ironvnc::graphics::PixelLayout::Bgra,
+                "copy_sub_image_bgra requires a BGRA framebuffer",
+            );
 
-            // Bounds: the destination must hold width * height * 4 bytes.
+            // The destination must hold width * height * 4 bytes; checked here so the caller gets a
+            // precise BufferTooSmall. The region bounds (including the MAX_REGION guard) are
+            // validated by copy_sub_image, so a failure from it here can only mean an out-of-bounds
+            // region.
             let required = width
                 .checked_mul(height)
                 .and_then(|p| p.checked_mul(4))
@@ -175,17 +172,9 @@ pub mod ffi {
                 return Err(IronVncErrorKind::BufferTooSmall.into());
             }
 
-            let sub = framebuffer.buffer().sub_image(x, y, width, height);
-            let mut dst = 0;
-            for row in sub.rows() {
-                for px in row {
-                    out[dst] = px.b;
-                    out[dst + 1] = px.g;
-                    out[dst + 2] = px.r;
-                    out[dst + 3] = 0xFF;
-                    dst += 4;
-                }
-            }
+            framebuffer
+                .copy_sub_image(x, y, width, height, out)
+                .map_err(|_| IronVncErrorKind::OutOfBounds)?;
             Ok(())
         }
 

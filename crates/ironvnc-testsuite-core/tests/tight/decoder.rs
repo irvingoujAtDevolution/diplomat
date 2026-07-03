@@ -1,5 +1,5 @@
 use ironvnc_core::{BitsPerPixel, CheckedPixelFormat, PixelFormat};
-use ironvnc_graphics::{COLOR_DARK, Framebuffer, FromSlice as _, PixelsDecoder as _, RGB8, Region};
+use ironvnc_graphics::{COLOR_DARK, Framebuffer, FromSlice as _, PixelLayout, PixelsDecoder as _, RGB8, Region};
 use ironvnc_rfbext_impl::TightDecoder;
 use rstest::rstest;
 
@@ -410,14 +410,14 @@ fn empty_palette_test_case() -> TestCase {
 #[case::tight_empty_palette(empty_palette_test_case())]
 fn tight_test(#[case] case: TestCase) {
     let mut decoder = TightDecoder::new(CheckedPixelFormat::RGB888LE);
-    let mut framebuffer = Framebuffer::new(case.width, case.height, COLOR_DARK);
+    let mut framebuffer = Framebuffer::new(case.width, case.height, PixelLayout::Rgba, COLOR_DARK);
 
     for (data, region) in case.input {
         decoder.decode(&data, region, &mut framebuffer).unwrap();
     }
 
-    let actual = framebuffer.buffer();
-    assert_eq!(&case.expected, actual.buf());
+    let actual = framebuffer.to_rgb_image();
+    assert_eq!(case.expected.as_slice(), actual.buf().as_slice());
 }
 
 #[test]
@@ -426,7 +426,7 @@ fn tight_jpeg() {
 
     let width = 4;
     let height = 4;
-    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let mut framebuffer = Framebuffer::new(width, height, PixelLayout::Rgba, COLOR_DARK);
     let region = Region {
         left: 0,
         top: 0,
@@ -484,7 +484,7 @@ fn tight_jpeg() {
 
     decoder.decode(&input, region, &mut framebuffer).unwrap();
 
-    let actual = framebuffer.buffer();
+    let actual = framebuffer.to_rgb_image();
 
     // Doing approximate comprising because JPEG is lossy.
     let pixel_component_equal = |lhs: u8, rhs: u8| -> bool { i16::from(lhs).abs_diff(i16::from(rhs)) < 3 };
@@ -516,7 +516,7 @@ fn tight_gradient() {
 
     let width = 135;
     let height = 50;
-    let mut framebuffer = Framebuffer::new(width, height, COLOR_DARK);
+    let mut framebuffer = Framebuffer::new(width, height, PixelLayout::Rgba, COLOR_DARK);
     let region = Region {
         left: 0,
         top: 0,
@@ -811,5 +811,5 @@ fn tight_gradient() {
     let expected_desktop_decoded = include_bytes!("../../test_data/hextile/hextile-gradient-test-expected.bin");
     let expected = expected_desktop_decoded.as_rgb();
 
-    assert_eq!(expected, *framebuffer.buffer().buf());
+    assert_eq!(expected, *framebuffer.to_rgb_image().buf());
 }

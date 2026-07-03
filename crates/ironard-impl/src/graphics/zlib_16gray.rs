@@ -8,7 +8,7 @@ use ironvnc_core::{
 use ironvnc_graphics::{
     COLOR_DARK, COLOR_GRAY1, COLOR_GRAY2, COLOR_GRAY3, COLOR_GRAY4, COLOR_GRAY5, COLOR_GRAY6, COLOR_GRAY7, COLOR_GRAY8,
     COLOR_GRAY9, COLOR_GRAY10, COLOR_GRAY11, COLOR_GRAY12, COLOR_GRAY13, COLOR_GRAY14, COLOR_WHITE, Framebuffer,
-    ImgRef, ImgRefMut, PixelsDecoder, PixelsEncoder, Region, scale_pixel, validate_region,
+    ImgRef, ImgRefMut, ImgVec, PixelsDecoder, PixelsEncoder, Region, scale_pixel, validate_region,
 };
 use rgb::RGB8;
 
@@ -91,8 +91,14 @@ impl PixelsDecoder for Zlib16GrayDecoder {
 
         ensure_size!(name: "Zlib16GrayDecoder", in: cursor, size: image_buffer_size);
 
-        let mut pixels = framebuffer.buffer_mut();
-        let mut sub_image_pixels = pixels.sub_image_mut(region.left, region.top, region.width, region.height);
+        // The framebuffer stores packed native bytes, so decode into an owned RGB8 scratch and
+        // hand it to fill_region_with_pixels, which converts to the native layout.
+        let mut sub_image = ImgVec::new(
+            vec![RGB8::default(); region.width * region.height],
+            region.width,
+            region.height,
+        );
+        let mut sub_image_pixels = sub_image.as_mut();
 
         for row in sub_image_pixels.rows_mut() {
             let mut row_iter = row.chunks_exact_mut(ZLIB_16GRAY_PIXELS_PER_BYTE);
@@ -113,6 +119,8 @@ impl PixelsDecoder for Zlib16GrayDecoder {
         }
 
         (self.pixels_scale_function)(sub_image_pixels, self.display_pixel_format);
+
+        framebuffer.fill_region_with_pixels(sub_image.as_ref(), region);
 
         Ok(())
     }

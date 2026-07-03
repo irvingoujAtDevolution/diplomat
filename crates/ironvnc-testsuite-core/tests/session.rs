@@ -29,7 +29,7 @@ fn extensions() {
 fn decorate_action_handler() {
     use ironvnc_core::WriteBuf;
     use ironvnc_rfc6143_pdu::initialisation::Rfc6143ServerInit;
-    use ironvnc_session::{Session, SessionAction, SessionCtx, make_action_handler};
+    use ironvnc_session::{PixelLayout, Session, SessionAction, SessionCtx, make_action_handler};
 
     struct OracleExt {
         flags: u8,
@@ -40,12 +40,15 @@ fn decorate_action_handler() {
 
     impl SessionAction for MyAction {}
 
-    let (mut session, must_poll) = Session::builder(Box::new(Rfc6143ServerInit {
-        framebuffer_width: 1,
-        framebuffer_height: 1,
-        pixel_format: PixelFormat::RGB888LE,
-        name: "".into(),
-    }))
+    let (mut session, must_poll) = Session::builder(
+        Box::new(Rfc6143ServerInit {
+            framebuffer_width: 1,
+            framebuffer_height: 1,
+            pixel_format: PixelFormat::RGB888LE,
+            name: "".into(),
+        }),
+        PixelLayout::Rgba,
+    )
     .with_action_handler(make_action_handler(|_: MyAction, ctx: &mut SessionCtx| {
         let previous_value = ctx.extensions.insert(OracleExt { flags: 0 });
 

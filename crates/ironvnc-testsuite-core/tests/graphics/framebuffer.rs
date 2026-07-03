@@ -1,4 +1,4 @@
-use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, ImgVec, RGB8, Region};
+use ironvnc_graphics::{COLOR_DARK, COLOR_WHITE, Framebuffer, ImgVec, PixelLayout, RGB8, Region};
 use rstest::rstest;
 
 const WIDTH: usize = 6;
@@ -160,6 +160,31 @@ const MOVED_RIGHT_TOP_CASE: [[RGB8; PIXELS_LEN]; 2] = [[
     ]
 ];
 
+#[test]
+fn to_owned_sub_image_extracts_offset_window() {
+    let pixels = vec![
+        RGB8::new(10, 11, 12),
+        RGB8::new(20, 21, 22),
+        RGB8::new(30, 31, 32),
+        RGB8::new(40, 41, 42),
+    ];
+    // Stored as BGRA to confirm the window is read back as canonical RGB8 regardless of layout.
+    let framebuffer = Framebuffer::from_pixels(ImgVec::new(pixels, 2, 2), PixelLayout::Bgra);
+
+    let sub = framebuffer.to_owned_sub_image(1, 0, 1, 2);
+
+    assert_eq!(sub.width(), 1);
+    assert_eq!(sub.height(), 2);
+    assert_eq!(sub.buf(), &[RGB8::new(20, 21, 22), RGB8::new(40, 41, 42)]);
+}
+
+#[test]
+#[should_panic(expected = "outside the framebuffer")]
+fn to_owned_sub_image_panics_when_window_exceeds_bounds() {
+    let framebuffer = Framebuffer::new(2, 2, PixelLayout::Rgba, COLOR_WHITE);
+    let _ = framebuffer.to_owned_sub_image(1, 0, 2, 2);
+}
+
 #[rstest]
 #[expect(clippy::as_conversions)]
 #[case::vertical(0, 0, WIDTH / 2, HEIGHT, (WIDTH / 2) as u16, 0)]
@@ -180,7 +205,7 @@ fn copy_from_within_not_overlapping_rectangles(
         height: source_height,
     };
 
-    let mut framebuffer = Framebuffer::new(WIDTH, HEIGHT, COLOR_WHITE);
+    let mut framebuffer = Framebuffer::new(WIDTH, HEIGHT, PixelLayout::Rgba, COLOR_WHITE);
     framebuffer.fill_region_with_pixel(COLOR_DARK, source_region);
 
     // Copy the black source half to the destination half.
@@ -188,7 +213,7 @@ fn copy_from_within_not_overlapping_rectangles(
         .copy_from_within(target_left, target_top, source_region)
         .expect("copying non-overlapping rectangles should succeed");
 
-    let buffer = framebuffer.buffer();
+    let buffer = framebuffer.to_rgb_image();
     let expected_dark_row = [COLOR_DARK; WIDTH];
 
     // The entire framebuffer should be black after the copy.
@@ -213,7 +238,7 @@ fn copy_from_within_overlapping_rectangles_vertical(
         height: 3,
     };
 
-    let mut framebuffer = Framebuffer::from_pixels(ImgVec::new(pixels.to_vec(), WIDTH, HEIGHT));
+    let mut framebuffer = Framebuffer::from_pixels(ImgVec::new(pixels.to_vec(), WIDTH, HEIGHT), PixelLayout::Rgba);
 
     framebuffer
         .copy_from_within(1, target_top, source_region)
@@ -221,7 +246,7 @@ fn copy_from_within_overlapping_rectangles_vertical(
 
     let (expected_grid, leftover) = expected_grid.as_chunks::<WIDTH>();
     assert_eq!(leftover.len(), 0); // Sanity check.
-    for (actual_row, expected_row) in framebuffer.buffer().rows().zip(expected_grid) {
+    for (actual_row, expected_row) in framebuffer.to_rgb_image().rows().zip(expected_grid) {
         assert_eq!(actual_row, expected_row);
     }
 }
@@ -241,7 +266,7 @@ fn copy_from_within_overlapping_rectangles_horizontal(
         height: 4,
     };
 
-    let mut framebuffer = Framebuffer::from_pixels(ImgVec::new(pixels.to_vec(), WIDTH, HEIGHT));
+    let mut framebuffer = Framebuffer::from_pixels(ImgVec::new(pixels.to_vec(), WIDTH, HEIGHT), PixelLayout::Rgba);
 
     framebuffer
         .copy_from_within(target_left, 1, source_region)
@@ -249,7 +274,7 @@ fn copy_from_within_overlapping_rectangles_horizontal(
 
     let (expected_grid, leftover) = expected_grid.as_chunks::<WIDTH>();
     assert_eq!(leftover.len(), 0); // Sanity check.
-    for (actual_row, expected_row) in framebuffer.buffer().rows().zip(expected_grid) {
+    for (actual_row, expected_row) in framebuffer.to_rgb_image().rows().zip(expected_grid) {
         assert_eq!(actual_row, expected_row);
     }
 }
@@ -272,7 +297,7 @@ fn copy_from_within_overlapping_rectangles_diagonal(
         height: 4,
     };
 
-    let mut framebuffer = Framebuffer::from_pixels(ImgVec::new(pixels.to_vec(), WIDTH, HEIGHT));
+    let mut framebuffer = Framebuffer::from_pixels(ImgVec::new(pixels.to_vec(), WIDTH, HEIGHT), PixelLayout::Rgba);
 
     framebuffer
         .copy_from_within(target_left, target_top, source_region)
@@ -280,7 +305,7 @@ fn copy_from_within_overlapping_rectangles_diagonal(
 
     let (expected_grid, leftover) = expected_grid.as_chunks::<WIDTH>();
     assert_eq!(leftover.len(), 0); // Sanity check.
-    for (actual_row, expected_row) in framebuffer.buffer().rows().zip(expected_grid) {
+    for (actual_row, expected_row) in framebuffer.to_rgb_image().rows().zip(expected_grid) {
         assert_eq!(actual_row, expected_row);
     }
 }

@@ -9,7 +9,7 @@ use tracing::{debug, info};
 
 use crate::desktop_size::DesktopSize;
 use crate::{
-    ActionHandler, FramebufferOp, MessageHandler, MustPoll, RectangleHandler, ResolutionQuality, Session,
+    ActionHandler, FramebufferOp, MessageHandler, MustPoll, PixelLayout, RectangleHandler, ResolutionQuality, Session,
     SessionAction, SessionCallback, SessionCtx, SessionEvent, SessionResult, SetDesktopSizeAction,
     make_rectangle_handler,
 };
@@ -30,9 +30,9 @@ pub struct SessionBuilder {
 }
 
 impl SessionBuilder {
-    pub fn new(server_init: Box<dyn ServerInit>) -> Self {
+    pub fn new(server_init: Box<dyn ServerInit>, layout: PixelLayout) -> Self {
         let default_encoding_set = Box::new(ironvnc_rfc6143_pdu::encoding::Raw);
-        let (session, must_poll) = Session::new(default_encoding_set, server_init);
+        let (session, must_poll) = Session::new(default_encoding_set, server_init, layout);
 
         Self {
             session,
