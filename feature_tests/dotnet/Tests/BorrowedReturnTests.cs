@@ -23,17 +23,17 @@ public class BorrowedReturnTests
     }
 
     [Fact]
-    public void Get_InRangeBorrows_OutOfRangeReturnsNull()
+    public void Indexer_InRangeBorrows_OutOfRangeReturnsNull()
     {
         using OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, "hi");
 
-        // The indexer `get` is a borrowed return just like `First`: an
-        // in-range index hands back a non-owning view into the Vec slot.
-        using OpaqueThin at0 = vec.Get(0)!;
+        // The indexer is a borrowed return just like `First`: an in-range
+        // index hands back a non-owning view into the Vec slot.
+        using OpaqueThin at0 = vec[0]!;
         Assert.Equal(7, at0.A);
         Assert.Equal("hi", at0.C);
 
-        Assert.Null(vec.Get(1));
+        Assert.Null(vec[1]);
     }
 
     [Fact]

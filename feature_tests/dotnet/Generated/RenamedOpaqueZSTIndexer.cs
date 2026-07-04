@@ -19,6 +19,22 @@ public partial class RenamedOpaqueZSTIndexer: IDisposable
     private object[] _edges;
 
     private static readonly unsafe RustDestructor<Raw.RenamedOpaqueZSTIndexer> _destroy = Raw.RenamedOpaqueZSTIndexer.Destroy;
+    public RenamedOpaqueZSTIndexer? this[nuint idx]
+    {
+        get
+        {
+            unsafe
+            {
+                if (_inner.IsNull)
+                {
+                    throw new ObjectDisposedException("RenamedOpaqueZSTIndexer");
+                }
+                Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.Index(AsFFI(), idx);
+                GC.KeepAlive(this);
+                return result == null ? null : new RenamedOpaqueZSTIndexer(result);
+            }
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>RenamedOpaqueZSTIndexer</c> from a raw handle.
@@ -66,22 +82,6 @@ public partial class RenamedOpaqueZSTIndexer: IDisposable
         {
             Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.New();
             return new RenamedOpaqueZSTIndexer(result);
-        }
-    }
-    /// <returns>
-    /// A <c>RenamedOpaqueZSTIndexer</c> allocated on Rust side.
-    /// </returns>
-    public RenamedOpaqueZSTIndexer? Index(nuint idx)
-    {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("RenamedOpaqueZSTIndexer");
-            }
-            Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.Index(AsFFI(), idx);
-            GC.KeepAlive(this);
-            return result == null ? null : new RenamedOpaqueZSTIndexer(result);
         }
     }
 

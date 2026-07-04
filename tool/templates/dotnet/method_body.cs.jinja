@@ -1,8 +1,9 @@
 {#- Shared idiomatic method body — encoding setup, pin chain, raw call,
     return wrap. The caller is responsible for the declaration line, the
     `unsafe { }` wrap, and (for opaque) the disposed check. Also rendered
-    inside property `get`/`set` accessors, one nesting level deeper — the
-    indent helpers shift by 4 when `method.in_property` is set.
+    inside property `get`/`set` and indexer `get` accessors, one nesting
+    level deeper — the indent helpers shift by 4 when `method.in_accessor`
+    is set.
 
     Body indent comes from `method.body_indent()`:
       - `method.stmt_indent()` normally (inside `unsafe { }`)
@@ -23,8 +24,8 @@
     whitespace AND the preceding line's newline, so the indentation is
     purely cosmetic and does not reach the generated output.
 
-    Variables in scope (from the caller's `for method in methods` loop or
-    a property accessor's `if let Some(method)` binding):
+    Variables in scope (from the caller's `for method in methods`/`indexers`
+    loop, or a property accessor's `if let Some(method)` binding):
       - method: MethodInfo
       - name:   the owner type's bare C# name (e.g. "Color", "Point2D")
 -#}

@@ -39,6 +39,26 @@ public partial class OpaqueThinVec: IDisposable
             }
         }
     }
+    /// <remarks>
+    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// </remarks>
+    public OpaqueThin? this[nuint idx]
+    {
+        get
+        {
+            unsafe
+            {
+                if (_inner.IsNull)
+                {
+                    throw new ObjectDisposedException("OpaqueThinVec");
+                }
+                Raw.OpaqueThin* result = Raw.OpaqueThinVec.Get(AsFFI(), idx);
+                GC.KeepAlive(this);
+                return result == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result), new object[] { this });
+            }
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>OpaqueThinVec</c> from a raw handle.
@@ -141,26 +161,6 @@ public partial class OpaqueThinVec: IDisposable
             var result = Raw.OpaqueThinVec.Len(AsFFI());
             GC.KeepAlive(this);
             return result;
-        }
-    }
-    /// <returns>
-    /// A <c>OpaqueThin</c> allocated on Rust side.
-    /// </returns>
-    /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
-    /// </remarks>
-    public OpaqueThin? Get(nuint idx)
-    {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinVec");
-            }
-            Raw.OpaqueThin* result = Raw.OpaqueThinVec.Get(AsFFI(), idx);
-            GC.KeepAlive(this);
-            return result == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result), new object[] { this });
         }
     }
     /// <exception cref="InvalidOperationException"></exception>

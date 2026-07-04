@@ -162,7 +162,7 @@ pub(crate) fn attr_support() -> BackendAttrSupport {
     a.comparators = false;
     a.iterators = false;
     a.iterables = false;
-    a.indexing = false;
+    a.indexing = true;
     a.callbacks = false;
     a.traits = false;
     a.custom_errors = false;
@@ -1621,6 +1621,260 @@ mod test {
         assert!(
             error_str.contains("merges a static and an instance accessor"),
             "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // An indexer replaces its plain named method with a `this[...]`
+    // accessor on the idiomatic layer; the raw layer keeps the method's name.
+    #[test]
+    fn indexer_renders_as_this_indexer() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Vector;
+
+                impl Vector {
+                    #[diplomat::attr(auto, indexer)]
+                    pub fn get(&self, i: usize) -> Option<u8> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let vector = files.get("Vector.cs").expect("expected Vector.cs output");
+        assert!(
+            vector.contains("public byte? this[nuint i]"),
+            "indexer should render as a `this[...]` accessor:\n{vector}"
+        );
+        assert!(
+            !vector.contains("public byte? Get("),
+            "the plain named method should be replaced, not duplicated:\n{vector}"
+        );
+
+        let raw = files
+            .get("RawVector.cs")
+            .expect("expected RawVector.cs output");
+        assert!(
+            raw.contains("Get("),
+            "the raw layer should keep the method's own name:\n{raw}"
+        );
+    }
+
+    // Indexers work on non-opaque (value-type) structs too — same `this[...]`
+    // shape, minus the disposed check structs don't have.
+    #[test]
+    fn struct_indexer_renders_as_this_indexer() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub struct Point {
+                    pub x: u8,
+                    pub y: u8,
+                }
+
+                impl Point {
+                    #[diplomat::attr(auto, indexer)]
+                    pub fn get(self, i: usize) -> u8 {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let point = files.get("Point.cs").expect("expected Point.cs output");
+        assert!(
+            point.contains("public byte this[nuint i]"),
+            "struct indexer should render as a `this[...]` accessor:\n{point}"
+        );
+        assert!(
+            !point.contains("public byte Get("),
+            "the plain named method should be replaced, not duplicated:\n{point}"
+        );
+    }
+
+    // Two indexers with the same lowered parameter type would collide as the
+    // same C# `this[...]` member; only the first survives.
+    #[test]
+    fn duplicate_indexer_same_param_type_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Vector;
+
+                impl Vector {
+                    #[diplomat::attr(auto, indexer)]
+                    pub fn get(&self, i: usize) -> u8 {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, indexer)]
+                    pub fn get_other(&self, i: usize) -> u8 {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("two indexers take the same parameter type"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // `Foo` vs `Foo?` params only differ by a nullable-reference annotation,
+    // which the CLR erases — `this[Foo]` and `this[Foo?]` are duplicate
+    // members, not overloads. (`byte` vs `byte?` = `Nullable<byte>` WOULD
+    // overload, but optional primitive params don't lower yet.)
+    #[test]
+    fn duplicate_indexer_nullable_reference_param_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Key;
+
+                #[diplomat::opaque]
+                pub struct Table;
+
+                impl Table {
+                    #[diplomat::attr(auto, indexer)]
+                    pub fn get(&self, i: &Key) -> u8 {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, indexer)]
+                    pub fn get_opt(&self, i: Option<&Key>) -> u8 {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("two indexers take the same parameter type `Key`"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // An indexer occupies the metadata property name `Item` (CS0102), so a
+    // sibling member rendering as `Item` is a duplicate-member error.
+    #[test]
+    fn indexer_item_member_collision_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Vector;
+
+                impl Vector {
+                    #[diplomat::attr(auto, indexer)]
+                    pub fn get(&self, i: usize) -> u8 {
+                        unimplemented!()
+                    }
+
+                    pub fn item(&self) -> u8 {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("collides with the indexer's reserved metadata property name"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // A struct's public fields render into the same type body, so a field
+    // spelling `Item` collides with an indexer just like a method would.
+    #[test]
+    fn struct_indexer_item_field_collision_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub struct Point {
+                    pub item: u8,
+                }
+
+                impl Point {
+                    #[diplomat::attr(auto, indexer)]
+                    pub fn get(self, i: usize) -> u8 {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("collides with the indexer's reserved metadata property name"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // C# overloads `this[...]` on parameter type, so two indexers with
+    // different parameter types both survive as separate accessors.
+    #[test]
+    fn indexers_with_different_param_types_both_render() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Vector;
+
+                impl Vector {
+                    #[diplomat::attr(auto, indexer)]
+                    pub fn get(&self, i: usize) -> u8 {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, indexer)]
+                    pub fn get_by_byte(&self, i: u8) -> u8 {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let vector = files.get("Vector.cs").expect("expected Vector.cs output");
+        assert!(
+            vector.contains("this[nuint i]"),
+            "expected the usize-indexed overload:\n{vector}"
+        );
+        assert!(
+            vector.contains("this[byte i]"),
+            "expected the byte-indexed overload:\n{vector}"
         );
     }
 }

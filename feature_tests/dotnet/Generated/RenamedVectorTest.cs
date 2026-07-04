@@ -35,6 +35,22 @@ public partial class RenamedVectorTest: IDisposable
             }
         }
     }
+    public double? this[nuint idx]
+    {
+        get
+        {
+            unsafe
+            {
+                if (_inner.IsNull)
+                {
+                    throw new ObjectDisposedException("RenamedVectorTest");
+                }
+                var result = Raw.RenamedVectorTest.Get(AsFFI(), idx);
+                GC.KeepAlive(this);
+                return result.IsSome ? result.Value : (double?)null;
+            }
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>RenamedVectorTest</c> from a raw handle.
@@ -82,19 +98,6 @@ public partial class RenamedVectorTest: IDisposable
         {
             Raw.RenamedVectorTest* result = Raw.RenamedVectorTest.New();
             return new RenamedVectorTest(result);
-        }
-    }
-    public double? Get(nuint idx)
-    {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("RenamedVectorTest");
-            }
-            var result = Raw.RenamedVectorTest.Get(AsFFI(), idx);
-            GC.KeepAlive(this);
-            return result.IsSome ? result.Value : (double?)null;
         }
     }
     public void Push(double value)

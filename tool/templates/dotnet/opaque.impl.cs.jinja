@@ -76,6 +76,37 @@ public partial class {{ name }}: IDisposable
 {%- endif %}
     }
     {%- endfor %}
+    {#- Same shape as a property getter (one accessor body, one nesting level
+        deeper) but keyed by parameter type instead of name — C# allows any
+        number of indexers as long as their parameter types differ. #}
+    {%- for method in indexers %}
+
+{%- if let Some(info) = method.error_info %}
+    /// <exception cref="{{ info.exception_name }}"></exception>
+{%- endif %}
+{%- if method.lifetime_warning %}
+    /// <remarks>
+    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// </remarks>
+{%- endif %}
+    public {{ method.idiomatic_signature_return_type() }} this[{{ method.inputs.idiomatic_params }}]
+    {
+        get
+        {
+            unsafe
+            {
+{%- if method.is_instance() %}
+                if (_inner.IsNull)
+                {
+                    throw new ObjectDisposedException("{{ name }}");
+                }
+{%- endif %}
+{%- include "dotnet/method_body.cs.jinja" %}
+            }
+        }
+    }
+    {%- endfor %}
 
     /// <summary>
     /// Creates a managed <c>{{ name }}</c> from a raw handle.

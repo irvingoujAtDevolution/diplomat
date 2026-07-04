@@ -202,6 +202,9 @@ pub mod ffi {
         }
     }
 
+    // .NET's non-opaque return lowering doesn't cover slices yet — `get`/
+    // `get_str` return `Option<&DiplomatStr>`.
+    #[diplomat::attr(dotnet, disable)]
     #[diplomat::opaque]
     #[diplomat::cfg(supports = indexing)]
     pub struct MyIndexer(Vec<String>);

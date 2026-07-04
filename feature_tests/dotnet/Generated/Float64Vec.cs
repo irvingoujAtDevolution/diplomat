@@ -19,6 +19,22 @@ public partial class Float64Vec: IDisposable
     private object[] _edges;
 
     private static readonly unsafe RustDestructor<Raw.Float64Vec> _destroy = Raw.Float64Vec.Destroy;
+    public double? this[nuint i]
+    {
+        get
+        {
+            unsafe
+            {
+                if (_inner.IsNull)
+                {
+                    throw new ObjectDisposedException("Float64Vec");
+                }
+                var result = Raw.Float64Vec.Get(AsFFI(), i);
+                GC.KeepAlive(this);
+                return result.IsSome ? result.Value : (double?)null;
+            }
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>Float64Vec</c> from a raw handle.
@@ -91,19 +107,6 @@ public partial class Float64Vec: IDisposable
             {
                 writeable.Dispose();
             }
-        }
-    }
-    public double? Get(nuint i)
-    {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("Float64Vec");
-            }
-            var result = Raw.Float64Vec.Get(AsFFI(), i);
-            GC.KeepAlive(this);
-            return result.IsSome ? result.Value : (double?)null;
         }
     }
 

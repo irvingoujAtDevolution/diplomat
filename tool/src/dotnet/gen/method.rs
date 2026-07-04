@@ -413,6 +413,12 @@ struct InputLowering {
     to_bytes_statement: Option<String>,
     idiomatic_param_type: Option<String>,
 
+    /// CLR-signature spelling of the param type when it differs from
+    /// `idiomatic_param_type`: an optional opaque's `Foo?` is a
+    /// nullable-reference annotation the CLR erases, so `Foo` and `Foo?`
+    /// are duplicate members (unlike `byte` vs `byte?` = `Nullable<byte>`).
+    idiomatic_param_signature_type: Option<String>,
+
     /// Wrapper to `GC.KeepAlive` after the raw call — else the GC may free its
     /// pointer mid-call. `Some` for opaque self/params, `None` otherwise.
     keep_alive_target: Option<String>,
@@ -469,6 +475,10 @@ pub(super) struct DotnetInputs {
     pub(super) fix_statements: Vec<String>,
     pub(super) to_bytes_statements: Vec<String>,
     pub(super) first_param_type: Option<String>,
+    /// Same as `first_param_type` but spelled as the CLR sees it — the
+    /// nullable-reference `?` of an optional opaque erased. Overload dedup
+    /// must key on this, not the surface spelling.
+    pub(super) first_param_signature_type: Option<String>,
     pub(super) param_count: usize,
     /// Keep-alive targets (opaque self + params), in raw-call arg order.
     pub(super) keep_alive_targets: Vec<String>,
@@ -547,10 +557,14 @@ pub(super) struct MethodInfo<'ctx> {
     /// (the `error_info` branch checks `option_info` after `result.IsOk`).
     pub(super) option_info: Option<OptionInfo>,
     pub(super) property_accessor: Option<PropertyAccessor>,
-    /// True on the clone a [`PropertyInfo`] accessor holds — the body renders
-    /// one nesting level deeper (inside `get`/`set`), so every indent helper
-    /// shifts by 4.
-    pub(super) in_property: bool,
+    /// True for a `#[diplomat::attr(_, indexer)]` method — renders as a C#
+    /// `this[...]` indexer instead of a plain method (the raw layer keeps
+    /// the method either way).
+    pub(super) is_indexer: bool,
+    /// True on the clone a [`PropertyInfo`] or indexer accessor holds — the
+    /// body renders one nesting level deeper (inside `get`/`set`), so every
+    /// indent helper shifts by 4.
+    pub(super) in_accessor: bool,
 }
 
 /// One rendered C# property. Each present accessor carries the full
@@ -595,18 +609,19 @@ impl MethodInfo<'_> {
         self.static_kw.is_empty()
     }
 
-    /// False when an attr-driven getter/setter consumed this method into a
-    /// property — the idiomatic layer renders the property instead (the raw
-    /// layer keeps the method either way).
+    /// False when an attr-driven getter/setter or indexer consumed this
+    /// method into a property/indexer — the idiomatic layer renders that
+    /// instead (the raw layer keeps the method either way).
     pub(super) fn renders_as_method(&self) -> bool {
-        !matches!(&self.property_accessor, Some(accessor) if accessor.attr_driven)
+        !self.is_indexer
+            && !matches!(&self.property_accessor, Some(accessor) if accessor.attr_driven)
     }
 
     /// Indent of a statement flush with the body's outermost level (inside
     /// `unsafe { ... }` inside a class method): 12 spaces, +4 when the body
-    /// renders inside a property accessor's extra nesting level.
+    /// renders inside a property/indexer accessor's extra nesting level.
     fn base_indent(&self) -> usize {
-        if self.in_property {
+        if self.in_accessor {
             16
         } else {
             12
@@ -921,7 +936,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 continue;
             }
             let mut body = method.clone();
-            body.in_property = true;
+            body.in_accessor = true;
             *slot = Some(body);
             if matches!(accessor.kind, PropertyAccessorKind::Getter) {
                 property.lifetime_warning |= method.lifetime_warning;
@@ -937,6 +952,70 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             .into_values()
             .filter(|property| property.getter.is_some() || property.attr_driven)
             .collect()
+    }
+
+    /// Every `#[diplomat::attr(_, indexer)]` method becomes a C# `this[...]`
+    /// indexer. Unlike properties, indexers have no name to merge on — C#
+    /// allows any number of them as long as their parameter types differ —
+    /// so each survives unless another indexer already claimed the same CLR
+    /// parameter signature (a duplicate C# member).
+    pub(super) fn collect_indexers<'a>(&self, methods: &[MethodInfo<'a>]) -> Vec<MethodInfo<'a>> {
+        let mut seen_param_types = Vec::<String>::new();
+        let mut indexers = Vec::new();
+        for method in methods {
+            if !method.is_indexer {
+                continue;
+            }
+            let param_type = method
+                .inputs
+                .first_param_signature_type
+                .clone()
+                .expect("indexer param lowering always yields an idiomatic type");
+            if seen_param_types.contains(&param_type) {
+                self.errors.push_error(format!(
+                    "[.NET backend] two indexers take the same parameter type `{param_type}`; \
+                     C# can't overload `this[...]` on return type alone. Change one indexer's \
+                     parameter type or disable it for .NET."
+                ));
+                continue;
+            }
+            seen_param_types.push(param_type);
+            let mut body = method.clone();
+            body.in_accessor = true;
+            indexers.push(body);
+        }
+        indexers
+    }
+
+    /// An indexer occupies the metadata property name `Item`, so any other
+    /// member spelling `Item` is a C# duplicate-member error (CS0102).
+    /// `methods` must already be filtered to those that render as methods;
+    /// `field_names` carries a struct's rendered public fields (empty for
+    /// opaques, which have none).
+    pub(super) fn check_indexer_item_collisions(
+        &self,
+        indexers: &[MethodInfo<'_>],
+        methods: &[MethodInfo<'_>],
+        properties: &[PropertyInfo<'_>],
+        field_names: &[&str],
+    ) {
+        if indexers.is_empty() {
+            return;
+        }
+        let member_names = methods
+            .iter()
+            .map(|method| method.idiomatic_name.as_str())
+            .chain(properties.iter().map(|property| property.name.as_str()))
+            .chain(field_names.iter().copied());
+        for name in member_names {
+            if name == "Item" {
+                self.errors.push_error(format!(
+                    "[.NET backend] member `{name}` renders as `Item`, which collides with \
+                     the indexer's reserved metadata property name. Rename it or disable it \
+                     for .NET."
+                ));
+            }
+        }
     }
 }
 
@@ -1025,6 +1104,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             Some(hir::SpecialMethod::Setter(explicit)) => {
                 Some(self.attr_setter_accessor(method, explicit.as_deref(), &inputs))
             }
+            // An indexer renders as `this[...]`, never as a name-based property.
+            Some(hir::SpecialMethod::Indexer) => None,
             // A renamed special method no longer exists under its prefix-derived
             // name, so a property getter/setter would call a method that's gone.
             _ if idiomatic_name == method_name => {
@@ -1032,6 +1113,10 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             }
             _ => None,
         };
+        let is_indexer = matches!(
+            method.attrs.special_method,
+            Some(hir::SpecialMethod::Indexer)
+        );
         let (keep_alive_edges, error_keep_alive_edges) =
             self.borrowed_output_keep_alive_edges(method, &inputs, &borrow_map, ownership)?;
         let lifetime_warning = !keep_alive_edges.is_empty();
@@ -1076,7 +1161,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             error_info,
             option_info,
             property_accessor,
-            in_property: false,
+            is_indexer,
+            in_accessor: false,
         })
     }
 
@@ -1513,6 +1599,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         let mut fix_statements = Vec::new();
         let mut to_bytes_statements = Vec::new();
         let mut first_param_type = None;
+        let mut first_param_signature_type = None;
         let mut param_count = 0;
         let mut keep_alive_targets = Vec::new();
         let mut borrowed_slice_pins = Vec::new();
@@ -1533,6 +1620,10 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             param_count += 1;
             if first_param_type.is_none() {
                 first_param_type = p.idiomatic_param_type.clone();
+                first_param_signature_type = p
+                    .idiomatic_param_signature_type
+                    .clone()
+                    .or_else(|| p.idiomatic_param_type.clone());
             }
             if let Some(validation) = &p.validation_statement {
                 // A single validation entry may encode multiple statements
@@ -1569,6 +1660,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             fix_statements,
             to_bytes_statements,
             first_param_type,
+            first_param_signature_type,
             param_count,
             keep_alive_targets,
             borrowed_slice_pins,
@@ -1688,6 +1780,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                     raw_call_arg,
                     validation_statement,
                     idiomatic_param_type: Some(idiomatic_ty),
+                    idiomatic_param_signature_type: Some(ty),
                     // Keep the param's wrapper alive across the call.
                     keep_alive_target: Some(arg_name.to_string()),
                     ..Default::default()
@@ -1754,6 +1847,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                                     "fixed (byte* {ptr} = {bytes})"
                                 )),
                                 idiomatic_param_type: Some("string".to_string()),
+                                idiomatic_param_signature_type: None,
                                 keep_alive_target: None,
                                 borrowed_slice_pin: None,
                             }
@@ -1838,6 +1932,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                                 fix_statement: Some(format!("fixed ({ptr_type}* {ptr} = {arg_name})")),
                                 to_bytes_statement: None,
                                 idiomatic_param_type: Some(format!("{element_type}[]")),
+                                idiomatic_param_signature_type: None,
                                 keep_alive_target: None,
                                 borrowed_slice_pin: None,
                             }

@@ -16,9 +16,9 @@ public class Float64VecTests
 
         using Float64Vec vec = Float64Vec.NewF64BeBytes(bytes);
 
-        Assert.Equal(1.5, vec.Get((nuint)0));
-        Assert.Equal(-2.25, vec.Get((nuint)1));
-        Assert.Null(vec.Get((nuint)2));
+        Assert.Equal(1.5, vec[(nuint)0]);
+        Assert.Equal(-2.25, vec[(nuint)1]);
+        Assert.Null(vec[(nuint)2]);
         Assert.Equal("[1.5, -2.25]", vec.ToString());
     }
 }

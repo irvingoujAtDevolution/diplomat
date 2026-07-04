@@ -83,6 +83,7 @@ struct ImplStructTemplate<'ctx, 'tcx> {
     fields: Vec<StructField>,
     methods: Vec<MethodInfo<'tcx>>,
     properties: Vec<PropertyInfo<'tcx>>,
+    indexers: Vec<MethodInfo<'tcx>>,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -115,11 +116,15 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         methods: Vec<MethodInfo<'tcx>>,
     ) -> String {
         let properties = self.collect_properties(&methods);
-        // Attr-driven accessors render as the property, not as a method.
-        let methods = methods
+        let indexers = self.collect_indexers(&methods);
+        // Attr-driven accessors and indexers render as their own construct,
+        // not as a method.
+        let methods: Vec<_> = methods
             .into_iter()
             .filter(MethodInfo::renders_as_method)
             .collect();
+        let field_names: Vec<&str> = fields.iter().map(|field| field.name.as_str()).collect();
+        self.check_indexer_item_collisions(&indexers, &methods, &properties, &field_names);
 
         ImplStructTemplate {
             name: display_name,
@@ -127,6 +132,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             fields,
             methods,
             properties,
+            indexers,
         }
         .render()
         .expect("Failed to render struct impl template")
