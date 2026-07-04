@@ -547,14 +547,26 @@ pub(super) struct MethodInfo<'ctx> {
     /// (the `error_info` branch checks `option_info` after `result.IsOk`).
     pub(super) option_info: Option<OptionInfo>,
     pub(super) property_accessor: Option<PropertyAccessor>,
+    /// True on the clone a [`PropertyInfo`] accessor holds — the body renders
+    /// one nesting level deeper (inside `get`/`set`), so every indent helper
+    /// shifts by 4.
+    pub(super) in_property: bool,
 }
 
-pub(super) struct PropertyInfo {
+/// One rendered C# property. Each present accessor carries the full
+/// [`MethodInfo`] of its backing method — the accessor body IS the method
+/// body (same `method_body.cs.jinja` include), rendered inside `get`/`set`.
+pub(super) struct PropertyInfo<'ctx> {
     pub(super) name: String,
     pub(super) property_type: String,
-    pub(super) getter: Option<String>,
-    pub(super) setter: Option<String>,
+    pub(super) static_kw: &'static str,
+    pub(super) getter: Option<MethodInfo<'ctx>>,
+    pub(super) setter: Option<MethodInfo<'ctx>>,
     pub(super) lifetime_warning: bool,
+    /// True iff any merged accessor came from a `getter`/`setter` attr.
+    /// Attr-driven properties always render (their methods were consumed);
+    /// name-based ones keep the legacy "getter required" filter.
+    attr_driven: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -568,6 +580,11 @@ pub(super) struct PropertyAccessor {
     pub(super) name: String,
     pub(super) kind: PropertyAccessorKind,
     pub(super) property_type: String,
+    /// True for `#[diplomat::attr(_, getter/setter)]` accessors — the method
+    /// is consumed into the property and no longer renders as a plain
+    /// idiomatic method. False for the config-prefix name-based path, where
+    /// the method keeps rendering under its prefixed name.
+    pub(super) attr_driven: bool,
 }
 
 impl MethodInfo<'_> {
@@ -578,32 +595,59 @@ impl MethodInfo<'_> {
         self.static_kw.is_empty()
     }
 
-    /// Base indent for the method body — every body line in
-    /// `method_body.cs.jinja` is prefixed with this. The canonical
-    /// position inside `unsafe { ... }` inside a class method is
-    /// 12 spaces; the pin `try { ... }` wrap (pinned slice params) and the
-    /// `fixed (...) { ... }` wrap (string / temporary slice params) each
-    /// add 4 so the body reads as nested rather than flush with the
-    /// wrapping line.
-    pub(super) fn body_indent(&self) -> &'static str {
-        match (
-            self.inputs.borrowed_slice_pins.is_empty(),
-            self.inputs.fix_statements.is_empty(),
-        ) {
-            (true, true) => "            ",
-            (false, false) => "                    ",
-            _ => "                ",
+    /// False when an attr-driven getter/setter consumed this method into a
+    /// property — the idiomatic layer renders the property instead (the raw
+    /// layer keeps the method either way).
+    pub(super) fn renders_as_method(&self) -> bool {
+        !matches!(&self.property_accessor, Some(accessor) if accessor.attr_driven)
+    }
+
+    /// Indent of a statement flush with the body's outermost level (inside
+    /// `unsafe { ... }` inside a class method): 12 spaces, +4 when the body
+    /// renders inside a property accessor's extra nesting level.
+    fn base_indent(&self) -> usize {
+        if self.in_property {
+            16
+        } else {
+            12
         }
+    }
+
+    pub(super) fn stmt_indent(&self) -> String {
+        " ".repeat(self.base_indent())
+    }
+
+    /// One level below [`Self::stmt_indent`] — statements inside the pin
+    /// `try { ... }` / `catch { ... }` blocks.
+    pub(super) fn nested_stmt_indent(&self) -> String {
+        " ".repeat(self.base_indent() + 4)
+    }
+
+    /// Base indent for the method body — every body line in
+    /// `method_body.cs.jinja` is prefixed with this. Starts at
+    /// [`Self::stmt_indent`]; the pin `try { ... }` wrap (pinned slice
+    /// params) and the `fixed (...) { ... }` wrap (string / temporary slice
+    /// params) each add 4 so the body reads as nested rather than flush
+    /// with the wrapping line.
+    pub(super) fn body_indent(&self) -> String {
+        let mut width = self.base_indent();
+        if !self.inputs.borrowed_slice_pins.is_empty() {
+            width += 4;
+        }
+        if !self.inputs.fix_statements.is_empty() {
+            width += 4;
+        }
+        " ".repeat(width)
     }
 
     /// Indent for the `fixed (...)` lines — one level deeper when they sit
     /// inside the pin `try { ... }` block.
-    pub(super) fn fix_indent(&self) -> &'static str {
-        if self.inputs.borrowed_slice_pins.is_empty() {
-            "            "
-        } else {
-            "                "
+    pub(super) fn fix_indent(&self) -> String {
+        let mut width = self.base_indent();
+        if !self.inputs.borrowed_slice_pins.is_empty() {
+            width += 4;
         }
+        " ".repeat(width)
     }
 
     /// True when the idiomatic method emits a `public string ToString()`
@@ -813,39 +857,87 @@ impl MethodInfo<'_> {
     }
 }
 
-pub(super) fn collect_properties(methods: &[MethodInfo<'_>]) -> Vec<PropertyInfo> {
-    let mut properties = BTreeMap::<String, PropertyInfo>::new();
+impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
+    /// Merge accessor-carrying methods into [`PropertyInfo`]s by resolved
+    /// property name. A getter and setter merge into one read-write property;
+    /// incompatible pairs (type mismatch, static/instance mix, duplicate
+    /// accessors) record a diagnostic instead of emitting broken C#.
+    pub(super) fn collect_properties<'a>(
+        &self,
+        methods: &[MethodInfo<'a>],
+    ) -> Vec<PropertyInfo<'a>> {
+        let mut properties = BTreeMap::<String, PropertyInfo<'a>>::new();
 
-    for method in methods {
-        let Some(accessor) = &method.property_accessor else {
-            continue;
-        };
-        let property = properties
-            .entry(accessor.name.clone())
-            .or_insert_with(|| PropertyInfo {
-                name: accessor.name.clone(),
-                property_type: accessor.property_type.clone(),
-                getter: None,
-                setter: None,
-                lifetime_warning: false,
-            });
+        for method in methods {
+            let Some(accessor) = &method.property_accessor else {
+                continue;
+            };
+            let property =
+                properties
+                    .entry(accessor.name.clone())
+                    .or_insert_with(|| PropertyInfo {
+                        name: accessor.name.clone(),
+                        property_type: accessor.property_type.clone(),
+                        static_kw: method.static_kw,
+                        getter: None,
+                        setter: None,
+                        lifetime_warning: false,
+                        attr_driven: false,
+                    });
 
-        match accessor.kind {
-            PropertyAccessorKind::Getter => {
-                property.property_type = accessor.property_type.clone();
-                property.getter = Some(method.idiomatic_name.clone());
+            if property.static_kw != method.static_kw {
+                self.errors.push_error(format!(
+                    "[.NET backend] property `{}` merges a static and an instance \
+                     accessor; C# requires both accessors of a property to share \
+                     staticness. Rename one accessor or disable it for .NET.",
+                    property.name
+                ));
+                continue;
+            }
+            if property.property_type != accessor.property_type {
+                self.errors.push_error(format!(
+                    "[.NET backend] property `{}` has mismatched accessor types: \
+                     `{}` vs `{}`. The getter's return type and the setter's \
+                     parameter type must spell the same C# type.",
+                    property.name, property.property_type, accessor.property_type
+                ));
+                continue;
+            }
+
+            let slot = match accessor.kind {
+                PropertyAccessorKind::Getter => &mut property.getter,
+                PropertyAccessorKind::Setter => &mut property.setter,
+            };
+            if slot.is_some() {
+                self.errors.push_error(format!(
+                    "[.NET backend] property `{}` has two {}s; C# allows one per \
+                     property. Rename or disable the extras.",
+                    property.name,
+                    match accessor.kind {
+                        PropertyAccessorKind::Getter => "getter",
+                        PropertyAccessorKind::Setter => "setter",
+                    }
+                ));
+                continue;
+            }
+            let mut body = method.clone();
+            body.in_property = true;
+            *slot = Some(body);
+            if matches!(accessor.kind, PropertyAccessorKind::Getter) {
                 property.lifetime_warning |= method.lifetime_warning;
             }
-            PropertyAccessorKind::Setter => {
-                property.setter = Some(method.idiomatic_name.clone());
-            }
+            property.attr_driven |= accessor.attr_driven;
         }
-    }
 
-    properties
-        .into_values()
-        .filter(|property| property.getter.is_some())
-        .collect()
+        // A name-based setter with no matching getter is likely a prefix
+        // coincidence, and its method still renders — drop the property.
+        // Attr-driven properties always render; a set-only property is
+        // valid C# and dropping it would silently lose consumed API.
+        properties
+            .into_values()
+            .filter(|property| property.getter.is_some() || property.attr_driven)
+            .collect()
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -923,12 +1015,22 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         } else {
             return_type.to_string()
         };
-        // A renamed special method no longer exists under its prefix-derived
-        // name, so a property getter/setter would call a method that's gone.
-        let property_accessor = if idiomatic_name == method_name {
-            self.property_accessor(method, &return_type, &return_type_name, &inputs)
-        } else {
-            None
+        let property_accessor = match &method.attrs.special_method {
+            Some(hir::SpecialMethod::Getter(explicit)) => Some(self.attr_getter_accessor(
+                method,
+                explicit.as_deref(),
+                &return_type,
+                &return_type_name,
+            )?),
+            Some(hir::SpecialMethod::Setter(explicit)) => {
+                Some(self.attr_setter_accessor(method, explicit.as_deref(), &inputs))
+            }
+            // A renamed special method no longer exists under its prefix-derived
+            // name, so a property getter/setter would call a method that's gone.
+            _ if idiomatic_name == method_name => {
+                self.property_accessor(method, &return_type, &return_type_name, &inputs)
+            }
+            _ => None,
         };
         let (keep_alive_edges, error_keep_alive_edges) =
             self.borrowed_output_keep_alive_edges(method, &inputs, &borrow_map, ownership)?;
@@ -974,6 +1076,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             error_info,
             option_info,
             property_accessor,
+            in_property: false,
         })
     }
 
@@ -1126,6 +1229,71 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         Some("ToString".to_string())
     }
 
+    /// Accessor for a `#[diplomat::attr(_, getter)]` method, or `None`
+    /// (diagnostic recorded) for the one shape a C# property can't express.
+    /// HIR validation already guarantees no parameters; fallible / nullable
+    /// getters render as accessors that throw / return null, same as the
+    /// plain method would.
+    fn attr_getter_accessor(
+        &self,
+        method: &'tcx Method,
+        explicit: Option<&'tcx str>,
+        return_type: &DotnetReturnType,
+        return_type_name: &str,
+    ) -> Option<PropertyAccessor> {
+        // HIR validation doesn't reject `()`-returning getters, but C# has
+        // no `void` property type.
+        if matches!(return_type, DotnetReturnType::Unit) {
+            self.errors.push_error(
+                "[.NET backend] getter returning `()` is not supported: a C# \
+                 property cannot have type `void`. Return a value or remove \
+                 the attribute."
+                    .to_string(),
+            );
+            return None;
+        }
+        // Write-returning getters surface as `string PropName` — `void` is
+        // illegal as a property type and wouldn't match caller expectations.
+        let property_type = if return_type.is_write() {
+            "string".to_string()
+        } else {
+            return_type_name.to_string()
+        };
+        Some(PropertyAccessor {
+            name: self
+                .formatter
+                .fmt_accessor_name(explicit, method)
+                .into_owned(),
+            kind: PropertyAccessorKind::Getter,
+            property_type,
+            attr_driven: true,
+        })
+    }
+
+    /// Accessor for a `#[diplomat::attr(_, setter)]` method. HIR validation
+    /// guarantees exactly one parameter and a unit success type; a fallible
+    /// setter renders as a `set` accessor that throws.
+    fn attr_setter_accessor(
+        &self,
+        method: &'tcx Method,
+        explicit: Option<&'tcx str>,
+        inputs: &DotnetInputs,
+    ) -> PropertyAccessor {
+        let property_type = inputs
+            .first_param_type
+            .clone()
+            .expect("setter param lowering always yields an idiomatic type");
+        PropertyAccessor {
+            name: self
+                .formatter
+                .fmt_accessor_name(explicit, method)
+                .into_owned(),
+            kind: PropertyAccessorKind::Setter,
+            property_type,
+            attr_driven: true,
+        }
+    }
+
     fn property_accessor(
         &self,
         method: &'tcx Method,
@@ -1151,6 +1319,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                         name: self.formatter.fmt_property_name(name).into_owned(),
                         kind: PropertyAccessorKind::Getter,
                         property_type,
+                        attr_driven: false,
                     });
                 }
             }
@@ -1166,6 +1335,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                         name: self.formatter.fmt_property_name(name).into_owned(),
                         kind: PropertyAccessorKind::Setter,
                         property_type: param_type,
+                        attr_driven: false,
                     });
                 }
             }

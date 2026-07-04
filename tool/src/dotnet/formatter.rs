@@ -173,6 +173,22 @@ impl<'tcx> DotnetFormatter<'tcx> {
         escape_keyword(name.into())
     }
 
+    /// Property name for an attr-driven getter/setter: the explicit
+    /// `getter = "..."` name if given, else the method's own name. Same
+    /// PascalCase-then-rename pipeline as [`Self::fmt_method_name`], so a
+    /// getter and its former plain method spell identically.
+    pub fn fmt_accessor_name<'a>(
+        &self,
+        explicit: Option<&'a str>,
+        method: &'a Method,
+    ) -> Cow<'a, str> {
+        let name = explicit
+            .unwrap_or(method.name.as_str())
+            .to_upper_camel_case();
+        let name = method.attrs.rename.apply(name.into());
+        escape_keyword(name)
+    }
+
     /// Format a HIR type's name as a C# class / struct / enum identifier.
     /// Applies `#[diplomat::rename]` if present and escapes C# keyword
     /// collisions. Used wherever a type appears in generated code by name

@@ -156,8 +156,8 @@ pub(crate) fn attr_support() -> BackendAttrSupport {
     a.constructors = false;
     a.named_constructors = false;
     a.fallible_constructors = false;
-    a.accessors = false;
-    a.static_accessors = false;
+    a.accessors = true;
+    a.static_accessors = true;
     a.stringifiers = true;
     a.comparators = false;
     a.iterators = false;
@@ -1367,6 +1367,259 @@ mod test {
         let error_str = errors.join("\n");
         assert!(
             error_str.contains("multiple methods render as the `ToString()` override"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // An attr-driven getter is consumed into a property on the idiomatic
+    // layer; the raw layer keeps the plain method.
+    #[test]
+    fn getter_renders_as_property() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, getter)]
+                    pub fn age(&self) -> u8 {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let person = files.get("Person.cs").expect("expected Person.cs output");
+        assert!(
+            person.contains("public byte Age"),
+            "getter should render as a property:\n{person}"
+        );
+        assert!(
+            !person.contains("public byte Age("),
+            "the plain named method should be consumed, not duplicated:\n{person}"
+        );
+
+        let raw = files
+            .get("RawPerson.cs")
+            .expect("expected RawPerson.cs output");
+        assert!(
+            raw.contains("Age("),
+            "the raw layer should keep the plain method:\n{raw}"
+        );
+    }
+
+    #[test]
+    fn getter_and_setter_merge_into_one_property() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, getter = "name")]
+                    pub fn get_name(&self) -> u8 {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, setter = "name")]
+                    pub fn set_name(&self, v: u8) {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let person = files.get("Person.cs").expect("expected Person.cs output");
+        assert_eq!(
+            person.matches("public byte Name").count(),
+            1,
+            "getter and setter should merge into ONE property:\n{person}"
+        );
+        assert!(
+            person.contains("byte v = value;"),
+            "the setter body should re-declare its param from `value`:\n{person}"
+        );
+        assert!(
+            person.contains("Raw.Person.SetName("),
+            "the set accessor should call the raw setter:\n{person}"
+        );
+        assert!(
+            !person.contains("public byte GetName(") && !person.contains("public void SetName("),
+            "consumed accessor methods should not render:\n{person}"
+        );
+    }
+
+    #[test]
+    fn static_getter_renders_static_property() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, getter)]
+                    pub fn default_age() -> u8 {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let person = files.get("Person.cs").expect("expected Person.cs output");
+        assert!(
+            person.contains("public static byte DefaultAge"),
+            "static getter should render as a static property:\n{person}"
+        );
+    }
+
+    // Fallible accessors render as accessors that throw the mapped
+    // exception, exactly like the plain method would. This also covers
+    // set-only properties (valid C#; the consumed method must not vanish).
+    #[test]
+    fn fallible_setter_renders_throwing_set_accessor() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, setter = "name")]
+                    pub fn set_name(&self, v: u8) -> Result<(), Box<Person>> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let person = files.get("Person.cs").expect("expected Person.cs output");
+        assert!(
+            person.contains("public byte Name"),
+            "a set-only property should still render:\n{person}"
+        );
+        assert!(
+            person.contains("set") && person.contains("throw new PersonException"),
+            "the set accessor should throw the mapped exception:\n{person}"
+        );
+        assert!(
+            !person.contains("get\n"),
+            "no get accessor should render without a getter:\n{person}"
+        );
+    }
+
+    #[test]
+    fn mismatched_accessor_types_are_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, getter = "name")]
+                    pub fn get_name(&self) -> u8 {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, setter = "name")]
+                    pub fn set_name(&self, v: u16) {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("mismatched accessor types"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    #[test]
+    fn unit_returning_getter_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, getter)]
+                    pub fn nothing(&self) {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("getter returning `()` is not supported"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // A static and an instance accessor can't share one C# property.
+    #[test]
+    fn static_instance_accessor_mix_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, getter = "name")]
+                    pub fn get_name() -> u8 {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, setter = "name")]
+                    pub fn set_name(&self, v: u8) {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("merges a static and an instance accessor"),
             "unexpected diagnostics: {error_str}"
         );
     }

@@ -17,7 +17,7 @@
 use askama::Template;
 use diplomat_core::hir::{self, StructDef};
 
-use crate::dotnet::r#gen::method::{self, MethodInfo, PropertyInfo};
+use crate::dotnet::r#gen::method::{MethodInfo, PropertyInfo};
 use crate::dotnet::r#gen::{DotnetPrimitives, ItemGenContext};
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -82,7 +82,7 @@ struct ImplStructTemplate<'ctx, 'tcx> {
     namespace: &'ctx str,
     fields: Vec<StructField>,
     methods: Vec<MethodInfo<'tcx>>,
-    properties: Vec<PropertyInfo>,
+    properties: Vec<PropertyInfo<'tcx>>,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -114,7 +114,12 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         fields: Vec<StructField>,
         methods: Vec<MethodInfo<'tcx>>,
     ) -> String {
-        let properties = method::collect_properties(&methods);
+        let properties = self.collect_properties(&methods);
+        // Attr-driven accessors render as the property, not as a method.
+        let methods = methods
+            .into_iter()
+            .filter(MethodInfo::renders_as_method)
+            .collect();
 
         ImplStructTemplate {
             name: display_name,

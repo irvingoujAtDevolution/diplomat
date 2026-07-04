@@ -19,28 +19,61 @@ public partial class {{ name }}: IDisposable
     private object[] _edges;
 
     private static readonly unsafe RustDestructor<Raw.{{ name }}> _destroy = Raw.{{ name }}.Destroy;
+    {#- Each accessor body is the backing method's full body (same include
+        as plain methods), one nesting level deeper. A setter's single
+        parameter is re-declared from the implicit `value` so the body's
+        marshalling statements see it under its lowered name. #}
     {%- for property in properties %}
 
+{%- if let Some(method) = property.getter %}
+{%- if let Some(info) = method.error_info %}
+    /// <exception cref="{{ info.exception_name }}"></exception>
+{%- endif %}
+{%- endif %}
+{%- if let Some(method) = property.setter %}
+{%- if let Some(info) = method.error_info %}
+    /// <exception cref="{{ info.exception_name }}"></exception>
+{%- endif %}
+{%- endif %}
 {%- if property.lifetime_warning %}
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
     /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
     /// </remarks>
 {%- endif %}
-    public {{ property.property_type }} {{ property.name }}
+    public {{ property.static_kw }}{{ property.property_type }} {{ property.name }}
     {
-        {%- if let Some(getter) = property.getter %}
+{%- if let Some(method) = property.getter %}
         get
         {
-            return {{ getter }}();
+            unsafe
+            {
+{%- if method.is_instance() %}
+                if (_inner.IsNull)
+                {
+                    throw new ObjectDisposedException("{{ name }}");
+                }
+{%- endif %}
+{%- include "dotnet/method_body.cs.jinja" %}
+            }
         }
-        {%- endif %}
-        {%- if let Some(setter) = property.setter %}
+{%- endif %}
+{%- if let Some(method) = property.setter %}
         set
         {
-            {{ setter }}(value);
+            unsafe
+            {
+{%- if method.is_instance() %}
+                if (_inner.IsNull)
+                {
+                    throw new ObjectDisposedException("{{ name }}");
+                }
+{%- endif %}
+                {{ method.inputs.idiomatic_params }} = value;
+{%- include "dotnet/method_body.cs.jinja" %}
+            }
         }
-        {%- endif %}
+{%- endif %}
     }
     {%- endfor %}
 

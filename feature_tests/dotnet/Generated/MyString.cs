@@ -19,6 +19,48 @@ public partial class MyString: IDisposable
     private object[] _edges;
 
     private static readonly unsafe RustDestructor<Raw.MyString> _destroy = Raw.MyString.Destroy;
+    public string Str
+    {
+        get
+        {
+            unsafe
+            {
+                if (_inner.IsNull)
+                {
+                    throw new ObjectDisposedException("MyString");
+                }
+                DiplomatWriteable writeable = new DiplomatWriteable();
+                try
+                {
+                    Raw.MyString.GetStr(AsFFI(), &writeable);
+                    GC.KeepAlive(this);
+                    return writeable.ToUnicode();
+                }
+                finally
+                {
+                    writeable.Dispose();
+                }
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                if (_inner.IsNull)
+                {
+                    throw new ObjectDisposedException("MyString");
+                }
+                string newStr = value;
+                if (newStr == null) throw new ArgumentNullException(nameof(newStr));
+                byte[] newStrBytes = System.Text.Encoding.UTF8.GetBytes(newStr);
+                fixed (byte* newStrPtr = newStrBytes)
+                {
+                    Raw.MyString.SetStr(AsFFI(), new DiplomatSliceU8 { Ptr = newStrPtr, Len = (nuint)newStrBytes.Length });
+                    GC.KeepAlive(this);
+                }
+            }
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>MyString</c> from a raw handle.
@@ -86,44 +128,6 @@ public partial class MyString: IDisposable
             {
                 Raw.MyString* result = Raw.MyString.NewUnsafe(new DiplomatSliceU8 { Ptr = vPtr, Len = (nuint)vBytes.Length });
                 return new MyString(result);
-            }
-        }
-    }
-    public void SetStr(string newStr)
-    {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("MyString");
-            }
-            if (newStr == null) throw new ArgumentNullException(nameof(newStr));
-            byte[] newStrBytes = System.Text.Encoding.UTF8.GetBytes(newStr);
-            fixed (byte* newStrPtr = newStrBytes)
-            {
-                Raw.MyString.SetStr(AsFFI(), new DiplomatSliceU8 { Ptr = newStrPtr, Len = (nuint)newStrBytes.Length });
-                GC.KeepAlive(this);
-            }
-        }
-    }
-    public string GetStr()
-    {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("MyString");
-            }
-            DiplomatWriteable writeable = new DiplomatWriteable();
-            try
-            {
-                Raw.MyString.GetStr(AsFFI(), &writeable);
-                GC.KeepAlive(this);
-                return writeable.ToUnicode();
-            }
-            finally
-            {
-                writeable.Dispose();
             }
         }
     }

@@ -15,7 +15,7 @@
 use askama::Template;
 use diplomat_core::hir::{IdentBuf, OpaqueDef};
 
-use super::method::{self, MethodInfo, PropertyInfo};
+use super::method::{MethodInfo, PropertyInfo};
 use super::ItemGenContext;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ struct OpaqueImplTemplate<'ctx> {
     name: String,
     namespace: &'ctx str,
     methods: Vec<MethodInfo<'ctx>>,
-    properties: Vec<PropertyInfo>,
+    properties: Vec<PropertyInfo<'ctx>>,
     /// Run-level: true iff any type in this generation run pins a slice. Gates
     /// the `DiplomatPinnedMemory` Dispose sweep so a run with no pinned returns
     /// emits nothing referencing the (System.Memory-dependent) helper.
@@ -78,7 +78,12 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         methods: Vec<MethodInfo<'tcx>>,
         uses_pinned_memory: bool,
     ) -> String {
-        let properties = method::collect_properties(&methods);
+        let properties = self.collect_properties(&methods);
+        // Attr-driven accessors render as the property, not as a method.
+        let methods = methods
+            .into_iter()
+            .filter(MethodInfo::renders_as_method)
+            .collect();
 
         OpaqueImplTemplate {
             name: display_name,
