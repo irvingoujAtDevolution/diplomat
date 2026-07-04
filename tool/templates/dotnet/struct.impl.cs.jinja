@@ -7,7 +7,7 @@ using {{ namespace }}.Diplomat;
 namespace {{ namespace }};
 
 [StructLayout(LayoutKind.Sequential)]
-public partial struct {{ name }}
+public partial struct {{ name }}{%- if comparison.is_some() %} : IComparable<{{ name }}>{%- endif %}
 {
     {%- for field in fields %}
     public {{ field.field_type }} {{ field.name }};
@@ -97,6 +97,19 @@ public partial struct {{ name }}
         }
     }
     {%- endfor %}
+    {#- A struct's `other` can't be null (value type), so there's no
+        short-circuit to wrap — same shape as a plain method, just with a
+        hardcoded `int` return and name. #}
+    {%- if let Some(method) = comparison %}
+
+    public int CompareTo({{ method.inputs.idiomatic_params }})
+    {
+        unsafe
+        {
+{%- include "dotnet/method_body.cs.jinja" %}
+        }
+    }
+    {%- endif %}
 
     {%- for method in methods %}
 {%- if let Some(info) = method.error_info %}

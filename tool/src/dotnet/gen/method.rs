@@ -561,6 +561,10 @@ pub(super) struct MethodInfo<'ctx> {
     /// `this[...]` indexer instead of a plain method (the raw layer keeps
     /// the method either way).
     pub(super) is_indexer: bool,
+    /// True for the type's `#[diplomat::attr(_, comparison)]` method —
+    /// renders as the `IComparable<T>.CompareTo` implementation instead of
+    /// a plain method (the raw layer keeps the method either way).
+    pub(super) is_comparison: bool,
     /// True on the clone a [`PropertyInfo`] or indexer accessor holds — the
     /// body renders one nesting level deeper (inside `get`/`set`), so every
     /// indent helper shifts by 4.
@@ -609,11 +613,13 @@ impl MethodInfo<'_> {
         self.static_kw.is_empty()
     }
 
-    /// False when an attr-driven getter/setter or indexer consumed this
-    /// method into a property/indexer — the idiomatic layer renders that
-    /// instead (the raw layer keeps the method either way).
+    /// False when an attr-driven getter/setter, indexer, or comparator
+    /// consumed this method into a property/indexer/`CompareTo` — the
+    /// idiomatic layer renders that instead (the raw layer keeps the
+    /// method either way).
     pub(super) fn renders_as_method(&self) -> bool {
         !self.is_indexer
+            && !self.is_comparison
             && !matches!(&self.property_accessor, Some(accessor) if accessor.attr_driven)
     }
 
@@ -676,6 +682,16 @@ impl MethodInfo<'_> {
         self.is_instance()
             && self.idiomatic_name == "ToString"
             && self.inputs.idiomatic_params.is_empty()
+    }
+
+    /// Bare name of the comparator's sole parameter (`"other"` in the
+    /// idiomatic decl `Comparable other`) — `CompareTo` re-spells the type
+    /// half as `{{ name }}?` but reuses this name half as-is.
+    pub(super) fn comparison_param_name(&self) -> &str {
+        self.inputs
+            .idiomatic_params
+            .split_once(' ')
+            .map_or(self.inputs.idiomatic_params.as_str(), |(_, name)| name)
     }
 
     /// C# fragment for the idiomatic method signature's return type —
@@ -1017,6 +1033,78 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             }
         }
     }
+
+    /// The comparator claims `CompareTo({owner})`. A plain method rendering
+    /// the same name and CLR signature — surface `T` vs `T?` both erase to
+    /// `T` for reference types — is a C# duplicate-member error (CS0111);
+    /// a property named `CompareTo` collides on the name alone (CS0102).
+    /// Differently-signed `CompareTo` methods are legal overloads and pass.
+    /// `methods` must already be filtered to those that render as methods.
+    pub(super) fn check_comparison_compare_to_collisions(
+        &self,
+        comparison: &Option<MethodInfo<'_>>,
+        methods: &[MethodInfo<'_>],
+        properties: &[PropertyInfo<'_>],
+    ) {
+        let Some(comparison) = comparison else {
+            return;
+        };
+        let signature_type = comparison
+            .inputs
+            .first_param_signature_type
+            .as_deref()
+            .expect("comparator param lowering always yields an idiomatic type");
+        for method in methods {
+            if method.idiomatic_name == "CompareTo"
+                && method.inputs.param_count == 1
+                && method.inputs.first_param_signature_type.as_deref() == Some(signature_type)
+            {
+                self.errors.push_error(format!(
+                    "[.NET backend] method `CompareTo` takes the comparator's parameter \
+                     type `{signature_type}`, colliding with the generated \
+                     `IComparable<{signature_type}>.CompareTo` (a nullable-reference `?` \
+                     does not distinguish overloads). Rename it or disable it for .NET."
+                ));
+            }
+        }
+        for property in properties {
+            if property.name == "CompareTo" {
+                self.errors.push_error(
+                    "[.NET backend] property `CompareTo` collides with the comparator's \
+                     generated `CompareTo` method; C# forbids a property and a method \
+                     sharing a name. Rename it or disable it for .NET."
+                        .to_string(),
+                );
+            }
+        }
+    }
+
+    /// The type's `#[diplomat::attr(_, comparison)]` method, if any. HIR
+    /// guarantees at most one ("Cannot define two comparators on the same
+    /// type"), so this is a straight find — no dedup bookkeeping needed.
+    /// Not wrapped in an extra nesting level: `CompareTo` has no `get`/`set`
+    /// wrapper, so its body sits exactly as deep as a plain method's.
+    ///
+    /// `CompareTo(null)` isn't a contract violation — .NET's convention is
+    /// "this instance sorts after null" — so the opaque param's
+    /// `ArgumentNullException` validation is swapped for a `return 1`
+    /// short-circuit. Struct comparators have no null to handle (value-type
+    /// param, no validation statement), so the swap is a no-op there.
+    pub(super) fn collect_comparison<'a>(
+        &self,
+        methods: &[MethodInfo<'a>],
+    ) -> Option<MethodInfo<'a>> {
+        let mut method = methods.iter().find(|m| m.is_comparison)?.clone();
+        let param = method.comparison_param_name().to_string();
+        let null_throw =
+            format!("if ({param} == null) throw new ArgumentNullException(nameof({param}));");
+        for statement in &mut method.inputs.validation_statements {
+            if *statement == null_throw {
+                *statement = format!("if ({param} == null) return 1;");
+            }
+        }
+        Some(method)
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1040,6 +1128,9 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         // to the `_` arm and keep rendering as plain named methods.
         let idiomatic_name = match &method.attrs.special_method {
             Some(hir::SpecialMethod::Stringifier) => self.stringifier_name(method)?,
+            Some(hir::SpecialMethod::Comparison(is_partial)) => {
+                self.comparison_name(*is_partial)?
+            }
             _ => method_name.clone(),
         };
         let static_kw = if method.param_self.is_some() {
@@ -1117,6 +1208,13 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             method.attrs.special_method,
             Some(hir::SpecialMethod::Indexer)
         );
+        // A partial comparator would have already aborted above via
+        // `comparison_name`'s `?` — reaching here with `Comparison(_)` means
+        // the full (non-partial) shape.
+        let is_comparison = matches!(
+            method.attrs.special_method,
+            Some(hir::SpecialMethod::Comparison(_))
+        );
         let (keep_alive_edges, error_keep_alive_edges) =
             self.borrowed_output_keep_alive_edges(method, &inputs, &borrow_map, ownership)?;
         let lifetime_warning = !keep_alive_edges.is_empty();
@@ -1162,6 +1260,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             option_info,
             property_accessor,
             is_indexer,
+            is_comparison,
             in_accessor: false,
         })
     }
@@ -1313,6 +1412,25 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             return None;
         }
         Some("ToString".to_string())
+    }
+
+    /// `CompareTo` for a comparator the backend can render, or `None`
+    /// (diagnostic recorded) for the partial (`Option<Ordering>`) shape.
+    /// Unreachable today: `partial_comparators` is off, so core rejects a
+    /// partial comparator before HIR construction even finishes. Kept for
+    /// the day a non-`auto` attr finds a way past that gate — same spirit
+    /// as the callback lowering below, dead until then but never broken.
+    fn comparison_name(&self, is_partial: bool) -> Option<String> {
+        if is_partial {
+            self.errors.push_error(
+                "[.NET backend] partial comparators (returning `Option<Ordering>`) are not \
+                 supported: `IComparable<T>` has no room for an indeterminate ordering. Return \
+                 `Ordering`, or disable this API for .NET."
+                    .to_string(),
+            );
+            return None;
+        }
+        Some("CompareTo".to_string())
     }
 
     /// Accessor for a `#[diplomat::attr(_, getter)]` method, or `None`

@@ -159,7 +159,7 @@ pub(crate) fn attr_support() -> BackendAttrSupport {
     a.accessors = true;
     a.static_accessors = true;
     a.stringifiers = true;
-    a.comparators = false;
+    a.comparators = true;
     a.iterators = false;
     a.iterables = false;
     a.indexing = true;
@@ -480,6 +480,30 @@ mod test {
             .map(|e| format!("{}: {}", e.0, e.1))
             .collect();
         (files.take_files(), errors)
+    }
+
+    // Some comparator misuses (two comparators on one type, a partial
+    // comparator when unsupported) are rejected by core itself, before
+    // `new_tcx` would even hand back a `TypeContext` — so assert directly
+    // on `from_syn`'s `Err` instead of panicking through `new_tcx`.
+    fn expect_lowering_rejected(tk_stream: proc_macro2::TokenStream) -> String {
+        let file = syn::parse2::<syn::File>(tk_stream).expect("failed to parse test module");
+        let mut attr_validator = BasicAttributeValidator::new("dotnet_test");
+        attr_validator.support = super::attr_support();
+        let Err(errors) = TypeContext::from_syn(
+            &file,
+            Default::default(),
+            attr_validator,
+            None,
+            &diplomat_core::ast::SpanLocation::None,
+        ) else {
+            panic!("expected lowering to be rejected, but it succeeded");
+        };
+        errors
+            .into_iter()
+            .map(|(_, err)| err.to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     #[test]
@@ -1875,6 +1899,273 @@ mod test {
         assert!(
             vector.contains("this[byte i]"),
             "expected the byte-indexed overload:\n{vector}"
+        );
+    }
+
+    // A full comparator replaces its plain named method with the
+    // `IComparable<T>.CompareTo` implementation; the raw layer keeps the
+    // method's own name.
+    #[test]
+    fn comparison_renders_as_icomparable() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Item;
+
+                impl Item {
+                    #[diplomat::attr(auto, comparison)]
+                    pub fn cmp(&self, other: &Item) -> core::cmp::Ordering {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let item = files.get("Item.cs").expect("expected Item.cs output");
+        assert!(
+            item.contains("IComparable<Item>"),
+            "the class should implement IComparable<T>:\n{item}"
+        );
+        assert!(
+            item.contains("public int CompareTo(Item? other)"),
+            "the comparator should render as CompareTo:\n{item}"
+        );
+        assert!(
+            item.contains("if (other == null) return 1;"),
+            "CompareTo(null) should sort this instance after null:\n{item}"
+        );
+        assert_eq!(
+            item.matches("other == null").count(),
+            1,
+            "exactly ONE null branch — no dead ArgumentNullException check:\n{item}"
+        );
+        assert!(
+            !item.contains("public sbyte Cmp("),
+            "the plain named method should be consumed, not duplicated:\n{item}"
+        );
+
+        let raw = files.get("RawItem.cs").expect("expected RawItem.cs output");
+        assert!(
+            raw.contains("Cmp("),
+            "the raw layer should keep the method's own name:\n{raw}"
+        );
+    }
+
+    // Core enforces "only one comparator per type" unconditionally, before
+    // any backend runs — the .NET backend needs no duplicate guard of its own.
+    #[test]
+    fn duplicate_comparison_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Item;
+
+                impl Item {
+                    #[diplomat::attr(auto, comparison)]
+                    pub fn cmp(&self, other: &Item) -> core::cmp::Ordering {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, comparison)]
+                    pub fn cmp2(&self, other: &Item) -> core::cmp::Ordering {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let error_str = expect_lowering_rejected(tk_stream);
+        assert!(
+            error_str.contains("Cannot define two comparators on the same type"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // `partial_comparators` stays off — a comparator returning
+    // `Option<Ordering>` never reaches the .NET backend's own codegen.
+    #[test]
+    fn partial_comparison_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Item;
+
+                impl Item {
+                    #[diplomat::attr(auto, comparison)]
+                    pub fn cmp(&self, other: &Item) -> Option<core::cmp::Ordering> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let error_str = expect_lowering_rejected(tk_stream);
+        assert!(
+            error_str
+                .contains("Comparators that return `Option` are not supported by this backend"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // Struct comparators take the value-type param non-nullable — a C#
+    // struct has no null to sort after — and skip the disposed/null
+    // preamble opaque CompareTo needs.
+    #[test]
+    fn struct_comparison_renders_as_icomparable() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub struct Pair {
+                    pub a: u8,
+                }
+
+                impl Pair {
+                    #[diplomat::attr(auto, comparison)]
+                    pub fn cmp(self, other: Pair) -> core::cmp::Ordering {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let pair = files.get("Pair.cs").expect("expected Pair.cs output");
+        assert!(
+            pair.contains("public partial struct Pair : IComparable<Pair>"),
+            "the struct should implement IComparable<T>:\n{pair}"
+        );
+        assert!(
+            pair.contains("public int CompareTo(Pair other)"),
+            "the value-type CompareTo should take a non-nullable param:\n{pair}"
+        );
+        assert!(
+            !pair.contains("public sbyte Cmp("),
+            "the plain named method should be consumed, not duplicated:\n{pair}"
+        );
+
+        let raw = files.get("RawPair.cs").expect("expected RawPair.cs output");
+        assert!(
+            raw.contains("Cmp("),
+            "the raw layer should keep the method's own name:\n{raw}"
+        );
+    }
+
+    // C# enums compare by discriminant and can't implement IComparable<T>;
+    // silently dropping a Rust-defined ordering would swap the sort order
+    // out from under the caller.
+    #[test]
+    fn enum_comparison_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub enum Level {
+                    Low,
+                    High,
+                }
+
+                impl Level {
+                    #[diplomat::attr(auto, comparison)]
+                    pub fn cmp(&self, other: Level) -> core::cmp::Ordering {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("comparator `cmp` on enum `Level` is not supported"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // A plain method spelling `CompareTo` with the comparator's parameter
+    // type is the same CLR signature as the generated CompareTo (`T` vs
+    // `T?` doesn't distinguish overloads) — a C# duplicate-member error.
+    #[test]
+    fn compare_to_method_with_comparator_signature_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Item;
+
+                impl Item {
+                    #[diplomat::attr(auto, comparison)]
+                    pub fn cmp(&self, other: &Item) -> core::cmp::Ordering {
+                        unimplemented!()
+                    }
+
+                    pub fn compare_to(&self, other: &Item) -> i32 {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("colliding with the generated `IComparable<Item>.CompareTo`"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // A `CompareTo` method with a DIFFERENT parameter type is a legal C#
+    // overload next to the generated CompareTo — both must render.
+    #[test]
+    fn compare_to_overload_with_different_signature_renders() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Item;
+
+                impl Item {
+                    #[diplomat::attr(auto, comparison)]
+                    pub fn cmp(&self, other: &Item) -> core::cmp::Ordering {
+                        unimplemented!()
+                    }
+
+                    pub fn compare_to(&self, x: u8) -> i32 {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let item = files.get("Item.cs").expect("expected Item.cs output");
+        assert!(
+            item.contains("public int CompareTo(Item? other)"),
+            "the comparator's CompareTo should render:\n{item}"
+        );
+        assert!(
+            item.contains("public int CompareTo(byte x)"),
+            "the differently-signed overload should render alongside it:\n{item}"
         );
     }
 }

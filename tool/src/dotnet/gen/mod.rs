@@ -164,6 +164,24 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             ));
             return None;
         }
+        // A comparator encodes a Rust-defined ordering, but C# enums always
+        // compare by discriminant and can't implement IComparable<T> —
+        // dropping it silently (as enum methods are today) would swap the
+        // sort order out from under the caller.
+        if let Some(comparison) = enum_def.methods.iter().find(|m| {
+            matches!(
+                m.attrs.special_method,
+                Some(hir::SpecialMethod::Comparison(_))
+            )
+        }) {
+            self.errors.push_error(format!(
+                "[.NET backend] comparator `{}` on enum `{display_name}` is not supported: \
+                 C# enums compare by discriminant and cannot implement IComparable<T>. \
+                 Disable this API for .NET.",
+                comparison.name
+            ));
+            return None;
+        }
         let variants = enum_def
             .variants
             .iter()
@@ -360,12 +378,9 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             hir::PrimitiveType::Bool => DotnetPrimitives::Bool,
             hir::PrimitiveType::Char => DotnetPrimitives::UInt,
             hir::PrimitiveType::Byte => DotnetPrimitives::Byte,
-            hir::PrimitiveType::Ordering => {
-                self.errors.push_error(
-                    "[.NET backend] `Ordering` primitive is not yet supported".to_string(),
-                );
-                return None;
-            }
+            // Same wire shape C++ (`int8_t`) and Kotlin (`Byte`) use: an i8
+            // that's always -1, 0, or 1.
+            hir::PrimitiveType::Ordering => DotnetPrimitives::SByte,
             hir::PrimitiveType::Int(int_type) => match int_type {
                 hir::IntType::I8 => DotnetPrimitives::SByte,
                 hir::IntType::I16 => DotnetPrimitives::Short,
@@ -402,9 +417,9 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
 /// vocabulary — built so the type knows how to render itself (`Display`)
 /// instead of a function returning `&'static str`.
 ///
-/// `Ordering` and `Int128` have no C# representation yet; they're rejected
-/// in [`ItemGenContext::lower_primitive`] with a recorded diagnostic rather
-/// than constructed here.
+/// `Int128` has no C# representation yet; it's rejected in
+/// [`ItemGenContext::lower_primitive`] with a recorded diagnostic rather
+/// than constructed here. `Ordering` maps to `SByte` — see that function.
 #[derive(Debug, Clone)]
 pub(super) enum DotnetPrimitives {
     Bool,

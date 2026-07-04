@@ -41,6 +41,7 @@ struct OpaqueImplTemplate<'ctx> {
     methods: Vec<MethodInfo<'ctx>>,
     properties: Vec<PropertyInfo<'ctx>>,
     indexers: Vec<MethodInfo<'ctx>>,
+    comparison: Option<MethodInfo<'ctx>>,
     /// Run-level: true iff any type in this generation run pins a slice. Gates
     /// the `DiplomatPinnedMemory` Dispose sweep so a run with no pinned returns
     /// emits nothing referencing the (System.Memory-dependent) helper.
@@ -81,13 +82,15 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
     ) -> String {
         let properties = self.collect_properties(&methods);
         let indexers = self.collect_indexers(&methods);
-        // Attr-driven accessors and indexers render as their own construct,
-        // not as a method.
+        let comparison = self.collect_comparison(&methods);
+        // Attr-driven accessors, indexers, and the comparator render as
+        // their own construct, not as a method.
         let methods: Vec<_> = methods
             .into_iter()
             .filter(MethodInfo::renders_as_method)
             .collect();
         self.check_indexer_item_collisions(&indexers, &methods, &properties, &[]);
+        self.check_comparison_compare_to_collisions(&comparison, &methods, &properties);
 
         OpaqueImplTemplate {
             name: display_name,
@@ -95,6 +98,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             methods,
             properties,
             indexers,
+            comparison,
             uses_pinned_memory,
         }
         .render()
