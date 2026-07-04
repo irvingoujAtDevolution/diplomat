@@ -8,7 +8,7 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class OpaqueThinIter: IDisposable
+public partial class OpaqueThinIter: IDisposable, System.Collections.Generic.IEnumerator<OpaqueThin>
 {
     private unsafe RustHandle<Raw.OpaqueThinIter> _inner;
 
@@ -19,6 +19,84 @@ public partial class OpaqueThinIter: IDisposable
     private object[] _edges;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueThinIter> _destroy = Raw.OpaqueThinIter.Destroy;
+
+    private OpaqueThin? _current;
+
+    // IEnumerator's contract: once MoveNext returns false it must stay false,
+    // but the Rust iterator behind us is not required to be fused.
+    private bool _finished;
+
+    // Dispose is deferred for this enumerator (see Dispose), so `_inner` stays
+    // non-null; this flag is what the disposed checks trip on instead.
+    private bool _disposed;
+
+    // Reachability alone does not order .NET finalizers — a strong GCHandle is
+    // a real GC root, so the borrowed-from owners in `_edges` cannot even become
+    // finalizable until the finalizer has released the native iterator.
+    private GCHandle _edgesHandle;
+
+    /// <summary>
+    /// The element produced by the last successful <c>MoveNext()</c> call.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown before the first <c>MoveNext()</c> call, and after <c>MoveNext()</c> has returned <c>false</c>.
+    /// </exception>
+    public OpaqueThin Current
+    {
+        get
+        {
+            if (_disposed)
+            {
+                throw new ObjectDisposedException("OpaqueThinIter");
+            }
+            return _current ?? throw new InvalidOperationException("Enumeration has either not started or has already finished");
+        }
+    }
+
+    object System.Collections.IEnumerator.Current
+    {
+        get
+        {
+            return Current;
+        }
+    }
+
+    public bool MoveNext()
+    {
+        if (_disposed)
+        {
+            throw new ObjectDisposedException("OpaqueThinIter");
+        }
+        if (_finished)
+        {
+            return false;
+        }
+        _current = Next();
+        _finished = _current == null;
+        return !_finished;
+    }
+
+    /// <summary>
+    /// Not supported: the underlying Rust iterator cannot be rewound.
+    /// </summary>
+    void System.Collections.IEnumerator.Reset()
+    {
+        throw new NotSupportedException("OpaqueThinIter cannot be rewound");
+    }
+
+    private OpaqueThin? Next()
+    {
+        unsafe
+        {
+            if (_disposed || _inner.IsNull)
+            {
+                throw new ObjectDisposedException("OpaqueThinIter");
+            }
+            Raw.OpaqueThin* result = Raw.OpaqueThinIter.Next(AsFFI());
+            GC.KeepAlive(this);
+            return result == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result), new object[] { this });
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>OpaqueThinIter</c> from a raw handle.
@@ -33,6 +111,7 @@ public partial class OpaqueThinIter: IDisposable
     {
         _inner = RustHandle<Raw.OpaqueThinIter>.Owned(handle, _destroy);
         _edges = System.Array.Empty<object>();
+        _edgesHandle = GCHandle.Alloc(_edges);
     }
 
     /// <remarks>
@@ -44,6 +123,7 @@ public partial class OpaqueThinIter: IDisposable
     {
         _inner = RustHandle<Raw.OpaqueThinIter>.Owned(handle, _destroy);
         _edges = edges;
+        _edgesHandle = GCHandle.Alloc(_edges);
     }
 
     /// <summary>
@@ -56,26 +136,7 @@ public partial class OpaqueThinIter: IDisposable
     {
         _inner = inner;
         _edges = edges;
-    }
-    /// <returns>
-    /// A <c>OpaqueThin</c> allocated on Rust side.
-    /// </returns>
-    /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
-    /// </remarks>
-    public OpaqueThin? Next()
-    {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinIter");
-            }
-            Raw.OpaqueThin* result = Raw.OpaqueThinIter.Next(AsFFI());
-            GC.KeepAlive(this);
-            return result == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result), new object[] { this });
-        }
+        _edgesHandle = GCHandle.Alloc(_edges);
     }
 
     /// <summary>
@@ -87,32 +148,43 @@ public partial class OpaqueThinIter: IDisposable
     }
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Marks this enumerator disposed; the native iterator is freed by the finalizer instead.
     /// </summary>
+    /// <remarks>
+    /// Deferred on purpose: elements handed out by this enumerator borrow storage it keeps
+    /// alive (its native iterator and, through its edges, the owners it borrows from), and
+    /// <c>foreach</c>/LINQ dispose the enumerator the moment the loop ends — freeing here
+    /// would pull that storage out from under any element still in use. Every element
+    /// wrapper roots this enumerator, so the finalizer (and the native free) can only run
+    /// once no element is reachable either. The edges stay rooted by a strong GCHandle
+    /// until that finalizer has released the native iterator: without the root, the
+    /// owners' own finalizers could free their storage first — .NET does not order
+    /// finalizers by reachability.
+    /// </remarks>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
+        _disposed = true;
     }
 
     ~OpaqueThinIter()
     {
-        Dispose();
+        unsafe
+        {
+            // Release first, drop the root after: the GCHandle over `_edges` is
+            // what holds the borrowed-from owners un-finalizable until Rust's
+            // Drop (which may read their storage) has run.
+            if (!_inner.IsNull)
+            {
+                _inner.Release();
+                _inner = default;
+                // Unpin only after Release: Rust's Drop may still read the pinned buffer.
+                foreach (object edge in _edges)
+                {
+                    (edge as DiplomatPinnedMemory)?.Dispose();
+                }
+            }
+            _edges = System.Array.Empty<object>();
+            _edgesHandle.Free();
+        }
     }
 }

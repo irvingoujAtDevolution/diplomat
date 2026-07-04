@@ -160,8 +160,8 @@ pub(crate) fn attr_support() -> BackendAttrSupport {
     a.static_accessors = true;
     a.stringifiers = true;
     a.comparators = true;
-    a.iterators = false;
-    a.iterables = false;
+    a.iterators = true;
+    a.iterables = true;
     a.indexing = true;
     a.callbacks = false;
     a.traits = false;
@@ -2166,6 +2166,356 @@ mod test {
         assert!(
             item.contains("public int CompareTo(byte x)"),
             "the differently-signed overload should render alongside it:\n{item}"
+        );
+    }
+
+    // An iterable replaces its plain named method with `GetEnumerator()` and
+    // an iterator replaces its next method with the `IEnumerator<T>` members;
+    // the raw layer keeps both methods' own names.
+    #[test]
+    fn iterable_and_iterator_render_as_ienumerable_and_ienumerator() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Chunks(Vec<u8>);
+
+                impl Chunks {
+                    #[diplomat::attr(auto, iterable)]
+                    pub fn iter<'a>(&'a self) -> Box<ChunkIterator<'a>> {
+                        unimplemented!()
+                    }
+                }
+
+                #[diplomat::opaque_mut]
+                pub struct ChunkIterator<'a>(std::slice::Iter<'a, u8>);
+
+                impl<'a> ChunkIterator<'a> {
+                    #[diplomat::attr(auto, iterator)]
+                    pub fn next(&mut self) -> Option<u8> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let chunks = files.get("Chunks.cs").expect("expected Chunks.cs output");
+        assert!(
+            chunks.contains("System.Collections.Generic.IEnumerable<byte>"),
+            "the iterable should implement IEnumerable<T>:\n{chunks}"
+        );
+        assert!(
+            chunks.contains("public System.Collections.Generic.IEnumerator<byte> GetEnumerator()"),
+            "the iterable method should render as GetEnumerator:\n{chunks}"
+        );
+        assert!(
+            chunks.contains(
+                "System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()"
+            ),
+            "the non-generic bridge is required by IEnumerable<T>:\n{chunks}"
+        );
+        assert!(
+            !chunks.contains("public ChunkIterator Iter("),
+            "the plain named method should be consumed, not duplicated:\n{chunks}"
+        );
+
+        let iterator = files
+            .get("ChunkIterator.cs")
+            .expect("expected ChunkIterator.cs output");
+        assert!(
+            iterator.contains("System.Collections.Generic.IEnumerator<byte>"),
+            "the iterator should implement IEnumerator<T>:\n{iterator}"
+        );
+        assert!(
+            iterator.contains("public byte Current")
+                && iterator.contains("public bool MoveNext()")
+                && iterator.contains("void System.Collections.IEnumerator.Reset()"),
+            "the iterator should render the IEnumerator members:\n{iterator}"
+        );
+        assert!(
+            iterator.contains("private byte? Next()") && !iterator.contains("public byte? Next("),
+            "the next method should be consumed into a private helper:\n{iterator}"
+        );
+        assert!(
+            iterator.contains("private bool _finished;")
+                && iterator.contains("if (_finished)")
+                && iterator.contains("_finished = _current == null;"),
+            "MoveNext must stay false once exhausted (the Rust iterator may not be fused):\n{iterator}"
+        );
+        assert!(
+            iterator.contains("GC.SuppressFinalize(this);")
+                && !iterator.contains("_disposed")
+                && !iterator.contains("GCHandle.Alloc"),
+            "an owned-element enumerator keeps the eager Dispose, no edges root:\n{iterator}"
+        );
+
+        let raw_chunks = files
+            .get("RawChunks.cs")
+            .expect("expected RawChunks.cs output");
+        let raw_iterator = files
+            .get("RawChunkIterator.cs")
+            .expect("expected RawChunkIterator.cs output");
+        assert!(
+            raw_chunks.contains("Iter(") && raw_iterator.contains("Next("),
+            "the raw layer should keep both methods' own names:\n{raw_chunks}\n{raw_iterator}"
+        );
+    }
+
+    // When the elements borrow (the next method carries keep-alive edges),
+    // `foreach`'s auto-Dispose of the enumerator must not free the native
+    // iterator or drop its edges — an escaped element wrapper still points
+    // into that storage. Dispose only sets a flag; the finalizer frees.
+    #[test]
+    fn borrowed_element_iterator_defers_native_release() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Item(u8);
+
+                #[diplomat::opaque]
+                pub struct Bag(Vec<Item>);
+
+                impl Bag {
+                    #[diplomat::attr(auto, iterable)]
+                    pub fn iter<'a>(&'a self) -> Box<ItemIterator<'a>> {
+                        unimplemented!()
+                    }
+                }
+
+                #[diplomat::opaque_mut]
+                pub struct ItemIterator<'a>(std::slice::Iter<'a, Item>);
+
+                impl<'a> ItemIterator<'a> {
+                    #[diplomat::attr(auto, iterator)]
+                    pub fn next(&'a mut self) -> Option<&'a Item> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let iterator = files
+            .get("ItemIterator.cs")
+            .expect("expected ItemIterator.cs output");
+        assert!(
+            iterator.contains("private bool _disposed;") && iterator.contains("_disposed = true;"),
+            "Dispose should only set the managed flag:\n{iterator}"
+        );
+        assert!(
+            iterator.contains("the native iterator is freed by the finalizer"),
+            "the deferred Dispose should say why it doesn't free:\n{iterator}"
+        );
+        assert!(
+            !iterator.contains("GC.SuppressFinalize"),
+            "the finalizer IS the release path — it must never be suppressed:\n{iterator}"
+        );
+        assert_eq!(
+            iterator.matches("_inner.Release();").count(),
+            1,
+            "exactly one release site (the finalizer):\n{iterator}"
+        );
+        assert!(
+            iterator.contains("if (_disposed || _inner.IsNull)"),
+            "disposed checks must trip on the managed flag (Dispose no longer nulls _inner):\n{iterator}"
+        );
+        assert_eq!(
+            iterator.matches("if (_disposed)").count(),
+            2,
+            "MoveNext and Current each guard on the flag directly:\n{iterator}"
+        );
+        assert_eq!(
+            iterator
+                .matches("_edgesHandle = GCHandle.Alloc(_edges);")
+                .count(),
+            3,
+            "every constructor roots the edges until the finalizer releases:\n{iterator}"
+        );
+        let release_pos = iterator
+            .find("_inner.Release();")
+            .expect("the finalizer must release the native iterator");
+        let free_pos = iterator
+            .find("_edgesHandle.Free();")
+            .expect("the finalizer must drop the edges root");
+        assert!(
+            release_pos < free_pos,
+            "the native release must run while the edges are still rooted — \
+             .NET does not order finalizers by reachability:\n{iterator}"
+        );
+
+        // The owner is untouched by the deferral — its Dispose stays eager.
+        let bag = files.get("Bag.cs").expect("expected Bag.cs output");
+        assert!(
+            bag.contains("GC.SuppressFinalize(this);") && !bag.contains("_disposed"),
+            "only the borrowed-element enumerator defers:\n{bag}"
+        );
+        assert!(
+            !bag.contains("GCHandle.Alloc"),
+            "only the borrowed-element enumerator roots its edges:\n{bag}"
+        );
+    }
+
+    // A struct can be an iterable too (only iterators are opaque-only in HIR);
+    // it grows the same GetEnumerator surface, minus the disposed check.
+    #[test]
+    fn struct_iterable_renders_as_ienumerable() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::attr(auto, abi_compatible)]
+                pub struct Grid {
+                    size: u8,
+                }
+
+                impl Grid {
+                    #[diplomat::attr(auto, iterable)]
+                    pub fn iter(self) -> Box<GridIterator> {
+                        unimplemented!()
+                    }
+                }
+
+                #[diplomat::opaque_mut]
+                pub struct GridIterator;
+
+                impl GridIterator {
+                    #[diplomat::attr(auto, iterator)]
+                    pub fn next(&mut self) -> Option<u8> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let grid = files.get("Grid.cs").expect("expected Grid.cs output");
+        assert!(
+            grid.contains(
+                "public partial struct Grid : System.Collections.Generic.IEnumerable<byte>"
+            ),
+            "the struct should implement IEnumerable<T>:\n{grid}"
+        );
+        assert!(
+            grid.contains("public System.Collections.Generic.IEnumerator<byte> GetEnumerator()"),
+            "the iterable method should render as GetEnumerator:\n{grid}"
+        );
+    }
+
+    // Core only checks that an iterable returns a custom opaque — nothing
+    // guarantees that opaque IS an iterator, and without one the element type
+    // for `IEnumerable<T>` is unknowable.
+    #[test]
+    fn iterable_returning_non_iterator_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Bag;
+
+                impl Bag {
+                    #[diplomat::attr(auto, iterable)]
+                    pub fn iter(&self) -> Box<NotAnIterator> {
+                        unimplemented!()
+                    }
+                }
+
+                #[diplomat::opaque]
+                pub struct NotAnIterator;
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("iterable must return an iterator"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // `GetEnumerator()` has no null arm, so `Option<Box<Iter>>` iterables
+    // can't be expressed.
+    #[test]
+    fn nullable_iterable_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Chunks(Vec<u8>);
+
+                impl Chunks {
+                    #[diplomat::attr(auto, iterable)]
+                    pub fn iter<'a>(&'a self) -> Option<Box<ChunkIterator<'a>>> {
+                        unimplemented!()
+                    }
+                }
+
+                #[diplomat::opaque_mut]
+                pub struct ChunkIterator<'a>(std::slice::Iter<'a, u8>);
+
+                impl<'a> ChunkIterator<'a> {
+                    #[diplomat::attr(auto, iterator)]
+                    pub fn next(&mut self) -> Option<u8> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("nullable iterable is not supported"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // Core enforces "one iterator method per type" unconditionally — the
+    // .NET backend needs no duplicate guard of its own.
+    #[test]
+    fn duplicate_iterator_is_rejected_by_core() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque_mut]
+                pub struct TwoHeaded;
+
+                impl TwoHeaded {
+                    #[diplomat::attr(auto, iterator)]
+                    pub fn next(&mut self) -> Option<u8> {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, iterator)]
+                    pub fn next2(&mut self) -> Option<u8> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let error_str = expect_lowering_rejected(tk_stream);
+        assert!(
+            error_str.contains("Cannot mark type as iterator twice"),
+            "unexpected diagnostics: {error_str}"
         );
     }
 }

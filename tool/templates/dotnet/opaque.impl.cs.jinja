@@ -8,7 +8,7 @@ namespace {{ namespace }};
 
 #nullable enable
 
-public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, IComparable<{{ name }}>{%- endif %}
+public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, IComparable<{{ name }}>{%- endif %}{%- if let Some(method) = iterator %}, System.Collections.Generic.IEnumerator<{{ method.return_type }}>{%- endif %}{%- if let Some(method) = iterable %}, System.Collections.Generic.IEnumerable<{{ method.enumerable_element() }}>{%- endif %}
 {
     private unsafe RustHandle<Raw.{{ name }}> _inner;
 
@@ -49,7 +49,7 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
             unsafe
             {
 {%- if method.is_instance() %}
-                if (_inner.IsNull)
+                if ({{ disposed_condition }})
                 {
                     throw new ObjectDisposedException("{{ name }}");
                 }
@@ -64,7 +64,7 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
             unsafe
             {
 {%- if method.is_instance() %}
-                if (_inner.IsNull)
+                if ({{ disposed_condition }})
                 {
                     throw new ObjectDisposedException("{{ name }}");
                 }
@@ -97,7 +97,7 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
             unsafe
             {
 {%- if method.is_instance() %}
-                if (_inner.IsNull)
+                if ({{ disposed_condition }})
                 {
                     throw new ObjectDisposedException("{{ name }}");
                 }
@@ -118,12 +118,135 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
     {
         unsafe
         {
-            if (_inner.IsNull)
+            if ({{ disposed_condition }})
             {
                 throw new ObjectDisposedException("{{ name }}");
             }
 {%- include "dotnet/method_body.cs.jinja" %}
         }
+    }
+    {%- endif %}
+    {#- IEnumerator<T>: the consumed next method keeps its full body as a
+        private helper (the shared include ends in a `return`, which MoveNext
+        can't use directly). MoveNext caches the helper's nullable result;
+        `?? throw` on the cache handles value and reference elements alike.
+        Dispose (required by IEnumerator<T>) is the class's existing one. #}
+    {%- if let Some(method) = iterator %}
+
+    private {{ method.idiomatic_return_type() }} _current;
+
+    // IEnumerator's contract: once MoveNext returns false it must stay false,
+    // but the Rust iterator behind us is not required to be fused.
+    private bool _finished;
+{%- if defer_native_release %}
+
+    // Dispose is deferred for this enumerator (see Dispose), so `_inner` stays
+    // non-null; this flag is what the disposed checks trip on instead.
+    private bool _disposed;
+
+    // Reachability alone does not order .NET finalizers — a strong GCHandle is
+    // a real GC root, so the borrowed-from owners in `_edges` cannot even become
+    // finalizable until the finalizer has released the native iterator.
+    private GCHandle _edgesHandle;
+{%- endif %}
+
+    /// <summary>
+    /// The element produced by the last successful <c>MoveNext()</c> call.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown before the first <c>MoveNext()</c> call, and after <c>MoveNext()</c> has returned <c>false</c>.
+    /// </exception>
+    public {{ method.return_type }} Current
+    {
+        get
+        {
+{%- if defer_native_release %}
+            if (_disposed)
+            {
+                throw new ObjectDisposedException("{{ name }}");
+            }
+{%- endif %}
+            return _current ?? throw new InvalidOperationException("Enumeration has either not started or has already finished");
+        }
+    }
+
+    object System.Collections.IEnumerator.Current
+    {
+        get
+        {
+            return Current;
+        }
+    }
+
+    public bool MoveNext()
+    {
+{%- if defer_native_release %}
+        if (_disposed)
+        {
+            throw new ObjectDisposedException("{{ name }}");
+        }
+{%- endif %}
+        if (_finished)
+        {
+            return false;
+        }
+        _current = {{ method.idiomatic_name }}();
+        _finished = _current == null;
+        return !_finished;
+    }
+
+    /// <summary>
+    /// Not supported: the underlying Rust iterator cannot be rewound.
+    /// </summary>
+    void System.Collections.IEnumerator.Reset()
+    {
+        throw new NotSupportedException("{{ name }} cannot be rewound");
+    }
+
+    private {{ method.idiomatic_return_type() }} {{ method.idiomatic_name }}()
+    {
+        unsafe
+        {
+            if ({{ disposed_condition }})
+            {
+                throw new ObjectDisposedException("{{ name }}");
+            }
+{%- include "dotnet/method_body.cs.jinja" %}
+        }
+    }
+    {%- endif %}
+    {#- IEnumerable<T>: GetEnumerator IS the consumed iterable method's body —
+        the returned iterator opaque implements IEnumerator<T>, and its
+        keep-alive edges root this owner for the whole enumeration. #}
+    {%- if let Some(method) = iterable %}
+
+{%- if let Some(info) = method.error_info %}
+    /// <exception cref="{{ info.exception_name }}"></exception>
+{%- endif %}
+    /// <returns>
+    /// A <c>{{ method.return_type }}</c> allocated on Rust side.
+    /// </returns>
+{%- if method.lifetime_warning %}
+    /// <remarks>
+    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// </remarks>
+{%- endif %}
+    public System.Collections.Generic.IEnumerator<{{ method.enumerable_element() }}> GetEnumerator()
+    {
+        unsafe
+        {
+            if ({{ disposed_condition }})
+            {
+                throw new ObjectDisposedException("{{ name }}");
+            }
+{%- include "dotnet/method_body.cs.jinja" %}
+        }
+    }
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
     }
     {%- endif %}
 
@@ -140,6 +263,9 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
     {
         _inner = RustHandle<Raw.{{ name }}>.Owned(handle, _destroy);
         _edges = System.Array.Empty<object>();
+{%- if defer_native_release %}
+        _edgesHandle = GCHandle.Alloc(_edges);
+{%- endif %}
     }
 
     /// <remarks>
@@ -151,6 +277,9 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
     {
         _inner = RustHandle<Raw.{{ name }}>.Owned(handle, _destroy);
         _edges = edges;
+{%- if defer_native_release %}
+        _edgesHandle = GCHandle.Alloc(_edges);
+{%- endif %}
     }
 
     /// <summary>
@@ -163,6 +292,9 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
     {
         _inner = inner;
         _edges = edges;
+{%- if defer_native_release %}
+        _edgesHandle = GCHandle.Alloc(_edges);
+{%- endif %}
     }
     {#- One idiomatic method per HIR method. `DiplomatWrite`-returning
         methods surface as `string` — the writer is allocated, filled, and
@@ -192,7 +324,7 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
         unsafe
         {
 {%- if method.is_instance() %}
-            if (_inner.IsNull)
+            if ({{ disposed_condition }})
             {
                 throw new ObjectDisposedException("{{ name }}");
             }
@@ -209,6 +341,52 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
     {
         return _inner.Ptr;
     }
+
+{%- if defer_native_release %}
+
+    /// <summary>
+    /// Marks this enumerator disposed; the native iterator is freed by the finalizer instead.
+    /// </summary>
+    /// <remarks>
+    /// Deferred on purpose: elements handed out by this enumerator borrow storage it keeps
+    /// alive (its native iterator and, through its edges, the owners it borrows from), and
+    /// <c>foreach</c>/LINQ dispose the enumerator the moment the loop ends — freeing here
+    /// would pull that storage out from under any element still in use. Every element
+    /// wrapper roots this enumerator, so the finalizer (and the native free) can only run
+    /// once no element is reachable either. The edges stay rooted by a strong GCHandle
+    /// until that finalizer has released the native iterator: without the root, the
+    /// owners' own finalizers could free their storage first — .NET does not order
+    /// finalizers by reachability.
+    /// </remarks>
+    public void Dispose()
+    {
+        _disposed = true;
+    }
+
+    ~{{ name }}()
+    {
+        unsafe
+        {
+            // Release first, drop the root after: the GCHandle over `_edges` is
+            // what holds the borrowed-from owners un-finalizable until Rust's
+            // Drop (which may read their storage) has run.
+            if (!_inner.IsNull)
+            {
+                _inner.Release();
+                _inner = default;
+{%- if uses_pinned_memory %}
+                // Unpin only after Release: Rust's Drop may still read the pinned buffer.
+                foreach (object edge in _edges)
+                {
+                    (edge as DiplomatPinnedMemory)?.Dispose();
+                }
+{%- endif %}
+            }
+            _edges = System.Array.Empty<object>();
+            _edgesHandle.Free();
+        }
+    }
+{%- else %}
 
     /// <summary>
     /// Destroys the underlying object immediately.
@@ -241,4 +419,5 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
     {
         Dispose();
     }
+{%- endif %}
 }

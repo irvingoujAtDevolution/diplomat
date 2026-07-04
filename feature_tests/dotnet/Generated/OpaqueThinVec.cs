@@ -8,7 +8,7 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class OpaqueThinVec: IDisposable
+public partial class OpaqueThinVec: IDisposable, System.Collections.Generic.IEnumerable<OpaqueThin>
 {
     private unsafe RustHandle<Raw.OpaqueThinVec> _inner;
 
@@ -58,6 +58,31 @@ public partial class OpaqueThinVec: IDisposable
                 return result == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result), new object[] { this });
             }
         }
+    }
+    /// <returns>
+    /// A <c>OpaqueThinIter</c> allocated on Rust side.
+    /// </returns>
+    /// <remarks>
+    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// </remarks>
+    public System.Collections.Generic.IEnumerator<OpaqueThin> GetEnumerator()
+    {
+        unsafe
+        {
+            if (_inner.IsNull)
+            {
+                throw new ObjectDisposedException("OpaqueThinVec");
+            }
+            Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.Iter(AsFFI());
+            GC.KeepAlive(this);
+            return new OpaqueThinIter(result, new object[] { this });
+        }
+    }
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
     }
 
     /// <summary>
@@ -128,26 +153,6 @@ public partial class OpaqueThinVec: IDisposable
                 Raw.OpaqueThinVec.SetFirstC(AsFFI(), new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
                 GC.KeepAlive(this);
             }
-        }
-    }
-    /// <returns>
-    /// A <c>OpaqueThinIter</c> allocated on Rust side.
-    /// </returns>
-    /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
-    /// </remarks>
-    public OpaqueThinIter Iter()
-    {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinVec");
-            }
-            Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.Iter(AsFFI());
-            GC.KeepAlive(this);
-            return new OpaqueThinIter(result, new object[] { this });
         }
     }
     public nuint Len()

@@ -7,7 +7,7 @@ using {{ namespace }}.Diplomat;
 namespace {{ namespace }};
 
 [StructLayout(LayoutKind.Sequential)]
-public partial struct {{ name }}{%- if comparison.is_some() %} : IComparable<{{ name }}>{%- endif %}
+public partial struct {{ name }}{%- if comparison.is_some() || iterable.is_some() %} :{%- endif %}{%- if comparison.is_some() %} IComparable<{{ name }}>{%- if iterable.is_some() %},{%- endif %}{%- endif %}{%- if let Some(method) = iterable %} System.Collections.Generic.IEnumerable<{{ method.enumerable_element() }}>{%- endif %}
 {
     {%- for field in fields %}
     public {{ field.field_type }} {{ field.name }};
@@ -108,6 +108,36 @@ public partial struct {{ name }}{%- if comparison.is_some() %} : IComparable<{{ 
         {
 {%- include "dotnet/method_body.cs.jinja" %}
         }
+    }
+    {%- endif %}
+    {#- IEnumerable<T>: GetEnumerator IS the consumed iterable method's body —
+        the returned iterator opaque implements IEnumerator<T>. No iterator
+        counterpart here: HIR rejects iterators on non-opaques. #}
+    {%- if let Some(method) = iterable %}
+
+{%- if let Some(info) = method.error_info %}
+    /// <exception cref="{{ info.exception_name }}"></exception>
+{%- endif %}
+    /// <returns>
+    /// A <c>{{ method.return_type }}</c> allocated on Rust side.
+    /// </returns>
+{%- if method.lifetime_warning %}
+    /// <remarks>
+    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// </remarks>
+{%- endif %}
+    public System.Collections.Generic.IEnumerator<{{ method.enumerable_element() }}> GetEnumerator()
+    {
+        unsafe
+        {
+{%- include "dotnet/method_body.cs.jinja" %}
+        }
+    }
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
     }
     {%- endif %}
 

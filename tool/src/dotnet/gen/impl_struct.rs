@@ -85,6 +85,9 @@ struct ImplStructTemplate<'ctx, 'tcx> {
     properties: Vec<PropertyInfo<'tcx>>,
     indexers: Vec<MethodInfo<'tcx>>,
     comparison: Option<MethodInfo<'tcx>>,
+    /// No `iterator` counterpart: HIR rejects iterators on non-opaques
+    /// unconditionally ("Iterators only allowed on opaques").
+    iterable: Option<MethodInfo<'tcx>>,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -119,8 +122,9 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         let properties = self.collect_properties(&methods);
         let indexers = self.collect_indexers(&methods);
         let comparison = self.collect_comparison(&methods);
-        // Attr-driven accessors, indexers, and the comparator render as
-        // their own construct, not as a method.
+        let iterable = self.collect_iterable(&methods);
+        // Attr-driven accessors, indexers, the comparator, and the iterable
+        // render as their own construct, not as a method.
         let methods: Vec<_> = methods
             .into_iter()
             .filter(MethodInfo::renders_as_method)
@@ -137,6 +141,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             properties,
             indexers,
             comparison,
+            iterable,
         }
         .render()
         .expect("Failed to render struct impl template")

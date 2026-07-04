@@ -198,9 +198,10 @@ public class BorrowedReturnTests
         // Reading through the iterator touches the Vec; the only thing keeping
         // that Vec alive is the owned iterator's edges. If they weren't wired,
         // the Vec would be finalized and this a UAF.
-        using OpaqueThin first = iter.Next()!;
+        Assert.True(iter.MoveNext());
+        using OpaqueThin first = iter.Current;
         Assert.Equal(42, first.A);
-        Assert.Null(iter.Next()); // single-element vec: exhausted after first Next()
+        Assert.False(iter.MoveNext()); // single-element vec: exhausted after first element
         GC.KeepAlive(iter);
     }
 
@@ -220,9 +221,10 @@ public class BorrowedReturnTests
             GC.WaitForPendingFinalizers();
         }
 
-        using OpaqueThin view = iter.Next()!;
+        Assert.True(iter.MoveNext());
+        using OpaqueThin view = iter.Current;
         Assert.NotNull(view);
-        Assert.Null(iter.Next());
+        Assert.False(iter.MoveNext());
         GC.KeepAlive(iter);
     }
 
@@ -251,10 +253,11 @@ public class BorrowedReturnTests
             GC.WaitForPendingFinalizers();
         }
 
-        using OpaqueThin first = iter.Next()!;
+        Assert.True(iter.MoveNext());
+        using OpaqueThin first = iter.Current;
         Assert.Equal(42, first.A);
         Assert.Equal("rooted", first.C);
-        Assert.Null(iter.Next());
+        Assert.False(iter.MoveNext());
         GC.KeepAlive(iter);
     }
 

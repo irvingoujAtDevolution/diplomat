@@ -565,6 +565,16 @@ pub(super) struct MethodInfo<'ctx> {
     /// renders as the `IComparable<T>.CompareTo` implementation instead of
     /// a plain method (the raw layer keeps the method either way).
     pub(super) is_comparison: bool,
+    /// True for the type's `#[diplomat::attr(_, iterator)]` method — renders
+    /// as the `IEnumerator<T>` machinery (a private helper `MoveNext` calls)
+    /// instead of a plain method (the raw layer keeps the method either way).
+    pub(super) is_iterator: bool,
+    /// `Some(element C# type)` for the type's `#[diplomat::attr(_, iterable)]`
+    /// method — renders as `GetEnumerator()` instead of a plain method (the
+    /// raw layer keeps the method either way). The element type comes from the
+    /// returned iterator opaque, resolved through the type context; C# needs
+    /// it spelled on the `IEnumerable<T>` clause.
+    pub(super) iterable_element: Option<String>,
     /// True on the clone a [`PropertyInfo`] or indexer accessor holds — the
     /// body renders one nesting level deeper (inside `get`/`set`), so every
     /// indent helper shifts by 4.
@@ -613,13 +623,15 @@ impl MethodInfo<'_> {
         self.static_kw.is_empty()
     }
 
-    /// False when an attr-driven getter/setter, indexer, or comparator
-    /// consumed this method into a property/indexer/`CompareTo` — the
+    /// False when an attr-driven getter/setter, indexer, comparator, iterator,
+    /// or iterable consumed this method into its C#-native construct — the
     /// idiomatic layer renders that instead (the raw layer keeps the
     /// method either way).
     pub(super) fn renders_as_method(&self) -> bool {
         !self.is_indexer
             && !self.is_comparison
+            && !self.is_iterator
+            && self.iterable_element.is_none()
             && !matches!(&self.property_accessor, Some(accessor) if accessor.attr_driven)
     }
 
@@ -692,6 +704,15 @@ impl MethodInfo<'_> {
             .idiomatic_params
             .split_once(' ')
             .map_or(self.inputs.idiomatic_params.as_str(), |(_, name)| name)
+    }
+
+    /// Element C# type behind the iterable's `IEnumerable<T>` surface.
+    /// Only rendered for the method [`ItemGenContext::collect_iterable`]
+    /// selected, where it is present by construction.
+    pub(super) fn enumerable_element(&self) -> &str {
+        self.iterable_element
+            .as_deref()
+            .expect("enumerable_element is only rendered for the collected iterable method")
     }
 
     /// C# fragment for the idiomatic method signature's return type —
@@ -1105,6 +1126,30 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         }
         Some(method)
     }
+
+    /// The type's `#[diplomat::attr(_, iterator)]` next method, if any. HIR
+    /// guarantees at most one ("Cannot mark type as iterator twice"). Its
+    /// body renders as a private helper at plain-method depth (`MoveNext`
+    /// caches the helper's nullable result), so no extra nesting level.
+    pub(super) fn collect_iterator<'a>(
+        &self,
+        methods: &[MethodInfo<'a>],
+    ) -> Option<MethodInfo<'a>> {
+        methods.iter().find(|m| m.is_iterator).cloned()
+    }
+
+    /// The type's `#[diplomat::attr(_, iterable)]` method, if any — renders
+    /// as `GetEnumerator()` at plain-method depth. HIR guarantees at most one
+    /// ("Cannot mark type as iterable twice").
+    pub(super) fn collect_iterable<'a>(
+        &self,
+        methods: &[MethodInfo<'a>],
+    ) -> Option<MethodInfo<'a>> {
+        methods
+            .iter()
+            .find(|m| m.iterable_element.is_some())
+            .cloned()
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1195,8 +1240,14 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             Some(hir::SpecialMethod::Setter(explicit)) => {
                 Some(self.attr_setter_accessor(method, explicit.as_deref(), &inputs))
             }
-            // An indexer renders as `this[...]`, never as a name-based property.
-            Some(hir::SpecialMethod::Indexer) => None,
+            // An indexer renders as `this[...]`, an iterator as the
+            // `IEnumerator<T>` machinery, and an iterable as `GetEnumerator()` —
+            // never as a name-based property.
+            Some(
+                hir::SpecialMethod::Indexer
+                | hir::SpecialMethod::Iterator
+                | hir::SpecialMethod::Iterable,
+            ) => None,
             // A renamed special method no longer exists under its prefix-derived
             // name, so a property getter/setter would call a method that's gone.
             _ if idiomatic_name == method_name => {
@@ -1215,6 +1266,28 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             method.attrs.special_method,
             Some(hir::SpecialMethod::Comparison(_))
         );
+        let is_iterator = matches!(
+            method.attrs.special_method,
+            Some(hir::SpecialMethod::Iterator)
+        );
+        let iterable_element = match &method.attrs.special_method {
+            Some(hir::SpecialMethod::Iterable) => {
+                // `IEnumerable<T>.GetEnumerator()` promises an enumerator —
+                // there is no null arm to hand an `Option<Box<Iter>>` back on.
+                if option_info.is_some() {
+                    self.errors.push_error(
+                        "[.NET backend] nullable iterable is not supported: \
+                         `GetEnumerator()` cannot return null. Make the method return \
+                         the iterator directly (an empty iterator can stand in for \
+                         `None`), or disable this API for .NET."
+                            .to_string(),
+                    );
+                    return None;
+                }
+                Some(self.iterable_element_type(method)?)
+            }
+            _ => None,
+        };
         let (keep_alive_edges, error_keep_alive_edges) =
             self.borrowed_output_keep_alive_edges(method, &inputs, &borrow_map, ownership)?;
         let lifetime_warning = !keep_alive_edges.is_empty();
@@ -1261,6 +1334,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             property_accessor,
             is_indexer,
             is_comparison,
+            is_iterator,
+            iterable_element,
             in_accessor: false,
         })
     }
@@ -1431,6 +1506,35 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             return None;
         }
         Some("CompareTo".to_string())
+    }
+
+    /// Element C# type for an iterable's `IEnumerable<T>` surface, resolved
+    /// from the iterator opaque the method returns, or `None` (diagnostic
+    /// recorded) when that opaque isn't an iterator. HIR validation already
+    /// guarantees the success value is a custom opaque, but not that the
+    /// opaque has an `iterator` method — Kotlin and Dart hit the same gap
+    /// (Dart records the same error; Kotlin emits non-compiling code).
+    fn iterable_element_type(&self, method: &Method) -> Option<String> {
+        let hir::SuccessType::OutType(out_ty) = method.output.success_type() else {
+            unreachable!("HIR validation rejects iterables without a custom opaque return");
+        };
+        let Some(hir::TypeId::Opaque(iterator_id)) = out_ty.id() else {
+            unreachable!("HIR validation rejects iterables without a custom opaque return");
+        };
+        let iterator_def = self.tcx.resolve_opaque(iterator_id);
+        let Some(element) = &iterator_def.special_method_presence.iterator else {
+            self.errors.push_error(format!(
+                "[.NET backend] iterable must return an iterator: `{}` has no method \
+                 marked `#[diplomat::attr(auto, iterator)]`, so the element type for \
+                 `IEnumerable<T>` is unknown. Mark its next method as the iterator, \
+                 or disable this API for .NET.",
+                self.formatter
+                    .fmt_type_name(hir::TypeId::Opaque(iterator_id))
+            ));
+            return None;
+        };
+        let element = self.lower_return(&hir::ReturnType::Infallible(element.clone()))?;
+        Some(element.return_type.to_string())
     }
 
     /// Accessor for a `#[diplomat::attr(_, getter)]` method, or `None`

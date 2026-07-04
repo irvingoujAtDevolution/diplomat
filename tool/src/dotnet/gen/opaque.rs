@@ -42,6 +42,18 @@ struct OpaqueImplTemplate<'ctx> {
     properties: Vec<PropertyInfo<'ctx>>,
     indexers: Vec<MethodInfo<'ctx>>,
     comparison: Option<MethodInfo<'ctx>>,
+    iterator: Option<MethodInfo<'ctx>>,
+    iterable: Option<MethodInfo<'ctx>>,
+    /// True when the iterator's elements borrow (its next method carries
+    /// keep-alive edges). `foreach`/LINQ auto-dispose the enumerator the
+    /// moment the loop ends, so an eager Dispose would free the storage an
+    /// escaped element still points into — the template defers the native
+    /// free and the edge release to the finalizer instead.
+    defer_native_release: bool,
+    /// Member disposed-checks test this. `_inner.IsNull` normally; deferred
+    /// enumerators never null `_inner` on Dispose, so they check the managed
+    /// `_disposed` flag too.
+    disposed_condition: &'static str,
     /// Run-level: true iff any type in this generation run pins a slice. Gates
     /// the `DiplomatPinnedMemory` Dispose sweep so a run with no pinned returns
     /// emits nothing referencing the (System.Memory-dependent) helper.
@@ -83,8 +95,18 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         let properties = self.collect_properties(&methods);
         let indexers = self.collect_indexers(&methods);
         let comparison = self.collect_comparison(&methods);
-        // Attr-driven accessors, indexers, and the comparator render as
-        // their own construct, not as a method.
+        let iterator = self.collect_iterator(&methods);
+        let iterable = self.collect_iterable(&methods);
+        let defer_native_release = iterator
+            .as_ref()
+            .is_some_and(|method| !method.keep_alive_edges.is_empty());
+        let disposed_condition = if defer_native_release {
+            "_disposed || _inner.IsNull"
+        } else {
+            "_inner.IsNull"
+        };
+        // Attr-driven accessors, indexers, the comparator, and the
+        // iterator/iterable render as their own construct, not as a method.
         let methods: Vec<_> = methods
             .into_iter()
             .filter(MethodInfo::renders_as_method)
@@ -99,6 +121,10 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             properties,
             indexers,
             comparison,
+            iterator,
+            iterable,
+            defer_native_release,
+            disposed_condition,
             uses_pinned_memory,
         }
         .render()
