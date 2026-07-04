@@ -39,16 +39,12 @@ public partial struct MyStruct
         G = raw.G,
     };
 
-    public static MyStruct New()
+    public MyStruct(int i)
     {
-        unsafe
-        {
-            Raw.MyStruct result = Raw.MyStruct.New();
-            return MyStruct.FromFFI(result);
-        }
+        this = __DiplomatCtor_MyStruct_new_overload(i);
     }
 
-    public static MyStruct NewOverload(int i)
+    private static MyStruct __DiplomatCtor_MyStruct_new_overload(int i)
     {
         unsafe
         {

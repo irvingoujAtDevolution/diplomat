@@ -182,6 +182,26 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             ));
             return None;
         }
+        // Same silent-drop hazard as the comparator: enum methods don't
+        // render, so a constructor attr would just vanish.
+        if let Some(ctor) = enum_def.methods.iter().find(|m| {
+            matches!(
+                m.attrs.special_method,
+                Some(hir::SpecialMethod::Constructor | hir::SpecialMethod::NamedConstructor(_))
+            )
+        }) {
+            let kind = match ctor.attrs.special_method {
+                Some(hir::SpecialMethod::Constructor) => "constructor",
+                _ => "named constructor",
+            };
+            self.errors.push_error(format!(
+                "[.NET backend] {kind} `{}` on enum `{display_name}` is not supported: \
+                 C# enums are bare value types with no constructors or factory methods. \
+                 Disable this API for .NET.",
+                ctor.name
+            ));
+            return None;
+        }
         let variants = enum_def
             .variants
             .iter()

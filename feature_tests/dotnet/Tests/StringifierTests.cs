@@ -23,7 +23,7 @@ public class StringifierTests
             0xc0, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         ];
 
-        using Float64Vec vec = Float64Vec.NewF64BeBytes(bytes);
+        using Float64Vec vec = Float64Vec.F64BeBytes(bytes);
 
         Assert.Equal("[1.5, -2.25]", vec.ToString());
         Assert.Equal("[1.5, -2.25]", $"{vec}");

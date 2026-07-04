@@ -221,6 +221,9 @@ pub mod ffi {
     }
 
     impl DefaultEnum {
+        // .NET can't render this: C# enums are bare value types with no
+        // constructors, and enum methods don't render at all.
+        #[diplomat::attr(dotnet, disable)]
         #[diplomat::attr(all(supports=constructors, not(dart)), constructor)]
         pub fn new() -> DefaultEnum {
             DefaultEnum::A
@@ -228,6 +231,10 @@ pub mod ffi {
     }
 
     impl MyStruct {
+        // .NET can't render this as a constructor: C# forbids an explicit
+        // parameterless struct constructor below language version 10.
+        // `new_overload` below covers the same field values with one arg.
+        #[diplomat::attr(dotnet, disable)]
         #[diplomat::attr(auto, constructor)]
         pub fn new() -> MyStruct {
             MyStruct {

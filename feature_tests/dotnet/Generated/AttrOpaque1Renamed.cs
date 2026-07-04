@@ -51,6 +51,30 @@ public partial class AttrOpaque1Renamed: IDisposable
             }
         }
     }
+    public unsafe AttrOpaque1Renamed(int i) : this(__DiplomatCtor_namespace_AttrOpaque1_new_overload(i), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.AttrOpaque1Renamed* __DiplomatCtor_namespace_AttrOpaque1_new_overload(int i)
+    {
+        unsafe
+        {
+            Raw.AttrOpaque1Renamed* result = Raw.AttrOpaque1Renamed.NewOverload(i);
+            return result;
+        }
+    }
+    public unsafe AttrOpaque1Renamed() : this(__DiplomatCtor_namespace_AttrOpaque1_new(), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.AttrOpaque1Renamed* __DiplomatCtor_namespace_AttrOpaque1_new()
+    {
+        unsafe
+        {
+            Raw.AttrOpaque1Renamed* result = Raw.AttrOpaque1Renamed.totally_not_New();
+            return result;
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>AttrOpaque1Renamed</c> from a raw handle.
@@ -88,28 +112,6 @@ public partial class AttrOpaque1Renamed: IDisposable
     {
         _inner = inner;
         _edges = edges;
-    }
-    /// <returns>
-    /// A <c>AttrOpaque1Renamed</c> allocated on Rust side.
-    /// </returns>
-    public static AttrOpaque1Renamed NewOverload(int i)
-    {
-        unsafe
-        {
-            Raw.AttrOpaque1Renamed* result = Raw.AttrOpaque1Renamed.NewOverload(i);
-            return new AttrOpaque1Renamed(result);
-        }
-    }
-    /// <returns>
-    /// A <c>AttrOpaque1Renamed</c> allocated on Rust side.
-    /// </returns>
-    public static AttrOpaque1Renamed totally_not_New()
-    {
-        unsafe
-        {
-            Raw.AttrOpaque1Renamed* result = Raw.AttrOpaque1Renamed.totally_not_New();
-            return new AttrOpaque1Renamed(result);
-        }
     }
     public static int MacTest()
     {

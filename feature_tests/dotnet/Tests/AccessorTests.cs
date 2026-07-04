@@ -9,7 +9,7 @@ public class AccessorTests
     [Fact]
     public void InstanceGetter_ReadsValue()
     {
-        using RenamedVectorTest vector = RenamedVectorTest.New();
+        using RenamedVectorTest vector = new RenamedVectorTest();
 
         Assert.Equal((nuint)0, vector.Len);
 
@@ -21,7 +21,7 @@ public class AccessorTests
     [Fact]
     public void NamedGetter_UsesAttrName()
     {
-        using AttrOpaque1Renamed value = AttrOpaque1Renamed.totally_not_New();
+        using AttrOpaque1Renamed value = new AttrOpaque1Renamed();
 
         Assert.Equal((byte)123, value.Abirenamed);
     }
@@ -29,7 +29,7 @@ public class AccessorTests
     [Fact]
     public void MergedGetterSetter_RoundTrips()
     {
-        using MyString value = MyString.New("old");
+        using MyString value = new MyString("old");
 
         value.Str = "merged 餐";
 
@@ -47,7 +47,7 @@ public class AccessorTests
     [Fact]
     public void InstanceGetter_OnDisposedInstance_Throws()
     {
-        MyString value = MyString.New("x");
+        MyString value = new MyString("x");
         value.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => value.Str);

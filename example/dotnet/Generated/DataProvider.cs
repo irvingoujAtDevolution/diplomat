@@ -60,7 +60,7 @@ public partial class DataProvider: IDisposable
     /// <returns>
     /// A <c>DataProvider</c> allocated on Rust side.
     /// </returns>
-    public static DataProvider NewStatic()
+    public static DataProvider Static()
     {
         unsafe
         {

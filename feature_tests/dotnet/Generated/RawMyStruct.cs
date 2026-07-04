@@ -18,9 +18,6 @@ internal partial struct MyStruct
     public uint F;
     public MyEnum G;
 
-    [DllImport(DiplomatNativeLib.Name, EntryPoint = "MyStruct_new", CallingConvention = CallingConvention.Cdecl)]
-    internal static unsafe extern MyStruct New();
-
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "MyStruct_new_overload", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern MyStruct NewOverload(int i);
 

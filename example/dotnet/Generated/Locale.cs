@@ -19,6 +19,23 @@ public partial class Locale: IDisposable
     private object[] _edges;
 
     private static readonly unsafe RustDestructor<Raw.Locale> _destroy = Raw.Locale.Destroy;
+    public unsafe Locale(string name) : this(__DiplomatCtor_icu4x_Locale_new_mv1(name), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.Locale* __DiplomatCtor_icu4x_Locale_new_mv1(string name)
+    {
+        unsafe
+        {
+            if (name == null) throw new ArgumentNullException(nameof(name));
+            byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+            fixed (byte* namePtr = nameBytes)
+            {
+                Raw.Locale* result = Raw.Locale.New(new DiplomatSliceU8 { Ptr = namePtr, Len = (nuint)nameBytes.Length });
+                return result;
+            }
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>Locale</c> from a raw handle.
@@ -56,22 +73,6 @@ public partial class Locale: IDisposable
     {
         _inner = inner;
         _edges = edges;
-    }
-    /// <returns>
-    /// A <c>Locale</c> allocated on Rust side.
-    /// </returns>
-    public static Locale New(string name)
-    {
-        unsafe
-        {
-            if (name == null) throw new ArgumentNullException(nameof(name));
-            byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-            fixed (byte* namePtr = nameBytes)
-            {
-                Raw.Locale* result = Raw.Locale.New(new DiplomatSliceU8 { Ptr = namePtr, Len = (nuint)nameBytes.Length });
-                return new Locale(result);
-            }
-        }
     }
 
     /// <summary>

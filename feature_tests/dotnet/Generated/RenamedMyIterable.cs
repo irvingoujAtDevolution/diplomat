@@ -44,6 +44,22 @@ public partial class RenamedMyIterable: IDisposable, System.Collections.Generic.
     {
         return GetEnumerator();
     }
+    public unsafe RenamedMyIterable(byte[] x) : this(__DiplomatCtor_namespace_MyIterable_new(x), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.RenamedMyIterable* __DiplomatCtor_namespace_MyIterable_new(byte[] x)
+    {
+        unsafe
+        {
+            if (x == null) throw new ArgumentNullException(nameof(x));
+            fixed (byte* xPtr = x)
+            {
+                Raw.RenamedMyIterable* result = Raw.RenamedMyIterable.New(new DiplomatSliceU8 { Ptr = xPtr, Len = (nuint)x.Length });
+                return result;
+            }
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>RenamedMyIterable</c> from a raw handle.
@@ -81,21 +97,6 @@ public partial class RenamedMyIterable: IDisposable, System.Collections.Generic.
     {
         _inner = inner;
         _edges = edges;
-    }
-    /// <returns>
-    /// A <c>RenamedMyIterable</c> allocated on Rust side.
-    /// </returns>
-    public static RenamedMyIterable New(byte[] x)
-    {
-        unsafe
-        {
-            if (x == null) throw new ArgumentNullException(nameof(x));
-            fixed (byte* xPtr = x)
-            {
-                Raw.RenamedMyIterable* result = Raw.RenamedMyIterable.New(new DiplomatSliceU8 { Ptr = xPtr, Len = (nuint)x.Length });
-                return new RenamedMyIterable(result);
-            }
-        }
     }
 
     /// <summary>

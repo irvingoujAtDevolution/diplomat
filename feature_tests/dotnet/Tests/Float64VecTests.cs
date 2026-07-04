@@ -6,7 +6,7 @@ namespace Somelib.FeatureTests;
 public class Float64VecTests
 {
     [Fact]
-    public void NewF64BeBytes_PinsByteSliceAndExposesValues()
+    public void F64BeBytes_PinsByteSliceAndExposesValues()
     {
         byte[] bytes =
         [
@@ -14,7 +14,7 @@ public class Float64VecTests
             0xc0, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         ];
 
-        using Float64Vec vec = Float64Vec.NewF64BeBytes(bytes);
+        using Float64Vec vec = Float64Vec.F64BeBytes(bytes);
 
         Assert.Equal(1.5, vec[(nuint)0]);
         Assert.Equal(-2.25, vec[(nuint)1]);

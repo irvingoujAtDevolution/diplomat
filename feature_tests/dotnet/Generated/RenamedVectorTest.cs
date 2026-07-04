@@ -51,6 +51,18 @@ public partial class RenamedVectorTest: IDisposable
             }
         }
     }
+    public unsafe RenamedVectorTest() : this(__DiplomatCtor_namespace_VectorTest_new(), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.RenamedVectorTest* __DiplomatCtor_namespace_VectorTest_new()
+    {
+        unsafe
+        {
+            Raw.RenamedVectorTest* result = Raw.RenamedVectorTest.New();
+            return result;
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>RenamedVectorTest</c> from a raw handle.
@@ -88,17 +100,6 @@ public partial class RenamedVectorTest: IDisposable
     {
         _inner = inner;
         _edges = edges;
-    }
-    /// <returns>
-    /// A <c>RenamedVectorTest</c> allocated on Rust side.
-    /// </returns>
-    public static RenamedVectorTest New()
-    {
-        unsafe
-        {
-            Raw.RenamedVectorTest* result = Raw.RenamedVectorTest.New();
-            return new RenamedVectorTest(result);
-        }
     }
     public void Push(double value)
     {

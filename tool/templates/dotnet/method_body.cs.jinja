@@ -111,7 +111,15 @@
 {%- for keep_alive in method.keep_alive_statements() %}
 {{ bi }}{{ keep_alive }}
 {%- endfor %}
+{%- if method.is_constructor && method.return_type.is_opaque() %}
+    {#- An opaque constructor's private helper hands back the raw pointer
+        as-is — wrapping it here (`return new T(result, ...)`) would build a
+        temporary owning wrapper whose finalizer double-frees the handle
+        once the public constructor also takes ownership of it. #}
+{{ bi }}return result;
+{%- else %}
 {{ bi }}{{ method.success_return_statement("result") }}
+{%- endif %}
 {%- endif %}
 {%- if !method.inputs.fix_statements.is_empty() %}
 {{ method.fix_indent() }}}

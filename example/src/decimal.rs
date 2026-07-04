@@ -37,6 +37,9 @@ pub mod ffi {
     }
 
     impl FixedDecimalFormatterOptions {
+        // .NET can't render this as a constructor: C# forbids an explicit
+        // parameterless struct constructor below language version 10.
+        #[diplomat::attr(dotnet, disable)]
         #[diplomat::attr(auto, constructor)]
         pub fn default() -> Self {
             Self {

@@ -44,6 +44,18 @@ public partial class RenamedOpaqueRefIterable: IDisposable, System.Collections.G
     {
         return GetEnumerator();
     }
+    public unsafe RenamedOpaqueRefIterable(nuint size) : this(__DiplomatCtor_namespace_OpaqueRefIterable_new(size), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.RenamedOpaqueRefIterable* __DiplomatCtor_namespace_OpaqueRefIterable_new(nuint size)
+    {
+        unsafe
+        {
+            Raw.RenamedOpaqueRefIterable* result = Raw.RenamedOpaqueRefIterable.New(size);
+            return result;
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>RenamedOpaqueRefIterable</c> from a raw handle.
@@ -81,17 +93,6 @@ public partial class RenamedOpaqueRefIterable: IDisposable, System.Collections.G
     {
         _inner = inner;
         _edges = edges;
-    }
-    /// <returns>
-    /// A <c>RenamedOpaqueRefIterable</c> allocated on Rust side.
-    /// </returns>
-    public static RenamedOpaqueRefIterable New(nuint size)
-    {
-        unsafe
-        {
-            Raw.RenamedOpaqueRefIterable* result = Raw.RenamedOpaqueRefIterable.New(size);
-            return new RenamedOpaqueRefIterable(result);
-        }
     }
 
     /// <summary>

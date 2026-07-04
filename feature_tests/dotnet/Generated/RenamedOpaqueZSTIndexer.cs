@@ -35,6 +35,18 @@ public partial class RenamedOpaqueZSTIndexer: IDisposable
             }
         }
     }
+    public unsafe RenamedOpaqueZSTIndexer() : this(__DiplomatCtor_namespace_OpaqueZSTIndexer_new(), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.RenamedOpaqueZSTIndexer* __DiplomatCtor_namespace_OpaqueZSTIndexer_new()
+    {
+        unsafe
+        {
+            Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.New();
+            return result;
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>RenamedOpaqueZSTIndexer</c> from a raw handle.
@@ -72,17 +84,6 @@ public partial class RenamedOpaqueZSTIndexer: IDisposable
     {
         _inner = inner;
         _edges = edges;
-    }
-    /// <returns>
-    /// A <c>RenamedOpaqueZSTIndexer</c> allocated on Rust side.
-    /// </returns>
-    public static RenamedOpaqueZSTIndexer New()
-    {
-        unsafe
-        {
-            Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.New();
-            return new RenamedOpaqueZSTIndexer(result);
-        }
     }
 
     /// <summary>

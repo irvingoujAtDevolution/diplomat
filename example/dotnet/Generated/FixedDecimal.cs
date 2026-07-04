@@ -19,6 +19,18 @@ public partial class FixedDecimal: IDisposable
     private object[] _edges;
 
     private static readonly unsafe RustDestructor<Raw.FixedDecimal> _destroy = Raw.FixedDecimal.Destroy;
+    public unsafe FixedDecimal(int v) : this(__DiplomatCtor_icu4x_FixedDecimal_new_mv1(v), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.FixedDecimal* __DiplomatCtor_icu4x_FixedDecimal_new_mv1(int v)
+    {
+        unsafe
+        {
+            Raw.FixedDecimal* result = Raw.FixedDecimal.New(v);
+            return result;
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>FixedDecimal</c> from a raw handle.
@@ -56,17 +68,6 @@ public partial class FixedDecimal: IDisposable
     {
         _inner = inner;
         _edges = edges;
-    }
-    /// <returns>
-    /// A <c>FixedDecimal</c> allocated on Rust side.
-    /// </returns>
-    public static FixedDecimal New(int v)
-    {
-        unsafe
-        {
-            Raw.FixedDecimal* result = Raw.FixedDecimal.New(v);
-            return new FixedDecimal(result);
-        }
     }
     public void MultiplyPow10(short power)
     {

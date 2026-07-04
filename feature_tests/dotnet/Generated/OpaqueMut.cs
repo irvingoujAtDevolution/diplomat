@@ -19,6 +19,18 @@ public partial class OpaqueMut: IDisposable
     private object[] _edges;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueMut> _destroy = Raw.OpaqueMut.Destroy;
+    public unsafe OpaqueMut() : this(__DiplomatCtor_OpaqueMut_new(), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.OpaqueMut* __DiplomatCtor_OpaqueMut_new()
+    {
+        unsafe
+        {
+            Raw.OpaqueMut* result = Raw.OpaqueMut.New();
+            return result;
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>OpaqueMut</c> from a raw handle.
@@ -56,17 +68,6 @@ public partial class OpaqueMut: IDisposable
     {
         _inner = inner;
         _edges = edges;
-    }
-    /// <returns>
-    /// A <c>OpaqueMut</c> allocated on Rust side.
-    /// </returns>
-    public static OpaqueMut New()
-    {
-        unsafe
-        {
-            Raw.OpaqueMut* result = Raw.OpaqueMut.New();
-            return new OpaqueMut(result);
-        }
     }
 
     /// <summary>

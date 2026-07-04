@@ -61,6 +61,23 @@ public partial class MyString: IDisposable
             }
         }
     }
+    public unsafe MyString(string v) : this(__DiplomatCtor_MyString_new(v), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.MyString* __DiplomatCtor_MyString_new(string v)
+    {
+        unsafe
+        {
+            if (v == null) throw new ArgumentNullException(nameof(v));
+            byte[] vBytes = System.Text.Encoding.UTF8.GetBytes(v);
+            fixed (byte* vPtr = vBytes)
+            {
+                Raw.MyString* result = Raw.MyString.New(new DiplomatSliceU8 { Ptr = vPtr, Len = (nuint)vBytes.Length });
+                return result;
+            }
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>MyString</c> from a raw handle.
@@ -102,23 +119,7 @@ public partial class MyString: IDisposable
     /// <returns>
     /// A <c>MyString</c> allocated on Rust side.
     /// </returns>
-    public static MyString New(string v)
-    {
-        unsafe
-        {
-            if (v == null) throw new ArgumentNullException(nameof(v));
-            byte[] vBytes = System.Text.Encoding.UTF8.GetBytes(v);
-            fixed (byte* vPtr = vBytes)
-            {
-                Raw.MyString* result = Raw.MyString.New(new DiplomatSliceU8 { Ptr = vPtr, Len = (nuint)vBytes.Length });
-                return new MyString(result);
-            }
-        }
-    }
-    /// <returns>
-    /// A <c>MyString</c> allocated on Rust side.
-    /// </returns>
-    public static MyString NewUnsafe(string v)
+    public static MyString Unsafe(string v)
     {
         unsafe
         {

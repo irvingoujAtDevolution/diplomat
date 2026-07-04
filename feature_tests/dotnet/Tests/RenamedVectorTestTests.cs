@@ -8,7 +8,7 @@ public class RenamedVectorTestTests
     [Fact]
     public void PushLenAndGet_Work()
     {
-        using RenamedVectorTest vector = RenamedVectorTest.New();
+        using RenamedVectorTest vector = new RenamedVectorTest();
 
         Assert.Equal((nuint)0, vector.Len);
         Assert.Null(vector[0]);

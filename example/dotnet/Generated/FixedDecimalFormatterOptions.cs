@@ -23,13 +23,4 @@ public partial struct FixedDecimalFormatterOptions
         GroupingStrategy = raw.GroupingStrategy,
         SomeOtherConfig = raw.SomeOtherConfig,
     };
-
-    public static FixedDecimalFormatterOptions Default()
-    {
-        unsafe
-        {
-            Raw.FixedDecimalFormatterOptions result = Raw.FixedDecimalFormatterOptions.Default();
-            return FixedDecimalFormatterOptions.FromFFI(result);
-        }
-    }
 }

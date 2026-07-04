@@ -54,6 +54,7 @@ struct OpaqueImplTemplate<'ctx> {
     /// enumerators never null `_inner` on Dispose, so they check the managed
     /// `_disposed` flag too.
     disposed_condition: &'static str,
+    constructors: Vec<MethodInfo<'ctx>>,
     /// Run-level: true iff any type in this generation run pins a slice. Gates
     /// the `DiplomatPinnedMemory` Dispose sweep so a run with no pinned returns
     /// emits nothing referencing the (System.Memory-dependent) helper.
@@ -105,8 +106,10 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         } else {
             "_inner.IsNull"
         };
-        // Attr-driven accessors, indexers, the comparator, and the
-        // iterator/iterable render as their own construct, not as a method.
+        let constructors = self.collect_constructors(&methods);
+        // Attr-driven accessors, indexers, the comparator, the
+        // iterator/iterable, and constructors render as their own
+        // construct, not as a method.
         let methods: Vec<_> = methods
             .into_iter()
             .filter(MethodInfo::renders_as_method)
@@ -125,6 +128,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             iterable,
             defer_native_release,
             disposed_condition,
+            constructors,
             uses_pinned_memory,
         }
         .render()

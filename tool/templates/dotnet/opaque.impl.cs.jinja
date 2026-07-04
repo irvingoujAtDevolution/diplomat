@@ -249,6 +249,34 @@ public partial class {{ name }}: IDisposable{%- if comparison.is_some() %}, ICom
         return GetEnumerator();
     }
     {%- endif %}
+    {#- A constructor chains to the from-raw-handle ctor below via a private
+        static helper that hands back the raw pointer only. Wrapping it here
+        (`new {{ name }}(...)`) would build a temporary owning wrapper whose
+        finalizer double-frees the handle once this constructor also takes
+        ownership — the private helper's `return result;` tail (see
+        method_body.cs.jinja) exists to avoid that. The helper's reserved
+        name (see ctor_helper_name) keeps it clear of every Rust-authored
+        member spelling. #}
+    {%- for method in constructors %}
+
+{%- if method.lifetime_warning %}
+    /// <remarks>
+    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// </remarks>
+{%- endif %}
+    public unsafe {{ name }}({{ method.inputs.idiomatic_params }}) : this({{ method.ctor_helper_name() }}({{ method.idiomatic_call_args() }}), {{ method.keep_alive_edges_array() }})
+    {
+    }
+
+    private static unsafe Raw.{{ name }}* {{ method.ctor_helper_name() }}({{ method.inputs.idiomatic_params }})
+    {
+        unsafe
+        {
+{%- include "dotnet/method_body.cs.jinja" %}
+        }
+    }
+    {%- endfor %}
 
     /// <summary>
     /// Creates a managed <c>{{ name }}</c> from a raw handle.

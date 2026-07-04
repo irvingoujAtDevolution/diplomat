@@ -12,7 +12,7 @@ public class IteratorTests
     [Fact]
     public void Foreach_CollectsAllElements()
     {
-        using RenamedMyIterable iterable = RenamedMyIterable.New(new byte[] { 1, 2, 3 });
+        using RenamedMyIterable iterable = new RenamedMyIterable(new byte[] { 1, 2, 3 });
 
         var collected = new List<byte>();
         foreach (byte value in iterable)
@@ -26,7 +26,7 @@ public class IteratorTests
     [Fact]
     public void Foreach_OverEmptyIterable_YieldsNothing()
     {
-        using RenamedMyIterable iterable = RenamedMyIterable.New(Array.Empty<byte>());
+        using RenamedMyIterable iterable = new RenamedMyIterable(Array.Empty<byte>());
 
         foreach (byte value in iterable)
         {
@@ -37,7 +37,7 @@ public class IteratorTests
     [Fact]
     public void ManualEnumeration_MoveNextCurrentSequence()
     {
-        using RenamedMyIterable iterable = RenamedMyIterable.New(new byte[] { 10, 20 });
+        using RenamedMyIterable iterable = new RenamedMyIterable(new byte[] { 10, 20 });
         using IEnumerator<byte> enumerator = iterable.GetEnumerator();
 
         Assert.True(enumerator.MoveNext());
@@ -52,7 +52,7 @@ public class IteratorTests
     [Fact]
     public void Current_BeforeFirstMoveNext_Throws()
     {
-        using RenamedMyIterable iterable = RenamedMyIterable.New(new byte[] { 1 });
+        using RenamedMyIterable iterable = new RenamedMyIterable(new byte[] { 1 });
         using IEnumerator<byte> enumerator = iterable.GetEnumerator();
 
         Assert.Throws<InvalidOperationException>(() => enumerator.Current);
@@ -61,7 +61,7 @@ public class IteratorTests
     [Fact]
     public void Current_AfterExhaustion_Throws()
     {
-        using RenamedMyIterable iterable = RenamedMyIterable.New(new byte[] { 1 });
+        using RenamedMyIterable iterable = new RenamedMyIterable(new byte[] { 1 });
         using IEnumerator<byte> enumerator = iterable.GetEnumerator();
 
         Assert.True(enumerator.MoveNext());
@@ -73,7 +73,7 @@ public class IteratorTests
     [Fact]
     public void NonGenericEnumerator_BoxesCurrent_AndResetIsUnsupported()
     {
-        using RenamedMyIterable iterable = RenamedMyIterable.New(new byte[] { 5 });
+        using RenamedMyIterable iterable = new RenamedMyIterable(new byte[] { 5 });
         System.Collections.IEnumerable nonGeneric = iterable;
         System.Collections.IEnumerator enumerator = nonGeneric.GetEnumerator();
 
@@ -87,7 +87,7 @@ public class IteratorTests
     [Fact]
     public void Linq_WorksThroughIEnumerable()
     {
-        using RenamedMyIterable iterable = RenamedMyIterable.New(new byte[] { 1, 2, 3 });
+        using RenamedMyIterable iterable = new RenamedMyIterable(new byte[] { 1, 2, 3 });
 
         List<int> doubled = iterable.Select(value => value * 2).ToList();
 
@@ -97,7 +97,7 @@ public class IteratorTests
     [Fact]
     public void Foreach_OverOwnedOpaqueElements_YieldsLiveHandles()
     {
-        using RenamedOpaqueIterable iterable = RenamedOpaqueIterable.New(3);
+        using RenamedOpaqueIterable iterable = new RenamedOpaqueIterable(3);
 
         int count = 0;
         foreach (AttrOpaque1Renamed item in iterable)
@@ -113,7 +113,7 @@ public class IteratorTests
     [Fact]
     public void Foreach_OverBorrowedOpaqueElements_YieldsLiveViews()
     {
-        using RenamedOpaqueRefIterable iterable = RenamedOpaqueRefIterable.New(2);
+        using RenamedOpaqueRefIterable iterable = new RenamedOpaqueRefIterable(2);
 
         int count = 0;
         foreach (AttrOpaque1Renamed item in iterable)
@@ -128,7 +128,7 @@ public class IteratorTests
     [Fact]
     public void GetEnumerator_OnDisposedIterable_Throws()
     {
-        RenamedMyIterable iterable = RenamedMyIterable.New(new byte[] { 1 });
+        RenamedMyIterable iterable = new RenamedMyIterable(new byte[] { 1 });
         iterable.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => iterable.GetEnumerator());
@@ -137,7 +137,7 @@ public class IteratorTests
     [Fact]
     public void MoveNext_OnDisposedEnumerator_Throws()
     {
-        using RenamedMyIterable iterable = RenamedMyIterable.New(new byte[] { 1 });
+        using RenamedMyIterable iterable = new RenamedMyIterable(new byte[] { 1 });
         IEnumerator<byte> enumerator = iterable.GetEnumerator();
         enumerator.Dispose();
 
@@ -152,7 +152,7 @@ public class IteratorTests
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     private static IEnumerator<byte> EnumeratorFromDroppedIterable()
     {
-        return RenamedMyIterable.New(new byte[] { 9, 8, 7 }).GetEnumerator();
+        return new RenamedMyIterable(new byte[] { 9, 8, 7 }).GetEnumerator();
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public class IteratorTests
     [Fact]
     public void LinqFirst_OverBorrowedElements_SurvivesEnumeratorAutoDispose()
     {
-        using RenamedOpaqueRefIterable iterable = RenamedOpaqueRefIterable.New(2);
+        using RenamedOpaqueRefIterable iterable = new RenamedOpaqueRefIterable(2);
 
         // LINQ's First() disposes the enumerator before the element is used.
         // The borrowed-element enumerator defers its native free to the
@@ -227,7 +227,7 @@ public class IteratorTests
     [Fact]
     public void BorrowedElementEnumerator_DisposedThenMoveNextOrCurrent_Throws()
     {
-        using RenamedOpaqueRefIterable iterable = RenamedOpaqueRefIterable.New(1);
+        using RenamedOpaqueRefIterable iterable = new RenamedOpaqueRefIterable(1);
         IEnumerator<AttrOpaque1Renamed> enumerator = iterable.GetEnumerator();
         enumerator.Dispose();
 

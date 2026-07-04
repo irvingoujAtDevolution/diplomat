@@ -140,6 +140,26 @@ public partial struct {{ name }}{%- if comparison.is_some() || iterable.is_some(
         return GetEnumerator();
     }
     {%- endif %}
+    {#- A struct constructor has no handle to steal, so its private helper
+        builds the full wrapped value (same shape as a plain method) and the
+        public constructor bulk-assigns every field from it in one shot. The
+        helper's reserved name (see ctor_helper_name) keeps it clear of
+        every Rust-authored member spelling. #}
+    {%- for method in constructors %}
+
+    public {{ name }}({{ method.inputs.idiomatic_params }})
+    {
+        this = {{ method.ctor_helper_name() }}({{ method.idiomatic_call_args() }});
+    }
+
+    private static {{ name }} {{ method.ctor_helper_name() }}({{ method.inputs.idiomatic_params }})
+    {
+        unsafe
+        {
+{%- include "dotnet/method_body.cs.jinja" %}
+        }
+    }
+    {%- endfor %}
 
     {%- for method in methods %}
 {%- if let Some(info) = method.error_info %}

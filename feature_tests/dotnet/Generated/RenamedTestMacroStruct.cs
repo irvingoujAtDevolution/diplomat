@@ -28,13 +28,4 @@ public partial struct RenamedTestMacroStruct
             return Raw.RenamedTestMacroStruct.TestFunc();
         }
     }
-
-    public static RenamedTestMacroStruct TestMeta()
-    {
-        unsafe
-        {
-            Raw.RenamedTestMacroStruct result = Raw.RenamedTestMacroStruct.TestMeta();
-            return RenamedTestMacroStruct.FromFFI(result);
-        }
-    }
 }

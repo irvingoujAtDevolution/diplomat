@@ -19,6 +19,18 @@ public partial class Opaque: IDisposable
     private object[] _edges;
 
     private static readonly unsafe RustDestructor<Raw.Opaque> _destroy = Raw.Opaque.Destroy;
+    public unsafe Opaque() : this(__DiplomatCtor_Opaque_new(), System.Array.Empty<object>())
+    {
+    }
+
+    private static unsafe Raw.Opaque* __DiplomatCtor_Opaque_new()
+    {
+        unsafe
+        {
+            Raw.Opaque* result = Raw.Opaque.New();
+            return result;
+        }
+    }
 
     /// <summary>
     /// Creates a managed <c>Opaque</c> from a raw handle.
@@ -56,17 +68,6 @@ public partial class Opaque: IDisposable
     {
         _inner = inner;
         _edges = edges;
-    }
-    /// <returns>
-    /// A <c>Opaque</c> allocated on Rust side.
-    /// </returns>
-    public static Opaque New()
-    {
-        unsafe
-        {
-            Raw.Opaque* result = Raw.Opaque.New();
-            return new Opaque(result);
-        }
     }
     /// <returns>
     /// A <c>Opaque</c> allocated on Rust side.

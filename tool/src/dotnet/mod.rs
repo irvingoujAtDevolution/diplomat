@@ -153,8 +153,8 @@ pub(crate) fn attr_support() -> BackendAttrSupport {
     a.static_slices = false;
     a.owned_slices = false;
 
-    a.constructors = false;
-    a.named_constructors = false;
+    a.constructors = true;
+    a.named_constructors = true;
     a.fallible_constructors = false;
     a.accessors = true;
     a.static_accessors = true;
@@ -2515,6 +2515,382 @@ mod test {
         let error_str = expect_lowering_rejected(tk_stream);
         assert!(
             error_str.contains("Cannot mark type as iterator twice"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // A constructor replaces its plain named method with a real C#
+    // constructor; the raw layer keeps the method's own name.
+    #[test]
+    fn constructor_renders_as_real_ctor() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create() -> Box<Person> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let person = files.get("Person.cs").expect("expected Person.cs output");
+        assert!(
+            person.contains(
+                "public unsafe Person() : this(__DiplomatCtor_Person_create(), System.Array.Empty<object>())"
+            ),
+            "constructor should chain to the from-raw-handle ctor via the reserved-name helper:\n{person}"
+        );
+        assert!(
+            !person.contains("public static Person Create("),
+            "the plain named method should be consumed, not duplicated:\n{person}"
+        );
+
+        let raw = files
+            .get("RawPerson.cs")
+            .expect("expected RawPerson.cs output");
+        assert!(
+            raw.contains("Create("),
+            "the raw layer should keep the method's own name:\n{raw}"
+        );
+    }
+
+    // A named constructor keeps rendering as a static method — it is NOT
+    // consumed — just under the resolved (explicit-name-wins) name instead
+    // of the method's own, same as an attr-driven accessor.
+    #[test]
+    fn named_constructor_renders_under_resolved_name() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, named_constructor = "fromAge")]
+                    pub fn with_age(age: u8) -> Box<Person> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let person = files.get("Person.cs").expect("expected Person.cs output");
+        assert!(
+            person.contains("public static Person FromAge(byte age)"),
+            "named constructor should render under its resolved name:\n{person}"
+        );
+        assert!(
+            !person.contains("public static Person WithAge("),
+            "the method's own derived name should not also render:\n{person}"
+        );
+    }
+
+    // C# allows overloaded constructors with different param lists; two
+    // constructors with the exact same lowered parameter types would
+    // collide as the same C# member. `method_overloading = true` means core
+    // lets any number of unnamed constructors through unchecked, so this
+    // dedup is entirely the backend's job.
+    #[test]
+    fn duplicate_constructor_same_params_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create(age: u8) -> Box<Person> {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create_other(age: u8) -> Box<Person> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("two constructors take the same parameter types"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // ... but constructors with DIFFERENT parameter types both survive as
+    // overloads.
+    #[test]
+    fn constructors_with_different_params_both_render() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create() -> Box<Person> {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create_with_age(age: u8) -> Box<Person> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let person = files.get("Person.cs").expect("expected Person.cs output");
+        assert!(
+            person.contains("public unsafe Person() :"),
+            "expected the zero-arg overload:\n{person}"
+        );
+        assert!(
+            person.contains("public unsafe Person(byte age) :"),
+            "expected the one-arg overload:\n{person}"
+        );
+    }
+
+    // C# < 10 forbids an explicit parameterless struct constructor; no
+    // dotnet-enabled feature-test struct needs that shape, so it's a scope
+    // cut rather than untested machinery.
+    #[test]
+    fn parameterless_struct_constructor_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub struct Point {
+                    pub x: u8,
+                    pub y: u8,
+                }
+
+                impl Point {
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn origin() -> Point {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("parameterless constructor on a struct type is not supported"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // A struct constructor with at least one param has no handle to steal
+    // (a value type, not a managed wrapper), so it's implemented for real —
+    // a private static helper builds the full value, and the constructor
+    // bulk-assigns every field from it via `this = ...;`.
+    #[test]
+    fn struct_constructor_with_param_renders() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub struct Point {
+                    pub x: u8,
+                    pub y: u8,
+                }
+
+                impl Point {
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create(x: u8) -> Point {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let point = files.get("Point.cs").expect("expected Point.cs output");
+        assert!(
+            point.contains("public Point(byte x)")
+                && point.contains("this = __DiplomatCtor_Point_create(x);"),
+            "struct constructor should bulk-assign from its reserved-name helper:\n{point}"
+        );
+    }
+
+    // `fallible_constructors` stays off — a constructor returning
+    // `Result<Self, E>` is rejected by core itself (this check runs for any
+    // backend with `constructors` on and `fallible_constructors` off,
+    // regardless of `auto` vs an explicit backend attr), so the .NET
+    // backend needs no fallible-constructor guard of its own.
+    #[test]
+    fn fallible_constructor_is_rejected_by_core() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct PersonError;
+
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create() -> Result<Box<Person>, Box<PersonError>> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let error_str = expect_lowering_rejected(tk_stream);
+        assert!(
+            error_str.contains("This backend doesn't support fallible constructors"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // `Bar` vs `Bar?` on a reference type is only a nullable-reference
+    // annotation — the CLR erases it, so these two constructors are the
+    // same member. The dedup must key on the erased signature.
+    #[test]
+    fn duplicate_constructor_differing_only_in_nullability_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Bar;
+
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create(bar: &Bar) -> Box<Person> {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create_optional(bar: Option<&Bar>) -> Box<Person> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("two constructors take the same parameter types (Bar)"),
+            "unexpected diagnostics: {error_str}"
+        );
+    }
+
+    // C# member identity ignores return type, so a helper named after the
+    // consumed method would collide with any same-name-same-params member —
+    // here a named constructor resolving to `Create(byte)`. The reserved
+    // `__DiplomatCtor_{abi_name}` spelling can't come from Rust, so both
+    // members coexist.
+    #[test]
+    fn ctor_helper_name_cannot_collide_with_named_constructor() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Person;
+
+                impl Person {
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create(age: u8) -> Box<Person> {
+                        unimplemented!()
+                    }
+
+                    #[diplomat::attr(auto, named_constructor = "create")]
+                    pub fn make(age: u8) -> Box<Person> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let person = files.get("Person.cs").expect("expected Person.cs output");
+        assert!(
+            person.contains("public static Person Create(byte age)"),
+            "the named constructor should render under its resolved name:\n{person}"
+        );
+        assert!(
+            person.contains("__DiplomatCtor_Person_create(byte age)"),
+            "the constructor helper should use the reserved name:\n{person}"
+        );
+        assert!(
+            !person.contains("Raw.Person* Create("),
+            "no helper may share the named constructor's spelling:\n{person}"
+        );
+    }
+
+    // Enum methods don't render at all, so a constructor attr on one would
+    // vanish silently — same guard shape as `enum_comparison_is_rejected`.
+    #[test]
+    fn enum_constructor_is_rejected() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub enum Level {
+                    Low,
+                    High,
+                }
+
+                impl Level {
+                    #[diplomat::attr(auto, constructor)]
+                    pub fn create() -> Level {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (_files, errors) = run_dotnet(tk_stream);
+        let error_str = errors.join("\n");
+        assert!(
+            error_str.contains("constructor `create` on enum `Level` is not supported"),
             "unexpected diagnostics: {error_str}"
         );
     }

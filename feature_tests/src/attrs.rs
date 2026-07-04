@@ -474,6 +474,10 @@ pub mod ffi {
                     a
                 }
 
+                // .NET doesn't support a parameterless constructor on a struct
+                // (C# < 10 forbids one); this macro always feeds a zero-param
+                // meta fragment here, so opt out for .NET rather than special-case it.
+                #[diplomat::attr(dotnet, disable)]
                 #[$m]
                 $vis fn test_meta() -> $i {
                     $b

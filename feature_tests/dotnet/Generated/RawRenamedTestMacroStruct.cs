@@ -13,7 +13,4 @@ internal partial struct RenamedTestMacroStruct
 
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "namespace_TestMacroStruct_test_func", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern nuint TestFunc();
-
-    [DllImport(DiplomatNativeLib.Name, EntryPoint = "namespace_TestMacroStruct_test_meta", CallingConvention = CallingConvention.Cdecl)]
-    internal static unsafe extern RenamedTestMacroStruct TestMeta();
 }

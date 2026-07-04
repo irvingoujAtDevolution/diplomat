@@ -479,6 +479,10 @@ pub(super) struct DotnetInputs {
     /// nullable-reference `?` of an optional opaque erased. Overload dedup
     /// must key on this, not the surface spelling.
     pub(super) first_param_signature_type: Option<String>,
+    /// Every param's CLR-signature spelling, in order — the constructor
+    /// dedup key. Same erasure rule as `first_param_signature_type`,
+    /// extended to the full list.
+    pub(super) param_signature_types: Vec<String>,
     pub(super) param_count: usize,
     /// Keep-alive targets (opaque self + params), in raw-call arg order.
     pub(super) keep_alive_targets: Vec<String>,
@@ -565,6 +569,11 @@ pub(super) struct MethodInfo<'ctx> {
     /// renders as the `IComparable<T>.CompareTo` implementation instead of
     /// a plain method (the raw layer keeps the method either way).
     pub(super) is_comparison: bool,
+    /// True for a `#[diplomat::attr(_, constructor)]` method — renders as a
+    /// real C# constructor instead of a plain method (the raw layer keeps
+    /// the method either way). `NamedConstructor` does NOT set this: it
+    /// stays a plain (renamed) static method, so it's absent here.
+    pub(super) is_constructor: bool,
     /// True for the type's `#[diplomat::attr(_, iterator)]` method — renders
     /// as the `IEnumerator<T>` machinery (a private helper `MoveNext` calls)
     /// instead of a plain method (the raw layer keeps the method either way).
@@ -623,14 +632,15 @@ impl MethodInfo<'_> {
         self.static_kw.is_empty()
     }
 
-    /// False when an attr-driven getter/setter, indexer, comparator, iterator,
-    /// or iterable consumed this method into its C#-native construct — the
-    /// idiomatic layer renders that instead (the raw layer keeps the
-    /// method either way).
+    /// False when an attr-driven getter/setter, indexer, comparator,
+    /// iterator, iterable, or constructor consumed this method into its
+    /// C#-native construct — the idiomatic layer renders that instead (the
+    /// raw layer keeps the method either way).
     pub(super) fn renders_as_method(&self) -> bool {
         !self.is_indexer
             && !self.is_comparison
             && !self.is_iterator
+            && !self.is_constructor
             && self.iterable_element.is_none()
             && !matches!(&self.property_accessor, Some(accessor) if accessor.attr_driven)
     }
@@ -713,6 +723,54 @@ impl MethodInfo<'_> {
         self.iterable_element
             .as_deref()
             .expect("enumerable_element is only rendered for the collected iterable method")
+    }
+
+    /// Bare parameter names, in order, for forwarding a constructor's own
+    /// idiomatic params to its private raw-handle helper — same
+    /// space-split trick as [`Self::comparison_param_name`], generalized to
+    /// however many params the constructor takes. The split is on the LAST
+    /// space so multi-word types (`ReadOnlyMemory<byte> data`) still
+    /// separate correctly.
+    pub(super) fn idiomatic_call_args(&self) -> String {
+        if self.inputs.idiomatic_params.is_empty() {
+            return String::new();
+        }
+        self.inputs
+            .idiomatic_params
+            .split(", ")
+            .map(|p| p.rsplit_once(' ').map_or(p, |(_, name)| name))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    /// Reserved name for the private static helper carrying a constructor's
+    /// body. Derived from the C-unique abi name and prefixed so no
+    /// Rust-authored member (a named constructor, a renamed method, the
+    /// type's own name) can ever spell the same — C# member identity
+    /// ignores return type, so a same-name-same-params collision is CS0111.
+    pub(super) fn ctor_helper_name(&self) -> String {
+        format!("__DiplomatCtor_{}", self.abi_name)
+    }
+
+    /// CLR parameter-signature list — the dedup key two overloaded
+    /// constructors collide on when the CLR can't tell them apart
+    /// (nullable-reference `?` erased; `int?` = `Nullable<int>` stays
+    /// distinct).
+    fn param_signature_list(&self) -> String {
+        self.inputs.param_signature_types.join(", ")
+    }
+
+    /// `System.Array.Empty<object>()` when there are no keep-alive edges,
+    /// else a `new object[] { ... }` literal — the same shape
+    /// `DotnetReturnType::opaque_construction` builds for a plain owned
+    /// return, reused here because a constructor's chain call builds this
+    /// array itself instead of going through `success_return_statement`.
+    pub(super) fn keep_alive_edges_array(&self) -> String {
+        if self.keep_alive_edges.is_empty() {
+            "System.Array.Empty<object>()".to_string()
+        } else {
+            format!("new object[] {{ {} }}", self.keep_alive_edges.join(", "))
+        }
     }
 
     /// C# fragment for the idiomatic method signature's return type —
@@ -1150,6 +1208,42 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             .find(|m| m.iterable_element.is_some())
             .cloned()
     }
+
+    /// Every `#[diplomat::attr(_, constructor)]` method becomes a real C#
+    /// constructor. `method_overloading = true` means core lets any number
+    /// of them through unchecked (see `lower_all_methods`), so — like
+    /// indexers — dedup is entirely our job: C# overloads a constructor on
+    /// its parameter types as the CLR sees them, so two constructors with
+    /// the same parameter-signature list would collide as the same member.
+    pub(super) fn collect_constructors<'a>(
+        &self,
+        methods: &[MethodInfo<'a>],
+    ) -> Vec<MethodInfo<'a>> {
+        let mut seen_signatures = Vec::<String>::new();
+        let mut constructors = Vec::new();
+        for method in methods {
+            if !method.is_constructor {
+                continue;
+            }
+            let signature = method.param_signature_list();
+            if seen_signatures.contains(&signature) {
+                self.errors.push_error(format!(
+                    "[.NET backend] two constructors take the same parameter types ({}); C# \
+                     can't overload a constructor on return type alone. Change one \
+                     constructor's parameter list or disable it for .NET.",
+                    if signature.is_empty() {
+                        "no parameters"
+                    } else {
+                        &signature
+                    }
+                ));
+                continue;
+            }
+            seen_signatures.push(signature);
+            constructors.push(method.clone());
+        }
+        constructors
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1176,6 +1270,14 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             Some(hir::SpecialMethod::Comparison(is_partial)) => {
                 self.comparison_name(*is_partial)?
             }
+            // A named constructor keeps rendering as a static method (it's
+            // not consumed), just under the resolved name instead of the
+            // method's own — same explicit-name-wins-else-derive pipeline
+            // as an attr-driven accessor.
+            Some(hir::SpecialMethod::NamedConstructor(explicit)) => self
+                .formatter
+                .fmt_accessor_name(explicit.as_deref(), method)
+                .into_owned(),
             _ => method_name.clone(),
         };
         let static_kw = if method.param_self.is_some() {
@@ -1241,12 +1343,15 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 Some(self.attr_setter_accessor(method, explicit.as_deref(), &inputs))
             }
             // An indexer renders as `this[...]`, an iterator as the
-            // `IEnumerator<T>` machinery, and an iterable as `GetEnumerator()` —
-            // never as a name-based property.
+            // `IEnumerator<T>` machinery, an iterable as `GetEnumerator()`,
+            // and a constructor as a real C# constructor — never as a
+            // name-based property.
             Some(
                 hir::SpecialMethod::Indexer
                 | hir::SpecialMethod::Iterator
-                | hir::SpecialMethod::Iterable,
+                | hir::SpecialMethod::Iterable
+                | hir::SpecialMethod::Constructor
+                | hir::SpecialMethod::NamedConstructor(_),
             ) => None,
             // A renamed special method no longer exists under its prefix-derived
             // name, so a property getter/setter would call a method that's gone.
@@ -1270,6 +1375,51 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             method.attrs.special_method,
             Some(hir::SpecialMethod::Iterator)
         );
+        let is_constructor = matches!(
+            method.attrs.special_method,
+            Some(hir::SpecialMethod::Constructor)
+        );
+        if is_constructor {
+            // HIR validation only checks "returns Self"; it doesn't care
+            // whether that's `Box<Self>` or `&Self`. A constructor building
+            // a NEW instance can't hand back someone else's borrow.
+            if ownership == Ownership::Borrowed {
+                self.errors.push_error(
+                    "[.NET backend] constructor returning a borrowed reference is not \
+                     supported: a constructor must produce an owned instance. Return \
+                     `Box<Self>`, or disable this API for .NET."
+                        .to_string(),
+                );
+                return None;
+            }
+            // C# < 10 forbids an explicit parameterless struct constructor;
+            // no feature-test struct constructor needs this shape today, so
+            // it's a scope cut rather than untested machinery.
+            if inputs.param_count == 0 && matches!(return_type, DotnetReturnType::Struct(_)) {
+                self.errors.push_error(
+                    "[.NET backend] parameterless constructor on a struct type is not \
+                     supported: C# forbids an explicit parameterless struct constructor \
+                     below language version 10. Add a parameter, or disable this API for \
+                     .NET."
+                        .to_string(),
+                );
+                return None;
+            }
+            // A pinned buffer needs an owner to unpin it. The constructor's
+            // private raw-handle helper returns before any wrapper exists,
+            // so the pin's holder would go out of scope with nothing left
+            // to root it as a keep-alive edge.
+            if !inputs.borrowed_slice_pins.is_empty() {
+                self.errors.push_error(
+                    "[.NET backend] constructor borrowing from a `&[u8]`/`&[u32]` \
+                     parameter into the returned instance is not supported yet: the pin \
+                     can't outlive the private constructor helper. Disable this API for \
+                     .NET."
+                        .to_string(),
+                );
+                return None;
+            }
+        }
         let iterable_element = match &method.attrs.special_method {
             Some(hir::SpecialMethod::Iterable) => {
                 // `IEnumerable<T>.GetEnumerator()` promises an enumerator —
@@ -1335,6 +1485,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             is_indexer,
             is_comparison,
             is_iterator,
+            is_constructor,
             iterable_element,
             in_accessor: false,
         })
@@ -1822,6 +1973,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         let mut to_bytes_statements = Vec::new();
         let mut first_param_type = None;
         let mut first_param_signature_type = None;
+        let mut param_signature_types = Vec::new();
         let mut param_count = 0;
         let mut keep_alive_targets = Vec::new();
         let mut borrowed_slice_pins = Vec::new();
@@ -1846,6 +1998,13 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                     .idiomatic_param_signature_type
                     .clone()
                     .or_else(|| p.idiomatic_param_type.clone());
+            }
+            if let Some(sig_ty) = p
+                .idiomatic_param_signature_type
+                .clone()
+                .or_else(|| p.idiomatic_param_type.clone())
+            {
+                param_signature_types.push(sig_ty);
             }
             if let Some(validation) = &p.validation_statement {
                 // A single validation entry may encode multiple statements
@@ -1883,6 +2042,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             to_bytes_statements,
             first_param_type,
             first_param_signature_type,
+            param_signature_types,
             param_count,
             keep_alive_targets,
             borrowed_slice_pins,

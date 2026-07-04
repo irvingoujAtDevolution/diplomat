@@ -10,9 +10,9 @@ namespace Somelib.FeatureTests;
 public class OpaqueTests
 {
     [Fact]
-    public void New_DebugStrIsEmptyQuoted()
+    public void Constructor_DebugStrIsEmptyQuoted()
     {
-        using Opaque o = Opaque.New();
+        using Opaque o = new Opaque();
         // Rust writes `{:?}` of an empty String → the two-character `""`.
         Assert.Equal("\"\"", o.GetDebugStr());
     }
@@ -40,16 +40,16 @@ public class OpaqueTests
     [Fact]
     public void AssertStruct_AcceptsCanonicalStruct()
     {
-        using Opaque o = Opaque.New();
+        using Opaque o = new Opaque();
         // Rust-side `assert_value()` panics if any field differs; reaching
         // the next line means the struct round-tripped intact.
-        o.AssertStruct(MyStruct.New());
+        o.AssertStruct(new MyStruct(5991));
     }
 
     [Fact]
     public void Dispose_IsIdempotent()
     {
-        Opaque o = Opaque.New();
+        Opaque o = new Opaque();
         o.Dispose();
         o.Dispose(); // second Dispose is a no-op, must not double-free
     }

@@ -7,10 +7,13 @@ namespace Somelib.FeatureTests;
 // a by-value method (`IntoA`), and method overloading.
 public class MyStructTests
 {
+    // Rust's zero-arg `MyStruct::new()` isn't rendered for .NET (a struct
+    // can't have an explicit parameterless constructor below C# 10);
+    // `new MyStruct(5991)` reproduces the exact same field values.
     [Fact]
-    public void New_HasCanonicalFieldValues()
+    public void Constructor_HasCanonicalFieldValues()
     {
-        MyStruct s = MyStruct.New();
+        MyStruct s = new MyStruct(5991);
         Assert.Equal((byte)17, s.A);
         Assert.True(s.B);
         Assert.Equal((byte)209, s.C);
@@ -23,13 +26,13 @@ public class MyStructTests
     [Fact]
     public void IntoA_ReturnsFieldA()
     {
-        Assert.Equal((byte)17, MyStruct.New().IntoA());
+        Assert.Equal((byte)17, new MyStruct(5991).IntoA());
     }
 
     [Fact]
-    public void NewOverload_OverridesE()
+    public void Constructor_OverridesE()
     {
-        Assert.Equal(42, MyStruct.NewOverload(42).E);
+        Assert.Equal(42, new MyStruct(42).E);
     }
 
     [Fact]

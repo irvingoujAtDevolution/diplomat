@@ -76,7 +76,7 @@ public partial class Float64Vec: IDisposable
     /// <returns>
     /// A <c>Float64Vec</c> allocated on Rust side.
     /// </returns>
-    public static Float64Vec NewF64BeBytes(byte[] v)
+    public static Float64Vec F64BeBytes(byte[] v)
     {
         unsafe
         {
