@@ -1,6 +1,7 @@
 use ironvnc_core::assert_obj_safe;
 
 mod security_exchange;
+mod security_result;
 mod version_exchange;
 mod vnc_authentication;
 

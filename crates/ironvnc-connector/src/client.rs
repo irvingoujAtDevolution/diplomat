@@ -383,7 +383,7 @@ impl Sequence for ClientConnector {
             } => {
                 let client_init = self.client_init_creator.create(version);
                 let server_init_decoder = self.server_init_decoder_provider.create(version, security);
-                if version >= ProtocolVersion::V3_8 {
+                if version.security_result_has_reason() {
                     match SecurityResultV38::decode(input)
                         .inspect(|message| debug!(?message, "Received"))
                         .map_err(ConnectorError::payload)?
@@ -511,7 +511,7 @@ impl Sequence for ClientConnector {
             ClientConnectorState::SecurityHandshake { ref handshake, .. } => handshake.next_frame_info(),
             ClientConnectorState::TransportUpgrade { .. } => None,
             ClientConnectorState::WaitForSecurityResult { version, .. } => {
-                if version >= ProtocolVersion::V3_8 {
+                if version.security_result_has_reason() {
                     Some(expect_next_frame!(SecurityResultV38))
                 } else {
                     Some(expect_next_frame!(SecurityResultV33))

@@ -93,6 +93,17 @@ impl ProtocolVersion {
 
     /// RealVNC non-standard RFB (VNC) protocol version 005.000
     pub const V_REALVNC: Self = Self::new(b"005.000");
+
+    /// Whether the `SecurityResult` message carries a failure reason string (RFB 3.8+ framing) or
+    /// is just the bare `u32` status (RFB 3.3 framing).
+    ///
+    /// ARD reports version 003.889, which sorts above 003.008 byte-wise but is *not* RFB 3.8: Apple
+    /// sends the bare `u32` status with no reason string. Treating it as 3.8 makes the decoder wait
+    /// for a reason string that never arrives, hanging the handshake (e.g. on a bad password). So
+    /// ARD must be excluded from the 3.8 framing here.
+    pub fn security_result_has_reason(&self) -> bool {
+        *self >= Self::V3_8 && *self != Self::V_ARD
+    }
 }
 
 impl StaticHint for ProtocolVersion {
