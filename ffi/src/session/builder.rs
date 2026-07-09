@@ -128,6 +128,51 @@ pub mod ffi {
             Ok(())
         }
 
+        /// Requests a client pixel format via `SetPixelFormat`, letting the caller choose the color
+        /// depth / channel layout instead of using the server's native format. Fields map to the RFB
+        /// `PIXEL_FORMAT` structure. `bits_per_pixel` must be 8, 16, or 32.
+        #[expect(
+            clippy::too_many_arguments,
+            reason = "mirrors the RFB PIXEL_FORMAT structure one-to-one"
+        )]
+        pub fn with_source_pixel_format(
+            &mut self,
+            bits_per_pixel: u8,
+            depth: u8,
+            big_endian: bool,
+            true_color: bool,
+            red_max: u16,
+            green_max: u16,
+            blue_max: u16,
+            red_shift: u8,
+            green_shift: u8,
+            blue_shift: u8,
+        ) -> Result<(), Box<IronVncError>> {
+            let bits_per_pixel = match bits_per_pixel {
+                8 => ironvnc::core::BitsPerPixel::Bpp8,
+                16 => ironvnc::core::BitsPerPixel::Bpp16,
+                32 => ironvnc::core::BitsPerPixel::Bpp32,
+                _ => return Err(IronVncErrorKind::Generic.into()),
+            };
+
+            let pixel_format = ironvnc::core::PixelFormat {
+                bits_per_pixel,
+                depth,
+                big_endian,
+                true_color,
+                red_max,
+                green_max,
+                blue_max,
+                red_shift,
+                green_shift,
+                blue_shift,
+            };
+
+            let builder = consume!(self);
+            self.0 = Some(builder.with_source_pixel_format(pixel_format));
+            Ok(())
+        }
+
         pub fn with_setup_action(&mut self, set_up_action: &SetupAction) -> Result<(), Box<IronVncError>> {
             let builder = consume!(self);
             match set_up_action.0 {

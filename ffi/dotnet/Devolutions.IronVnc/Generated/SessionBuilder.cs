@@ -128,6 +128,23 @@ public partial class SessionBuilder: IDisposable
     }
 
     /// <exception cref="IronVncException"></exception>
+    public void WithSourcePixelFormat(byte bitsPerPixel, byte depth, bool bigEndian, bool trueColor, ushort redMax, ushort greenMax, ushort blueMax, byte redShift, byte greenShift, byte blueShift)
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("SessionBuilder");
+            }
+            Raw.SessionBuilderFfiResultVoidBoxIronVncError result = Raw.SessionBuilder.WithSourcePixelFormat(_inner, bitsPerPixel, depth, bigEndian, trueColor, redMax, greenMax, blueMax, redShift, greenShift, blueShift);
+            if (!result.isOk)
+            {
+                throw new IronVncException(new IronVncError(result.Err));
+            }
+        }
+    }
+
+    /// <exception cref="IronVncException"></exception>
     public void WithSetupAction(SetupAction setUpAction)
     {
         unsafe
