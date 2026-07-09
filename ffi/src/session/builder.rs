@@ -128,6 +128,51 @@ pub mod ffi {
             Ok(())
         }
 
+        /// Like [`with_default_encoding_filter`](Self::with_default_encoding_filter), but also forces
+        /// a specific framebuffer encoding: only `encoding_id` is kept among the mutually-exclusive
+        /// pixel encodings advertised by the default set. `Raw` (the mandatory fallback), `CopyRect`,
+        /// and pseudo-encodings are always kept. `encoding_id` is an RFB encoding number (e.g. Zlib=6,
+        /// ARD MVS=1011). Use this instead of `with_default_encoding_filter` when forcing an encoding.
+        pub fn with_forced_encoding(
+            &mut self,
+            protocol_version: &ProtocolVersion,
+            encoding_id: i32,
+        ) -> Result<(), Box<IronVncError>> {
+            use ironvnc::core::EncodingId;
+
+            let builder = consume!(self);
+
+            let use_ard = protocol_version.0 == ironvnc::rfc6143_pdu::handshake::ProtocolVersion::V_ARD;
+            let forced = EncodingId::from_i32(encoding_id);
+
+            self.0 = Some(builder.with_encoding_filter(move |id| {
+                // Same ARD pseudo-encoding gating as the default filter.
+                if matches!(
+                    id,
+                    EncodingId::ARD_CURSOR_POSITION
+                        | EncodingId::ARD_DISPLAY_INFO
+                        | EncodingId::ARD_CURSOR_IMAGE_ALPHA
+                        | EncodingId::ARD_DISPLAY_INFO_2
+                ) && !use_ard
+                {
+                    return false;
+                }
+
+                // Restrict the selectable framebuffer encodings to the forced one; always keep Raw,
+                // CopyRect, and everything else (pseudo-encodings).
+                match id {
+                    EncodingId::ARD_MVS
+                    | EncodingId::ZLIB_HALFTONE
+                    | EncodingId::ZLIB_16GRAY
+                    | EncodingId::ZLIB_THOUSANDS
+                    | EncodingId::ZLIB
+                    | EncodingId::HEXTILE => id == forced,
+                    _ => true,
+                }
+            }));
+            Ok(())
+        }
+
         /// Requests a client pixel format via `SetPixelFormat`, letting the caller choose the color
         /// depth / channel layout instead of using the server's native format. Fields map to the RFB
         /// `PIXEL_FORMAT` structure. `bits_per_pixel` must be 8, 16, or 32.
@@ -235,7 +280,10 @@ impl From<ironvnc::session::MustPoll> for MustPoll {
 }
 
 pub mod encodings {
-    use ironvnc::ard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs};
+    use ironvnc::ard_pdu::{
+        ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs, Zlib16Gray, ZlibHalftone,
+        ZlibThousands,
+    };
     use ironvnc::core::define_encoding_set;
     use ironvnc::rfbext_pdu::continuous_updates::ContinuousUpdates;
     use ironvnc::rfbext_pdu::copy_rect::CopyRect;
@@ -252,6 +300,9 @@ pub mod encodings {
             // -- Encodings -- //
             // The order in which we specify them is used as a hint to the server for the client preference.
             ArdMvs,
+            ZlibThousands,
+            Zlib16Gray,
+            ZlibHalftone,
             Zlib,
             Hextile,
             Raw,

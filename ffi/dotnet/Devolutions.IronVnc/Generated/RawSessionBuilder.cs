@@ -34,6 +34,9 @@ public partial struct SessionBuilder
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionBuilder_with_source_pixel_format", ExactSpelling = true)]
     public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithSourcePixelFormat(SessionBuilder* self, byte bitsPerPixel, byte depth, [MarshalAs(UnmanagedType.U1)] bool bigEndian, [MarshalAs(UnmanagedType.U1)] bool trueColor, ushort redMax, ushort greenMax, ushort blueMax, byte redShift, byte greenShift, byte blueShift);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionBuilder_with_forced_encoding", ExactSpelling = true)]
+    public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithForcedEncoding(SessionBuilder* self, ProtocolVersion* protocolVersion, int encodingId);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SessionBuilder_with_setup_action", ExactSpelling = true)]
     public static unsafe extern SessionBuilderFfiResultVoidBoxIronVncError WithSetupAction(SessionBuilder* self, SetupAction* setUpAction);
 

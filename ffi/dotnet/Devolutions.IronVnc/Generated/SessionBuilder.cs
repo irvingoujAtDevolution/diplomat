@@ -128,6 +128,29 @@ public partial class SessionBuilder: IDisposable
     }
 
     /// <exception cref="IronVncException"></exception>
+    public void WithForcedEncoding(ProtocolVersion protocolVersion, int encodingId)
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("SessionBuilder");
+            }
+            Raw.ProtocolVersion* protocolVersionRaw;
+            protocolVersionRaw = protocolVersion.AsFFI();
+            if (protocolVersionRaw == null)
+            {
+                throw new ObjectDisposedException("ProtocolVersion");
+            }
+            Raw.SessionBuilderFfiResultVoidBoxIronVncError result = Raw.SessionBuilder.WithForcedEncoding(_inner, protocolVersionRaw, encodingId);
+            if (!result.isOk)
+            {
+                throw new IronVncException(new IronVncError(result.Err));
+            }
+        }
+    }
+
+    /// <exception cref="IronVncException"></exception>
     public void WithSourcePixelFormat(byte bitsPerPixel, byte depth, bool bigEndian, bool trueColor, ushort redMax, ushort greenMax, ushort blueMax, byte redShift, byte greenShift, byte blueShift)
     {
         unsafe
