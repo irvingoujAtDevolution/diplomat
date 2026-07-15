@@ -14,7 +14,10 @@ impl ClientInitCreator for IronClientInitCreator {
     fn create(&self, protocol_version: ProtocolVersion) -> Box<dyn ClientInit> {
         match protocol_version {
             ProtocolVersion::V_ARD => Box::new(ArdClientInit {
-                flags: ArdClientInitFlags::SHARED | ArdClientInitFlags::SELECT | ArdClientInitFlags::ENHANCED,
+                // Do not advertise SELECT: we do not implement the ARD session-select handshake, and
+                // advertising it makes the server enable ARD_SESSION_SELECT_INFO and send a
+                // session-select response that desyncs the stream ("unknown encoding type").
+                flags: ArdClientInitFlags::SHARED | ArdClientInitFlags::ENHANCED,
             }),
             _ => Box::new(Rfc6143ClientInit { shared_flag: true }),
         }
