@@ -200,6 +200,15 @@ pub mod ffi {
             debug!(?res, "Created key from char");
             res
         }
+
+        /// Creates a key from a raw X11 keysym value. Unlike `from_char`, this accepts the full
+        /// keysym space (e.g. the 0xFF00 block: keypad, lock, and other non-character keys), so
+        /// callers holding an X11 keysym do not have to round-trip it through a `char`.
+        pub fn from_keysym(keysym: u32) -> Box<Key> {
+            Box::new(Key {
+                keysym: Keysym::new(keysym),
+            })
+        }
     }
 
     pub enum MouseButton {

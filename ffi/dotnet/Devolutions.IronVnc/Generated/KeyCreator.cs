@@ -75,6 +75,18 @@ public partial class KeyCreator: IDisposable
         }
     }
 
+    /// <returns>
+    /// A <c>Key</c> allocated on Rust side.
+    /// </returns>
+    public static Key FromKeysym(uint keysym)
+    {
+        unsafe
+        {
+            Raw.Key* retVal = Raw.KeyCreator.FromKeysym(keysym);
+            return new Key(retVal);
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

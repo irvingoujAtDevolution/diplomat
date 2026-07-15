@@ -25,6 +25,9 @@ public partial struct KeyCreator
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "KeyCreator_from_char", ExactSpelling = true)]
     public static unsafe extern Key* FromChar(uint c);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "KeyCreator_from_keysym", ExactSpelling = true)]
+    public static unsafe extern Key* FromKeysym(uint keysym);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "KeyCreator_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(KeyCreator* self);
 }
