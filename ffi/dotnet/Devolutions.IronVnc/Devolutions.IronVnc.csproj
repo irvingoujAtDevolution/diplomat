@@ -4,7 +4,7 @@
     <Company>Devolutions</Company>
     <Description>Bindings to Rust IronVNC native library</Description>
     <LangVersion>latest</LangVersion>
-    <Version>2026.7.9.0</Version>
+    <Version>2026.7.15.0</Version>
     <ImplicitUsings>false</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
