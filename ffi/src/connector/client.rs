@@ -10,6 +10,7 @@ pub mod ffi {
     use crate::connector::connector_state::ffi::ClientConnectorState;
     use crate::connector::ffi::NextFrameInfo;
     use crate::consume;
+    use crate::core::security::ffi::SecurityType;
     use crate::core::write_buf::ffi::WriteBuf;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
 
@@ -50,6 +51,13 @@ pub mod ffi {
 
         pub fn mark_transport_as_upgraded(&mut self) {
             self.0.mark_transport_as_upgraded();
+        }
+
+        /// Returns the negotiated security type, if the connector is in a state that has one
+        /// (notably the `TransportUpgrade` state). `None` otherwise. Used by the client to decide
+        /// how to wrap the transport (e.g. TLS for VeNCrypt) before marking it as upgraded.
+        pub fn get_security_type(&self) -> Option<Box<SecurityType>> {
+            self.0.security_type().map(SecurityType).map(Box::new)
         }
     }
 

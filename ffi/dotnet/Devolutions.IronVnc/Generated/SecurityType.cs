@@ -15,6 +15,14 @@ public partial class SecurityType: IDisposable
 {
     private unsafe Raw.SecurityType* _inner;
 
+    public byte Value
+    {
+        get
+        {
+            return GetValue();
+        }
+    }
+
     /// <summary>
     /// Creates a managed <c>SecurityType</c> from a raw handle.
     /// </summary>
@@ -27,6 +35,22 @@ public partial class SecurityType: IDisposable
     public unsafe SecurityType(Raw.SecurityType* handle)
     {
         _inner = handle;
+    }
+
+    /// <returns>
+    /// A <c>byte</c> allocated on C# side.
+    /// </returns>
+    public byte GetValue()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("SecurityType");
+            }
+            byte retVal = Raw.SecurityType.GetValue(_inner);
+            return retVal;
+        }
     }
 
     /// <summary>

@@ -169,6 +169,26 @@ public partial class ClientConnector: IDisposable
         }
     }
 
+    /// <returns>
+    /// A <c>SecurityType</c> allocated on Rust side.
+    /// </returns>
+    public SecurityType? GetSecurityType()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("ClientConnector");
+            }
+            Raw.SecurityType* retVal = Raw.ClientConnector.GetSecurityType(_inner);
+            if (retVal == null)
+            {
+                return null;
+            }
+            return new SecurityType(retVal);
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

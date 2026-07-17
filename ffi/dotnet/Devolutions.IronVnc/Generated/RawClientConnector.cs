@@ -34,6 +34,9 @@ public partial struct ClientConnector
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnector_mark_transport_as_upgraded", ExactSpelling = true)]
     public static unsafe extern void MarkTransportAsUpgraded(ClientConnector* self);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnector_get_security_type", ExactSpelling = true)]
+    public static unsafe extern SecurityType* GetSecurityType(ClientConnector* self);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnector_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(ClientConnector* self);
 }

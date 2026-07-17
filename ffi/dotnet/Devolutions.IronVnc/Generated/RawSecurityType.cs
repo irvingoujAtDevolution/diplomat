@@ -16,6 +16,9 @@ public partial struct SecurityType
 {
     private const string NativeLib = "DevolutionsIronVnc";
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SecurityType_get_value", ExactSpelling = true)]
+    public static unsafe extern byte GetValue(SecurityType* self);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SecurityType_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(SecurityType* self);
 }
