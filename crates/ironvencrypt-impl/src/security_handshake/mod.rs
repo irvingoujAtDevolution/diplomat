@@ -30,16 +30,16 @@ pub type VeNCryptSecuritySubtypeHandshake = Box<dyn SecurityHandshake<VeNCryptSe
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct VeNCryptAuthIdentity {
-    username: String,
-    password: Secret<String>,
+    pub(super) username: Option<String>,
+    pub(super) password: Option<Secret<String>>,
 }
 
 impl VeNCryptAuthIdentity {
-    pub fn new(username: impl Into<String>, password: impl Into<Secret<String>>) -> Self {
-        Self {
-            username: username.into(),
-            password: password.into(),
-        }
+    /// Builds an identity from optional credentials, deferring the "required" check to the selected
+    /// subtype: a username is only needed for the Plain/X509Plain subtypes, so a caller (e.g. a
+    /// wrapping security type such as Tight) may not have both values yet.
+    pub fn new(username: Option<String>, password: Option<Secret<String>>) -> Self {
+        Self { username, password }
     }
 }
 
@@ -49,22 +49,25 @@ impl TryFrom<&mut GenericAuthIdentity> for VeNCryptAuthIdentity {
     fn try_from(value: &mut GenericAuthIdentity) -> Result<Self, Self::Error> {
         let GenericAuthIdentity { username, password, .. } = value;
 
+        // Take whatever credentials were provided without requiring them. VeNCrypt's subtypes have
+        // different needs (X509Vnc/Vnc use only the password, X509None/None use neither), so the
+        // "required" check is deferred until the subtype is actually selected.
         Ok(Self {
-            username: username
-                .take()
-                .ok_or_else(|| ConnectorError::bad_credentials("username is required for VeNCrypt authentication"))?,
-            password: password
-                .take()
-                .ok_or_else(|| ConnectorError::bad_credentials("password is required for VeNCrypt authentication"))?,
+            username: username.take(),
+            password: password.take(),
         })
     }
 }
 
-impl From<VeNCryptAuthIdentity> for VncAuthenticationAuthIdentity {
-    fn from(value: VeNCryptAuthIdentity) -> Self {
-        let VeNCryptAuthIdentity { password, .. } = value;
+impl TryFrom<VeNCryptAuthIdentity> for VncAuthenticationAuthIdentity {
+    type Error = ConnectorError;
 
-        VncAuthenticationAuthIdentity::new(password.map())
+    fn try_from(value: VeNCryptAuthIdentity) -> Result<Self, Self::Error> {
+        let password = value
+            .password
+            .ok_or_else(|| ConnectorError::bad_credentials("password is required for VeNCrypt VNC authentication"))?;
+
+        Ok(VncAuthenticationAuthIdentity::new(password.map()))
     }
 }
 
@@ -234,7 +237,7 @@ impl Sequence for VeNCryptSecurityHandshake {
                     .take()
                     .ok_or_else(|| ConnectorError::general("no authentication identity for VeNCrypt handshake"))?;
 
-                let handshake = vencrypt_security_select(&subtypes.security_subtypes, identity).ok_or_else(|| {
+                let handshake = vencrypt_security_select(&subtypes.security_subtypes, identity)?.ok_or_else(|| {
                     ConnectorError::general("server did not send any supported VeNCrypt security type")
                 })?;
 
@@ -399,7 +402,7 @@ impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptVncAuthenticationHan
 fn vencrypt_security_select(
     types: &[VeNCryptSecuritySubtype],
     identity: VeNCryptAuthIdentity,
-) -> Option<VeNCryptSecuritySubtypeHandshake> {
+) -> ConnectorResult<Option<VeNCryptSecuritySubtypeHandshake>> {
     let vencrypt_subtype_priority = |subtype: &VeNCryptSecuritySubtype| -> u32 {
         match subtype {
             VeNCryptSecuritySubtype::X509Sasl => 0,
@@ -416,34 +419,40 @@ fn vencrypt_security_select(
         }
     };
 
-    let selected = types.iter().reduce(|selected, other| {
+    let Some(selected) = types.iter().reduce(|selected, other| {
         if vencrypt_subtype_priority(selected) > vencrypt_subtype_priority(other) {
             selected
         } else {
             other
         }
-    })?;
+    }) else {
+        return Ok(None);
+    };
 
-    match selected {
-        VeNCryptSecuritySubtype::Plain => Some(Box::new(VeNCryptPlainSecurityHandshake::new(identity))),
-        VeNCryptSecuritySubtype::X509None => Some(Box::new(VeNCryptX509Handshake::none(NoSecurityHandshake))),
-        VeNCryptSecuritySubtype::X509Vnc => Some(Box::new(VeNCryptX509Handshake::vnc(
-            VncAuthenticationHandshake::new(identity.into()),
+    // Credential validation is deferred to here, once the subtype is known: Plain/X509Plain need a
+    // username and password, Vnc/X509Vnc need only the password, and None/X509None need neither.
+    let handshake: VeNCryptSecuritySubtypeHandshake = match selected {
+        VeNCryptSecuritySubtype::Plain => Box::new(VeNCryptPlainSecurityHandshake::try_new(identity)?),
+        VeNCryptSecuritySubtype::X509None => Box::new(VeNCryptX509Handshake::none(NoSecurityHandshake)),
+        VeNCryptSecuritySubtype::X509Vnc => Box::new(VeNCryptX509Handshake::vnc(VncAuthenticationHandshake::new(
+            identity.try_into()?,
         ))),
-        VeNCryptSecuritySubtype::X509Plain => Some(Box::new(VeNCryptX509Handshake::plain(
-            VeNCryptPlainSecurityHandshake::new(identity),
-        ))),
-        VeNCryptSecuritySubtype::Vnc => Some(Box::new(VeNCryptVncAuthenticationHandshake::new(
-            VncAuthenticationHandshake::new(identity.into()),
-        ))),
-        VeNCryptSecuritySubtype::None => Some(Box::new(VeNCryptNoSecurityHandshake::new())),
+        VeNCryptSecuritySubtype::X509Plain => Box::new(VeNCryptX509Handshake::plain(
+            VeNCryptPlainSecurityHandshake::try_new(identity)?,
+        )),
+        VeNCryptSecuritySubtype::Vnc => Box::new(VeNCryptVncAuthenticationHandshake::new(
+            VncAuthenticationHandshake::new(identity.try_into()?),
+        )),
+        VeNCryptSecuritySubtype::None => Box::new(VeNCryptNoSecurityHandshake::new()),
         VeNCryptSecuritySubtype::TlsNone | VeNCryptSecuritySubtype::TlsVnc | VeNCryptSecuritySubtype::TlsPlain => {
             warn!("Anonymous TLS is no supported");
-            None
+            return Ok(None);
         }
         VeNCryptSecuritySubtype::TlsSasl | VeNCryptSecuritySubtype::X509Sasl => {
             warn!("SASL subtypes are not supported");
-            None
+            return Ok(None);
         }
-    }
+    };
+
+    Ok(Some(handshake))
 }

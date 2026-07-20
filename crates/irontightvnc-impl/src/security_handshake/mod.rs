@@ -53,17 +53,12 @@ impl TryFrom<TightAuthIdentity> for VncAuthenticationAuthIdentity {
     }
 }
 
-impl TryFrom<TightAuthIdentity> for VeNCryptAuthIdentity {
-    type Error = ConnectorError;
-
-    fn try_from(value: TightAuthIdentity) -> Result<Self, Self::Error> {
+impl From<TightAuthIdentity> for VeNCryptAuthIdentity {
+    fn from(value: TightAuthIdentity) -> Self {
+        // Forward both optionals as-is; VeNCrypt validates them once its subtype is negotiated
+        // (X509Vnc/Vnc need only a password, None/X509None need nothing).
         let TightAuthIdentity { username, password } = value;
-        let username = username
-            .ok_or_else(|| ConnectorError::bad_credentials("username is required for Tight VeNCrypt authentication"))?;
-        let password = password
-            .ok_or_else(|| ConnectorError::bad_credentials("password is required for Tight VeNCrypt authentication"))?;
-
-        Ok(VeNCryptAuthIdentity::new(username, password))
+        VeNCryptAuthIdentity::new(username, password)
     }
 }
 
@@ -411,7 +406,7 @@ fn select_security_subtype(
             }
             TightSecuritySubtype::VENCRYPT => {
                 return Ok(Some(Box::new(TightVeNCryptSecurityHandshake::new(
-                    VeNCryptSecurityHandshake::new(identity.try_into()?),
+                    VeNCryptSecurityHandshake::new(identity.into()),
                 ))));
             }
             TightSecuritySubtype::UNIX_LOGIN_AUTHENTICATION => {

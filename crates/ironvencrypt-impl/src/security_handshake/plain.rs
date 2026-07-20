@@ -1,10 +1,11 @@
+use alloc::string::String;
 use core::any::Any;
 
 use ironvencrypt_pdu::{VeNCryptPlainCredentials, VeNCryptSecuritySubtype};
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt as _, ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State,
 };
-use ironvnc_core::{Encode as _, WriteBuf};
+use ironvnc_core::{Encode as _, Secret, WriteBuf};
 
 use crate::security_handshake::VeNCryptAuthIdentity;
 
@@ -36,16 +37,24 @@ impl State for VeNCryptPlainState {
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct VeNCryptPlainSecurityHandshake {
-    identity: VeNCryptAuthIdentity,
+    username: String,
+    password: Secret<String>,
     state: VeNCryptPlainState,
 }
 
 impl VeNCryptPlainSecurityHandshake {
-    pub fn new(identity: VeNCryptAuthIdentity) -> Self {
-        Self {
-            identity,
+    pub fn try_new(identity: VeNCryptAuthIdentity) -> ConnectorResult<Self> {
+        let VeNCryptAuthIdentity { username, password } = identity;
+        let username = username
+            .ok_or_else(|| ConnectorError::bad_credentials("username is required for VeNCrypt Plain authentication"))?;
+        let password = password
+            .ok_or_else(|| ConnectorError::bad_credentials("password is required for VeNCrypt Plain authentication"))?;
+
+        Ok(Self {
+            username,
+            password,
             state: VeNCryptPlainState::default(),
-        }
+        })
     }
 }
 
@@ -54,8 +63,8 @@ impl Sequence for VeNCryptPlainSecurityHandshake {
         match &self.state {
             VeNCryptPlainState::Credentials => {
                 let written = VeNCryptPlainCredentials {
-                    username: self.identity.username.as_str().into(),
-                    password: self.identity.password.as_ref().as_str().into(),
+                    username: self.username.as_str().into(),
+                    password: self.password.as_ref().as_str().into(),
                 }
                 .encode_buf(output)
                 .map_err(ConnectorError::payload)?;

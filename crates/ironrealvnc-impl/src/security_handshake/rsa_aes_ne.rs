@@ -30,7 +30,7 @@ const RANDOM_SIZE: usize = 16;
 const SESSION_KEY_SIZE: usize = 16;
 
 pub struct RsaAesNeAuthIdentity {
-    username: String,
+    username: Option<String>,
     password: Secret<String>,
     rand: Box<dyn VncRand>,
 }
@@ -70,9 +70,10 @@ impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
         } = value;
 
         Ok(Self {
-            username: username
-                .take()
-                .ok_or_else(|| ConnectorError::bad_credentials("username is required for RSA-AES authentication"))?,
+            // The username is only needed if the server requests the username/password subtype
+            // (RA2 subtype 1); the password-only subtype (2) does not use it. Defer the requirement
+            // to the credentials-exchange step, once the server has told us which subtype it wants.
+            username: username.take(),
             password: password
                 .take()
                 .ok_or_else(|| ConnectorError::bad_credentials("password is required for RSA-AES authentication"))?,
@@ -379,7 +380,22 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 let message = context.decrypt(message).map_err(ConnectorError::payload)?;
                 let credentials_subtype = CredentialsSubtype::decode(&message).map_err(ConnectorError::payload)?;
 
-                let username_size = self.identity.username.len().min(usize::from(u8::MAX));
+                // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
+                // If the subtype is 1, both username and password are needed.
+                // If the subtype is 2, only password is needed. Other values are invalid.
+                // The username is therefore only required once we know the server asked for it.
+                let username = match credentials_subtype.subtype {
+                    CredentialsRequirement::UsernamePassword => {
+                        Some(self.identity.username.as_deref().ok_or_else(|| {
+                            ConnectorError::bad_credentials(
+                                "username is required for RSA-AES username/password authentication",
+                            )
+                        })?)
+                    }
+                    CredentialsRequirement::Password => None,
+                };
+
+                let username_size = username.map_or(0, |username| username.len().min(usize::from(u8::MAX)));
                 let password_size = self.identity.password.as_ref().len().min(usize::from(u8::MAX));
 
                 #[expect(
@@ -390,23 +406,17 @@ impl Sequence for RsaAesNeSecurityHandshake {
                     1 /* length-username */ + username_size + 1 /* length-password */ + password_size,
                 );
 
-                // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
-                // If the subtype is 1, both username and password are needed.
-                // If the subtype is 2, only password is needed. Other values are invalid.
                 // The username and password should be UTF-8 encoded.
-                match credentials_subtype.subtype {
-                    CredentialsRequirement::UsernamePassword => {
-                        let username_size = u8::try_from(username_size).expect("`username_size` <= u8::MAX");
-                        credentials.push(username_size);
+                if let Some(username) = username {
+                    let username_size = u8::try_from(username_size).expect("`username_size` <= u8::MAX");
+                    credentials.push(username_size);
 
-                        let (username, _) = self.identity.username.as_bytes().split_at(usize::from(username_size));
+                    let (username, _) = username.as_bytes().split_at(usize::from(username_size));
 
-                        credentials.extend_from_slice(username);
-                    }
-                    CredentialsRequirement::Password => {
-                        credentials.push(0); // no username
-                    }
-                };
+                    credentials.extend_from_slice(username);
+                } else {
+                    credentials.push(0); // no username
+                }
 
                 let password_size = u8::try_from(password_size).expect("`password_size` <= u8::MAX");
                 credentials.push(password_size);

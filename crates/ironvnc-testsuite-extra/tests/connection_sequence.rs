@@ -924,6 +924,46 @@ fn v38_vencrypt_x509_vnc_security_case() -> TestCase {
     }
 }
 
+// Regression: when the server advertises VeNCrypt and the negotiated subtype is X509Vnc
+// (password-only VNC auth over TLS), the connector must not require a username.
+fn v38_vencrypt_x509_vnc_password_only_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VENCRYPT],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::X509Vnc],
+            })
+            .with(VeNCryptAcknowledgment { ack: 1 })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Ok)
+            .with(rfc6143_server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: Some(make_rand()),
+            },
+            Box::new(VeNCryptSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::VENCRYPT,
+            server_init: Box::new(rfc6143_server_init()),
+            authenticated_data: None,
+        },
+    }
+}
+
 fn v38_vencrypt_x509_plain_security_case() -> TestCase {
     TestCase {
         stream: MockStream::new()
@@ -1297,6 +1337,50 @@ fn v38_tight_vencrypt_x509_vnc_security_case() -> TestCase {
     }
 }
 
+// Regression: Tight -> VeNCrypt -> X509Vnc is password-only VNC auth over TLS, so the
+// Tight -> VeNCrypt credential bridge must not require a username either.
+fn v38_tight_vencrypt_x509_vnc_password_only_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::TIGHT],
+            })
+            .with(TunnelList { tunnels: vec![] })
+            .with(SecuritySubtypeList {
+                security_subtypes: vec![TightSecuritySubtype::VENCRYPT],
+            })
+            .with(VeNCryptProtocolVersion {
+                major_version: 0,
+                minor_version: 2,
+            })
+            .with(VeNCryptAcknowledgment { ack: 0 })
+            .with(VeNCryptSecuritySubtypeList {
+                security_subtypes: vec![VeNCryptSecuritySubtype::X509Vnc],
+            })
+            .with(VeNCryptAcknowledgment { ack: 1 })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Ok)
+            .with(tight_server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: None,
+            },
+            Box::new(TightSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(TightServerInitDecoderProvider),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::TIGHT,
+            server_init: Box::new(tight_server_init()),
+            authenticated_data: None,
+        },
+    }
+}
+
 fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
     TestCase {
         stream: MockStream::new()
@@ -1352,6 +1436,7 @@ fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
 #[case::v38_vencrypt_plain_security(v38_vencrypt_plain_security_case())]
 #[case::v38_vencrypt_x509_none_security(v38_vencrypt_x509_none_security_case())]
 #[case::v38_vencrypt_x509_vnc_security(v38_vencrypt_x509_vnc_security_case())]
+#[case::v38_vencrypt_x509_vnc_password_only_security(v38_vencrypt_x509_vnc_password_only_security_case())]
 #[case::v38_vencrypt_x509_plain_security(v38_vencrypt_x509_plain_security_case())]
 #[case::v38_real_authentication(v38_real_authentication_case())]
 #[case::v38_tight_none_security(v38_tight_none_security_case())]
@@ -1363,6 +1448,7 @@ fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
 #[case::v38_tight_vencrypt_plain_security(v38_tight_vencrypt_plain_security_case())]
 #[case::v38_tight_vencrypt_x509_none_security(v38_tight_vencrypt_x509_none_security_case())]
 #[case::v38_tight_vencrypt_x509_vnc_security(v38_tight_vencrypt_x509_vnc_security_case())]
+#[case::v38_tight_vencrypt_x509_vnc_password_only_security(v38_tight_vencrypt_x509_vnc_password_only_security_case())]
 #[case::v38_tight_vencrypt_x509_plain_security(v38_tight_vencrypt_x509_plain_security_case())]
 #[tokio::test]
 async fn connect(#[case] test_case: TestCase) {
