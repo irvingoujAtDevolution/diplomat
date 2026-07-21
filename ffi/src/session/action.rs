@@ -132,13 +132,9 @@ pub mod ffi {
         /// `ClientCutText` PDU, which is ISO-8859-1 by spec — characters outside that
         /// range may be clobbered by the receiving server. ASCII round-trips cleanly
         /// on both paths.
-        pub fn send_clipboard_text(text: &diplomat_runtime::DiplomatStr) -> Box<Action> {
-            // `DiplomatStr` is `&[u8]` of UTF-8 bytes by Diplomat contract; the conversion
-            // is infallible in practice, but treat ill-formed input as empty text rather
-            // than panicking across the FFI boundary.
-            let text = core::str::from_utf8(text).unwrap_or_default().to_owned();
+        pub fn send_clipboard_text(text: &str) -> Box<Action> {
             Box::new(Action(Some(ActionInner::CutText(
-                ironvnc::rfc6143_impl::CutTextAction { text },
+                ironvnc::rfc6143_impl::CutTextAction { text: text.to_owned() },
             ))))
         }
     }
