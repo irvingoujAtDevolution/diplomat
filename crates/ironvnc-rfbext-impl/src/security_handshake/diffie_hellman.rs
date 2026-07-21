@@ -115,6 +115,7 @@ impl TryFrom<&mut GenericAuthIdentity> for DhAuthIdentity {
             password,
             username,
             rand,
+            ..
         } = auth_identity;
 
         match (password.take(), username.take()) {

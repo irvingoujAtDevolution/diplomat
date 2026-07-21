@@ -420,6 +420,7 @@ fn v33_vnc_authentication_security_case() -> TestCase {
                 username: None,
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(VncAuthenticationSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -449,6 +450,7 @@ fn v38_vnc_authentication_security_case() -> TestCase {
                 username: None,
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(VncAuthenticationSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -504,6 +506,7 @@ fn v3_889_dh_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(DhSecuritySelector),
             Box::new(ArdClientInitCreator),
@@ -541,6 +544,7 @@ fn v38_ultra_authentication() -> TestCase {
                 username: None,
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(UltraSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -582,6 +586,7 @@ fn v38_mslogon2_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(MsLogon2SecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -597,6 +602,10 @@ fn v38_mslogon2_security_case() -> TestCase {
 }
 
 fn v38_real_authentication_case() -> TestCase {
+    rsa_aes_real_test_case(false)
+}
+
+fn rsa_aes_real_test_case(verify_server_key: bool) -> TestCase {
     let n = BoxedUint::from_be_slice_vartime(&[
         163, 82, 249, 41, 88, 212, 188, 212, 59, 11, 48, 9, 220, 181, 233, 58, 76, 40, 102, 77, 30, 19, 157, 246, 57,
         247, 17, 118, 22, 138, 30, 180, 128, 34, 14, 116, 15, 140, 114, 204, 39, 135, 119, 11, 7, 21, 176, 246, 221,
@@ -726,6 +735,7 @@ fn v38_real_authentication_case() -> TestCase {
                 password: Some(Secret::new("password".into())),
                 // Here we use the seeded random generator, so the generated values will be the same every time.
                 rand: Some(Box::new(ChaCha20Rng::seed_from_u64(123))),
+                verify_server_key,
             },
             Box::new(RsaAesSecuritySelector { client_key }),
             Box::new(Rfc6143ClientInitCreator),
@@ -762,6 +772,7 @@ fn v38_vencrypt_none_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -799,6 +810,7 @@ fn v38_vencrypt_vnc_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -835,6 +847,7 @@ fn v38_vencrypt_plain_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -872,6 +885,7 @@ fn v38_vencrypt_x509_none_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -910,6 +924,7 @@ fn v38_vencrypt_x509_vnc_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -950,6 +965,7 @@ fn v38_vencrypt_x509_vnc_password_only_security_case() -> TestCase {
                 username: None,
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -987,6 +1003,7 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1019,6 +1036,7 @@ fn v38_tight_none_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1052,6 +1070,7 @@ fn v38_tight_vnc_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1087,6 +1106,7 @@ fn v38_tight_vnc_security_password_only_case() -> TestCase {
                 username: None,
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1119,6 +1139,7 @@ fn v38_tight_unix_login_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1159,6 +1180,7 @@ fn v38_tight_vencrypt_none_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1200,6 +1222,7 @@ fn v38_tight_vencrypt_vnc_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1240,6 +1263,7 @@ fn v38_tight_vencrypt_plain_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1281,6 +1305,7 @@ fn v38_tight_vencrypt_x509_none_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1323,6 +1348,7 @@ fn v38_tight_vencrypt_x509_vnc_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1367,6 +1393,7 @@ fn v38_tight_vencrypt_x509_vnc_password_only_security_case() -> TestCase {
                 username: None,
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1408,6 +1435,7 @@ fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1505,6 +1533,72 @@ async fn connect(#[case] test_case: TestCase) {
     }
 }
 
+// Drives the recorded RSA-AES (RA2) handshake with server-key verification opted in. The shared
+// `connect` loop can't drive the resulting pause, so this uses a small custom driver: when the
+// handshake stops with no frame to read, it surfaces the server key, we approve it, and the
+// handshake resumes and completes exactly as the non-verifying case does.
+#[tokio::test]
+async fn rsa_aes_server_key_approval() {
+    use ironvnc_connector::{ClientConnectorState, Sequence as _};
+
+    let TestCase {
+        stream,
+        mut connector,
+        result: expected_result,
+    } = rsa_aes_real_test_case(true);
+
+    let mut framed = LocalTokioFramed::new(stream);
+    let mut buf = ironvnc_core::WriteBuf::new();
+    let mut server_key_seen = false;
+
+    loop {
+        buf.clear();
+
+        if let Some(next_frame_info) = connector.next_frame_info() {
+            let pdu = loop {
+                match framed
+                    .read_frame(|data| next_frame_info.frame_length(data))
+                    .await
+                    .expect("read frame")
+                {
+                    Some(frame) => break frame,
+                    None => continue,
+                }
+            };
+            connector.step(&pdu, &mut buf).expect("step");
+        } else if let Some(server_key) = connector.pending_server_key() {
+            // The handshake paused so we can verify the server's RSA key before it proceeds (and
+            // before any credentials are sent).
+            assert!(!server_key.modulus.is_empty(), "server key modulus should be present");
+            // The exponent is surfaced minimally encoded (canonical), not padded to the modulus
+            // width — a standard 65537 must be exactly `01 00 01`.
+            assert_eq!(
+                server_key.public_exponent,
+                [1, 0, 1],
+                "server key exponent should be the canonical (unpadded) encoding"
+            );
+            server_key_seen = true;
+            connector.approve_server_key();
+            continue; // approval produces no output; resume on the next iteration
+        } else {
+            connector.step_no_input(&mut buf).expect("step_no_input");
+        }
+
+        framed.write_all(buf.filled()).await.expect("write response");
+
+        if let ClientConnectorState::Connected { version, security, .. } = &connector.state {
+            assert_eq!(*version, expected_result.version, "version mismatch");
+            assert_eq!(*security, expected_result.security, "security type mismatch");
+            break;
+        }
+    }
+
+    assert!(
+        server_key_seen,
+        "the handshake never paused for server-key approval despite opting in"
+    );
+}
+
 #[tokio::test]
 async fn connect_to_idrac() {
     let expected_server_init = rfc6143_server_init();
@@ -1587,6 +1681,7 @@ fn v33_failed_case() -> FailureTestCase {
                 username: None,
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(VncAuthenticationSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1622,6 +1717,7 @@ fn v33_failed_too_many_attempts_case() -> FailureTestCase {
                 username: None,
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(VncAuthenticationSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1666,6 +1762,7 @@ fn v38_failed_ultra_case() -> FailureTestCase {
                 username: None,
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(UltraSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1712,6 +1809,7 @@ fn v38_failed_too_many_attempts_ultra_case() -> FailureTestCase {
                 username: None,
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(UltraSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1754,6 +1852,7 @@ fn v38_failed_tight_case() -> FailureTestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1796,6 +1895,7 @@ fn v38_failed_too_many_attempts_tight_case() -> FailureTestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: None,
+                verify_server_key: false,
             },
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1842,6 +1942,7 @@ fn v38_failed_tiger_case() -> FailureTestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1888,6 +1989,7 @@ fn v38_failed_too_many_attempts_tiger_case() -> FailureTestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1934,6 +2036,7 @@ fn v38_failed_unknown_case() -> FailureTestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
@@ -1980,6 +2083,7 @@ fn v38_failed_too_many_attempts_unknown_case() -> FailureTestCase {
                 username: Some("username".into()),
                 password: Some(Secret::new("password".into())),
                 rand: Some(make_rand()),
+                verify_server_key: false,
             },
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),

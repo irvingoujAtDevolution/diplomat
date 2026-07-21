@@ -37,6 +37,15 @@ public partial struct ClientConnector
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnector_get_security_type", ExactSpelling = true)]
     public static unsafe extern SecurityType* GetSecurityType(ClientConnector* self);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnector_get_ra2_cipher", ExactSpelling = true)]
+    public static unsafe extern Ra2Cipher* GetRa2Cipher(ClientConnector* self);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnector_get_pending_server_rsa_key", ExactSpelling = true)]
+    public static unsafe extern ServerRsaKey* GetPendingServerRsaKey(ClientConnector* self);
+
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnector_approve_server_key", ExactSpelling = true)]
+    public static unsafe extern void ApproveServerKey(ClientConnector* self);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ClientConnector_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(ClientConnector* self);
 }

@@ -189,6 +189,58 @@ public partial class ClientConnector: IDisposable
         }
     }
 
+    /// <returns>
+    /// A <c>Ra2Cipher</c> allocated on Rust side.
+    /// </returns>
+    public Ra2Cipher? GetRa2Cipher()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("ClientConnector");
+            }
+            Raw.Ra2Cipher* retVal = Raw.ClientConnector.GetRa2Cipher(_inner);
+            if (retVal == null)
+            {
+                return null;
+            }
+            return new Ra2Cipher(retVal);
+        }
+    }
+
+    /// <returns>
+    /// A <c>ServerRsaKey</c> allocated on Rust side.
+    /// </returns>
+    public ServerRsaKey? GetPendingServerRsaKey()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("ClientConnector");
+            }
+            Raw.ServerRsaKey* retVal = Raw.ClientConnector.GetPendingServerRsaKey(_inner);
+            if (retVal == null)
+            {
+                return null;
+            }
+            return new ServerRsaKey(retVal);
+        }
+    }
+
+    public void ApproveServerKey()
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("ClientConnector");
+            }
+            Raw.ClientConnector.ApproveServerKey(_inner);
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

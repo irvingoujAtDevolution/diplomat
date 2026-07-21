@@ -1,7 +1,8 @@
 use alloc::boxed::Box;
 
 use ironvnc_connector::{
-    ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, State, TransportUpgrade, TransportUpgradeTypeContext,
+    ConnectorResult, NextFrameInfo, SecurityHandshake, Sequence, ServerRsaPublicKey, State, TransportUpgrade,
+    TransportUpgradeTypeContext,
 };
 use ironvnc_core::{SecurityType, WriteBuf};
 
@@ -18,9 +19,11 @@ impl TransportUpgrade for Ra2TransportUpgradeType {
         SecurityType::RSA_AES
     }
 
-    fn context(&self) -> Option<Box<dyn TransportUpgradeTypeContext>> {
-        self.ra2_context.as_ref().map(|context| {
-            let context: Box<dyn TransportUpgradeTypeContext> = Box::new(context.clone());
+    fn context(&mut self) -> Option<Box<dyn TransportUpgradeTypeContext>> {
+        // Take (not clone) the context: it holds the session's AES-EAX nonce counters, so handing
+        // out two copies would reuse nonces. A second call therefore yields `None`.
+        self.ra2_context.take().map(|context| {
+            let context: Box<dyn TransportUpgradeTypeContext> = Box::new(context);
             context
         })
     }
@@ -67,5 +70,13 @@ impl SecurityHandshake<SecurityType> for RsaAesSecurityHandshake {
         } else {
             None
         }
+    }
+
+    fn pending_server_key(&self) -> Option<ServerRsaPublicKey> {
+        self.handshake.pending_server_key()
+    }
+
+    fn approve_server_key(&mut self) {
+        self.handshake.approve_server_key();
     }
 }

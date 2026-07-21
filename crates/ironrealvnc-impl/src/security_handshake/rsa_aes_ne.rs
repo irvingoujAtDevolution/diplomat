@@ -14,7 +14,7 @@ use ironrealvnc_pdu::rsa_aes::{
 };
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
-    Sequence, State, TransportUpgradeTypeContext, expect_next_frame,
+    Sequence, ServerRsaPublicKey, State, TransportUpgradeTypeContext, expect_next_frame,
 };
 use ironvnc_core::{
     Decode as _, Encode as _, ErrorContext, Secret, SecurityType, VncRand, VncSlice, WriteBuf, WriteCursor, cast_length,
@@ -33,6 +33,7 @@ pub struct RsaAesNeAuthIdentity {
     username: Option<String>,
     password: Secret<String>,
     rand: Box<dyn VncRand>,
+    verify_server_key: bool,
 }
 
 #[cfg(feature = "arbitrary")]
@@ -46,6 +47,7 @@ impl<'a> arbitrary::Arbitrary<'a> for RsaAesNeAuthIdentity {
             username: u.arbitrary()?,
             password: u.arbitrary()?,
             rand: Box::new(rand),
+            verify_server_key: u.arbitrary()?,
         })
     }
 }
@@ -67,6 +69,7 @@ impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
             username,
             password,
             rand,
+            verify_server_key,
         } = value;
 
         Ok(Self {
@@ -80,6 +83,7 @@ impl TryFrom<&mut GenericAuthIdentity> for RsaAesNeAuthIdentity {
             rand: rand.take().ok_or_else(|| {
                 ConnectorError::bad_credentials("random generator is required for RSA-AEX authentication")
             })?,
+            verify_server_key: *verify_server_key,
         })
     }
 }
@@ -120,8 +124,21 @@ struct HashExchangeStateData {
 
 #[derive(Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+struct AwaitingServerKeyApprovalStateData {
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_impl::arbitrary_public_key))]
+    server_key: RsaPublicKey,
+    #[cfg_attr(feature = "arbitrary", arbitrary(with = arbitrary_impl::arbitrary_private_key))]
+    client_key: RsaPrivateKey,
+    approved: bool,
+}
+
+#[derive(Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 enum RsaAesNeAuthState {
     PublicKeyExchange(Box<Option<PublicKeyExchangeStateData>>),
+    /// Server key received; the handshake is paused (opt-in) until the client approves it. Holds
+    /// the keys needed to resume, and whether approval has been granted.
+    AwaitingServerKeyApproval(Box<Option<AwaitingServerKeyApprovalStateData>>),
     ChallengeExchange(Box<Option<ChallengeExchangeStateData>>),
     HashExchange(Box<Option<HashExchangeStateData>>),
     CredentialsExchange,
@@ -132,6 +149,7 @@ impl State for RsaAesNeAuthState {
     fn name(&self) -> &'static str {
         match self {
             RsaAesNeAuthState::PublicKeyExchange { .. } => "PublicKeyExchange",
+            RsaAesNeAuthState::AwaitingServerKeyApproval { .. } => "AwaitingServerKeyApproval",
             RsaAesNeAuthState::ChallengeExchange { .. } => "ChallengeExchange",
             RsaAesNeAuthState::HashExchange { .. } => "HashExchange",
             RsaAesNeAuthState::CredentialsExchange => "CredentialsExchange",
@@ -154,6 +172,7 @@ pub struct RsaAesNeSecurityHandshake {
     identity: RsaAesNeAuthIdentity,
     context: Option<Ra2Context>,
     state: RsaAesNeAuthState,
+    verify_server_key: bool,
 }
 
 impl RsaAesNeSecurityHandshake {
@@ -165,10 +184,12 @@ impl RsaAesNeSecurityHandshake {
     }
 
     pub fn new_with_client_key(identity: RsaAesNeAuthIdentity, client_key: RsaPrivateKey) -> ConnectorResult<Self> {
+        let verify_server_key = identity.verify_server_key;
         Ok(Self {
             identity,
             context: None,
             state: RsaAesNeAuthState::PublicKeyExchange(Box::new(Some(PublicKeyExchangeStateData { client_key }))),
+            verify_server_key,
         })
     }
 
@@ -207,14 +228,57 @@ impl Sequence for RsaAesNeSecurityHandshake {
                 // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#725rsa-aes-security-type
                 // The client should verify the server's public key to ensure that it is trustworthy.
                 // Then the client also sends its public key.
+                if self.verify_server_key {
+                    // Opt-in: pause here so the client can verify/pin the server key before we send
+                    // anything (in particular before credentials are exchanged later). We resume
+                    // once `approve_server_key` has been called and the connector is stepped again.
+                    self.state = RsaAesNeAuthState::AwaitingServerKeyApproval(Box::new(Some(
+                        AwaitingServerKeyApprovalStateData {
+                            server_key,
+                            client_key,
+                            approved: false,
+                        },
+                    )));
 
-                let modulus = client_key.n().as_ref();
-                let written = PublicKeyExchange {
-                    modulus: VncSlice::from_slice(modulus.to_be_bytes().as_ref()),
-                    public_exponent: calculate_public_exponent(&client_key).into(),
+                    Ok(0)
+                } else {
+                    let written = encode_client_public_key(&client_key, output)?;
+
+                    self.state = RsaAesNeAuthState::ChallengeExchange(Box::new(Some(ChallengeExchangeStateData {
+                        server_key,
+                        client_key,
+                    })));
+
+                    Ok(written)
                 }
-                .encode_buf(output)
-                .map_err(ConnectorError::payload)?;
+            }
+            RsaAesNeAuthState::AwaitingServerKeyApproval(data) => {
+                let AwaitingServerKeyApprovalStateData {
+                    server_key,
+                    client_key,
+                    approved,
+                } = data.take().ok_or_else(|| {
+                    ConnectorError::reason(
+                        "RSA-AES authentication failed",
+                        "state is AwaitingServerKeyApproval, but state related data is missing",
+                    )
+                })?;
+
+                if !approved {
+                    // Not approved yet: restore the state and refuse to proceed. The driver is
+                    // expected to call `approve_server_key` (or drop the connection) before stepping.
+                    self.state = RsaAesNeAuthState::AwaitingServerKeyApproval(Box::new(Some(
+                        AwaitingServerKeyApprovalStateData {
+                            server_key,
+                            client_key,
+                            approved,
+                        },
+                    )));
+
+                    return Err(ConnectorError::general("RSA-AES server key has not been approved yet"));
+                }
+
+                let written = encode_client_public_key(&client_key, output)?;
 
                 self.state = RsaAesNeAuthState::ChallengeExchange(Box::new(Some(ChallengeExchangeStateData {
                     server_key,
@@ -450,6 +514,8 @@ impl Sequence for RsaAesNeSecurityHandshake {
     fn next_frame_info(&self) -> Option<NextFrameInfo> {
         match self.state {
             RsaAesNeAuthState::PublicKeyExchange { .. } => Some(expect_next_frame!(PublicKeyExchange)),
+            // Paused for approval: read nothing. The driver resumes by approving then stepping.
+            RsaAesNeAuthState::AwaitingServerKeyApproval { .. } => None,
             RsaAesNeAuthState::ChallengeExchange { .. } => Some(expect_next_frame!(ChallengeExchange)),
             RsaAesNeAuthState::HashExchange { .. } => Some(expect_next_frame!(RsaAesMessage)),
             RsaAesNeAuthState::CredentialsExchange => Some(expect_next_frame!(RsaAesMessage)),
@@ -511,6 +577,48 @@ fn compute_hash(
 impl SecurityHandshake<SecurityType> for RsaAesNeSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::RSA_AES_UNENCRYPTED
+    }
+
+    fn pending_server_key(&self) -> Option<ServerRsaPublicKey> {
+        if let RsaAesNeAuthState::AwaitingServerKeyApproval(data) = &self.state
+            && let Some(data) = &**data
+            && !data.approved
+        {
+            return Some(server_rsa_public_key(&data.server_key));
+        }
+
+        None
+    }
+
+    fn approve_server_key(&mut self) {
+        if let RsaAesNeAuthState::AwaitingServerKeyApproval(data) = &mut self.state
+            && let Some(data) = &mut **data
+        {
+            data.approved = true;
+        }
+    }
+}
+
+/// Encodes the client's RSA public key as a `PublicKeyExchange` message into `output`.
+fn encode_client_public_key(client_key: &RsaPrivateKey, output: &mut WriteBuf) -> ConnectorResult<usize> {
+    let modulus = client_key.n().as_ref();
+    PublicKeyExchange {
+        modulus: VncSlice::from_slice(modulus.to_be_bytes().as_ref()),
+        public_exponent: calculate_public_exponent(client_key).into(),
+    }
+    .encode_buf(output)
+    .map_err(ConnectorError::payload)
+}
+
+/// Extracts a server's RSA public key into the transport-agnostic [`ServerRsaPublicKey`] surfaced
+/// to the client for verification.
+fn server_rsa_public_key(server_key: &RsaPublicKey) -> ServerRsaPublicKey {
+    // Both components are minimally encoded (canonical big-endian, no leading zero padding), so
+    // equivalent keys always produce the same value the client verifies/pins — rather than the
+    // modulus-width-padded form `calculate_public_exponent` produces for the RA2 wire.
+    ServerRsaPublicKey {
+        modulus: server_key.n().as_ref().to_be_bytes_trimmed_vartime().into_vec(),
+        public_exponent: server_key.e().to_be_bytes_trimmed_vartime().into_vec(),
     }
 }
 

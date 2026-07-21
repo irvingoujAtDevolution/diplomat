@@ -19,6 +19,9 @@ public partial struct GenericAuthIdentity
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "GenericAuthIdentity_new_with_os_rand", ExactSpelling = true)]
     public static unsafe extern GenericAuthIdentity* NewWithOsRand(byte* username, nuint usernameSz, byte* password, nuint passwordSz);
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "GenericAuthIdentity_set_verify_server_key", ExactSpelling = true)]
+    public static unsafe extern void SetVerifyServerKey(GenericAuthIdentity* self, [MarshalAs(UnmanagedType.U1)] bool verify);
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "GenericAuthIdentity_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(GenericAuthIdentity* self);
 }

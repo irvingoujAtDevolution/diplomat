@@ -12,7 +12,8 @@ use tracing::{debug, warn};
 
 use crate::{
     AuthenticatedData, ClientInitCreator, ConnectorError, ConnectorErrorExt as _, ConnectorResult, NextFrameInfo,
-    SecurityHandshake, Sequence, ServerInitDecoder, ServerInitDecoderProvider, State, TransportUpgrade,
+    SecurityHandshake, Sequence, ServerInitDecoder, ServerInitDecoderProvider, ServerRsaPublicKey, State,
+    TransportUpgrade,
 };
 
 #[derive(Default, Debug)]
@@ -107,6 +108,11 @@ pub struct GenericAuthIdentity {
     pub password: Option<Secret<String>>,
     pub username: Option<String>,
     pub rand: Option<Box<dyn VncRand>>,
+    /// When `true`, security handshakes that exchange a server RSA key (RSA-AES / RA2) pause after
+    /// receiving it so the client can verify/pin the key before the handshake continues (before any
+    /// credentials are sent). Defaults to `false`, preserving the non-interactive behavior for
+    /// consumers that don't opt in.
+    pub verify_server_key: bool,
 }
 
 #[cfg(feature = "arbitrary")]
@@ -116,6 +122,7 @@ impl<'a> arbitrary::Arbitrary<'a> for GenericAuthIdentity {
             password: arbitrary::Arbitrary::arbitrary(u)?,
             username: arbitrary::Arbitrary::arbitrary(u)?,
             rand: None,
+            verify_server_key: arbitrary::Arbitrary::arbitrary(u)?,
         })
     }
 }
@@ -126,6 +133,7 @@ impl GenericAuthIdentity {
             username,
             password,
             rand,
+            verify_server_key: false,
         }
     }
 }
@@ -203,6 +211,26 @@ impl ClientConnector {
             Some(upgrade_type)
         } else {
             None
+        }
+    }
+
+    /// Returns the server's RSA public key while a `SecurityHandshake` is paused awaiting the
+    /// client's approval of it (opt-in via [`GenericAuthIdentity::verify_server_key`]). `None`
+    /// otherwise. While this is `Some`, the driver must approve (see
+    /// [`ClientConnector::approve_server_key`]) or abandon the connection before stepping again.
+    pub fn pending_server_key(&self) -> Option<ServerRsaPublicKey> {
+        if let ClientConnectorState::SecurityHandshake { handshake, .. } = &self.state {
+            handshake.pending_server_key()
+        } else {
+            None
+        }
+    }
+
+    /// Approves the server key currently reported by [`ClientConnector::pending_server_key`],
+    /// releasing the handshake pause so the next `step` continues. No-op if not paused.
+    pub fn approve_server_key(&mut self) {
+        if let ClientConnectorState::SecurityHandshake { handshake, .. } = &mut self.state {
+            handshake.approve_server_key();
         }
     }
 

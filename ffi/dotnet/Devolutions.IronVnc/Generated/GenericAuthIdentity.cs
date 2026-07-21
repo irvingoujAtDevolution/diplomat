@@ -51,6 +51,18 @@ public partial class GenericAuthIdentity: IDisposable
         }
     }
 
+    public void SetVerifyServerKey(bool verify)
+    {
+        unsafe
+        {
+            if (_inner == null)
+            {
+                throw new ObjectDisposedException("GenericAuthIdentity");
+            }
+            Raw.GenericAuthIdentity.SetVerifyServerKey(_inner, verify);
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

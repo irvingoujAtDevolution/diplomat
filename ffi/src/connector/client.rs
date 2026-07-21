@@ -2,7 +2,9 @@
 pub mod ffi {
 
     use ironvnc::connector::Sequence as _;
-    use ironvnc::core::Secret;
+    use ironvnc::core::{Decode as _, Encode as _, Secret, VncSlice};
+    use ironvnc::realvnc_impl::Ra2Context;
+    use ironvnc::realvnc_pdu::rsa_aes::RsaAesMessage;
     use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
     use rand::SeedableRng as _;
     use rand::rngs::{ChaCha20Rng, SysRng};
@@ -59,6 +61,101 @@ pub mod ffi {
         pub fn get_security_type(&self) -> Option<Box<SecurityType>> {
             self.0.security_type().map(SecurityType).map(Box::new)
         }
+
+        /// Extracts the RSA-AES (RA2) session cipher when the connector is in the `TransportUpgrade`
+        /// state for an RSA-AES handshake. Returns `None` for any other state or security type.
+        ///
+        /// The returned [`Ra2Cipher`] is a snapshot of the derived keys and nonce counters taken at
+        /// this point in the handshake; the client obtains it *before* calling
+        /// [`ClientConnector::mark_transport_as_upgraded`], then uses it to encrypt/decrypt all
+        /// subsequent transport traffic (the AES-EAX-protected SecurityResult and beyond).
+        pub fn get_ra2_cipher(&mut self) -> Option<Box<Ra2Cipher>> {
+            let upgrade = self.0.transport_upgrade_type()?;
+            let context = upgrade.context()?;
+            let any: &dyn core::any::Any = context.as_ref();
+            let ra2 = any.downcast_ref::<Ra2Context>()?;
+            Some(Box::new(Ra2Cipher(ra2.clone())))
+        }
+
+        /// Returns the server's RSA public key while an RSA-AES handshake is paused awaiting the
+        /// client's approval (only when the identity opted in via
+        /// [`GenericAuthIdentity::set_verify_server_key`]). `None` otherwise. When this returns a
+        /// key, the client must either call [`ClientConnector::approve_server_key`] and continue, or
+        /// tear down the connection — it must not step the connector again first.
+        pub fn get_pending_server_rsa_key(&self) -> Option<Box<ServerRsaKey>> {
+            self.0.pending_server_key().map(ServerRsaKey).map(Box::new)
+        }
+
+        /// Approves the server key reported by [`ClientConnector::get_pending_server_rsa_key`],
+        /// releasing the handshake pause so the next `step` continues. No-op if not paused.
+        pub fn approve_server_key(&mut self) {
+            self.0.approve_server_key();
+        }
+    }
+
+    /// A server's RSA public key surfaced during an RSA-AES handshake for client verification.
+    /// The modulus and public exponent are big-endian, unpadded.
+    #[diplomat::opaque]
+    pub struct ServerRsaKey(pub ironvnc::connector::ServerRsaPublicKey);
+
+    impl ServerRsaKey {
+        pub fn modulus<'a>(&'a self) -> Box<crate::utils::ffi::SliceU8<'a>> {
+            Box::new(crate::utils::ffi::SliceU8(&self.0.modulus))
+        }
+
+        pub fn public_exponent<'a>(&'a self) -> Box<crate::utils::ffi::SliceU8<'a>> {
+            Box::new(crate::utils::ffi::SliceU8(&self.0.public_exponent))
+        }
+    }
+
+    /// AES-EAX cipher for an established RSA-AES (RA2) session: the derived AES-128 session keys
+    /// plus the per-direction nonce counters, snapshotted out of the connector at the
+    /// `TransportUpgrade` state (see [`ClientConnector::get_ra2_cipher`]). After marking the
+    /// transport upgraded, the client wraps its socket in a stream that runs every outgoing message
+    /// through [`Ra2Cipher::encrypt`] and every incoming frame through [`Ra2Cipher::decrypt`].
+    ///
+    /// Each call advances the corresponding nonce counter, so messages must be processed strictly in
+    /// order; the two directions are independent.
+    #[diplomat::opaque]
+    pub struct Ra2Cipher(pub Ra2Context);
+
+    impl Ra2Cipher {
+        /// Encrypts one plaintext RFB message into a complete RA2 wire frame written to `output`,
+        /// returning the number of bytes written. Frame layout:
+        /// `[u16 big-endian plaintext length][ciphertext || 16-byte MAC]`. Advances the client
+        /// (outgoing) nonce.
+        pub fn encrypt(&mut self, plaintext: &[u8], output: &mut WriteBuf) -> Result<usize, Box<IronVncError>> {
+            let encrypted = self.0.encrypt(plaintext)?;
+            let written = RsaAesMessage {
+                encrypted_message: VncSlice::from_slice(&encrypted),
+            }
+            .encode_buf(&mut output.0)?;
+            Ok(written)
+        }
+
+        /// Decrypts one complete RA2 wire frame (as produced by [`Ra2Cipher::encrypt`] on the peer)
+        /// into its plaintext RFB message, written to `output`; returns the plaintext length. `frame`
+        /// must be exactly one whole frame (the 2-byte length header plus its `length + 16` body).
+        /// Advances the server (incoming) nonce.
+        pub fn decrypt(&mut self, frame: &[u8], output: &mut WriteBuf) -> Result<usize, Box<IronVncError>> {
+            let message = RsaAesMessage::decode(frame)?;
+
+            // `decode` does not require the buffer to be exhausted, so reject a frame with trailing
+            // bytes rather than silently dropping them: the caller reports only the plaintext length
+            // and could not otherwise tell its receive stream had desynchronized.
+            if message.frame_length() != frame.len() {
+                return Err(ironvnc::core::Error::InvalidMessage {
+                    name: "RsaAesMessage",
+                    field: "frame",
+                    reason: "frame contains trailing bytes after the message",
+                }
+                .into());
+            }
+
+            let plaintext = self.0.decrypt(message)?;
+            output.0.write_slice(&plaintext);
+            Ok(plaintext.len())
+        }
     }
 
     #[diplomat::opaque]
@@ -78,6 +175,16 @@ pub mod ffi {
                 password.map(String::from).map(Secret::new),
                 Some(Box::new(rand)),
             ))))
+        }
+
+        /// Opts this identity into server RSA-key verification: RSA-AES (RA2) handshakes will pause
+        /// after receiving the server's public key so the client can verify/pin it (via
+        /// [`ClientConnector::get_pending_server_rsa_key`] / [`ClientConnector::approve_server_key`])
+        /// before any credentials are sent. No effect on other security types.
+        pub fn set_verify_server_key(&mut self, verify: bool) {
+            if let Some(identity) = &mut self.0 {
+                identity.verify_server_key = verify;
+            }
         }
     }
 

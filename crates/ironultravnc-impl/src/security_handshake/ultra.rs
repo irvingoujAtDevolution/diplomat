@@ -4,7 +4,8 @@ use core::any::Any;
 use ironultravnc_pdu::UltraAuthRepeat;
 use ironvnc_connector::{
     ConnectorError, ConnectorErrorExt as _, ConnectorResult, GenericAuthIdentity, NextFrameInfo, SecurityHandshake,
-    SecuritySelector, Sequence, State, decode_security_types, encode_selected_security_type, expect_next_frame,
+    SecuritySelector, Sequence, ServerRsaPublicKey, State, decode_security_types, encode_selected_security_type,
+    expect_next_frame,
 };
 use ironvnc_core::{Decode as _, SecurityType, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityListV37};
@@ -26,6 +27,7 @@ impl TryFrom<&mut GenericAuthIdentity> for UltraAuthIdentity {
             password: auth_identity.password.take(),
             username: auth_identity.username.take(),
             rand: auth_identity.rand.take(),
+            verify_server_key: auth_identity.verify_server_key,
         }))
     }
 }
@@ -147,6 +149,23 @@ impl Sequence for UltraSecurityHandshake {
 impl SecurityHandshake<SecurityType> for UltraSecurityHandshake {
     fn security_type(&self) -> SecurityType {
         SecurityType::ULTRA
+    }
+
+    // Ultra negotiates an inner handshake (via the shared selector, so it may be RSA-AES). Forward
+    // the server-key approval hooks to it, otherwise an inner handshake that pauses for key
+    // verification would be unreachable and the connector would stall.
+    fn pending_server_key(&self) -> Option<ServerRsaPublicKey> {
+        if let UltraSecurityHandshakeState::SecurityHandshake { handshake } = &self.state {
+            handshake.pending_server_key()
+        } else {
+            None
+        }
+    }
+
+    fn approve_server_key(&mut self) {
+        if let UltraSecurityHandshakeState::SecurityHandshake { handshake } = &mut self.state {
+            handshake.approve_server_key();
+        }
     }
 }
 
