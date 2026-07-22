@@ -73,7 +73,6 @@ pub(crate) fn session_perform_action(
     Ok((ready_to_process, session_events))
 }
 
-#[expect(single_use_lifetimes, reason = "Anonymous lifetimes in `impl Trait` are unstable")]
 pub(crate) fn session_input_message<'a>(
     session: &mut Session,
     message: impl WellDefinedPdu<'a>,

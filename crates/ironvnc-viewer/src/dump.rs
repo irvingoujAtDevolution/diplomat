@@ -290,7 +290,17 @@ impl AsyncRead for ReplayTraffic {
         let buf_remaining = buf.remaining();
 
         if mmap_len == 0 {
-            return Poll::Ready(Err(Error::from(std::io::ErrorKind::UnexpectedEof)));
+            let error_kind = {
+                #[expect(
+                    clippy::std_instead_of_core,
+                    reason = "`io` module as part of `core` is still in nightly
+         (see https://github.com/rust-lang/rust/issues/154046), but clippy falsely complains about it"
+                )]
+                {
+                    std::io::ErrorKind::UnexpectedEof
+                }
+            };
+            return Poll::Ready(Err(Error::from(error_kind)));
         }
 
         let to_read = core::cmp::min(mmap_len, buf_remaining);

@@ -76,7 +76,7 @@ impl fmt::Display for ArdStateChangeEvent {
         if let Some(name) = self.name() {
             write!(f, "{name}")
         } else {
-            write!(f, "UNKNOWN({:#02x})", self.0)
+            write!(f, "UNKNOWN({:#04x})", self.0)
         }
     }
 }

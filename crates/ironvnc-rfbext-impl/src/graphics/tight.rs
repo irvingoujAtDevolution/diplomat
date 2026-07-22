@@ -190,7 +190,16 @@ impl TightDecoder {
         let compressed_size = Tight::read_size(src)?;
         ensure_size!(in: src, size: compressed_size);
 
-        let mut compressed = std::io::Cursor::new(src.read_slice(compressed_size));
+        let mut compressed = {
+            #[expect(
+                clippy::std_instead_of_core,
+                reason = "`io` module as part of `core` is still in nightly
+         (see https://github.com/rust-lang/rust/issues/154046), but clippy falsely complains about it"
+            )]
+            {
+                std::io::Cursor::new(src.read_slice(compressed_size))
+            }
+        };
         let mut decoder = Decoder::new(&mut compressed);
         decoder.set_transformations(Transformations::ALPHA | Transformations::EXPAND);
 

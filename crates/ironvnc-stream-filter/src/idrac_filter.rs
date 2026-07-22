@@ -81,7 +81,17 @@ impl StreamFilter for IdracFilter {
                 .session
                 .process_frame(frame, out, ready_to_process)
                 .context("process frame")
-                .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err.to_string()))?;
+                .map_err(|err| {
+                    #[expect(
+                        clippy::std_instead_of_core,
+                        reason = "`io` module as part \
+                    of `core` is still in nightly (see https://github.com/rust-lang/rust/issues/154046),\
+                     but clippy falsely complains about it"
+                    )]
+                    {
+                        std::io::Error::new(std::io::ErrorKind::InvalidData, err.to_string())
+                    }
+                })?;
 
             let ready_to_process =
                 IdracFilter::poll_session_events(&mut self.session, must_poll, &mut self.event_queue);

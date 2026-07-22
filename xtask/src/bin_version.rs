@@ -9,4 +9,4 @@ pub const CARGO_LLVM_COV: CargoPackage = CargoPackage::new("cargo-llvm-cov", "0.
 pub const TYPOS_CLI: CargoPackage = CargoPackage::new("typos-cli", "1.34.0").with_binary_name("typos");
 pub const WASM_PACK: CargoPackage = CargoPackage::new("wasm-pack", "0.13.1");
 pub const WABT_VERSION: &str = "1.0.37";
-pub const NIGHTLY_TOOLCHAIN: &str = "nightly-2026-05-28";
+pub const NIGHTLY_TOOLCHAIN: &str = "nightly-2026-07-19";

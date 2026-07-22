@@ -1,7 +1,7 @@
 use core::time::Duration;
 use std::ffi::OsStr;
 use std::fs::{self, File};
-use std::io::{BufReader, Cursor, Read as _, Seek as _, SeekFrom, Write as _};
+use std::io::{BufReader, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -332,7 +332,17 @@ impl ZipArchiver for NativeZipArchiver {
     }
 
     fn unzip_directory(&mut self, data: &[u8], directory: Box<dyn Container>) -> anyhow::Result<()> {
-        zip::ZipArchive::new(Cursor::new(data))?.extract(directory.path().context("failed to get the folder path")?)?;
+        let cursor = {
+            #[expect(
+                clippy::std_instead_of_core,
+                reason = "`io` module as part of `core` is still in nightly
+         (see https://github.com/rust-lang/rust/issues/154046), but clippy falsely complains about it"
+            )]
+            {
+                std::io::Cursor::new(data)
+            }
+        };
+        zip::ZipArchive::new(cursor)?.extract(directory.path().context("failed to get the folder path")?)?;
 
         Ok(())
     }

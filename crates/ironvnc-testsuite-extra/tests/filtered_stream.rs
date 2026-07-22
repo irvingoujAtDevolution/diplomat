@@ -1,5 +1,4 @@
 use core::fmt::Debug;
-use std::io::ErrorKind;
 
 use bytes::BytesMut;
 use ironvnc_core::{DecodeOwned, WellDefinedPdu, WriteBuf};
@@ -215,5 +214,15 @@ async fn filtered_stream_read_handle_unexpected_eof() {
 
     let result = stream.read_buf(&mut buf).await.err().unwrap();
 
-    assert_eq!(result.kind(), ErrorKind::UnexpectedEof);
+    let expected_error = {
+        #[expect(
+            clippy::std_instead_of_core,
+            reason = "`io` module as part of `core` is still in nightly
+         (see https://github.com/rust-lang/rust/issues/154046), but clippy falsely complains about it"
+        )]
+        {
+            std::io::ErrorKind::UnexpectedEof
+        }
+    };
+    assert_eq!(result.kind(), expected_error);
 }

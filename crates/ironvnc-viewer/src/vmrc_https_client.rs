@@ -79,7 +79,7 @@ impl VmrcHttpsClient<SessionStart> {
 
 impl VmrcHttpsClient<VersionRequest> {
     pub async fn check_version(self) -> anyhow::Result<VmrcHttpsClient<Ticketing>> {
-        let url = Url::parse(format!("{HTTPS_SCHEME}{}", &self.host).as_ref())
+        let url = Url::parse(format!("{HTTPS_SCHEME}{}", self.host).as_ref())
             .context("failed to parse Url")?
             .join("rest/appliance/system/version")
             .context("failed to join Url")?;
@@ -132,7 +132,7 @@ impl VmrcHttpsClient<Ticketing> {
         }
         .map_err(|error| anyhow!("unable to serialize ticket request: {error}"))?;
 
-        let url = Url::parse(format!("{HTTPS_SCHEME}{}", &self.host).as_ref())
+        let url = Url::parse(format!("{HTTPS_SCHEME}{}", self.host).as_ref())
             .context("failed to parse Url")?
             .join(format!("/api/vcenter/vm/{}/console/tickets", self.vmid.as_str()).as_str())
             .context("failed to join Url")?;
