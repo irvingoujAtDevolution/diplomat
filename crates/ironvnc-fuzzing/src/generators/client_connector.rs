@@ -6,11 +6,16 @@ use irontightvnc_impl::{TightSecurityHandshake, TightServerInitDecoder};
 use irontightvnc_pdu::TightServerInit;
 use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraArbitraryHandshake, UltraSecurityHandshake};
 use ironvencrypt_impl::VeNCryptSecurityHandshake;
-use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
-use ironvnc_connector::{ClientConnector, ClientConnectorState, SecurityHandshake, ServerInitDecoder};
+use ironvnc_cfg::{
+    IronClientInitCreator, IronSecurityResultDecoderProvider, IronSecuritySelector, IronServerInitDecoderProvider,
+};
+use ironvnc_connector::{
+    ClientConnector, ClientConnectorState, SecurityHandshake, SecurityResultDecoderProvider as _, ServerInitDecoder,
+};
 use ironvnc_core::{IntoOwned as _, SecurityType};
 use ironvnc_rfbext_impl::DhSecurityHandshake;
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, Rfc6143ServerInitDecoder, VncAuthenticationHandshake};
+use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc_rfc6143_pdu::initialisation::{Rfc6143ServerInit, ServerInit};
 
 #[derive(Debug)]
@@ -38,6 +43,7 @@ impl<'a> Arbitrary<'a> for ArbitraryClientConnector {
             auth_identity: Arbitrary::arbitrary(u)?,
             client_init_creator: Box::new(IronClientInitCreator),
             server_init_decoder_provider: Box::new(IronServerInitDecoderProvider),
+            security_result_decoder_provider: Box::new(IronSecurityResultDecoderProvider),
         }))
     }
 }
@@ -56,11 +62,17 @@ impl<'a> Arbitrary<'a> for ArbitraryClientConnectorState {
                 version: Arbitrary::arbitrary(u)?,
                 handshake: ArbitrarySecurityHandshake::arbitrary(u)?.0,
             },
-            4 => ClientConnectorState::WaitForSecurityResult {
-                version: Arbitrary::arbitrary(u)?,
-                security: Arbitrary::arbitrary(u)?,
-                authenticated_data: Arbitrary::arbitrary(u)?,
-            },
+            4 => {
+                let version: ProtocolVersion = Arbitrary::arbitrary(u)?;
+                let security: SecurityType = Arbitrary::arbitrary(u)?;
+                let security_result_decoder = IronSecurityResultDecoderProvider.create(version, security);
+                ClientConnectorState::WaitForSecurityResult {
+                    version,
+                    security,
+                    authenticated_data: Arbitrary::arbitrary(u)?,
+                    security_result_decoder,
+                }
+            }
             5 => ClientConnectorState::WaitForServerInit {
                 version: Arbitrary::arbitrary(u)?,
                 security: Arbitrary::arbitrary(u)?,

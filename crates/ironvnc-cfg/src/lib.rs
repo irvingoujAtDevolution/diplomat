@@ -15,6 +15,6 @@ pub use encodings::{
     EnabledEncodings, GenuineEncoding, IronEncoding, IronEncodingSet, jpeg_quality_level_to_encoding_id,
 };
 pub use idrac_session_options::{ParsedAccessMode, ParsedBootOption, ParsedPowerOption};
-pub use initialization::{IronClientInitCreator, IronServerInitDecoderProvider};
+pub use initialization::{IronClientInitCreator, IronSecurityResultDecoderProvider, IronServerInitDecoderProvider};
 pub use pixel_format::parse_pixel_format;
-pub use security_selector::IronSecuritySelector;
+pub use security_selector::{DsmSecuritySelector, IronSecuritySelector};

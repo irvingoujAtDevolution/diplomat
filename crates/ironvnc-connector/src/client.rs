@@ -4,16 +4,14 @@ use alloc::vec::Vec;
 use core::fmt::Debug;
 
 use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, VncRand, WriteBuf};
-use ironvnc_rfc6143_pdu::handshake::{
-    ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37, SecurityResultV33, SecurityResultV38,
-};
+use ironvnc_rfc6143_pdu::handshake::{ProtocolVersion, SecurityChoiceV33, SecurityChoiceV37, SecurityListV37};
 use ironvnc_rfc6143_pdu::initialisation::ServerInit;
 use tracing::{debug, warn};
 
 use crate::{
     AuthenticatedData, ClientInitCreator, ConnectorError, ConnectorErrorExt as _, ConnectorResult, NextFrameInfo,
-    SecurityHandshake, Sequence, ServerInitDecoder, ServerInitDecoderProvider, ServerRsaPublicKey, State,
-    TransportUpgrade,
+    SecurityHandshake, SecurityResult, SecurityResultDecoder, SecurityResultDecoderProvider, Sequence,
+    ServerInitDecoder, ServerInitDecoderProvider, ServerRsaPublicKey, State, TransportUpgrade,
 };
 
 #[derive(Default, Debug)]
@@ -39,6 +37,7 @@ pub enum ClientConnectorState {
         version: ProtocolVersion,
         security: SecurityType,
         authenticated_data: Option<AuthenticatedData>,
+        security_result_decoder: Box<dyn SecurityResultDecoder>,
     },
     WaitForServerInit {
         version: ProtocolVersion,
@@ -154,6 +153,7 @@ pub struct ClientConnector {
     pub auth_identity: GenericAuthIdentity,
     pub client_init_creator: Box<dyn ClientInitCreator>,
     pub server_init_decoder_provider: Box<dyn ServerInitDecoderProvider>,
+    pub security_result_decoder_provider: Box<dyn SecurityResultDecoderProvider>,
 }
 
 impl ClientConnector {
@@ -162,6 +162,7 @@ impl ClientConnector {
         security_selector: Box<dyn SecuritySelector>,
         client_init_creator: Box<dyn ClientInitCreator>,
         server_init_decoder_provider: Box<dyn ServerInitDecoderProvider>,
+        security_result_decoder_provider: Box<dyn SecurityResultDecoderProvider>,
     ) -> Self {
         Self {
             state: ClientConnectorState::ExchangeVersion,
@@ -169,6 +170,7 @@ impl ClientConnector {
             auth_identity,
             client_init_creator,
             server_init_decoder_provider,
+            security_result_decoder_provider,
         }
     }
 
@@ -247,15 +249,19 @@ impl ClientConnector {
                 security,
                 mut handshake,
             } => match upgrade_type.security_type() {
-                SecurityType::VENCRYPT => {
+                SecurityType::VENCRYPT | SecurityType::DSM_PLUGIN => {
                     handshake.mark_transport_as_upgraded();
                     ClientConnectorState::SecurityHandshake { version, handshake }
                 }
-                SecurityType::RSA_AES => ClientConnectorState::WaitForSecurityResult {
-                    version,
-                    security,
-                    authenticated_data: None,
-                },
+                SecurityType::RSA_AES => {
+                    let security_result_decoder = self.security_result_decoder_provider.create(version, security);
+                    ClientConnectorState::WaitForSecurityResult {
+                        version,
+                        security,
+                        authenticated_data: None,
+                        security_result_decoder,
+                    }
+                }
                 other => {
                     warn!("can't upgrade transport for {other} authentication method");
                     ClientConnectorState::Failed
@@ -365,10 +371,12 @@ impl Sequence for ClientConnector {
                 let written = encode_selected_security_type(output, security_type, version)?;
 
                 let next_state = if security_type == SecurityType::NONE {
+                    let security_result_decoder = self.security_result_decoder_provider.create(version, security_type);
                     ClientConnectorState::WaitForSecurityResult {
                         version,
                         security: security_type,
                         authenticated_data: None,
+                        security_result_decoder,
                     }
                 } else {
                     ClientConnectorState::SecurityHandshake { version, handshake }
@@ -388,10 +396,13 @@ impl Sequence for ClientConnector {
                         handshake,
                     }
                 } else if handshake.state().is_terminal() {
+                    let authenticated_data = handshake.authenticated_data();
+                    let security_result_decoder = self.security_result_decoder_provider.create(version, security);
                     ClientConnectorState::WaitForSecurityResult {
                         version,
                         security,
-                        authenticated_data: handshake.authenticated_data(),
+                        authenticated_data,
+                        security_result_decoder,
                     }
                 } else {
                     ClientConnectorState::SecurityHandshake { version, handshake }
@@ -408,15 +419,16 @@ impl Sequence for ClientConnector {
                 version,
                 security,
                 authenticated_data,
+                security_result_decoder,
             } => {
-                let client_init = self.client_init_creator.create(version);
-                let server_init_decoder = self.server_init_decoder_provider.create(version, security);
-                if version.security_result_has_reason() {
-                    match SecurityResultV38::decode(input)
-                        .inspect(|message| debug!(?message, "Received"))
-                        .map_err(ConnectorError::payload)?
-                    {
-                        SecurityResultV38::Ok => (
+                let result = security_result_decoder.decode(input)?;
+                debug!(?result, "Received SecurityResult");
+
+                match result {
+                    SecurityResult::Ok => {
+                        let client_init = self.client_init_creator.create(version);
+                        let server_init_decoder = self.server_init_decoder_provider.create(version, security);
+                        (
                             client_init
                                 .encode_buf(output)
                                 .inspect(|message| debug!(?message, "Send"))
@@ -427,45 +439,28 @@ impl Sequence for ClientConnector {
                                 authenticated_data,
                                 server_init_decoder,
                             },
-                        ),
-                        SecurityResultV38::Failed { reason } => {
-                            return Err(ConnectorError::from_server_authentication_failure_reason(
-                                "security handshake failed",
-                                reason.into_owned(),
-                            ));
-                        }
-                        SecurityResultV38::FailedTooManyAttempts { reason } => {
-                            return Err(ConnectorError::from_server_authentication_failure_reason(
-                                "security handshake failed because of too many attempts",
-                                reason.into_owned(),
-                            ));
-                        }
+                        )
                     }
-                } else {
-                    match SecurityResultV33::decode(input)
-                        .inspect(|message| debug!(?message, "Received"))
-                        .map_err(ConnectorError::payload)?
-                    {
-                        SecurityResultV33::Ok => (
-                            client_init
-                                .encode_buf(output)
-                                .inspect(|message| debug!(?message, "Send"))
-                                .map_err(ConnectorError::payload)?,
-                            ClientConnectorState::WaitForServerInit {
-                                version,
-                                security,
-                                authenticated_data,
-                                server_init_decoder,
-                            },
-                        ),
-                        SecurityResultV33::Failed => {
-                            return Err(ConnectorError::logon_failure("security handshake failed"));
-                        }
-                        SecurityResultV33::FailedTooManyAttempts => {
-                            return Err(ConnectorError::logon_failure(
+                    SecurityResult::Restart => (0, ClientConnectorState::ExchangeSecurity { version }),
+                    SecurityResult::Failed { reason } => {
+                        return Err(match reason {
+                            Some(r) => ConnectorError::from_server_authentication_failure_reason(
+                                "security handshake failed",
+                                r,
+                            ),
+                            None => ConnectorError::logon_failure("security handshake failed"),
+                        });
+                    }
+                    SecurityResult::FailedTooManyAttempts { reason } => {
+                        return Err(match reason {
+                            Some(r) => ConnectorError::from_server_authentication_failure_reason(
                                 "security handshake failed because of too many attempts",
-                            ));
-                        }
+                                r,
+                            ),
+                            None => {
+                                ConnectorError::logon_failure("security handshake failed because of too many attempts")
+                            }
+                        });
                     }
                 }
             }
@@ -538,13 +533,10 @@ impl Sequence for ClientConnector {
             }
             ClientConnectorState::SecurityHandshake { ref handshake, .. } => handshake.next_frame_info(),
             ClientConnectorState::TransportUpgrade { .. } => None,
-            ClientConnectorState::WaitForSecurityResult { version, .. } => {
-                if version.security_result_has_reason() {
-                    Some(expect_next_frame!(SecurityResultV38))
-                } else {
-                    Some(expect_next_frame!(SecurityResultV33))
-                }
-            }
+            ClientConnectorState::WaitForSecurityResult {
+                ref security_result_decoder,
+                ..
+            } => security_result_decoder.next_frame_info(),
             ClientConnectorState::WaitForServerInit {
                 ref server_init_decoder,
                 ..

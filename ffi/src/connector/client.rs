@@ -5,7 +5,10 @@ pub mod ffi {
     use ironvnc::core::{Decode as _, Encode as _, Secret, VncSlice};
     use ironvnc::realvnc_impl::Ra2Context;
     use ironvnc::realvnc_pdu::rsa_aes::RsaAesMessage;
-    use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
+    use ironvnc_cfg::{
+        DsmSecuritySelector, IronClientInitCreator, IronSecurityResultDecoderProvider, IronSecuritySelector,
+        IronServerInitDecoderProvider,
+    };
     use rand::SeedableRng as _;
     use rand::rngs::{ChaCha20Rng, SysRng};
 
@@ -32,6 +35,7 @@ pub mod ffi {
                 security_selector,
                 Box::new(IronClientInitCreator),
                 Box::new(IronServerInitDecoderProvider),
+                Box::new(IronSecurityResultDecoderProvider),
             ))))
         }
 
@@ -194,6 +198,14 @@ pub mod ffi {
     impl SecuritySelector {
         pub fn new_iron_security_selector() -> Box<SecuritySelector> {
             Box::new(SecuritySelector(Some(Box::new(IronSecuritySelector))))
+        }
+
+        /// Like [`Self::new_iron_security_selector`] but also selects the UltraVNC DSM encryption
+        /// plugin type (115) when the server offers it. Use this only when the client actually has a
+        /// DSM plugin available; the plain selector must stay DSM-free so a plugin-less client never
+        /// picks 115 and stalls at the transport upgrade.
+        pub fn new_iron_security_selector_with_dsm_plugin() -> Box<SecuritySelector> {
+            Box::new(SecuritySelector(Some(Box::new(DsmSecuritySelector))))
         }
     }
 

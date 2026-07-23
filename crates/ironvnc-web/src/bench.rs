@@ -29,7 +29,9 @@ use ironvnc::core::{Secret, WriteBuf};
 use ironvnc::graphics::PixelLayout;
 use ironvnc::session::{MustPoll, Session};
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
+use ironvnc_cfg::{
+    IronClientInitCreator, IronSecurityResultDecoderProvider, IronSecuritySelector, IronServerInitDecoderProvider,
+};
 use ironvnc_futures::LocalFuturesFramed;
 use rand::SeedableRng as _;
 use rand::rngs::{ChaCha20Rng, SysRng};
@@ -184,6 +186,7 @@ where
         Box::new(IronSecuritySelector),
         Box::new(IronClientInitCreator),
         Box::new(IronServerInitDecoderProvider),
+        Box::new(IronSecurityResultDecoderProvider),
     );
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)

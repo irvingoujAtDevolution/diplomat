@@ -8,8 +8,10 @@ use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
+use ironvnc_cfg::{DsmSecuritySelector, IronSecurityResultDecoderProvider, IronSecuritySelector};
 use ironvnc_connector::{
-    ClientConnector, ClientInitCreator, GenericAuthIdentity, ServerInitDecoder, ServerInitDecoderProvider,
+    ClientConnector, ClientInitCreator, GenericAuthIdentity, SecuritySelector as _, ServerInitDecoder,
+    ServerInitDecoderProvider,
 };
 use ironvnc_core::{BitsPerPixel, PixelFormat, Secret, SecurityType, VncStr, VncString};
 use ironvnc_rfc6143_pdu::handshake::{
@@ -27,7 +29,7 @@ use rstest::rstest;
 mod security_selectors {
     use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
     use irontightvnc_impl::TightSecurityHandshake;
-    use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
+    use ironultravnc_impl::{DsmPluginSecurityHandshake, MsLogon2SecurityHandshake, UltraSecurityHandshake};
     use ironvencrypt_impl::VeNCryptSecurityHandshake;
     use ironvnc_connector::{ConnectorResult, GenericAuthIdentity, SecurityHandshake, SecuritySelector};
     use ironvnc_core::SecurityType;
@@ -193,6 +195,33 @@ mod security_selectors {
     );
 
     create_security_selector!(TightSecuritySelector, TightSecurityHandshake, SecurityType::TIGHT);
+
+    #[derive(Debug)]
+    pub(super) struct DsmPluginSecuritySelector;
+
+    impl SecuritySelector for DsmPluginSecuritySelector {
+        fn select_security(
+            &self,
+            types: &[SecurityType],
+            _version: ProtocolVersion,
+            auth_identity: &mut GenericAuthIdentity,
+        ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
+            if types.contains(&SecurityType::DSM_PLUGIN) {
+                Ok(Some(Box::new(DsmPluginSecurityHandshake::new())))
+            } else if types.contains(&SecurityType::VNC_AUTHENTICATION) {
+                // Stand-in for a continuation auth re-negotiated after the DSM plugin handshake.
+                Ok(Some(Box::new(VncAuthenticationHandshake::new(
+                    auth_identity.try_into()?,
+                ))))
+            } else {
+                Ok(None)
+            }
+        }
+
+        fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+            Box::new(Self)
+        }
+    }
 }
 
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, PublicKeyExchange, RsaAesMessage};
@@ -371,6 +400,7 @@ fn v38_no_security_case() -> TestCase {
             Box::new(NoSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -395,6 +425,7 @@ fn v33_no_security_case() -> TestCase {
             Box::new(NoSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_3,
@@ -425,6 +456,7 @@ fn v33_vnc_authentication_security_case() -> TestCase {
             Box::new(VncAuthenticationSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_3,
@@ -455,6 +487,7 @@ fn v38_vnc_authentication_security_case() -> TestCase {
             Box::new(VncAuthenticationSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -511,6 +544,7 @@ fn v3_889_dh_security_case() -> TestCase {
             Box::new(DhSecuritySelector),
             Box::new(ArdClientInitCreator),
             Box::new(ArdServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V_ARD,
@@ -549,6 +583,7 @@ fn v38_ultra_authentication() -> TestCase {
             Box::new(UltraSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -591,6 +626,7 @@ fn v38_mslogon2_security_case() -> TestCase {
             Box::new(MsLogon2SecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -740,6 +776,7 @@ fn rsa_aes_real_test_case(verify_server_key: bool) -> TestCase {
             Box::new(RsaAesSecuritySelector { client_key }),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -777,6 +814,7 @@ fn v38_vencrypt_none_security_case() -> TestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -815,6 +853,7 @@ fn v38_vencrypt_vnc_security_case() -> TestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -852,6 +891,7 @@ fn v38_vencrypt_plain_security_case() -> TestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -890,6 +930,7 @@ fn v38_vencrypt_x509_none_security_case() -> TestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -929,6 +970,7 @@ fn v38_vencrypt_x509_vnc_security_case() -> TestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -970,6 +1012,7 @@ fn v38_vencrypt_x509_vnc_password_only_security_case() -> TestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1008,6 +1051,7 @@ fn v38_vencrypt_x509_plain_security_case() -> TestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1041,6 +1085,7 @@ fn v38_tight_none_security_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1075,6 +1120,7 @@ fn v38_tight_vnc_security_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1111,6 +1157,7 @@ fn v38_tight_vnc_security_password_only_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1144,6 +1191,7 @@ fn v38_tight_unix_login_security_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1185,6 +1233,7 @@ fn v38_tight_vencrypt_none_security_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1227,6 +1276,7 @@ fn v38_tight_vencrypt_vnc_security_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1268,6 +1318,7 @@ fn v38_tight_vencrypt_plain_security_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1310,6 +1361,7 @@ fn v38_tight_vencrypt_x509_none_security_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1353,6 +1405,7 @@ fn v38_tight_vencrypt_x509_vnc_security_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1398,6 +1451,7 @@ fn v38_tight_vencrypt_x509_vnc_password_only_security_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1440,6 +1494,7 @@ fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(TightServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         result: ConnectionResult {
             version: ProtocolVersion::V3_8,
@@ -1450,9 +1505,86 @@ fn v38_tight_vencrypt_x509_plain_security_case() -> TestCase {
     }
 }
 
+// UltraVNC DSM plugin (security type 115). The plugin auth + cipher are client-side, so from the
+// connector's view: select 115, park in TransportUpgrade (the harness marks it upgraded, standing in
+// for the client running the plugin handshake and switching on the cipher), then read the DSM
+// 4-byte status (0x00000000 = OK) and ServerInit over the — here plaintext, in a real session
+// ciphered — transport.
+fn v38_dsm_plugin_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::DSM_PLUGIN],
+            })
+            // DSM status word: 0x00000000 = authenticated.
+            .with_bytes(&[0x00, 0x00, 0x00, 0x00])
+            .with(rfc6143_server_init()),
+        connector: ClientConnector::new(
+            Default::default(),
+            Box::new(DsmPluginSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::DSM_PLUGIN,
+            server_init: Box::new(rfc6143_server_init()),
+            authenticated_data: None,
+        },
+    }
+}
+
+// DSM plugin followed by a "continue" (0xFFFFFFFF) status: the plugin auth succeeds, then the server
+// layers a further authentication over the ciphered transport (e.g. MS-Logon). Modelled with VNC
+// authentication as the re-negotiated inner type — the point is the connector re-entering
+// security negotiation after the DSM upgrade and reading the inner auth's SecurityResult.
+fn v38_dsm_plugin_continue_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::DSM_PLUGIN],
+            })
+            // Post-cipher DSM status word: 0xFFFFFFFF = continue.
+            .with_bytes(&[0xFF, 0xFF, 0xFF, 0xFF])
+            // Re-negotiated security-type list + inner auth over the (here plaintext) upgraded
+            // transport — VNC authentication stands in for the layered auth (e.g. MS-Logon).
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::VNC_AUTHENTICATION],
+            })
+            .with(VncAuthenticationChallenge { challenge: [1; 16] })
+            .with(SecurityResultV38::Ok)
+            .with(rfc6143_server_init()),
+        connector: ClientConnector::new(
+            GenericAuthIdentity {
+                username: None,
+                password: Some(Secret::new("password".into())),
+                rand: None,
+                verify_server_key: false,
+            },
+            Box::new(DsmPluginSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            // After Continue, the connector re-enters security negotiation and selects the inner
+            // type (VNC_AUTHENTICATION). The final security type reflects the re-negotiated one.
+            security: SecurityType::VNC_AUTHENTICATION,
+            server_init: Box::new(rfc6143_server_init()),
+            authenticated_data: None,
+        },
+    }
+}
+
 #[rstest]
 #[timeout(Duration::from_millis(100))]
 #[case::v38_no_security(v38_no_security_case())]
+#[case::v38_dsm_plugin_security(v38_dsm_plugin_security_case())]
+#[case::v38_dsm_plugin_continue_security(v38_dsm_plugin_continue_security_case())]
 #[case::v33_no_security(v33_no_security_case())]
 #[case::v38_vnc_authentication(v38_vnc_authentication_security_case())]
 #[case::v33_vnc_authentication(v33_vnc_authentication_security_case())]
@@ -1599,6 +1731,114 @@ async fn rsa_aes_server_key_approval() {
     );
 }
 
+// Drives the DSM plugin path (security type 115) up to the transport-upgrade boundary and past it.
+// There is no real plugin/server here, so this validates only the connector state machine: DSM must
+// be selectable, must immediately park in `TransportUpgrade` (the client would then run the native
+// plugin auth and switch on the cipher), and on `mark_transport_as_upgraded` must resume the DSM
+// handshake so it can read its post-cipher status word (the handshake owns that logic, not the
+// connector).
+#[tokio::test]
+async fn dsm_plugin_reaches_transport_upgrade_then_resumes_handshake() {
+    use ironvnc_connector::{ClientConnectorState, Sequence as _, State as _};
+
+    let stream = MockStream::new()
+        .with(ProtocolVersion::V3_8)
+        .with(SecurityListV37::Success {
+            security_types: vec![SecurityType::DSM_PLUGIN],
+        });
+
+    let mut connector = ClientConnector::new(
+        GenericAuthIdentity {
+            password: Some(Secret::new("password".into())),
+            ..Default::default()
+        },
+        Box::new(DsmPluginSecuritySelector),
+        Box::new(Rfc6143ClientInitCreator),
+        Box::new(Rfc6143ServerInitDecoderProvider),
+        Box::new(IronSecurityResultDecoderProvider),
+    );
+
+    let mut framed = LocalTokioFramed::new(stream);
+    let mut buf = ironvnc_core::WriteBuf::new();
+
+    // Drive the version + security exchange until the connector parks in TransportUpgrade.
+    loop {
+        buf.clear();
+
+        if let Some(next_frame_info) = connector.next_frame_info() {
+            let pdu = loop {
+                match framed
+                    .read_frame(|data| next_frame_info.frame_length(data))
+                    .await
+                    .expect("read frame")
+                {
+                    Some(frame) => break frame,
+                    None => continue,
+                }
+            };
+            connector.step(&pdu, &mut buf).expect("step");
+        } else {
+            connector.step_no_input(&mut buf).expect("step_no_input");
+        }
+
+        framed.write_all(buf.filled()).await.expect("write response");
+
+        assert!(
+            !matches!(connector.state, ClientConnectorState::Failed),
+            "connector unexpectedly failed before the DSM transport upgrade"
+        );
+
+        if matches!(connector.state, ClientConnectorState::TransportUpgrade { .. }) {
+            break;
+        }
+    }
+
+    // At the DSM upgrade boundary the connector reports security type 115, and the surfaced upgrade
+    // type carries the same — this is what routes the resume in `mark_transport_as_upgraded`.
+    assert_eq!(connector.security_type(), Some(SecurityType::DSM_PLUGIN));
+    assert_eq!(
+        connector
+            .transport_upgrade_type()
+            .map(|upgrade| upgrade.security_type()),
+        Some(SecurityType::DSM_PLUGIN),
+        "the DSM upgrade type should carry security type 115"
+    );
+
+    // The client would now load the plugin, run the DSM challenge/response, and switch on the cipher.
+    connector.mark_transport_as_upgraded();
+
+    // The connector resumes the DSM handshake. DSM is immediately terminal (it no longer reads its
+    // own status word — that is now handled by the SecurityResultDecoder). The connector will
+    // transition to WaitForSecurityResult on the next step_no_input.
+    assert!(
+        matches!(connector.state, ClientConnectorState::SecurityHandshake { .. }),
+        "after the DSM upgrade the connector should resume the DSM handshake, got {}",
+        connector.state.name()
+    );
+    assert_eq!(connector.security_type(), Some(SecurityType::DSM_PLUGIN));
+    // DSM is terminal and has no frame to read — the async driver will call step_no_input.
+    assert!(
+        connector.next_frame_info().is_none(),
+        "the resumed DSM handshake is terminal and should not expect wire data"
+    );
+
+    // Drive one more step: the connector sees DSM is terminal and transitions to
+    // WaitForSecurityResult, where the DSM SecurityResultDecoder expects its 4-byte status word.
+    let mut buf = ironvnc_core::WriteBuf::new();
+    connector
+        .step_no_input(&mut buf)
+        .expect("step_no_input after DSM upgrade");
+    assert!(
+        matches!(connector.state, ClientConnectorState::WaitForSecurityResult { .. }),
+        "after the terminal DSM step the connector should be in WaitForSecurityResult, got {}",
+        connector.state.name()
+    );
+    assert!(
+        connector.next_frame_info().is_some(),
+        "WaitForSecurityResult should expect the DSM 4-byte status word"
+    );
+}
+
 #[tokio::test]
 async fn connect_to_idrac() {
     let expected_server_init = rfc6143_server_init();
@@ -1622,6 +1862,7 @@ async fn connect_to_idrac() {
         Box::new(NoSecuritySelector),
         Box::new(Rfc6143ClientInitCreator),
         Box::new(Rfc6143ServerInitDecoderProvider),
+        Box::new(IronSecurityResultDecoderProvider),
     );
 
     let mut framed = LocalTokioFramed::new(filtered_stream);
@@ -1686,6 +1927,7 @@ fn v33_failed_case() -> FailureTestCase {
             Box::new(VncAuthenticationSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         expected: expect![[r#"
             Custom {
@@ -1722,6 +1964,7 @@ fn v33_failed_too_many_attempts_case() -> FailureTestCase {
             Box::new(VncAuthenticationSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         expected: expect![[r#"
             Custom {
@@ -1767,6 +2010,7 @@ fn v38_failed_ultra_case() -> FailureTestCase {
             Box::new(UltraSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         expected: expect![[r#"
             Custom {
@@ -1814,6 +2058,7 @@ fn v38_failed_too_many_attempts_ultra_case() -> FailureTestCase {
             Box::new(UltraSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         expected: expect![[r#"
             Custom {
@@ -1857,6 +2102,7 @@ fn v38_failed_tight_case() -> FailureTestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         expected: expect![[r#"
             Custom {
@@ -1900,6 +2146,7 @@ fn v38_failed_too_many_attempts_tight_case() -> FailureTestCase {
             Box::new(TightSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         expected: expect![[r#"
             Custom {
@@ -1947,6 +2194,7 @@ fn v38_failed_tiger_case() -> FailureTestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         expected: expect![[r#"
             Custom {
@@ -1994,6 +2242,7 @@ fn v38_failed_too_many_attempts_tiger_case() -> FailureTestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         expected: expect![[r#"
             Custom {
@@ -2041,6 +2290,7 @@ fn v38_failed_unknown_case() -> FailureTestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         expected: expect![[r#"
             Custom {
@@ -2088,6 +2338,7 @@ fn v38_failed_too_many_attempts_unknown_case() -> FailureTestCase {
             Box::new(VeNCryptSecuritySelector),
             Box::new(Rfc6143ClientInitCreator),
             Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
         ),
         expected: expect![[r#"
             Custom {
@@ -2134,4 +2385,40 @@ async fn connection_failed(#[case] test_case: FailureTestCase) {
             expected.assert_debug_eq(&err);
         }
     }
+}
+
+#[test]
+fn dsm_selector_prefers_dsm_when_offered() {
+    let handshake = DsmSecuritySelector
+        .select_security(
+            &[SecurityType::VNC_AUTHENTICATION, SecurityType::DSM_PLUGIN],
+            ProtocolVersion::V3_8,
+            &mut GenericAuthIdentity::default(),
+        )
+        .unwrap()
+        .expect("a handshake");
+    assert_eq!(handshake.security_type(), SecurityType::DSM_PLUGIN);
+}
+
+#[test]
+fn dsm_selector_falls_back_when_dsm_absent() {
+    let handshake = DsmSecuritySelector
+        .select_security(&[SecurityType::NONE], ProtocolVersion::V3_8, &mut {
+            GenericAuthIdentity::default()
+        })
+        .unwrap()
+        .expect("a handshake");
+    assert_eq!(handshake.security_type(), SecurityType::NONE);
+}
+
+#[test]
+fn default_selector_never_selects_dsm() {
+    // The default selector must ignore DSM (115) entirely — a plugin-less client offered only
+    // DSM fails as unsupported rather than entering a transport upgrade it cannot complete.
+    let selected = IronSecuritySelector
+        .select_security(&[SecurityType::DSM_PLUGIN], ProtocolVersion::V3_8, &mut {
+            GenericAuthIdentity::default()
+        })
+        .unwrap();
+    assert!(selected.is_none(), "default selector must not select DSM");
 }

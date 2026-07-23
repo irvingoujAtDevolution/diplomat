@@ -19,6 +19,9 @@ public partial struct SecuritySelector
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SecuritySelector_new_iron_security_selector", ExactSpelling = true)]
     public static unsafe extern SecuritySelector* NewIronSecuritySelector();
 
+    [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SecuritySelector_new_iron_security_selector_with_dsm_plugin", ExactSpelling = true)]
+    public static unsafe extern SecuritySelector* NewIronSecuritySelectorWithDsmPlugin();
+
     [DllImport(NativeLib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "SecuritySelector_destroy", ExactSpelling = true)]
     public static unsafe extern void Destroy(SecuritySelector* self);
 }

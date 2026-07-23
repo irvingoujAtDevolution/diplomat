@@ -42,6 +42,7 @@ ironultravnc-pdu.workspace = true
 ironvnc-rfbext-impl.workspace = true
 ironvnc-rfbext-pdu.workspace = true
 ironvnc-connector.workspace = true
+ironvnc-cfg.workspace = true
 ironvnc-chat.workspace = true
 ironvnc-async.workspace = true
 ironvnc-tokio.workspace = true

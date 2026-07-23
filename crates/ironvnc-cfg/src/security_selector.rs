@@ -1,7 +1,7 @@
 use ironard_impl::{AskToControlSecurityHandshake, AskToObserveSecurityHandshake};
 use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
 use irontightvnc_impl::TightSecurityHandshake;
-use ironultravnc_impl::{MsLogon2SecurityHandshake, UltraSecurityHandshake};
+use ironultravnc_impl::{DsmPluginSecurityHandshake, MsLogon2SecurityHandshake, UltraSecurityHandshake};
 use ironvencrypt_impl::VeNCryptSecurityHandshake;
 use ironvnc_connector::{ConnectorResult, GenericAuthIdentity, SecurityHandshake, SecuritySelector};
 use ironvnc_core::SecurityType;
@@ -61,6 +61,34 @@ impl SecuritySelector for IronSecuritySelector {
             }
         };
         Ok(Some(handshake))
+    }
+
+    fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+        Box::new(Self)
+    }
+}
+
+/// Security selector for a client that has a UltraVNC DSM encryption plugin available. It prefers the
+/// DSM plugin type (115) when the server offers it, and otherwise falls back to the standard
+/// [`IronSecuritySelector`]. Kept separate and opt-in because DSM capability lives entirely in an
+/// external client-side plugin — the default selector must not advertise it, or plugin-less clients
+/// would pick 115 on a co-offering server and then be unable to complete the plugin handshake.
+#[derive(Copy, Clone, Debug)]
+pub struct DsmSecuritySelector;
+
+impl SecuritySelector for DsmSecuritySelector {
+    fn select_security(
+        &self,
+        types: &[SecurityType],
+        version: ProtocolVersion,
+        auth_identity: &mut GenericAuthIdentity,
+    ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
+        if types.contains(&SecurityType::DSM_PLUGIN) {
+            return Ok(Some(Box::new(DsmPluginSecurityHandshake::new())));
+        }
+
+        // No DSM on offer: fall back to the standard selection (TLS/RA2/VNC/Ultra/etc.).
+        IronSecuritySelector.select_security(types, version, auth_identity)
     }
 
     fn boxed_clone(&self) -> Box<dyn SecuritySelector> {

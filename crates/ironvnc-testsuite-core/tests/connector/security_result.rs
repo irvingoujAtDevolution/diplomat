@@ -1,5 +1,7 @@
-use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
-use ironvnc_connector::{ClientConnector, ClientConnectorState, Sequence as _};
+use ironvnc_cfg::{
+    IronClientInitCreator, IronSecurityResultDecoderProvider, IronSecuritySelector, IronServerInitDecoderProvider,
+};
+use ironvnc_connector::{ClientConnector, ClientConnectorState, SecurityResultDecoderProvider as _, Sequence as _};
 use ironvnc_core::SecurityType;
 use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 
@@ -7,16 +9,20 @@ use ironvnc_rfc6143_pdu::handshake::ProtocolVersion;
 const BARE_FAILED_STATUS: &[u8] = &[0, 0, 0, 1];
 
 fn wait_for_security_result(version: ProtocolVersion) -> ClientConnector {
+    let security = SecurityType::DIFFIE_HELLMAN_AUTHENTICATION;
+    let security_result_decoder = IronSecurityResultDecoderProvider.create(version, security);
     ClientConnector {
         state: ClientConnectorState::WaitForSecurityResult {
             version,
-            security: SecurityType::DIFFIE_HELLMAN_AUTHENTICATION,
+            security,
             authenticated_data: None,
+            security_result_decoder,
         },
         security_selector: Box::new(IronSecuritySelector),
         auth_identity: Default::default(),
         client_init_creator: Box::new(IronClientInitCreator),
         server_init_decoder_provider: Box::new(IronServerInitDecoderProvider),
+        security_result_decoder_provider: Box::new(IronSecurityResultDecoderProvider),
     }
 }
 

@@ -48,7 +48,8 @@ use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::StreamWrapper as _;
 use ironvnc_cfg::{
-    ArdQualityMode, IronClientInitCreator, IronEncodingSet, IronSecuritySelector, IronServerInitDecoderProvider,
+    ArdQualityMode, IronClientInitCreator, IronEncodingSet, IronSecurityResultDecoderProvider, IronSecuritySelector,
+    IronServerInitDecoderProvider,
 };
 use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FileTransferUiSettings, FrontendHandle,
@@ -556,6 +557,7 @@ where
         Box::new(IronSecuritySelector),
         Box::new(IronClientInitCreator),
         Box::new(IronServerInitDecoderProvider),
+        Box::new(IronSecurityResultDecoderProvider),
     );
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)

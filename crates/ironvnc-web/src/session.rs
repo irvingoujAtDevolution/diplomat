@@ -32,8 +32,9 @@ use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_cfg::danger::NoCertificateVerification;
 use ironvnc_cfg::{
-    ArdQualityMode, EnabledEncodings, IronClientInitCreator, IronEncodingSet, IronSecuritySelector,
-    IronServerInitDecoderProvider, ParsedAccessMode, jpeg_quality_level_to_encoding_id, parse_pixel_format,
+    ArdQualityMode, EnabledEncodings, IronClientInitCreator, IronEncodingSet, IronSecurityResultDecoderProvider,
+    IronSecuritySelector, IronServerInitDecoderProvider, ParsedAccessMode, jpeg_quality_level_to_encoding_id,
+    parse_pixel_format,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
@@ -676,6 +677,7 @@ async fn connect(
         Box::new(IronSecuritySelector),
         Box::new(IronClientInitCreator),
         Box::new(IronServerInitDecoderProvider),
+        Box::new(IronSecurityResultDecoderProvider),
     );
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)

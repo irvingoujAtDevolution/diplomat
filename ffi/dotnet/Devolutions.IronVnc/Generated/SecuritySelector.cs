@@ -41,6 +41,20 @@ public partial class SecuritySelector: IDisposable
         }
     }
 
+    /// <returns>
+    /// A DSM-aware <c>SecuritySelector</c> allocated on Rust side. Prefers the UltraVNC DSM plugin
+    /// type (115) when the server offers it; falls back to the standard selection otherwise. Use only
+    /// when the client has a DSM plugin available.
+    /// </returns>
+    public static SecuritySelector NewIronSecuritySelectorWithDsmPlugin()
+    {
+        unsafe
+        {
+            Raw.SecuritySelector* retVal = Raw.SecuritySelector.NewIronSecuritySelectorWithDsmPlugin();
+            return new SecuritySelector(retVal);
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

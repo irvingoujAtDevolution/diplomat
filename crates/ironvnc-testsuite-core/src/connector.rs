@@ -1,5 +1,7 @@
-use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
-use ironvnc_connector::{ClientConnector, ClientConnectorState, SecurityHandshake};
+use ironvnc_cfg::{
+    IronClientInitCreator, IronSecurityResultDecoderProvider, IronSecuritySelector, IronServerInitDecoderProvider,
+};
+use ironvnc_connector::{ClientConnector, ClientConnectorState, SecurityHandshake, SecurityResultDecoderProvider as _};
 use ironvnc_core::SecurityType;
 use ironvnc_rfbext_impl::{DhAuthIdentity, DhSecurityHandshake};
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
@@ -41,10 +43,12 @@ pub fn security_handshake_state() -> impl Strategy<Value = ClientConnectorState>
 
 pub fn wait_for_security_result_state() -> impl Strategy<Value = ClientConnectorState> {
     (protocol_version(), valid_security_type_v37()).prop_map(|(version, security)| {
+        let security_result_decoder = IronSecurityResultDecoderProvider.create(version, security);
         ClientConnectorState::WaitForSecurityResult {
             version,
             security,
             authenticated_data: None,
+            security_result_decoder,
         }
     })
 }
@@ -90,6 +94,7 @@ pub fn exchange_version_connector() -> impl Strategy<Value = ClientConnector> {
         auth_identity: Default::default(),
         client_init_creator: Box::new(IronClientInitCreator),
         server_init_decoder_provider: Box::new(IronServerInitDecoderProvider),
+        security_result_decoder_provider: Box::new(IronSecurityResultDecoderProvider),
     })
 }
 
@@ -100,6 +105,7 @@ pub fn exchange_security_connector() -> impl Strategy<Value = ClientConnector> {
         auth_identity: Default::default(),
         client_init_creator: Box::new(IronClientInitCreator),
         server_init_decoder_provider: Box::new(IronServerInitDecoderProvider),
+        security_result_decoder_provider: Box::new(IronSecurityResultDecoderProvider),
     })
 }
 
@@ -110,6 +116,7 @@ pub fn security_handshake_connector() -> impl Strategy<Value = ClientConnector> 
         auth_identity: Default::default(),
         client_init_creator: Box::new(IronClientInitCreator),
         server_init_decoder_provider: Box::new(IronServerInitDecoderProvider),
+        security_result_decoder_provider: Box::new(IronSecurityResultDecoderProvider),
     })
 }
 
@@ -120,6 +127,7 @@ pub fn wait_for_security_result_connector() -> impl Strategy<Value = ClientConne
         auth_identity: Default::default(),
         client_init_creator: Box::new(IronClientInitCreator),
         server_init_decoder_provider: Box::new(IronServerInitDecoderProvider),
+        security_result_decoder_provider: Box::new(IronSecurityResultDecoderProvider),
     })
 }
 
@@ -130,6 +138,7 @@ pub fn wait_for_server_init_connector() -> impl Strategy<Value = ClientConnector
         auth_identity: Default::default(),
         client_init_creator: Box::new(IronClientInitCreator),
         server_init_decoder_provider: Box::new(IronServerInitDecoderProvider),
+        security_result_decoder_provider: Box::new(IronSecurityResultDecoderProvider),
     })
 }
 
@@ -140,6 +149,7 @@ pub fn connected_connector() -> impl Strategy<Value = ClientConnector> {
         auth_identity: Default::default(),
         client_init_creator: Box::new(IronClientInitCreator),
         server_init_decoder_provider: Box::new(IronServerInitDecoderProvider),
+        security_result_decoder_provider: Box::new(IronSecurityResultDecoderProvider),
     })
 }
 
@@ -150,5 +160,6 @@ pub fn any_client_connector() -> impl Strategy<Value = ClientConnector> {
         auth_identity: Default::default(),
         client_init_creator: Box::new(IronClientInitCreator),
         server_init_decoder_provider: Box::new(IronServerInitDecoderProvider),
+        security_result_decoder_provider: Box::new(IronSecurityResultDecoderProvider),
     })
 }

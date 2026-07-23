@@ -1,4 +1,6 @@
-use ironvnc_cfg::{IronClientInitCreator, IronSecuritySelector, IronServerInitDecoderProvider};
+use ironvnc_cfg::{
+    IronClientInitCreator, IronSecurityResultDecoderProvider, IronSecuritySelector, IronServerInitDecoderProvider,
+};
 use ironvnc_connector::{ClientConnector, Sequence as _};
 use ironvnc_core::{Decode as _, Hint, SecurityType, StaticHint as _, WriteBuf};
 use ironvnc_rfc6143_pdu::handshake::{
@@ -35,6 +37,7 @@ pub(super) fn security_exchange_strategy() -> impl Strategy<Value = (ClientConne
             auth_identity: Default::default(),
             client_init_creator: Box::new(IronClientInitCreator),
             server_init_decoder_provider: Box::new(IronServerInitDecoderProvider),
+            security_result_decoder_provider: Box::new(IronSecurityResultDecoderProvider),
         };
 
         if version >= ProtocolVersion::V3_7 {

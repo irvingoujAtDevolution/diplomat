@@ -30,6 +30,15 @@ impl MockStream {
         self
     }
 
+    /// Queues raw bytes with no encoding (e.g. a bare status word that has no PDU type).
+    #[must_use]
+    pub fn with_bytes(mut self, bytes: &[u8]) -> Self {
+        let mut dst = BytesMut::new();
+        dst.put_slice(bytes);
+        self.msg_queue.push(dst);
+        self
+    }
+
     /// # Panics
     ///
     /// Panics if `message` encode fails.

@@ -63,6 +63,10 @@ impl SecurityType {
 
     /// Extended security type part of UltraVNC
     pub const MSLOGONII_AUTHENTICATION: Self = Self(113);
+    /// UltraVNC DSM encryption plugin, legacy handshake
+    pub const DSM_PLUGIN_OLD: Self = Self(114);
+    /// UltraVNC DSM encryption plugin, integrated-plugin handshake
+    pub const DSM_PLUGIN: Self = Self(115);
     /// RSA_AES but 256-bit AES cipher for encryption
     pub const RSA_AES_256: Self = Self(129);
     /// RSA_AES_256 but data remains unencrypted
@@ -92,6 +96,8 @@ impl SecurityType {
             Self::ARD_ASK_TO_OBSERVE => Some("ARD_ASK_TO_OBSERVE"),
             Self::ARD_ASK_TO_CONTROL => Some("ARD_ASK_TO_CONTROL"),
             Self::MSLOGONII_AUTHENTICATION => Some("MSLOGONII AUTHENTICATION"),
+            Self::DSM_PLUGIN_OLD => Some("DSM PLUGIN OLD"),
+            Self::DSM_PLUGIN => Some("DSM PLUGIN"),
             Self::RSA_AES_256 => Some("RSA AES 256"),
             Self::RSA_AES_256_UNENCRYPTED => Some("RSA AES 256 UNENCRYPTED"),
             Self::RSA_AES_256_TWO_STEP => Some("RSA AES 256 TWO STEP"),
