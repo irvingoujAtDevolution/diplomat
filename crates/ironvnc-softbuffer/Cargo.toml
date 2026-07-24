@@ -18,8 +18,8 @@ test = false
 [dependencies]
 ironvnc-clipboard.workspace = true
 ironvnc-clipboard-types.workspace = true
-ironvnc-graphics.workspace = true
 ironvnc-input.workspace = true
+ironvnc-graphics.workspace = true
 tracing.workspace = true
 softbuffer = "0.4"
 winit = { version = "0.30" }

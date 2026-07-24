@@ -3,10 +3,10 @@ use std::path::PathBuf;
 
 use ironvnc_clipboard::CliprdrProxyTx;
 use ironvnc_clipboard_types::Clipboard;
-use ironvnc_graphics::ImgRegion;
 use smallvec::SmallVec;
 use winit::event_loop::EventLoopProxy;
 
+use crate::pixel_region::PixelRegion;
 use crate::{FileTransferContent, FileTransferRemoteEvent, FileTransferStatus, FileTransferUiSettings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -45,7 +45,7 @@ pub(crate) enum RemoteEvent {
         framebuffer_width: u16,
         framebuffer_height: u16,
     },
-    FramebufferUpdate(SmallVec<[ImgRegion; 3]>),
+    FramebufferUpdate(SmallVec<[PixelRegion; 3]>),
     ConnectionFailure(anyhow::Error),
     PointerDefault,
     PointerHidden,
@@ -94,12 +94,12 @@ impl FrontendHandle {
         })
     }
 
-    pub fn emit_single_image_region_update(&self, image_region: ImgRegion) -> FrontendStatus {
-        self.send_event_impl(RemoteEvent::FramebufferUpdate(smallvec::smallvec![image_region]))
+    pub fn emit_single_pixel_region_update(&self, region: PixelRegion) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::FramebufferUpdate(smallvec::smallvec![region]))
     }
 
-    pub fn emit_framebuffer_update(&self, image_regions: SmallVec<[ImgRegion; 3]>) -> FrontendStatus {
-        self.send_event_impl(RemoteEvent::FramebufferUpdate(image_regions))
+    pub fn emit_framebuffer_update(&self, regions: SmallVec<[PixelRegion; 3]>) -> FrontendStatus {
+        self.send_event_impl(RemoteEvent::FramebufferUpdate(regions))
     }
 
     pub fn emit_connection_failure(&self, error: anyhow::Error) -> FrontendStatus {

@@ -1,5 +1,6 @@
 use alloc::vec::Vec;
 use alloc::{format, vec};
+use core::mem::MaybeUninit;
 use core::num::NonZeroUsize;
 
 use imgref::{ImgRef, ImgRefMut, ImgVec};
@@ -477,6 +478,36 @@ impl Framebuffer {
     /// Returns the raw stored bytes in the framebuffer's native pixel layout.
     pub fn as_native_bytes(&self) -> &[u8] {
         &self.pixels
+    }
+
+    /// Copies the `[left, left + width) × [top, top + height)` window out as raw bytes
+    /// in the native stored format (no conversion).
+    ///
+    /// # Panics
+    ///
+    /// * Panics if the window is out of bounds.
+    /// * Panics if the amount of bytes needed to be allocated is more than [usize::MAX].
+    pub fn sub_image_raw(&self, left: usize, top: usize, width: usize, height: usize) -> Vec<u8> {
+        let row_len = width * BYTES_PER_PIXEL;
+        let capacity = row_len
+            .checked_mul(height)
+            .expect("sub-image byte length overflows usize");
+        let mut out = Vec::with_capacity(capacity);
+        let spare = out.spare_capacity_mut();
+
+        // SAFETY: `spare` is a valid pointer to `capacity` bytes of uninitialized memory.
+        #[expect(clippy::as_conversions, reason = "pointers cast")]
+        let slice: &mut [u8] = unsafe { &mut *(spare as *mut [MaybeUninit<u8>] as *mut [u8]) };
+
+        self.copy_sub_image(left, top, width, height, slice)
+            .expect("sub-image window is outside the framebuffer");
+
+        // SAFETY: `self.copy_sub_image` initializes exactly `capacity` bytes.
+        unsafe {
+            out.set_len(capacity);
+        }
+
+        out
     }
 
     pub fn copy_sub_image(&self, x: usize, y: usize, width: usize, height: usize, out: &mut [u8]) -> Result<(), Error> {

@@ -3,7 +3,6 @@ use std::rc::Rc;
 
 use anyhow::Context as _;
 use ironvnc_clipboard::CliprdrProxyTx;
-use ironvnc_graphics::ImgRegion;
 use ironvnc_input::{Keysym, NO_SYMBOL};
 use softbuffer::Surface;
 use tracing::{debug, error, info, trace, warn};
@@ -18,6 +17,7 @@ use winit::window::{Window, WindowId};
 use crate::file_transfer_ui::FileTransferUiFactory;
 use crate::handle::{FrontendHandle, RemoteEvent};
 use crate::input_event::{UiEvent, UiEventCallback};
+use crate::pixel_region::PixelRegion;
 use crate::window::{ChatFactory, SelectDisplayFactory, spawn_child_window};
 use crate::{
     Chat, ChatRemoteEvent, ChatUiEvent, FileTransferUi, FileTransferUiEvent, InputEvent, RemoteDisplay, SelectDisplay,
@@ -220,10 +220,16 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                         let damage_regions: Vec<_> = regions
                             .iter()
                             .map(|region| {
-                                let width = NonZeroU32::try_from(region.width())
-                                    .expect("we don't handle `region.width` more than u32::MAX");
-                                let height = NonZeroU32::try_from(region.height())
-                                    .expect("we don't handle `region.height` more than u32::MAX");
+                                let width = NonZeroU32::new(
+                                    u32::try_from(region.width().get())
+                                        .expect("we don't handle `region.width` more than u32::MAX"),
+                                )
+                                .expect("region width is non-zero");
+                                let height = NonZeroU32::new(
+                                    u32::try_from(region.height().get())
+                                        .expect("we don't handle `region.height` more than u32::MAX"),
+                                )
+                                .expect("region height is non-zero");
 
                                 softbuffer::Rect {
                                     x: u32::try_from(region.left()).expect("we don't handle `left` more than u32::MAX"),
@@ -1011,31 +1017,16 @@ fn handle_select_display_event(
     Ok(())
 }
 
-fn fill_region(regions: &[ImgRegion], dst: &mut [u32], width: usize) {
+fn fill_region(regions: &[PixelRegion], dst: &mut [u32], width: usize) {
     for region in regions {
         for (dst_row, src_row) in dst
             .chunks_exact_mut(width)
             .skip(region.top())
-            .zip(region.pixels().rows())
+            .zip(region.pixels().chunks_exact(region.width().get()))
         {
-            dst_row
-                .iter_mut()
-                .skip(region.left())
-                .zip(src_row)
-                .for_each(|(dst, src)| {
-                    // Alpha is expected to be always 0.
-                    // From softbuffer(https://docs.rs/softbuffer/latest/softbuffer/struct.Buffer.html) documentation:
-                    //     Within each u32 the highest order 8 bits are to be set to 0.
-                    //     The next highest order 8 bits are the red channel, then the green channel, and
-                    //     then the blue channel in the lowest-order 8 bits. See the examples for
-                    //     one way to build this format using bitwise operations.
-                    //
-                    //     Pixel format (u32):
-                    //     00000000RRRRRRRRGGGGGGGGBBBBBBBB
-                    //     0: Bit is 0 R: Red channel G: Green channel B: Blue channel
-
-                    *dst = u32::from_be_bytes([0, src.r, src.g, src.b]);
-                });
+            let left = region.left();
+            let width = region.width().get();
+            dst_row[left..][..width].copy_from_slice(src_row);
         }
     }
 }
@@ -1044,7 +1035,7 @@ fn fill_region(regions: &[ImgRegion], dst: &mut [u32], width: usize) {
 fn present_with_damaged_macos(
     dst: &mut softbuffer::Buffer<'_, Rc<Window>, Rc<Window>>,
     physical_size: PhysicalSize<usize>,
-    regions: &[ImgRegion],
+    regions: &[PixelRegion],
     backup_buffer: &mut Vec<u32>,
 ) {
     let len = physical_size.width * physical_size.height;

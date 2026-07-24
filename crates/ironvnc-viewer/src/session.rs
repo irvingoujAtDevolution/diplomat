@@ -1,4 +1,5 @@
 use core::any::Any;
+use core::num::NonZeroUsize;
 use core::time::Duration;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -21,7 +22,7 @@ use ironvnc::file_transfer::action::{
     FileTransferSessionOpenAction, FileTransferUploadAction, RenameRemoteItemAction, RequestDirectoryContentAction,
     RequestDrivesAction,
 };
-use ironvnc::graphics::{Framebuffer, ImgRegion, PixelLayout};
+use ironvnc::graphics::{Framebuffer, PixelLayout};
 use ironvnc::idrac_impl::{
     BootOperationAction, IDracPreset, PowerOperationAction, UpdateStatisticsAction, VFlashBootAction,
     transfer_session_state,
@@ -53,7 +54,7 @@ use ironvnc_cfg::{
 };
 use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FileTransferUiSettings, FrontendHandle,
-    InputEvent, RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
+    InputEvent, PixelRegion, RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
 };
 use ironvnc_tokio::{ErasedReadWrite, FilteredStream, LocalTokioFramed, TokioRa2Stream};
 use smallvec::SmallVec;
@@ -667,7 +668,7 @@ async fn ignite_session(
         security,
     } = connection_result;
 
-    let mut builder = Session::builder(server_init.boxed_clone(), PixelLayout::Rgba);
+    let mut builder = Session::builder(server_init.boxed_clone(), PixelLayout::Bgra);
 
     // Snapshot what the manifest needs before `options` is partially moved into the encoding filter
     // closure below.
@@ -1061,7 +1062,8 @@ async fn active_session_impl(
                             break 'main_loop;
                         }
                         UiEvent::RedrawRequested => {
-                            emit_whole_image_region(&session.ctx_mut().framebuffer, frontend_handle);
+                            emit_whole_image_region(&session.ctx_mut().framebuffer, frontend_handle)
+                                .context("emit whole image region")?;
                             continue 'io_loop;
                         }
                         UiEvent::Input(InputEvent::Key { is_down, key }) => {
@@ -1327,25 +1329,23 @@ fn poll_session_events(
                 width,
                 height,
             } => {
-                // Zero-width updates are explicitly ignored, because it implies a null stride
-                // which `imgref` will reject by panicking.
+                // Zero-width updates are explicitly ignored.
                 if width == 0 {
                     continue;
                 }
 
-                let img = session.ctx_mut().framebuffer.to_owned_sub_image(
+                let pixels = session.ctx_mut().framebuffer.sub_image_raw(
                     usize::from(left),
                     usize::from(top),
                     usize::from(width),
                     usize::from(height),
                 );
 
-                image_regions.get_or_insert_with(SmallVec::new).push(
-                    // INVARIANTS:
-                    // `Framebuffer::to_owned_sub_image` returns an `ImgVec<RGB8>`
-                    // that contains `ImgVec::width()` * `ImgVec::height()` number of bytes.
-                    ImgRegion::new(usize::from(left), usize::from(top), img),
-                );
+                let width = NonZeroUsize::new(usize::from(width)).context("width is zero")?;
+                let height = NonZeroUsize::new(usize::from(height)).context("height is zero")?;
+                let pixels = PixelRegion::new(usize::from(left), usize::from(top), width, height, pixels)
+                    .context("create pixel region")?;
+                image_regions.get_or_insert_with(SmallVec::new).push(pixels);
             }
             SessionEvent::PointerIconRestored => {
                 frontend_handle.emit_pointer_default();
@@ -1542,16 +1542,15 @@ fn poll_session_events(
     }
 }
 
-fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &FrontendHandle) {
-    let left = 0;
-    let top = 0;
+fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &FrontendHandle) -> anyhow::Result<()> {
+    let pixels = framebuffer.as_native_bytes().to_vec();
+    let width = NonZeroUsize::new(framebuffer.width()).context("framebuffer width is zero")?;
+    let height = NonZeroUsize::new(framebuffer.height()).context("framebuffer height is zero")?;
+    let region = PixelRegion::new(0, 0, width, height, pixels).context("create pixel region for whole Framebuffer")?;
 
-    let img = framebuffer.to_owned_sub_image(left, top, framebuffer.width(), framebuffer.height());
-    // INVARIANTS: `Framebuffer::to_owned_sub_image`
-    // returns an `ImgVec<RGB8>` that contains `ImgVec::width()` * `ImgVec::height()` number of bytes.
-    let image_region = ImgRegion::new(left, top, img);
+    frontend_handle.emit_single_pixel_region_update(region);
 
-    frontend_handle.emit_single_image_region_update(image_region);
+    Ok(())
 }
 
 // It's async only to be used inside the `select!` statement.
