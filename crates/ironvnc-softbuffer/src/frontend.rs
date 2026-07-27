@@ -1026,7 +1026,12 @@ fn fill_region(regions: &[PixelRegion], dst: &mut [u32], width: usize) {
         {
             let left = region.left();
             let width = region.width().get();
-            dst_row[left..][..width].copy_from_slice(src_row);
+
+            let Some(dst_row) = dst_row.get_mut(left..) else {
+                continue;
+            };
+            let max_to_copy = dst_row.len().min(width);
+            dst_row[..max_to_copy].copy_from_slice(&src_row[..max_to_copy]);
         }
     }
 }
