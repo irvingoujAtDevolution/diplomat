@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Rust cache
-        uses: Swatinem/rust-cache@v2.7.3
+        uses: Swatinem/rust-cache@v2.9.1
 
       - name: Prepare runner
         run: cargo xtask cov install
