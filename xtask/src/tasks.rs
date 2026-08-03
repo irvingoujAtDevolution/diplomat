@@ -20,7 +20,7 @@ const FUZZ_TARGETS: &[&str] = &[
     "framebuffer_update",
     "encodings",
 ];
-const COV_IGNORE_REGEX: &str = "(xtask|crates/ironvnc-viewer|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-extra|crates/ironvnc-fuzzing|crates/ironvnc-ui)";
+const COV_IGNORE_REGEX: &str = "(xtask|crates/ironvnc-viewer|crates/ironvnc-softbuffer|crates/ironvnc-web|crates/ironvnc-async|crates/ironvnc-testsuite-core|crates/ironvnc-testsuite-core/src|crates/ironvnc-testsuite-extra|crates/ironvnc-testsuite-extra/src|crates/ironvnc-fuzzing|crates/ironvnc-ui)";
 const TESTSUITE_PACKAGES_ARGS: &[&str] = &["-p", "ironvnc-testsuite-core", "-p", "ironvnc-testsuite-extra"];
 
 #[cfg(not(target_os = "windows"))]
@@ -365,7 +365,6 @@ impl CoverageReport {
                 --ignore-filename-regex {COV_IGNORE_REGEX}
                 --json"
         )
-        .args(TESTSUITE_PACKAGES_ARGS)
         .read()?;
 
         let report: tinyjson::JsonValue = output.parse().context("invalid JSON from cargo-llvm-cov")?;
@@ -445,7 +444,6 @@ pub fn cov_report(sh: &Shell, html_report: bool) -> anyhow::Result<()> {
                 --ignore-filename-regex {COV_IGNORE_REGEX}
                 --html"
         )
-        .args(TESTSUITE_PACKAGES_ARGS)
         .run()?;
     } else {
         let report = CoverageReport::generate(sh)?;
@@ -646,11 +644,11 @@ fn install_wasm2wat(sh: &Shell) -> anyhow::Result<()> {
     let _guard = sh.push_dir(local_cargo_root());
 
     let platform_suffix = if cfg!(target_os = "windows") {
-        "windows"
+        "windows-x64"
     } else if cfg!(target_os = "macos") {
-        "macos-14"
+        "macos-arm64"
     } else {
-        "ubuntu-20.04"
+        "linux-x64"
     };
 
     let url = format!(
