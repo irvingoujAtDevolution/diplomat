@@ -316,20 +316,6 @@ pub fn cov_install(sh: &Shell) -> anyhow::Result<()> {
         cargo_install(sh, &CARGO_LLVM_COV, CargoInstallOptions::default())?;
     }
 
-    if !is_installed(sh, "cargo-fuzz") {
-        cargo_install(
-            sh,
-            &CARGO_FUZZ,
-            CargoInstallOptions::builder().release_build(true).build(),
-        )?;
-    }
-
-    cmd!(sh, "rustup toolchain install {NIGHTLY_TOOLCHAIN} --profile=minimal").run()?;
-    cmd!(
-        sh,
-        "rustup component add --toolchain {NIGHTLY_TOOLCHAIN} llvm-tools-preview"
-    )
-    .run()?;
     cmd!(sh, "rustup component add llvm-tools-preview").run()?;
 
     Ok(())
@@ -361,7 +347,7 @@ impl CoverageReport {
     fn generate(sh: &Shell) -> anyhow::Result<Self> {
         let output = cmd!(
             sh,
-            "rustup run {NIGHTLY_TOOLCHAIN} cargo llvm-cov
+            "cargo llvm-cov
                 --ignore-filename-regex {COV_IGNORE_REGEX}
                 --json"
         )
@@ -440,7 +426,7 @@ pub fn cov_report(sh: &Shell, html_report: bool) -> anyhow::Result<()> {
     if html_report {
         cmd!(
             sh,
-            "rustup run {NIGHTLY_TOOLCHAIN} cargo llvm-cov
+            "cargo llvm-cov
                 --ignore-filename-regex {COV_IGNORE_REGEX}
                 --html"
         )
@@ -539,6 +525,14 @@ pub fn cov_report_github(sh: &Shell, repo: &str, pr_id: u32) -> anyhow::Result<(
 pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("COV-GRCOV");
 
+    if !is_installed(sh, "cargo-fuzz") {
+        cargo_install(
+            sh,
+            &CARGO_FUZZ,
+            CargoInstallOptions::builder().release_build(true).build(),
+        )?;
+    }
+
     println!("Remove leftovers");
     sh.remove_path("./fuzz/coverage/")?;
     sh.remove_path("./coverage/")?;
@@ -564,7 +558,7 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
 
         cmd!(sh, "{CARGO} clean").run()?;
 
-        cmd!(sh, "rustup run {NIGHTLY_TOOLCHAIN} cargo test")
+        cmd!(sh, "cargo test")
             .args(TESTSUITE_PACKAGES_ARGS)
             .env("CARGO_INCREMENTAL", "0")
             .env("RUSTFLAGS", "-C instrument-coverage")
