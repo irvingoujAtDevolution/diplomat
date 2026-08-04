@@ -191,7 +191,7 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
 
                 cfg_select! {
                     target_os = "macos" => {
-                         let surface_height = physical_size
+                        let surface_height = physical_size
                             .height
                             .try_into()
                             .expect("we don't handle `physical_size.height` more than usize::MAX");
@@ -209,7 +209,7 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                         dst.present().expect("buffer present")
                     }
                     _ => {
-                         // TODO(@CBenoit): if softbuffer allows us to work with &[u8] instead,
+                        // TODO(@CBenoit): if softbuffer allows us to work with &[u8] instead,
                         //     we can use `rgb::AsPixels` trait to get a nice performance boost
                         //     https://docs.rs/rgb/latest/rgb/trait.AsPixels.html
                         //     We need to stay tuned for softbuffer API updates.

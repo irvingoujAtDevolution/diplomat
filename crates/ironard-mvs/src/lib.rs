@@ -4,7 +4,7 @@
 extern crate alloc;
 
 cfg_select! {
-   feature = "internal" => {
+    feature = "internal" => {
         pub mod constants;
         pub mod derived_table;
         pub mod golomb_rice;
