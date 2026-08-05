@@ -565,7 +565,7 @@ fn handle_ard_auto_pasteboard_action_manual() {
         ready_to_process,
         &mut out,
     )
-    .expect("manual ArdAutoPasteboardAction sholud be handled");
+    .expect("manual ArdAutoPasteboardAction should be handled");
 
     assert_encoded_expected_message(
         ArdAutoPasteboard {

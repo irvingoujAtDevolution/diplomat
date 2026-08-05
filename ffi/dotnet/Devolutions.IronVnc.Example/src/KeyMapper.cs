@@ -351,7 +351,7 @@ namespace Devolutions.IronVnc.Example
             }
             else if (unicodeKey == null)
             {
-                throw new ArgumentException("Not a unicode char, not a named key, not a recoginized physical key");
+                throw new ArgumentException("Not a unicode char, not a named key, not a recognized physical key");
             }
 
             Key[] keys = ToUnicodeChar(unicodeKey);
