@@ -168,7 +168,7 @@ jobs:
         run: cargo xtask check locks -v
 
   ffi-bindings-check:
-    name: FFI managed build
+    name: FFI bindings reproducibility
     runs-on: windows-latest
     needs: formatting
 
@@ -181,21 +181,41 @@ jobs:
           cache-directories: |
             ./.cargo/local_root/bin
 
+      - name: Install pinned diplomat-tool
+        run: cargo xtask ffi install -v
+
+      # Skip the individual managed project build: the complete solution is
+      # built below after the regenerated bindings pass the drift check.
+      - name: Regenerate C# bindings
+        run: cargo xtask ffi bindings --skip-dotnet-build -v
+
+      - name: Check generated binding drift
+        shell: pwsh
+        run: |
+          $paths = @(
+            "ffi/dotnet/Devolutions.IronVnc/Generated",
+            "ffi/dotnet-interop-conf.toml"
+          )
+          $changes = git status --porcelain=v1 --untracked-files=all -- $paths
+          if ($changes) {
+            [Console]::Error.WriteLine("FFI bindings are not reproducible. Regenerate them with `cargo xtask ffi install` then `cargo xtask ffi bindings` and commit the scoped changes.")
+            $changes
+            git --no-pager diff -- $paths
+            exit 1
+          }
+
       # ReplayBench's csproj unconditionally references the native DLL via
-      # CopyToOutputDirectory, so it must exist before the .sln build below —
-      # this only compiles the Rust cdylib, it does not touch ffi/src's
-      # generated C# bindings.
+      # CopyToOutputDirectory, so it must exist before the solution build.
       - name: Build native FFI library
         run: cargo xtask ffi build -v
 
-      # Builds the checked-in ffi/dotnet/Devolutions.IronVnc/Generated/*.cs
-      # (and Devolutions.IronVnc.Example / Devolutions.IronVnc.ReplayBench,
-      # which the solution also contains) as-is — catches hand-written glue
-      # code drifting out of sync with the committed bindings. Regenerating
-      # the bindings from ffi/src is a deliberate, reviewed step, not
-      # something CI does automatically.
       - name: Build ironvnc-ffi.sln
         run: dotnet build ffi/dotnet/ironvnc-ffi.sln -c Release
+
+      # The solution has no test project today, but solution-level discovery
+      # runs any current or future managed tests without rebuilding.
+      - name: Test ironvnc-ffi.sln
+        run: dotnet test ffi/dotnet/ironvnc-ffi.sln -c Release --no-build
 
   success:
     name: Success

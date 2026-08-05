@@ -36,7 +36,8 @@ TASKS:
                       Generates a coverage report, posting a comment in GitHub PR
   cov grcov           Generates a nice HTML report using code-coverage data from tests and fuzz targets
   ffi install         Installs the pinned diplomat-tool used to generate the C# bindings
-  ffi bindings        Regenerates the C# bindings (requires `ffi install` first)
+  ffi bindings [--skip-dotnet-build]
+                      Regenerates the C# bindings (requires `ffi install` first)
   ffi build [--release]
                       Builds the native FFI dynamic library
   clean               Clean workspace
@@ -89,7 +90,9 @@ pub enum Action {
     FfiBuildDll {
         release: bool,
     },
-    FfiBuildBindings,
+    FfiBuildBindings {
+        skip_dotnet_build: bool,
+    },
     WebInstall,
     WebBuild {
         dev: bool,
@@ -162,7 +165,9 @@ pub fn parse_args() -> anyhow::Result<Args> {
             },
             Some("ffi") => match args.subcommand()?.as_deref() {
                 Some("install") => Action::FfiInstall,
-                Some("bindings") => Action::FfiBuildBindings,
+                Some("bindings") => Action::FfiBuildBindings {
+                    skip_dotnet_build: args.contains("--skip-dotnet-build"),
+                },
                 Some("build") => Action::FfiBuildDll {
                     release: args.contains("--release"),
                 },

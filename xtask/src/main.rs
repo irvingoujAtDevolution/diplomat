@@ -69,7 +69,7 @@ fn main() -> anyhow::Result<()> {
         Action::CovGrcov => tasks::cov_grcov(&sh)?,
         Action::Clean => tasks::clean_workspace(&sh)?,
         Action::FfiInstall => tasks::ffi_install(&sh)?,
-        Action::FfiBuildBindings => tasks::ffi_build_bindings(&sh)?,
+        Action::FfiBuildBindings { skip_dotnet_build } => tasks::ffi_build_bindings(&sh, skip_dotnet_build)?,
         Action::FfiBuildDll { release } => tasks::ffi_build_dll(&sh, release)?,
     }
 

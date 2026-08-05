@@ -723,8 +723,8 @@ pub fn ffi_install(sh: &Shell) -> anyhow::Result<()> {
     crate::ffi::install(sh)
 }
 
-pub fn ffi_build_bindings(sh: &Shell) -> anyhow::Result<()> {
-    crate::ffi::build_bindings(sh, false)
+pub fn ffi_build_bindings(sh: &Shell, skip_dotnet_build: bool) -> anyhow::Result<()> {
+    crate::ffi::build_bindings(sh, skip_dotnet_build)
 }
 
 pub fn ffi_build_dll(sh: &Shell, release: bool) -> anyhow::Result<()> {
