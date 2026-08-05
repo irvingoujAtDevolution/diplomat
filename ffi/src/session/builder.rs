@@ -254,17 +254,16 @@ pub mod ffi {
     }
 
     impl BuilderBuildResult {
-        // FIXME: the `get_` name lies — this consumes `self.session` via `.take()`, so a
-        // second call returns Consumed. Rename to `take_session` (follow-up issue).
-        pub fn get_session(&mut self) -> Result<Box<Session>, Box<IronVncError>> {
+        /// Moves the built session out of this result. This can only succeed once.
+        pub fn take_session(&mut self) -> Result<Box<Session>, Box<IronVncError>> {
             self.session
                 .take()
                 .map(|session| Box::new(Session(session)))
                 .ok_or_else(|| IronVncErrorKind::Consumed.into())
         }
 
-        // FIXME: same issue as `get_session` above — rename to `take_must_poll`.
-        pub fn get_must_poll(&mut self) -> Result<Box<MustPoll>, Box<IronVncError>> {
+        /// Moves the initial polling state out of this result. This can only succeed once.
+        pub fn take_must_poll(&mut self) -> Result<Box<MustPoll>, Box<IronVncError>> {
             self.must_poll
                 .take()
                 .map(|must_poll| Box::new(MustPoll(Some(must_poll))))

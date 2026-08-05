@@ -224,8 +224,8 @@ class IronVnc
         }
 
         var buildResult = builder.Build();
-        var mustPoll = buildResult.GetMustPoll();
-        session = buildResult.GetSession();
+        var mustPoll = buildResult.TakeMustPoll();
+        session = buildResult.TakeSession();
 
         var writeBuf = WriteBuf.New();
 
@@ -287,7 +287,7 @@ class IronVnc
             }
             else if (type == SessionEventEnum.Callback)
             {
-                var callback = sessionEvent.GetCallback();
+                var callback = sessionEvent.TakeCallback();
                 callback.Call(session, writeBuf);
             }
             else if (type == SessionEventEnum.Terminate)

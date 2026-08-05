@@ -199,8 +199,8 @@ public static class Replayer
             }
 
             using var buildResult = builder.Build();
-            using var mustPoll = buildResult.GetMustPoll();
-            var ownedSession = buildResult.GetSession();
+            using var mustPoll = buildResult.TakeMustPoll();
+            var ownedSession = buildResult.TakeSession();
             session = ownedSession;
 
             using var writeBuf = WriteBuf.New();
@@ -367,7 +367,7 @@ public static class Replayer
             }
             else if (type == SessionEventEnum.Callback)
             {
-                using var callback = sessionEvent.GetCallback();
+                using var callback = sessionEvent.TakeCallback();
                 callback.Call(session, writeBuf);
             }
             else if (type == SessionEventEnum.Terminate)

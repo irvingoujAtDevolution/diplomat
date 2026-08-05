@@ -56,9 +56,9 @@ pub mod ffi {
             Ok(res)
         }
 
-        // FIXME: the `get_` name lies — this consumes the event via `consume!(self)`, so a
-        // second call returns IncorrectEnumType. Rename to `take_callback` (follow-up issue).
-        pub fn get_callback(&mut self) -> Result<Box<Callback>, Box<IronVncError>> {
+        /// Extracts and consumes the callback event.
+        /// Returns `IncorrectEnumType` if called on any other variant.
+        pub fn take_callback(&mut self) -> Result<Box<Callback>, Box<IronVncError>> {
             let event = consume!(self);
 
             match event {
@@ -122,8 +122,7 @@ pub mod ffi {
 
         /// Extract the clipboard payload from a `Clipboard` event. The event is consumed.
         /// Returns `IncorrectEnumType` if called on any other variant.
-        // FIXME: same issue as `get_callback` above — rename to `take_clipboard`.
-        pub fn get_clipboard(&mut self) -> Result<Box<Clipboard>, Box<IronVncError>> {
+        pub fn take_clipboard(&mut self) -> Result<Box<Clipboard>, Box<IronVncError>> {
             let event = consume!(self);
             match event {
                 ironvnc::session::SessionEvent::Clipboard(clipboard) => Ok(Box::new(Clipboard(clipboard))),

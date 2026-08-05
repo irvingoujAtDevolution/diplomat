@@ -9,11 +9,11 @@ namespace Devolutions.IronVnc.Raw;
 internal partial struct BuilderBuildResult
 {
 
-    [DllImport(DiplomatNativeLib.Name, EntryPoint = "BuilderBuildResult_get_session", CallingConvention = CallingConvention.Cdecl)]
-    internal static unsafe extern DiplomatResultSessionIronVncError GetSession(BuilderBuildResult* handle);
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "BuilderBuildResult_take_session", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern DiplomatResultSessionIronVncError TakeSession(BuilderBuildResult* handle);
 
-    [DllImport(DiplomatNativeLib.Name, EntryPoint = "BuilderBuildResult_get_must_poll", CallingConvention = CallingConvention.Cdecl)]
-    internal static unsafe extern DiplomatResultMustPollIronVncError GetMustPoll(BuilderBuildResult* handle);
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "BuilderBuildResult_take_must_poll", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern DiplomatResultMustPollIronVncError TakeMustPoll(BuilderBuildResult* handle);
 
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "BuilderBuildResult_destroy", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern void Destroy(BuilderBuildResult* handle);

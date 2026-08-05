@@ -12,8 +12,8 @@ internal partial struct SessionEvent
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_get_enum_type", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern DiplomatResultSessionEventEnumIronVncError GetEnumType(SessionEvent* handle);
 
-    [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_get_callback", CallingConvention = CallingConvention.Cdecl)]
-    internal static unsafe extern DiplomatResultCallbackIronVncError GetCallback(SessionEvent* handle);
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_take_callback", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern DiplomatResultCallbackIronVncError TakeCallback(SessionEvent* handle);
 
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_get_framebuffer_resized", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern DiplomatResultFramebufferResizedIronVncError GetFramebufferResized(SessionEvent* handle);
@@ -27,8 +27,8 @@ internal partial struct SessionEvent
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_get_framebuffer_set_resizing", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern DiplomatResultBoolIronVncError GetFramebufferSetResizing(SessionEvent* handle);
 
-    [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_get_clipboard", CallingConvention = CallingConvention.Cdecl)]
-    internal static unsafe extern DiplomatResultClipboardIronVncError GetClipboard(SessionEvent* handle);
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_take_clipboard", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern DiplomatResultClipboardIronVncError TakeClipboard(SessionEvent* handle);
 
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_destroy", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern void Destroy(SessionEvent* handle);

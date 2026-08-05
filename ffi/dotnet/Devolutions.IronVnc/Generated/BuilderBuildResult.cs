@@ -62,7 +62,7 @@ public partial class BuilderBuildResult: IDisposable
     /// <returns>
     /// A <c>Session</c> allocated on Rust side.
     /// </returns>
-    public Session GetSession()
+    public Session TakeSession()
     {
         unsafe
         {
@@ -70,7 +70,7 @@ public partial class BuilderBuildResult: IDisposable
             {
                 throw new ObjectDisposedException("BuilderBuildResult");
             }
-            var result = Raw.BuilderBuildResult.GetSession(AsFFI());
+            var result = Raw.BuilderBuildResult.TakeSession(AsFFI());
             GC.KeepAlive(this);
             if (!result.IsOk)
             {
@@ -84,7 +84,7 @@ public partial class BuilderBuildResult: IDisposable
     /// <returns>
     /// A <c>MustPoll</c> allocated on Rust side.
     /// </returns>
-    public MustPoll GetMustPoll()
+    public MustPoll TakeMustPoll()
     {
         unsafe
         {
@@ -92,7 +92,7 @@ public partial class BuilderBuildResult: IDisposable
             {
                 throw new ObjectDisposedException("BuilderBuildResult");
             }
-            var result = Raw.BuilderBuildResult.GetMustPoll(AsFFI());
+            var result = Raw.BuilderBuildResult.TakeMustPoll(AsFFI());
             GC.KeepAlive(this);
             if (!result.IsOk)
             {

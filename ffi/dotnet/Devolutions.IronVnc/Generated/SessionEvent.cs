@@ -181,7 +181,7 @@ public partial class SessionEvent: IDisposable
     /// <returns>
     /// A <c>Callback</c> allocated on Rust side.
     /// </returns>
-    public Callback GetCallback()
+    public Callback TakeCallback()
     {
         unsafe
         {
@@ -189,7 +189,7 @@ public partial class SessionEvent: IDisposable
             {
                 throw new ObjectDisposedException("SessionEvent");
             }
-            var result = Raw.SessionEvent.GetCallback(AsFFI());
+            var result = Raw.SessionEvent.TakeCallback(AsFFI());
             GC.KeepAlive(this);
             if (!result.IsOk)
             {
@@ -203,7 +203,7 @@ public partial class SessionEvent: IDisposable
     /// <returns>
     /// A <c>Clipboard</c> allocated on Rust side.
     /// </returns>
-    public Clipboard GetClipboard()
+    public Clipboard TakeClipboard()
     {
         unsafe
         {
@@ -211,7 +211,7 @@ public partial class SessionEvent: IDisposable
             {
                 throw new ObjectDisposedException("SessionEvent");
             }
-            var result = Raw.SessionEvent.GetClipboard(AsFFI());
+            var result = Raw.SessionEvent.TakeClipboard(AsFFI());
             GC.KeepAlive(this);
             if (!result.IsOk)
             {
