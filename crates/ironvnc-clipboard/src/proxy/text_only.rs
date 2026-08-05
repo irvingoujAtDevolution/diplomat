@@ -71,7 +71,9 @@ impl ProxyImpl for TextOnlyProxyImpl {
 
                 Ok(None)
             }
-            CliprdrMessage::SendFileContentsRequest(_) | CliprdrMessage::SendFileContentsResponse(_) => {
+            CliprdrMessage::SendFileContentsRequest(_)
+            | CliprdrMessage::SendFileContentsResponse(_)
+            | CliprdrMessage::SendInitiateFileCopy(_) => {
                 // File transfer via clipboard is not supported in VNC protocol.
                 warn!("Clipboard file contents transfer is not supported, ignoring");
                 Ok(None)
