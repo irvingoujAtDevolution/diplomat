@@ -110,15 +110,15 @@ public static class Replayer
                 // Writes are discarded by ReplayStream, but keep the protocol shape identical.
                 framed.Write(writeBuf.Filled()).GetAwaiter().GetResult();
 
-                var connectorState = connector.GetState();
-                var stateType = connectorState.GetEnumType();
+                var connectorState = connector.State;
+                var stateType = connectorState.EnumType;
                 if (stateType == ClientConnectorStateEnum.Connected)
                 {
                     // GetConnected BORROWS connectorState and returns a SEPARATE Rust allocation; it does
                     // not consume/null the wrapper. Ownership of the returned Connected handle transfers
                     // OUT to the caller. connectorState is a distinct raw pointer, so disposing it here is
                     // safe (no double-free) and prevents one leaked FFI object per replay iteration.
-                    var connected = connectorState.GetConnected();
+                    var connected = connectorState.Connected;
                     connectorState.Dispose();
                     return connected;
                 }
@@ -156,10 +156,10 @@ public static class Replayer
         // serverInit, protocolVersion and authenticatedData are freshly Rust-allocated handles we own.
         // The SessionBuilder borrows them (Rust-side clones), so disposing after Build is safe.
         // The returned session/readyToProcess transfer ownership OUT and are NOT disposed here.
-        using var serverInit = connected.GetServerInit();
-        using var protocolVersion = connected.GetVersion()!;
+        using var serverInit = connected.ServerInit;
+        using var protocolVersion = connected.Version!;
         // GetAuthenticatedData returns Option<Box<AuthenticatedData>>; null in the non-ARD path.
-        var authenticatedData = connected.GetAuthenticatedData();
+        var authenticatedData = connected.AuthenticatedData;
 
         var builder = SessionBuilder.New(serverInit);
         Session? session = null;
@@ -177,7 +177,7 @@ public static class Replayer
             builder.WithDefaultEncodingFilter(protocolVersion);
             builder.WithDesktopSize(width, height);
 
-            if (protocolVersion.GetVersionConst() == ProtocolVersionConst.VArd)
+            if (protocolVersion.VersionConst == ProtocolVersionConst.VArd)
             {
                 if (authenticatedData == null)
                 {
@@ -345,12 +345,12 @@ public static class Replayer
                 break;
             }
 
-            var type = sessionEvent.GetEnumType();
+            var type = sessionEvent.EnumType;
             if (type == SessionEventEnum.FramebufferResized)
             {
-                using var resized = sessionEvent.GetFramebufferResized();
-                width = (uint)resized.GetWidth();
-                height = (uint)resized.GetHeight();
+                using var resized = sessionEvent.FramebufferResized;
+                width = (uint)resized.Width;
+                height = (uint)resized.Height;
             }
             else if (type == SessionEventEnum.FramebufferUpdated)
             {
@@ -361,7 +361,7 @@ public static class Replayer
                 // checksum is computed separately at EOF, so this never affects correctness.
                 if (readout != null)
                 {
-                    using var updated = sessionEvent.GetFramebufferUpdated();
+                    using var updated = sessionEvent.FramebufferUpdated;
                     readout.Process(session, updated, width, height);
                 }
             }
@@ -382,10 +382,10 @@ public static class Replayer
 
     private static (string crc, uint width, uint height) Checksum(Session session, uint width, uint height)
     {
-        using var frameBuffer = session.GetFrameBuffer();
+        using var frameBuffer = session.FrameBuffer;
         using var img = frameBuffer.ToOwnedSubImage(0, 0, width, height);
         using var region = ImgRegion.New(0, 0, img);
-        using var vec = region.GetRgbBuf();
+        using var vec = region.RgbBuf;
 
         var bytes = new byte[vec.Len()];
         vec.Fill(bytes);

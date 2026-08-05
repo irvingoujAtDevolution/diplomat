@@ -9,7 +9,7 @@ pub mod ffi {
     use super::ActionInner;
     use crate::input::ffi::{Key, MouseButton, TouchPhase};
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct Action(pub Option<ActionInner>);
 
     impl Action {

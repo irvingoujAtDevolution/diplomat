@@ -26,7 +26,7 @@ pub mod ffi {
     use crate::rfc6143_pdu::initialisation::ffi::ServerInit;
     use crate::session::ffi::Session;
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct SessionBuilder(pub Option<ironvnc::session::SessionBuilder>);
 
     #[diplomat::opaque]
@@ -247,13 +247,15 @@ pub mod ffi {
         }
     }
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct BuilderBuildResult {
         pub session: Option<ironvnc::session::Session>,
         pub must_poll: Option<ironvnc::session::MustPoll>,
     }
 
     impl BuilderBuildResult {
+        // FIXME: the `get_` name lies — this consumes `self.session` via `.take()`, so a
+        // second call returns Consumed. Rename to `take_session` (follow-up issue).
         pub fn get_session(&mut self) -> Result<Box<Session>, Box<IronVncError>> {
             self.session
                 .take()
@@ -261,6 +263,7 @@ pub mod ffi {
                 .ok_or_else(|| IronVncErrorKind::Consumed.into())
         }
 
+        // FIXME: same issue as `get_session` above — rename to `take_must_poll`.
         pub fn get_must_poll(&mut self) -> Result<Box<MustPoll>, Box<IronVncError>> {
             self.must_poll
                 .take()
@@ -269,7 +272,7 @@ pub mod ffi {
         }
     }
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct MustPoll(pub Option<ironvnc::session::MustPoll>);
 }
 

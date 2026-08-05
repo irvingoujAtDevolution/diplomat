@@ -19,7 +19,7 @@ pub mod ffi {
     use crate::core::write_buf::ffi::WriteBuf;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct ClientConnector(pub ironvnc::connector::ClientConnector);
 
     impl ClientConnector {
@@ -39,6 +39,7 @@ pub mod ffi {
             ))))
         }
 
+        #[diplomat::attr(auto, getter = "state")]
         pub fn get_state<'a>(&'a self) -> Box<ClientConnectorState<'a>> {
             Box::new(ClientConnectorState(&self.0.state))
         }
@@ -62,6 +63,7 @@ pub mod ffi {
         /// Returns the negotiated security type, if the connector is in a state that has one
         /// (notably the `TransportUpgrade` state). `None` otherwise. Used by the client to decide
         /// how to wrap the transport (e.g. TLS for VeNCrypt) before marking it as upgraded.
+        #[diplomat::attr(auto, getter = "security_type")]
         pub fn get_security_type(&self) -> Option<Box<SecurityType>> {
             self.0.security_type().map(SecurityType).map(Box::new)
         }
@@ -86,6 +88,7 @@ pub mod ffi {
         /// [`GenericAuthIdentity::set_verify_server_key`]). `None` otherwise. When this returns a
         /// key, the client must either call [`ClientConnector::approve_server_key`] and continue, or
         /// tear down the connection — it must not step the connector again first.
+        #[diplomat::attr(auto, getter = "pending_server_rsa_key")]
         pub fn get_pending_server_rsa_key(&self) -> Option<Box<ServerRsaKey>> {
             self.0.pending_server_key().map(ServerRsaKey).map(Box::new)
         }
@@ -120,7 +123,7 @@ pub mod ffi {
     ///
     /// Each call advances the corresponding nonce counter, so messages must be processed strictly in
     /// order; the two directions are independent.
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct Ra2Cipher(pub Ra2Context);
 
     impl Ra2Cipher {
@@ -162,7 +165,7 @@ pub mod ffi {
         }
     }
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct GenericAuthIdentity(pub Option<ironvnc::connector::GenericAuthIdentity>);
 
     impl GenericAuthIdentity {
@@ -185,6 +188,7 @@ pub mod ffi {
         /// after receiving the server's public key so the client can verify/pin it (via
         /// [`ClientConnector::get_pending_server_rsa_key`] / [`ClientConnector::approve_server_key`])
         /// before any credentials are sent. No effect on other security types.
+        #[diplomat::attr(auto, setter = "verify_server_key")]
         pub fn set_verify_server_key(&mut self, verify: bool) {
             if let Some(identity) = &mut self.0 {
                 identity.verify_server_key = verify;
@@ -192,7 +196,7 @@ pub mod ffi {
         }
     }
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct SecuritySelector(pub Option<Box<dyn ironvnc::connector::SecuritySelector>>);
 
     impl SecuritySelector {

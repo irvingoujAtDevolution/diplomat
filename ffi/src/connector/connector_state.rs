@@ -22,6 +22,7 @@ pub mod ffi {
     }
 
     impl<'a> ClientConnectorState<'a> {
+        #[diplomat::attr(auto, getter = "enum_type")]
         pub fn get_enum_type(&'a self) -> ClientConnectorStateEnum {
             match self.0 {
                 ironvnc::connector::ClientConnectorState::Failed => ClientConnectorStateEnum::Failed,
@@ -45,6 +46,7 @@ pub mod ffi {
             }
         }
 
+        #[diplomat::attr(auto, getter = "exchange_security")]
         pub fn get_exchange_security(&self) -> Result<Box<ClientConnectorStateExchangeSecurity>, Box<IronVncError>> {
             match self.0 {
                 ironvnc::connector::ClientConnectorState::ExchangeSecurity { version } => {
@@ -54,6 +56,7 @@ pub mod ffi {
             }
         }
 
+        #[diplomat::attr(auto, getter = "connected")]
         pub fn get_connected(&self) -> Result<Box<ClientConnectorStateConnected>, Box<IronVncError>> {
             match self.0 {
                 ironvnc::connector::ClientConnectorState::Connected {
@@ -78,6 +81,7 @@ pub mod ffi {
     }
 
     impl ClientConnectorStateExchangeSecurity {
+        #[diplomat::attr(auto, getter = "version")]
         pub fn get_version(&self) -> Box<ProtocolVersion> {
             Box::new(ProtocolVersion(self.version))
         }
@@ -90,10 +94,12 @@ pub mod ffi {
     }
 
     impl ClientConnectorStateSecurityHandshake {
+        #[diplomat::attr(auto, getter = "version")]
         pub fn get_version(&self) -> Box<ProtocolVersion> {
             Box::new(ProtocolVersion(self.version))
         }
 
+        #[diplomat::attr(auto, getter = "handshake")]
         pub fn get_handshake<'a>(&'a self) -> Box<SecurityHandshake<'a>> {
             Box::new(SecurityHandshake(self.handshake.as_ref()))
         }
@@ -108,18 +114,22 @@ pub mod ffi {
     }
 
     impl ClientConnectorStateTransportUpgrade {
+        #[diplomat::attr(auto, getter = "version")]
         pub fn get_version(&self) -> Box<ProtocolVersion> {
             Box::new(ProtocolVersion(self.version))
         }
 
+        #[diplomat::attr(auto, getter = "security")]
         pub fn get_security(&self) -> Box<SecurityType> {
             Box::new(SecurityType(self.security))
         }
 
+        #[diplomat::attr(auto, getter = "upgrade_type")]
         pub fn get_upgrade_type<'a>(&'a self) -> Box<TransportUpgrade<'a>> {
             Box::new(TransportUpgrade(self.upgrade_type.as_ref()))
         }
 
+        #[diplomat::attr(auto, getter = "handshake")]
         pub fn get_handshake<'a>(&'a self) -> Box<SecurityHandshake<'a>> {
             Box::new(SecurityHandshake(self.handshake.as_ref()))
         }
@@ -134,18 +144,22 @@ pub mod ffi {
     }
 
     impl ClientConnectorStateWaitForSecurityResult {
+        #[diplomat::attr(auto, getter = "version")]
         pub fn get_version(&self) -> Box<ProtocolVersion> {
             Box::new(ProtocolVersion(self.version))
         }
 
+        #[diplomat::attr(auto, getter = "security")]
         pub fn get_security(&self) -> Box<SecurityType> {
             Box::new(SecurityType(self.security))
         }
 
+        #[diplomat::attr(auto, getter = "server_init_decoder")]
         pub fn get_server_init_decoder(&self) -> Box<ServerInitDecoder> {
             Box::new(ServerInitDecoder(self.server_init_decoder.boxed_clone()))
         }
 
+        #[diplomat::attr(auto, getter = "authenticated_data")]
         pub fn get_authenticated_data(&self) -> Option<Box<AuthenticatedData>> {
             self.authenticated_data
                 .clone()
@@ -162,18 +176,22 @@ pub mod ffi {
     }
 
     impl ClientConnectorStateWaitForServerInit {
+        #[diplomat::attr(auto, getter = "version")]
         pub fn get_version(&self) -> Box<ProtocolVersion> {
             Box::new(ProtocolVersion(self.version))
         }
 
+        #[diplomat::attr(auto, getter = "security")]
         pub fn get_security(&self) -> Box<SecurityType> {
             Box::new(SecurityType(self.security))
         }
 
+        #[diplomat::attr(auto, getter = "server_init_decoder")]
         pub fn get_server_init_decoder(&self) -> Box<ServerInitDecoder> {
             Box::new(ServerInitDecoder(self.server_init_decoder.boxed_clone()))
         }
 
+        #[diplomat::attr(auto, getter = "authenticated_data")]
         pub fn get_authenticated_data(&self) -> Option<Box<AuthenticatedData>> {
             self.authenticated_data
                 .clone()
@@ -190,20 +208,24 @@ pub mod ffi {
     }
 
     impl ClientConnectorStateConnected {
+        #[diplomat::attr(auto, getter = "version")]
         pub fn get_version(&self) -> Box<ProtocolVersion> {
             Box::new(ProtocolVersion(self.version))
         }
 
+        #[diplomat::attr(auto, getter = "security")]
         pub fn get_security(&self) -> Box<SecurityType> {
             Box::new(SecurityType(self.security))
         }
 
+        #[diplomat::attr(auto, getter = "authenticated_data")]
         pub fn get_authenticated_data(&self) -> Option<Box<AuthenticatedData>> {
             self.authenticated_data
                 .clone()
                 .map(|data| Box::new(AuthenticatedData(data)))
         }
 
+        #[diplomat::attr(auto, getter = "server_init")]
         pub fn get_server_init(&self) -> Box<ServerInit> {
             Box::new(ServerInit(self.server_init.boxed_clone()))
         }

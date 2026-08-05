@@ -68,11 +68,11 @@ public partial class MainWindow : Window
     {
         ironVnc.FramebufferUpdatedEvent += (sender, imgRegion) =>
         {
-            var height = imgRegion.GetHeight();
-            var width = imgRegion.GetWidth();
-            var top = imgRegion.GetTop();
-            var left = imgRegion.GetLeft();
-            var buffer = imgRegion.GetRgbaBuf();
+            var height = imgRegion.Height;
+            var width = imgRegion.Width;
+            var top = imgRegion.Top;
+            var left = imgRegion.Left;
+            var buffer = imgRegion.RgbaBuf;
             var bufferBytes = new byte[buffer.Len()];
             buffer.Fill(bufferBytes);
             render(top, left, height, width, bufferBytes);
@@ -80,8 +80,8 @@ public partial class MainWindow : Window
 
         ironVnc.FramebufferResizedEvent += (sender, resized) =>
         {
-            var width = resized.GetWidth();
-            var height = resized.GetHeight();
+            var width = resized.Width;
+            var height = resized.Height;
             Dispatcher.UIThread.Invoke(() =>
             {
                 var bitmap = new WriteableBitmap(new PixelSize((int)width, (int)height),
@@ -95,8 +95,8 @@ public partial class MainWindow : Window
         ironVnc.NewDisplaysAvailableEvent += (sender, displays) =>
         {
             var display = displays.Next();
-            var width = display.GetWidth();
-            var height = display.GetHeight();
+            var width = display.Width;
+            var height = display.Height;
             Dispatcher.UIThread.Invoke(() =>
             {
                 var bitmap = new WriteableBitmap(new PixelSize((int)width, (int)height),

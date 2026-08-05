@@ -2,14 +2,14 @@
 pub mod ffi {
     use core::fmt::Write as _;
 
-    use diplomat_runtime::DiplomatWriteable;
+    use diplomat_runtime::DiplomatWrite;
 
     use crate::core::write_buf::ffi::WriteBuf;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
     use crate::session::ffi::Session;
     use crate::{borrow, consume};
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct SessionEvent(pub Option<ironvnc::session::SessionEvent>);
 
     pub enum SessionEventEnum {
@@ -30,6 +30,7 @@ pub mod ffi {
     }
 
     impl SessionEvent {
+        #[diplomat::attr(auto, getter = "enum_type")]
         pub fn get_enum_type(&self) -> Result<SessionEventEnum, Box<IronVncError>> {
             let event = borrow!(self);
 
@@ -55,6 +56,8 @@ pub mod ffi {
             Ok(res)
         }
 
+        // FIXME: the `get_` name lies — this consumes the event via `consume!(self)`, so a
+        // second call returns IncorrectEnumType. Rename to `take_callback` (follow-up issue).
         pub fn get_callback(&mut self) -> Result<Box<Callback>, Box<IronVncError>> {
             let event = consume!(self);
 
@@ -64,6 +67,7 @@ pub mod ffi {
             }
         }
 
+        #[diplomat::attr(auto, getter = "framebuffer_resized")]
         pub fn get_framebuffer_resized(&self) -> Result<Box<FramebufferResized>, Box<IronVncError>> {
             let event = borrow!(self);
             match event {
@@ -77,6 +81,7 @@ pub mod ffi {
             }
         }
 
+        #[diplomat::attr(auto, getter = "pointer_moved")]
         pub fn get_pointer_moved(&self) -> Result<Box<PointerMoved>, Box<IronVncError>> {
             let event = borrow!(self);
             match event {
@@ -85,6 +90,7 @@ pub mod ffi {
             }
         }
 
+        #[diplomat::attr(auto, getter = "framebuffer_updated")]
         pub fn get_framebuffer_updated(&self) -> Result<Box<FramebufferUpdated>, Box<IronVncError>> {
             let event = borrow!(self);
 
@@ -104,6 +110,7 @@ pub mod ffi {
             }
         }
 
+        #[diplomat::attr(auto, getter = "framebuffer_set_resizing")]
         pub fn get_framebuffer_set_resizing(&self) -> Result<bool, Box<IronVncError>> {
             let event = borrow!(self);
 
@@ -115,6 +122,7 @@ pub mod ffi {
 
         /// Extract the clipboard payload from a `Clipboard` event. The event is consumed.
         /// Returns `IncorrectEnumType` if called on any other variant.
+        // FIXME: same issue as `get_callback` above — rename to `take_clipboard`.
         pub fn get_clipboard(&mut self) -> Result<Box<Clipboard>, Box<IronVncError>> {
             let event = consume!(self);
             match event {
@@ -124,7 +132,7 @@ pub mod ffi {
         }
     }
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct Callback(pub Option<ironvnc::session::SessionCallback>);
 
     impl Callback {
@@ -144,18 +152,22 @@ pub mod ffi {
     }
 
     impl FramebufferUpdated {
+        #[diplomat::attr(auto, getter = "top")]
         pub fn get_top(&self) -> u16 {
             self.top
         }
 
+        #[diplomat::attr(auto, getter = "left")]
         pub fn get_left(&self) -> u16 {
             self.left
         }
 
+        #[diplomat::attr(auto, getter = "width")]
         pub fn get_width(&self) -> u16 {
             self.width
         }
 
+        #[diplomat::attr(auto, getter = "height")]
         pub fn get_height(&self) -> u16 {
             self.height
         }
@@ -168,10 +180,12 @@ pub mod ffi {
     }
 
     impl FramebufferResized {
+        #[diplomat::attr(auto, getter = "width")]
         pub fn get_width(&self) -> usize {
             self.width
         }
 
+        #[diplomat::attr(auto, getter = "height")]
         pub fn get_height(&self) -> usize {
             self.height
         }
@@ -184,10 +198,12 @@ pub mod ffi {
     }
 
     impl PointerMoved {
+        #[diplomat::attr(auto, getter = "x")]
         pub fn get_x(&self) -> u16 {
             self.x
         }
 
+        #[diplomat::attr(auto, getter = "y")]
         pub fn get_y(&self) -> u16 {
             self.y
         }
@@ -218,6 +234,7 @@ pub mod ffi {
     }
 
     impl Clipboard {
+        #[diplomat::attr(auto, getter = "kind")]
         pub fn get_kind(&self) -> ClipboardKind {
             match &self.0 {
                 ironvnc_clipboard_types::Clipboard::Text(_) => ClipboardKind::Text,
@@ -227,7 +244,8 @@ pub mod ffi {
 
         /// Writes the UTF-8 text payload into `out`. Returns `IncorrectEnumType` when
         /// the variant is `Extended` — call [`Clipboard::get_kind`] first to avoid that.
-        pub fn get_text(&self, out: &mut DiplomatWriteable) -> Result<(), Box<IronVncError>> {
+        #[diplomat::attr(auto, getter = "text")]
+        pub fn get_text(&self, out: &mut DiplomatWrite) -> Result<(), Box<IronVncError>> {
             match &self.0 {
                 ironvnc_clipboard_types::Clipboard::Text(text) => {
                     let _ = write!(out, "{text}");

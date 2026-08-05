@@ -15,7 +15,7 @@ pub mod ffi {
         }
     }
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct ImgVecRgbU8(pub Option<ironvnc::graphics::ImgVec<ironvnc::graphics::RGB8>>);
 
     #[diplomat::opaque]
@@ -54,22 +54,27 @@ pub mod ffi {
             Ok(Box::new(Self(img_region)))
         }
 
+        #[diplomat::attr(auto, getter = "width")]
         pub fn get_width(&self) -> usize {
             self.0.width().get()
         }
 
+        #[diplomat::attr(auto, getter = "height")]
         pub fn get_height(&self) -> usize {
             self.0.height().get()
         }
 
+        #[diplomat::attr(auto, getter = "top")]
         pub fn get_top(&self) -> usize {
             self.0.top()
         }
 
+        #[diplomat::attr(auto, getter = "left")]
         pub fn get_left(&self) -> usize {
             self.0.left()
         }
 
+        #[diplomat::attr(auto, getter = "rgb_buf")]
         pub fn get_rgb_buf(&self) -> Box<VecU8> {
             let pixels = self.0.pixels();
             let buf = pixels.buf();
@@ -82,6 +87,7 @@ pub mod ffi {
             Box::new(VecU8(res))
         }
 
+        #[diplomat::attr(auto, getter = "rgba_buf")]
         pub fn get_rgba_buf(&self) -> Box<VecU8> {
             let pixels = self.0.pixels();
             let buf = pixels.buf();

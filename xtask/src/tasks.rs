@@ -719,6 +719,10 @@ pub fn web_build(sh: &Shell, wasm_pack_dev: bool, features: Option<&str>) -> any
     Ok(())
 }
 
+pub fn ffi_install(sh: &Shell) -> anyhow::Result<()> {
+    crate::ffi::install(sh)
+}
+
 pub fn ffi_build_bindings(sh: &Shell) -> anyhow::Result<()> {
     crate::ffi::build_bindings(sh, false)
 }

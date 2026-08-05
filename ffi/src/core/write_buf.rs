@@ -2,7 +2,7 @@
 pub mod ffi {
     use crate::utils::ffi::SliceU8;
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct WriteBuf(pub ironvnc::core::WriteBuf);
 
     impl WriteBuf {

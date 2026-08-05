@@ -60,8 +60,8 @@ class IronVnc
             var responseSlice = writeBuf.Filled();
             await framed.Write(responseSlice);
 
-            var connectorState = connector.GetState();
-            var stateType = connectorState.GetEnumType();
+            var connectorState = connector.State;
+            var stateType = connectorState.EnumType;
             if (stateType == ClientConnectorStateEnum.ExchangeSecurity)
             {
                 Console.WriteLine("ExchangeSecurity");
@@ -74,7 +74,7 @@ class IronVnc
             else if (stateType == ClientConnectorStateEnum.Connected)
             {
                 Console.WriteLine("Connected");
-                var connectedResult = connectorState.GetConnected();
+                var connectedResult = connectorState.Connected;
                 var result = ConnectResult.Connected(connectedResult);
                 return result;
             }
@@ -200,10 +200,10 @@ class IronVnc
     )
     {
         Console.WriteLine("Ignite session");
-        var serverInit = connectResult.connected.GetServerInit();
+        var serverInit = connectResult.connected.ServerInit;
         var builder = SessionBuilder.New(serverInit);
-        var protocolVersion = connectResult.connected.GetVersion()!;
-        var authenticatedData = connectResult.connected.GetAuthenticatedData();
+        var protocolVersion = connectResult.connected.Version!;
+        var authenticatedData = connectResult.connected.AuthenticatedData;
 
         builder.WithDefaultEncoding();
         builder.WithPreset(Preset.NewRfc6143());
@@ -211,7 +211,7 @@ class IronVnc
         builder.WithDefaultEncodingFilter(protocolVersion);
         builder.WithDesktopSize(width, height);
 
-        if (protocolVersion.GetVersionConst() == ProtocolVersionConst.VArd)
+        if (protocolVersion.VersionConst == ProtocolVersionConst.VArd)
         {
             if (authenticatedData == null)
             {
@@ -248,28 +248,28 @@ class IronVnc
             {
                 break;
             }
-            var type = sessionEvent.GetEnumType();
+            var type = sessionEvent.EnumType;
 
             if (type == SessionEventEnum.FramebufferUpdated)
             {
-                var frameBufferUpdated = sessionEvent.GetFramebufferUpdated();
-                var frameBuffer = session.GetCtx().GetFrameBuffer();
+                var frameBufferUpdated = sessionEvent.FramebufferUpdated;
+                var frameBuffer = session.FrameBuffer;
 
-                if (frameBufferUpdated.GetWidth() == 0)
+                if (frameBufferUpdated.Width == 0)
                 {
                     continue;
                 }
 
                 var img = frameBuffer.ToOwnedSubImage(
-                    frameBufferUpdated.GetLeft(),
-                    frameBufferUpdated.GetTop(),
-                    frameBufferUpdated.GetWidth(),
-                    frameBufferUpdated.GetHeight()
+                    frameBufferUpdated.Left,
+                    frameBufferUpdated.Top,
+                    frameBufferUpdated.Width,
+                    frameBufferUpdated.Height
                 );
 
                 var imgRegion = ImgRegion.New(
-                    frameBufferUpdated.GetLeft(),
-                    frameBufferUpdated.GetTop(),
+                    frameBufferUpdated.Left,
+                    frameBufferUpdated.Top,
                     img
                 );
 
@@ -277,12 +277,12 @@ class IronVnc
             }
             else if (type == SessionEventEnum.FramebufferSetResizing)
             {
-                var setResizing = sessionEvent.GetFramebufferSetResizing();
+                var setResizing = sessionEvent.FramebufferSetResizing;
                 FrameBufferSetResizingEvent?.Invoke(this, setResizing);
             }
             else if (type == SessionEventEnum.FramebufferResized)
             {
-                var setResized = sessionEvent.GetFramebufferResized();
+                var setResized = sessionEvent.FramebufferResized;
                 FramebufferResizedEvent?.Invoke(this, setResized);
             }
             else if (type == SessionEventEnum.Callback)
@@ -299,7 +299,7 @@ class IronVnc
             }
             else if (type == SessionEventEnum.NewDisplaysAvailable)
             {
-                var displays = session.Ctx.GetDisplays();
+                var displays = session.Displays;
                 NewDisplaysAvailableEvent?.Invoke(this, displays);
             }
             else

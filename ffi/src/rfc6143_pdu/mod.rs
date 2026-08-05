@@ -17,6 +17,7 @@ pub mod ffi {
                 .map(Box::new)?)
         }
 
+        #[diplomat::attr(auto, getter = "version_const")]
         pub fn get_version_const(&self) -> ProtocolVersionConst {
             match self.0 {
                 ironvnc::rfc6143_pdu::handshake::ProtocolVersion::V3_3 => ProtocolVersionConst::V3_3,

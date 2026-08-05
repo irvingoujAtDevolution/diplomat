@@ -24,18 +24,22 @@ pub mod ffi {
             self.0.is_valid()
         }
 
+        #[diplomat::attr(auto, getter = "hotspot_x")]
         pub fn get_hotspot_x(&self) -> u16 {
             self.0.hotspot_x()
         }
 
+        #[diplomat::attr(auto, getter = "hotspot_y")]
         pub fn get_hotspot_y(&self) -> u16 {
             self.0.hotspot_y()
         }
 
+        #[diplomat::attr(auto, getter = "width")]
         pub fn get_width(&self) -> u16 {
             self.0.width()
         }
 
+        #[diplomat::attr(auto, getter = "height")]
         pub fn get_height(&self) -> u16 {
             self.0.height()
         }
@@ -44,6 +48,7 @@ pub mod ffi {
         /// to size the byte buffer passed to [`PointerIcon::fill_pixels_rgba`]. Reads
         /// the actual buffer length rather than recomputing from `width * height`, so
         /// stays correct even if the icon is in a half-initialized state.
+        #[diplomat::attr(auto, getter = "pixels_byte_len")]
         pub fn get_pixels_byte_len(&self) -> usize {
             self.0.pixels_rgba().len() * 4
         }

@@ -9,7 +9,7 @@ pub mod ffi {
     use tracing::debug;
 
     use super::to_keysym;
-    use crate::error::ffi::IronVncError;
+    use crate::error::ffi::{IronVncError, IronVncErrorKind};
     pub enum NamedKey {
         Backspace,
         Tab,
@@ -192,13 +192,14 @@ pub mod ffi {
             }))
         }
 
-        pub fn from_char(c: char) -> Box<Key> {
-            debug!(?c, "Creating key from char");
+        pub fn from_char(c: u32) -> Result<Box<Key>, Box<IronVncError>> {
+            debug!(c, "Creating key from char");
+            let c = char::from_u32(c).ok_or(IronVncErrorKind::Generic)?;
             let res = Box::new(Key {
                 keysym: Keysym::from_char(c),
             });
             debug!(?res, "Created key from char");
-            res
+            Ok(res)
         }
 
         /// Creates a key from a raw X11 keysym value. Unlike `from_char`, this accepts the full

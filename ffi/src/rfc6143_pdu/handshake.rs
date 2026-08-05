@@ -15,6 +15,7 @@ pub mod ffi {
                 .map(Box::new)?)
         }
 
+        #[diplomat::attr(auto, getter = "enum_type")]
         pub fn get_enum_type(&self) -> SecurityListV37Enum {
             match self.0 {
                 ironvnc::rfc6143_pdu::handshake::SecurityListV37::Success { .. } => SecurityListV37Enum::Success,
@@ -22,6 +23,7 @@ pub mod ffi {
             }
         }
 
+        #[diplomat::attr(auto, getter = "success")]
         pub fn get_success(&self) -> Result<Box<SecurityListV37Success>, Box<IronVncError>> {
             match &self.0 {
                 ironvnc::rfc6143_pdu::handshake::SecurityListV37::Success { security_types } => {
@@ -33,6 +35,7 @@ pub mod ffi {
             }
         }
 
+        #[diplomat::attr(auto, getter = "failure")]
         pub fn get_failure(&'a self) -> Result<Box<SecurityListV37Failure<'a>>, Box<IronVncError>> {
             match &self.0 {
                 ironvnc::rfc6143_pdu::handshake::SecurityListV37::Failure { reason } => {
@@ -68,6 +71,7 @@ pub mod ffi {
                 .map(Box::new)?)
         }
 
+        #[diplomat::attr(auto, getter = "enum_type")]
         pub fn get_enum_type(&self) -> SecurityChoiceV33Enum {
             match self.0 {
                 ironvnc::rfc6143_pdu::handshake::SecurityChoiceV33::Success { .. } => SecurityChoiceV33Enum::Success,
@@ -75,6 +79,7 @@ pub mod ffi {
             }
         }
 
+        #[diplomat::attr(auto, getter = "success")]
         pub fn get_success(&self) -> Result<Box<SecurityChoiceV33Success>, Box<IronVncError>> {
             match &self.0 {
                 ironvnc::rfc6143_pdu::handshake::SecurityChoiceV33::Success { security_type } => {
@@ -86,6 +91,7 @@ pub mod ffi {
             }
         }
 
+        #[diplomat::attr(auto, getter = "failure")]
         pub fn get_failure(&'a self) -> Result<Box<SecurityChoiceV33Failure<'a>>, Box<IronVncError>> {
             match &self.0 {
                 ironvnc::rfc6143_pdu::handshake::SecurityChoiceV33::Failure { reason } => {

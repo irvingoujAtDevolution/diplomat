@@ -68,6 +68,7 @@ fn main() -> anyhow::Result<()> {
         Action::CovReportGitHub { repo, pr } => tasks::cov_report_github(&sh, &repo, pr)?,
         Action::CovGrcov => tasks::cov_grcov(&sh)?,
         Action::Clean => tasks::clean_workspace(&sh)?,
+        Action::FfiInstall => tasks::ffi_install(&sh)?,
         Action::FfiBuildBindings => tasks::ffi_build_bindings(&sh)?,
         Action::FfiBuildDll { release } => tasks::ffi_build_dll(&sh, release)?,
     }

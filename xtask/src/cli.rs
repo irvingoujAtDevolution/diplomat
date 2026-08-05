@@ -35,6 +35,10 @@ TASKS:
   cov report-gh --repo <REPO_NAME> --pr <PR_ID>
                       Generates a coverage report, posting a comment in GitHub PR
   cov grcov           Generates a nice HTML report using code-coverage data from tests and fuzz targets
+  ffi install         Installs the pinned diplomat-tool used to generate the C# bindings
+  ffi bindings        Regenerates the C# bindings (requires `ffi install` first)
+  ffi build [--release]
+                      Builds the native FFI dynamic library
   clean               Clean workspace
 ";
 
@@ -81,6 +85,7 @@ pub enum Action {
     },
     CovGrcov,
     Clean,
+    FfiInstall,
     FfiBuildDll {
         release: bool,
     },
@@ -156,6 +161,7 @@ pub fn parse_args() -> anyhow::Result<Args> {
                 None | Some(_) => anyhow::bail!("Unknown cov action"),
             },
             Some("ffi") => match args.subcommand()?.as_deref() {
+                Some("install") => Action::FfiInstall,
                 Some("bindings") => Action::FfiBuildBindings,
                 Some("build") => Action::FfiBuildDll {
                     release: args.contains("--release"),

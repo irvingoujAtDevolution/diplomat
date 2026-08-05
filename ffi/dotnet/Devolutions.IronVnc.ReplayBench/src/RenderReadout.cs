@@ -39,10 +39,10 @@ public sealed class RenderReadout
     /// </summary>
     public void Process(Session session, FramebufferUpdated update, uint fbWidth, uint fbHeight)
     {
-        var left = (nuint)update.GetLeft();
-        var top = (nuint)update.GetTop();
-        var w = (nuint)update.GetWidth();
-        var h = (nuint)update.GetHeight();
+        var left = (nuint)update.Left;
+        var top = (nuint)update.Top;
+        var w = (nuint)update.Width;
+        var h = (nuint)update.Height;
 
         // Skip zero-area dirty rects (nothing to copy; the FFI treats them as a no-op anyway).
         if (w == 0 || h == 0)

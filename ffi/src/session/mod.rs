@@ -15,7 +15,7 @@ pub mod ffi {
     use crate::utils::ffi::{Bytes, OptionalUsize};
     use crate::{borrow, consume};
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct Session(pub ironvnc::session::Session);
 
     impl Session {
@@ -29,6 +29,7 @@ pub mod ffi {
             Ok(event)
         }
 
+        #[diplomat::attr(auto, setter = "resolution_quality")]
         pub fn set_resolution_quality(&mut self, resolution_quality: ResolutionQuality) {
             self.0.ctx_mut().resolution_quality = resolution_quality.into();
         }
@@ -106,6 +107,7 @@ pub mod ffi {
             Ok(frame.map(|frame| Box::new(Bytes(frame))))
         }
 
+        #[diplomat::attr(auto, getter = "frame_buffer")]
         pub fn get_frame_buffer(&self) -> Box<FrameBuffer> {
             Box::new(FrameBuffer(self.0.ctx().framebuffer.clone()))
         }
@@ -115,6 +117,7 @@ pub mod ffi {
         /// state; subsequent server updates will not mutate it. Re-fetch after each
         /// [`crate::session::event::ffi::SessionEventEnum::PointerIconChanged`] event
         /// to pick up the new sprite.
+        #[diplomat::attr(auto, getter = "pointer_icon")]
         pub fn get_pointer_icon(&self) -> Box<PointerIcon> {
             Box::new(PointerIcon(self.0.ctx().pointer_icon.clone()))
         }
@@ -178,12 +181,13 @@ pub mod ffi {
             Ok(())
         }
 
+        #[diplomat::attr(auto, getter = "displays")]
         pub fn get_displays(&self) -> Box<Displays> {
             Box::new(Displays(self.0.ctx().displays.clone().into_iter().collect()))
         }
     }
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct ReadyToProcess(pub Option<ironvnc::session::ReadyToProcess>);
 
     impl ReadyToProcess {
@@ -192,7 +196,7 @@ pub mod ffi {
         }
     }
 
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     pub struct Displays(Vec<(u32, ironvnc::session::DisplayCtx)>);
 
     impl Displays {
@@ -210,18 +214,22 @@ pub mod ffi {
     }
 
     impl DisplayCtxWithId {
+        #[diplomat::attr(auto, getter = "id")]
         pub fn get_id(&self) -> u32 {
             self.id
         }
 
+        #[diplomat::attr(auto, getter = "width")]
         pub fn get_width(&self) -> usize {
             self.display_ctx.width
         }
 
+        #[diplomat::attr(auto, getter = "height")]
         pub fn get_height(&self) -> usize {
             self.display_ctx.height
         }
 
+        #[diplomat::attr(auto, getter = "scale_factor")]
         pub fn get_scale_factor(&self) -> f64 {
             self.display_ctx.scale_factor
         }

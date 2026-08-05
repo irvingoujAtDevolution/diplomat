@@ -65,7 +65,7 @@ struct IronVncErrorInner {
 pub mod ffi {
     use core::fmt::Write as _;
 
-    use diplomat_runtime::DiplomatWriteable;
+    use diplomat_runtime::DiplomatWrite;
 
     #[derive(Debug, thiserror::Error)]
     pub enum IronVncErrorKind {
@@ -99,12 +99,13 @@ pub mod ffi {
 
     impl IronVncError {
         /// Returns the error as a string.
-        pub fn to_display(&self, writeable: &mut DiplomatWriteable) {
+        pub fn to_display(&self, writeable: &mut DiplomatWrite) {
             let _ = write!(writeable, "{}", self.0.repr);
             writeable.flush();
         }
 
         /// Returns the error kind.
+        #[diplomat::attr(auto, getter = "kind")]
         pub fn get_kind(&self) -> IronVncErrorKind {
             self.0.kind
         }
