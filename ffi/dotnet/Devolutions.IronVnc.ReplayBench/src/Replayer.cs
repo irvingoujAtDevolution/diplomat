@@ -387,8 +387,7 @@ public static class Replayer
         using var region = ImgRegion.New(0, 0, img);
         using var vec = region.RgbBuf;
 
-        var bytes = new byte[vec.Len()];
-        vec.Fill(bytes);
+        var bytes = vec.Clone();
 
         var hashBytes = Crc32.Hash(bytes);
         // System.IO.Hashing.Crc32.Hash returns the digest little-endian. Read it as LE explicitly

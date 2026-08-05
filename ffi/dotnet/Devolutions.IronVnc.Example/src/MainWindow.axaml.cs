@@ -5,8 +5,8 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Devolutions.IronVnc.Diplomat;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using Image = Avalonia.Controls.Image;
 
 namespace Devolutions.IronVnc.Example;
@@ -72,10 +72,8 @@ public partial class MainWindow : Window
             var width = imgRegion.Width;
             var top = imgRegion.Top;
             var left = imgRegion.Left;
-            var buffer = imgRegion.RgbaBuf;
-            var bufferBytes = new byte[buffer.Len()];
-            buffer.Fill(bufferBytes);
-            render(top, left, height, width, bufferBytes);
+            using var buffer = imgRegion.RgbaBuf;
+            render(top, left, height, width, buffer);
         };
 
         ironVnc.FramebufferResizedEvent += (sender, resized) =>
@@ -203,19 +201,20 @@ public partial class MainWindow : Window
         nuint left,
         nuint height,
         nuint width,
-        byte[] buffer
+        RustVec buffer
     )
     {
-        if ((int)(height * width * 4) != buffer.Length)
-        {
-            throw new ArgumentException(
-                "Buffer length does not match width and height"
-                );
-        };
         Dispatcher.UIThread.Invoke(() =>
         {
             try
             {
+                if ((int)(height * width * 4) != buffer.Length)
+                {
+                    throw new ArgumentException(
+                        "Buffer length does not match width and height"
+                    );
+                }
+
                 if (canvas is not { Source: WriteableBitmap writableBitmap })
                 {
                     throw new Exception("Canvas source is not a WritableBitmap");  
@@ -225,24 +224,25 @@ public partial class MainWindow : Window
                 {
                     unsafe
                     {
-                        var bitmapSpan = new Span<byte>((void*)bitmap.Address, bitmap.Size.Width * bitmap.Size.Height * 4);
-                        for (var row = top; row < (top + height); row++)
+                        buffer.WithSpan(bufferSpan =>
                         {
-                            for (var col = left; col < (left + width); col++)
+                            var bitmapSpan = new Span<byte>((void*)bitmap.Address, bitmap.Size.Width * bitmap.Size.Height * 4);
+                            for (var row = top; row < (top + height); row++)
                             {
-                                int rowInt = (int)row;
-                                int colInt = (int)col;
-                                int bitIndex = (rowInt * bitmap.Size.Width + colInt) * 4;
+                                for (var col = left; col < (left + width); col++)
+                                {
+                                    int rowInt = (int)row;
+                                    int colInt = (int)col;
+                                    int bitIndex = (rowInt * bitmap.Size.Width + colInt) * 4;
 
+                                    int bufferRowInt = rowInt - (int)top;
+                                    int bufferColInt = colInt - (int)left;
+                                    int bufferIndex = (bufferRowInt * (int)width + bufferColInt) * 4;
 
-                                int bufferRowInt = rowInt - (int)top;
-                                int bufferColInt = colInt - (int)left;
-                                int bufferIndex = (bufferRowInt * (int)width + bufferColInt) * 4;
-
-                                IntPtr bitmapAddrAtIndex = bitmap.Address + bitIndex;
-                                Marshal.Copy(buffer, bufferIndex, bitmapAddrAtIndex, 4);
+                                    bufferSpan.Slice(bufferIndex, 4).CopyTo(bitmapSpan.Slice(bitIndex, 4));
+                                }
                             }
-                        }
+                        });
                     }
 
                     canvas!.InvalidateVisual();

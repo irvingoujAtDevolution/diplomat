@@ -58,14 +58,11 @@ public partial class ServerRsaKey: IDisposable
         _edges = edges;
     }
 
-    /// <returns>
-    /// A <c>SliceU8</c> allocated on Rust side.
-    /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
     /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
     /// </remarks>
-    public SliceU8 Modulus()
+    public DiplomatBorrowedSpan<byte> Modulus()
     {
         unsafe
         {
@@ -73,20 +70,17 @@ public partial class ServerRsaKey: IDisposable
             {
                 throw new ObjectDisposedException("ServerRsaKey");
             }
-            Raw.SliceU8* result = Raw.ServerRsaKey.Modulus(AsFFI());
+            var result = Raw.ServerRsaKey.Modulus(AsFFI());
             GC.KeepAlive(this);
-            return new SliceU8(result, new object[] { this });
+            return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { this });
         }
     }
 
-    /// <returns>
-    /// A <c>SliceU8</c> allocated on Rust side.
-    /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
     /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
     /// </remarks>
-    public SliceU8 PublicExponent()
+    public DiplomatBorrowedSpan<byte> PublicExponent()
     {
         unsafe
         {
@@ -94,9 +88,9 @@ public partial class ServerRsaKey: IDisposable
             {
                 throw new ObjectDisposedException("ServerRsaKey");
             }
-            Raw.SliceU8* result = Raw.ServerRsaKey.PublicExponent(AsFFI());
+            var result = Raw.ServerRsaKey.PublicExponent(AsFFI());
             GC.KeepAlive(this);
-            return new SliceU8(result, new object[] { this });
+            return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { this });
         }
     }
 

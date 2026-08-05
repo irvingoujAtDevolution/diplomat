@@ -3,13 +3,12 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 
-use crate::bin_install::{get_local_binary_path, is_installed};
+use crate::bin_install::{CargoInstallOptions, cargo_install, get_local_binary_path, is_version_satisfied};
+use crate::bin_version::DIPLOMAT_TOOL;
 
-// The generated C# must be produced by the same diplomat the `ffi` crate compiles
-// against — a tool/macro mismatch silently emits ABI-skewed bindings. Both `install` and
-// `build_bindings` assert this version matches `ffi/Cargo.toml`, so a one-sided bump fails
-// loudly instead of generating skewed bindings.
-const DIPLOMAT_VERSION: &str = "0.16.0";
+// The generated C# must be produced by the pinned diplomat-tool while the FFI
+// crate remains in its compatible minor series. The tool and crate may use
+// different patch versions, but must remain in the same minor series.
 
 #[cfg(target_os = "windows")]
 const OUTPUT_LIB_NAME: &str = "ironvnc.dll";
@@ -33,41 +32,20 @@ const DOTNET_NATIVE_LIB_PATH: &str = "dependencies/runtimes/linux-x64/native/";
 const DOTNET_NATIVE_LIB_PATH: &str = "dependencies/runtimes/osx-x64/native/";
 
 pub(crate) fn install(sh: &xshell::Shell) -> anyhow::Result<()> {
-    install_diplomat_tool(sh)
-}
-
-fn install_diplomat_tool(sh: &xshell::Shell) -> anyhow::Result<()> {
     assert_version_matches_ffi_crate(sh)?;
-
-    trace!("Install diplomat-tool {DIPLOMAT_VERSION}");
-
-    // `--force` guarantees the binary on disk matches the requested version.
-    sh.cmd(crate::CARGO)
-        .arg("install")
-        .arg("--debug")
-        .arg("--locked")
-        .arg("--force")
-        .arg("--root")
-        .arg(crate::LOCAL_CARGO_ROOT)
-        .arg(format!("diplomat-tool@{DIPLOMAT_VERSION}"))
-        .run()?;
-
-    sh.write_file(diplomat_tool_version_marker(), DIPLOMAT_VERSION)
-        .context("record installed diplomat-tool version")?;
-
-    Ok(())
-}
-
-/// File recording which version the installed `diplomat-tool` was built from, so
-/// `build_bindings` can reject a tool left over from a different checkout.
-fn diplomat_tool_version_marker() -> PathBuf {
-    crate::local_cargo_root().join("diplomat-tool.version")
+    cargo_install(sh, &DIPLOMAT_TOOL, CargoInstallOptions::default())
 }
 
 /// Fails unless both diplomat dependency lines in `ffi/Cargo.toml` use
-/// `DIPLOMAT_VERSION` — a per-dependency check so a half-updated version can't slip through.
+/// the pinned `DIPLOMAT_TOOL`'s compatible minor series, so a half-updated
+/// version can't slip through.
 fn assert_version_matches_ffi_crate(sh: &xshell::Shell) -> anyhow::Result<()> {
     let ffi_cargo_toml = sh.read_file("ffi/Cargo.toml").context("read ffi/Cargo.toml")?;
+    let compatible_minor_version = DIPLOMAT_TOOL
+        .version
+        .rsplit_once('.')
+        .map(|(minor_version, _)| minor_version)
+        .context("parse pinned diplomat-tool version")?;
 
     for dep in ["diplomat", "diplomat-runtime"] {
         let line = ffi_cargo_toml
@@ -76,9 +54,8 @@ fn assert_version_matches_ffi_crate(sh: &xshell::Shell) -> anyhow::Result<()> {
             .with_context(|| format!("`{dep}` dependency not found in ffi/Cargo.toml"))?;
 
         anyhow::ensure!(
-            line.contains(DIPLOMAT_VERSION),
-            "ffi/Cargo.toml `{dep}` does not use DIPLOMAT_VERSION ({DIPLOMAT_VERSION}) — the tool \
-             and crate versions have drifted. Set both to the same diplomat version."
+            line.trim() == format!("{dep} = \"{compatible_minor_version}\""),
+            "ffi/Cargo.toml `{dep}` must use diplomat-tool's compatible {compatible_minor_version} series"
         );
     }
 
@@ -126,17 +103,16 @@ pub(crate) fn build_dynamic_lib(sh: &xshell::Shell, release: bool) -> anyhow::Re
 }
 
 pub(crate) fn build_bindings(sh: &xshell::Shell, skip_dotnet_build: bool) -> anyhow::Result<()> {
-    // Catch a crate version that drifted after the last `install`, before regenerating anything.
     assert_version_matches_ffi_crate(sh)?;
 
-    // A tool left over from an earlier version would silently regenerate ABI-skewed bindings,
-    // so require both the binary and the marker `install` wrote for this exact version.
-    let installed_version = sh.read_file(diplomat_tool_version_marker()).ok();
-    if !is_installed(sh, "diplomat-tool") || installed_version.as_deref().map(str::trim) != Some(DIPLOMAT_VERSION) {
-        anyhow::bail!("diplomat-tool is missing or has the wrong version. Run `cargo xtask ffi install`.");
+    if !is_version_satisfied(sh, &DIPLOMAT_TOOL)? {
+        anyhow::bail!(
+            "diplomat-tool is missing or does not satisfy {}. Run `cargo xtask ffi install`.",
+            DIPLOMAT_TOOL.version
+        );
     }
-    // Invoke by absolute path so a stray `diplomat-tool` on PATH can't shadow the pinned one.
-    let diplomat_tool = get_local_binary_path(sh, "diplomat-tool");
+    // Invoke by absolute path so a stray `diplomat-tool` on PATH cannot shadow the pinned local tool.
+    let diplomat_tool = get_local_binary_path(sh, &DIPLOMAT_TOOL);
 
     let dotnet_generated_path = "./dotnet/Devolutions.IronVnc/Generated/";
     let diplomat_config = "./dotnet-interop-conf.toml";
@@ -155,6 +131,23 @@ pub(crate) fn build_bindings(sh: &xshell::Shell, skip_dotnet_build: bool) -> any
         .arg("-c")
         .arg(diplomat_config)
         .run()?;
+
+    // Diplomat 0.16 narrows borrowed slice lengths without checking the
+    // `nuint` value first. Keep generated views within .NET Span limits.
+    let borrowed_span_path = generated_code_dir.join("DiplomatBorrowedSpan.cs");
+    let borrowed_span =
+        fs::read_to_string(&borrowed_span_path).with_context(|| format!("read {}", borrowed_span_path.display()))?;
+    let constructor = "    {\n        _ptr = ptr;\n        _len = (int)len;";
+    let guarded_constructor = "    {\n        if (len > (nuint)int.MaxValue)\n        {\n            throw new IndexOutOfRangeException(\"Borrowed Rust slice is too large for a .NET Span/Memory\");\n        }\n        _ptr = ptr;\n        _len = (int)len;";
+    anyhow::ensure!(
+        borrowed_span.contains(constructor),
+        "DiplomatBorrowedSpan constructor changed; update the generated length guard"
+    );
+    fs::write(
+        &borrowed_span_path,
+        borrowed_span.replacen(constructor, guarded_constructor, 1),
+    )
+    .with_context(|| format!("write {}", borrowed_span_path.display()))?;
 
     if skip_dotnet_build {
         return Ok(());

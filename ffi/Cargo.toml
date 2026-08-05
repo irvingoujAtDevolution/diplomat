@@ -20,8 +20,8 @@ doctest = false
 [dependencies]
 anyhow = "1.0"
 bytes = "1.11"
-diplomat = "=0.16.0"
-diplomat-runtime = "=0.16.0"
+diplomat = "0.16"
+diplomat-runtime = "0.16"
 ironvnc = { workspace = true, features = ["full"] }
 ironvnc-clipboard-types = { workspace = true }
 ironvnc-cfg.workspace = true

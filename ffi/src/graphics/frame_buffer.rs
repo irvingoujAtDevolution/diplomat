@@ -4,8 +4,6 @@ pub mod ffi {
 
     use crate::consume;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
-    use crate::utils::ffi::VecU8;
-
     #[diplomat::opaque]
     pub struct FrameBuffer(pub ironvnc::graphics::Framebuffer);
 
@@ -75,7 +73,7 @@ pub mod ffi {
         }
 
         #[diplomat::attr(auto, getter = "rgb_buf")]
-        pub fn get_rgb_buf(&self) -> Box<VecU8> {
+        pub fn get_rgb_buf(&self) -> Box<[u8]> {
             let pixels = self.0.pixels();
             let buf = pixels.buf();
             let mut res = Vec::with_capacity(buf.len() * 3);
@@ -84,11 +82,11 @@ pub mod ffi {
                 res.push(pixel.g);
                 res.push(pixel.b);
             });
-            Box::new(VecU8(res))
+            res.into_boxed_slice()
         }
 
         #[diplomat::attr(auto, getter = "rgba_buf")]
-        pub fn get_rgba_buf(&self) -> Box<VecU8> {
+        pub fn get_rgba_buf(&self) -> Box<[u8]> {
             let pixels = self.0.pixels();
             let buf = pixels.buf();
             let mut res = Vec::with_capacity(buf.len() * 4);
@@ -98,7 +96,7 @@ pub mod ffi {
                 res.push(pixel.b);
                 res.push(255);
             });
-            Box::new(VecU8(res))
+            res.into_boxed_slice()
         }
     }
 }

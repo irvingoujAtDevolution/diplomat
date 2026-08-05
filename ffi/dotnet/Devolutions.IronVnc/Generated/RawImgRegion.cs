@@ -25,10 +25,10 @@ internal partial struct ImgRegion
     internal static unsafe extern nuint GetLeft(ImgRegion* handle);
 
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "ImgRegion_get_rgb_buf", CallingConvention = CallingConvention.Cdecl)]
-    internal static unsafe extern VecU8* GetRgbBuf(ImgRegion* handle);
+    internal static unsafe extern DiplomatOwnedSliceU8 GetRgbBuf(ImgRegion* handle);
 
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "ImgRegion_get_rgba_buf", CallingConvention = CallingConvention.Cdecl)]
-    internal static unsafe extern VecU8* GetRgbaBuf(ImgRegion* handle);
+    internal static unsafe extern DiplomatOwnedSliceU8 GetRgbaBuf(ImgRegion* handle);
 
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "ImgRegion_destroy", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern void Destroy(ImgRegion* handle);

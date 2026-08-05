@@ -106,12 +106,12 @@ pub mod ffi {
     pub struct ServerRsaKey(pub ironvnc::connector::ServerRsaPublicKey);
 
     impl ServerRsaKey {
-        pub fn modulus<'a>(&'a self) -> Box<crate::utils::ffi::SliceU8<'a>> {
-            Box::new(crate::utils::ffi::SliceU8(&self.0.modulus))
+        pub fn modulus<'a>(&'a self) -> &'a [u8] {
+            &self.0.modulus
         }
 
-        pub fn public_exponent<'a>(&'a self) -> Box<crate::utils::ffi::SliceU8<'a>> {
-            Box::new(crate::utils::ffi::SliceU8(&self.0.public_exponent))
+        pub fn public_exponent<'a>(&'a self) -> &'a [u8] {
+            &self.0.public_exponent
         }
     }
 

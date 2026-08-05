@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Devolutions.IronVnc.Diplomat;
 
 namespace Devolutions.IronVnc;
 
@@ -137,10 +138,8 @@ public class Framed<TS> where TS : Stream
         await _stream.WriteAsync(memory);
     }
 
-    public async Task Write(SliceU8 buf)
+    public Task Write(DiplomatBorrowedSpan<byte> buf)
     {
-        var toWrite = new byte[buf.Len()];
-        buf.Fill(toWrite);
-        await Write(toWrite);
+        return Write(buf.Clone());
     }
 }

@@ -10,7 +10,7 @@ internal partial struct WriteBuf
 {
 
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "WriteBuf_filled", CallingConvention = CallingConvention.Cdecl)]
-    internal static unsafe extern SliceU8* Filled(WriteBuf* handle);
+    internal static unsafe extern DiplomatSliceU8 Filled(WriteBuf* handle);
 
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "WriteBuf_new", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern WriteBuf* New();

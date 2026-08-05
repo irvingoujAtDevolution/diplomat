@@ -54,10 +54,7 @@ public partial class ImgRegion: IDisposable
         }
     }
 
-    /// <returns>
-    /// A <c>VecU8</c> allocated on Rust side.
-    /// </returns>
-    public VecU8 RgbBuf
+    public RustVec RgbBuf
     {
         get
         {
@@ -67,17 +64,14 @@ public partial class ImgRegion: IDisposable
                 {
                     throw new ObjectDisposedException("ImgRegion");
                 }
-                Raw.VecU8* result = Raw.ImgRegion.GetRgbBuf(AsFFI());
+                var result = Raw.ImgRegion.GetRgbBuf(AsFFI());
                 GC.KeepAlive(this);
-                return new VecU8(result);
+                return new RustVec(result.Ptr, result.Len);
             }
         }
     }
 
-    /// <returns>
-    /// A <c>VecU8</c> allocated on Rust side.
-    /// </returns>
-    public VecU8 RgbaBuf
+    public RustVec RgbaBuf
     {
         get
         {
@@ -87,9 +81,9 @@ public partial class ImgRegion: IDisposable
                 {
                     throw new ObjectDisposedException("ImgRegion");
                 }
-                Raw.VecU8* result = Raw.ImgRegion.GetRgbaBuf(AsFFI());
+                var result = Raw.ImgRegion.GetRgbaBuf(AsFFI());
                 GC.KeepAlive(this);
-                return new VecU8(result);
+                return new RustVec(result.Ptr, result.Len);
             }
         }
     }
