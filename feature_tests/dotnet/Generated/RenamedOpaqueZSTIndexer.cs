@@ -8,9 +8,10 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class RenamedOpaqueZSTIndexer: IDisposable
+public partial class RenamedOpaqueZSTIndexer: IDisposable, IDiplomatBorrowSource
 {
     private unsafe RustHandle<Raw.RenamedOpaqueZSTIndexer> _inner;
+    private DiplomatLifetime _lifetime;
 
     /// <summary>
     /// Roots the wrappers this value borrows from so the GC cannot finalize
@@ -35,11 +36,6 @@ public partial class RenamedOpaqueZSTIndexer: IDisposable
         _edges = System.Array.Empty<object>();
     }
 
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
     internal unsafe RenamedOpaqueZSTIndexer(Raw.RenamedOpaqueZSTIndexer* handle, object[] edges)
     {
         _inner = RustHandle<Raw.RenamedOpaqueZSTIndexer>.Owned(handle, _destroy);
@@ -95,6 +91,46 @@ public partial class RenamedOpaqueZSTIndexer: IDisposable
         return _inner.Ptr;
     }
 
+    void IDiplomatBorrowSource.BeginBorrow()
+    {
+        _lifetime.BeginBorrow(nameof(RenamedOpaqueZSTIndexer));
+        int edgeIndex = 0;
+        try
+        {
+            for (; edgeIndex < _edges.Length; edgeIndex++)
+            {
+                if (_edges[edgeIndex] is IDiplomatBorrowSource source)
+                {
+                    source.BeginBorrow();
+                }
+            }
+        }
+        catch
+        {
+            for (int i = edgeIndex - 1; i >= 0; i--)
+            {
+                if (_edges[i] is IDiplomatBorrowSource source)
+                {
+                    source.EndBorrow();
+                }
+            }
+            _lifetime.EndBorrow();
+            throw;
+        }
+    }
+
+    void IDiplomatBorrowSource.EndBorrow()
+    {
+        for (int i = _edges.Length - 1; i >= 0; i--)
+        {
+            if (_edges[i] is IDiplomatBorrowSource source)
+            {
+                source.EndBorrow();
+            }
+        }
+        _lifetime.EndBorrow();
+    }
+
     /// <summary>
     /// Destroys the underlying object immediately.
     /// </summary>
@@ -107,6 +143,10 @@ public partial class RenamedOpaqueZSTIndexer: IDisposable
                 return;
             }
 
+            if (!_lifetime.TryDispose())
+            {
+                return;
+            }
             _inner.Release();
             _inner = default;
             // Unpin only after Release: Rust's Drop may still read the pinned buffer.

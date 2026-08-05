@@ -73,6 +73,56 @@ public class MyStringTests
         Assert.Equal("hello 餐", decoded);
     }
 
+    [Fact]
+    public void Borrow_RejectsUseAfterOwnerDispose()
+    {
+        MyString value = MyString.New(Array.Empty<byte>());
+        DiplomatBorrowedSpan<byte> view = value.Borrow();
+        value.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => view.WithSpan(_ => { }));
+        Assert.Throws<ObjectDisposedException>(() => view.Clone());
+    }
+
+    [Fact]
+    public void DefaultBorrowedSpan_IsEmpty()
+    {
+        DiplomatBorrowedSpan<byte> view = default;
+
+        Assert.Equal(0, view.Length);
+        view.WithSpan(span => Assert.True(span.IsEmpty));
+        Assert.Empty(view.Clone());
+    }
+
+    [Fact]
+    public void Borrow_WithSpan_RejectsOwnerDisposeDuringCallback()
+    {
+        MyString value = MyString.New(Utf8("still alive"));
+        DiplomatBorrowedSpan<byte> view = value.Borrow();
+
+        view.WithSpan(span =>
+        {
+            Assert.Equal("still alive", Utf8String(span));
+            Assert.Throws<InvalidOperationException>(() => value.Dispose());
+        });
+
+        Assert.Equal("still alive", value.Str);
+        value.Dispose();
+    }
+
+    [Fact]
+    public void Borrow_WithSpan_ReleasesOwnerAfterCallbackThrows()
+    {
+        MyString value = MyString.New(Utf8("still alive"));
+        DiplomatBorrowedSpan<byte> view = value.Borrow();
+
+        Assert.Throws<InvalidOperationException>(
+            () => view.WithSpan(_ => throw new InvalidOperationException("callback")));
+
+        value.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => view.Clone());
+    }
+
     // Tier1's precise liveness can drop the owning `MyString` local at its
     // last use (the `Borrow()` call). If the view's `_edges` didn't root it,
     // GC -> finalizer -> Destroy would free the owner out from under the

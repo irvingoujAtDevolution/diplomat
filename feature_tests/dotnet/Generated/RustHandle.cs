@@ -4,6 +4,59 @@ namespace Somelib.Diplomat;
 
 #nullable enable
 
+internal interface IDiplomatBorrowSource
+{
+    void BeginBorrow();
+    void EndBorrow();
+}
+
+internal struct DiplomatLifetime
+{
+    private const int Disposed = int.MinValue;
+    private int _state;
+
+    public void BeginBorrow(string objectName)
+    {
+        while (true)
+        {
+            int state = System.Threading.Volatile.Read(ref _state);
+            if (state < 0)
+            {
+                throw new ObjectDisposedException(objectName);
+            }
+            if (System.Threading.Interlocked.CompareExchange(ref _state, state + 1, state) == state)
+            {
+                return;
+            }
+        }
+    }
+
+    public void EndBorrow()
+    {
+        System.Threading.Interlocked.Decrement(ref _state);
+    }
+
+    public bool TryDispose()
+    {
+        while (true)
+        {
+            int state = System.Threading.Volatile.Read(ref _state);
+            if (state == Disposed)
+            {
+                return false;
+            }
+            if (state != 0)
+            {
+                throw new InvalidOperationException("Cannot dispose an object while its borrowed memory is in use");
+            }
+            if (System.Threading.Interlocked.CompareExchange(ref _state, Disposed, 0) == 0)
+            {
+                return true;
+            }
+        }
+    }
+}
+
 /// <summary>
 /// Frees a Rust-owned <typeparamref name="T"/> by calling its native
 /// destructor. Held by an owned <see cref="RustHandle{T}"/> so the handle can

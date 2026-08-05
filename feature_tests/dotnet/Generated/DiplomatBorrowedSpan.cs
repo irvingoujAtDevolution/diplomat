@@ -9,10 +9,10 @@ public delegate void DiplomatBorrowedSpanAction<T>(ReadOnlySpan<T> span) where T
 /// <summary>
 /// A zero-copy view over memory Rust still owns (a borrowed <c>&amp;str</c> /
 /// <c>&amp;[T]</c> return). Unlike <c>RustVec</c>, there's nothing to free
-/// here — Rust still owns this memory, so there's no <c>IDisposable</c> and
-/// no ownership race to guard against. <c>edges</c> roots whatever this was
-/// borrowed from (the receiver or an input parameter) so the GC can't
-/// collect it while this view is alive.
+/// here — Rust still owns this memory, so there's no <c>IDisposable</c>.
+/// <c>edges</c> roots whatever this was borrowed from (the receiver or
+/// an input parameter), and guards explicit disposal while the memory is in
+/// use.
 /// </summary>
 /// <remarks>
 /// This intentionally does not expose a public <c>Span</c>-returning
@@ -52,10 +52,69 @@ public readonly unsafe struct DiplomatBorrowedSpan<T> where T : unmanaged
         {
             throw new ArgumentNullException(nameof(action));
         }
-        action(new ReadOnlySpan<T>(_ptr, _len));
-        GC.KeepAlive(_edges);
+        BeginBorrow();
+        try
+        {
+            action(new ReadOnlySpan<T>(_ptr, _len));
+        }
+        finally
+        {
+            EndBorrow();
+            GC.KeepAlive(_edges);
+        }
     }
 
     /// <summary>An explicit, independent copy — never implicit.</summary>
-    public T[] Clone() => new ReadOnlySpan<T>(_ptr, _len).ToArray();
+    public T[] Clone()
+    {
+        BeginBorrow();
+        try
+        {
+            return new ReadOnlySpan<T>(_ptr, _len).ToArray();
+        }
+        finally
+        {
+            EndBorrow();
+            GC.KeepAlive(_edges);
+        }
+    }
+
+    private void BeginBorrow()
+    {
+        object[] edges = _edges ?? Array.Empty<object>();
+        int edgeIndex = 0;
+        try
+        {
+            for (; edgeIndex < edges.Length; edgeIndex++)
+            {
+                if (edges[edgeIndex] is IDiplomatBorrowSource source)
+                {
+                    source.BeginBorrow();
+                }
+            }
+        }
+        catch
+        {
+            for (int i = edgeIndex - 1; i >= 0; i--)
+            {
+                if (edges[i] is IDiplomatBorrowSource source)
+                {
+                    source.EndBorrow();
+                }
+            }
+            throw;
+        }
+    }
+
+    private void EndBorrow()
+    {
+        object[] edges = _edges ?? Array.Empty<object>();
+        for (int i = edges.Length - 1; i >= 0; i--)
+        {
+            if (edges[i] is IDiplomatBorrowSource source)
+            {
+                source.EndBorrow();
+            }
+        }
+    }
 }

@@ -2619,6 +2619,21 @@ mod test {
             "expected a borrowed-span property, got:
 {config}"
         );
+        assert!(
+            config.contains("IDiplomatBorrowSource") && config.contains("_lifetime.TryDispose()"),
+            "borrow sources must guard disposal while their memory is in use:
+{config}"
+        );
+        let span = files
+            .get("DiplomatBorrowedSpan.cs")
+            .expect("expected DiplomatBorrowedSpan.cs output");
+        assert!(
+            span.matches("BeginBorrow();").count() >= 2
+                && span.matches("finally").count() >= 2
+                && span.matches("GC.KeepAlive(_edges);").count() >= 2,
+            "WithSpan and Clone must guard their source and keep edges alive through cleanup:
+{span}"
+        );
     }
 
     // Every text encoding presents as `string`, which is the one place the
