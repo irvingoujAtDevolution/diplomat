@@ -10,13 +10,24 @@ namespace Somelib;
 
 public partial class RenamedTestOpaque : IDisposable
 {
+    // Shared lifecycle state: pointer + ownership + retained dependencies.
     private unsafe RustHandle<Raw.RenamedTestOpaque> _inner;
 
+    /// <summary>
+    /// Wraps a prebuilt handle state for this opaque.
+    /// </summary>
+    /// <remarks>
+    /// The state already captures ownership (owned vs borrowed) and dependency
+    /// retention. Never create two owned states for the same native pointer.
+    /// </remarks>
     internal unsafe RenamedTestOpaque(RustHandle<Raw.RenamedTestOpaque> inner)
     {
         _inner = inner;
     }
 
+    /// <summary>
+    /// Leases a stable pointer for one native call.
+    /// </summary>
     internal unsafe RustCallHandle<Raw.RenamedTestOpaque> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
@@ -26,6 +37,6 @@ public partial class RenamedTestOpaque : IDisposable
     public void Dispose()
     {
         _inner.Dispose();
-        _inner = default;
+        _inner = default; // Drop this wrapper's managed state reference now; physical native destruction may wait for dependents.
     }
 }

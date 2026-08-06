@@ -10,6 +10,7 @@ namespace Somelib;
 
 public partial class Bar : IDisposable
 {
+    // Shared lifecycle state: pointer + ownership + retained dependencies.
     private unsafe RustHandle<Raw.Bar> _inner;
 
     /// <returns>
@@ -33,11 +34,21 @@ public partial class Bar : IDisposable
         }
     }
 
+    /// <summary>
+    /// Wraps a prebuilt handle state for this opaque.
+    /// </summary>
+    /// <remarks>
+    /// The state already captures ownership (owned vs borrowed) and dependency
+    /// retention. Never create two owned states for the same native pointer.
+    /// </remarks>
     internal unsafe Bar(RustHandle<Raw.Bar> inner)
     {
         _inner = inner;
     }
 
+    /// <summary>
+    /// Leases a stable pointer for one native call.
+    /// </summary>
     internal unsafe RustCallHandle<Raw.Bar> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
@@ -47,6 +58,6 @@ public partial class Bar : IDisposable
     public void Dispose()
     {
         _inner.Dispose();
-        _inner = default;
+        _inner = default; // Drop this wrapper's managed state reference now; physical native destruction may wait for dependents.
     }
 }

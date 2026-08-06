@@ -6,8 +6,14 @@ namespace {{ namespace }}.Diplomat;
 
 #nullable enable
 
+/// <summary>
+/// Releases a Rust-owned pointer.
+/// </summary>
 internal unsafe delegate void RustDestructor<T>(T* ptr) where T : unmanaged;
 
+/// <summary>
+/// Dependency handles already AddRef'd for transfer into a new state.
+/// </summary>
 internal readonly struct RustDependencyList
 {
     internal static readonly RustDependencyList Empty = new(
@@ -52,6 +58,10 @@ internal static class RustDependencyHelpers
     }
 }
 
+/// <summary>
+/// Acquires dependency AddRefs before native calls, then transfers them into
+/// a returned handle state on success (or rolls back on failure/throw).
+/// </summary>
 internal ref struct RustDependencyTransaction
 {
     private SafeHandle?[]? _acquired;
@@ -319,6 +329,9 @@ internal readonly unsafe struct RustHandle<T> where T : unmanaged
         return RustCallHandle<T>.Acquire(state);
     }
 
+    /// <summary>
+    /// Creates an owning handle: disposal runs <paramref name="destructor"/>.
+    /// </summary>
     internal static RustHandle<T> Owned(T* ptr, RustDestructor<T> destructor)
     {
         return Owned(ptr, destructor, RustDependencyList.Empty);
@@ -333,6 +346,9 @@ internal readonly unsafe struct RustHandle<T> where T : unmanaged
         return Create(ptr, destructor, dependencies, destroyOnFailure: true);
     }
 
+    /// <summary>
+    /// Creates a borrowed handle: disposal never destroys <paramref name="ptr"/>.
+    /// </summary>
     internal static RustHandle<T> Borrowed(T* ptr)
     {
         return Borrowed(ptr, RustDependencyList.Empty);
@@ -354,8 +370,8 @@ internal readonly unsafe struct RustHandle<T> where T : unmanaged
         int dependencyCount = dependencies.Count;
         try
         {
-            // If wrapper allocation fails after this factory returns, this
-            // SafeHandle state is still finalized and will destroy/release.
+            // If wrapper allocation fails after this returns, the SafeHandle
+            // finalizer still runs and cleans pointer/dependencies exactly once.
             return new RustHandle<T>(
                 new RustResourceHandle<T>(ptr, destructor, dependencyArray, dependencyCount)
             );

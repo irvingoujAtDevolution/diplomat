@@ -10,8 +10,16 @@ namespace Somelib;
 
 public partial class FinalizerMultiFactory : IDisposable
 {
+    // Shared lifecycle state: pointer + ownership + retained dependencies.
     private unsafe RustHandle<Raw.FinalizerMultiFactory> _inner;
 
+    /// <summary>
+    /// Wraps a prebuilt handle state for this opaque.
+    /// </summary>
+    /// <remarks>
+    /// The state already captures ownership (owned vs borrowed) and dependency
+    /// retention. Never create two owned states for the same native pointer.
+    /// </remarks>
     internal unsafe FinalizerMultiFactory(RustHandle<Raw.FinalizerMultiFactory> inner)
     {
         _inner = inner;
@@ -68,6 +76,9 @@ public partial class FinalizerMultiFactory : IDisposable
         }
     }
 
+    /// <summary>
+    /// Leases a stable pointer for one native call.
+    /// </summary>
     internal unsafe RustCallHandle<Raw.FinalizerMultiFactory> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
@@ -77,6 +88,6 @@ public partial class FinalizerMultiFactory : IDisposable
     public void Dispose()
     {
         _inner.Dispose();
-        _inner = default;
+        _inner = default; // Drop this wrapper's managed state reference now; physical native destruction may wait for dependents.
     }
 }

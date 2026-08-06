@@ -10,8 +10,16 @@ namespace Somelib;
 
 public partial class Float64Vec : IDisposable
 {
+    // Shared lifecycle state: pointer + ownership + retained dependencies.
     private unsafe RustHandle<Raw.Float64Vec> _inner;
 
+    /// <summary>
+    /// Wraps a prebuilt handle state for this opaque.
+    /// </summary>
+    /// <remarks>
+    /// The state already captures ownership (owned vs borrowed) and dependency
+    /// retention. Never create two owned states for the same native pointer.
+    /// </remarks>
     internal unsafe Float64Vec(RustHandle<Raw.Float64Vec> inner)
     {
         _inner = inner;
@@ -61,6 +69,9 @@ public partial class Float64Vec : IDisposable
         }
     }
 
+    /// <summary>
+    /// Leases a stable pointer for one native call.
+    /// </summary>
     internal unsafe RustCallHandle<Raw.Float64Vec> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
@@ -70,6 +81,6 @@ public partial class Float64Vec : IDisposable
     public void Dispose()
     {
         _inner.Dispose();
-        _inner = default;
+        _inner = default; // Drop this wrapper's managed state reference now; physical native destruction may wait for dependents.
     }
 }
