@@ -151,18 +151,7 @@ internal ref struct RustDependencyTransaction
     }
 }
 
-internal abstract class RustResourceHandle : SafeHandle
-{
-    protected RustResourceHandle(IntPtr ptr)
-        : base(IntPtr.Zero, ownsHandle: true)
-    {
-        SetHandle(ptr);
-    }
-
-    public abstract override bool IsInvalid { get; }
-}
-
-internal unsafe sealed class RustResourceHandle<T> : RustResourceHandle where T : unmanaged
+internal unsafe sealed class RustResourceHandle<T> : SafeHandle where T : unmanaged
 {
     private readonly RustDestructor<T>? _destructor;
     private SafeHandle?[] _dependencies;
@@ -176,18 +165,17 @@ internal unsafe sealed class RustResourceHandle<T> : RustResourceHandle where T 
         SafeHandle?[] dependencies,
         int dependencyCount
     )
-        : base((IntPtr)ptr)
+        : base(IntPtr.Zero, ownsHandle: true)
     {
         _destructor = destructor;
         _dependencies = dependencies;
         _dependencyCount = dependencyCount;
         _pointer = (IntPtr)ptr;
-        _cleanupArmed = 0;
-
         _cleanupArmed = 1;
+        SetHandle((IntPtr)ptr);
     }
 
-    public override bool IsInvalid => Volatile.Read(ref _cleanupArmed) == 0 && handle == IntPtr.Zero;
+    public override bool IsInvalid => Volatile.Read(ref _cleanupArmed) == 0;
 
     internal IntPtr Pointer => Volatile.Read(ref _pointer);
 

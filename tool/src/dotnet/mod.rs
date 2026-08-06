@@ -826,9 +826,12 @@ mod test {
             "dependency transactions should stay stack-only and rollback without allocation:\n{runtime}"
         );
         assert!(
-            runtime.contains("internal unsafe sealed class RustResourceHandle<T> : RustResourceHandle")
+            runtime.contains("internal unsafe sealed class RustResourceHandle<T> : SafeHandle")
                 && runtime.contains("if (Interlocked.Exchange(ref _cleanupArmed, 0) != 0)")
                 && runtime.contains("RustDependencyHelpers.ReleaseNoThrow(dependencies, dependencyCount);")
+                && runtime.contains(
+                    "public override bool IsInvalid => Volatile.Read(ref _cleanupArmed) == 0;"
+                )
                 && !runtime.contains("RustHandleTestHooks")
                 && runtime.contains("internal bool IsNull => _state is null || _state.Pointer == IntPtr.Zero;"),
             "resource state should commit atomically, stay hook-free, release deps with count, and treat null pointers explicitly:\n{runtime}"
