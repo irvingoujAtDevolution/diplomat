@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -36,6 +37,35 @@ public class SourceLifecycleTests
             Interlocked.Increment(ref _releaseHandleCalls);
             handle = IntPtr.Zero;
             return true;
+        }
+    }
+
+    private sealed class NullPointerMemoryManager : MemoryManager<byte>
+    {
+        private readonly byte[] _buffer = Array.Empty<byte>();
+        private int _unpinCalls;
+
+        internal int UnpinCalls => Volatile.Read(ref _unpinCalls);
+
+        public override Span<byte> GetSpan() => _buffer;
+
+        public override unsafe MemoryHandle Pin(int elementIndex = 0)
+        {
+            if (elementIndex != 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(elementIndex));
+            }
+
+            return new MemoryHandle(null, default, this);
+        }
+
+        public override void Unpin()
+        {
+            Interlocked.Increment(ref _unpinCalls);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
         }
     }
 
@@ -966,6 +996,33 @@ public class SourceLifecycleTests
         view = null!;
 
         WaitFor(() => !weakBuffer.IsAlive, maxSteps: 200);
+    }
+
+    [Fact]
+    public unsafe void NullPointerPin_ReleasesItsMemoryHandleExactlyOnce()
+    {
+        using NullPointerMemoryManager memory = new NullPointerMemoryManager();
+        DiplomatPinnedMemory pin = DiplomatPinnedMemory.Pin<byte>(memory.Memory);
+
+        pin.Dispose();
+        pin.Dispose();
+
+        Assert.Equal(1, memory.UnpinCalls);
+    }
+
+    [Fact]
+    public unsafe void TransferredPinDependency_ReleasesWhenDependentStateCloses()
+    {
+        using NullPointerMemoryManager memory = new NullPointerMemoryManager();
+        DiplomatPinnedMemory pin = DiplomatPinnedMemory.Pin<byte>(memory.Memory);
+        using RustDependencyTransaction transaction = RustDependencyTransaction.Acquire(pin);
+        RustHandle<int> dependent = RustHandle<int>.Borrowed((int*)1, transaction.Transfer());
+
+        pin.Dispose();
+        Assert.Equal(0, memory.UnpinCalls);
+
+        dependent.Dispose();
+        Assert.Equal(1, memory.UnpinCalls);
     }
 
     [Fact]

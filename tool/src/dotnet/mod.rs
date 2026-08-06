@@ -1450,10 +1450,10 @@ mod test {
         );
         assert!(
             list.contains(
-                "            catch\n            {\n                dataPin?.Dispose();\n                throw;\n            }"
+                "            finally\n            {\n                dataPin?.Dispose();\n            }"
             ),
-            "any exception before the wrapper owns the pin (P/Invoke failure, error-arm throw) \
-             must dispose the pin and rethrow:\n{list}"
+            "the local pin ownership must always close; a transferred dependency reference \
+             keeps the pin physically alive through dependent destruction:\n{list}"
         );
         assert!(
             files.contains_key("DiplomatPinnedMemory.cs"),
@@ -1577,8 +1577,10 @@ mod test {
             "both pins should be assigned inside the try:\n{pair}"
         );
         assert!(
-            pair.contains("aPin?.Dispose();") && pair.contains("bPin?.Dispose();"),
-            "the catch should dispose both pins independently:\n{pair}"
+            pair.contains("finally")
+                && pair.contains("aPin?.Dispose();")
+                && pair.contains("bPin?.Dispose();"),
+            "the finally block should close both local pin owners independently:\n{pair}"
         );
         assert!(
             pair.contains(

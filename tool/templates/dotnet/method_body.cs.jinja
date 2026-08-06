@@ -102,16 +102,15 @@
 {%- if !method.inputs.fix_statements.is_empty() %}
 {{ method.fix_indent(extra_indent) }}}
 {%- endif %}
-{#- The catch rethrows after disposing whatever was pinned — the success
-    path returned from inside the try, so reaching here means the wrapper
-    never took ownership of the pins. #}
+{#- Always close each local pin owner. On success the returned state's
+    transferred dependency reference keeps the pin physically alive through
+    native destruction; on failure this releases it immediately. #}
 {%- if method.has_pinned_inputs() %}
 {{ extra_indent }}            }
-{{ extra_indent }}            catch
+{{ extra_indent }}            finally
 {{ extra_indent }}            {
 {%- for statement in method.pin_dispose_statements() %}
 {{ extra_indent }}                {{ statement }}
 {%- endfor %}
-{{ extra_indent }}                throw;
 {{ extra_indent }}            }
 {%- endif %}

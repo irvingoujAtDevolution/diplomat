@@ -1,6 +1,7 @@
 using System;
 using System.Buffers;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace {{ namespace }}.Diplomat;
 
@@ -19,11 +20,13 @@ namespace {{ namespace }}.Diplomat;
 internal sealed unsafe class DiplomatPinnedMemory : SafeHandle
 {
     private MemoryHandle _memoryHandle;
+    private int _cleanupArmed;
 
     private DiplomatPinnedMemory(MemoryHandle handle)
         : base(IntPtr.Zero, ownsHandle: true)
     {
         _memoryHandle = handle;
+        _cleanupArmed = 1;
         SetHandle((IntPtr)handle.Pointer);
     }
 
@@ -43,13 +46,16 @@ internal sealed unsafe class DiplomatPinnedMemory : SafeHandle
 
     public void* Pointer => (void*)handle;
 
-    public override bool IsInvalid => handle == IntPtr.Zero;
+    public override bool IsInvalid => Volatile.Read(ref _cleanupArmed) == 0;
 
     protected override bool ReleaseHandle()
     {
         try
         {
-            _memoryHandle.Dispose();
+            if (Interlocked.Exchange(ref _cleanupArmed, 0) != 0)
+            {
+                _memoryHandle.Dispose();
+            }
         }
         catch
         {

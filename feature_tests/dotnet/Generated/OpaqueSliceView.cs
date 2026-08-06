@@ -43,10 +43,9 @@ public partial class OpaqueSliceView : IDisposable
                 }
                 return new OpaqueSliceView(RustHandle<Raw.OpaqueSliceView>.Owned(result.Ok, Raw.OpaqueSliceView.Destroy, __okDeps.Transfer()));
             }
-            catch
+            finally
             {
                 dataPin?.Dispose();
-                throw;
             }
         }
     }
@@ -77,10 +76,9 @@ public partial class OpaqueSliceView : IDisposable
                 }
                 return new OpaqueSliceView(RustHandle<Raw.OpaqueSliceView>.Owned(result.Ok, Raw.OpaqueSliceView.Destroy, __okDeps.Transfer()));
             }
-            catch
+            finally
             {
                 dataPin?.Dispose();
-                throw;
             }
         }
     }
@@ -106,10 +104,9 @@ public partial class OpaqueSliceView : IDisposable
                 Raw.OpaqueSliceView* result = Raw.OpaqueSliceView.Wrap(new DiplomatSliceU8 { Ptr = (byte*)dataPin.Pointer, Len = (nuint)data.Length });
                 return new OpaqueSliceView(RustHandle<Raw.OpaqueSliceView>.Owned(result, Raw.OpaqueSliceView.Destroy, __okDeps.Transfer()));
             }
-            catch
+            finally
             {
                 dataPin?.Dispose();
-                throw;
             }
         }
     }
