@@ -2,8 +2,9 @@
 //!
 //! Generates C# bindings that call into the Diplomat-generated C ABI via
 //! P/Invoke (`[DllImport]` externs with the `Cdecl` calling convention).
-//! Opaque Rust handles map to `IDisposable` partial classes backed by
-//! `RustHandle<T>`, which records whether C# or Rust owns the pointer.
+//! Opaque Rust handles map to partial classes backed by `RustHandle<T>`.
+//! Every opaque wrapper is `IDisposable`; borrowed relationships are modeled as
+//! direct `SafeHandle` dependencies between `RustResourceHandle<T>` states.
 //! Slices, `&DiplomatStr` (unvalidated UTF-8) and `&DiplomatStr16` pin
 //! zero-copy; a validated `&str` still copies, since only a transcode from a
 //! real `System.String` can guarantee well-formed UTF-8. Callbacks are
@@ -27,21 +28,28 @@
 //!   When an owned opaque success return borrows a `&[u8]` / `&[u32]` /
 //!   `&DiplomatStr` / `&DiplomatStr16` param, that param instead surfaces as
 //!   `ReadOnlyMemory` and is pinned via `DiplomatPinnedMemory`, rooted as a
-//!   keep-alive edge and unpinned after the Rust destructor runs. A
+//!   typed `SafeHandle` dependency and unpinned after the Rust destructor runs. A
 //!   validated `&str` can't take this path — the transcode-copy only lives
 //!   for the call, so this borrow position (and other borrow positions:
 //!   borrowed errors, Option-wrapped or non-opaque returns) are still
 //!   rejected with a diagnostic. Because `ReadOnlyMemory` / `MemoryHandle`
 //!   need the `System.Memory` package on the netstandard2.0 / .NET
-//!   Framework floor, the `DiplomatPinnedMemory` helper and its `Dispose`
-//!   sweep are emitted only when a run actually pins (see
-//!   `uses_pinned_memory`), so runs that never borrow a slice don't inherit
-//!   the dependency.
+//!   Framework floor, the `DiplomatPinnedMemory` helper is emitted only when
+//!   a run actually pins (see `uses_pinned_memory`), so runs that never borrow
+//!   a slice don't inherit the dependency.
 //! * Borrowed opaque returns (`&T`, `&mut T`, `Option<&T>`) use non-owning
-//!   handles plus keep-alive edges.
+//!   handles plus direct dependency handles to their sources.
+//! * Owned borrowing opaque returns pre-acquire source `SafeHandle`
+//!   dependencies before the native call and transfer them into the returned
+//!   state, so dependent destruction always happens before releasing sources.
+//!   Instance-level dependency graphs remain acyclic by construction:
+//!   dependencies are captured only from pre-existing handles, each state's
+//!   dependency list is immutable after commit, and no state can inject itself
+//!   (or be mutated) after creation.
 //! * Borrowed string/slice returns (`&'a str` / `&'a [u8]` / `&'a [u32]`) wrap
 //!   the same `(ptr, len)` shape as an input slice in `DiplomatBorrowedSpan<T>`,
-//!   rooted with keep-alive edges the same way a borrowed opaque return is.
+//!   rooted with direct dependency handles the same way a borrowed opaque
+//!   return is.
 //!   It exposes `WithSpan(...)` (scoped, zero-copy, read-only access) and
 //!   `Clone()` (an explicit, independent `T[]`) — never a bare `Span`-returning
 //!   property, since nothing would keep the view's edges rooted once the span
@@ -57,12 +65,11 @@
 //! * Lifetime-carrying owned returns (`Box<T<'a>>`) from opaque wrappers get
 //!   XML lifetime remarks.
 
+use crate::{dotnet::formatter::DotnetFormatter, Config, ErrorStore, FileMap};
 use askama::Template;
 use diplomat_core::hir::{BackendAttrSupport, DocsUrlGenerator, TypeContext};
 use heck::ToUpperCamelCase;
 use serde::{Deserialize, Serialize};
-
-use crate::{dotnet::formatter::DotnetFormatter, Config, ErrorStore, FileMap};
 
 mod formatter;
 mod gen;
@@ -131,9 +138,9 @@ struct NativeLibTemplate<'a> {
     dylib_name: &'a str,
 }
 
-/// `RustHandle<T>` — a pointer that carries its own free decision (owned
-/// runs the destructor, borrowed doesn't), so a borrow-returning wrapper
-/// doesn't need an ownership flag field.
+/// `RustHandle<T>` runtime — carries ownership in a `SafeHandle` state
+/// (owned runs the destructor, borrowed doesn't), plus dependency
+/// transactions and call-scoped handle leases.
 #[derive(Template)]
 #[template(path = "dotnet/RustHandle.cs.jinja", escape = "none")]
 struct RustHandleTemplate<'a> {
@@ -770,16 +777,68 @@ mod test {
 
         let foo = files.get("Foo.cs").expect("expected Foo.cs output");
         assert!(
-            foo.contains(".Borrowed("),
+            foo.contains("RustHandle<Raw.Foo>.Borrowed("),
             "borrowed return should build the wrapper via the non-owning Borrowed factory:\n{foo}"
         );
         assert!(
-            foo.contains("RustHandle<Raw.Foo>") && foo.contains("_inner.Release()"),
-            "a borrow-target wrapper should carry ownership in the handle and free via Release:\n{foo}"
+            foo.contains("internal unsafe Foo(RustHandle<Raw.Foo> inner)")
+                && foo.contains("_inner.Dispose();"),
+            "the wrapper should be built from a single RustHandle constructor and dispose via RustHandle:\n{foo}"
         );
         assert!(
-            !foo.contains("_owned"),
-            "the ownership flag field should be gone — ownership lives in the handle:\n{foo}"
+            !foo.contains("_owned")
+                && !foo.contains("_edges")
+                && !foo.contains("RustHandleLease")
+                && !foo.contains("IRustBorrowSource"),
+            "legacy ownership/edge/lease symbols should be absent:\n{foo}"
+        );
+    }
+
+    #[test]
+    fn rust_handle_runtime_uses_safehandle_dependencies_and_transactions() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Foo;
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let runtime = files
+            .get("RustHandle.cs")
+            .expect("expected RustHandle.cs output");
+        assert!(
+            runtime.contains("using System.Threading;"),
+            "runtime helper should import Interlocked support:\n{runtime}"
+        );
+        assert!(
+            runtime.contains("internal ref struct RustDependencyTransaction")
+                && runtime.contains("dependency.DangerousAddRef(ref success);")
+                && runtime.contains("public RustDependencyList Transfer()")
+                && runtime.contains("RustDependencyHelpers.ReleaseNoThrow(dependencies, count);"),
+            "dependency transactions should stay stack-only and rollback without allocation:\n{runtime}"
+        );
+        assert!(
+            runtime.contains("internal unsafe sealed class RustResourceHandle<T> : RustResourceHandle")
+                && runtime.contains("if (Interlocked.Exchange(ref _cleanupArmed, 0) != 0)")
+                && runtime.contains("RustDependencyHelpers.ReleaseNoThrow(dependencies, dependencyCount);")
+                && !runtime.contains("RustHandleTestHooks")
+                && runtime.contains("internal bool IsNull => _state is null || _state.Pointer == IntPtr.Zero;"),
+            "resource state should commit atomically, stay hook-free, release deps with count, and treat null pointers explicitly:\n{runtime}"
+        );
+        assert!(
+            runtime.contains("internal unsafe ref struct RustCallHandle<T>")
+                && runtime.contains("state.DangerousAddRef(ref success);")
+                && !runtime.contains("RustHandleLease")
+                && !runtime.contains("IRustBorrowSource"),
+            "call leases should be stack-only SafeHandle AddRef guards with no legacy lease interfaces:\n{runtime}"
         );
     }
 
@@ -820,18 +879,15 @@ mod test {
             "borrowed &DiplomatStr param should surface as ReadOnlyMemory<byte>:\n{foo}"
         );
         assert!(
-            foo.contains("new Foo(result, new object[] { xPin })"),
-            "infallible owned return should root the pin holder as an edge:\n{foo}"
+            foo.contains("using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(xPin);")
+                && foo.contains(
+                    "new Foo(RustHandle<Raw.Foo>.Owned(result, Raw.Foo.Destroy, __okDeps.Transfer()))"
+                ),
+            "infallible owned return should transfer the pinned dependency into the handle state:\n{foo}"
         );
-        let release_at = foo
-            .find("_inner.Release();")
-            .expect("Dispose should release the Rust handle");
-        let unpin_at = foo
-            .find("(edge as DiplomatPinnedMemory)?.Dispose();")
-            .expect("Dispose should unpin holder edges");
         assert!(
-            release_at < unpin_at,
-            "unpin must run AFTER Release() so Rust's Drop can still read the buffer:\n{foo}"
+            !foo.contains("(edge as DiplomatPinnedMemory)?.Dispose();"),
+            "wrapper-level edge sweep should be gone; pin release is driven by SafeHandle dependencies:\n{foo}"
         );
     }
 
@@ -913,6 +969,435 @@ mod test {
         );
     }
 
+    // Source dependencies are now represented directly as SafeHandle refs:
+    // every wrapper stays IDisposable while borrowing returns pre-acquire and
+    // transfer source dependencies into returned handle state.
+    #[test]
+    fn borrow_source_from_other_type_static_param_transfers_dependency() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Source;
+
+                #[diplomat::opaque]
+                pub struct Product<'a>(&'a Source);
+
+                #[diplomat::opaque]
+                pub struct Factory;
+
+                impl Factory {
+                    pub fn build<'a>(source: &'a Source) -> Box<Product<'a>> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let source = files.get("Source.cs").expect("expected Source.cs output");
+        assert!(
+            source.contains("public partial class Source : IDisposable")
+                && source.contains("internal unsafe RustCallHandle<Raw.Source> DiplomatAcquireCallHandle()")
+                && !source.contains("DiplomatDependencyHandle"),
+            "source wrappers should expose only the internal call-handle helper while remaining IDisposable:\n{source}"
+        );
+
+        let product = files.get("Product.cs").expect("expected Product.cs output");
+        assert!(
+            product.contains("public partial class Product : IDisposable")
+                && product.contains("public void Dispose()"),
+            "non-source owned wrapper should stay IDisposable:\n{product}"
+        );
+
+        let factory = files.get("Factory.cs").expect("expected Factory.cs output");
+        assert!(
+            factory.contains(
+                "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(sourceCall.DependencyHandle);"
+            ) && factory.contains(
+                "new Product(RustHandle<Raw.Product>.Owned(result, Raw.Product.Destroy, __okDeps.Transfer()))"
+            ),
+            "owned borrowing return should pre-acquire and transfer source call-guard dependencies:\n{factory}"
+        );
+        for (file_name, content) in &files {
+            assert!(
+                !content.contains("DiplomatDependencyHandle"),
+                "generated output should not expose wrapper dependency properties (`{file_name}`):\n{content}"
+            );
+        }
+    }
+
+    // Cross-type borrowed returns should lease the parameter source state
+    // through the generated dependency transaction.
+    #[test]
+    fn borrow_source_from_other_type_instance_param_transfers_dependency() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Source;
+
+                #[diplomat::opaque]
+                pub struct Holder;
+
+                impl Holder {
+                    pub fn reborrow<'a>(&self, source: &'a Source) -> &'a Source {
+                        source
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let source = files.get("Source.cs").expect("expected Source.cs output");
+        assert!(
+            source.contains("public partial class Source : IDisposable"),
+            "source wrappers should remain IDisposable:\n{source}"
+        );
+
+        let holder = files.get("Holder.cs").expect("expected Holder.cs output");
+        assert!(
+            holder.contains("using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(sourceCall.DependencyHandle);")
+                && holder.contains(
+                    "return new Source(RustHandle<Raw.Source>.Borrowed(result, __okDeps.Transfer()));"
+                ),
+            "borrowed return should transfer the source call-guard dependency through a non-owning state:\n{holder}"
+        );
+    }
+
+    // Error-arm borrows also use pre-acquired dependency transactions.
+    #[test]
+    fn borrow_source_detected_from_error_output_flow() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Source;
+
+                #[diplomat::opaque]
+                pub struct BorrowErr<'a>(&'a Source);
+
+                #[diplomat::opaque]
+                pub struct Factory;
+
+                impl Factory {
+                    pub fn fail<'a>(source: &'a Source) -> Result<i32, Box<BorrowErr<'a>>> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let source = files.get("Source.cs").expect("expected Source.cs output");
+        assert!(
+            source.contains("public partial class Source : IDisposable"),
+            "source wrappers should remain IDisposable:\n{source}"
+        );
+
+        let factory = files.get("Factory.cs").expect("expected Factory.cs output");
+        assert!(
+            factory.contains(
+                "using RustDependencyTransaction __errDeps = RustDependencyTransaction.Acquire(sourceCall.DependencyHandle);"
+            ) && factory.contains(
+                "new BorrowErr(RustHandle<Raw.BorrowErr>.Owned(result.Err, Raw.BorrowErr.Destroy, __errDeps.Transfer()))"
+            ),
+            "borrowing error wrapper should transfer source call-guard dependency from the error transaction:\n{factory}"
+        );
+    }
+
+    #[test]
+    fn borrow_source_from_nullable_param_uses_call_guard_dependency_handle() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Source;
+
+                #[diplomat::opaque]
+                pub struct Product<'a>(&'a Source);
+
+                #[diplomat::opaque]
+                pub struct Factory;
+
+                impl Factory {
+                    pub fn maybe_build<'a>(
+                        source: Option<&'a Source>,
+                        some: bool,
+                    ) -> Option<Box<Product<'a>>> {
+                        if let Some(source) = source {
+                            if some {
+                                Some(Box::new(Product(source)))
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let factory = files.get("Factory.cs").expect("expected Factory.cs output");
+        assert!(
+            factory.contains(
+                "using RustCallHandle<Raw.Source> sourceCall = source == null ? RustCallHandle<Raw.Source>.Empty() : source.DiplomatAcquireCallHandle();"
+            ),
+            "nullable opaque param should acquire a nullable call guard:\n{factory}"
+        );
+        assert!(
+            factory.contains(
+                "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(sourceCall.DependencyHandle);"
+            ) && !factory.contains("DiplomatDependencyHandle"),
+            "nullable borrowed dependencies must come from the acquired call guard only:\n{factory}"
+        );
+    }
+
+    // Receiver-only borrows should acquire `this` as a dependency before the
+    // call and transfer it into returned span/opaque states.
+    #[test]
+    fn self_borrowed_span_and_borrowed_opaque_transfer_self_dependency() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                use diplomat_runtime::DiplomatStrSlice;
+
+                #[diplomat::opaque]
+                pub struct Source;
+
+                #[diplomat::opaque]
+                pub struct Product<'a>(&'a Source);
+
+                impl Source {
+                    pub fn borrow_span<'a>(&'a self) -> DiplomatStrSlice<'a> {
+                        unimplemented!()
+                    }
+
+                    pub fn borrow_opaque<'a>(&'a self) -> &'a Self {
+                        unimplemented!()
+                    }
+
+                    pub fn make_owned<'a>(&'a self) -> Box<Product<'a>> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let source = files.get("Source.cs").expect("expected Source.cs output");
+        assert!(
+            source.contains("public partial class Source : IDisposable"),
+            "source should remain IDisposable:\n{source}"
+        );
+        assert!(
+            source.contains("public DiplomatBorrowedSpan<byte> BorrowSpan()")
+                && source.contains(
+                    "new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, __okDeps.Transfer())"
+                ),
+            "self-borrowed span should transfer self dependency into span state:\n{source}"
+        );
+        assert!(
+            source.contains("RustHandle<Raw.Source>.Borrowed("),
+            "self-borrowed opaque should use Borrowed wrapper path:\n{source}"
+        );
+        assert!(
+            source.contains(
+                "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);"
+            ),
+            "owned/borrowed self returns should pre-acquire self dependency:\n{source}"
+        );
+
+        let product = files.get("Product.cs").expect("expected Product.cs output");
+        assert!(
+            product.contains("public partial class Product : IDisposable")
+                && product.contains("public void Dispose()"),
+            "owned dependent wrapper should remain IDisposable:\n{product}"
+        );
+    }
+
+    // Dependency transactions must survive all supported output wrappers:
+    // Result Ok/Err, Option<Box<T>>, and nested Result<Option<Box<T>>, E>.
+    #[test]
+    fn dependency_transactions_cover_result_option_and_nested_shapes() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Source;
+
+                #[diplomat::opaque]
+                pub struct Product<'a>(&'a Source);
+
+                #[diplomat::opaque]
+                pub struct BorrowErr<'a>(&'a Source);
+
+                #[diplomat::opaque]
+                pub struct Factory;
+
+                #[diplomat::opaque]
+                pub struct Holder;
+
+                impl Factory {
+                    pub fn ok<'a>(source: &'a Source) -> Result<Box<Product<'a>>, ()> {
+                        unimplemented!()
+                    }
+
+                    pub fn err<'a>(source: &'a Source) -> Result<u32, Box<BorrowErr<'a>>> {
+                        unimplemented!()
+                    }
+
+                    pub fn maybe<'a>(source: &'a Source, some: bool) -> Option<Box<Product<'a>>> {
+                        unimplemented!()
+                    }
+
+                    pub fn nested<'a>(
+                        source: &'a Source,
+                        fail: bool,
+                        some: bool,
+                    ) -> Result<Option<Box<Product<'a>>>, Box<BorrowErr<'a>>> {
+                        unimplemented!()
+                    }
+                }
+
+                impl Holder {
+                    pub fn reborrow<'a>(&self, source: &'a Source) -> &'a Source {
+                        source
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+
+        let source = files.get("Source.cs").expect("expected Source.cs output");
+        assert!(
+            source.contains("public partial class Source : IDisposable"),
+            "all wrappers should keep Source disposable:\n{source}"
+        );
+
+        let product = files.get("Product.cs").expect("expected Product.cs output");
+        assert!(
+            product.contains("public partial class Product : IDisposable"),
+            "non-source owned wrapper should stay IDisposable:\n{product}"
+        );
+
+        let borrow_err = files
+            .get("BorrowErr.cs")
+            .expect("expected BorrowErr.cs output");
+        assert!(
+            borrow_err.contains("public partial class BorrowErr : IDisposable"),
+            "non-source borrowing error wrapper should stay IDisposable:\n{borrow_err}"
+        );
+
+        let holder = files.get("Holder.cs").expect("expected Holder.cs output");
+        assert!(
+            holder.contains("public partial class Holder : IDisposable"),
+            "cross-type holder should remain IDisposable:\n{holder}"
+        );
+
+        let factory = files.get("Factory.cs").expect("expected Factory.cs output");
+        assert!(
+            factory.contains("RustDependencyTransaction.Acquire(sourceCall.DependencyHandle)"),
+            "Result/Option/nested wrappers should pre-acquire source call-guard dependencies:\n{factory}"
+        );
+        assert!(
+            factory.contains("public static Product? Maybe(Source source, bool some)")
+                && factory.contains("public static Product? Nested(Source source, bool fail, bool some)"),
+            "option and nested result-option wrappers should surface as nullable Product:\n{factory}"
+        );
+    }
+
+    #[test]
+    fn cross_type_owned_dependency_type_cycle_is_allowed() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct NodeA<'a>(&'a NodeB<'a>);
+
+                #[diplomat::opaque]
+                pub struct NodeB<'a>(&'a NodeA<'a>);
+
+                impl<'a> NodeA<'a> {
+                    pub fn to_b(&'a self) -> Box<NodeB<'a>> {
+                        unimplemented!()
+                    }
+                }
+
+                impl<'a> NodeB<'a> {
+                    pub fn to_a(&'a self) -> Box<NodeA<'a>> {
+                        unimplemented!()
+                    }
+                }
+            }
+        };
+
+        let (files, errors) = run_dotnet(tk_stream);
+        assert!(
+            errors.is_empty(),
+            "cross-type type cycle should still generate because instance dependencies only capture pre-existing states: {}",
+            errors.join("\n")
+        );
+
+        let node_a = files.get("NodeA.cs").expect("expected NodeA.cs output");
+        assert!(
+            node_a.contains(
+                "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);"
+            ) && node_a.contains(
+                "new NodeB(RustHandle<Raw.NodeB>.Owned(result, Raw.NodeB.Destroy, __okDeps.Transfer()))"
+            ),
+            "NodeA::to_b should transfer only the pre-existing receiver dependency:\n{node_a}"
+        );
+
+        let node_b = files.get("NodeB.cs").expect("expected NodeB.cs output");
+        assert!(
+            node_b.contains(
+                "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);"
+            ) && node_b.contains(
+                "new NodeA(RustHandle<Raw.NodeA>.Owned(result, Raw.NodeA.Destroy, __okDeps.Transfer()))"
+            ),
+            "NodeB::to_a should also transfer only the pre-existing receiver dependency:\n{node_b}"
+        );
+    }
+
     // An owned opaque return borrowing `&[u8]` must pin the input for the
     // wrapper's whole lifetime: ReadOnlyMemory -> pinned holder -> edge.
     #[test]
@@ -956,8 +1441,12 @@ mod test {
             "raw call should pass the pinned pointer:\n{list}"
         );
         assert!(
-            list.contains("new Parsed(result.Ok, new object[] { dataPin })"),
-            "the returned wrapper should root the pin holder as an edge:\n{list}"
+            list.contains(
+                "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(dataPin);"
+            ) && list.contains(
+                "new Parsed(RustHandle<Raw.Parsed>.Owned(result.Ok, Raw.Parsed.Destroy, __okDeps.Transfer()))"
+            ),
+            "the returned wrapper should transfer the pin holder dependency into the handle state:\n{list}"
         );
         assert!(
             list.contains(
@@ -972,8 +1461,8 @@ mod test {
         );
     }
 
-    // Rust's Drop may still read the buffer, so the unpin lives in the
-    // wrapper's Dispose after Release() — never in a holder finalizer.
+    // Rust's Drop may still read the buffer, so the pin must be transferred
+    // into the returned handle dependency set.
     #[test]
     fn owned_return_borrowing_byte_slice_unpins_on_dispose() {
         let tk_stream = quote! {
@@ -999,23 +1488,21 @@ mod test {
 
         let foo = files.get("Foo.cs").expect("expected Foo.cs output");
         assert!(
-            foo.contains("new Foo(result, new object[] { dataPin })"),
-            "infallible owned return should root the pin holder as an edge:\n{foo}"
+            foo.contains(
+                "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(dataPin);"
+            ) && foo.contains(
+                "new Foo(RustHandle<Raw.Foo>.Owned(result, Raw.Foo.Destroy, __okDeps.Transfer()))"
+            ),
+            "infallible owned return should transfer the pin dependency:\n{foo}"
         );
-        let release_at = foo
-            .find("_inner.Release();")
-            .expect("Dispose should release the Rust handle");
-        let unpin_at = foo
-            .find("(edge as DiplomatPinnedMemory)?.Dispose();")
-            .expect("Dispose should unpin holder edges");
         assert!(
-            release_at < unpin_at,
-            "unpin must run AFTER Release() so Rust's Drop can still read the buffer:\n{foo}"
+            !foo.contains("(edge as DiplomatPinnedMemory)?.Dispose();"),
+            "wrapper-level unpin sweep should be gone; dependency release happens in RustResourceHandle.ReleaseHandle:\n{foo}"
         );
     }
 
-    // The pin edge lands on the RETURNED type's wrapper, so the Dispose sweep
-    // must exist on every opaque, not just those with pinning methods (#1194).
+    // The pin dependency lands on the returned type's state, not a wrapper
+    // edge sweep.
     #[test]
     fn cross_type_pinned_return_unpins_on_dispose() {
         let tk_stream = quote! {
@@ -1043,9 +1530,13 @@ mod test {
         );
 
         let product = files.get("Product.cs").expect("expected Product.cs output");
+        let factory = files.get("Factory.cs").expect("expected Factory.cs output");
         assert!(
-            product.contains("(edge as DiplomatPinnedMemory)?.Dispose();"),
-            "a type returned pinned from another type's method must sweep pin edges on Dispose:\n{product}"
+            !product.contains("(edge as DiplomatPinnedMemory)?.Dispose();")
+                && factory.contains(
+                    "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(dataPin);"
+                ),
+            "cross-type pinned returns should use dependency transactions, not wrapper sweeps:\nproduct:\n{product}\nfactory:\n{factory}"
         );
     }
 
@@ -1090,8 +1581,12 @@ mod test {
             "the catch should dispose both pins independently:\n{pair}"
         );
         assert!(
-            pair.contains("new Pair(result, new object[] { aPin, bPin })"),
-            "both distinct pin locals should be rooted on the returned wrapper:\n{pair}"
+            pair.contains(
+                "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(aPin, bPin);"
+            ) && pair.contains(
+                "new Pair(RustHandle<Raw.Pair>.Owned(result, Raw.Pair.Destroy, __okDeps.Transfer()))"
+            ),
+            "both distinct pin locals should be transferred as direct dependencies:\n{pair}"
         );
     }
 
@@ -1164,7 +1659,7 @@ mod test {
             .get("BuilderOptions.cs")
             .expect("expected BuilderOptions.cs output");
         assert!(
-            builder.contains("stays pinned until the returned value is disposed; do not mutate it"),
+            builder.contains("stays pinned until the returned value is cleaned up"),
             "struct methods with pinned inputs should carry the pin remark:\n{builder}"
         );
     }
@@ -1360,8 +1855,12 @@ mod test {
             "borrowed &DiplomatStr16 should be pinned via DiplomatPinnedMemory:\n{foo}"
         );
         assert!(
-            foo.contains("new Foo(result, new object[] { xPin })"),
-            "infallible owned return should root the pin holder as an edge:\n{foo}"
+            foo.contains(
+                "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(xPin);"
+            ) && foo.contains(
+                "new Foo(RustHandle<Raw.Foo>.Owned(result, Raw.Foo.Destroy, __okDeps.Transfer()))"
+            ),
+            "infallible owned return should transfer the pin holder dependency:\n{foo}"
         );
     }
 
@@ -1513,8 +2012,10 @@ mod test {
         );
         let viewer = files.get("Viewer.cs").expect("expected Viewer.cs output");
         assert!(
-            viewer.contains("(edge as DiplomatPinnedMemory)?.Dispose();"),
-            "a pinned return should emit the Dispose sweep:\n{viewer}"
+            viewer.contains(
+                "using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(dataPin);"
+            ) && !viewer.contains("(edge as DiplomatPinnedMemory)?.Dispose();"),
+            "a pinned return should transfer dependencies into RustHandle state (no wrapper sweep):\n{viewer}"
         );
     }
 
@@ -1584,17 +2085,18 @@ mod test {
         );
         assert!(
             owner.contains(
-                "throw new BorrowingErrorException(new BorrowingError(result.Err, new object[] { this }), this);"
+                "throw new BorrowingErrorException(new BorrowingError(RustHandle<Raw.BorrowingError>.Owned(result.Err, Raw.BorrowingError.Destroy, __errDeps.Transfer())));"
             ),
-            "error path should pass the receiver edge to the inner error and exception:\n{owner}"
+            "error path should transfer the receiver dependency into the borrowing error handle:\n{owner}"
         );
 
         let exc = files
             .get("BorrowingErrorException.cs")
             .expect("expected BorrowingErrorException.cs output");
         assert!(
-            exc.contains("params object[] edges"),
-            "exception class should accept keep-alive edges in its constructor:\n{exc}"
+            exc.contains("public BorrowingErrorException(BorrowingError inner)")
+                && !exc.contains("params object[] edges"),
+            "exception class should only carry the inner wrapper:\n{exc}"
         );
     }
 
@@ -1628,17 +2130,18 @@ mod test {
         let owner = files.get("Owner.cs").expect("expected Owner.cs output");
         assert!(
             owner.contains(
-                "throw new BorrowingErrorException(new BorrowingError(result.Err, new object[] { this }), this);"
+                "throw new BorrowingErrorException(new BorrowingError(RustHandle<Raw.BorrowingError>.Owned(result.Err, Raw.BorrowingError.Destroy, __errDeps.Transfer())));"
             ),
-            "error path should pass the receiver edge to the inner error and exception:\n{owner}"
+            "error path should transfer the receiver dependency into the borrowing error handle:\n{owner}"
         );
 
         let exc = files
             .get("BorrowingErrorException.cs")
             .expect("expected BorrowingErrorException.cs output");
         assert!(
-            exc.contains("params object[] edges"),
-            "exception class should accept keep-alive edges in its constructor:\n{exc}"
+            exc.contains("public BorrowingErrorException(BorrowingError inner)")
+                && !exc.contains("params object[] edges"),
+            "exception class should only carry the inner wrapper:\n{exc}"
         );
     }
 
@@ -1965,9 +2468,9 @@ mod test {
         );
         assert!(
             my_string.contains(
-                "new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { this })"
+                "new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, __okDeps.Transfer())"
             ),
-            "the returned view should root `this` as a keep-alive edge:\n{my_string}"
+            "the returned view should transfer `this` as a direct dependency:\n{my_string}"
         );
 
         let span = files
@@ -1976,7 +2479,7 @@ mod test {
         assert!(
             span.contains("public readonly unsafe struct DiplomatBorrowedSpan<T>"),
             "the view must be a plain struct (not a ref struct, not a class) so it can be \
-             stored anywhere and keep `edges` reachable:\n{span}"
+             stored anywhere and keep dependency state reachable:\n{span}"
         );
         assert!(
             span.contains("public void WithSpan(DiplomatBorrowedSpanAction<T> action)"),
@@ -2025,9 +2528,9 @@ mod test {
         );
         assert!(
             buffer.contains(
-                "new DiplomatBorrowedSpan<uint>(result.Ptr, result.Len, new object[] { this })"
+                "new DiplomatBorrowedSpan<uint>(result.Ptr, result.Len, __okDeps.Transfer())"
             ),
-            "the returned view should root `this` as a keep-alive edge:\n{buffer}"
+            "the returned view should transfer `this` as a direct dependency:\n{buffer}"
         );
     }
 
@@ -2199,7 +2702,9 @@ mod test {
         // The accessor *is* the property: its body is inline and there is no
         // second member to collide with, as in the Dart and JS backends.
         assert!(
-            config.contains("Raw.Config.Size(AsFFI())"),
+            config.contains(
+                "using RustCallHandle<Raw.Config> selfCall = DiplomatAcquireCallHandle();"
+            ) && config.contains("Raw.Config.Size(selfCall.Pointer)"),
             "expected the getter body inline in the property, got:
 {config}"
         );
@@ -3074,7 +3579,9 @@ mod test {
         );
         let config = files.get("Config.cs").expect("expected Config.cs output");
         assert!(
-            config.contains("Raw.Config.SetSize(AsFFI(), value)"),
+            config.contains(
+                "using RustCallHandle<Raw.Config> selfCall = DiplomatAcquireCallHandle();"
+            ) && config.contains("Raw.Config.SetSize(selfCall.Pointer, value)"),
             "the property must pass the implicit `value`, got:
 {config}"
         );

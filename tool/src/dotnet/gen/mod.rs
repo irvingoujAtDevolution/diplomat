@@ -248,7 +248,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             .into_iter()
             .map(|prepared| {
                 let display_name = prepared.display_name().to_string();
-                let (raw, content) = self.render_prepared(prepared, uses_pinned_memory);
+                let (raw, content) = self.render_prepared(prepared);
                 RenderedType {
                     display_name,
                     raw,
@@ -314,13 +314,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         })
     }
 
-    /// Render a prepared type to `(raw, content)`. `uses_pinned_memory` is the
-    /// run-level flag threaded into the opaque template's Dispose sweep.
-    fn render_prepared(
-        &self,
-        prepared: PreparedType<'tcx>,
-        uses_pinned_memory: bool,
-    ) -> (Option<String>, String) {
+    /// Render a prepared type to `(raw, content)`.
+    fn render_prepared(&self, prepared: PreparedType<'tcx>) -> (Option<String>, String) {
         match prepared {
             PreparedType::Prerendered { raw, content, .. } => (raw, content),
             PreparedType::Opaque {
@@ -334,8 +329,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                     properties,
                 } = members;
                 let raw = self.gen_opaque_raw(display_name.clone(), opaque_def, raw_methods);
-                let content =
-                    self.gen_opaque_impl(display_name, methods, properties, uses_pinned_memory);
+                let content = self.gen_opaque_impl(display_name, methods, properties);
                 (Some(raw), content)
             }
             PreparedType::Struct {

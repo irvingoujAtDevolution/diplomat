@@ -17,7 +17,7 @@ public class BorrowedReturnTests
     [Fact]
     public void First_ReturnsReadableBorrowedView()
     {
-        using OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hello"));
+        OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hello"));
         Assert.Equal((nuint)1, vec.Len());
 
         using OpaqueThin first = vec.First!;
@@ -30,7 +30,7 @@ public class BorrowedReturnTests
     [Fact]
     public void Get_InRangeBorrows_OutOfRangeReturnsNull()
     {
-        using OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
+        OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
 
         // The indexer `get` is a borrowed return just like `First()`: an
         // in-range index hands back a non-owning view into the Vec slot.
@@ -44,7 +44,7 @@ public class BorrowedReturnTests
     [Fact]
     public void First_AliasesOwnerStorage_StringField()
     {
-        using OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("before"));
+        OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("before"));
 
         // The borrow is taken BEFORE the mutation and never refreshed.
         using OpaqueThin borrow = vec.First!;
@@ -62,7 +62,7 @@ public class BorrowedReturnTests
     [Fact]
     public void DisposingBorrowedView_DoesNotFreeOwnersMemory()
     {
-        using OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
+        OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
 
         // A borrowed handle owns nothing, so Dispose must be a no-op on Rust's
         // pointer — even called twice, it must not double-free.
@@ -143,7 +143,7 @@ public class BorrowedReturnTests
     [Fact]
     public void FallibleBorrowedReturn_Err_Throws()
     {
-        using OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
+        OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
         // The `Err(())` arm throws — and must not hand back a wrapper at all.
         Assert.Throws<InvalidOperationException>(() => vec.TryFirst(true));
     }
@@ -151,7 +151,7 @@ public class BorrowedReturnTests
     [Fact]
     public void FallibleOptionalBorrowedReturn_Composes()
     {
-        using OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
+        OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
 
         // Result + Option + borrowing view: Ok(Some(_)) reads through the borrow.
         using OpaqueThin at0 = vec.TryGet(0, false)!;
@@ -250,7 +250,7 @@ public class BorrowedReturnTests
     [Fact]
     public void FallibleOwnedBorrowingBoxReturn_Err_Throws()
     {
-        using OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
+        OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
         Assert.Throws<InvalidOperationException>(() => vec.TryIter(true));
     }
 
@@ -286,14 +286,14 @@ public class BorrowedReturnTests
     [Fact]
     public void OptionalOwnedBorrowingBoxReturn_None_ReturnsNull()
     {
-        using OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
+        OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
         Assert.Null(vec.OptionalIter(false));
     }
 
     [Fact]
     public void FallibleCustomBorrowingError_Throws_AndInnerExposesOwnerView()
     {
-        using OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
+        OpaqueThinVec vec = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
 
         // The error is a custom opaque (`Box<BorrowingError<'a>>`) borrowing the
         // Vec, not a `()` mapped to InvalidOperationException. It surfaces as a

@@ -8,24 +8,16 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class Foo: IDisposable
+public partial class Foo : IDisposable
 {
     private unsafe RustHandle<Raw.Foo> _inner;
-
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.Foo> _destroy = Raw.Foo.Destroy;
 
     /// <returns>
     /// A <c>Bar</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public Bar Bar
     {
@@ -33,90 +25,28 @@ public partial class Foo: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("Foo");
-                }
-                Raw.Bar* result = Raw.Foo.GetBar(AsFFI());
-                GC.KeepAlive(this);
-                return new Bar(result, new object[] { this });
+                using RustCallHandle<Raw.Foo> selfCall = DiplomatAcquireCallHandle();
+                using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+                Raw.Bar* result = Raw.Foo.GetBar(selfCall.Pointer);
+                return new Bar(RustHandle<Raw.Bar>.Owned(result, Raw.Bar.Destroy, __okDeps.Transfer()));
             }
         }
     }
 
-    /// <summary>
-    /// Creates a managed <c>Foo</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe Foo(Raw.Foo* handle)
-    {
-        _inner = RustHandle<Raw.Foo>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe Foo(Raw.Foo* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.Foo>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe Foo(RustHandle<Raw.Foo> inner, object[] edges)
+    internal unsafe Foo(RustHandle<Raw.Foo> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.Foo* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.Foo> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~Foo()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

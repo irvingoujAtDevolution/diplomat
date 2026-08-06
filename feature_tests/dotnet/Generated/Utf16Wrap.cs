@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class Utf16Wrap: IDisposable
+public partial class Utf16Wrap : IDisposable
 {
     private unsafe RustHandle<Raw.Utf16Wrap> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.Utf16Wrap> _destroy = Raw.Utf16Wrap.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>Utf16Wrap</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe Utf16Wrap(Raw.Utf16Wrap* handle)
-    {
-        _inner = RustHandle<Raw.Utf16Wrap>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe Utf16Wrap(Raw.Utf16Wrap* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.Utf16Wrap>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe Utf16Wrap(RustHandle<Raw.Utf16Wrap> inner, object[] edges)
+    internal unsafe Utf16Wrap(RustHandle<Raw.Utf16Wrap> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -69,7 +28,7 @@ public partial class Utf16Wrap: IDisposable
             fixed (char* inputPtr = input)
             {
                 Raw.Utf16Wrap* result = Raw.Utf16Wrap.FromUtf16(new DiplomatSliceU16 { Ptr = inputPtr, Len = (nuint)input.Length });
-                return new Utf16Wrap(result);
+                return new Utf16Wrap(RustHandle<Raw.Utf16Wrap>.Owned(result, Raw.Utf16Wrap.Destroy));
             }
         }
     }
@@ -78,15 +37,11 @@ public partial class Utf16Wrap: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("Utf16Wrap");
-            }
+            using RustCallHandle<Raw.Utf16Wrap> selfCall = DiplomatAcquireCallHandle();
             DiplomatWrite writeable = new DiplomatWrite();
             try
             {
-                Raw.Utf16Wrap.GetDebugStr(AsFFI(), &writeable);
-                GC.KeepAlive(this);
+                Raw.Utf16Wrap.GetDebugStr(selfCall.Pointer, &writeable);
                 return writeable.ToUnicode();
             }
             finally
@@ -98,57 +53,28 @@ public partial class Utf16Wrap: IDisposable
 
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public DiplomatBorrowedSpan<char> BorrowCont()
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("Utf16Wrap");
-            }
-            var result = Raw.Utf16Wrap.BorrowCont(AsFFI());
-            GC.KeepAlive(this);
-            return new DiplomatBorrowedSpan<char>(result.Ptr, result.Len, new object[] { this });
+            using RustCallHandle<Raw.Utf16Wrap> selfCall = DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+            var result = Raw.Utf16Wrap.BorrowCont(selfCall.Pointer);
+            return new DiplomatBorrowedSpan<char>(result.Ptr, result.Len, __okDeps.Transfer());
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.Utf16Wrap* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.Utf16Wrap> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~Utf16Wrap()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

@@ -66,8 +66,8 @@ to null on the second read. Setters keep `&mut self`; assigning is the point.
 
 Names must not collide either. A property that would share its name with a method, a
 struct field, the type that contains it, or one of the members Diplomat always generates
-(`AsFFI`, `FromFFI`, and `Dispose` on opaques) is rejected, because C# would not compile
-the result.
+(`AsFFI`, `FromFFI`, and `Dispose` on disposable opaques) is rejected, because C# would not
+compile the result.
 
 A getter that returns an opaque or an owned `Box<[u8]>` hands back a value you own, so
 dispose it — `using var x = thing.Held;`. It is not a cheap field read: each get crosses
@@ -88,17 +88,39 @@ methods and types. Static accessors are not supported.
 Every opaque type is backed by a `RustHandle<T>` rather than a bare pointer. A handle
 remembers who owns the underlying memory: an **owned** handle carries the Rust destructor
 and runs it on release; a **borrowed** handle carries none, so releasing it is a no-op
-because Rust still owns (and will free) that memory. This means methods returning `&T` or
-`Option<&T>` are safe to wrap without risking a double-free.
+because Rust still owns (and will free) that memory.
 
-Borrowed returns also carry a `_edges` array on the object rooting whatever it borrowed
-from, so the GC can't collect the source object out from under a still-live borrowed
-reference. `object[] _edges` is `Array.Empty<object>()` (no allocation) when a type has
-no lifetime-carrying returns.
+All generated opaque wrappers now have one lifecycle field:
+`RustHandle<Raw.T> _inner`. The runtime state behind it is a single
+`SafeHandle`-derived `RustResourceHandle<T>` containing:
+pointer + nullable destructor + direct dependency handles.
 
-Consumers are not required to call `Dispose()`; a finalizer is the documented last-resort
-cleanup path for owned handles. Native calls are followed by `GC.KeepAlive(this)` to
-prevent the finalizer from running mid-call and freeing memory a P/Invoke is still using.
+Every wrapper is `IDisposable`, including borrow sources. `Dispose` only closes the
+current wrapper capability:
+
+* existing dependents remain valid (source destruction is delayed until dependencies release);
+* disposed sources cannot be used to create new dependents;
+* dependent `ReleaseHandle` runs dependent destructor first, then releases dependencies in
+  reverse order.
+
+Borrowed/owned-borrowing relationships are represented only as direct `SafeHandle`
+dependencies (successful `DangerousAddRef` on source states). Before a native call that may
+produce a borrowing result, generated code acquires dependencies in a transaction *before*
+entering native code; failure rolls back in reverse order.
+
+Instance dependency graphs are acyclic by construction:
+
+* dependencies are captured only from handles that already exist before the call;
+* each new state gets an immutable dependency list at commit;
+* a state can never inject itself or mutate dependencies later.
+
+The runtime uses call-scoped handle leases (`DangerousAddRef` on self/opaque arguments)
+around every P/Invoke call to avoid `IsClosed`/raw pointer TOCTOU races under concurrent
+`Dispose`.
+
+`DiplomatBorrowedSpan<T>` copies share one non-owning state, so dependency release still
+happens when the last copy becomes unreachable (finalizer path), even though span has no
+public `Dispose`.
 
 ## String encoding
 
@@ -119,7 +141,7 @@ representations line up:
 
 A borrowed string or slice return (`&'a str` / `&'a DiplomatStr` / `&'a DiplomatStr16` /
 `&'a [u8]` / `&'a [u32]`) surfaces as `DiplomatBorrowedSpan<T>` — a zero-copy view over
-memory Rust still owns, rooted with the same keep-alive-edge mechanism as a borrowed
+memory Rust still owns, rooted with direct `SafeHandle` dependencies like a borrowed
 opaque return. It intentionally does not expose a `Span`-returning property (nothing
 would keep the view rooted once the span escaped it); call `WithSpan(...)` for scoped,
 zero-copy, read-only access instead — the same pattern `RustVec` uses for owned returns

@@ -9,10 +9,10 @@
 {%- if let Some(lifetime) = docs.lifetime %}
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
 {%- if lifetime.pinned_inputs %}
     /// <br/>
-    /// The buffer passed via <c>ReadOnlyMemory</c> stays pinned until the returned value is disposed; do not mutate it while the returned value is in use.
+    /// The buffer passed via <c>ReadOnlyMemory</c> stays pinned until the returned value is cleaned up; do not mutate it while the returned value is in use.
 {%- endif %}
     /// </remarks>
 {%- endif %}

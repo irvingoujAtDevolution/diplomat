@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class ResultOpaque: IDisposable
+public partial class ResultOpaque : IDisposable
 {
     private unsafe RustHandle<Raw.ResultOpaque> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.ResultOpaque> _destroy = Raw.ResultOpaque.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>ResultOpaque</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe ResultOpaque(Raw.ResultOpaque* handle)
-    {
-        _inner = RustHandle<Raw.ResultOpaque>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe ResultOpaque(Raw.ResultOpaque* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.ResultOpaque>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe ResultOpaque(RustHandle<Raw.ResultOpaque> inner, object[] edges)
+    internal unsafe ResultOpaque(RustHandle<Raw.ResultOpaque> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <exception cref="ErrorEnumException"></exception>
@@ -71,7 +30,7 @@ public partial class ResultOpaque: IDisposable
             {
                 throw new ErrorEnumException(result.Err);
             }
-            return new ResultOpaque(result.Ok);
+            return new ResultOpaque(RustHandle<Raw.ResultOpaque>.Owned(result.Ok, Raw.ResultOpaque.Destroy));
         }
     }
 
@@ -88,7 +47,7 @@ public partial class ResultOpaque: IDisposable
             {
                 throw new ErrorEnumException(result.Err);
             }
-            return new ResultOpaque(result.Ok);
+            return new ResultOpaque(RustHandle<Raw.ResultOpaque>.Owned(result.Ok, Raw.ResultOpaque.Destroy));
         }
     }
 
@@ -105,7 +64,7 @@ public partial class ResultOpaque: IDisposable
             {
                 throw new ErrorEnumException(result.Err);
             }
-            return new ResultOpaque(result.Ok);
+            return new ResultOpaque(RustHandle<Raw.ResultOpaque>.Owned(result.Ok, Raw.ResultOpaque.Destroy));
         }
     }
 
@@ -122,7 +81,7 @@ public partial class ResultOpaque: IDisposable
             {
                 throw new InvalidOperationException("FFI function failed with unit error");
             }
-            return new ResultOpaque(result.Ok);
+            return new ResultOpaque(RustHandle<Raw.ResultOpaque>.Owned(result.Ok, Raw.ResultOpaque.Destroy));
         }
     }
 
@@ -139,7 +98,7 @@ public partial class ResultOpaque: IDisposable
             {
                 throw new ErrorStructException(ErrorStruct.FromFFI(result.Err));
             }
-            return new ResultOpaque(result.Ok);
+            return new ResultOpaque(RustHandle<Raw.ResultOpaque>.Owned(result.Ok, Raw.ResultOpaque.Destroy));
         }
     }
 
@@ -151,7 +110,7 @@ public partial class ResultOpaque: IDisposable
             var result = Raw.ResultOpaque.NewInErr(i);
             if (!result.IsOk)
             {
-                throw new ResultOpaqueException(new ResultOpaque(result.Err));
+                throw new ResultOpaqueException(new ResultOpaque(RustHandle<Raw.ResultOpaque>.Owned(result.Err, Raw.ResultOpaque.Destroy)));
             }
             return;
         }
@@ -179,7 +138,7 @@ public partial class ResultOpaque: IDisposable
             var result = Raw.ResultOpaque.NewInEnumErr(i);
             if (!result.IsOk)
             {
-                throw new ResultOpaqueException(new ResultOpaque(result.Err));
+                throw new ResultOpaqueException(new ResultOpaque(RustHandle<Raw.ResultOpaque>.Owned(result.Err, Raw.ResultOpaque.Destroy)));
             }
             return result.Ok;
         }
@@ -189,50 +148,20 @@ public partial class ResultOpaque: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("ResultOpaque");
-            }
-            Raw.ResultOpaque.AssertInteger(AsFFI(), i);
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.ResultOpaque> selfCall = DiplomatAcquireCallHandle();
+            Raw.ResultOpaque.AssertInteger(selfCall.Pointer, i);
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.ResultOpaque* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.ResultOpaque> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~ResultOpaque()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

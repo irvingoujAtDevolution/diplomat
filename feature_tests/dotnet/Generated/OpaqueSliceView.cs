@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class OpaqueSliceView: IDisposable
+public partial class OpaqueSliceView : IDisposable
 {
     private unsafe RustHandle<Raw.OpaqueSliceView> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.OpaqueSliceView> _destroy = Raw.OpaqueSliceView.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>OpaqueSliceView</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe OpaqueSliceView(Raw.OpaqueSliceView* handle)
-    {
-        _inner = RustHandle<Raw.OpaqueSliceView>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe OpaqueSliceView(Raw.OpaqueSliceView* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.OpaqueSliceView>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe OpaqueSliceView(RustHandle<Raw.OpaqueSliceView> inner, object[] edges)
+    internal unsafe OpaqueSliceView(RustHandle<Raw.OpaqueSliceView> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <exception cref="SliceParseErrorException"></exception>
@@ -64,9 +23,9 @@ public partial class OpaqueSliceView: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// <br/>
-    /// The buffer passed via <c>ReadOnlyMemory</c> stays pinned until the returned value is disposed; do not mutate it while the returned value is in use.
+    /// The buffer passed via <c>ReadOnlyMemory</c> stays pinned until the returned value is cleaned up; do not mutate it while the returned value is in use.
     /// </remarks>
     public static OpaqueSliceView Parse(ReadOnlyMemory<byte> data)
     {
@@ -76,12 +35,13 @@ public partial class OpaqueSliceView: IDisposable
             try
             {
                 dataPin = DiplomatPinnedMemory.Pin(data);
+                using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(dataPin);
                 var result = Raw.OpaqueSliceView.Parse(new DiplomatSliceU8 { Ptr = (byte*)dataPin.Pointer, Len = (nuint)data.Length });
                 if (!result.IsOk)
                 {
-                    throw new SliceParseErrorException(new SliceParseError(result.Err));
+                    throw new SliceParseErrorException(new SliceParseError(RustHandle<Raw.SliceParseError>.Owned(result.Err, Raw.SliceParseError.Destroy)));
                 }
-                return new OpaqueSliceView(result.Ok, new object[] { dataPin });
+                return new OpaqueSliceView(RustHandle<Raw.OpaqueSliceView>.Owned(result.Ok, Raw.OpaqueSliceView.Destroy, __okDeps.Transfer()));
             }
             catch
             {
@@ -97,9 +57,9 @@ public partial class OpaqueSliceView: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// <br/>
-    /// The buffer passed via <c>ReadOnlyMemory</c> stays pinned until the returned value is disposed; do not mutate it while the returned value is in use.
+    /// The buffer passed via <c>ReadOnlyMemory</c> stays pinned until the returned value is cleaned up; do not mutate it while the returned value is in use.
     /// </remarks>
     public static OpaqueSliceView ParseStrict(ReadOnlyMemory<byte> data)
     {
@@ -109,12 +69,13 @@ public partial class OpaqueSliceView: IDisposable
             try
             {
                 dataPin = DiplomatPinnedMemory.Pin(data);
+                using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(dataPin);
                 var result = Raw.OpaqueSliceView.ParseStrict(new DiplomatSliceU8 { Ptr = (byte*)dataPin.Pointer, Len = (nuint)data.Length });
                 if (!result.IsOk)
                 {
-                    throw new SliceParseErrorException(new SliceParseError(result.Err));
+                    throw new SliceParseErrorException(new SliceParseError(RustHandle<Raw.SliceParseError>.Owned(result.Err, Raw.SliceParseError.Destroy)));
                 }
-                return new OpaqueSliceView(result.Ok, new object[] { dataPin });
+                return new OpaqueSliceView(RustHandle<Raw.OpaqueSliceView>.Owned(result.Ok, Raw.OpaqueSliceView.Destroy, __okDeps.Transfer()));
             }
             catch
             {
@@ -129,9 +90,9 @@ public partial class OpaqueSliceView: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// <br/>
-    /// The buffer passed via <c>ReadOnlyMemory</c> stays pinned until the returned value is disposed; do not mutate it while the returned value is in use.
+    /// The buffer passed via <c>ReadOnlyMemory</c> stays pinned until the returned value is cleaned up; do not mutate it while the returned value is in use.
     /// </remarks>
     public static OpaqueSliceView Wrap(ReadOnlyMemory<byte> data)
     {
@@ -141,8 +102,9 @@ public partial class OpaqueSliceView: IDisposable
             try
             {
                 dataPin = DiplomatPinnedMemory.Pin(data);
+                using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(dataPin);
                 Raw.OpaqueSliceView* result = Raw.OpaqueSliceView.Wrap(new DiplomatSliceU8 { Ptr = (byte*)dataPin.Pointer, Len = (nuint)data.Length });
-                return new OpaqueSliceView(result, new object[] { dataPin });
+                return new OpaqueSliceView(RustHandle<Raw.OpaqueSliceView>.Owned(result, Raw.OpaqueSliceView.Destroy, __okDeps.Transfer()));
             }
             catch
             {
@@ -156,13 +118,8 @@ public partial class OpaqueSliceView: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueSliceView");
-            }
-            var result = Raw.OpaqueSliceView.Length(AsFFI());
-            GC.KeepAlive(this);
-            return result;
+            using RustCallHandle<Raw.OpaqueSliceView> selfCall = DiplomatAcquireCallHandle();
+            return Raw.OpaqueSliceView.Length(selfCall.Pointer);
         }
     }
 
@@ -170,13 +127,8 @@ public partial class OpaqueSliceView: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueSliceView");
-            }
-            var result = Raw.OpaqueSliceView.Get(AsFFI(), index);
-            GC.KeepAlive(this);
-            return result;
+            using RustCallHandle<Raw.OpaqueSliceView> selfCall = DiplomatAcquireCallHandle();
+            return Raw.OpaqueSliceView.Get(selfCall.Pointer, index);
         }
     }
 
@@ -184,51 +136,20 @@ public partial class OpaqueSliceView: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueSliceView");
-            }
-            var result = Raw.OpaqueSliceView.Sum(AsFFI());
-            GC.KeepAlive(this);
-            return result;
+            using RustCallHandle<Raw.OpaqueSliceView> selfCall = DiplomatAcquireCallHandle();
+            return Raw.OpaqueSliceView.Sum(selfCall.Pointer);
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.OpaqueSliceView* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.OpaqueSliceView> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~OpaqueSliceView()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

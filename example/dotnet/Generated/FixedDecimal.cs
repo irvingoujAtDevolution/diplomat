@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class FixedDecimal: IDisposable
+public partial class FixedDecimal : IDisposable
 {
     private unsafe RustHandle<Raw.FixedDecimal> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.FixedDecimal> _destroy = Raw.FixedDecimal.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>FixedDecimal</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe FixedDecimal(Raw.FixedDecimal* handle)
-    {
-        _inner = RustHandle<Raw.FixedDecimal>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe FixedDecimal(Raw.FixedDecimal* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.FixedDecimal>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe FixedDecimal(RustHandle<Raw.FixedDecimal> inner, object[] edges)
+    internal unsafe FixedDecimal(RustHandle<Raw.FixedDecimal> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -66,7 +25,7 @@ public partial class FixedDecimal: IDisposable
         unsafe
         {
             Raw.FixedDecimal* result = Raw.FixedDecimal.New(v);
-            return new FixedDecimal(result);
+            return new FixedDecimal(RustHandle<Raw.FixedDecimal>.Owned(result, Raw.FixedDecimal.Destroy));
         }
     }
 
@@ -74,12 +33,8 @@ public partial class FixedDecimal: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("FixedDecimal");
-            }
-            Raw.FixedDecimal.MultiplyPow10(AsFFI(), power);
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.FixedDecimal> selfCall = DiplomatAcquireCallHandle();
+            Raw.FixedDecimal.MultiplyPow10(selfCall.Pointer, power);
         }
     }
 
@@ -88,15 +43,11 @@ public partial class FixedDecimal: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("FixedDecimal");
-            }
+            using RustCallHandle<Raw.FixedDecimal> selfCall = DiplomatAcquireCallHandle();
             DiplomatWrite writeable = new DiplomatWrite();
             try
             {
-                var result = Raw.FixedDecimal.ToString(AsFFI(), &writeable);
-                GC.KeepAlive(this);
+                var result = Raw.FixedDecimal.ToString(selfCall.Pointer, &writeable);
                 if (!result.IsOk)
                 {
                     throw new InvalidOperationException("FFI function failed with unit error");
@@ -110,36 +61,15 @@ public partial class FixedDecimal: IDisposable
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.FixedDecimal* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.FixedDecimal> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~FixedDecimal()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

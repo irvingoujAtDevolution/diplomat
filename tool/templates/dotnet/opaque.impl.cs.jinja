@@ -8,61 +8,16 @@ namespace {{ namespace }};
 
 #nullable enable
 
-public partial class {{ name }}: IDisposable
+public partial class {{ name }} : IDisposable
 {
     private unsafe RustHandle<Raw.{{ name }}> _inner;
-
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.{{ name }}> _destroy = Raw.{{ name }}.Destroy;
     {%- for property in properties %}
 {% include "dotnet/property.cs.jinja" %}    {%- endfor %}
 
-    /// <summary>
-    /// Creates a managed <c>{{ name }}</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe {{ name }}(Raw.{{ name }}* handle)
-    {
-        _inner = RustHandle<Raw.{{ name }}>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe {{ name }}(Raw.{{ name }}* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.{{ name }}>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe {{ name }}(RustHandle<Raw.{{ name }}> inner, object[] edges)
+    internal unsafe {{ name }}(RustHandle<Raw.{{ name }}> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
-    {#- One idiomatic method per HIR method. `DiplomatWrite`-returning
-        methods surface as `string` — the writer is allocated, filled, and
-        disposed inside the generated body (see method_body.cs.jinja), so
-        the low-level DiplomatWrite never appears on the public API. #}
     {%- for method in methods %}
 {%- let extra_indent = "" %}
 {%- let docs = method.docs() %}
@@ -71,54 +26,20 @@ public partial class {{ name }}: IDisposable
     {
         unsafe
         {
-{%- if method.is_instance() %}
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("{{ name }}");
-            }
-{%- endif %}
 {%- include "dotnet/method_body.cs.jinja" %}
         }
     }
     {%- endfor %}
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.{{ name }}* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.{{ name }}> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-{%- if uses_pinned_memory %}
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-{%- endif %}
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~{{ name }}()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

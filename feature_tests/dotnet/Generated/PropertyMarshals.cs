@@ -8,17 +8,9 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class PropertyMarshals: IDisposable
+public partial class PropertyMarshals : IDisposable
 {
     private unsafe RustHandle<Raw.PropertyMarshals> _inner;
-
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.PropertyMarshals> _destroy = Raw.PropertyMarshals.Destroy;
 
     public DefaultEnum Choice
     {
@@ -26,25 +18,16 @@ public partial class PropertyMarshals: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
-                var result = Raw.PropertyMarshals.Choice(AsFFI());
-                GC.KeepAlive(this);
-                return result;
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
+                return Raw.PropertyMarshals.Choice(selfCall.Pointer);
             }
         }
         set
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
-                Raw.PropertyMarshals.SetChoice(AsFFI(), value);
-                GC.KeepAlive(this);
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
+                Raw.PropertyMarshals.SetChoice(selfCall.Pointer, value);
             }
         }
     }
@@ -58,29 +41,19 @@ public partial class PropertyMarshals: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
-                Raw.Opaque* result = Raw.PropertyMarshals.Held(AsFFI());
-                GC.KeepAlive(this);
-                return new Opaque(result);
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
+                Raw.Opaque* result = Raw.PropertyMarshals.Held(selfCall.Pointer);
+                return new Opaque(RustHandle<Raw.Opaque>.Owned(result, Raw.Opaque.Destroy));
             }
         }
         set
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
                 if (value == null) throw new ArgumentNullException(nameof(value));
-                Raw.Opaque* valueRaw = value.AsFFI();
-                if (valueRaw == null) throw new ObjectDisposedException(nameof(Opaque));
-                Raw.PropertyMarshals.SetHeld(AsFFI(), valueRaw);
-                GC.KeepAlive(this);
-                GC.KeepAlive(value);
+                using RustCallHandle<Raw.Opaque> valueCall = value.DiplomatAcquireCallHandle();
+                Raw.PropertyMarshals.SetHeld(selfCall.Pointer, valueCall.Pointer);
             }
         }
     }
@@ -91,25 +64,16 @@ public partial class PropertyMarshals: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
-                var result = Raw.PropertyMarshals.Number(AsFFI());
-                GC.KeepAlive(this);
-                return result;
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
+                return Raw.PropertyMarshals.Number(selfCall.Pointer);
             }
         }
         set
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
-                Raw.PropertyMarshals.SetNumber(AsFFI(), value);
-                GC.KeepAlive(this);
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
+                Raw.PropertyMarshals.SetNumber(selfCall.Pointer, value);
             }
         }
     }
@@ -120,12 +84,8 @@ public partial class PropertyMarshals: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
-                Raw.PrimitiveStruct result = Raw.PropertyMarshals.Point(AsFFI());
-                GC.KeepAlive(this);
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
+                Raw.PrimitiveStruct result = Raw.PropertyMarshals.Point(selfCall.Pointer);
                 return PrimitiveStruct.FromFFI(result);
             }
         }
@@ -133,12 +93,8 @@ public partial class PropertyMarshals: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
-                Raw.PropertyMarshals.SetPoint(AsFFI(), value.AsFFI());
-                GC.KeepAlive(this);
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
+                Raw.PropertyMarshals.SetPoint(selfCall.Pointer, value.AsFFI());
             }
         }
     }
@@ -149,15 +105,11 @@ public partial class PropertyMarshals: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
                 {
-                    Raw.PropertyMarshals.Utf16Text(AsFFI(), &writeable);
-                    GC.KeepAlive(this);
+                    Raw.PropertyMarshals.Utf16Text(selfCall.Pointer, &writeable);
                     return writeable.ToUnicode();
                 }
                 finally
@@ -170,15 +122,11 @@ public partial class PropertyMarshals: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 fixed (char* valuePtr = value)
                 {
-                    Raw.PropertyMarshals.SetUtf16Text(AsFFI(), new DiplomatSliceU16 { Ptr = valuePtr, Len = (nuint)value.Length });
-                    GC.KeepAlive(this);
+                    Raw.PropertyMarshals.SetUtf16Text(selfCall.Pointer, new DiplomatSliceU16 { Ptr = valuePtr, Len = (nuint)value.Length });
                 }
             }
         }
@@ -190,15 +138,11 @@ public partial class PropertyMarshals: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
                 {
-                    Raw.PropertyMarshals.Utf8Text(AsFFI(), &writeable);
-                    GC.KeepAlive(this);
+                    Raw.PropertyMarshals.Utf8Text(selfCall.Pointer, &writeable);
                     return writeable.ToUnicode();
                 }
                 finally
@@ -211,57 +155,20 @@ public partial class PropertyMarshals: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("PropertyMarshals");
-                }
+                using RustCallHandle<Raw.PropertyMarshals> selfCall = DiplomatAcquireCallHandle();
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 byte[] valueBytes = Diplomat.Utf8.Clone(value);
                 fixed (byte* valuePtr = valueBytes)
                 {
-                    Raw.PropertyMarshals.SetUtf8Text(AsFFI(), new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
-                    GC.KeepAlive(this);
+                    Raw.PropertyMarshals.SetUtf8Text(selfCall.Pointer, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
                 }
             }
         }
     }
 
-    /// <summary>
-    /// Creates a managed <c>PropertyMarshals</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe PropertyMarshals(Raw.PropertyMarshals* handle)
-    {
-        _inner = RustHandle<Raw.PropertyMarshals>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe PropertyMarshals(Raw.PropertyMarshals* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.PropertyMarshals>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe PropertyMarshals(RustHandle<Raw.PropertyMarshals> inner, object[] edges)
+    internal unsafe PropertyMarshals(RustHandle<Raw.PropertyMarshals> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -272,45 +179,19 @@ public partial class PropertyMarshals: IDisposable
         unsafe
         {
             Raw.PropertyMarshals* result = Raw.PropertyMarshals.Create();
-            return new PropertyMarshals(result);
+            return new PropertyMarshals(RustHandle<Raw.PropertyMarshals>.Owned(result, Raw.PropertyMarshals.Destroy));
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.PropertyMarshals* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.PropertyMarshals> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~PropertyMarshals()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

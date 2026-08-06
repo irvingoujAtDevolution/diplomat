@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class OpaqueMutexedString: IDisposable
+public partial class OpaqueMutexedString : IDisposable
 {
     private unsafe RustHandle<Raw.OpaqueMutexedString> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.OpaqueMutexedString> _destroy = Raw.OpaqueMutexedString.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>OpaqueMutexedString</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe OpaqueMutexedString(Raw.OpaqueMutexedString* handle)
-    {
-        _inner = RustHandle<Raw.OpaqueMutexedString>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe OpaqueMutexedString(Raw.OpaqueMutexedString* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.OpaqueMutexedString>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe OpaqueMutexedString(RustHandle<Raw.OpaqueMutexedString> inner, object[] edges)
+    internal unsafe OpaqueMutexedString(RustHandle<Raw.OpaqueMutexedString> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -66,7 +25,7 @@ public partial class OpaqueMutexedString: IDisposable
         unsafe
         {
             Raw.OpaqueMutexedString* result = Raw.OpaqueMutexedString.FromUsize(number);
-            return new OpaqueMutexedString(result);
+            return new OpaqueMutexedString(RustHandle<Raw.OpaqueMutexedString>.Owned(result, Raw.OpaqueMutexedString.Destroy));
         }
     }
 
@@ -74,12 +33,8 @@ public partial class OpaqueMutexedString: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueMutexedString");
-            }
-            Raw.OpaqueMutexedString.Change(AsFFI(), number);
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.OpaqueMutexedString> selfCall = DiplomatAcquireCallHandle();
+            Raw.OpaqueMutexedString.Change(selfCall.Pointer, number);
         }
     }
 
@@ -87,31 +42,23 @@ public partial class OpaqueMutexedString: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueMutexedString");
-            }
-            var result = Raw.OpaqueMutexedString.GetLenAndAdd(AsFFI(), other);
-            GC.KeepAlive(this);
-            return result;
+            using RustCallHandle<Raw.OpaqueMutexedString> selfCall = DiplomatAcquireCallHandle();
+            return Raw.OpaqueMutexedString.GetLenAndAdd(selfCall.Pointer, other);
         }
     }
 
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public DiplomatBorrowedSpan<byte> DummyStr()
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueMutexedString");
-            }
-            var result = Raw.OpaqueMutexedString.DummyStr(AsFFI());
-            GC.KeepAlive(this);
-            return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { this });
+            using RustCallHandle<Raw.OpaqueMutexedString> selfCall = DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+            var result = Raw.OpaqueMutexedString.DummyStr(selfCall.Pointer);
+            return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, __okDeps.Transfer());
         }
     }
 
@@ -122,13 +69,9 @@ public partial class OpaqueMutexedString: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueMutexedString");
-            }
-            Raw.Utf16Wrap* result = Raw.OpaqueMutexedString.Wrapper(AsFFI());
-            GC.KeepAlive(this);
-            return new Utf16Wrap(result);
+            using RustCallHandle<Raw.OpaqueMutexedString> selfCall = DiplomatAcquireCallHandle();
+            Raw.Utf16Wrap* result = Raw.OpaqueMutexedString.Wrapper(selfCall.Pointer);
+            return new Utf16Wrap(RustHandle<Raw.Utf16Wrap>.Owned(result, Raw.Utf16Wrap.Destroy));
         }
     }
 
@@ -136,51 +79,20 @@ public partial class OpaqueMutexedString: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueMutexedString");
-            }
-            var result = Raw.OpaqueMutexedString.ToUnsignedFromUnsigned(AsFFI(), input);
-            GC.KeepAlive(this);
-            return result;
+            using RustCallHandle<Raw.OpaqueMutexedString> selfCall = DiplomatAcquireCallHandle();
+            return Raw.OpaqueMutexedString.ToUnsignedFromUnsigned(selfCall.Pointer, input);
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.OpaqueMutexedString* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.OpaqueMutexedString> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~OpaqueMutexedString()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

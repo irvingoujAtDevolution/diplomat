@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class GcRaceProbe: IDisposable
+public partial class GcRaceProbe : IDisposable
 {
     private unsafe RustHandle<Raw.GcRaceProbe> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.GcRaceProbe> _destroy = Raw.GcRaceProbe.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>GcRaceProbe</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe GcRaceProbe(Raw.GcRaceProbe* handle)
-    {
-        _inner = RustHandle<Raw.GcRaceProbe>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe GcRaceProbe(Raw.GcRaceProbe* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.GcRaceProbe>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe GcRaceProbe(RustHandle<Raw.GcRaceProbe> inner, object[] edges)
+    internal unsafe GcRaceProbe(RustHandle<Raw.GcRaceProbe> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -66,7 +25,7 @@ public partial class GcRaceProbe: IDisposable
         unsafe
         {
             Raw.GcRaceProbe* result = Raw.GcRaceProbe.Create();
-            return new GcRaceProbe(result);
+            return new GcRaceProbe(RustHandle<Raw.GcRaceProbe>.Owned(result, Raw.GcRaceProbe.Destroy));
         }
     }
 
@@ -74,51 +33,20 @@ public partial class GcRaceProbe: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("GcRaceProbe");
-            }
-            var result = Raw.GcRaceProbe.DropsDuringSpin(AsFFI(), millis);
-            GC.KeepAlive(this);
-            return result;
+            using RustCallHandle<Raw.GcRaceProbe> selfCall = DiplomatAcquireCallHandle();
+            return Raw.GcRaceProbe.DropsDuringSpin(selfCall.Pointer, millis);
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.GcRaceProbe* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.GcRaceProbe> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~GcRaceProbe()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

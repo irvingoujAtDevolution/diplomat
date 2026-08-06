@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class FixedDecimalFormatter: IDisposable
+public partial class FixedDecimalFormatter : IDisposable
 {
     private unsafe RustHandle<Raw.FixedDecimalFormatter> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.FixedDecimalFormatter> _destroy = Raw.FixedDecimalFormatter.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>FixedDecimalFormatter</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe FixedDecimalFormatter(Raw.FixedDecimalFormatter* handle)
-    {
-        _inner = RustHandle<Raw.FixedDecimalFormatter>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe FixedDecimalFormatter(Raw.FixedDecimalFormatter* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.FixedDecimalFormatter>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe FixedDecimalFormatter(RustHandle<Raw.FixedDecimalFormatter> inner, object[] edges)
+    internal unsafe FixedDecimalFormatter(RustHandle<Raw.FixedDecimalFormatter> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <exception cref="InvalidOperationException"></exception>
@@ -67,19 +26,15 @@ public partial class FixedDecimalFormatter: IDisposable
         unsafe
         {
             if (locale == null) throw new ArgumentNullException(nameof(locale));
-            Raw.Locale* localeRaw = locale.AsFFI();
-            if (localeRaw == null) throw new ObjectDisposedException(nameof(Locale));
+            using RustCallHandle<Raw.Locale> localeCall = locale.DiplomatAcquireCallHandle();
             if (provider == null) throw new ArgumentNullException(nameof(provider));
-            Raw.DataProvider* providerRaw = provider.AsFFI();
-            if (providerRaw == null) throw new ObjectDisposedException(nameof(DataProvider));
-            var result = Raw.FixedDecimalFormatter.TryNew(localeRaw, providerRaw, options.AsFFI());
-            GC.KeepAlive(locale);
-            GC.KeepAlive(provider);
+            using RustCallHandle<Raw.DataProvider> providerCall = provider.DiplomatAcquireCallHandle();
+            var result = Raw.FixedDecimalFormatter.TryNew(localeCall.Pointer, providerCall.Pointer, options.AsFFI());
             if (!result.IsOk)
             {
                 throw new InvalidOperationException("FFI function failed with unit error");
             }
-            return new FixedDecimalFormatter(result.Ok);
+            return new FixedDecimalFormatter(RustHandle<Raw.FixedDecimalFormatter>.Owned(result.Ok, Raw.FixedDecimalFormatter.Destroy));
         }
     }
 
@@ -87,19 +42,13 @@ public partial class FixedDecimalFormatter: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("FixedDecimalFormatter");
-            }
+            using RustCallHandle<Raw.FixedDecimalFormatter> selfCall = DiplomatAcquireCallHandle();
             if (value == null) throw new ArgumentNullException(nameof(value));
-            Raw.FixedDecimal* valueRaw = value.AsFFI();
-            if (valueRaw == null) throw new ObjectDisposedException(nameof(FixedDecimal));
+            using RustCallHandle<Raw.FixedDecimal> valueCall = value.DiplomatAcquireCallHandle();
             DiplomatWrite writeable = new DiplomatWrite();
             try
             {
-                Raw.FixedDecimalFormatter.FormatWrite(AsFFI(), valueRaw, &writeable);
-                GC.KeepAlive(this);
-                GC.KeepAlive(value);
+                Raw.FixedDecimalFormatter.FormatWrite(selfCall.Pointer, valueCall.Pointer, &writeable);
                 return writeable.ToUnicode();
             }
             finally
@@ -109,36 +58,15 @@ public partial class FixedDecimalFormatter: IDisposable
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.FixedDecimalFormatter* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.FixedDecimalFormatter> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~FixedDecimalFormatter()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

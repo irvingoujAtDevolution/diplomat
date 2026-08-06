@@ -12,6 +12,18 @@ internal partial struct OpaqueThinVec
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "OpaqueThinVec_create_single", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern OpaqueThinVec* CreateSingle(int a, float b, DiplomatSliceU8 c);
 
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "OpaqueThinVec_reset_drop_probe", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern void ResetDropProbe();
+
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "OpaqueThinVec_drop_count", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern ulong DropCount();
+
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "OpaqueThinVec_iter_drop_count", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern ulong IterDropCount();
+
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "OpaqueThinVec_bad_order_drop_count", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern ulong BadOrderDropCount();
+
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "OpaqueThinVec_set_first_c", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern void SetFirstC(OpaqueThinVec* handle, DiplomatSliceU8 value);
 

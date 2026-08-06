@@ -8,17 +8,9 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class MyString: IDisposable
+public partial class MyString : IDisposable
 {
     private unsafe RustHandle<Raw.MyString> _inner;
-
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.MyString> _destroy = Raw.MyString.Destroy;
 
     public string Str
     {
@@ -26,15 +18,11 @@ public partial class MyString: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("MyString");
-                }
+                using RustCallHandle<Raw.MyString> selfCall = DiplomatAcquireCallHandle();
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
                 {
-                    Raw.MyString.GetStr(AsFFI(), &writeable);
-                    GC.KeepAlive(this);
+                    Raw.MyString.GetStr(selfCall.Pointer, &writeable);
                     return writeable.ToUnicode();
                 }
                 finally
@@ -47,57 +35,20 @@ public partial class MyString: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("MyString");
-                }
+                using RustCallHandle<Raw.MyString> selfCall = DiplomatAcquireCallHandle();
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 byte[] valueBytes = Diplomat.Utf8.Clone(value);
                 fixed (byte* valuePtr = valueBytes)
                 {
-                    Raw.MyString.SetStr(AsFFI(), new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
-                    GC.KeepAlive(this);
+                    Raw.MyString.SetStr(selfCall.Pointer, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
                 }
             }
         }
     }
 
-    /// <summary>
-    /// Creates a managed <c>MyString</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe MyString(Raw.MyString* handle)
-    {
-        _inner = RustHandle<Raw.MyString>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe MyString(Raw.MyString* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.MyString>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe MyString(RustHandle<Raw.MyString> inner, object[] edges)
+    internal unsafe MyString(RustHandle<Raw.MyString> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -111,7 +62,7 @@ public partial class MyString: IDisposable
             fixed (byte* vPtr = v)
             {
                 Raw.MyString* result = Raw.MyString.New(new DiplomatSliceU8 { Ptr = vPtr, Len = (nuint)v.Length });
-                return new MyString(result);
+                return new MyString(RustHandle<Raw.MyString>.Owned(result, Raw.MyString.Destroy));
             }
         }
     }
@@ -128,7 +79,7 @@ public partial class MyString: IDisposable
             fixed (byte* vPtr = vBytes)
             {
                 Raw.MyString* result = Raw.MyString.NewUnsafe(new DiplomatSliceU8 { Ptr = vPtr, Len = (nuint)vBytes.Length });
-                return new MyString(result);
+                return new MyString(RustHandle<Raw.MyString>.Owned(result, Raw.MyString.Destroy));
             }
         }
     }
@@ -157,57 +108,44 @@ public partial class MyString: IDisposable
 
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public DiplomatBorrowedSpan<byte> Borrow()
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("MyString");
-            }
-            var result = Raw.MyString.Borrow(AsFFI());
-            GC.KeepAlive(this);
-            return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { this });
+            using RustCallHandle<Raw.MyString> selfCall = DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+            var result = Raw.MyString.Borrow(selfCall.Pointer);
+            return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, __okDeps.Transfer());
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.MyString* AsFFI()
-    {
-        return _inner.Ptr;
-    }
-
-    /// <summary>
-    /// Destroys the underlying object immediately.
-    /// </summary>
-    public void Dispose()
+    public static void ResetDropProbe()
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
+            Raw.MyString.ResetDropProbe();
         }
     }
 
-    ~MyString()
+    public static ulong DropCount()
     {
-        Dispose();
+        unsafe
+        {
+            return Raw.MyString.DropCount();
+        }
+    }
+
+    internal unsafe RustCallHandle<Raw.MyString> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
+
+    /// <summary>
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
+    /// </summary>
+    public void Dispose()
+    {
+        _inner.Dispose();
+        _inner = default;
     }
 }

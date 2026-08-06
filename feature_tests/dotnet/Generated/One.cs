@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class One: IDisposable
+public partial class One : IDisposable
 {
     private unsafe RustHandle<Raw.One> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.One> _destroy = Raw.One.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>One</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe One(Raw.One* handle)
-    {
-        _inner = RustHandle<Raw.One>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe One(Raw.One* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.One>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe One(RustHandle<Raw.One> inner, object[] edges)
+    internal unsafe One(RustHandle<Raw.One> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -63,22 +22,19 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One Transitivity(One hold, One nohold)
     {
         unsafe
         {
             if (hold == null) throw new ArgumentNullException(nameof(hold));
-            Raw.One* holdRaw = hold.AsFFI();
-            if (holdRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> holdCall = hold.DiplomatAcquireCallHandle();
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            Raw.One* noholdRaw = nohold.AsFFI();
-            if (noholdRaw == null) throw new ObjectDisposedException(nameof(One));
-            Raw.One* result = Raw.One.Transitivity(holdRaw, noholdRaw);
-            GC.KeepAlive(hold);
-            GC.KeepAlive(nohold);
-            return new One(result, new object[] { hold });
+            using RustCallHandle<Raw.One> noholdCall = nohold.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(holdCall.DependencyHandle);
+            Raw.One* result = Raw.One.Transitivity(holdCall.Pointer, noholdCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -87,22 +43,19 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One Cycle(Two hold, One nohold)
     {
         unsafe
         {
             if (hold == null) throw new ArgumentNullException(nameof(hold));
-            Raw.Two* holdRaw = hold.AsFFI();
-            if (holdRaw == null) throw new ObjectDisposedException(nameof(Two));
+            using RustCallHandle<Raw.Two> holdCall = hold.DiplomatAcquireCallHandle();
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            Raw.One* noholdRaw = nohold.AsFFI();
-            if (noholdRaw == null) throw new ObjectDisposedException(nameof(One));
-            Raw.One* result = Raw.One.Cycle(holdRaw, noholdRaw);
-            GC.KeepAlive(hold);
-            GC.KeepAlive(nohold);
-            return new One(result, new object[] { hold });
+            using RustCallHandle<Raw.One> noholdCall = nohold.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(holdCall.DependencyHandle);
+            Raw.One* result = Raw.One.Cycle(holdCall.Pointer, noholdCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -111,34 +64,25 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One ManyDependents(One a, One b, Two c, Two d, Two nohold)
     {
         unsafe
         {
             if (a == null) throw new ArgumentNullException(nameof(a));
-            Raw.One* aRaw = a.AsFFI();
-            if (aRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> aCall = a.DiplomatAcquireCallHandle();
             if (b == null) throw new ArgumentNullException(nameof(b));
-            Raw.One* bRaw = b.AsFFI();
-            if (bRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> bCall = b.DiplomatAcquireCallHandle();
             if (c == null) throw new ArgumentNullException(nameof(c));
-            Raw.Two* cRaw = c.AsFFI();
-            if (cRaw == null) throw new ObjectDisposedException(nameof(Two));
+            using RustCallHandle<Raw.Two> cCall = c.DiplomatAcquireCallHandle();
             if (d == null) throw new ArgumentNullException(nameof(d));
-            Raw.Two* dRaw = d.AsFFI();
-            if (dRaw == null) throw new ObjectDisposedException(nameof(Two));
+            using RustCallHandle<Raw.Two> dCall = d.DiplomatAcquireCallHandle();
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            Raw.Two* noholdRaw = nohold.AsFFI();
-            if (noholdRaw == null) throw new ObjectDisposedException(nameof(Two));
-            Raw.One* result = Raw.One.ManyDependents(aRaw, bRaw, cRaw, dRaw, noholdRaw);
-            GC.KeepAlive(a);
-            GC.KeepAlive(b);
-            GC.KeepAlive(c);
-            GC.KeepAlive(d);
-            GC.KeepAlive(nohold);
-            return new One(result, new object[] { a, b, c, d });
+            using RustCallHandle<Raw.Two> noholdCall = nohold.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(aCall.DependencyHandle, bCall.DependencyHandle, cCall.DependencyHandle, dCall.DependencyHandle);
+            Raw.One* result = Raw.One.ManyDependents(aCall.Pointer, bCall.Pointer, cCall.Pointer, dCall.Pointer, noholdCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -147,22 +91,19 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One ReturnOutlivesParam(Two hold, One nohold)
     {
         unsafe
         {
             if (hold == null) throw new ArgumentNullException(nameof(hold));
-            Raw.Two* holdRaw = hold.AsFFI();
-            if (holdRaw == null) throw new ObjectDisposedException(nameof(Two));
+            using RustCallHandle<Raw.Two> holdCall = hold.DiplomatAcquireCallHandle();
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            Raw.One* noholdRaw = nohold.AsFFI();
-            if (noholdRaw == null) throw new ObjectDisposedException(nameof(One));
-            Raw.One* result = Raw.One.ReturnOutlivesParam(holdRaw, noholdRaw);
-            GC.KeepAlive(hold);
-            GC.KeepAlive(nohold);
-            return new One(result, new object[] { hold });
+            using RustCallHandle<Raw.One> noholdCall = nohold.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(holdCall.DependencyHandle);
+            Raw.One* result = Raw.One.ReturnOutlivesParam(holdCall.Pointer, noholdCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -171,30 +112,23 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One DiamondTop(One top, One left, One right, One bottom)
     {
         unsafe
         {
             if (top == null) throw new ArgumentNullException(nameof(top));
-            Raw.One* topRaw = top.AsFFI();
-            if (topRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> topCall = top.DiplomatAcquireCallHandle();
             if (left == null) throw new ArgumentNullException(nameof(left));
-            Raw.One* leftRaw = left.AsFFI();
-            if (leftRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> leftCall = left.DiplomatAcquireCallHandle();
             if (right == null) throw new ArgumentNullException(nameof(right));
-            Raw.One* rightRaw = right.AsFFI();
-            if (rightRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> rightCall = right.DiplomatAcquireCallHandle();
             if (bottom == null) throw new ArgumentNullException(nameof(bottom));
-            Raw.One* bottomRaw = bottom.AsFFI();
-            if (bottomRaw == null) throw new ObjectDisposedException(nameof(One));
-            Raw.One* result = Raw.One.DiamondTop(topRaw, leftRaw, rightRaw, bottomRaw);
-            GC.KeepAlive(top);
-            GC.KeepAlive(left);
-            GC.KeepAlive(right);
-            GC.KeepAlive(bottom);
-            return new One(result, new object[] { top, left, right, bottom });
+            using RustCallHandle<Raw.One> bottomCall = bottom.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(topCall.DependencyHandle, leftCall.DependencyHandle, rightCall.DependencyHandle, bottomCall.DependencyHandle);
+            Raw.One* result = Raw.One.DiamondTop(topCall.Pointer, leftCall.Pointer, rightCall.Pointer, bottomCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -203,30 +137,23 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One DiamondLeft(One top, One left, One right, One bottom)
     {
         unsafe
         {
             if (top == null) throw new ArgumentNullException(nameof(top));
-            Raw.One* topRaw = top.AsFFI();
-            if (topRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> topCall = top.DiplomatAcquireCallHandle();
             if (left == null) throw new ArgumentNullException(nameof(left));
-            Raw.One* leftRaw = left.AsFFI();
-            if (leftRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> leftCall = left.DiplomatAcquireCallHandle();
             if (right == null) throw new ArgumentNullException(nameof(right));
-            Raw.One* rightRaw = right.AsFFI();
-            if (rightRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> rightCall = right.DiplomatAcquireCallHandle();
             if (bottom == null) throw new ArgumentNullException(nameof(bottom));
-            Raw.One* bottomRaw = bottom.AsFFI();
-            if (bottomRaw == null) throw new ObjectDisposedException(nameof(One));
-            Raw.One* result = Raw.One.DiamondLeft(topRaw, leftRaw, rightRaw, bottomRaw);
-            GC.KeepAlive(top);
-            GC.KeepAlive(left);
-            GC.KeepAlive(right);
-            GC.KeepAlive(bottom);
-            return new One(result, new object[] { left, bottom });
+            using RustCallHandle<Raw.One> bottomCall = bottom.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(leftCall.DependencyHandle, bottomCall.DependencyHandle);
+            Raw.One* result = Raw.One.DiamondLeft(topCall.Pointer, leftCall.Pointer, rightCall.Pointer, bottomCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -235,30 +162,23 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One DiamondRight(One top, One left, One right, One bottom)
     {
         unsafe
         {
             if (top == null) throw new ArgumentNullException(nameof(top));
-            Raw.One* topRaw = top.AsFFI();
-            if (topRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> topCall = top.DiplomatAcquireCallHandle();
             if (left == null) throw new ArgumentNullException(nameof(left));
-            Raw.One* leftRaw = left.AsFFI();
-            if (leftRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> leftCall = left.DiplomatAcquireCallHandle();
             if (right == null) throw new ArgumentNullException(nameof(right));
-            Raw.One* rightRaw = right.AsFFI();
-            if (rightRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> rightCall = right.DiplomatAcquireCallHandle();
             if (bottom == null) throw new ArgumentNullException(nameof(bottom));
-            Raw.One* bottomRaw = bottom.AsFFI();
-            if (bottomRaw == null) throw new ObjectDisposedException(nameof(One));
-            Raw.One* result = Raw.One.DiamondRight(topRaw, leftRaw, rightRaw, bottomRaw);
-            GC.KeepAlive(top);
-            GC.KeepAlive(left);
-            GC.KeepAlive(right);
-            GC.KeepAlive(bottom);
-            return new One(result, new object[] { right, bottom });
+            using RustCallHandle<Raw.One> bottomCall = bottom.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(rightCall.DependencyHandle, bottomCall.DependencyHandle);
+            Raw.One* result = Raw.One.DiamondRight(topCall.Pointer, leftCall.Pointer, rightCall.Pointer, bottomCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -267,30 +187,23 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One DiamondBottom(One top, One left, One right, One bottom)
     {
         unsafe
         {
             if (top == null) throw new ArgumentNullException(nameof(top));
-            Raw.One* topRaw = top.AsFFI();
-            if (topRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> topCall = top.DiplomatAcquireCallHandle();
             if (left == null) throw new ArgumentNullException(nameof(left));
-            Raw.One* leftRaw = left.AsFFI();
-            if (leftRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> leftCall = left.DiplomatAcquireCallHandle();
             if (right == null) throw new ArgumentNullException(nameof(right));
-            Raw.One* rightRaw = right.AsFFI();
-            if (rightRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> rightCall = right.DiplomatAcquireCallHandle();
             if (bottom == null) throw new ArgumentNullException(nameof(bottom));
-            Raw.One* bottomRaw = bottom.AsFFI();
-            if (bottomRaw == null) throw new ObjectDisposedException(nameof(One));
-            Raw.One* result = Raw.One.DiamondBottom(topRaw, leftRaw, rightRaw, bottomRaw);
-            GC.KeepAlive(top);
-            GC.KeepAlive(left);
-            GC.KeepAlive(right);
-            GC.KeepAlive(bottom);
-            return new One(result, new object[] { bottom });
+            using RustCallHandle<Raw.One> bottomCall = bottom.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(bottomCall.DependencyHandle);
+            Raw.One* result = Raw.One.DiamondBottom(topCall.Pointer, leftCall.Pointer, rightCall.Pointer, bottomCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -299,34 +212,25 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One DiamondAndNestedTypes(One a, One b, One c, One d, One nohold)
     {
         unsafe
         {
             if (a == null) throw new ArgumentNullException(nameof(a));
-            Raw.One* aRaw = a.AsFFI();
-            if (aRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> aCall = a.DiplomatAcquireCallHandle();
             if (b == null) throw new ArgumentNullException(nameof(b));
-            Raw.One* bRaw = b.AsFFI();
-            if (bRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> bCall = b.DiplomatAcquireCallHandle();
             if (c == null) throw new ArgumentNullException(nameof(c));
-            Raw.One* cRaw = c.AsFFI();
-            if (cRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> cCall = c.DiplomatAcquireCallHandle();
             if (d == null) throw new ArgumentNullException(nameof(d));
-            Raw.One* dRaw = d.AsFFI();
-            if (dRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> dCall = d.DiplomatAcquireCallHandle();
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            Raw.One* noholdRaw = nohold.AsFFI();
-            if (noholdRaw == null) throw new ObjectDisposedException(nameof(One));
-            Raw.One* result = Raw.One.DiamondAndNestedTypes(aRaw, bRaw, cRaw, dRaw, noholdRaw);
-            GC.KeepAlive(a);
-            GC.KeepAlive(b);
-            GC.KeepAlive(c);
-            GC.KeepAlive(d);
-            GC.KeepAlive(nohold);
-            return new One(result, new object[] { a, b, c, d });
+            using RustCallHandle<Raw.One> noholdCall = nohold.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(aCall.DependencyHandle, bCall.DependencyHandle, cCall.DependencyHandle, dCall.DependencyHandle);
+            Raw.One* result = Raw.One.DiamondAndNestedTypes(aCall.Pointer, bCall.Pointer, cCall.Pointer, dCall.Pointer, noholdCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -335,26 +239,21 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One ImplicitBounds(One explicitHold, One implicitHold, One nohold)
     {
         unsafe
         {
             if (explicitHold == null) throw new ArgumentNullException(nameof(explicitHold));
-            Raw.One* explicitHoldRaw = explicitHold.AsFFI();
-            if (explicitHoldRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> explicitHoldCall = explicitHold.DiplomatAcquireCallHandle();
             if (implicitHold == null) throw new ArgumentNullException(nameof(implicitHold));
-            Raw.One* implicitHoldRaw = implicitHold.AsFFI();
-            if (implicitHoldRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> implicitHoldCall = implicitHold.DiplomatAcquireCallHandle();
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            Raw.One* noholdRaw = nohold.AsFFI();
-            if (noholdRaw == null) throw new ObjectDisposedException(nameof(One));
-            Raw.One* result = Raw.One.ImplicitBounds(explicitHoldRaw, implicitHoldRaw, noholdRaw);
-            GC.KeepAlive(explicitHold);
-            GC.KeepAlive(implicitHold);
-            GC.KeepAlive(nohold);
-            return new One(result, new object[] { explicitHold, implicitHold });
+            using RustCallHandle<Raw.One> noholdCall = nohold.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(explicitHoldCall.DependencyHandle, implicitHoldCall.DependencyHandle);
+            Raw.One* result = Raw.One.ImplicitBounds(explicitHoldCall.Pointer, implicitHoldCall.Pointer, noholdCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -363,68 +262,35 @@ public partial class One: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public static One ImplicitBoundsDeep(One @explicit, One implicit1, One implicit2, One nohold)
     {
         unsafe
         {
             if (@explicit == null) throw new ArgumentNullException(nameof(@explicit));
-            Raw.One* @explicitRaw = @explicit.AsFFI();
-            if (@explicitRaw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> explicitCall = @explicit.DiplomatAcquireCallHandle();
             if (implicit1 == null) throw new ArgumentNullException(nameof(implicit1));
-            Raw.One* implicit1Raw = implicit1.AsFFI();
-            if (implicit1Raw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> implicit1call = implicit1.DiplomatAcquireCallHandle();
             if (implicit2 == null) throw new ArgumentNullException(nameof(implicit2));
-            Raw.One* implicit2Raw = implicit2.AsFFI();
-            if (implicit2Raw == null) throw new ObjectDisposedException(nameof(One));
+            using RustCallHandle<Raw.One> implicit2call = implicit2.DiplomatAcquireCallHandle();
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            Raw.One* noholdRaw = nohold.AsFFI();
-            if (noholdRaw == null) throw new ObjectDisposedException(nameof(One));
-            Raw.One* result = Raw.One.ImplicitBoundsDeep(@explicitRaw, implicit1Raw, implicit2Raw, noholdRaw);
-            GC.KeepAlive(@explicit);
-            GC.KeepAlive(implicit1);
-            GC.KeepAlive(implicit2);
-            GC.KeepAlive(nohold);
-            return new One(result, new object[] { @explicit, implicit1, implicit2 });
+            using RustCallHandle<Raw.One> noholdCall = nohold.DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(explicitCall.DependencyHandle, implicit1call.DependencyHandle, implicit2call.DependencyHandle);
+            Raw.One* result = Raw.One.ImplicitBoundsDeep(explicitCall.Pointer, implicit1call.Pointer, implicit2call.Pointer, noholdCall.Pointer);
+            return new One(RustHandle<Raw.One>.Owned(result, Raw.One.Destroy, __okDeps.Transfer()));
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.One* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.One> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~One()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

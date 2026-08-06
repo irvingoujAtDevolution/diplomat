@@ -27,6 +27,12 @@ internal partial struct MyString
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "MyString_borrow", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern DiplomatSliceU8 Borrow(MyString* handle);
 
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "MyString_reset_drop_probe", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern void ResetDropProbe();
+
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "MyString_drop_count", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern ulong DropCount();
+
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "MyString_destroy", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern void Destroy(MyString* handle);
 }

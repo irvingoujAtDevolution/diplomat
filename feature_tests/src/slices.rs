@@ -12,7 +12,6 @@ pub mod ffi {
         pub fn new(#[diplomat::attr(auto, default_value = 'T')] v: &DiplomatStr) -> Box<MyString> {
             Box::new(Self(String::from_utf8(v.to_owned()).unwrap()))
         }
-
         #[diplomat::attr(auto, named_constructor = "unsafe")]
         pub fn new_unsafe(v: &str) -> Box<MyString> {
             Box::new(Self(v.to_string()))
@@ -56,6 +55,16 @@ pub mod ffi {
 
         pub fn borrow<'a>(&'a self) -> DiplomatStrSlice<'a> {
             AsRef::<[u8]>::as_ref(&self.0).into()
+        }
+
+        #[diplomat::attr(not(dotnet), disable)]
+        pub fn reset_drop_probe() {
+            super::MY_STRING_DROPS.store(0, std::sync::atomic::Ordering::SeqCst);
+        }
+
+        #[diplomat::attr(not(dotnet), disable)]
+        pub fn drop_count() -> u64 {
+            super::MY_STRING_DROPS.load(std::sync::atomic::Ordering::SeqCst)
         }
 
         #[diplomat::cfg(supports=opaque_slices)]
@@ -253,5 +262,14 @@ pub mod ffi {
                 Err(())
             }
         }
+    }
+}
+
+pub(crate) static MY_STRING_DROPS: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+impl Drop for ffi::MyString {
+    fn drop(&mut self) {
+        MY_STRING_DROPS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
 }

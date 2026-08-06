@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class Locale: IDisposable
+public partial class Locale : IDisposable
 {
     private unsafe RustHandle<Raw.Locale> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.Locale> _destroy = Raw.Locale.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>Locale</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe Locale(Raw.Locale* handle)
-    {
-        _inner = RustHandle<Raw.Locale>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe Locale(Raw.Locale* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.Locale>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe Locale(RustHandle<Raw.Locale> inner, object[] edges)
+    internal unsafe Locale(RustHandle<Raw.Locale> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -69,41 +28,20 @@ public partial class Locale: IDisposable
             fixed (byte* namePtr = name)
             {
                 Raw.Locale* result = Raw.Locale.New(new DiplomatSliceU8 { Ptr = namePtr, Len = (nuint)name.Length });
-                return new Locale(result);
+                return new Locale(RustHandle<Raw.Locale>.Owned(result, Raw.Locale.Destroy));
             }
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.Locale* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.Locale> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~Locale()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

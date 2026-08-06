@@ -8,17 +8,9 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class AttrOpaque1Renamed: IDisposable
+public partial class AttrOpaque1Renamed : IDisposable
 {
     private unsafe RustHandle<Raw.AttrOpaque1Renamed> _inner;
-
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.AttrOpaque1Renamed> _destroy = Raw.AttrOpaque1Renamed.Destroy;
 
     public byte Abirenamed
     {
@@ -26,13 +18,8 @@ public partial class AttrOpaque1Renamed: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("AttrOpaque1Renamed");
-                }
-                var result = Raw.AttrOpaque1Renamed.Abirenamed(AsFFI());
-                GC.KeepAlive(this);
-                return result;
+                using RustCallHandle<Raw.AttrOpaque1Renamed> selfCall = DiplomatAcquireCallHandle();
+                return Raw.AttrOpaque1Renamed.Abirenamed(selfCall.Pointer);
             }
         }
     }
@@ -43,53 +30,15 @@ public partial class AttrOpaque1Renamed: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("AttrOpaque1Renamed");
-                }
-                var result = Raw.AttrOpaque1Renamed.method_renamed(AsFFI());
-                GC.KeepAlive(this);
-                return result;
+                using RustCallHandle<Raw.AttrOpaque1Renamed> selfCall = DiplomatAcquireCallHandle();
+                return Raw.AttrOpaque1Renamed.method_renamed(selfCall.Pointer);
             }
         }
     }
 
-    /// <summary>
-    /// Creates a managed <c>AttrOpaque1Renamed</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe AttrOpaque1Renamed(Raw.AttrOpaque1Renamed* handle)
-    {
-        _inner = RustHandle<Raw.AttrOpaque1Renamed>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe AttrOpaque1Renamed(Raw.AttrOpaque1Renamed* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.AttrOpaque1Renamed>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe AttrOpaque1Renamed(RustHandle<Raw.AttrOpaque1Renamed> inner, object[] edges)
+    internal unsafe AttrOpaque1Renamed(RustHandle<Raw.AttrOpaque1Renamed> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -100,7 +49,7 @@ public partial class AttrOpaque1Renamed: IDisposable
         unsafe
         {
             Raw.AttrOpaque1Renamed* result = Raw.AttrOpaque1Renamed.NewOverload(i);
-            return new AttrOpaque1Renamed(result);
+            return new AttrOpaque1Renamed(RustHandle<Raw.AttrOpaque1Renamed>.Owned(result, Raw.AttrOpaque1Renamed.Destroy));
         }
     }
 
@@ -112,7 +61,7 @@ public partial class AttrOpaque1Renamed: IDisposable
         unsafe
         {
             Raw.AttrOpaque1Renamed* result = Raw.AttrOpaque1Renamed.totally_not_New();
-            return new AttrOpaque1Renamed(result);
+            return new AttrOpaque1Renamed(RustHandle<Raw.AttrOpaque1Renamed>.Owned(result, Raw.AttrOpaque1Renamed.Destroy));
         }
     }
 
@@ -136,16 +85,10 @@ public partial class AttrOpaque1Renamed: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("AttrOpaque1Renamed");
-            }
+            using RustCallHandle<Raw.AttrOpaque1Renamed> selfCall = DiplomatAcquireCallHandle();
             if (un == null) throw new ArgumentNullException(nameof(un));
-            Raw.Unnamespaced* unRaw = un.AsFFI();
-            if (unRaw == null) throw new ObjectDisposedException(nameof(Unnamespaced));
-            Raw.AttrOpaque1Renamed.UseUnnamespaced(AsFFI(), unRaw);
-            GC.KeepAlive(this);
-            GC.KeepAlive(un);
+            using RustCallHandle<Raw.Unnamespaced> unCall = un.DiplomatAcquireCallHandle();
+            Raw.AttrOpaque1Renamed.UseUnnamespaced(selfCall.Pointer, unCall.Pointer);
         }
     }
 
@@ -153,50 +96,20 @@ public partial class AttrOpaque1Renamed: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("AttrOpaque1Renamed");
-            }
-            Raw.AttrOpaque1Renamed.UseNamespaced(AsFFI(), n);
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.AttrOpaque1Renamed> selfCall = DiplomatAcquireCallHandle();
+            Raw.AttrOpaque1Renamed.UseNamespaced(selfCall.Pointer, n);
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.AttrOpaque1Renamed* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.AttrOpaque1Renamed> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~AttrOpaque1Renamed()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

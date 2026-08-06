@@ -176,7 +176,11 @@ pub(crate) struct ErrorInfo {
 }
 
 impl ErrorInfo {
-    pub(crate) fn throw_statement_with_edges<R>(&self, raw_expr: R, edges: &[String]) -> String
+    pub(crate) fn throw_statement_with_dependencies<R>(
+        &self,
+        raw_expr: R,
+        dependency_transfer_expr: Option<&str>,
+    ) -> String
     where
         R: TryInto<RawExpr>,
         R::Error: Display,
@@ -190,13 +194,10 @@ impl ErrorInfo {
             );
         }
 
-        let inner = self.error.exception_inner_expr(raw_expr, edges);
-        if edges.is_empty() {
-            format!("throw new {}({inner});", self.exception_name)
-        } else {
-            let edges_str = edges.join(", ");
-            format!("throw new {}({inner}, {edges_str});", self.exception_name)
-        }
+        let inner = self
+            .error
+            .exception_inner_expr(raw_expr, dependency_transfer_expr);
+        format!("throw new {}({inner});", self.exception_name)
     }
 }
 
@@ -339,14 +340,22 @@ impl DotnetErrorType {
         format!("{name}Exception")
     }
 
-    fn exception_inner_expr(&self, raw_expr: RawExpr, edges: &[String]) -> String {
+    fn exception_inner_expr(
+        &self,
+        raw_expr: RawExpr,
+        dependency_transfer_expr: Option<&str>,
+    ) -> String {
         match self {
-            DotnetErrorType::Opaque(name) if edges.is_empty() => format!("new {name}({raw_expr})"),
             DotnetErrorType::Opaque(name) => {
-                format!(
-                    "new {name}({raw_expr}, new object[] {{ {} }})",
-                    edges.join(", ")
-                )
+                if let Some(dependencies) = dependency_transfer_expr {
+                    format!(
+                        "new {name}(RustHandle<Raw.{name}>.Owned({raw_expr}, Raw.{name}.Destroy, {dependencies}))"
+                    )
+                } else {
+                    format!(
+                        "new {name}(RustHandle<Raw.{name}>.Owned({raw_expr}, Raw.{name}.Destroy))"
+                    )
+                }
             }
             DotnetErrorType::Struct { name, is_zst: true } => format!("new {name}()"),
             DotnetErrorType::Struct {

@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class OptionString: IDisposable
+public partial class OptionString : IDisposable
 {
     private unsafe RustHandle<Raw.OptionString> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.OptionString> _destroy = Raw.OptionString.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>OptionString</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe OptionString(Raw.OptionString* handle)
-    {
-        _inner = RustHandle<Raw.OptionString>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe OptionString(Raw.OptionString* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.OptionString>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe OptionString(RustHandle<Raw.OptionString> inner, object[] edges)
+    internal unsafe OptionString(RustHandle<Raw.OptionString> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -69,7 +28,7 @@ public partial class OptionString: IDisposable
             fixed (byte* diplomatStrPtr = diplomatStr)
             {
                 Raw.OptionString* result = Raw.OptionString.New(new DiplomatSliceU8 { Ptr = diplomatStrPtr, Len = (nuint)diplomatStr.Length });
-                return result == null ? null : new OptionString(result);
+                return result == null ? null : new OptionString(RustHandle<Raw.OptionString>.Owned(result, Raw.OptionString.Destroy));
             }
         }
     }
@@ -79,15 +38,11 @@ public partial class OptionString: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OptionString");
-            }
+            using RustCallHandle<Raw.OptionString> selfCall = DiplomatAcquireCallHandle();
             DiplomatWrite writeable = new DiplomatWrite();
             try
             {
-                var result = Raw.OptionString.Write(AsFFI(), &writeable);
-                GC.KeepAlive(this);
+                var result = Raw.OptionString.Write(selfCall.Pointer, &writeable);
                 if (!result.IsOk)
                 {
                     throw new InvalidOperationException("FFI function failed with unit error");
@@ -101,41 +56,15 @@ public partial class OptionString: IDisposable
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.OptionString* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.OptionString> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~OptionString()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

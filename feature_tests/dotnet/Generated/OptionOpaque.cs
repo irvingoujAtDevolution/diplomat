@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class OptionOpaque: IDisposable
+public partial class OptionOpaque : IDisposable
 {
     private unsafe RustHandle<Raw.OptionOpaque> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.OptionOpaque> _destroy = Raw.OptionOpaque.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>OptionOpaque</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe OptionOpaque(Raw.OptionOpaque* handle)
-    {
-        _inner = RustHandle<Raw.OptionOpaque>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe OptionOpaque(Raw.OptionOpaque* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.OptionOpaque>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe OptionOpaque(RustHandle<Raw.OptionOpaque> inner, object[] edges)
+    internal unsafe OptionOpaque(RustHandle<Raw.OptionOpaque> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -66,7 +25,7 @@ public partial class OptionOpaque: IDisposable
         unsafe
         {
             Raw.OptionOpaque* result = Raw.OptionOpaque.New(i);
-            return result == null ? null : new OptionOpaque(result);
+            return result == null ? null : new OptionOpaque(RustHandle<Raw.OptionOpaque>.Owned(result, Raw.OptionOpaque.Destroy));
         }
     }
 
@@ -78,7 +37,7 @@ public partial class OptionOpaque: IDisposable
         unsafe
         {
             Raw.OptionOpaque* result = Raw.OptionOpaque.NewNone();
-            return result == null ? null : new OptionOpaque(result);
+            return result == null ? null : new OptionOpaque(RustHandle<Raw.OptionOpaque>.Owned(result, Raw.OptionOpaque.Destroy));
         }
     }
 
@@ -86,12 +45,8 @@ public partial class OptionOpaque: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OptionOpaque");
-            }
-            var result = Raw.OptionOpaque.OptionIsize(AsFFI());
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.OptionOpaque> selfCall = DiplomatAcquireCallHandle();
+            var result = Raw.OptionOpaque.OptionIsize(selfCall.Pointer);
             return result.IsSome ? result.Value : (nint?)null;
         }
     }
@@ -100,12 +55,8 @@ public partial class OptionOpaque: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OptionOpaque");
-            }
-            var result = Raw.OptionOpaque.OptionUsize(AsFFI());
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.OptionOpaque> selfCall = DiplomatAcquireCallHandle();
+            var result = Raw.OptionOpaque.OptionUsize(selfCall.Pointer);
             return result.IsSome ? result.Value : (nuint?)null;
         }
     }
@@ -114,12 +65,8 @@ public partial class OptionOpaque: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OptionOpaque");
-            }
-            var result = Raw.OptionOpaque.OptionI32(AsFFI());
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.OptionOpaque> selfCall = DiplomatAcquireCallHandle();
+            var result = Raw.OptionOpaque.OptionI32(selfCall.Pointer);
             return result.IsSome ? result.Value : (int?)null;
         }
     }
@@ -128,12 +75,8 @@ public partial class OptionOpaque: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OptionOpaque");
-            }
-            var result = Raw.OptionOpaque.OptionU32(AsFFI());
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.OptionOpaque> selfCall = DiplomatAcquireCallHandle();
+            var result = Raw.OptionOpaque.OptionU32(selfCall.Pointer);
             return result.IsSome ? result.Value : (uint?)null;
         }
     }
@@ -142,12 +85,8 @@ public partial class OptionOpaque: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OptionOpaque");
-            }
-            Raw.OptionOpaque.AssertInteger(AsFFI(), i);
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.OptionOpaque> selfCall = DiplomatAcquireCallHandle();
+            Raw.OptionOpaque.AssertInteger(selfCall.Pointer, i);
         }
     }
 
@@ -155,49 +94,20 @@ public partial class OptionOpaque: IDisposable
     {
         unsafe
         {
-            Raw.OptionOpaque* argRaw = arg == null ? null : arg.AsFFI();
-            if (arg != null && argRaw == null) throw new ObjectDisposedException(nameof(OptionOpaque));
-            var result = Raw.OptionOpaque.OptionOpaqueArgument(argRaw);
-            GC.KeepAlive(arg);
-            return result;
+            using RustCallHandle<Raw.OptionOpaque> argCall = arg == null ? RustCallHandle<Raw.OptionOpaque>.Empty() : arg.DiplomatAcquireCallHandle();
+            return Raw.OptionOpaque.OptionOpaqueArgument(argCall.Pointer);
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.OptionOpaque* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.OptionOpaque> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~OptionOpaque()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

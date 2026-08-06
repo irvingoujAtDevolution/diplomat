@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class MyOpaqueEnum: IDisposable
+public partial class MyOpaqueEnum : IDisposable
 {
     private unsafe RustHandle<Raw.MyOpaqueEnum> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.MyOpaqueEnum> _destroy = Raw.MyOpaqueEnum.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>MyOpaqueEnum</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe MyOpaqueEnum(Raw.MyOpaqueEnum* handle)
-    {
-        _inner = RustHandle<Raw.MyOpaqueEnum>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe MyOpaqueEnum(Raw.MyOpaqueEnum* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.MyOpaqueEnum>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe MyOpaqueEnum(RustHandle<Raw.MyOpaqueEnum> inner, object[] edges)
+    internal unsafe MyOpaqueEnum(RustHandle<Raw.MyOpaqueEnum> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -66,7 +25,7 @@ public partial class MyOpaqueEnum: IDisposable
         unsafe
         {
             Raw.MyOpaqueEnum* result = Raw.MyOpaqueEnum.New();
-            return new MyOpaqueEnum(result);
+            return new MyOpaqueEnum(RustHandle<Raw.MyOpaqueEnum>.Owned(result, Raw.MyOpaqueEnum.Destroy));
         }
     }
 
@@ -74,15 +33,11 @@ public partial class MyOpaqueEnum: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("MyOpaqueEnum");
-            }
+            using RustCallHandle<Raw.MyOpaqueEnum> selfCall = DiplomatAcquireCallHandle();
             DiplomatWrite writeable = new DiplomatWrite();
             try
             {
-                Raw.MyOpaqueEnum.ToString(AsFFI(), &writeable);
-                GC.KeepAlive(this);
+                Raw.MyOpaqueEnum.ToString(selfCall.Pointer, &writeable);
                 return writeable.ToUnicode();
             }
             finally
@@ -92,41 +47,15 @@ public partial class MyOpaqueEnum: IDisposable
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.MyOpaqueEnum* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.MyOpaqueEnum> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~MyOpaqueEnum()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

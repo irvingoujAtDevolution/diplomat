@@ -8,54 +8,13 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class RenamedOpaqueZSTIndexer: IDisposable
+public partial class RenamedOpaqueZSTIndexer : IDisposable
 {
     private unsafe RustHandle<Raw.RenamedOpaqueZSTIndexer> _inner;
 
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.RenamedOpaqueZSTIndexer> _destroy = Raw.RenamedOpaqueZSTIndexer.Destroy;
-
-    /// <summary>
-    /// Creates a managed <c>RenamedOpaqueZSTIndexer</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe RenamedOpaqueZSTIndexer(Raw.RenamedOpaqueZSTIndexer* handle)
-    {
-        _inner = RustHandle<Raw.RenamedOpaqueZSTIndexer>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe RenamedOpaqueZSTIndexer(Raw.RenamedOpaqueZSTIndexer* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.RenamedOpaqueZSTIndexer>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe RenamedOpaqueZSTIndexer(RustHandle<Raw.RenamedOpaqueZSTIndexer> inner, object[] edges)
+    internal unsafe RenamedOpaqueZSTIndexer(RustHandle<Raw.RenamedOpaqueZSTIndexer> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -66,7 +25,7 @@ public partial class RenamedOpaqueZSTIndexer: IDisposable
         unsafe
         {
             Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.New();
-            return new RenamedOpaqueZSTIndexer(result);
+            return new RenamedOpaqueZSTIndexer(RustHandle<Raw.RenamedOpaqueZSTIndexer>.Owned(result, Raw.RenamedOpaqueZSTIndexer.Destroy));
         }
     }
 
@@ -77,51 +36,21 @@ public partial class RenamedOpaqueZSTIndexer: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("RenamedOpaqueZSTIndexer");
-            }
-            Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.Index(AsFFI(), idx);
-            GC.KeepAlive(this);
-            return result == null ? null : new RenamedOpaqueZSTIndexer(result);
+            using RustCallHandle<Raw.RenamedOpaqueZSTIndexer> selfCall = DiplomatAcquireCallHandle();
+            Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.Index(selfCall.Pointer, idx);
+            return result == null ? null : new RenamedOpaqueZSTIndexer(RustHandle<Raw.RenamedOpaqueZSTIndexer>.Owned(result, Raw.RenamedOpaqueZSTIndexer.Destroy));
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.RenamedOpaqueZSTIndexer* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.RenamedOpaqueZSTIndexer> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~RenamedOpaqueZSTIndexer()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }

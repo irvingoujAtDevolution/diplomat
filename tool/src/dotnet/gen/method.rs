@@ -408,39 +408,38 @@ impl DotnetReturnType {
         }
     }
 
-    /// `new object[] { ... }`, or the shared empty-array constant when there
-    /// are no edges to root — used by both opaque and borrowed-span
-    /// construction, which both carry keep-alive edges the same way.
-    fn edges_array_expr(edges: &[String]) -> String {
-        if edges.is_empty() {
-            "System.Array.Empty<object>()".to_string()
-        } else {
-            format!("new object[] {{ {} }}", edges.join(", "))
-        }
-    }
-
     /// Build the C# expression that wraps a raw opaque pointer. An owned
-    /// return uses the owning constructor; a borrowed return uses the
-    /// `Borrowed` factory so the wrapper never frees Rust's pointer. The
-    /// caller decides which via [`Ownership`] — no `owned` flag leaks into the
-    /// generated arguments.
+    /// return carries a destructor in the state; a borrowed return carries a
+    /// null destructor. Dependencies are already AddRef'd by a surrounding
+    /// `RustDependencyTransaction` before the raw call, and are transferred to
+    /// the returned handle state on commit.
     fn opaque_construction(
         name: &str,
         raw_expr: &RawExpr,
-        edges: &[String],
+        dependency_transfer_expr: Option<&str>,
         ownership: Ownership,
     ) -> String {
         match ownership {
-            Ownership::Owned if edges.is_empty() => format!("new {name}({raw_expr})"),
             Ownership::Owned => {
-                format!("new {name}({raw_expr}, {})", Self::edges_array_expr(edges))
+                if let Some(dependencies) = dependency_transfer_expr {
+                    format!(
+                        "new {name}(RustHandle<Raw.{name}>.Owned({raw_expr}, Raw.{name}.Destroy, {dependencies}))"
+                    )
+                } else {
+                    format!(
+                        "new {name}(RustHandle<Raw.{name}>.Owned({raw_expr}, Raw.{name}.Destroy))"
+                    )
+                }
             }
-            // `new {name}(...)` (not `{name}.Borrowed(...)`) so the type always
-            // resolves even when the wrapper has a same-named method.
-            Ownership::Borrowed => format!(
-                "new {name}(RustHandle<Raw.{name}>.Borrowed({raw_expr}), {})",
-                Self::edges_array_expr(edges)
-            ),
+            Ownership::Borrowed => {
+                if let Some(dependencies) = dependency_transfer_expr {
+                    format!(
+                        "new {name}(RustHandle<Raw.{name}>.Borrowed({raw_expr}, {dependencies}))"
+                    )
+                } else {
+                    format!("new {name}(RustHandle<Raw.{name}>.Borrowed({raw_expr}))")
+                }
+            }
         }
     }
 
@@ -449,20 +448,30 @@ impl DotnetReturnType {
     fn idiomatic_value_expr(
         &self,
         raw_expr: RawExpr,
-        edges: &[String],
+        dependency_transfer_expr: Option<&str>,
         ownership: Ownership,
     ) -> String {
         match self {
-            Self::Opaque(name) => Self::opaque_construction(name, &raw_expr, edges, ownership),
+            Self::Opaque(name) => {
+                Self::opaque_construction(name, &raw_expr, dependency_transfer_expr, ownership)
+            }
             Self::Struct(name) => format!("{name}.FromFFI({raw_expr})"),
             // Rust still owns this memory — no ownership decision needed,
-            // unlike opaque construction. Just wrap the pointer/length off
-            // the raw wire struct and root the keep-alive edges.
-            Self::BorrowedSpan(elem) => format!(
-                "new DiplomatBorrowedSpan<{}>({raw_expr}.Ptr, {raw_expr}.Len, {})",
-                elem.element_type(),
-                Self::edges_array_expr(edges)
-            ),
+            // unlike opaque construction. Wrap the pointer/length off the raw
+            // wire struct and transfer dependencies when present.
+            Self::BorrowedSpan(elem) => {
+                if let Some(dependencies) = dependency_transfer_expr {
+                    format!(
+                        "new DiplomatBorrowedSpan<{}>({raw_expr}.Ptr, {raw_expr}.Len, {dependencies})",
+                        elem.element_type()
+                    )
+                } else {
+                    format!(
+                        "new DiplomatBorrowedSpan<{}>({raw_expr}.Ptr, {raw_expr}.Len)",
+                        elem.element_type()
+                    )
+                }
+            }
             Self::Unit | Self::Write => String::new(),
             Self::Primitive(_) | Self::Enum(_) => raw_expr.to_string(),
             // The raw struct's fields are named to match `DiplomatSliceU8`
@@ -488,13 +497,17 @@ impl DotnetReturnType {
     fn tagged_option_expr(
         &self,
         option_expr: RawExpr,
-        edges: &[String],
+        dependency_transfer_expr: Option<&str>,
         ownership: Ownership,
     ) -> String {
         format!(
             "{} ? {} : {}",
             option_expr.is_some_expr(),
-            self.idiomatic_value_expr(option_expr.option_value(), edges, ownership),
+            self.idiomatic_value_expr(
+                option_expr.option_value(),
+                dependency_transfer_expr,
+                ownership,
+            ),
             self.option_none_expr()
         )
     }
@@ -502,13 +515,13 @@ impl DotnetReturnType {
     fn nullable_pointer_option_expr(
         &self,
         raw_expr: RawExpr,
-        edges: &[String],
+        dependency_transfer_expr: Option<&str>,
         ownership: Ownership,
     ) -> String {
         match self {
             Self::Opaque(name) => format!(
                 "{raw_expr} == null ? null : {}",
-                Self::opaque_construction(name, &raw_expr, edges, ownership)
+                Self::opaque_construction(name, &raw_expr, dependency_transfer_expr, ownership,)
             ),
             _ => unreachable!("nullable pointer options only lower from opaque returns"),
         }
@@ -529,8 +542,8 @@ pub(super) struct ParamNames {
 /// One HIR input (param or self) lowered to the three rendered surfaces.
 ///
 /// Self produces an empty `idiomatic_param` (since `this` is implicit) and
-/// uses kind-specific call args (`"_inner"` for opaque, `"this.AsFFI()"` for
-/// struct).
+/// uses kind-specific call args (a leased `selfCall.Pointer` for opaque,
+/// `"this.AsFFI()"` for struct).
 #[derive(Debug, Default)]
 struct InputLowering {
     /// C# decl for the raw `[DllImport]` extern: `"Color* handle"`, `"byte v"`.
@@ -538,9 +551,7 @@ struct InputLowering {
     /// C# decl for the idiomatic wrapper signature: `"Color name"`, `"byte v"`.
     /// Empty for self — `this` is implicit.
     idiomatic_param: String,
-    /// Expression passed to the raw call from the idiomatic body:
-    /// `"_inner"` / `"this.AsFFI()"` for self, `"name._inner"` for an opaque
-    /// param, `"v"` for a primitive.
+    /// Expression passed to the raw call from the idiomatic body.
     raw_call_arg: String,
     validation_statement: Option<String>,
 
@@ -555,13 +566,38 @@ struct InputLowering {
     /// shape that cannot be a property at all (a callback).
     accessor_value: Option<AccessorValue>,
 
-    /// Wrapper to `GC.KeepAlive` after the raw call — else the GC may free its
-    /// pointer mid-call. `Some` for opaque self/params, `None` otherwise.
-    keep_alive_target: Option<String>,
-
     /// `Some` for a `ReadOnlyMemory` param the output borrows — pin statements
     /// and the keep-alive edge both derive from it.
     borrowed_slice_pin: Option<SlicePin>,
+
+    /// `Some` when this input acquires a `RustCallHandle<T>` local. The raw
+    /// pointer argument and any dependency edge for this input must come from
+    /// this one descriptor.
+    opaque_call: Option<OpaqueCallLocal>,
+}
+
+#[derive(Debug, Clone)]
+struct OpaqueCallLocal {
+    /// Borrow-edge key produced by HIR visitor (`"this"` or the local param name).
+    edge_name: String,
+    call_var: String,
+}
+
+impl OpaqueCallLocal {
+    fn new(edge_name: impl Into<String>, call_var: impl Into<String>) -> Self {
+        Self {
+            edge_name: edge_name.into(),
+            call_var: call_var.into(),
+        }
+    }
+
+    fn pointer_expr(&self) -> String {
+        format!("{}.Pointer", self.call_var)
+    }
+
+    fn dependency_handle_expr(&self) -> String {
+        format!("{}.DependencyHandle", self.call_var)
+    }
 }
 
 /// A borrowed slice param pinned for the returned wrapper's lifetime: the
@@ -577,6 +613,11 @@ pub(super) struct SlicePin {
 enum OutputArm<'a> {
     Ok(&'a [SlicePin]),
     Err,
+}
+
+#[derive(Default)]
+struct KeepAliveEdges {
+    all: Vec<String>,
 }
 
 impl OutputArm<'_> {
@@ -605,7 +646,7 @@ pub(super) struct DotnetInputs {
     pub(super) raw_params: String,
     /// Idiomatic wrapper decl (no self): `"byte value"`.
     pub(super) idiomatic_params: String,
-    /// Raw call args from the idiomatic body: `"_inner, value"`.
+    /// Raw call args from the idiomatic body.
     pub(super) raw_call_args: String,
     pub(super) validation_statements: Vec<String>,
     pub(super) fix_statements: Vec<String>,
@@ -613,10 +654,12 @@ pub(super) struct DotnetInputs {
     /// The value a setter assigns, i.e. what its property exposes. `None` for
     /// every method that is not a setter.
     pub(super) setter_value: Option<AccessorValue>,
-    /// Keep-alive targets (opaque self + params), in raw-call arg order.
-    pub(super) keep_alive_targets: Vec<String>,
     /// Pinned borrowed-slice params, in declaration order.
     pub(super) borrowed_slice_pins: Vec<SlicePin>,
+    /// Opaque receiver/parameter dependency sources keyed by the borrow-edge
+    /// name (`"this"` or idiomatic parameter local). The value always points at
+    /// the same call-local guard used for the raw pointer argument.
+    pub(super) opaque_dependency_handles: BTreeMap<String, String>,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -662,14 +705,12 @@ pub(super) struct MethodInfo<'ctx> {
     pub(super) inputs: DotnetInputs,
     pub(super) return_type: DotnetReturnType,
     pub(super) lifetime_warning: bool,
-    /// Rooted by the returned wrapper so the GC can't free a borrowed-from
-    /// parent while the child lives. Cf. `keep_alive_targets` (per-call only).
-    pub(super) keep_alive_edges: Vec<String>,
-    /// Same idea as `keep_alive_edges` but for the thrown exception when the
-    /// error type carries non-static lifetimes. Passed to the exception
-    /// constructor so the owning object(s) stay alive for at least as long as
-    /// the exception is reachable.
-    pub(super) error_keep_alive_edges: Vec<String>,
+    /// Dependencies transferred to the success return state. Entries are local
+    /// names: opaque wrappers (`this`, `source`) or pin holders (`dataPin`).
+    pub(super) success_dependency_edges: Vec<String>,
+    /// Dependencies transferred to the error return state (for borrowing opaque
+    /// errors).
+    pub(super) error_dependency_edges: Vec<String>,
     /// `Borrowed` for a borrowed opaque return — the wrapper is built
     /// non-owning so it never frees a pointer Rust still owns.
     pub(super) ownership: Ownership,
@@ -755,6 +796,9 @@ impl MemberDocs {
 }
 
 impl MethodInfo<'_> {
+    const SUCCESS_DEPENDENCY_TX_VAR: &'static str = "__okDeps";
+    const ERROR_DEPENDENCY_TX_VAR: &'static str = "__errDeps";
+
     pub(super) fn docs(&self) -> MemberDocs {
         MemberDocs::for_method(self)
     }
@@ -882,20 +926,71 @@ impl MethodInfo<'_> {
         format!("return {};", self.raw_call_expr(owner_name))
     }
 
-    /// True if any opaque pointer crosses the raw call — then a direct
-    /// `return Raw...(...)` must capture-then-return so the keep-alive runs.
-    pub(super) fn has_keep_alive(&self) -> bool {
-        !self.inputs.keep_alive_targets.is_empty()
+    fn dependency_handle_exprs(&self, edges: &[String]) -> Vec<String> {
+        edges
+            .iter()
+            .map(|edge| {
+                if self
+                    .inputs
+                    .borrowed_slice_pins
+                    .iter()
+                    .any(|pin| pin.pin_local == *edge)
+                {
+                    edge.clone()
+                } else {
+                    self.inputs
+                        .opaque_dependency_handles
+                        .get(edge)
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            panic!(
+                                "[.NET backend] missing opaque dependency source for edge `{edge}` on method `{}`",
+                                self.name
+                            )
+                        })
+                }
+            })
+            .collect()
     }
 
-    /// `GC.KeepAlive(x);` lines to emit after the raw call, one per opaque
-    /// wrapper. Empty when none cross the boundary.
-    pub(super) fn keep_alive_statements(&self) -> Vec<String> {
-        self.inputs
-            .keep_alive_targets
-            .iter()
-            .map(|target| format!("GC.KeepAlive({target});"))
-            .collect()
+    pub(super) fn success_dependency_acquire_statement(&self) -> Option<String> {
+        if self.success_dependency_edges.is_empty() {
+            return None;
+        }
+        let dependencies = self.dependency_handle_exprs(&self.success_dependency_edges);
+        Some(format!(
+            "using RustDependencyTransaction {} = RustDependencyTransaction.Acquire({});",
+            Self::SUCCESS_DEPENDENCY_TX_VAR,
+            dependencies.join(", ")
+        ))
+    }
+
+    pub(super) fn error_dependency_acquire_statement(&self) -> Option<String> {
+        if self.error_dependency_edges.is_empty() {
+            return None;
+        }
+        let dependencies = self.dependency_handle_exprs(&self.error_dependency_edges);
+        Some(format!(
+            "using RustDependencyTransaction {} = RustDependencyTransaction.Acquire({});",
+            Self::ERROR_DEPENDENCY_TX_VAR,
+            dependencies.join(", ")
+        ))
+    }
+
+    fn success_dependency_transfer_expr(&self) -> Option<String> {
+        if self.success_dependency_edges.is_empty() {
+            None
+        } else {
+            Some(format!("{}.Transfer()", Self::SUCCESS_DEPENDENCY_TX_VAR))
+        }
+    }
+
+    fn error_dependency_transfer_expr(&self) -> Option<String> {
+        if self.error_dependency_edges.is_empty() {
+            None
+        } else {
+            Some(format!("{}.Transfer()", Self::ERROR_DEPENDENCY_TX_VAR))
+        }
     }
 
     /// Pin locals are declared nullable before the `try` so the `catch` can
@@ -990,16 +1085,22 @@ impl MethodInfo<'_> {
         R::Error: Display,
     {
         let raw_expr = raw_expr.try_into().unwrap_or_else(|err| panic!("{err}"));
-        let edges = self.keep_alive_edges.as_slice();
+        let dependency_transfer_expr = self.success_dependency_transfer_expr();
         let ownership = self.ownership;
 
         if let Some(option_info) = &self.option_info {
             let expr = if option_info.raw_option_type.is_some() {
-                self.return_type
-                    .tagged_option_expr(raw_expr, edges, ownership)
+                self.return_type.tagged_option_expr(
+                    raw_expr,
+                    dependency_transfer_expr.as_deref(),
+                    ownership,
+                )
             } else {
-                self.return_type
-                    .nullable_pointer_option_expr(raw_expr, edges, ownership)
+                self.return_type.nullable_pointer_option_expr(
+                    raw_expr,
+                    dependency_transfer_expr.as_deref(),
+                    ownership,
+                )
             };
             return format!("return {expr};");
         }
@@ -1009,21 +1110,26 @@ impl MethodInfo<'_> {
         } else {
             format!(
                 "return {};",
-                self.return_type
-                    .idiomatic_value_expr(raw_expr, edges, ownership)
+                self.return_type.idiomatic_value_expr(
+                    raw_expr,
+                    dependency_transfer_expr.as_deref(),
+                    ownership,
+                )
             )
         }
     }
 
-    /// The `throw new …(result.Err, …);` statement for the error arm, with
-    /// `error_keep_alive_edges` threaded into the exception constructor so the
-    /// GC keeps the owner(s) alive for at least as long as the exception lives.
+    /// The `throw new …(result.Err, …);` statement for the error arm, with any
+    /// pre-acquired dependency transaction transferred into the error wrapper.
     pub(super) fn error_throw_statement(&self) -> String {
         let info = self
             .error_info
             .as_ref()
             .expect("error_throw_statement called on a non-fallible method");
-        info.throw_statement_with_edges("result.Err", &self.error_keep_alive_edges)
+        info.throw_statement_with_dependencies(
+            "result.Err",
+            self.error_dependency_transfer_expr().as_deref(),
+        )
     }
 }
 
@@ -1125,14 +1231,14 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         }
 
         let accessor = self.accessor_info(method, &return_type, option_info.is_some(), &inputs);
-        let (keep_alive_edges, error_keep_alive_edges) =
+        let (success_dependency_edges, error_dependency_edges) =
             self.borrowed_output_keep_alive_edges(method, &inputs, &borrow_map, ownership)?;
-        let lifetime_warning = !keep_alive_edges.is_empty();
+        let lifetime_warning = !success_dependency_edges.is_empty();
 
         // A non-opaque, non-borrowed-span success return drops edges silently
         // in `idiomatic_value_expr` (no struct edge-plumbing yet) — would be
         // a use-after-free.
-        if !keep_alive_edges.is_empty()
+        if !success_dependency_edges.is_empty()
             && !matches!(
                 return_type,
                 DotnetReturnType::Opaque(_) | DotnetReturnType::BorrowedSpan(_)
@@ -1165,7 +1271,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             return None;
         }
 
-        if !error_keep_alive_edges.is_empty() {
+        if !error_dependency_edges.is_empty() {
             if let Some(error_info) = &error_info {
                 if !error_info.error.can_carry_borrow_edges() {
                     self.errors.push_error(format!(
@@ -1189,8 +1295,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 inputs,
                 return_type,
                 lifetime_warning,
-                keep_alive_edges,
-                error_keep_alive_edges,
+                success_dependency_edges,
+                error_dependency_edges,
                 ownership,
                 error_info,
                 option_info,
@@ -1212,8 +1318,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
     /// up and returns `None` with an error, instead of generating code that
     /// could crash.
     ///
-    /// Returns `(ok_edges, err_edges)`: keep-alive objects for the success
-    /// return wrapper and for the thrown exception, respectively.
+    /// Returns `(ok_edges, err_edges)`: dependency edges for the success
+    /// return state and for the thrown exception state, respectively.
     fn borrowed_output_keep_alive_edges(
         &self,
         method: &'tcx Method,
@@ -1238,14 +1344,14 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         };
         let ok_edges = match ok_ty {
             Some(ty) => self.output_keep_alive_edges(ty, borrow_map, OutputArm::Ok(ok_pins))?,
-            None => Vec::new(),
+            None => KeepAliveEdges::default(),
         };
         let err_edges = match err_ty {
             Some(ty) => self.output_keep_alive_edges(ty, borrow_map, OutputArm::Err)?,
-            None => Vec::new(),
+            None => KeepAliveEdges::default(),
         };
 
-        Some((ok_edges, err_edges))
+        Some((ok_edges.all, err_edges.all))
     }
 
     /// Keep-alive edges contributed by one output type: the receiver / opaque
@@ -1260,7 +1366,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         out_ty: &hir::OutType,
         borrow_map: &BTreeMap<hir::Lifetime, BorrowedLifetimeInfo<'tcx>>,
         arm: OutputArm<'_>,
-    ) -> Option<Vec<String>> {
+    ) -> Option<KeepAliveEdges> {
         let what = arm.what();
         let lifetimes: BTreeSet<hir::Lifetime> = out_ty
             .lifetimes()
@@ -1323,7 +1429,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 }
             }
         }
-        Some(edges)
+        Some(KeepAliveEdges { all: edges })
     }
 
     /// The accessor role of a method, if HIR gave it one: which half of which
@@ -1694,14 +1800,23 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         let mut fix_statements = Vec::new();
         let mut to_bytes_statements = Vec::new();
         let mut setter_value = None;
-        let mut keep_alive_targets = Vec::new();
         let mut borrowed_slice_pins = Vec::new();
+        let mut opaque_dependency_handles = BTreeMap::new();
 
         if let Some(s) = &self_lowering {
             raw_params.push(s.raw_param.as_str());
             call_args.push(s.raw_call_arg.as_str());
-            if let Some(target) = &s.keep_alive_target {
-                keep_alive_targets.push(target.clone());
+            if let Some(call) = &s.opaque_call {
+                opaque_dependency_handles
+                    .insert(call.edge_name.clone(), call.dependency_handle_expr());
+            }
+            if let Some(validation) = &s.validation_statement {
+                for line in validation.split('\n') {
+                    let line = line.trim();
+                    if !line.is_empty() {
+                        validation_statements.push(line.to_string());
+                    }
+                }
             }
             // self contributes nothing to the idiomatic decl — `this` is implicit.
         }
@@ -1710,6 +1825,10 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             raw_params.push(p.raw_param.as_str());
             idiomatic_params.push(p.idiomatic_param.as_str());
             call_args.push(p.raw_call_arg.as_str());
+            if let Some(call) = &p.opaque_call {
+                opaque_dependency_handles
+                    .insert(call.edge_name.clone(), call.dependency_handle_expr());
+            }
             // HIR guarantees a setter takes exactly one parameter, so the first
             // one is the value being assigned.
             if method_context.is_setter() && setter_value.is_none() {
@@ -1734,9 +1853,6 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             if let Some(to_bytes) = &p.to_bytes_statement {
                 to_bytes_statements.push(to_bytes.clone());
             }
-            if let Some(target) = &p.keep_alive_target {
-                keep_alive_targets.push(target.clone());
-            }
             if let Some(pin) = &p.borrowed_slice_pin {
                 borrowed_slice_pins.push(pin.clone());
             }
@@ -1750,8 +1866,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             fix_statements,
             to_bytes_statements,
             setter_value,
-            keep_alive_targets,
             borrowed_slice_pins,
+            opaque_dependency_handles,
         })
     }
 
@@ -1759,13 +1875,15 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         Some(match &this.ty {
             hir::SelfType::Opaque(p) => {
                 let name = self.opaque_name_borrowed(p);
+                let call = OpaqueCallLocal::new("this", "selfCall");
                 InputLowering {
                     raw_param: format!("{name}* handle"),
                     idiomatic_param: String::new(),
-                    // `GC.KeepAlive(this)` after the call keeps the pointer
-                    // alive across it.
-                    raw_call_arg: "AsFFI()".into(),
-                    keep_alive_target: Some("this".into()),
+                    raw_call_arg: call.pointer_expr(),
+                    validation_statement: Some(format!(
+                        "using RustCallHandle<Raw.{name}> selfCall = DiplomatAcquireCallHandle();"
+                    )),
+                    opaque_call: Some(call),
                     ..Default::default()
                 }
             }
@@ -1922,31 +2040,19 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 } else {
                     ty.clone()
                 };
-                // Cache `AsFFI()` to a local — calling it once for the
-                // null check and again at the call site is wasted. The
-                // disposed check then guards against a use-after-Dispose
-                // without invoking `AsFFI()` twice.
-                // The opaque is non-nullable in the C# signature (`Locale
-                // locale`), but the warning is suppressible — a caller
-                // compiled without `#nullable enable` can still hand us
-                // null. Surface `ArgumentNullException` (vs. the
-                // `NullReferenceException` a bare `.AsFFI()` would throw)
-                // so the failure mode names the bad argument. Matches
-                // the callback-input validation at `lower_callback_input`.
-                let raw_var = format!("{arg_name}Raw");
+                let call_var = self.slice_local_name(input_context.local_base(), "Call");
+                let call = OpaqueCallLocal::new(arg_name.to_string(), call_var.clone());
                 let validation_statement = if optional {
                     Some(format!(
-                        "Raw.{ty}* {raw_var} = {arg_name} == null ? null : {arg_name}.AsFFI();\n\
-                         if ({arg_name} != null && {raw_var} == null) throw new ObjectDisposedException(nameof({ty}));"
+                        "using RustCallHandle<Raw.{ty}> {call_var} = {arg_name} == null ? RustCallHandle<Raw.{ty}>.Empty() : {arg_name}.DiplomatAcquireCallHandle();"
                     ))
                 } else {
                     Some(format!(
                         "if ({arg_name} == null) throw new ArgumentNullException(nameof({arg_name}));\n\
-                         Raw.{ty}* {raw_var} = {arg_name}.AsFFI();\n\
-                         if ({raw_var} == null) throw new ObjectDisposedException(nameof({ty}));"
+                         using RustCallHandle<Raw.{ty}> {call_var} = {arg_name}.DiplomatAcquireCallHandle();"
                     ))
                 };
-                let raw_call_arg = raw_var;
+                let raw_call_arg = call.pointer_expr();
                 InputLowering {
                     raw_param: format!("{ty}* {raw_name}"),
                     idiomatic_param: format!("{idiomatic_ty} {arg_name}"),
@@ -1956,8 +2062,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                         optional,
                         AccessorMarshal::Opaque(ty),
                     )),
-                    // Keep the param's wrapper alive across the call.
-                    keep_alive_target: Some(arg_name.to_string()),
+                    opaque_call: Some(call),
                     ..Default::default()
                 }
             }
@@ -2038,8 +2143,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                                             _ => AccessorMarshal::UnvalidatedUtf8Param,
                                         },
                                     )),
-                                    keep_alive_target: None,
-                                    borrowed_slice_pin: None,
+                                    ..Default::default()
                                 }
                             }
                             hir::StringEncoding::UnvalidatedUtf16 => {

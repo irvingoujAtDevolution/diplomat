@@ -8,24 +8,16 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class OpaqueThinVec: IDisposable
+public partial class OpaqueThinVec : IDisposable
 {
     private unsafe RustHandle<Raw.OpaqueThinVec> _inner;
-
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
-
-    private static readonly unsafe RustDestructor<Raw.OpaqueThinVec> _destroy = Raw.OpaqueThinVec.Destroy;
 
     /// <returns>
     /// A <c>OpaqueThin</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public OpaqueThin? First
     {
@@ -33,13 +25,10 @@ public partial class OpaqueThinVec: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("OpaqueThinVec");
-                }
-                Raw.OpaqueThin* result = Raw.OpaqueThinVec.First(AsFFI());
-                GC.KeepAlive(this);
-                return result == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result), new object[] { this });
+                using RustCallHandle<Raw.OpaqueThinVec> selfCall = DiplomatAcquireCallHandle();
+                using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+                Raw.OpaqueThin* result = Raw.OpaqueThinVec.First(selfCall.Pointer);
+                return result == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result, __okDeps.Transfer()));
             }
         }
     }
@@ -50,57 +39,20 @@ public partial class OpaqueThinVec: IDisposable
         {
             unsafe
             {
-                if (_inner.IsNull)
-                {
-                    throw new ObjectDisposedException("OpaqueThinVec");
-                }
+                using RustCallHandle<Raw.OpaqueThinVec> selfCall = DiplomatAcquireCallHandle();
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 byte[] valueBytes = Diplomat.Utf8.Clone(value);
                 fixed (byte* valuePtr = valueBytes)
                 {
-                    Raw.OpaqueThinVec.SetFirstC(AsFFI(), new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
-                    GC.KeepAlive(this);
+                    Raw.OpaqueThinVec.SetFirstC(selfCall.Pointer, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
                 }
             }
         }
     }
 
-    /// <summary>
-    /// Creates a managed <c>OpaqueThinVec</c> from a raw handle.
-    /// </summary>
-    /// <remarks>
-    /// Safety: you should not build two managed objects using the same raw handle (may cause use-after-free and double-free).
-    /// <br/>
-    /// This constructor assumes the raw struct is allocated on Rust side.
-    /// If implemented, the custom Drop implementation on Rust side WILL run on destruction.
-    /// </remarks>
-    internal unsafe OpaqueThinVec(Raw.OpaqueThinVec* handle)
-    {
-        _inner = RustHandle<Raw.OpaqueThinVec>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
-    /// </remarks>
-    internal unsafe OpaqueThinVec(Raw.OpaqueThinVec* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.OpaqueThinVec>.Owned(handle, _destroy);
-        _edges = edges;
-    }
-
-    /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
-    /// </summary>
-    internal unsafe OpaqueThinVec(RustHandle<Raw.OpaqueThinVec> inner, object[] edges)
+    internal unsafe OpaqueThinVec(RustHandle<Raw.OpaqueThinVec> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <returns>
@@ -114,8 +66,40 @@ public partial class OpaqueThinVec: IDisposable
             fixed (byte* cPtr = c)
             {
                 Raw.OpaqueThinVec* result = Raw.OpaqueThinVec.CreateSingle(a, b, new DiplomatSliceU8 { Ptr = cPtr, Len = (nuint)c.Length });
-                return new OpaqueThinVec(result);
+                return new OpaqueThinVec(RustHandle<Raw.OpaqueThinVec>.Owned(result, Raw.OpaqueThinVec.Destroy));
             }
+        }
+    }
+
+    public static void ResetDropProbe()
+    {
+        unsafe
+        {
+            Raw.OpaqueThinVec.ResetDropProbe();
+        }
+    }
+
+    public static ulong DropCount()
+    {
+        unsafe
+        {
+            return Raw.OpaqueThinVec.DropCount();
+        }
+    }
+
+    public static ulong IterDropCount()
+    {
+        unsafe
+        {
+            return Raw.OpaqueThinVec.IterDropCount();
+        }
+    }
+
+    public static ulong BadOrderDropCount()
+    {
+        unsafe
+        {
+            return Raw.OpaqueThinVec.BadOrderDropCount();
         }
     }
 
@@ -124,19 +108,16 @@ public partial class OpaqueThinVec: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public OpaqueThinIter Iter()
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinVec");
-            }
-            Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.Iter(AsFFI());
-            GC.KeepAlive(this);
-            return new OpaqueThinIter(result, new object[] { this });
+            using RustCallHandle<Raw.OpaqueThinVec> selfCall = DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+            Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.Iter(selfCall.Pointer);
+            return new OpaqueThinIter(RustHandle<Raw.OpaqueThinIter>.Owned(result, Raw.OpaqueThinIter.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -144,13 +125,8 @@ public partial class OpaqueThinVec: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinVec");
-            }
-            var result = Raw.OpaqueThinVec.Len(AsFFI());
-            GC.KeepAlive(this);
-            return result;
+            using RustCallHandle<Raw.OpaqueThinVec> selfCall = DiplomatAcquireCallHandle();
+            return Raw.OpaqueThinVec.Len(selfCall.Pointer);
         }
     }
 
@@ -159,19 +135,16 @@ public partial class OpaqueThinVec: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public OpaqueThin? Get(nuint idx)
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinVec");
-            }
-            Raw.OpaqueThin* result = Raw.OpaqueThinVec.Get(AsFFI(), idx);
-            GC.KeepAlive(this);
-            return result == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result), new object[] { this });
+            using RustCallHandle<Raw.OpaqueThinVec> selfCall = DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+            Raw.OpaqueThin* result = Raw.OpaqueThinVec.Get(selfCall.Pointer, idx);
+            return result == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result, __okDeps.Transfer()));
         }
     }
 
@@ -181,23 +154,20 @@ public partial class OpaqueThinVec: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public OpaqueThin TryFirst(bool fail)
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinVec");
-            }
-            var result = Raw.OpaqueThinVec.TryFirst(AsFFI(), fail);
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.OpaqueThinVec> selfCall = DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+            var result = Raw.OpaqueThinVec.TryFirst(selfCall.Pointer, fail);
             if (!result.IsOk)
             {
                 throw new InvalidOperationException("FFI function failed with unit error");
             }
-            return new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result.Ok), new object[] { this });
+            return new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result.Ok, __okDeps.Transfer()));
         }
     }
 
@@ -207,23 +177,20 @@ public partial class OpaqueThinVec: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public OpaqueThin? TryGet(nuint idx, bool fail)
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinVec");
-            }
-            var result = Raw.OpaqueThinVec.TryGet(AsFFI(), idx, fail);
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.OpaqueThinVec> selfCall = DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+            var result = Raw.OpaqueThinVec.TryGet(selfCall.Pointer, idx, fail);
             if (!result.IsOk)
             {
                 throw new InvalidOperationException("FFI function failed with unit error");
             }
-            return result.Ok == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result.Ok), new object[] { this });
+            return result.Ok == null ? null : new OpaqueThin(RustHandle<Raw.OpaqueThin>.Borrowed(result.Ok, __okDeps.Transfer()));
         }
     }
 
@@ -233,23 +200,20 @@ public partial class OpaqueThinVec: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public OpaqueThinIter TryIter(bool fail)
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinVec");
-            }
-            var result = Raw.OpaqueThinVec.TryIter(AsFFI(), fail);
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.OpaqueThinVec> selfCall = DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+            var result = Raw.OpaqueThinVec.TryIter(selfCall.Pointer, fail);
             if (!result.IsOk)
             {
                 throw new InvalidOperationException("FFI function failed with unit error");
             }
-            return new OpaqueThinIter(result.Ok, new object[] { this });
+            return new OpaqueThinIter(RustHandle<Raw.OpaqueThinIter>.Owned(result.Ok, Raw.OpaqueThinIter.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -258,19 +222,16 @@ public partial class OpaqueThinVec: IDisposable
     /// </returns>
     /// <remarks>
     /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
-    /// The caller is responsible for keeping any borrowed backing storage alive and undisposed while the returned value is in use.
+    /// Generated dependency handles retain borrowed sources and pinned managed backing until the returned value is cleaned up.
     /// </remarks>
     public OpaqueThinIter? OptionalIter(bool some)
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinVec");
-            }
-            Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.OptionalIter(AsFFI(), some);
-            GC.KeepAlive(this);
-            return result == null ? null : new OpaqueThinIter(result, new object[] { this });
+            using RustCallHandle<Raw.OpaqueThinVec> selfCall = DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __okDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+            Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.OptionalIter(selfCall.Pointer, some);
+            return result == null ? null : new OpaqueThinIter(RustHandle<Raw.OpaqueThinIter>.Owned(result, Raw.OpaqueThinIter.Destroy, __okDeps.Transfer()));
         }
     }
 
@@ -279,55 +240,26 @@ public partial class OpaqueThinVec: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
-            {
-                throw new ObjectDisposedException("OpaqueThinVec");
-            }
-            var result = Raw.OpaqueThinVec.TryBorrow(AsFFI(), fail);
-            GC.KeepAlive(this);
+            using RustCallHandle<Raw.OpaqueThinVec> selfCall = DiplomatAcquireCallHandle();
+            using RustDependencyTransaction __errDeps = RustDependencyTransaction.Acquire(selfCall.DependencyHandle);
+            var result = Raw.OpaqueThinVec.TryBorrow(selfCall.Pointer, fail);
             if (!result.IsOk)
             {
-                throw new BorrowingErrorException(new BorrowingError(result.Err, new object[] { this }), this);
+                throw new BorrowingErrorException(new BorrowingError(RustHandle<Raw.BorrowingError>.Owned(result.Err, Raw.BorrowingError.Destroy, __errDeps.Transfer())));
             }
             return result.Ok;
         }
     }
 
-    /// <summary>
-    /// Returns the underlying raw handle.
-    /// </summary>
-    internal unsafe Raw.OpaqueThinVec* AsFFI()
-    {
-        return _inner.Ptr;
-    }
+    internal unsafe RustCallHandle<Raw.OpaqueThinVec> DiplomatAcquireCallHandle() => _inner.AcquireCallHandle();
 
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Closes this wrapper's handle.
+    /// Native destruction may be deferred while other returned dependents still retain this resource.
     /// </summary>
     public void Dispose()
     {
-        unsafe
-        {
-            if (_inner.IsNull)
-            {
-                return;
-            }
-
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
-        }
-    }
-
-    ~OpaqueThinVec()
-    {
-        Dispose();
+        _inner.Dispose();
+        _inner = default;
     }
 }
