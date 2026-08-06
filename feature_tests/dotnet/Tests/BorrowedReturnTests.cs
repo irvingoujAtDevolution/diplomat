@@ -108,6 +108,23 @@ public class BorrowedReturnTests
         GC.KeepAlive(borrow);
     }
 
+    [Fact]
+    public void BorrowedView_RemainsReadableAfterOwnerDispose_AndOwnerRejectsNewCalls()
+    {
+        OpaqueThinVec owner = OpaqueThinVec.CreateSingle(77, 9.5f, Utf8("opaque view source"));
+        OpaqueThin view = owner.First!;
+
+        owner.Dispose();
+
+        Assert.Equal(77, view.A);
+        Assert.Equal(9.5f, view.B);
+        Assert.Equal("opaque view source", view.C);
+        Assert.Throws<ObjectDisposedException>(() => owner.First);
+
+        view.Dispose();
+        view.Dispose();
+    }
+
     // Same liveness trap, but the borrow comes back through a
     // `Result<&OpaqueThin, ()>` — the keep-alive edges must ride on the
     // *success* (`result.Ok`) wrapper for a fallible return too.

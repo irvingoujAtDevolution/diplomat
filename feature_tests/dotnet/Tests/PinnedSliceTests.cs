@@ -1,6 +1,9 @@
 using System;
+using System.Buffers;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using Somelib;
+using Somelib.Diplomat;
 using Xunit;
 
 namespace Somelib.FeatureTests;
@@ -12,6 +15,35 @@ namespace Somelib.FeatureTests;
 // disposal.
 public class PinnedSliceTests
 {
+    private sealed class NullPointerMemoryManager : MemoryManager<byte>
+    {
+        private readonly byte[] _buffer = Array.Empty<byte>();
+        private int _unpinCalls;
+
+        internal int UnpinCalls => Volatile.Read(ref _unpinCalls);
+
+        public override Span<byte> GetSpan() => _buffer;
+
+        public override unsafe MemoryHandle Pin(int elementIndex = 0)
+        {
+            if (elementIndex != 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(elementIndex));
+            }
+
+            return new MemoryHandle(null, default, this);
+        }
+
+        public override void Unpin()
+        {
+            Interlocked.Increment(ref _unpinCalls);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+        }
+    }
+
     [Fact]
     public void Parse_RoundTrips_LengthGetSum()
     {
@@ -89,6 +121,33 @@ public class PinnedSliceTests
 
         using OpaqueSliceView view = OpaqueSliceView.ParseStrict(new byte[] { 4, 5, 6 });
         Assert.Equal(15u, view.Sum());
+    }
+
+    [Fact]
+    public unsafe void NullPointerPin_ReleasesItsMemoryHandleExactlyOnce()
+    {
+        using NullPointerMemoryManager memory = new NullPointerMemoryManager();
+        DiplomatPinnedMemory pin = DiplomatPinnedMemory.Pin<byte>(memory.Memory);
+
+        pin.Dispose();
+        pin.Dispose();
+
+        Assert.Equal(1, memory.UnpinCalls);
+    }
+
+    [Fact]
+    public unsafe void TransferredPinDependency_StaysPinnedUntilDependentIsDisposed()
+    {
+        using NullPointerMemoryManager memory = new NullPointerMemoryManager();
+        DiplomatPinnedMemory pin = DiplomatPinnedMemory.Pin<byte>(memory.Memory);
+        using RustDependencyTransaction transaction = RustDependencyTransaction.Acquire(pin);
+        RustHandle<int> dependent = RustHandle<int>.Borrowed((int*)1, transaction.Transfer());
+
+        pin.Dispose();
+        Assert.Equal(0, memory.UnpinCalls);
+
+        dependent.Dispose();
+        Assert.Equal(1, memory.UnpinCalls);
     }
 
     [Fact]

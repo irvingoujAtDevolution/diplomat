@@ -73,6 +73,22 @@ public class MyStringTests
         Assert.Equal("hello 餐", decoded);
     }
 
+    [Fact]
+    public void BorrowedSpan_RemainsReadableAfterSourceDispose_AndSourceRejectsNewCalls()
+    {
+        MyString source = MyString.New(Utf8("borrowed span source"));
+        DiplomatBorrowedSpan<byte> span = source.Borrow();
+
+        source.Dispose();
+
+        string decoded = "";
+        span.WithSpan(bytes => decoded = Utf8String(bytes));
+        Assert.Equal("borrowed span source", decoded);
+        Assert.Equal(Utf8("borrowed span source"), span.Clone());
+
+        Assert.Throws<ObjectDisposedException>(() => source.Borrow());
+    }
+
     // Tier1's precise liveness can drop the owning `MyString` local at its
     // last use (the `Borrow()` call). If the view's `_edges` didn't root it,
     // GC -> finalizer -> Destroy would free the owner out from under the

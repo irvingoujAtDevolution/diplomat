@@ -61,4 +61,36 @@ public class GcRaceTests
 
         Assert.Equal(0ul, worstDropsDuringCall);
     }
+
+    [Fact]
+    public async Task InstanceCall_ConcurrentSelfDispose_CompletesWithGuardOrThrowsDisposed()
+    {
+        for (int attempt = 0; attempt < 6; attempt++)
+        {
+            GcRaceProbe probe = GcRaceProbe.Create();
+            using ManualResetEventSlim started = new ManualResetEventSlim(false);
+            Task<ulong> call = Task.Run(
+                () =>
+                {
+                    started.Set();
+                    return probe.DropsDuringSpin(45);
+                }
+            );
+
+            Assert.True(started.Wait(TimeSpan.FromSeconds(2)));
+            Thread.Sleep(5);
+            probe.Dispose();
+
+            try
+            {
+                ulong drops = await call;
+                Assert.Equal(0ul, drops);
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+
+            probe.Dispose();
+        }
+    }
 }
