@@ -129,22 +129,6 @@ public partial class MyString : IDisposable
         }
     }
 
-    public static void ResetDropProbe()
-    {
-        unsafe
-        {
-            Raw.MyString.ResetDropProbe();
-        }
-    }
-
-    public static ulong DropCount()
-    {
-        unsafe
-        {
-            return Raw.MyString.DropCount();
-        }
-    }
-
     /// <summary>
     /// Leases a stable pointer for one native call.
     /// </summary>

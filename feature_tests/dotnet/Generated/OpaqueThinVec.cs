@@ -79,38 +79,6 @@ public partial class OpaqueThinVec : IDisposable
         }
     }
 
-    public static void ResetDropProbe()
-    {
-        unsafe
-        {
-            Raw.OpaqueThinVec.ResetDropProbe();
-        }
-    }
-
-    public static ulong DropCount()
-    {
-        unsafe
-        {
-            return Raw.OpaqueThinVec.DropCount();
-        }
-    }
-
-    public static ulong IterDropCount()
-    {
-        unsafe
-        {
-            return Raw.OpaqueThinVec.IterDropCount();
-        }
-    }
-
-    public static ulong BadOrderDropCount()
-    {
-        unsafe
-        {
-            return Raw.OpaqueThinVec.BadOrderDropCount();
-        }
-    }
-
     /// <returns>
     /// A <c>OpaqueThinIter</c> allocated on Rust side.
     /// </returns>
