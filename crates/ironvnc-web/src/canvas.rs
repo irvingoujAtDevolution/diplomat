@@ -70,7 +70,7 @@ impl Canvas {
         debug_assert_eq!(framebuffer.layout(), PixelLayout::Rgba, "canvas ImageData is RGBA");
 
         #[cfg(feature = "bench")]
-        let t0 = self.perf.now();
+        let t0 = self.now();
 
         if region.left == 0 && region.width == framebuffer.width() {
             // Full-width rows are contiguous in the RGBA8 backing buffer, so a single slice of
@@ -115,7 +115,7 @@ impl Canvas {
 
         #[cfg(feature = "bench")]
         {
-            self.stats.present_ms += self.perf.now() - t0;
+            self.stats.present_ms += self.now() - t0;
             self.stats.rects += 1;
             self.stats.pixels +=
                 u64::try_from(region.width).unwrap_or(u64::MAX) * u64::try_from(region.height).unwrap_or(u64::MAX);
