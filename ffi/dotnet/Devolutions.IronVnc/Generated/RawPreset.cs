@@ -21,6 +21,9 @@ internal partial struct Preset
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "Preset_new_ard", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern Preset* NewArd(AuthenticatedData* sessionKey);
 
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "Preset_new_ard_avc", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern Preset* NewArdAvc();
+
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "Preset_destroy", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern void Destroy(Preset* handle);
 }

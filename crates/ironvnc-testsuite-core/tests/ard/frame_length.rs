@@ -1,3 +1,8 @@
+use ironard_avc_pdu::{
+    AggregationPacket, AggregationPacketHint, ArdAvc, ArdAvcHint, ArdAvcSettingsResponse, ArdAvcSettingsResponseHint,
+    DecodingOrder, DecodingOrderHint, FragmentationNalu, FragmentationNaluHint, HevcHeader, HevcHeaderHint,
+    VcMediaControlInfoFaceTimeVideo, VcMediaControlInfoFaceTimeVideoHint,
+};
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientInit, ArdClientInitHint, ArdClientPduHint, ArdClipboardData,
     ArdClipboardFlavor, ArdClipboardHint, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay,
@@ -58,6 +63,20 @@ fn consume_as_much_as_advertised() {
             assert_consumed_equal_frame_length_property::<ArdServerInit<'_>>(&payload)
         } else if ironvnc_core::hint_is::<ArdClientInitHint>(hint) {
             assert_consumed_equal_frame_length_property::<ArdClientInit>(&payload)
+        } else if ironvnc_core::hint_is::<ArdAvcHint>(hint) {
+            assert_consumed_equal_frame_length_property::<ArdAvc<'_>>(&payload)
+        } else if ironvnc_core::hint_is::<ArdAvcSettingsResponseHint>(hint) {
+            assert_consumed_equal_frame_length_property::<ArdAvcSettingsResponse<'_>>(&payload)
+        } else if ironvnc_core::hint_is::<VcMediaControlInfoFaceTimeVideoHint>(hint) {
+            assert_consumed_equal_frame_length_property::<VcMediaControlInfoFaceTimeVideo>(&payload)
+        } else if ironvnc_core::hint_is::<HevcHeaderHint>(hint) {
+            assert_consumed_equal_frame_length_property::<HevcHeader>(&payload)
+        } else if ironvnc_core::hint_is::<FragmentationNaluHint>(hint) {
+            assert_consumed_equal_frame_length_property::<FragmentationNalu>(&payload)
+        } else if ironvnc_core::hint_is::<DecodingOrderHint>(hint) {
+            assert_consumed_equal_frame_length_property::<DecodingOrder>(&payload)
+        } else if ironvnc_core::hint_is::<AggregationPacketHint>(hint) {
+            assert_consumed_equal_frame_length_property::<AggregationPacket<'_>>(&payload)
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
@@ -90,4 +109,11 @@ frame_length_tests! {
     ard_auto_pasteboard;
     ard_server_init;
     ard_client_init;
+    ard_avc;
+    ard_avc_settings_response;
+    vc_media_control_info_facetime_video;
+    hevc_header;
+    fragmentation_nalu;
+    decoding_order;
+    aggregation_packet;
 }

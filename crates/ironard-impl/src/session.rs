@@ -51,7 +51,13 @@ pub const ARD_REQUEST_CLIPBOARD_SESSION_ID: u32 = 1234;
 pub type MvsRectangleHandler = (EncodingId, MvsDecoder);
 
 pub struct ArdPreset {
-    pub session_key: Secret<[u8; AES128_KEY_LEN]>,
+    session_key: Secret<[u8; AES128_KEY_LEN]>,
+}
+
+impl ArdPreset {
+    pub fn new(session_key: Secret<[u8; AES128_KEY_LEN]>) -> Self {
+        Self { session_key }
+    }
 }
 
 impl SessionPreset for ArdPreset {
@@ -64,6 +70,7 @@ impl SessionPreset for ArdPreset {
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info_2));
+
         session.register_action_handler(make_action_handler(on_viewer_info));
         session.register_action_handler(make_action_handler(on_set_clipboard_sync));
         session.register_action_handler(make_action_handler(on_ard_set_display_action));

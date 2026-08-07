@@ -1,5 +1,9 @@
 #![cfg_attr(doc, doc = include_str!("../README.md"))]
 
+#[cfg(feature = "ard-avc-impl")]
+pub use ironard_avc_impl as ard_avc_impl;
+#[cfg(feature = "ard-avc-pdu")]
+pub use ironard_avc_pdu as ard_avc_pdu;
 #[cfg(feature = "ard-impl")]
 pub use ironard_impl as ard_impl;
 #[cfg(feature = "ard-mvs")]

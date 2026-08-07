@@ -13,10 +13,10 @@ pub(crate) fn session_digest_framebuffer_update<E: Encoding + Encode>(
     ready_to_process: ReadyToProcess,
     out: &mut WriteBuf,
 ) -> SessionResult<(ReadyToProcess, Vec<SessionEvent>)> {
-    let payload = encoding_message.encode_vec().unwrap();
+    let payload = encoding_message.encode_vec()?;
     let mut encoding_data = vec![0; payload.len() + E::TAG_LENGTH];
     let mut cursor = WriteCursor::new(&mut encoding_data);
-    E::write_data(&mut cursor, &payload).unwrap();
+    E::write_data(&mut cursor, &payload)?;
 
     let message = FramebufferUpdate {
         rectangles: vec![Rectangle {
@@ -25,8 +25,8 @@ pub(crate) fn session_digest_framebuffer_update<E: Encoding + Encode>(
         }],
     };
 
-    let frame = message.encode_vec().unwrap();
-    let must_poll = session.process_frame(&frame, out, ready_to_process).unwrap();
+    let frame = message.encode_vec()?;
+    let must_poll = session.process_frame(&frame, out, ready_to_process)?;
 
     let mut session_events = Vec::new();
     while let Some(event) = session.pop_event(&must_poll) {

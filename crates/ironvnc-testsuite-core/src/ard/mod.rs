@@ -1,3 +1,6 @@
+use ironard_avc_pdu::{
+    AggregationPacket, DecodingOrder, FragmentationNalu, HevcHeader, VcMediaControlInfoFaceTimeVideo,
+};
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClientInit, ArdClientInitFlags, ArdClipboardData,
     ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
@@ -7,7 +10,7 @@ use ironard_pdu::{
     OwnedArdClipboardData, OwnedArdClipboardFlavor, OwnedArdClipboardItem, OwnedArdCursorImageAlpha,
     OwnedArdServerClipboardResponse, OwnedArdServerDragEvent, OwnedArdServerInit, OwnedArdStateChange,
 };
-use ironvnc_core::{Hint, StaticHint as _, VncSlice};
+use ironvnc_core::{GetHint as _, Hint, StaticHint as _, VncSlice};
 use proptest::array::{uniform16, uniform32};
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -18,7 +21,15 @@ use crate::rfb::{payload, pointer_event, unsound_pixel_format, vnc_string};
 mod display_info;
 pub use self::display_info::{ard_display, ard_display_info, ard_display_info2, ard_display2};
 
+mod avc;
+pub mod media_configuration;
 pub mod mvs_regressions_data;
+pub use avc::{
+    aggregation_packet, ard_avc, ard_avc_settings_response, decoding_order, fragmentation_nalu,
+    fragmentation_nalu_with_temporal_id_and_payload, hevc_header, hevc_header_with_payload,
+    ntp_timestamp_after_unix_epoch, offset_date_time_after_unix_epoch_and_before_ntp_max_possible,
+    vc_media_control_info_facetime_video,
+};
 
 pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     prop_oneof![
@@ -47,6 +58,14 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(ard_auto_pasteboard()).prop_map(|(_, payload)| (ArdAutoPasteboard::HINT, payload)),
         payload(ard_server_init()).prop_map(|(_, payload)| (ArdServerInit::HINT, payload)),
         payload(ard_client_init()).prop_map(|(_, payload)| (ArdClientInit::HINT, payload)),
+        payload(ard_avc()).prop_map(|(message, payload)| (message.hint(), payload)),
+        payload(ard_avc_settings_response()).prop_map(|(message, payload)| (message.hint(), payload)),
+        payload(vc_media_control_info_facetime_video())
+            .prop_map(|(_, payload)| (VcMediaControlInfoFaceTimeVideo::HINT, payload)),
+        payload(hevc_header()).prop_map(|(_, payload)| (HevcHeader::HINT, payload)),
+        payload(fragmentation_nalu()).prop_map(|(_, payload)| (FragmentationNalu::HINT, payload)),
+        payload(decoding_order()).prop_map(|(_, payload)| (DecodingOrder::HINT, payload)),
+        payload(aggregation_packet()).prop_map(|(_, payload)| (AggregationPacket::HINT, payload)),
     ]
     .no_shrink()
 }

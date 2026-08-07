@@ -195,7 +195,6 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                             .height
                             .try_into()
                             .expect("we don't handle `physical_size.height` more than usize::MAX");
-
                         present_with_damaged_macos(
                             &mut dst,
                             PhysicalSize::new(surface_width, surface_height),
@@ -367,11 +366,12 @@ impl ApplicationHandler<RemoteEvent> for FrontendState {
                     input_callback.on_event(UiEvent::WindowResize { width, height });
                 }
                 WindowEvent::ScaleFactorChanged {
-                    mut inner_size_writer, ..
+                    #[cfg(not(target_os = "macos"))]
+                    mut inner_size_writer,
+                    ..
                 } => {
                     cfg_select! {
                         target_os = "macos" => {
-                            let _ = inner_size_writer;
                             // On macOS, when the scale factor changes, the window size is automatically
                             // adjusted by the system to keep the same physical size. So, we don't need to do anything here.
                         }

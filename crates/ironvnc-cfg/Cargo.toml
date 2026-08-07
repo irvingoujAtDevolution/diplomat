@@ -16,6 +16,7 @@ ironvnc-rfc6143-pdu.workspace = true
 ironvnc-rfc6143-impl.workspace = true
 ironvnc-rfbext-pdu.workspace = true
 ironvnc-rfbext-impl.workspace = true
+ironard-avc-pdu.workspace = true
 ironard-pdu.workspace = true
 ironard-impl.workspace = true
 ironvnc-vmware-pdu.workspace = true

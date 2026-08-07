@@ -1,9 +1,12 @@
+use ironard_avc_impl::{DecodedFrame, FrameContext, HevcVideoDecoder};
 use ironard_impl::{AES128_KEY_LEN, ArdPreset};
 use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
 use ironvnc_core::{PixelFormat, Secret, define_encoding_set};
 use ironvnc_rfc6143_pdu::initialisation::Rfc6143OwnedServerInit;
-use ironvnc_session::{PixelLayout, ReadyToProcess, ResolutionQuality, Session};
+use ironvnc_session::{PixelLayout, ReadyToProcess, ResolutionQuality, Session, SessionResult};
+use time::Duration;
 
+mod avc;
 mod cursor;
 mod scale_factor;
 mod session;
@@ -13,6 +16,30 @@ const DEFAULT_WIDTH: u16 = 1920;
 const DEFAULT_HEIGHT: u16 = 1080;
 
 type SessionKey = Secret<[u8; AES128_KEY_LEN]>;
+
+pub(crate) struct DummyVideoDecoder;
+
+impl HevcVideoDecoder for DummyVideoDecoder {
+    type SampleBuffer = ();
+
+    fn new_format_sps_pps(&mut self, _: Vec<u8>, _: Vec<u8>, _: Vec<u8>) {}
+
+    fn create_sample_buffer(&mut self, _: &mut [Vec<u8>], _: Duration) -> SessionResult<Self::SampleBuffer> {
+        Ok(())
+    }
+
+    fn decode(&mut self, _: Self::SampleBuffer, _: FrameContext) -> SessionResult<DecodedFrame> {
+        Ok(DecodedFrame::default())
+    }
+
+    fn reset_target_surface_resolution(&mut self, _: u16, _: u16) -> SessionResult<()> {
+        Ok(())
+    }
+
+    fn is_last_sub_frame(&self, _: usize, _: u8) -> bool {
+        false
+    }
+}
 
 pub(crate) struct ArdSessionBuilder {
     resolution_quality: ResolutionQuality,
@@ -71,9 +98,7 @@ impl ArdSessionBuilder {
             PixelLayout::Rgba,
         )
         .with_encoding_set(ArdSessionEncodingSet)
-        .with_preset(ArdPreset {
-            session_key: self.session_key,
-        })
+        .with_preset(ArdPreset::new(self.session_key))
         .build()
         .expect("SessionBuilder::build shouldn't fail with valid parameters");
 

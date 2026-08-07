@@ -1,3 +1,7 @@
+use ironard_avc_pdu::{
+    AggregationPacket, ArdAvc, ArdAvcSettingsResponse, DecodingOrder, FragmentationNalu, HevcHeader,
+    VcMediaControlInfoFaceTimeVideo,
+};
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientInit, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem,
     ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent,
@@ -135,6 +139,13 @@ pub fn oracle(data: &[u8]) {
     decode::<ArdAutoPasteboard>(data);
     decode::<ArdClientInit>(data);
     decode::<ArdServerInit<'_>>(data);
+    decode::<ArdAvc<'_>>(data);
+    decode::<ArdAvcSettingsResponse<'_>>(data);
+    decode::<VcMediaControlInfoFaceTimeVideo>(data);
+    decode::<HevcHeader>(data);
+    decode::<DecodingOrder>(data);
+    decode::<FragmentationNalu>(data);
+    decode::<AggregationPacket<'_>>(data);
     decode::<VmrcServerMessage<'_>>(data);
     decode::<VmrcClientMessage>(data);
     decode::<VmrcCacheUpdate<'_>>(data);

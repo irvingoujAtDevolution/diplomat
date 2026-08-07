@@ -4,6 +4,7 @@
 use rand as _;
 use tracing_subscriber as _;
 
+mod ard_avc;
 pub mod certificate_verification;
 pub mod chat;
 pub mod cli;

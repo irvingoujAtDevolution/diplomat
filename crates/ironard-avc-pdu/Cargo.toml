@@ -1,0 +1,32 @@
+[package]
+name = "ironard-avc-pdu"
+version = "0.1.0"
+readme = "README.md"
+description = "PDU encoding and decoding for ARD AVC"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+doctest = false
+test = false
+
+[features]
+std = ["ironvnc-core/std"]
+arbitrary = ["std", "dep:arbitrary", "bitflags/arbitrary", "ironvnc-core/arbitrary", "uuid/arbitrary"]
+protobuf = ["dep:prost"]
+
+[dependencies]
+ironvnc-core.workspace = true
+arbitrary = { version = "1", features = ["derive"], optional = true }
+bitflags = { version = "2.13", default-features = false }
+uuid = { version = "1.24", default-features = false }
+prost = { version = "0.14", default-features = false, features = ["derive"], optional = true }
+time = { version = "0.3", default-features = false }
+
+[lints]
+workspace = true

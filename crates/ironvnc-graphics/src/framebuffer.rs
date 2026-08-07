@@ -480,6 +480,12 @@ impl Framebuffer {
         &self.pixels
     }
 
+    /// Returns the raw stored bytes in the [`Framebuffer::pixel_layout()`] layout as mutable,
+    /// where each pixel occupies [`BYTES_PER_PIXEL`] bytes.
+    pub fn as_native_bytes_mut(&mut self) -> &mut [u8] {
+        &mut self.pixels
+    }
+
     /// Copies the `[left, left + width) × [top, top + height)` window out as raw bytes
     /// in the native stored format (no conversion).
     ///
@@ -546,6 +552,10 @@ impl Framebuffer {
         }
 
         Ok(())
+    }
+
+    pub fn pixel_layout(&self) -> PixelLayout {
+        self.layout
     }
 
     fn pixel_offset(&self, x: usize, y: usize) -> usize {

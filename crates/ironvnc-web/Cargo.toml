@@ -71,10 +71,12 @@ rand = { version = "0.10.1", default-features = false, features = ["chacha", "sy
 
 # Enable WebAssembly support for a few crates
 getrandom = { version = "0.4", features = ["wasm_js"] }
+getrandomv03 = { version = "0.3", package = "getrandom", features = ["wasm_js"] }
 chrono = { version = "0.4", features = ["wasmbind"] }
 time = { version = "0.3", features = ["wasm-bindgen"] }
 ring = { version = "0.17", features = ["wasm32_unknown_unknown_js"] }
 rustls-pki-types = { version = "1.14", default-features = false, features = ["web"] }
+uuid = { version = "1", features = ["rng-getrandom"] }
 
 [lints]
 workspace = true

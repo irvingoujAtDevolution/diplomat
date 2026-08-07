@@ -1,4 +1,8 @@
 use arbitrary::Arbitrary;
+use ironard_avc_pdu::{
+    AggregationPacket, ArdAvc, ArdAvcSettingsResponse, DecodingOrder, FragmentationNalu, HevcHeader,
+    VcMediaControlInfoFaceTimeVideo,
+};
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientInit, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem,
     ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent,
@@ -197,6 +201,13 @@ wrapper! {
         ArdAutoPasteboard,
         ArdClientInit,
         ArdServerInit<'a>,
+        ArdAvc<'a>,
+        ArdAvcSettingsResponse<'a>,
+        VcMediaControlInfoFaceTimeVideo,
+        HevcHeader,
+        DecodingOrder,
+        FragmentationNalu,
+        AggregationPacket<'a>,
         VmrcServerMessage<'a>,
         VmrcClientMessage,
         VmrcCacheUpdate<'a>,

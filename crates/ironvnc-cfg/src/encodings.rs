@@ -5,6 +5,7 @@ use core::str::FromStr;
 use std::collections::HashSet as Set;
 
 use anyhow::bail;
+use ironard_avc_pdu::ArdAvc;
 use ironard_pdu::{
     ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs, Zlib16Gray, ZlibHalftone,
     ZlibThousands,
@@ -36,6 +37,7 @@ define_encoding_set! {
         Tight,
         TightPng,
         Hextile,
+        ArdAvc,
         ArdMvs,
         Zlib,
         ZlibThousands,
@@ -140,6 +142,7 @@ pub enum GenuineEncoding {
     Hextile,
     Tight,
     TightPng,
+    ArdAvc,
 }
 
 impl FromStr for GenuineEncoding {
@@ -153,6 +156,7 @@ impl FromStr for GenuineEncoding {
             "hextile" => Ok(Self::Hextile),
             "tight" => Ok(Self::Tight),
             "tight-png" => Ok(Self::TightPng),
+            "ard-avc" => Ok(Self::ArdAvc),
             other => Err(anyhow::format_err!("unknown encoding name: {other}")),
         }
     }
@@ -167,6 +171,7 @@ impl From<GenuineEncoding> for EncodingId {
             GenuineEncoding::Mvs => EncodingId::ARD_MVS,
             GenuineEncoding::Tight => EncodingId::TIGHT,
             GenuineEncoding::TightPng => EncodingId::TIGHT_PNG,
+            GenuineEncoding::ArdAvc => EncodingId::ARD_AVC,
         }
     }
 }

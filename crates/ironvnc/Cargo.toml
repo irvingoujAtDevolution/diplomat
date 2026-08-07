@@ -20,6 +20,8 @@ default = []
 
 full = [
   "std",
+  "ard-avc-pdu",
+  "ard-avc-impl",
   "ard-mvs",
   "ard-pdu",
   "ard-impl",
@@ -51,6 +53,8 @@ full = [
   "stream-filter",
 ]
 
+ard-avc-pdu = ["dep:ironard-avc-pdu"]
+ard-avc-impl = ["dep:ironard-avc-impl"]
 ard-mvs = ["dep:ironard-mvs"]
 ard-pdu = ["dep:ironard-pdu"]
 ard-impl = ["dep:ironard-impl"]
@@ -82,6 +86,8 @@ file-transfer = ["dep:ironvnc-file-transfer"]
 stream-filter = ["dep:ironvnc-stream-filter"]
 
 std = [
+    "ironard-avc-pdu?/std",
+    "ironard-avc-impl?/std",
     "ironard-mvs?/std",
     "ironard-pdu?/std",
     "ironard-impl?/std",
@@ -110,6 +116,7 @@ std = [
 ]
 arbitrary = [
     "std",
+    "ironard-avc-pdu?/arbitrary",
     "ironard-mvs?/arbitrary",
     "ironard-pdu?/arbitrary",
     "ironard-impl?/arbitrary",
@@ -133,6 +140,8 @@ arbitrary = [
 ]
 
 [dependencies]
+ironard-avc-pdu = { workspace = true, optional = true }
+ironard-avc-impl = { workspace = true, optional = true }
 ironard-mvs = { workspace = true, optional = true }
 ironard-pdu = { workspace = true, optional = true }
 ironard-impl = { workspace = true, optional = true }

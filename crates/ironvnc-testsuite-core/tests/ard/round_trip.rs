@@ -1,3 +1,8 @@
+use ironard_avc_pdu::{
+    AggregationPacket, AggregationPacketHint, ArdAvc, ArdAvcHint, ArdAvcSettingsResponse, ArdAvcSettingsResponseHint,
+    DecodingOrder, DecodingOrderHint, FragmentationNalu, FragmentationNaluHint, HevcHeader, HevcHeaderHint,
+    VcMediaControlInfoFaceTimeVideo, VcMediaControlInfoFaceTimeVideoHint,
+};
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientInit, ArdClientInitHint, ArdClientPduHint, ArdClipboardData,
     ArdClipboardFlavor, ArdClipboardHint, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay,
@@ -9,6 +14,7 @@ use ironard_pdu::{
 };
 use ironvnc_testsuite_core::{ard, assert_decode_encode_round_trip_property, encode_decode_round_trip_tests};
 use proptest::proptest;
+
 #[test]
 fn any_payload() {
     proptest!(|((hint, payload) in ard::any_payload())| {
@@ -57,7 +63,21 @@ fn any_payload() {
             assert_decode_encode_round_trip_property::<ArdServerInit<'_>>(&payload);
         } else if ironvnc_core::hint_is::<ArdClientInitHint>(hint) {
             assert_decode_encode_round_trip_property::<ArdClientInit>(&payload)
-        }else {
+        } else if ironvnc_core::hint_is::<ArdAvcHint>(hint) {
+            assert_decode_encode_round_trip_property::<ArdAvc<'_>>(&payload)
+        } else if ironvnc_core::hint_is::<ArdAvcSettingsResponseHint>(hint) {
+            assert_decode_encode_round_trip_property::<ArdAvcSettingsResponse<'_>>(&payload)
+        } else if ironvnc_core::hint_is::<VcMediaControlInfoFaceTimeVideoHint>(hint) {
+            assert_decode_encode_round_trip_property::<VcMediaControlInfoFaceTimeVideo>(&payload)
+        } else if ironvnc_core::hint_is::<HevcHeaderHint>(hint) {
+            assert_decode_encode_round_trip_property::<HevcHeader>(&payload)
+        } else if ironvnc_core::hint_is::<FragmentationNaluHint>(hint) {
+                assert_decode_encode_round_trip_property::<FragmentationNalu>(&payload)
+        } else if ironvnc_core::hint_is::<DecodingOrderHint>(hint) {
+            assert_decode_encode_round_trip_property::<DecodingOrder>(&payload)
+        } else if ironvnc_core::hint_is::<AggregationPacketHint>(hint) {
+            assert_decode_encode_round_trip_property::<AggregationPacket<'_>>(&payload)
+        } else {
             panic!("Unexpected PDU hint type: {hint:?}");
         }
     })
@@ -89,4 +109,11 @@ encode_decode_round_trip_tests! {
     ard_auto_pasteboard;
     ard_server_init;
     ard_client_init;
+    ard_avc;
+    ard_avc_settings_response;
+    vc_media_control_info_facetime_video;
+    hevc_header;
+    fragmentation_nalu;
+    decoding_order;
+    aggregation_packet;
 }

@@ -51,6 +51,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::VMWARE_LED_STATE),
         Just(EncodingId::VMWARE_CURSOR),
         Just(EncodingId::VMWARE_CURSOR_STATE),
+        Just(EncodingId::ARD_AVC),
     ]
     .no_shrink()
 }
@@ -257,6 +258,11 @@ pub fn encoding_data(
                         .encode_vec()
                         .expect("shouldn't fail with a valid structure")
                 })
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
+            EncodingId::ARD_AVC => vec(any::<u8>(), usize::from(len))
+                .prop_map(move |payload| [len.to_be_bytes().as_slice(), payload.as_slice()].concat())
                 .prop_map_into()
                 .no_shrink()
                 .boxed(),

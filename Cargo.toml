@@ -16,6 +16,9 @@ keywords = ["vnc", "rfb", "remote-desktop", "network", "protocol"]
 categories = ["network-programming"]
 
 [workspace.dependencies]
+ironard-avc-impl = { version = "0.1", path = "crates/ironard-avc-impl" }
+ironard-avc-pdu = { version = "0.1", path = "crates/ironard-avc-pdu" }
+ironard-avc-transport = { version = "0.1", path = "crates/ironard-avc-transport" }
 ironard-impl = { version = "0.1", path = "crates/ironard-impl" }
 ironard-mvs = { version = "0.1", path = "crates/ironard-mvs" }
 ironard-pdu = { version = "0.1", path = "crates/ironard-pdu" }

@@ -15,6 +15,7 @@ arbitrary = { version = "1", features = ["derive"] }
 ironvnc-core = { workspace = true, features = ["arbitrary"] }
 ironvnc-rfc6143-pdu = { workspace = true, features = ["arbitrary"] }
 ironvnc-rfbext-pdu = { workspace = true, features = ["arbitrary"] }
+ironard-avc-pdu = { workspace = true, features = ["arbitrary"] }
 ironard-pdu = { workspace = true, features = ["arbitrary"] }
 ironard-impl = { workspace = true, features = ["arbitrary"] }
 ironrealvnc-pdu = { workspace = true, features = ["arbitrary"] }

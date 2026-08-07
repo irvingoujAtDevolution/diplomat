@@ -20,18 +20,22 @@ harness = true
 ironvnc-core.workspace = true
 ironvnc-file-transfer.workspace = true
 ironvnc-session.workspace = true
+ironard-avc-impl = { workspace = true, features = ["internal"] }
+ironard-avc-transport = { workspace = true, features = ["internal"] }
 bytes = "1.11"
 tokio = { version = "1.50", features = ["rt", "macros"] }
 anyhow = "1.0"
 rand = { version = "0.10.1", default-features = false, features = ["chacha", "sys_rng", "alloc", "thread_rng"] }
+time = { version = "0.3", default-features = false }
 aes = { version = "0.9", features = ["zeroize"] }
 cts = "0.7"
 
 [dev-dependencies]
 ironvnc-rfc6143-pdu.workspace = true
 ironvnc-rfc6143-impl.workspace = true
+ironard-avc-pdu.workspace = true
 ironard-pdu.workspace = true
-ironard-impl.workspace = true
+ironard-impl = { workspace = true, features = ["internal"] }
 ironrealvnc-pdu.workspace = true
 ironrealvnc-impl.workspace = true
 ironvencrypt-pdu.workspace = true
@@ -48,7 +52,7 @@ ironvnc-async.workspace = true
 ironvnc-tokio.workspace = true
 ironvnc-fuzzing.workspace = true
 ironvnc-graphics.workspace = true
-ironvnc-session = { workspace = true, features = ["test-utils"]}
+ironvnc-session = { workspace = true, features = ["test-utils"] }
 ironvnc-clipboard-types.workspace = true
 ironultravnc-impl = { workspace = true, features = ["std"] }
 ironvnc-compression = { workspace = true, features = ["zlib"] }
@@ -62,6 +66,10 @@ rsa = { version = "0.10.0-rc.18", default-features = false }
 rstest = "0.26"
 pretty_assertions = "1.4"
 expect-test.workspace = true
+uuid = { version = "1.18", default-features = false }
+rtc-rtcp = "0.20"
+rtc-shared = { version = "0.20", default-features = false, features = ["marshal"] }
+index_list = "0.3"
 
 [lints]
 workspace = true

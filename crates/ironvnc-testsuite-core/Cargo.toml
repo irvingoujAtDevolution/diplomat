@@ -17,6 +17,8 @@ path = "tests/main.rs"
 harness = true
 
 [dependencies]
+# TODO: Move the tests for `impl` modules to the `ironvnc-testsuite-extra` crate.
+ironard-avc-pdu.workspace = true
 ironard-pdu.workspace = true
 ironard-impl.workspace = true
 ironrealvnc-pdu.workspace = true
@@ -39,6 +41,8 @@ proptest = "1.11"
 rand_core = "0.10"
 pretty_assertions = "1.4"
 expect-test.workspace = true
+uuid = { version = "1.18", default-features = false }
+time = { version = "0.3", default-features = false }
 
 [dev-dependencies]
 ironard-mvs = { workspace = true, features = ["internal"] } # NOTE: avoid feature unification for "internal" gate
@@ -46,6 +50,7 @@ ironvnc-rfbext-impl = { workspace = true, features = ["std"] }
 rstest = "0.26"
 bitreader = "0.3"
 wide = "1.3"
+index_list = "0.3"
 
 [lints]
 workspace = true

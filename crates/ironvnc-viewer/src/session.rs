@@ -1,4 +1,4 @@
-use core::any::Any;
+use core::any::{Any, TypeId};
 use core::num::NonZeroUsize;
 use core::time::Duration;
 use std::collections::HashSet;
@@ -10,6 +10,10 @@ use bytes::Bytes;
 use futures_util::future::Ready;
 use futures_util::sink::With;
 use futures_util::stream::FilterMap;
+use ironard_avc_transport::{ArdAvcSession, ArdAvcSessionReadOutcome};
+use ironvnc::ard_avc_impl::{
+    ArdAvcEvent, ArdAvcMessage, ArdAvcNewAudioPacketAction, ArdAvcNewVideoPacketAction, ArdAvcPreset, ArdAvcSessionOpen,
+};
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
 use ironvnc::ard_pdu::ArdServerInit;
 use ironvnc::chat::action::ChatAction;
@@ -37,8 +41,8 @@ use ironvnc::rfc6143_impl::{
 use ironvnc::rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc::rfc6143_pdu::handshake::ProtocolVersion;
 use ironvnc::session::{
-    ChatEvent, ContentType, DesktopSize, DriveType, FileTransferCtx, FileTransferEvent, FileTransferKind, MustPoll,
-    ReadyToProcess, RemoteObjectType, ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
+    ChatEvent, ContentType, DesktopSize, DriveType, Extension, FileTransferCtx, FileTransferEvent, FileTransferKind,
+    MustPoll, ReadyToProcess, RemoteObjectType, ResolutionQuality, Session, SessionEvent, SetDesktopSizeAction,
 };
 use ironvnc::stream_filter::IdracFilter;
 use ironvnc::tightvnc_impl::TightPreset;
@@ -57,14 +61,17 @@ use ironvnc_softbuffer::{
     InputEvent, PixelRegion, RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
 };
 use ironvnc_tokio::{ErasedReadWrite, FilteredStream, LocalTokioFramed, TokioRa2Stream};
+use rand::SeedableRng as _;
+use rand::rngs::{ChaCha20Rng, SysRng};
 use smallvec::SmallVec;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite};
-use tracing::{debug, error, info, instrument, trace, warn};
+use tracing::{debug, error, info, trace, warn};
 
+use crate::ard_avc::TokioArdAvcSocket;
 use crate::certificate_verification;
 use crate::cli::IDracCommand;
 use crate::dump::{OpenHandle, RecordTraffic, ReplayTraffic};
@@ -392,7 +399,7 @@ impl VncSession {
 
         info!(%host, %port, "Connecting to server...");
 
-        let connect_result = connect(host, port, auth_identity, tunnel_settings, &options.dump)
+        let connect_result = connect(host.clone(), port, auth_identity, tunnel_settings, &options.dump)
             .await
             .context("connect");
 
@@ -460,18 +467,20 @@ impl VncSession {
             .await
             .context("ignite session")?;
 
-            active_session(
-                framed,
-                &frontend_handle,
-                input_event_rx,
+            let ctx = ActiveSessionCtx {
+                frontend_handle: &frontend_handle,
                 session,
+                host,
                 wheel_speed_factor,
-                ready_to_process,
                 checksum_path,
                 exit_after,
-            )
-            .await
-            .context("active session")?;
+                ard_avc_audio_session: None,
+                ard_avc_video_session: None,
+            };
+
+            active_session(framed, input_event_rx, ready_to_process, ctx)
+                .await
+                .context("active session")?;
 
             Ok(())
         };
@@ -705,6 +714,8 @@ async fn ignite_session(
         }
     }
 
+    let ard_avc_encoding_enabled = enabled_encodings.contains(&EncodingId::ARD_AVC);
+
     builder = builder
         .with_encoding_set(IronEncodingSet)
         .with_preset(rfc6143_preset)
@@ -715,6 +726,9 @@ async fn ignite_session(
 
             match id {
                 // Genuine encodings
+                EncodingId::ARD_AVC => {
+                    version == ProtocolVersion::V_ARD && enabled.contains(&id) && cfg!(target_os = "macos")
+                }
                 EncodingId::ARD_MVS => {
                     version == ProtocolVersion::V_ARD && options.quality_mode == ArdQualityMode::Adaptive
                         || enabled.contains(&id)
@@ -783,7 +797,12 @@ async fn ignite_session(
             bail!("authenticated to ARD server, but session key is not set");
         };
 
-        builder.add_preset(ArdPreset { session_key });
+        builder.add_preset(ArdPreset::new(session_key));
+
+        if ard_avc_encoding_enabled {
+            let rand = ChaCha20Rng::try_from_rng(&mut SysRng).expect("failed to construct ChaCha20Rng");
+            builder.add_preset(ArdAvcPreset::new_with_platform_hevc_decoder(Box::new(rand)));
+        }
 
         builder.add_setup_action(SetViewerInfoAction);
         builder.add_setup_action(ArdAutoPasteboardAction::sync());
@@ -910,7 +929,18 @@ async fn ignite_session(
     let mut out = WriteBuf::new();
 
     // Initial handling of any session event which may be enqueued during session initialization.
-    let flow = poll_session_events(&mut session, frontend_handle, &[], &mut out, must_poll)
+    let mut ctx = ActiveSessionCtx {
+        frontend_handle,
+        session,
+        wheel_speed_factor: 1.0,
+        host: String::new(),
+        checksum_path: None,
+        exit_after: None,
+        ard_avc_audio_session: None,
+        ard_avc_video_session: None,
+    };
+    let flow = poll_session_events(&mut ctx, &[], &mut out, must_poll)
+        .await
         .context("handle initial session events")?;
 
     // Send all the payload produced by events.
@@ -920,7 +950,7 @@ async fn ignite_session(
         bail!("session terminated right away");
     };
 
-    Ok((session, ready_to_process))
+    Ok((ctx.session, ready_to_process))
 }
 
 /// Computes the canonical RGB8 CRC32 over the final framebuffer and writes it to `checksum_path` as
@@ -935,46 +965,28 @@ fn write_final_checksum(checksum_path: &Path, framebuffer: &Framebuffer) {
     }
 }
 
-#[instrument("session", skip_all)]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "session params threaded directly from CLI options"
-)]
 async fn active_session(
     mut framed: LocalTokioFramed<ErasedReadWrite>,
-    frontend_handle: &FrontendHandle,
     input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
-    mut session: Session,
-    wheel_speed_factor: f32,
     ready_to_process: ReadyToProcess,
-    checksum_path: Option<PathBuf>,
-    exit_after: Option<Duration>,
+    mut ctx: ActiveSessionCtx<'_>,
 ) -> anyhow::Result<()> {
     let mut out = WriteBuf::new();
 
-    let session_result = active_session_impl(
-        &mut framed,
-        frontend_handle,
-        input_event_rx,
-        &mut session,
-        wheel_speed_factor,
-        ready_to_process,
-        &mut out,
-        exit_after,
-    )
-    .await;
+    let session_result = active_session_impl(&mut framed, input_event_rx, ready_to_process, &mut ctx, &mut out).await;
 
     // The framebuffer now holds the final decoded state. Compute the canonical RGB8 CRC32 ground
     // truth before shutting down the session, if a checksum path was provided. Only do this when the
     // session ended successfully (normal termination, including the `--exit-after-secs` break path
     // which returns Ok); a failed/truncated session must not emit a misleading "ground truth".
     if session_result.is_ok()
-        && let Some(checksum_path) = &checksum_path
+        && let Some(checksum_path) = &ctx.checksum_path
     {
-        write_final_checksum(checksum_path, &session.ctx().framebuffer);
+        write_final_checksum(checksum_path, &ctx.session.ctx().framebuffer);
     }
 
-    let _ = session
+    let _ = ctx
+        .session
         .shutdown(&mut out)
         .inspect_err(|error| error!(error = %error, "Error while shutting down session"));
 
@@ -987,24 +999,28 @@ async fn active_session(
     session_result
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "session params threaded directly from CLI options"
-)]
+struct ActiveSessionCtx<'a> {
+    frontend_handle: &'a FrontendHandle,
+    session: Session,
+    wheel_speed_factor: f32,
+    host: String,
+    checksum_path: Option<PathBuf>,
+    exit_after: Option<Duration>,
+    ard_avc_audio_session: Option<Box<ArdAvcSession>>,
+    ard_avc_video_session: Option<Box<ArdAvcSession>>,
+}
+
 async fn active_session_impl(
     framed: &mut LocalTokioFramed<ErasedReadWrite>,
-    frontend_handle: &FrontendHandle,
     mut input_event_rx: mpsc::UnboundedReceiver<UiEvent>,
-    session: &mut Session,
-    wheel_speed_factor: f32,
     mut ready_to_process: ReadyToProcess,
+    ctx: &mut ActiveSessionCtx<'_>,
     out: &mut WriteBuf,
-    exit_after: Option<Duration>,
 ) -> anyhow::Result<()> {
     // Optional graceful-exit timer (driven by `--exit-after-secs`). Pinned once so the deadline is
     // anchored at session start; when `exit_after` is `None`, the corresponding select! branch is
     // guarded off and never polled.
-    let exit_timer = exit_after.map(tokio::time::sleep);
+    let exit_timer = ctx.exit_after.map(tokio::time::sleep);
     tokio::pin!(exit_timer);
 
     // Set once the exit-after timer fires: stop reading from the stream and instead apply only the
@@ -1020,12 +1036,13 @@ async fn active_session_impl(
                 // Drain a single already-buffered complete frame (no socket read). When none
                 // remain, every recorded frame has been applied and the session ends gracefully.
                 match framed
-                    .try_decode_buffered_frame(|src| session.find_frame_length(src, &ready_to_process))
+                    .try_decode_buffered_frame(|src| ctx.session.find_frame_length(src, &ready_to_process))
                     .context("decode buffered frame")?
                 {
                     Some(frame) => {
                         trace!(length = frame.len(), "Draining buffered frame");
-                        let must_poll = session
+                        let must_poll = ctx
+                            .session
                             .process_frame(&frame, out, ready_to_process)
                             .context("process frame")?;
                         break 'io_loop (frame, must_poll);
@@ -1040,21 +1057,49 @@ async fn active_session_impl(
                     draining = true;
                     continue 'io_loop;
                 }
-                result = framed.read_frame(|src| session.find_frame_length(src, &ready_to_process)) => {
+                result = framed.read_frame(|src| ctx.session.find_frame_length(src, &ready_to_process)) => {
                     if let Some(frame) = result.context("read frame")? {
                         trace!(length = frame.len(), "Frame received");
 
-                        let must_poll = session.process_frame(&frame, out, ready_to_process).context("process frame")?;
+                        let must_poll = ctx.session.process_frame(&frame, out, ready_to_process).context("process frame")?;
 
                         break 'io_loop (frame, must_poll);
                     }
+                }
+                Some(result) = read_ard_avc_message_if_set(ctx.ard_avc_audio_session.as_mut()) => {
+                    let outcome = result.context("failed to receive ARD AVC audio message")?;
+                    let message = ArdAvcMessage {
+                        bytes: outcome.bytes,
+                        network_packet_size: outcome.network_packet_size,
+                        is_rtp: outcome.is_rtp,
+                        arrival_time: outcome.arrival_time,
+                    };
+                    let must_poll = ctx.session
+                        .process_action(ArdAvcNewAudioPacketAction(message), out, ready_to_process)
+                        .context("process ARD AVC new audio packet")?;
+
+                    break 'io_loop (Bytes::new(), must_poll);
+                }
+                Some(result) = read_ard_avc_message_if_set(ctx.ard_avc_video_session.as_mut()) => {
+                    let outcome = result.context("failed to receive ARD AVC video message")?;
+                    let message = ArdAvcMessage {
+                        bytes: outcome.bytes,
+                        network_packet_size: outcome.network_packet_size,
+                        is_rtp: outcome.is_rtp,
+                        arrival_time: outcome.arrival_time,
+                    };
+                    let must_poll = ctx.session
+                        .process_action(ArdAvcNewVideoPacketAction(message), out, ready_to_process)
+                        .context("process ARD AVC new audio packet")?;
+
+                    break 'io_loop (Bytes::new(), must_poll);
                 }
                 input_event = input_event_rx.recv() => {
                     let input_event = input_event.context("GUI is stopped")?;
 
                     let must_poll = match input_event {
                         UiEvent::WindowResize { width, height } => {
-                            session
+                            ctx.session
                                 .process_action(SetDesktopSizeAction { width, height, flags: 0 }, out, ready_to_process)
                                 .context("process set desktop size action")?
                         }
@@ -1062,42 +1107,42 @@ async fn active_session_impl(
                             break 'main_loop;
                         }
                         UiEvent::RedrawRequested => {
-                            emit_whole_image_region(&session.ctx_mut().framebuffer, frontend_handle)
+                            emit_whole_image_region(&ctx.session.ctx_mut().framebuffer, ctx.frontend_handle)
                                 .context("emit whole image region")?;
                             continue 'io_loop;
                         }
                         UiEvent::Input(InputEvent::Key { is_down, key }) => {
-                            session
+                            ctx.session
                                 .process_action(KeyAction { is_down, key }, out, ready_to_process)
                                 .context("process key action")?
                         }
                         UiEvent::Input(InputEvent::PointerMoved { x, y }) => {
-                            session
+                            ctx.session
                                 .process_action(MovePointerAction { x, y }, out, ready_to_process)
                                 .context("process pointer move action")?
                         }
                         UiEvent::Input(InputEvent::MouseButton { is_down, button }) => {
-                            session
+                            ctx.session
                                 .process_action(MouseButtonAction { is_down, button }, out, ready_to_process)
                                 .context("process mouse button action")?
                         }
                         UiEvent::Input(InputEvent::MouseWheelLine { delta_line_x, delta_line_y}) => {
-                            session
-                                .process_action(MouseWheelAction { delta_line_x: delta_line_x * wheel_speed_factor, delta_line_y: delta_line_y * wheel_speed_factor}, out, ready_to_process)
+                            ctx.session
+                                .process_action(MouseWheelAction { delta_line_x: delta_line_x * ctx.wheel_speed_factor, delta_line_y: delta_line_y * ctx.wheel_speed_factor}, out, ready_to_process)
                                 .context("process mouse wheel action")?
                         }
                         UiEvent::Input(InputEvent::MouseWheelPixel { delta_pixel_x, delta_pixel_y, state}) => {
-                            session
-                                .process_action(TouchWheelAction { delta_pixel_x: delta_pixel_x * wheel_speed_factor, delta_pixel_y: delta_pixel_y * wheel_speed_factor, state }, out, ready_to_process)
+                            ctx.session
+                                .process_action(TouchWheelAction { delta_pixel_x: delta_pixel_x * ctx.wheel_speed_factor, delta_pixel_y: delta_pixel_y * ctx.wheel_speed_factor, state }, out, ready_to_process)
                                 .context("process touch wheel action")?
                         }
                         UiEvent::Clipboard(clipboard) => {
-                            session
+                            ctx.session
                                 .process_action(CutTextActionExtended { clipboard }, out, ready_to_process)
                                 .context("process clipboard pdu")?
                         }
                         UiEvent::FileDropped(path) => {
-                            frontend_handle.emit_file_transfer_upload_file(path);
+                            ctx.frontend_handle.emit_file_transfer_upload_file(path);
                             continue;
                         }
                         UiEvent::Chat(chat_event) => {
@@ -1113,21 +1158,21 @@ async fn active_session_impl(
                                 }
                             };
 
-                            session
+                            ctx.session
                                 .process_action(action, out, ready_to_process)
                                 .context("process chat action")?
                         }
                         UiEvent::SetDisplay(display_id) => {
-                            frontend_handle.emit_display_select_finish();
-                            if session.ctx().current_display_id != display_id {
-                                session
+                            ctx.frontend_handle.emit_display_select_finish();
+                            if ctx.session.ctx().current_display_id != display_id {
+                                ctx.session
                                 .process_action(ArdSetDisplayAction{ display_id }, out, ready_to_process).context("process display setting action")?
                             } else {
                                 continue;
                             }
                         }
                         UiEvent::SelectDisplaysRequested => {
-                            let mut available_displays = session
+                            let mut available_displays = ctx.session
                             .ctx_mut()
                             .displays
                             .iter()
@@ -1145,13 +1190,13 @@ async fn active_session_impl(
 
                             available_displays.sort_by_key(|display| display.0);
 
-                            frontend_handle.emit_select_display(available_displays);
+                            ctx.frontend_handle.emit_select_display(available_displays);
                             continue;
                         }
                         UiEvent::FileTransferUi(event) => {
                             match event {
                                 FileTransferUiEvent::Open => {
-                                    session
+                                    ctx.session
                                         .process_action(
                                             FileTransferSessionOpenAction {
                                                 fs_provider: Box::new(NativeFileSystemProvider),
@@ -1163,12 +1208,12 @@ async fn active_session_impl(
                                         .context("process a file transfer session open action")?
                                 },
                                 FileTransferUiEvent::Close => {
-                                    session
+                                    ctx.session
                                         .process_action(FileTransferSessionEndAction, out, ready_to_process)
                                         .context("process a file transfer session close action")?
                                 },
                                 FileTransferUiEvent::ListDrives => {
-                                    session
+                                    ctx.session
                                         .process_action(
                                             RequestDrivesAction,
                                             out,
@@ -1177,7 +1222,7 @@ async fn active_session_impl(
                                         .context("process request drives action")?
                                 },
                                 FileTransferUiEvent::OpenDrive(drive) => {
-                                    session
+                                    ctx.session
                                         .process_action(RequestDirectoryContentAction{ path: WinPathBuf::from(format!("{drive}:")) }, out, ready_to_process)
                                         .context("process request directory content action")?
                                 }
@@ -1185,17 +1230,17 @@ async fn active_session_impl(
                                     let mut path = WinPathBuf::from(parent);
                                     path.push(directory_name);
 
-                                    session
+                                    ctx.session
                                         .process_action(RequestDirectoryContentAction{ path }, out, ready_to_process)
                                         .context("process request directory content action")?
                                 }
                                 FileTransferUiEvent::ReloadCurrentDirectory(path) => {
-                                    session
+                                    ctx.session
                                         .process_action(RequestDirectoryContentAction{ path: WinPathBuf::from(path) }, out, ready_to_process)
                                         .context("process request directory content action")?
                                 }
                                 FileTransferUiEvent::UploadItem{file_path, dst_path, compression} => {
-                                    session
+                                    ctx.session
                                         .process_action(FileTransferUploadAction {
                                             path: WinPathBuf::from(file_path),
                                             dst_path: WinPathBuf::from(dst_path),
@@ -1208,7 +1253,7 @@ async fn active_session_impl(
                                     let mut path = WinPathBuf::from(parent);
                                     path.push(&file_name);
 
-                                    session
+                                    ctx.session
                                         .process_action(FileDownloadAction {
                                             path,
                                             file_size,
@@ -1220,7 +1265,7 @@ async fn active_session_impl(
                                     let mut path = WinPathBuf::from(parent);
                                     path.push(directory_name);
 
-                                     session
+                                     ctx.session
                                         .process_action(DirectoryDownloadAction {
                                             path,
                                             compression,
@@ -1228,7 +1273,7 @@ async fn active_session_impl(
                                     .context("process file transfer upload file action")?
                                 }
                                 FileTransferUiEvent::CancelFileTransfer => {
-                                    session
+                                    ctx.session
                                         .process_action(FileTransferAbortAction, out, ready_to_process)
                                         .context("process cancel file transfer action")?
                                 }
@@ -1239,7 +1284,7 @@ async fn active_session_impl(
                                     new_path.push(new_name);
                                     path.push(name);
 
-                                    session
+                                    ctx.session
                                         .process_action(RenameRemoteItemAction { path, new_path, },
                                         out, ready_to_process)
                                     .context("process item rename action")?
@@ -1248,7 +1293,7 @@ async fn active_session_impl(
                                     let mut path = WinPathBuf::from(path);
                                     path.push(name);
 
-                                    session
+                                    ctx.session
                                         .process_action(DeleteRemoteFileAction { path },
                                         out, ready_to_process)
                                     .context("process file delete action")?
@@ -1257,7 +1302,7 @@ async fn active_session_impl(
                                     let mut path = WinPathBuf::from(parent);
                                     path.push(directory_name);
 
-                                   session
+                                   ctx.session
                                         .process_action(CreateRemoteDirectoryAction { path },
                                         out, ready_to_process)
                                     .context("process directory create action")?
@@ -1268,8 +1313,8 @@ async fn active_session_impl(
 
                     break 'io_loop (Bytes::new(), must_poll);
                 }
-                true = ft_need_to_send_file_chunk(session) => {
-                    let must_poll = session
+                true = ft_need_to_send_file_chunk(&ctx.session) => {
+                    let must_poll = ctx.session
                         .process_action(FileTransferSendNextChunkAction, out, ready_to_process)
                         .context("process send next file chunk action")?;
 
@@ -1279,8 +1324,9 @@ async fn active_session_impl(
         };
 
         // Initial handling of any session event part enqueued during initialization.
-        let flow =
-            poll_session_events(session, frontend_handle, &frame, out, must_poll).context("handle session events")?;
+        let flow = poll_session_events(ctx, &frame, out, must_poll)
+            .await
+            .context("handle session events")?;
 
         // Send all the payload produced by the session handlers.
         framed.write_all(out.filled()).await?;
@@ -1290,7 +1336,7 @@ async fn active_session_impl(
             SessionFlow::Terminate => break 'main_loop,
         }
 
-        if frontend_handle.is_closed() {
+        if ctx.frontend_handle.is_closed() {
             debug!("The frontend is closed, stopping VNC session immediately...");
             break 'main_loop;
         }
@@ -1305,9 +1351,8 @@ enum SessionFlow {
     Terminate,
 }
 
-fn poll_session_events(
-    session: &mut Session,
-    frontend_handle: &FrontendHandle,
+async fn poll_session_events(
+    ctx: &mut ActiveSessionCtx<'_>,
     _frame: &[u8],
     out: &mut WriteBuf,
     must_poll: MustPoll,
@@ -1315,13 +1360,13 @@ fn poll_session_events(
     let mut terminate = false;
     let mut image_regions = None;
 
-    while let Some(event) = session.pop_event(&must_poll) {
+    while let Some(event) = ctx.session.pop_event(&must_poll) {
         match event {
             SessionEvent::FramebufferSetResizing { enabled } => {
-                frontend_handle.emit_window_resizable(enabled);
+                ctx.frontend_handle.emit_window_resizable(enabled);
             }
             SessionEvent::FramebufferResized { width, height } => {
-                frontend_handle.emit_resolution_change(width, height);
+                ctx.frontend_handle.emit_resolution_change(width, height);
             }
             SessionEvent::FramebufferUpdated {
                 top,
@@ -1334,7 +1379,7 @@ fn poll_session_events(
                     continue;
                 }
 
-                let pixels = session.ctx_mut().framebuffer.sub_image_raw(
+                let pixels = ctx.session.ctx_mut().framebuffer.sub_image_raw(
                     usize::from(left),
                     usize::from(top),
                     usize::from(width),
@@ -1348,23 +1393,24 @@ fn poll_session_events(
                 image_regions.get_or_insert_with(SmallVec::new).push(pixels);
             }
             SessionEvent::PointerIconRestored => {
-                frontend_handle.emit_pointer_default();
+                ctx.frontend_handle.emit_pointer_default();
             }
             SessionEvent::PointerHidden => {
-                frontend_handle.emit_pointer_hidden();
+                ctx.frontend_handle.emit_pointer_hidden();
             }
             SessionEvent::PointerIconChanged => {
-                frontend_handle.emit_pointer_default();
+                ctx.frontend_handle.emit_pointer_default();
                 // TODO(#348): Implement software cursor rendering
             }
             SessionEvent::PointerMoved { x, y } => {
-                frontend_handle.emit_pointer_position(f64::from(x), f64::from(y));
+                ctx.frontend_handle.emit_pointer_position(f64::from(x), f64::from(y));
             }
             SessionEvent::Clipboard(clipboard) => {
-                frontend_handle.emit_clipboard_update(clipboard);
+                ctx.frontend_handle.emit_clipboard_update(clipboard);
             }
             SessionEvent::NewDisplaysAvailable => {
-                let available_displays = session
+                let available_displays = ctx
+                    .session
                     .ctx_mut()
                     .displays
                     .iter()
@@ -1379,21 +1425,25 @@ fn poll_session_events(
                         )
                     })
                     .collect::<Vec<(u32, RemoteDisplay)>>();
-                frontend_handle.emit_select_display(available_displays);
+                ctx.frontend_handle.emit_select_display(available_displays);
             }
             SessionEvent::Callback(callback) => {
-                callback.call(session, out).context("callback failure")?;
+                callback.call(&mut ctx.session, out).context("callback failure")?;
             }
-            SessionEvent::Custom(_) => {}
+            SessionEvent::Custom(event) => {
+                handle_custom_session_event(event, ctx)
+                    .await
+                    .context("failed to handle custom event")?;
+            }
             SessionEvent::Terminate => terminate = true,
             SessionEvent::FileTransfer(file_transfer_event) => match file_transfer_event {
                 FileTransferEvent::SessionOpened => {
                     debug!("Opened file transfer session");
-                    session.ctx_mut().file_transfer_available = true;
+                    ctx.session.ctx_mut().file_transfer_available = true;
                 }
                 FileTransferEvent::NotAvailable => {
                     warn!("File transfer is not available");
-                    session.ctx_mut().file_transfer_available = false;
+                    ctx.session.ctx_mut().file_transfer_available = false;
                 }
                 FileTransferEvent::SessionEnded => {
                     debug!("Ended file transfer session");
@@ -1404,7 +1454,7 @@ fn poll_session_events(
                     kind,
                 } => {
                     info!(filename=?filename, size = bytes_pretty_format(size), "Started file transfer");
-                    session.ctx_mut().file_transfer_ctx = Some(FileTransferCtx {
+                    ctx.session.ctx_mut().file_transfer_ctx = Some(FileTransferCtx {
                         filename,
                         size,
                         transferred_bytes: 0,
@@ -1412,7 +1462,7 @@ fn poll_session_events(
                     });
                 }
                 FileTransferEvent::TransferredChunk { size } => {
-                    if let Some(file_transfer_ctx) = &mut session.ctx_mut().file_transfer_ctx {
+                    if let Some(file_transfer_ctx) = &mut ctx.session.ctx_mut().file_transfer_ctx {
                         file_transfer_ctx.transferred_bytes += size;
 
                         let filename = file_transfer_ctx.filename.as_str();
@@ -1424,7 +1474,8 @@ fn poll_session_events(
                             (file_transfer_ctx.transferred_bytes as f32 / file_transfer_ctx.size as f32) * 100.0;
 
                         debug!("`{filename}` transfer progress: {completeness:.02}%",);
-                        frontend_handle.emit_file_transfer_status(FileTransferStatus::InProgress(completeness));
+                        ctx.frontend_handle
+                            .emit_file_transfer_status(FileTransferStatus::InProgress(completeness));
                     }
                 }
                 // The `winit` crate, which is used to dispatch events to the frontend, has an issue when processing
@@ -1439,12 +1490,13 @@ fn poll_session_events(
                 // To resolve this, we emit a `DeltaChunk` event instead of `TransferredChunk` for delta packets.
                 // This ensures that events will not overwhelm the event loop, because we don't emit any frontend events here.
                 FileTransferEvent::DeltaTransfer { size } => {
-                    if let Some(file_transfer_ctx) = &mut session.ctx_mut().file_transfer_ctx {
+                    if let Some(file_transfer_ctx) = &mut ctx.session.ctx_mut().file_transfer_ctx {
                         file_transfer_ctx.transferred_bytes += size;
                     }
                 }
                 FileTransferEvent::FileTransferFinished => {
-                    let file_transfer_ctx = session
+                    let file_transfer_ctx = ctx
+                        .session
                         .ctx_mut()
                         .file_transfer_ctx
                         .as_ref()
@@ -1453,22 +1505,22 @@ fn poll_session_events(
                     let filename = file_transfer_ctx.filename.as_str();
                     info!(?filename, "File transfer finished");
 
-                    session.ctx_mut().file_transfer_ctx = None;
+                    ctx.session.ctx_mut().file_transfer_ctx = None;
 
-                    frontend_handle.emit_file_transfer_status(FileTransferStatus::Idle);
+                    ctx.frontend_handle.emit_file_transfer_status(FileTransferStatus::Idle);
 
                     // After the file transfer ends, we need to send FramebufferUpdateRequest to the server,
                     // so it continues to send graphical updates.
-                    request_framebuffer_full_update(session, out)?;
+                    request_framebuffer_full_update(&mut ctx.session, out)?;
                 }
                 FileTransferEvent::FileTransferFailed { error } => {
                     error!(?error, "File transfer finished with an error");
 
-                    frontend_handle.emit_file_transfer_status(FileTransferStatus::Idle);
+                    ctx.frontend_handle.emit_file_transfer_status(FileTransferStatus::Idle);
 
-                    session.ctx_mut().file_transfer_ctx = None;
+                    ctx.session.ctx_mut().file_transfer_ctx = None;
 
-                    request_framebuffer_full_update(session, out)?;
+                    request_framebuffer_full_update(&mut ctx.session, out)?;
                 }
                 FileTransferEvent::ReceivedContent(content) => match content {
                     ContentType::DirectoryContent { path, entries } => {
@@ -1487,10 +1539,12 @@ fn poll_session_events(
                             })
                             .collect();
 
-                        frontend_handle.emit_file_transfer_ui_content_update(FileTransferContent::CurrentDirectory {
-                            directory_path: path,
-                            entries,
-                        });
+                        ctx.frontend_handle.emit_file_transfer_ui_content_update(
+                            FileTransferContent::CurrentDirectory {
+                                directory_path: path,
+                                entries,
+                            },
+                        );
                     }
                     ContentType::DrivesContent(entries) => {
                         let entries = entries
@@ -1506,7 +1560,8 @@ fn poll_session_events(
                             })
                             .collect();
 
-                        frontend_handle.emit_file_transfer_ui_content_update(FileTransferContent::Drives { entries });
+                        ctx.frontend_handle
+                            .emit_file_transfer_ui_content_update(FileTransferContent::Drives { entries });
                     }
                     ContentType::ContentRequestError { error } => {
                         error!(?error, "Error happened during a content request");
@@ -1518,13 +1573,13 @@ fn poll_session_events(
             },
             SessionEvent::Chat(chat_event) => match chat_event {
                 ChatEvent::Open => {
-                    frontend_handle.emit_chat_open();
+                    ctx.frontend_handle.emit_chat_open();
                 }
                 ChatEvent::Message(message) => {
-                    frontend_handle.emit_chat_message(message);
+                    ctx.frontend_handle.emit_chat_message(message);
                 }
                 ChatEvent::Finish => {
-                    frontend_handle.emit_chat_finish();
+                    ctx.frontend_handle.emit_chat_finish();
                 }
             },
         }
@@ -1532,14 +1587,97 @@ fn poll_session_events(
 
     // Send the accumulated updates.
     if let Some(image_regions) = image_regions {
-        frontend_handle.emit_framebuffer_update(image_regions);
+        ctx.frontend_handle.emit_framebuffer_update(image_regions);
     }
 
     if terminate {
         Ok(SessionFlow::Terminate)
     } else {
-        Ok(SessionFlow::Continue(session.poll_end(must_poll)))
+        Ok(SessionFlow::Continue(ctx.session.poll_end(must_poll)))
     }
+}
+
+async fn handle_custom_session_event(event: Extension, ctx: &mut ActiveSessionCtx<'_>) -> anyhow::Result<()> {
+    match event.type_id() {
+        id if id == TypeId::of::<ArdAvcEvent>() => {
+            let Some(ard_avc_event) = event.downcast::<ArdAvcEvent>() else {
+                unreachable!();
+            };
+
+            match ard_avc_event {
+                ArdAvcEvent::ArdAvcSessionOpen(ArdAvcSessionOpen {
+                    audio_port,
+                    audio_send_master_key,
+                    audio_recv_master_key,
+                    video_port,
+                    video_send_master_key,
+                    video_recv_master_key,
+                }) => {
+                    info!("Starting ARD AVC session");
+                    let audio_socket = TokioArdAvcSocket::new(audio_port, ctx.host.as_str())
+                        .await
+                        .context("failed to setup ARD AVC audio socket")?;
+                    let is_ipv6 = audio_socket.is_ipv6();
+                    let ard_avc_audio = ArdAvcSession::new(
+                        Box::new(audio_socket),
+                        is_ipv6,
+                        audio_send_master_key,
+                        audio_recv_master_key,
+                    )
+                    .await
+                    .context("failed to setup ARD AVC audio session")?;
+
+                    let video_socket = TokioArdAvcSocket::new(video_port, ctx.host.as_str())
+                        .await
+                        .context("failed to setup ARD AVC video socket")?;
+                    let is_ipv6 = video_socket.is_ipv6();
+                    let ard_avc_video = ArdAvcSession::new(
+                        Box::new(video_socket),
+                        is_ipv6,
+                        video_send_master_key,
+                        video_recv_master_key,
+                    )
+                    .await
+                    .context("failed to setup ARD AVC video session")?;
+
+                    ctx.ard_avc_audio_session = Some(Box::new(ard_avc_audio));
+                    ctx.ard_avc_video_session = Some(Box::new(ard_avc_video));
+                }
+                ArdAvcEvent::ArdAvcSessionClosed => {
+                    info!("Stopping ARD AVC UDP servers");
+                    ctx.ard_avc_audio_session = None;
+                    ctx.ard_avc_video_session = None;
+                }
+                ArdAvcEvent::ArdAvcAudioRtcpResponse(audio_response) => {
+                    if let Some(ref mut ard_avc_audio_session) = ctx.ard_avc_audio_session {
+                        ard_avc_audio_session
+                            .send_rtcp(&audio_response)
+                            .await
+                            .context("failed to send RTCP audio response")?;
+                    } else {
+                        warn!(
+                            "Attempted to send ARD AVC audio response, but no active AVC client is present; response dropped."
+                        );
+                    }
+                }
+                ArdAvcEvent::ArdAvcVideoRtcpResponse(video_response) => {
+                    if let Some(ref mut ard_avc_video_session) = ctx.ard_avc_video_session {
+                        ard_avc_video_session
+                            .send_rtcp(&video_response)
+                            .await
+                            .context("failed to send RTCP video response")?;
+                    } else {
+                        warn!(
+                            "Attempted to send ARD AVC video response, but no active AVC client is present; response dropped."
+                        );
+                    }
+                }
+            }
+        }
+        _ => {}
+    };
+
+    Ok(())
 }
 
 fn emit_whole_image_region(framebuffer: &Framebuffer, frontend_handle: &FrontendHandle) -> anyhow::Result<()> {
@@ -1560,6 +1698,15 @@ async fn ft_need_to_send_file_chunk(session: &Session) -> bool {
         .file_transfer_ctx
         .as_ref()
         .is_some_and(|file_transfer_ctx| file_transfer_ctx.kind == FileTransferKind::Upload)
+}
+
+async fn read_ard_avc_message_if_set(
+    ard_avc_server: Option<&mut Box<ArdAvcSession>>,
+) -> Option<anyhow::Result<ArdAvcSessionReadOutcome>> {
+    match ard_avc_server {
+        Some(ard_avc_server) => Some(ard_avc_server.read_message().await),
+        None => None,
+    }
 }
 
 fn request_framebuffer_full_update(session: &mut Session, out: &mut WriteBuf) -> anyhow::Result<()> {

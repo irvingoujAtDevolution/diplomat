@@ -49,7 +49,7 @@ fn main() -> anyhow::Result<()> {
 
     let enable_clipboard = !args.disable_clipboard;
 
-    let rand = ChaCha20Rng::try_from_rng(&mut SysRng).expect("");
+    let rand = ChaCha20Rng::try_from_rng(&mut SysRng).expect("failed to construct ChaCha20Rng");
     let vnc_session = VncSession::init(
         host,
         port,
@@ -129,7 +129,7 @@ fn setup_logger(coloring: Coloring) {
     use tracing_subscriber::{EnvFilter, fmt};
 
     let filter = EnvFilter::try_from_env("IRONVNC_LOG").unwrap_or_else(|_| EnvFilter::new(
-        "info,ironvnc_clipboard=debug,ironvnc_viewer=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",
+        "info,ironard_impl=debug,ironvnc_clipboard=debug,ironvnc_viewer=debug,ironvnc_session=debug,ironvnc_connector=debug,ironard_mvs=debug,ironvnc_async=debug",
     ));
 
     let ansi = guess_ansi(coloring);

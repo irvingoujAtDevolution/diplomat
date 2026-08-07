@@ -25,6 +25,7 @@ ironvnc-clipboard = { workspace = true, features = ["cliprdr-proxy"] }
 ironvnc-clipboard-types.workspace = true
 ironvnc-cfg.workspace = true
 ironvnc = { workspace = true, features = ["full"] }
+ironard-avc-transport.workspace = true
 
 anyhow = "1.0"
 bytes = { version = "1.11", default-features = false }

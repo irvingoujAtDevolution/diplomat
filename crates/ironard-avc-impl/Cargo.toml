@@ -1,0 +1,49 @@
+[package]
+name = "ironard-avc-impl"
+version = "0.1.0"
+readme = "README.md"
+description = "ARD AVC session preset"
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+internal = []
+std = ["ironard-avc-pdu/std", "ironvnc-core/std"]
+
+[dependencies]
+ironard-avc-pdu = { workspace = true, features = ["protobuf"] }
+ironvnc-core.workspace = true
+ironvnc-graphics.workspace = true
+ironvnc-compression = { workspace = true, features = ["zlib"] }
+ironvnc-session.workspace = true
+
+anyhow = "1.0" # TODO: use ironrdp_error
+bytes = { version = "1.12", default-features = false }
+time = { version = "0.3", default-features = false }
+tracing.workspace = true
+uuid = { version = "1.24", default-features = false, features = ["v4", "serde"] }
+prost = { version = "0.14", default-features = false }
+plist = "1.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_bytes = "0.11"
+
+rtc-rtp = "0.20"
+rtc-rtcp = "0.20"
+rtc-shared = { version = "0.20", default-features = false, features = ["marshal"] }
+index_list = { version = "0.3", features = ["iter_mut"] }
+bitreader = "0.3"
+
+# macOS specific dependencies for implementing the HEVC video decoder using Apple VideoToolbox framework.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["CFNumber", "CFString"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["CMBase", "CMBlockBuffer", "CMFormatDescription", "CMTime", "CMAttachment"] }
+objc2-core-video = { version = "0.3", default-features = false, features = ["CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
+objc2-video-toolbox = { version = "0.3", default-features = false, features = ["objc2-core-media", "objc2-core-video", "VTErrors", "VTSession", "VTDecompressionSession", "VTPixelTransferSession", "VTPixelTransferProperties"] }
+
+[lints]
+workspace = true

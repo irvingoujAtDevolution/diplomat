@@ -110,6 +110,18 @@ public partial class Preset: IDisposable
         }
     }
 
+    /// <returns>
+    /// A <c>Preset</c> allocated on Rust side.
+    /// </returns>
+    public static Preset NewArdAvc()
+    {
+        unsafe
+        {
+            Raw.Preset* result = Raw.Preset.NewArdAvc();
+            return new Preset(result);
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

@@ -7,6 +7,7 @@ enum PresetInner {
     Ard {
         session_key: ironvnc::core::Secret<[u8; 16]>,
     },
+    ArdAvc,
 }
 
 enum SetupActionInner {
@@ -17,6 +18,9 @@ enum SetupActionInner {
 
 #[diplomat::bridge]
 pub mod ffi {
+    use rand::rand_core::SeedableRng as _;
+    use rand::rngs::{ChaCha20Rng, SysRng};
+
     use super::encodings::DotnetEncodingSet;
     use super::{PresetInner, SetupActionInner};
     use crate::connector::security_handshake::ffi::AuthenticatedData;
@@ -51,6 +55,10 @@ pub mod ffi {
                 session_key: session_key.clone(),
             }))
         }
+
+        pub fn new_ard_avc() -> Box<Preset> {
+            Box::new(Preset(PresetInner::ArdAvc))
+        }
     }
 
     #[diplomat::opaque]
@@ -83,6 +91,9 @@ pub mod ffi {
             Ok(())
         }
 
+        /// # Panics
+        ///
+        /// Panics if failed to construct a rand.
         pub fn with_preset(&mut self, preset: &Preset) -> Result<(), Box<IronVncError>> {
             let builder = consume!(self);
 
@@ -90,9 +101,15 @@ pub mod ffi {
                 PresetInner::RFC6143 => builder.with_preset(ironvnc::rfc6143_impl::rfc6143_preset),
                 PresetInner::Rfbext => builder.with_preset(ironvnc::rfbext_impl::RfbextPreset),
                 PresetInner::Ultra => builder.with_preset(ironvnc::ultravnc_impl::UltraPreset),
-                PresetInner::Ard { session_key } => builder.with_preset(ironvnc::ard_impl::ArdPreset {
-                    session_key: session_key.clone(),
-                }),
+                PresetInner::Ard { session_key } => {
+                    builder.with_preset(ironvnc::ard_impl::ArdPreset::new(session_key.clone()))
+                }
+                PresetInner::ArdAvc => {
+                    let rand = ChaCha20Rng::try_from_rng(&mut SysRng).expect("failed to construct ChaCha20Rng");
+                    builder.with_preset(ironvnc::ard_avc_impl::ArdAvcPreset::new_with_platform_hevc_decoder(
+                        Box::new(rand),
+                    ))
+                }
             });
 
             Ok(())
