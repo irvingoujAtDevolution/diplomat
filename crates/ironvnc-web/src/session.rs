@@ -13,7 +13,6 @@ use futures_util::{FutureExt as _, select};
 use gloo_net::websocket;
 use gloo_net::websocket::futures::WebSocket;
 use iron_remote_desktop::{CursorStyle, DesktopSize, Extension, IronErrorKind};
-use ironvnc::ard_avc_impl::ArdAvcPreset;
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, SetViewerInfoAction};
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
 use ironvnc::core::{EncodingId, PixelFormat, Secret, SecurityType, WriteBuf};
@@ -831,13 +830,12 @@ async fn ignite_session(
         }
     }
 
-    let ard_avc_encoding_enabled = enabled_encodings.contains(&EncodingId::ARD_AVC);
     builder = apply_web_session_presets(builder, version, security, authenticated_data, move |id| {
         let enabled = &session_options.enabled_encodings.0;
 
         match id {
-            EncodingId::ARD_MVS => {
-                version == ProtocolVersion::V_ARD && session_options.ard_quality_mode == ArdQualityMode::Adaptive
+            EncodingId::ARD_AVC => {
+                false // ARD_AVC is not supported in the web client.
             }
             EncodingId::ZLIB => {
                 // Enable Zlib for non-ARD session, or for ARD session with `ArdQualityMode::Full`
@@ -884,11 +882,6 @@ async fn ignite_session(
             _ => enabled.contains(&id),
         }
     })?;
-
-    if ard_avc_encoding_enabled {
-        let rand = ChaCha20Rng::try_from_rng(&mut SysRng).expect("failed to construct ChaCha20Rng");
-        builder.add_preset(ArdAvcPreset::new_with_platform_hevc_decoder(Box::new(rand)));
-    }
 
     if let Some(desktop_size) = session_options.requested_desktop_size {
         let flags = if session_options.ultra_virtual_display {
