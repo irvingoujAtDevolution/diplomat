@@ -131,6 +131,9 @@ pub mod ffi {
                     | ironvnc::core::EncodingId::ARD_CURSOR_IMAGE_ALPHA
                     | ironvnc::core::EncodingId::ARD_DISPLAY_INFO_2 => use_ard,
 
+                    // ARD_AVC is experimental, don't allow it by default.
+                    ironvnc::core::EncodingId::ARD_AVC => false,
+
                     // Allow everything else by default.
                     _ => true,
                 }
@@ -178,7 +181,8 @@ pub mod ffi {
                 // Restrict the selectable framebuffer encodings to the forced one; always keep Raw,
                 // CopyRect, and everything else (pseudo-encodings).
                 match id {
-                    EncodingId::ARD_MVS
+                    EncodingId::ARD_AVC
+                    | EncodingId::ARD_MVS
                     | EncodingId::ZLIB_HALFTONE
                     | EncodingId::ZLIB_16GRAY
                     | EncodingId::ZLIB_THOUSANDS
@@ -299,6 +303,7 @@ impl From<ironvnc::session::MustPoll> for MustPoll {
 }
 
 pub mod encodings {
+    use ironvnc::ard_avc_pdu::ArdAvc;
     use ironvnc::ard_pdu::{
         ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdMvs, Zlib16Gray, ZlibHalftone,
         ZlibThousands,
@@ -318,6 +323,7 @@ pub mod encodings {
         pub struct DotnetEncodingSet => enum IronEncoding {
             // -- Encodings -- //
             // The order in which we specify them is used as a hint to the server for the client preference.
+            ArdAvc,
             ArdMvs,
             ZlibThousands,
             Zlib16Gray,

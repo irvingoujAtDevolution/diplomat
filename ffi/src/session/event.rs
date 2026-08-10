@@ -1,5 +1,6 @@
 #[diplomat::bridge]
 pub mod ffi {
+    use core::any::TypeId;
     use core::fmt::Write as _;
 
     use diplomat_runtime::DiplomatWrite;
@@ -126,6 +127,34 @@ pub mod ffi {
             let event = consume!(self);
             match event {
                 ironvnc::session::SessionEvent::Clipboard(clipboard) => Ok(Box::new(Clipboard(clipboard))),
+                _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
+            }
+        }
+
+        /// Check if session event is an ARD AVC event.
+        pub fn is_ard_avc_event(&self) -> Result<bool, Box<IronVncError>> {
+            let event = borrow!(self);
+            if let ironvnc::session::SessionEvent::Custom(extension) = event {
+                Ok(extension.type_id() == TypeId::of::<ironvnc::ard_avc_impl::ArdAvcEvent>())
+            } else {
+                Ok(false)
+            }
+        }
+
+        /// Extracts an [`ArdAvcEvent`](crate::ard_avc::ffi::ArdAvcEvent) from a `Custom` event.
+        /// Returns `IncorrectEnumType` if the variant is not `Custom` or if the inner
+        /// extension is not an `ArdAvcEvent`.
+        ///
+        /// Call [`is_ard_avc_event`] first to check if an event is an ARD AVC event.
+        pub fn take_ard_avc_event(&mut self) -> Result<Box<crate::ard_avc::ffi::ArdAvcEvent>, Box<IronVncError>> {
+            let event = consume!(self);
+            match event {
+                ironvnc::session::SessionEvent::Custom(extension) => {
+                    let ard_avc_event = extension
+                        .downcast::<ironvnc::ard_avc_impl::ArdAvcEvent>()
+                        .ok_or(IronVncErrorKind::IncorrectEnumType)?;
+                    Ok(Box::new(crate::ard_avc::ffi::ArdAvcEvent(Some(ard_avc_event))))
+                }
                 _ => Err(IronVncErrorKind::IncorrectEnumType.into()),
             }
         }

@@ -30,6 +30,12 @@ internal partial struct SessionEvent
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_take_clipboard", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern DiplomatResultClipboardIronVncError TakeClipboard(SessionEvent* handle);
 
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_is_ard_avc_event", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern DiplomatResultBoolIronVncError IsArdAvcEvent(SessionEvent* handle);
+
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_take_ard_avc_event", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern DiplomatResultArdAvcEventIronVncError TakeArdAvcEvent(SessionEvent* handle);
+
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "SessionEvent_destroy", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern void Destroy(SessionEvent* handle);
 }

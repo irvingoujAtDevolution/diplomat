@@ -221,6 +221,47 @@ public partial class SessionEvent: IDisposable
         }
     }
 
+    /// <exception cref="IronVncException"></exception>
+    public bool IsArdAvcEvent()
+    {
+        unsafe
+        {
+            if (_inner.IsNull)
+            {
+                throw new ObjectDisposedException("SessionEvent");
+            }
+            var result = Raw.SessionEvent.IsArdAvcEvent(AsFFI());
+            GC.KeepAlive(this);
+            if (!result.IsOk)
+            {
+                throw new IronVncException(new IronVncError(result.Err));
+            }
+            return result.Ok;
+        }
+    }
+
+    /// <exception cref="IronVncException"></exception>
+    /// <returns>
+    /// A <c>ArdAvcEvent</c> allocated on Rust side.
+    /// </returns>
+    public ArdAvcEvent TakeArdAvcEvent()
+    {
+        unsafe
+        {
+            if (_inner.IsNull)
+            {
+                throw new ObjectDisposedException("SessionEvent");
+            }
+            var result = Raw.SessionEvent.TakeArdAvcEvent(AsFFI());
+            GC.KeepAlive(this);
+            if (!result.IsOk)
+            {
+                throw new IronVncException(new IronVncError(result.Err));
+            }
+            return new ArdAvcEvent(result.Ok);
+        }
+    }
+
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>

@@ -151,4 +151,6 @@ pub enum ActionInner {
     SetArdServerScaling(ArdSetServerScalingAction),
     ArdScrollWheel(ArdScrollWheelAction),
     CutText(CutTextAction),
+    ArdAvcNewVideoPacket(ironvnc::ard_avc_impl::ArdAvcNewVideoPacketAction),
+    ArdAvcNewAudioPacket(ironvnc::ard_avc_impl::ArdAvcNewAudioPacketAction),
 }

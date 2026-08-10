@@ -86,6 +86,12 @@ pub mod ffi {
                 super::action::ActionInner::SetArdServerScaling(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::ArdScrollWheel(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::CutText(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::ArdAvcNewVideoPacket(action) => {
+                    self.0.process_action(action, out, token)?
+                }
+                super::action::ActionInner::ArdAvcNewAudioPacket(action) => {
+                    self.0.process_action(action, out, token)?
+                }
             };
 
             Ok(Box::new(must_poll.into()))

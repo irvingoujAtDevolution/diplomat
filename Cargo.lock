@@ -1388,6 +1388,7 @@ dependencies = [
  "diplomat",
  "diplomat-runtime",
  "embed-resource",
+ "ironard-avc-transport",
  "ironvnc",
  "ironvnc-cfg",
  "ironvnc-clipboard-types",
