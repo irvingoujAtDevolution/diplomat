@@ -10,7 +10,7 @@ use bytes::Bytes;
 use futures_util::future::Ready;
 use futures_util::sink::With;
 use futures_util::stream::FilterMap;
-use ironard_avc_transport::{ArdAvcSession, ArdAvcSessionReadOutcome};
+use ironard_avc_transport::ArdAvcSessionReadOutcome;
 use ironvnc::ard_avc_impl::{
     ArdAvcEvent, ArdAvcMessage, ArdAvcNewAudioPacketAction, ArdAvcNewVideoPacketAction, ArdAvcPreset, ArdAvcSessionOpen,
 };
@@ -71,7 +71,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite};
 use tracing::{debug, error, info, trace, warn};
 
-use crate::ard_avc::TokioArdAvcSocket;
+use crate::ard_avc::ArdAvcIoSession;
 use crate::certificate_verification;
 use crate::cli::IDracCommand;
 use crate::dump::{OpenHandle, RecordTraffic, ReplayTraffic};
@@ -1006,8 +1006,8 @@ struct ActiveSessionCtx<'a> {
     host: String,
     checksum_path: Option<PathBuf>,
     exit_after: Option<Duration>,
-    ard_avc_audio_session: Option<Box<ArdAvcSession>>,
-    ard_avc_video_session: Option<Box<ArdAvcSession>>,
+    ard_avc_audio_session: Option<Box<ArdAvcIoSession>>,
+    ard_avc_video_session: Option<Box<ArdAvcIoSession>>,
 }
 
 async fn active_session_impl(
@@ -1614,26 +1614,18 @@ async fn handle_custom_session_event(event: Extension, ctx: &mut ActiveSessionCt
                     video_recv_master_key,
                 }) => {
                     info!("Starting ARD AVC session");
-                    let audio_socket = TokioArdAvcSocket::new(audio_port, ctx.host.as_str())
-                        .await
-                        .context("failed to setup ARD AVC audio socket")?;
-                    let is_ipv6 = audio_socket.is_ipv6();
-                    let ard_avc_audio = ArdAvcSession::new(
-                        Box::new(audio_socket),
-                        is_ipv6,
+                    let ard_avc_audio = ArdAvcIoSession::new(
+                        audio_port,
+                        ctx.host.as_str(),
                         audio_send_master_key,
                         audio_recv_master_key,
                     )
                     .await
                     .context("failed to setup ARD AVC audio session")?;
 
-                    let video_socket = TokioArdAvcSocket::new(video_port, ctx.host.as_str())
-                        .await
-                        .context("failed to setup ARD AVC video socket")?;
-                    let is_ipv6 = video_socket.is_ipv6();
-                    let ard_avc_video = ArdAvcSession::new(
-                        Box::new(video_socket),
-                        is_ipv6,
+                    let ard_avc_video = ArdAvcIoSession::new(
+                        video_port,
+                        ctx.host.as_str(),
                         video_send_master_key,
                         video_recv_master_key,
                     )
@@ -1701,7 +1693,7 @@ async fn ft_need_to_send_file_chunk(session: &Session) -> bool {
 }
 
 async fn read_ard_avc_message_if_set(
-    ard_avc_server: Option<&mut Box<ArdAvcSession>>,
+    ard_avc_server: Option<&mut Box<ArdAvcIoSession>>,
 ) -> Option<anyhow::Result<ArdAvcSessionReadOutcome>> {
     match ard_avc_server {
         Some(ard_avc_server) => Some(ard_avc_server.read_message().await),

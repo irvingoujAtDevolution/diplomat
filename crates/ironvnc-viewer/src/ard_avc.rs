@@ -1,20 +1,27 @@
 use core::net::{Ipv4Addr, SocketAddr};
-use core::pin::Pin;
-use std::io;
 
 use anyhow::Context as _;
-use ironard_avc_transport::ArdAvcSocket;
+use ironard_avc_transport::{ArdAvcSession, ArdAvcSessionReadOutcome};
+use ironvnc::core::Secret;
 use tokio::net::UdpSocket;
 
-pub(crate) struct TokioArdAvcSocket {
+// It's not necessary to make it bigger because MTU is 1500.
+const UDP_BUFFER_SIZE: usize = 2048;
+
+pub(crate) struct ArdAvcIoSession {
     socket: UdpSocket,
-    local_addr: SocketAddr,
-    remote_addr: SocketAddr,
+    session: ArdAvcSession,
+    packet_buffer: [u8; UDP_BUFFER_SIZE],
 }
 
-impl TokioArdAvcSocket {
-    pub(crate) async fn new(port: u16, host: &str) -> anyhow::Result<Self> {
-        let local_addr = (Ipv4Addr::UNSPECIFIED, port).into();
+impl ArdAvcIoSession {
+    pub(crate) async fn new(
+        port: u16,
+        host: &str,
+        send_master_key: Secret<[u8; 46]>,
+        recv_master_key: Secret<[u8; 46]>,
+    ) -> anyhow::Result<Self> {
+        let local_addr: SocketAddr = (Ipv4Addr::UNSPECIFIED, port).into();
         let socket = UdpSocket::bind(local_addr)
             .await
             .with_context(|| format!("failed to bind a UDP socket on {port}"))?;
@@ -22,40 +29,40 @@ impl TokioArdAvcSocket {
         socket
             .connect((host, port))
             .await
-            .with_context(|| format!("failed to connect server on {host}:{port}",))?;
-        let remote_addr = socket.peer_addr().context("failed to get remote address")?;
+            .with_context(|| format!("failed to connect server on {host}:{port}"))?;
+
+        // TODO: Support IPv6. Currently, only IPv4 is supported.
+        let session =
+            ArdAvcSession::new(false, send_master_key, recv_master_key).context("failed to create ARD AVC session")?;
+
         Ok(Self {
             socket,
-            local_addr,
-            remote_addr,
+            session,
+            packet_buffer: [0; UDP_BUFFER_SIZE],
         })
     }
 
-    #[expect(clippy::unused_self, reason = "IPv6 is not supported yet")]
-    pub(crate) fn is_ipv6(&self) -> bool {
-        // TODO: Support IPv6. Currently, only IPv4 is supported.
-        false
-    }
-}
+    pub(crate) async fn read_message(&mut self) -> anyhow::Result<ArdAvcSessionReadOutcome> {
+        let read = self
+            .socket
+            .recv(&mut self.packet_buffer[..])
+            .await
+            .context("failed to read a message")?;
 
-impl ArdAvcSocket for TokioArdAvcSocket {
-    fn send<'a>(&'a self, buf: &'a [u8]) -> Pin<Box<dyn Future<Output = io::Result<usize>> + Send + 'a>> {
-        Box::pin(self.socket.send(buf))
-    }
-
-    fn recv<'a>(&'a self, buf: &'a mut [u8]) -> Pin<Box<dyn Future<Output = io::Result<usize>> + Send + 'a>> {
-        Box::pin(self.socket.recv(buf))
+        self.session
+            .decrypt_received_packet(&self.packet_buffer[..read])
+            .context("failed to decrypt a received message")
     }
 
-    fn close(&mut self) -> Pin<Box<dyn Future<Output = io::Result<()>> + Send>> {
-        Box::pin(core::future::ready(Ok(())))
-    }
-
-    fn local_addr(&self) -> SocketAddr {
-        self.local_addr
-    }
-
-    fn peer_addr(&self) -> SocketAddr {
-        self.remote_addr
+    pub(crate) async fn send_rtcp(&mut self, bytes: &[u8]) -> anyhow::Result<()> {
+        let encrypted = self
+            .session
+            .encrypt_rtcp(bytes)
+            .context("failed to encrypt an RTCP packet")?;
+        self.socket
+            .send(&encrypted)
+            .await
+            .context("failed to send an RTCP packet")?;
+        Ok(())
     }
 }

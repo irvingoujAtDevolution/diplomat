@@ -1,8 +1,5 @@
-use core::any::Any;
-
 use ironard_avc_transport::{ArdAvcSession, MASTER_KEY_LENGTH, MASTER_SALT_LENGTH};
 use ironvnc_core::Secret;
-use ironvnc_testsuite_extra::mock::MockArdAvcSocket;
 use time::OffsetDateTime;
 
 const MASTER_KEY: [u8; 46] = [
@@ -33,178 +30,104 @@ const ENCRYPTED_RTCP_PACKET: [u8; 38] = [
     0x90, 0xf4, 0x35, 0x44, 0x9e, 0x80, 0x00, 0x00, 0x01, 0xbf, 0x18, 0x18, 0x2d, 0xd1, 0x18, 0x81, 0x28, 0x78, 0xb1,
 ];
 
-enum ExpectedPacketKind {
-    Rtp { network_packet_size: usize },
-    Rtcp,
-}
+#[test]
+fn incoming_rtp_packet_is_decrypted() {
+    let mut session = ArdAvcSession::new(
+        false,
+        Secret::new([0; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]),
+        Secret::new(MASTER_KEY),
+    )
+    .expect("failed to create ARD AVC session");
 
-async fn read_message_and_assert_read_outcome(
-    session: &mut ArdAvcSession,
-    expected_kind: ExpectedPacketKind,
-    expected_bytes: &'static [u8],
-) {
     let before = OffsetDateTime::now_utc();
-    let read_outcome = session.read_message().await.expect("failed to read a message");
+    let outcome = session
+        .decrypt_received_packet(&ENCRYPTED_RTP_PACKET)
+        .expect("failed to decrypt");
     let after = OffsetDateTime::now_utc();
 
-    match expected_kind {
-        ExpectedPacketKind::Rtp { network_packet_size } => {
-            assert!(read_outcome.is_rtp);
-            assert_eq!(read_outcome.network_packet_size, network_packet_size);
-        }
-        ExpectedPacketKind::Rtcp => {
-            assert!(!read_outcome.is_rtp);
-            // We do not assert the network packet size for RTCP packets, because we don't use it in real code.
-        }
-    }
-
-    assert!(
-        before <= read_outcome.arrival_time && read_outcome.arrival_time <= after,
-        "arrival_time {:?} is not in range [{:?}, {:?}]",
-        read_outcome.arrival_time,
-        before,
-        after
-    );
-    assert_eq!(read_outcome.bytes.as_ref(), expected_bytes);
+    assert!(outcome.is_rtp);
+    assert_eq!(outcome.network_packet_size, RTP_PACKET_NETWORK_PACKET_SIZE_IPV4);
+    assert!(before <= outcome.arrival_time && outcome.arrival_time <= after);
+    assert_eq!(outcome.bytes.as_ref(), &DECRYPTED_RTP_PACKET);
 }
 
-#[tokio::test]
-async fn incoming_rtp_packet_is_decrypted() {
-    let socket = MockArdAvcSocket::new().with_recv(&ENCRYPTED_RTP_PACKET);
-
+#[test]
+fn incoming_rtp_packet_over_ipv6_is_decrypted() {
     let mut session = ArdAvcSession::new(
-        Box::new(socket),
-        false,
-        // A zeroed `send_master_key` is used because encryption is not part of this test.
-        // It also ensures that decryption depends on the `recv_master_key`, as any mismatch
-        // would cause the decrypted message assertion to fail.
-        Secret::new([0; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]),
-        Secret::new(MASTER_KEY),
-    )
-    .await
-    .expect("failed to create ARD AVC session");
-
-    read_message_and_assert_read_outcome(
-        &mut session,
-        ExpectedPacketKind::Rtp {
-            network_packet_size: RTP_PACKET_NETWORK_PACKET_SIZE_IPV4,
-        },
-        &DECRYPTED_RTP_PACKET,
-    )
-    .await;
-}
-
-#[tokio::test]
-async fn incoming_rtp_packet_over_ipv6_is_decrypted() {
-    let socket = MockArdAvcSocket::new().with_recv(&ENCRYPTED_RTP_PACKET);
-
-    let mut session = ArdAvcSession::new(
-        Box::new(socket),
         true,
-        // A zeroed `send_master_key` is used because encryption is not part of this test.
-        // It also ensures that decryption depends on the `recv_master_key`, as any mismatch
-        // would cause the decrypted message assertion to fail.
         Secret::new([0; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]),
         Secret::new(MASTER_KEY),
     )
-    .await
     .expect("failed to create ARD AVC session");
 
-    read_message_and_assert_read_outcome(
-        &mut session,
-        ExpectedPacketKind::Rtp {
-            network_packet_size: RTP_PACKET_NETWORK_PACKET_SIZE_IPV6,
-        },
-        &DECRYPTED_RTP_PACKET,
-    )
-    .await;
+    let before = OffsetDateTime::now_utc();
+    let outcome = session
+        .decrypt_received_packet(&ENCRYPTED_RTP_PACKET)
+        .expect("failed to decrypt");
+    let after = OffsetDateTime::now_utc();
+
+    assert!(outcome.is_rtp);
+    assert_eq!(outcome.network_packet_size, RTP_PACKET_NETWORK_PACKET_SIZE_IPV6);
+    assert!(before <= outcome.arrival_time && outcome.arrival_time <= after);
+    assert_eq!(outcome.bytes.as_ref(), &DECRYPTED_RTP_PACKET);
 }
 
-#[tokio::test]
-async fn incoming_rtcp_packet_is_decrypted() {
-    let socket = MockArdAvcSocket::new().with_recv(&ENCRYPTED_RTCP_PACKET);
-
+#[test]
+fn incoming_rtcp_packet_is_decrypted() {
     let mut session = ArdAvcSession::new(
-        Box::new(socket),
         false,
-        // A zeroed `send_master_key` is used because encryption is not part of this test.
-        // It also ensures that decryption depends on the `recv_master_key`, as any mismatch
-        // would cause the decrypted message assertion to fail.
         Secret::new([0; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]),
         Secret::new(MASTER_KEY),
     )
-    .await
     .expect("failed to create ARD AVC session");
 
-    read_message_and_assert_read_outcome(&mut session, ExpectedPacketKind::Rtcp, &DECRYPTED_RTCP_PACKET).await;
+    let before = OffsetDateTime::now_utc();
+    let outcome = session
+        .decrypt_received_packet(&ENCRYPTED_RTCP_PACKET)
+        .expect("failed to decrypt");
+    let after = OffsetDateTime::now_utc();
+
+    assert!(!outcome.is_rtp);
+    assert!(before <= outcome.arrival_time && outcome.arrival_time <= after);
+    assert_eq!(outcome.bytes.as_ref(), &DECRYPTED_RTCP_PACKET);
 }
 
-#[tokio::test]
-async fn outgoing_rtcp_packet_is_encrypted() {
-    let socket = MockArdAvcSocket::new();
-
+#[test]
+fn outgoing_rtcp_packet_is_encrypted() {
     let mut session = ArdAvcSession::new(
-        Box::new(socket),
         false,
         Secret::new(MASTER_KEY),
-        // A zeroed `recv_master_key` is used because decryption is not part of this test.
-        // It also ensures that encryption depends on the `send_master_key`, as any mismatch
-        // would cause the encrypted message assertion to fail.
         Secret::new([0; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]),
     )
-    .await
     .expect("failed to create ARD AVC session");
 
-    session
-        .send_rtcp(&DECRYPTED_RTCP_PACKET)
-        .await
-        .expect("failed to send RTCP packet");
+    let encrypted = session.encrypt_rtcp(&DECRYPTED_RTCP_PACKET).expect("failed to encrypt");
 
-    let socket = session.into_socket();
-    #[expect(clippy::as_conversions, reason = "upcasting to `dyn Any`")]
-    let mock_socket = (socket.as_ref() as &dyn Any)
-        .downcast_ref::<MockArdAvcSocket>()
-        .unwrap();
-    let sent_packets = mock_socket.sent_packets.borrow();
-
-    assert_eq!(sent_packets.len(), 1);
-    assert_eq!(sent_packets[0].as_ref(), &ENCRYPTED_RTCP_PACKET);
+    assert_eq!(encrypted.as_slice(), &ENCRYPTED_RTCP_PACKET);
 }
 
-#[tokio::test]
-async fn too_short_packet_is_rejected() {
-    // Too short to be a valid RTP or RTCP packet.
-    let socket = MockArdAvcSocket::new().with_recv(&[0x80]);
-
+#[test]
+fn too_short_packet_is_rejected() {
     let mut session = ArdAvcSession::new(
-        Box::new(socket),
         false,
         Secret::new([0; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]),
         Secret::new([0; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]),
     )
-    .await
     .expect("failed to create ARD AVC session");
 
-    let result = session.read_message().await;
-
+    let result = session.decrypt_received_packet(&[0x80]);
     assert!(result.is_err());
 }
 
-#[tokio::test]
-async fn packet_with_invalid_version_is_rejected() {
-    // Version is 1.
-    let socket = MockArdAvcSocket::new().with_recv(&[0x40, 0]);
-
+#[test]
+fn packet_with_invalid_version_is_rejected() {
     let mut session = ArdAvcSession::new(
-        Box::new(socket),
         false,
         Secret::new([0; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]),
         Secret::new([0; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]),
     )
-    .await
     .expect("failed to create ARD AVC session");
 
-    let result = session.read_message().await;
-
+    let result = session.decrypt_received_packet(&[0x40, 0]);
     assert!(result.is_err());
 }

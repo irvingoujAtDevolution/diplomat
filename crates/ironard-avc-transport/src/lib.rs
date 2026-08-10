@@ -1,18 +1,11 @@
 extern crate alloc;
 
-mod socket;
-
 use anyhow::{Context as _, bail};
 use bytes::Bytes;
 use ironvnc_core::Secret;
 use rtc_srtp::context::Context;
 use rtc_srtp::protection_profile::ProtectionProfile;
 use time::OffsetDateTime;
-#[rustfmt::skip]
-pub use crate::socket::ArdAvcSocket;
-
-// It's not necessary to make it bigger because MTU is 1500.
-const UDP_BUFFER_SIZE: usize = 2048;
 
 cfg_select! {
     feature = "internal" => {
@@ -28,17 +21,20 @@ cfg_select! {
 const UDP_IPV4_HEADER_SIZE: usize = 28;
 const UDP_IPV6_HEADER_SIZE: usize = 48;
 
+/// SRTP/SRTCP encryption and decryption context for an ARD AVC session.
+///
+/// This type is IO-free: the caller is responsible for sending and receiving
+/// raw UDP packets:
+/// * use [`decrypt_received_packet`](Self::decrypt_received_packet) to decrypt incoming packets
+/// * use [`encrypt_rtcp`](Self::encrypt_rtcp) to encrypt outgoing RTCP packets.
 pub struct ArdAvcSession {
-    socket: Box<dyn ArdAvcSocket>,
-    packet_buffer: [u8; UDP_BUFFER_SIZE],
     recv_crypto_ctx: Context,
     send_crypto_ctx: Context,
     is_ipv6: bool,
 }
 
 impl ArdAvcSession {
-    pub async fn new(
-        socket: Box<dyn ArdAvcSocket>,
+    pub fn new(
         is_ipv6: bool,
         send_master_key: Secret<[u8; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]>,
         recv_master_key: Secret<[u8; MASTER_KEY_LENGTH + MASTER_SALT_LENGTH]>,
@@ -62,27 +58,21 @@ impl ArdAvcSession {
         .context("failed to create send crypto context")?;
 
         Ok(Self {
-            socket,
-            packet_buffer: [0; UDP_BUFFER_SIZE],
             recv_crypto_ctx,
             send_crypto_ctx,
             is_ipv6,
         })
     }
 
-    pub async fn read_message(&mut self) -> anyhow::Result<ArdAvcSessionReadOutcome> {
-        let read = self
-            .socket
-            .recv(&mut self.packet_buffer[..])
-            .await
-            .context("failed to read a message")?;
-
+    /// Decrypts a raw SRTP/SRTCP packet received from the network.
+    pub fn decrypt_received_packet(&mut self, raw: &[u8]) -> anyhow::Result<ArdAvcSessionReadOutcome> {
+        // TODO: Do injecting of timestamp instead of using `OffsetDateTime::now_utc()` to get the arrival time of the packet.
         let time_now = OffsetDateTime::now_utc();
-        let (bytes, is_rtp) = match detect_protocol(&self.packet_buffer[..read]) {
+        let (bytes, is_rtp) = match detect_protocol(raw) {
             Some(Protocol::Rtcp) => {
                 let decrypted = self
                     .recv_crypto_ctx
-                    .decrypt_rtcp(&self.packet_buffer[..read])
+                    .decrypt_rtcp(raw)
                     .context("failed to decrypt RTCP message")?
                     .freeze();
                 (decrypted, false)
@@ -90,7 +80,7 @@ impl ArdAvcSession {
             Some(Protocol::Rtp) => {
                 let decrypted = self
                     .recv_crypto_ctx
-                    .decrypt_rtp(&self.packet_buffer[..read])
+                    .decrypt_rtp(raw)
                     .context("failed to decrypt RTP message")?
                     .freeze();
                 (decrypted, true)
@@ -100,15 +90,16 @@ impl ArdAvcSession {
             }
         };
 
-        let network_packet_size = bytes.len() + if self.is_ipv6 {
-            UDP_IPV6_HEADER_SIZE
-        } else {
-            UDP_IPV4_HEADER_SIZE
-        }
-            // The tag is removed by `decrypt_rtp`/`decrypt_rtcp`,
-            // but we still need to account for its size in the network packet size.
-            // We add the RTP auth tag length, as `network_packet_size` is used only for RTP.
-            // Accuracy for RTCP is not required.
+        let network_packet_size = bytes.len()
+            + if self.is_ipv6 {
+                UDP_IPV6_HEADER_SIZE
+            } else {
+                UDP_IPV4_HEADER_SIZE
+            }
+            // The tag is removed by `decrypt_rtp`/`decrypt_rtcp`, but we still need to
+            // account for its size in the network packet size. We add the RTP auth tag
+            // length, as `network_packet_size` is used only for RTP. Accuracy for RTCP
+            // is not required.
             + ProtectionProfile::Aes256CmHmacSha1_80.rtp_auth_tag_len();
 
         Ok(ArdAvcSessionReadOutcome {
@@ -119,21 +110,13 @@ impl ArdAvcSession {
         })
     }
 
-    pub async fn send_rtcp(&mut self, bytes: &[u8]) -> anyhow::Result<()> {
+    /// Encrypts an RTCP packet for sending over the network.
+    pub fn encrypt_rtcp(&mut self, bytes: &[u8]) -> anyhow::Result<Vec<u8>> {
         let encrypted = self
             .send_crypto_ctx
             .encrypt_rtcp(bytes)
             .context("failed to encrypt an RTCP packet")?;
-        self.socket
-            .send(&encrypted)
-            .await
-            .context("failed to send an RTCP packet")?;
-        Ok(())
-    }
-
-    #[cfg(feature = "internal")]
-    pub fn into_socket(self) -> Box<dyn ArdAvcSocket> {
-        self.socket
+        Ok(encrypted.to_vec())
     }
 }
 
