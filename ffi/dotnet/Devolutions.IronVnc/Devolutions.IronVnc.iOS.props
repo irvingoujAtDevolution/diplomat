@@ -2,7 +2,11 @@
 <Project ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <IsIOSSimulator Condition="'$(Platform)' == 'iPhoneSimulator' or '$(RuntimeIdentifier)' == 'iossimulator-arm64' or $(RuntimeIdentifiers.Contains('iossimulator-arm64')) or $(TargetFramework.Contains('-iossimulator'))">true</IsIOSSimulator>
-    <IsIOSDevice Condition="'$(Platform)' == 'iPhone' or '$(RuntimeIdentifier)' == 'ios-arm64' or $(RuntimeIdentifiers.Contains('ios-arm64')) or ('$(IsIOSSimulator)' != 'true' and $(TargetFramework.Contains('-ios')))">true</IsIOSDevice>
+    <!-- Simulator signals win, so every clause is gated on IsIOSSimulator and not just the TargetFramework one:
+         Platform 'iPhone' and a bare '-ios' TargetFramework are equally true of a simulator build, so selecting
+         the simulator by RuntimeIdentifier alone would otherwise match both blocks and reference two slices of
+         the same framework name. -->
+    <IsIOSDevice Condition="'$(IsIOSSimulator)' != 'true' and ('$(Platform)' == 'iPhone' or '$(RuntimeIdentifier)' == 'ios-arm64' or $(RuntimeIdentifiers.Contains('ios-arm64')) or $(TargetFramework.Contains('-ios')))">true</IsIOSDevice>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(IsIOSDevice)' == 'true'">
