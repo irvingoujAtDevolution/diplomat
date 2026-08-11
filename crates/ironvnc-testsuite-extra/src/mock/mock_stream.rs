@@ -9,6 +9,7 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 pub struct MockStream {
     idx: usize,
     msg_queue: Vec<BytesMut>,
+    written: BytesMut,
 }
 
 impl MockStream {
@@ -16,6 +17,7 @@ impl MockStream {
         Self {
             idx: 0,
             msg_queue: Vec::new(),
+            written: BytesMut::new(),
         }
     }
 
@@ -77,6 +79,10 @@ impl MockStream {
 
         self
     }
+
+    pub fn written(&self) -> &[u8] {
+        &self.written
+    }
 }
 
 impl AsyncRead for MockStream {
@@ -100,7 +106,8 @@ impl AsyncRead for MockStream {
 }
 
 impl AsyncWrite for MockStream {
-    fn poll_write(self: Pin<&mut Self>, _: &mut Context<'_>, buf: &[u8]) -> Poll<Result<usize, std::io::Error>> {
+    fn poll_write(mut self: Pin<&mut Self>, _: &mut Context<'_>, buf: &[u8]) -> Poll<Result<usize, std::io::Error>> {
+        self.written.put_slice(buf);
         Poll::Ready(Ok(buf.len()))
     }
 

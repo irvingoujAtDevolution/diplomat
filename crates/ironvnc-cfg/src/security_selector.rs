@@ -68,8 +68,9 @@ impl SecuritySelector for IronSecuritySelector {
     }
 }
 
-/// Security selector for a client that has a UltraVNC DSM encryption plugin available. It prefers the
-/// DSM plugin type (115) when the server offers it, and otherwise falls back to the standard
+/// Security selector for a client that has an UltraVNC DSM encryption plugin available. It prefers
+/// the integrated DSM plugin type (115), then the legacy plugin type (114), when the server offers
+/// either, and otherwise falls back to the standard
 /// [`IronSecuritySelector`]. Kept separate and opt-in because DSM capability lives entirely in an
 /// external client-side plugin — the default selector must not advertise it, or plugin-less clients
 /// would pick 115 on a co-offering server and then be unable to complete the plugin handshake.
@@ -85,6 +86,12 @@ impl SecuritySelector for DsmSecuritySelector {
     ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
         if types.contains(&SecurityType::DSM_PLUGIN) {
             return Ok(Some(Box::new(DsmPluginSecurityHandshake::new())));
+        }
+
+        if types.contains(&SecurityType::DSM_PLUGIN_OLD) {
+            return Ok(Some(Box::new(DsmPluginSecurityHandshake::new_for(
+                SecurityType::DSM_PLUGIN_OLD,
+            ))));
         }
 
         // No DSM on offer: fall back to the standard selection (TLS/RA2/VNC/Ultra/etc.).

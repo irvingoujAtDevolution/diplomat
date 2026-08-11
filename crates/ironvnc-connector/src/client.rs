@@ -270,7 +270,7 @@ impl ClientConnector {
                 security,
                 mut handshake,
             } => match upgrade_type.security_type() {
-                SecurityType::VENCRYPT | SecurityType::DSM_PLUGIN => {
+                SecurityType::VENCRYPT | SecurityType::DSM_PLUGIN | SecurityType::DSM_PLUGIN_OLD => {
                     handshake.mark_transport_as_upgraded();
                     ClientConnectorState::SecurityHandshake { version, handshake }
                 }
@@ -413,27 +413,51 @@ impl Sequence for ClientConnector {
                 let written = handshake.step(input, output)?;
 
                 let security = handshake.security_type();
-                let next_state = if let Some(upgrade_type) = handshake.transport_upgrade_type() {
-                    ClientConnectorState::TransportUpgrade {
-                        version,
-                        security,
-                        upgrade_type,
-                        handshake,
-                    }
+                if let Some(upgrade_type) = handshake.transport_upgrade_type() {
+                    (
+                        written,
+                        ClientConnectorState::TransportUpgrade {
+                            version,
+                            security,
+                            upgrade_type,
+                            handshake,
+                        },
+                    )
                 } else if handshake.state().is_terminal() {
                     let authenticated_data = handshake.authenticated_data();
-                    let security_result_decoder = self.security_result_decoder_provider.create(version, security);
-                    ClientConnectorState::WaitForSecurityResult {
-                        version,
-                        security,
-                        authenticated_data,
-                        security_result_decoder,
+                    if handshake.skips_security_result() {
+                        let client_init = self.client_init_creator.create(version);
+                        let server_init_decoder = self.server_init_decoder_provider.create(version, security);
+                        let written = written
+                            + client_init
+                                .encode_buf(output)
+                                .inspect(|message| debug!(?message, "Send"))
+                                .map_err(ConnectorError::payload)?;
+
+                        (
+                            written,
+                            ClientConnectorState::WaitForServerInit {
+                                version,
+                                security,
+                                authenticated_data,
+                                server_init_decoder,
+                            },
+                        )
+                    } else {
+                        let security_result_decoder = self.security_result_decoder_provider.create(version, security);
+                        (
+                            written,
+                            ClientConnectorState::WaitForSecurityResult {
+                                version,
+                                security,
+                                authenticated_data,
+                                security_result_decoder,
+                            },
+                        )
                     }
                 } else {
-                    ClientConnectorState::SecurityHandshake { version, handshake }
-                };
-
-                (written, next_state)
+                    (written, ClientConnectorState::SecurityHandshake { version, handshake })
+                }
             }
             ClientConnectorState::TransportUpgrade { .. } => {
                 return Err(ConnectorError::general(

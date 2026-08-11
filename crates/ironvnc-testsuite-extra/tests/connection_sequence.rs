@@ -3,6 +3,7 @@ use core::time::Duration;
 use expect_test::{Expect, expect};
 use ironard_impl::ArdServerInitDecoder;
 use ironard_pdu::{ArdClientInit, ArdClientInitFlags, OwnedArdServerInit};
+use ironultravnc_impl::{DsmChallengeResult, DsmPlugin, DsmResponse, DsmRuntime};
 use ironultravnc_pdu::mslogon2::MsLogon2DhChallenge;
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
@@ -10,8 +11,8 @@ use ironvencrypt_pdu::{
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_cfg::{DsmSecuritySelector, IronSecurityResultDecoderProvider, IronSecuritySelector};
 use ironvnc_connector::{
-    ClientConnector, ClientInitCreator, GenericAuthIdentity, SecuritySelector as _, ServerInitDecoder,
-    ServerInitDecoderProvider,
+    ClientConnector, ClientInitCreator, ConnectorResult, GenericAuthIdentity, SecurityHandshake as _,
+    SecuritySelector as _, Sequence as _, ServerInitDecoder, ServerInitDecoderProvider,
 };
 use ironvnc_core::{BitsPerPixel, PixelFormat, Secret, SecurityType, VncStr, VncString};
 use ironvnc_rfc6143_pdu::handshake::{
@@ -29,7 +30,9 @@ use rstest::rstest;
 mod security_selectors {
     use ironrealvnc_impl::{RsaAesNeSecurityHandshake, RsaAesSecurityHandshake};
     use irontightvnc_impl::TightSecurityHandshake;
-    use ironultravnc_impl::{DsmPluginSecurityHandshake, MsLogon2SecurityHandshake, UltraSecurityHandshake};
+    use ironultravnc_impl::{
+        DsmPluginSecurityHandshake, DsmRuntime, MsLogon2SecurityHandshake, UltraSecurityHandshake,
+    };
     use ironvencrypt_impl::VeNCryptSecurityHandshake;
     use ironvnc_connector::{ConnectorResult, GenericAuthIdentity, SecurityHandshake, SecuritySelector};
     use ironvnc_core::SecurityType;
@@ -208,10 +211,65 @@ mod security_selectors {
         ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
             if types.contains(&SecurityType::DSM_PLUGIN) {
                 Ok(Some(Box::new(DsmPluginSecurityHandshake::new())))
+            } else if types.contains(&SecurityType::DSM_PLUGIN_OLD) {
+                Ok(Some(Box::new(DsmPluginSecurityHandshake::new_for(
+                    SecurityType::DSM_PLUGIN_OLD,
+                ))))
             } else if types.contains(&SecurityType::VNC_AUTHENTICATION) {
                 // Stand-in for a continuation auth re-negotiated after the DSM plugin handshake.
                 Ok(Some(Box::new(VncAuthenticationHandshake::new(
                     auth_identity.try_into()?,
+                ))))
+            } else {
+                Ok(None)
+            }
+        }
+
+        fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+            Box::new(Self)
+        }
+    }
+
+    #[derive(Debug)]
+    pub(super) struct DsmRuntimeSecuritySelector;
+
+    impl SecuritySelector for DsmRuntimeSecuritySelector {
+        fn select_security(
+            &self,
+            types: &[SecurityType],
+            _version: ProtocolVersion,
+            auth_identity: &mut GenericAuthIdentity,
+        ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
+            if types.contains(&SecurityType::DSM_PLUGIN) {
+                Ok(Some(Box::new(DsmRuntime::new(
+                    super::TestDsmPlugin::default(),
+                    auth_identity.password.take(),
+                ))))
+            } else {
+                Ok(None)
+            }
+        }
+
+        fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+            Box::new(Self)
+        }
+    }
+
+    #[derive(Debug)]
+    pub(super) struct DsmLegacyRuntimeSecuritySelector;
+
+    impl SecuritySelector for DsmLegacyRuntimeSecuritySelector {
+        fn select_security(
+            &self,
+            types: &[SecurityType],
+            _version: ProtocolVersion,
+            _auth_identity: &mut GenericAuthIdentity,
+        ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
+            if types.contains(&SecurityType::DSM_PLUGIN_OLD) {
+                Ok(Some(Box::new(DsmRuntime::new_for(
+                    super::TestDsmPlugin::default(),
+                    None,
+                    SecurityType::DSM_PLUGIN_OLD,
                 ))))
             } else {
                 Ok(None)
@@ -1657,11 +1715,38 @@ fn v38_dsm_plugin_continue_security_case() -> TestCase {
     }
 }
 
+// FreeVNC's legacy DsmPluginOld path has no integrated challenge and does not read a
+// SecurityResult. Once the plugin cipher is active, the next plaintext RFB message is ServerInit.
+fn v38_dsm_plugin_old_security_case() -> TestCase {
+    TestCase {
+        stream: MockStream::new()
+            .with(ProtocolVersion::V3_8)
+            .with(SecurityListV37::Success {
+                security_types: vec![SecurityType::DSM_PLUGIN_OLD],
+            })
+            .with(rfc6143_server_init()),
+        connector: ClientConnector::new(
+            Default::default(),
+            Box::new(DsmLegacyRuntimeSecuritySelector),
+            Box::new(Rfc6143ClientInitCreator),
+            Box::new(Rfc6143ServerInitDecoderProvider),
+            Box::new(IronSecurityResultDecoderProvider),
+        ),
+        result: ConnectionResult {
+            version: ProtocolVersion::V3_8,
+            security: SecurityType::DSM_PLUGIN_OLD,
+            server_init: Box::new(rfc6143_server_init()),
+            authenticated_data: None,
+        },
+    }
+}
+
 #[rstest]
 #[timeout(Duration::from_millis(100))]
 #[case::v38_no_security(v38_no_security_case())]
 #[case::v38_dsm_plugin_security(v38_dsm_plugin_security_case())]
 #[case::v38_dsm_plugin_continue_security(v38_dsm_plugin_continue_security_case())]
+#[case::v38_dsm_plugin_old_security(v38_dsm_plugin_old_security_case())]
 #[case::v33_no_security(v33_no_security_case())]
 #[case::v38_vnc_authentication(v38_vnc_authentication_security_case())]
 #[case::v33_vnc_authentication(v33_vnc_authentication_security_case())]
@@ -1744,6 +1829,134 @@ async fn connect(#[case] test_case: TestCase) {
     }
 }
 
+#[derive(Debug, Default)]
+struct TestDsmPlugin {
+    passwords: Vec<Option<Vec<u8>>>,
+    challenge_calls: usize,
+    handshake_complete: bool,
+    expects_challenge: bool,
+}
+
+impl DsmPlugin for TestDsmPlugin {
+    fn set_password(&mut self, password: Option<&[u8]>) -> ConnectorResult<()> {
+        self.passwords.push(password.map(Vec::from));
+        Ok(())
+    }
+
+    fn handle_challenge(&mut self, challenge: &[u8], sequence: usize) -> ConnectorResult<DsmChallengeResult> {
+        assert_eq!(challenge, b"abc");
+        assert_eq!(sequence, 0);
+
+        self.challenge_calls += 1;
+        Ok(if self.challenge_calls == 1 {
+            DsmChallengeResult::PasswordRequired
+        } else {
+            DsmChallengeResult::PasswordAccepted
+        })
+    }
+
+    fn response(&mut self, sequence: usize) -> ConnectorResult<DsmResponse> {
+        assert_eq!(sequence, 0);
+        Ok(DsmResponse {
+            data: vec![0xFE, 0xED],
+            expects_challenge: self.expects_challenge,
+        })
+    }
+
+    fn set_handshake_complete(&mut self) -> ConnectorResult<()> {
+        self.handshake_complete = true;
+        Ok(())
+    }
+
+    fn transform(&mut self, cleartext: &[u8]) -> ConnectorResult<Vec<u8>> {
+        Ok(cleartext.iter().map(|byte| byte ^ 0xFF).collect())
+    }
+
+    fn restored_input_length(&mut self, cleartext_len: usize) -> ConnectorResult<usize> {
+        Ok(cleartext_len)
+    }
+
+    fn restore(&mut self, ciphertext: &[u8]) -> ConnectorResult<Vec<u8>> {
+        Ok(ciphertext.iter().map(|byte| byte ^ 0xFF).collect())
+    }
+}
+
+#[test]
+fn dsm_runtime_runs_integrated_handshake_and_activates_cipher() {
+    let mut runtime = DsmRuntime::new(TestDsmPlugin::default(), Some(Secret::new("password".to_owned())));
+    let mut output = ironvnc_core::WriteBuf::new();
+
+    runtime.mark_transport_as_upgraded();
+    runtime
+        .step(
+            &[
+                0x03, 0x00, // challenge length, little-endian
+                b'a', b'b', b'c', 0x00, // challenge and passphrase-used
+            ],
+            &mut output,
+        )
+        .expect("DSM response should succeed");
+    assert_eq!(output.filled(), [0x02, 0x00, 0xFE, 0xED]);
+
+    output.clear();
+    runtime
+        .step(&[], &mut output)
+        .expect("DSM cipher activation should succeed");
+
+    assert_eq!(
+        runtime.plugin().passwords,
+        vec![None, Some(b"password".to_vec())],
+        "the runtime must reset plugin credentials before supplying the configured password"
+    );
+    assert!(runtime.plugin().handshake_complete);
+    assert_eq!(runtime.transform(b"\x00\x10").unwrap(), [0xFF, 0xEF]);
+    assert_eq!(runtime.restored_input_length(2).unwrap(), 2);
+    assert_eq!(runtime.restore(&[0xFF, 0xEF]).unwrap(), b"\x00\x10");
+
+    assert_eq!(
+        output.filled(),
+        [
+            0x08, 0x00, // password length, little-endian
+            b'p', b'a', b's', b's', b'w', b'o', b'r', b'd',
+        ]
+    );
+}
+
+#[test]
+fn dsm_runtime_activates_legacy_cipher_without_a_challenge() {
+    let mut runtime = DsmRuntime::new_for(TestDsmPlugin::default(), None, SecurityType::DSM_PLUGIN_OLD);
+
+    runtime.activate_legacy();
+
+    assert!(!runtime.plugin().handshake_complete);
+    assert_eq!(runtime.transform(b"\x00").unwrap(), [0xFF]);
+}
+
+#[test]
+fn dsm_runtime_waits_for_terminal_response_before_exposing_cipher() {
+    let mut runtime = DsmRuntime::new(
+        TestDsmPlugin {
+            expects_challenge: true,
+            ..Default::default()
+        },
+        Some(Secret::new("password".to_owned())),
+    );
+    let mut output = ironvnc_core::WriteBuf::new();
+
+    runtime.mark_transport_as_upgraded();
+    runtime
+        .step(&[0x03, 0x00, b'a', b'b', b'c', 0x02], &mut output)
+        .expect("DSM response should succeed");
+    assert!(runtime.transform(b"\x00").is_err());
+
+    output.clear();
+    runtime
+        .step(&[], &mut output)
+        .expect("DSM cipher activation should succeed");
+    assert!(runtime.plugin().handshake_complete);
+    assert!(runtime.transform(b"\x00").is_err());
+}
+
 // Drives the recorded RSA-AES (RA2) handshake with server-key verification opted in. The shared
 // `connect` loop can't drive the resulting pause, so this uses a small custom driver: when the
 // handshake stops with no frame to read, it surfaces the server key, we approve it, and the
@@ -1810,12 +2023,9 @@ async fn rsa_aes_server_key_approval() {
     );
 }
 
-// Drives the DSM plugin path (security type 115) up to the transport-upgrade boundary and past it.
-// There is no real plugin/server here, so this validates only the connector state machine: DSM must
-// be selectable, must immediately park in `TransportUpgrade` (the client would then run the native
-// plugin auth and switch on the cipher), and on `mark_transport_as_upgraded` must resume the DSM
-// handshake so it can read its post-cipher status word (the handshake owns that logic, not the
-// connector).
+// Drives the DSM plugin path (security type 115) through the connector-owned challenge and cipher
+// transition. The native adapter remains testable through `TestDsmPlugin`, while the connector
+// supplies complete wire frames to the runtime and writes its response/password phases.
 #[tokio::test]
 async fn dsm_plugin_reaches_transport_upgrade_then_resumes_handshake() {
     use ironvnc_connector::{ClientConnectorState, Sequence as _, State as _};
@@ -1831,7 +2041,7 @@ async fn dsm_plugin_reaches_transport_upgrade_then_resumes_handshake() {
             password: Some(Secret::new("password".into())),
             ..Default::default()
         },
-        Box::new(DsmPluginSecuritySelector),
+        Box::new(DsmRuntimeSecuritySelector),
         Box::new(Rfc6143ClientInitCreator),
         Box::new(Rfc6143ServerInitDecoderProvider),
         Box::new(IronSecurityResultDecoderProvider),
@@ -1883,30 +2093,37 @@ async fn dsm_plugin_reaches_transport_upgrade_then_resumes_handshake() {
         "the DSM upgrade type should carry security type 115"
     );
 
-    // The client would now load the plugin, run the DSM challenge/response, and switch on the cipher.
+    // The client would now install its initially pass-through plugin filter.
     connector.mark_transport_as_upgraded();
 
-    // The connector resumes the DSM handshake. DSM is immediately terminal (it no longer reads its
-    // own status word — that is now handled by the SecurityResultDecoder). The connector will
-    // transition to WaitForSecurityResult on the next step_no_input.
     assert!(
         matches!(connector.state, ClientConnectorState::SecurityHandshake { .. }),
         "after the DSM upgrade the connector should resume the DSM handshake, got {}",
         connector.state.name()
     );
     assert_eq!(connector.security_type(), Some(SecurityType::DSM_PLUGIN));
-    // DSM is terminal and has no frame to read — the async driver will call step_no_input.
     assert!(
-        connector.next_frame_info().is_none(),
-        "the resumed DSM handshake is terminal and should not expect wire data"
+        connector.next_frame_info().is_some(),
+        "the resumed DSM handshake should expect the plugin challenge"
     );
 
-    // Drive one more step: the connector sees DSM is terminal and transitions to
-    // WaitForSecurityResult, where the DSM SecurityResultDecoder expects its 4-byte status word.
-    let mut buf = ironvnc_core::WriteBuf::new();
+    // The response is cleartext. On the next input-less step the plugin enables its cipher and the
+    // connector sends the optional password through that active transport.
+    buf.clear();
     connector
-        .step_no_input(&mut buf)
-        .expect("step_no_input after DSM upgrade");
+        .step(&[0x03, 0x00, b'a', b'b', b'c', 0x00], &mut buf)
+        .expect("DSM challenge step");
+    assert_eq!(buf.filled(), [0x02, 0x00, 0xFE, 0xED]);
+
+    buf.clear();
+    connector.step_no_input(&mut buf).expect("DSM cipher activation step");
+    assert_eq!(
+        buf.filled(),
+        [0x08, 0x00, b'p', b'a', b's', b's', b'w', b'o', b'r', b'd']
+    );
+
+    // Once the optional password has been emitted, the terminal runtime takes the connector to
+    // WaitForSecurityResult, where the DSM SecurityResultDecoder expects its 4-byte status word.
     assert!(
         matches!(connector.state, ClientConnectorState::WaitForSecurityResult { .. }),
         "after the terminal DSM step the connector should be in WaitForSecurityResult, got {}",
@@ -2470,13 +2687,30 @@ async fn connection_failed(#[case] test_case: FailureTestCase) {
 fn dsm_selector_prefers_dsm_when_offered() {
     let handshake = DsmSecuritySelector
         .select_security(
-            &[SecurityType::VNC_AUTHENTICATION, SecurityType::DSM_PLUGIN],
+            &[
+                SecurityType::VNC_AUTHENTICATION,
+                SecurityType::DSM_PLUGIN_OLD,
+                SecurityType::DSM_PLUGIN,
+            ],
             ProtocolVersion::V3_8,
             &mut GenericAuthIdentity::default(),
         )
         .unwrap()
         .expect("a handshake");
     assert_eq!(handshake.security_type(), SecurityType::DSM_PLUGIN);
+}
+
+#[test]
+fn dsm_selector_uses_legacy_dsm_when_the_integrated_type_is_absent() {
+    let handshake = DsmSecuritySelector
+        .select_security(
+            &[SecurityType::VNC_AUTHENTICATION, SecurityType::DSM_PLUGIN_OLD],
+            ProtocolVersion::V3_8,
+            &mut GenericAuthIdentity::default(),
+        )
+        .unwrap()
+        .expect("a handshake");
+    assert_eq!(handshake.security_type(), SecurityType::DSM_PLUGIN_OLD);
 }
 
 #[test]

@@ -50,6 +50,15 @@ pub trait SecurityHandshake<T>: Sequence + Debug {
 
     fn mark_transport_as_upgraded(&mut self) {}
 
+    /// Whether the server sends `ServerInit` immediately after the transport upgrade instead of an
+    /// RFB `SecurityResult`.
+    ///
+    /// UltraVNC's legacy DSM security type (114) has this behavior. New security handshakes should
+    /// normally use the default so authentication failures remain visible to the connector.
+    fn skips_security_result(&self) -> bool {
+        false
+    }
+
     fn authenticated_data(&self) -> Option<AuthenticatedData> {
         None
     }
