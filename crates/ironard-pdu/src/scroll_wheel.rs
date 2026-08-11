@@ -3,9 +3,7 @@ use ironvnc_core::{
     cast_length, ensure_body_fixed_part_size, impl_pdu_pod,
 };
 
-use crate::ArdClientPduHint;
-
-pub(crate) const ARD_MSG_GESTURE_EVENT_ID: u8 = 23;
+use crate::{ARD_MSG_GESTURE_EVENT_ID, ArdClientPduHint};
 pub const ARD_SCROLL_WHEEL_EVENT_ID: u8 = 11;
 
 /// [NSEventPhaseNone](https://developer.apple.com/documentation/appkit/nseventphase/nseventphasenone)

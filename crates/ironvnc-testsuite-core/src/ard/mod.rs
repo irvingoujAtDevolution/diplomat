@@ -4,11 +4,12 @@ use ironard_avc_pdu::{
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClientInit, ArdClientInitFlags, ArdClipboardData,
     ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard,
-    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerInit,
-    ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard,
-    OwnedArdClipboardData, OwnedArdClipboardFlavor, OwnedArdClipboardItem, OwnedArdCursorImageAlpha,
-    OwnedArdServerClipboardResponse, OwnedArdServerDragEvent, OwnedArdServerInit, OwnedArdStateChange,
+    ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdLookupEvent, ArdMagnifyEvent,
+    ArdPageSwipeEvent, ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerInit, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
+    ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData, OwnedArdClipboardFlavor,
+    OwnedArdClipboardItem, OwnedArdCursorImageAlpha, OwnedArdServerClipboardResponse, OwnedArdServerDragEvent,
+    OwnedArdServerInit, OwnedArdStateChange,
 };
 use ironvnc_core::{GetHint as _, Hint, StaticHint as _, VncSlice};
 use proptest::array::{uniform16, uniform32};
@@ -34,6 +35,10 @@ pub use avc::{
 pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
     prop_oneof![
         payload(ard_auto_frame_update()).prop_map(|(_, payload)| (ArdAutoFrameUpdate::HINT, payload)),
+        payload(ard_lookup_event()).prop_map(|(_, payload)| (ArdLookupEvent::HINT, payload)),
+        payload(ard_magnify_event()).prop_map(|(_, payload)| (ArdMagnifyEvent::HINT, payload)),
+        payload(ard_page_swipe_event()).prop_map(|(_, payload)| (ArdPageSwipeEvent::HINT, payload)),
+        payload(ard_rotation_event()).prop_map(|(_, payload)| (ArdRotationEvent::HINT, payload)),
         payload(ard_set_display()).prop_map(|(_, payload)| (ArdSetDisplay::HINT, payload)),
         payload(ard_scroll_wheel_event()).prop_map(|(_, payload)| (ArdScrollWheelEvent::HINT, payload)),
         payload(ard_set_server_scaling()).prop_map(|(_, payload)| (ArdSetServerScaling::HINT, payload)),
@@ -114,6 +119,72 @@ pub fn ard_set_display() -> impl Strategy<Value = ArdSetDisplay> {
 
 pub fn ard_set_server_scaling() -> impl Strategy<Value = ArdSetServerScaling> {
     prop::num::f64::POSITIVE.prop_map(|scaling_factor| ArdSetServerScaling { scaling_factor })
+}
+
+pub fn ard_magnify_event() -> impl Strategy<Value = ArdMagnifyEvent> {
+    (prop::num::f64::ANY, prop::num::u16::ANY, prop::num::u16::ANY).prop_map(|(scale_factor, x, y)| ArdMagnifyEvent {
+        scale_factor,
+        x,
+        y,
+    })
+}
+
+pub fn ard_rotation_event() -> impl Strategy<Value = ArdRotationEvent> {
+    (prop::num::f64::ANY, prop::num::u16::ANY, prop::num::u16::ANY).prop_map(|(rotation, x, y)| ArdRotationEvent {
+        rotation,
+        x,
+        y,
+    })
+}
+
+pub fn ard_page_swipe_event() -> impl Strategy<Value = ArdPageSwipeEvent> {
+    (
+        prop::num::u32::ANY,
+        prop::num::u32::ANY,
+        prop::num::f32::ANY,
+        prop::num::f32::ANY,
+        prop::num::f32::ANY,
+        prop::num::f32::ANY,
+        prop::num::f32::ANY,
+        prop::num::f32::ANY,
+        prop::num::u32::ANY,
+        prop::num::u32::ANY,
+        prop::num::u16::ANY,
+        prop::num::u16::ANY,
+    )
+        .prop_map(
+            |(
+                motion,
+                swipe_mask,
+                progress,
+                position_x,
+                position_y,
+                velocity_x,
+                velocity_y,
+                velocity_z,
+                flag_bits,
+                flavor,
+                mouse_x,
+                mouse_y,
+            )| ArdPageSwipeEvent {
+                motion,
+                swipe_mask,
+                progress,
+                position_x,
+                position_y,
+                velocity_x,
+                velocity_y,
+                velocity_z,
+                flag_bits,
+                flavor,
+                mouse_x,
+                mouse_y,
+            },
+        )
+}
+
+pub fn ard_lookup_event() -> impl Strategy<Value = ArdLookupEvent> {
+    (prop::num::u16::ANY, prop::num::u16::ANY).prop_map(|(x, y)| ArdLookupEvent { x, y })
 }
 
 pub fn ard_server_drag_event() -> impl Strategy<Value = OwnedArdServerDragEvent> {

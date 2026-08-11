@@ -214,6 +214,12 @@ impl<'a> ReadCursor<'a> {
         f64::from_be_bytes(self.read_array::<8>())
     }
 
+    /// Reads 32-bits BE-encoded float from the underlying in-memory buffer.
+    #[track_caller]
+    pub fn read_f32(&mut self) -> f32 {
+        f32::from_be_bytes(self.read_array::<4>())
+    }
+
     /// Gets `N` elements from the underlying in-memory buffer. Does not update the internal pointer.
     ///
     /// # Panics
@@ -503,6 +509,12 @@ impl<'a> WriteCursor<'a> {
     /// Writes 64-bits BE-encoded float into the underlying in-memory buffer.
     #[track_caller]
     pub fn write_f64(&mut self, value: f64) {
+        self.write_array(&value.to_be_bytes())
+    }
+
+    /// Writes 32-bits BE-encoded float into the underlying in-memory buffer.
+    #[track_caller]
+    pub fn write_f32(&mut self, value: f32) {
         self.write_array(&value.to_be_bytes())
     }
 

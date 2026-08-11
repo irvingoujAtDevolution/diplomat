@@ -1,4 +1,7 @@
-use ironvnc::ard_impl::{ArdScrollWheelAction, ArdSetDisplayAction, ArdSetServerScalingAction};
+use ironvnc::ard_impl::{
+    ArdLookupAction, ArdMagnifyAction, ArdPageSwipeAction, ArdRotationAction, ArdScrollWheelAction,
+    ArdSetDisplayAction, ArdSetServerScalingAction,
+};
 use ironvnc::rfc6143_impl::{
     CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
@@ -82,6 +85,53 @@ pub mod ffi {
             ))))
         }
 
+        /// Send an ARD magnification gesture. The cursor position is taken from the session's tracked pointer state.
+        pub fn ard_magnify(scale_factor: f64) -> Box<Action> {
+            Box::new(Action(Some(ActionInner::ArdMagnify(super::ArdMagnifyAction {
+                scale_factor,
+            }))))
+        }
+
+        /// Send an ARD rotation gesture. The cursor position is taken from the session's tracked pointer state.
+        pub fn ard_rotation(rotation: f64) -> Box<Action> {
+            Box::new(Action(Some(ActionInner::ArdRotation(super::ArdRotationAction {
+                rotation,
+            }))))
+        }
+
+        /// Send an ARD page-swipe gesture. The cursor position is taken from the session's tracked pointer state.
+        #[expect(clippy::too_many_arguments, reason = "mirrors the PDU one-to-one")]
+        pub fn ard_page_swipe(
+            motion: u32,
+            swipe_mask: u32,
+            progress: f32,
+            position_x: f32,
+            position_y: f32,
+            velocity_x: f32,
+            velocity_y: f32,
+            velocity_z: f32,
+            flag_bits: u32,
+            flavor: u32,
+        ) -> Box<Action> {
+            Box::new(Action(Some(ActionInner::ArdPageSwipe(super::ArdPageSwipeAction {
+                motion,
+                swipe_mask,
+                progress,
+                position_x,
+                position_y,
+                velocity_x,
+                velocity_y,
+                velocity_z,
+                flag_bits,
+                flavor,
+            }))))
+        }
+
+        /// Send an ARD lookup gesture at the session's tracked pointer position.
+        pub fn ard_lookup() -> Box<Action> {
+            Box::new(Action(Some(ActionInner::ArdLookup(super::ArdLookupAction))))
+        }
+
         /// ARD-specific scroll-wheel action that mirrors the wire `ArdScrollWheelEvent`
         /// PDU field-for-field. Intended for Cocoa-side consumers that have an `NSEvent`
         /// in hand and want to forward every dimension (precise pixel deltas, phase,
@@ -149,6 +199,10 @@ pub enum ActionInner {
     TouchWheel(TouchWheelAction),
     SetArdDisplay(ArdSetDisplayAction),
     SetArdServerScaling(ArdSetServerScalingAction),
+    ArdMagnify(ArdMagnifyAction),
+    ArdRotation(ArdRotationAction),
+    ArdPageSwipe(ArdPageSwipeAction),
+    ArdLookup(ArdLookupAction),
     ArdScrollWheel(ArdScrollWheelAction),
     CutText(CutTextAction),
     ArdAvcNewVideoPacket(ironvnc::ard_avc_impl::ArdAvcNewVideoPacketAction),

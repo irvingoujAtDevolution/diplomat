@@ -12,6 +12,7 @@ mod cursor;
 mod display_info;
 mod drag_event;
 mod encoding;
+mod gesture;
 mod input_events;
 mod scroll_wheel;
 mod server_init;
@@ -37,6 +38,7 @@ pub use clipboard::{
 pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
 pub use drag_event::{ArdServerDragEvent, ArdServerDragEventPduHint, OwnedArdServerDragEvent};
 pub use encoding::{ArdMvs, Zlib16Gray, ZlibHalftone, ZlibThousands};
+pub use gesture::{ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdRotationEvent};
 pub use input_events::{ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent};
 pub use scroll_wheel::{
     ARD_SCROLL_WHEEL_EVENT_ID, ArdScrollWheelEvent, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,
@@ -46,9 +48,19 @@ pub use server_init::{ArdServerInit, ArdServerInitHint, OwnedArdServerInit};
 pub use set_display::ArdSetDisplay;
 pub use set_server_scaling::ArdSetServerScaling;
 
+pub(crate) const ARD_MSG_GESTURE_EVENT_ID: u8 = 23;
+pub const ARD_GESTURE_EVENT_MAGNIFY_ID: u16 = 3;
+pub const ARD_GESTURE_EVENT_ROTATION_ID: u16 = 5;
+pub const ARD_GESTURE_EVENT_PAGE_SWIPE_ID: u16 = 6;
+pub const ARD_GESTURE_EVENT_LOOKUP_ID: u16 = 7;
+
 #[derive(Debug)]
 pub enum ArdClientPduHint {
     ArdAutoFrameUpdate,
+    ArdLookupEvent,
+    ArdMagnifyEvent,
+    ArdPageSwipeEvent,
+    ArdRotationEvent,
     ArdSetDisplay,
     ArdScrollWheelEvent,
     ArdSetServerScaling,
@@ -58,6 +70,10 @@ impl Hint for ArdClientPduHint {
     fn as_str(&self) -> &'static str {
         match &self {
             ArdClientPduHint::ArdAutoFrameUpdate => "ArdAutoFrameUpdate",
+            ArdClientPduHint::ArdLookupEvent => "ArdLookupEvent",
+            ArdClientPduHint::ArdMagnifyEvent => "ArdMagnifyEvent",
+            ArdClientPduHint::ArdPageSwipeEvent => "ArdPageSwipeEvent",
+            ArdClientPduHint::ArdRotationEvent => "ArdRotationEvent",
             ArdClientPduHint::ArdSetDisplay => "ArdSetDisplay",
             ArdClientPduHint::ArdScrollWheelEvent => "ArdScrollWheelEvent",
             ArdClientPduHint::ArdSetServerScaling => "ArdSetServerScaling",

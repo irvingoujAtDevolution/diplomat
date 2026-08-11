@@ -33,6 +33,18 @@ internal partial struct Action
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_set_ard_server_scaling", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern Action* SetArdServerScaling(double scalingFactor);
 
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_ard_magnify", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern Action* ArdMagnify(double scaleFactor);
+
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_ard_rotation", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern Action* ArdRotation(double rotation);
+
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_ard_page_swipe", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern Action* ArdPageSwipe(uint motion, uint swipeMask, float progress, float positionX, float positionY, float velocityX, float velocityY, float velocityZ, uint flagBits, uint flavor);
+
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_ard_lookup", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern Action* ArdLookup();
+
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_ard_scroll_wheel", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern Action* ArdScrollWheel(short deltaX, short deltaY, short deltaZ, uint fixedDeltaX, uint fixedDeltaY, uint fixedDeltaZ, uint pointDeltaX, uint pointDeltaY, uint pointDeltaZ, uint scrollPhase, uint momentumPhase, uint scrollCount, uint flags);
 

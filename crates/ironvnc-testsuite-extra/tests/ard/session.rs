@@ -3,14 +3,16 @@ use core::fmt::Debug;
 use aes::cipher::{Array, InOutBuf};
 use cts::{Decrypt as _, EcbCs2};
 use ironard_impl::{
-    AES128_KEY_LEN, ARD_REQUEST_CLIPBOARD_SESSION_ID, ArdAutoPasteboardAction, MAX_CLIPBOARD_SIZE, SetViewerInfoAction,
-    compress_ard_clipboard_data, decompress_ard_clipboard_data,
+    AES128_KEY_LEN, ARD_REQUEST_CLIPBOARD_SESSION_ID, ArdAutoPasteboardAction, ArdLookupAction, ArdMagnifyAction,
+    ArdPageSwipeAction, ArdRotationAction, MAX_CLIPBOARD_SIZE, SetViewerInfoAction, compress_ard_clipboard_data,
+    decompress_ard_clipboard_data,
 };
 use ironard_pdu::{
     ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID, ARD_SCROLL_WHEEL_EVENT_ID, ArdAutoPasteboard,
     ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdDisplay, ArdDisplayInfo,
-    ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard,
-    ArdServerClipboardResponse, ArdServerDragEvent, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo,
+    ArdEncryptedInputEvent, ArdKeyEvent, ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdPointerEvent,
+    ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse,
+    ArdServerDragEvent, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_core::{
@@ -254,6 +256,125 @@ fn handle_mouse_wheel_action() {
         &mut out,
     );
 
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_magnify_action_uses_scaled_pointer_position() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+    let mut out = WriteBuf::new();
+
+    session.ctx_mut().current_display_mut().scale_factor = 2.0;
+    let (ready_to_process, session_events) = session_perform_action(
+        &mut session,
+        MovePointerAction { x: 42, y: 84 },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("MovePointerAction should be handled");
+    assert_eq!(session_events.len(), 0);
+    out.clear();
+
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        ArdMagnifyAction { scale_factor: 1.25 },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("ArdMagnifyAction should be handled");
+
+    assert_encoded_expected_message(
+        ArdMagnifyEvent {
+            scale_factor: 1.25,
+            x: 21,
+            y: 42,
+        },
+        &mut out,
+    );
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_rotation_action() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+    let mut out = WriteBuf::new();
+
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        ArdRotationAction { rotation: 0.5 },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("ArdRotationAction should be handled");
+
+    assert_encoded_expected_message(
+        ArdRotationEvent {
+            rotation: 0.5,
+            x: 0,
+            y: 0,
+        },
+        &mut out,
+    );
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_page_swipe_action() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+    let mut out = WriteBuf::new();
+
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        ArdPageSwipeAction {
+            motion: 1,
+            swipe_mask: 2,
+            progress: 0.25,
+            position_x: 3.0,
+            position_y: 4.0,
+            velocity_x: 5.0,
+            velocity_y: 6.0,
+            velocity_z: 7.0,
+            flag_bits: 8,
+            flavor: 9,
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("ArdPageSwipeAction should be handled");
+
+    assert_encoded_expected_message(
+        ArdPageSwipeEvent {
+            motion: 1,
+            swipe_mask: 2,
+            progress: 0.25,
+            position_x: 3.0,
+            position_y: 4.0,
+            velocity_x: 5.0,
+            velocity_y: 6.0,
+            velocity_z: 7.0,
+            flag_bits: 8,
+            flavor: 9,
+            mouse_x: 0,
+            mouse_y: 0,
+        },
+        &mut out,
+    );
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_lookup_action() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+    let mut out = WriteBuf::new();
+
+    let (_, session_events) = session_perform_action(&mut session, ArdLookupAction, ready_to_process, &mut out)
+        .expect("ArdLookupAction should be handled");
+
+    assert_encoded_expected_message(ArdLookupEvent { x: 0, y: 0 }, &mut out);
     assert_eq!(out.filled_len(), 0);
     assert_eq!(session_events.len(), 0);
 }

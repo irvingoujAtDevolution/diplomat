@@ -5,10 +5,10 @@ use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
     ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID, ARD_SCROLL_WHEEL_EVENT_ID, ArdAutoFrameUpdate,
     ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem,
-    ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard,
-    ArdServerClipboardResponse, ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
-    ArdStateChangeEvent, ArdViewerInfo, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,
-    NSEVENT_PHASE_NONE,
+    ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent,
+    ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse,
+    ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo,
+    NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_compression::zlib::{
@@ -75,6 +75,10 @@ impl SessionPreset for ArdPreset {
         session.register_action_handler(make_action_handler(on_set_clipboard_sync));
         session.register_action_handler(make_action_handler(on_ard_set_display_action));
         session.register_action_handler(make_action_handler(on_ard_set_server_scaling_action));
+        session.register_action_handler(make_action_handler(on_ard_magnify_action));
+        session.register_action_handler(make_action_handler(on_ard_rotation_action));
+        session.register_action_handler(make_action_handler(on_ard_page_swipe_action));
+        session.register_action_handler(make_action_handler(on_ard_lookup_action));
         session.register_action_handler(make_action_handler(on_ard_scroll_wheel_action));
 
         let source_pixel_format = CheckedPixelFormat::new(session.ctx().current_display().pixel_format)
@@ -511,23 +515,25 @@ pub struct ArdScrollWheelAction {
 
 impl SessionAction for ArdScrollWheelAction {}
 
-fn on_ard_scroll_wheel_action(
-    action: ArdScrollWheelAction,
-    ctx: &mut SessionCtx,
-    out: &mut WriteBuf,
-) -> SessionResult<()> {
+fn scaled_pointer_position(ctx: &SessionCtx) -> (u16, u16) {
     let scale_factor = ctx.current_display().scale_factor;
 
     #[expect(
         clippy::as_conversions,
         reason = "there is no other way when working with float <-> an integer type conversions"
     )]
-    let (scaled_x_position, scaled_y_position) = {
-        (
-            (ctx.pointer.x as f64 / scale_factor).round() as u16,
-            (ctx.pointer.y as f64 / scale_factor).round() as u16,
-        )
-    };
+    (
+        (ctx.pointer.x as f64 / scale_factor).round() as u16,
+        (ctx.pointer.y as f64 / scale_factor).round() as u16,
+    )
+}
+
+fn on_ard_scroll_wheel_action(
+    action: ArdScrollWheelAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let (scaled_x_position, scaled_y_position) = scaled_pointer_position(ctx);
 
     let ArdScrollWheelAction {
         delta_x,
@@ -566,6 +572,105 @@ fn on_ard_scroll_wheel_action(
     }
     .encode_buf(out)?;
 
+    Ok(())
+}
+
+/// Direct ARD magnification action. The cursor position is taken from the session's tracked pointer state.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ArdMagnifyAction {
+    pub scale_factor: f64,
+}
+
+impl SessionAction for ArdMagnifyAction {}
+
+fn on_ard_magnify_action(
+    ArdMagnifyAction { scale_factor }: ArdMagnifyAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let (x, y) = scaled_pointer_position(ctx);
+    ArdMagnifyEvent { scale_factor, x, y }.encode_buf(out)?;
+    Ok(())
+}
+
+/// Direct ARD rotation action. The cursor position is taken from the session's tracked pointer state.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ArdRotationAction {
+    pub rotation: f64,
+}
+
+impl SessionAction for ArdRotationAction {}
+
+fn on_ard_rotation_action(
+    ArdRotationAction { rotation }: ArdRotationAction,
+    ctx: &mut SessionCtx,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    let (x, y) = scaled_pointer_position(ctx);
+    ArdRotationEvent { rotation, x, y }.encode_buf(out)?;
+    Ok(())
+}
+
+/// Direct ARD page-swipe action. The cursor position is taken from the session's tracked pointer state.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ArdPageSwipeAction {
+    pub motion: u32,
+    pub swipe_mask: u32,
+    pub progress: f32,
+    pub position_x: f32,
+    pub position_y: f32,
+    pub velocity_x: f32,
+    pub velocity_y: f32,
+    pub velocity_z: f32,
+    pub flag_bits: u32,
+    pub flavor: u32,
+}
+
+impl SessionAction for ArdPageSwipeAction {}
+
+fn on_ard_page_swipe_action(action: ArdPageSwipeAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let (mouse_x, mouse_y) = scaled_pointer_position(ctx);
+    let ArdPageSwipeAction {
+        motion,
+        swipe_mask,
+        progress,
+        position_x,
+        position_y,
+        velocity_x,
+        velocity_y,
+        velocity_z,
+        flag_bits,
+        flavor,
+    } = action;
+
+    ArdPageSwipeEvent {
+        motion,
+        swipe_mask,
+        progress,
+        position_x,
+        position_y,
+        velocity_x,
+        velocity_y,
+        velocity_z,
+        flag_bits,
+        flavor,
+        mouse_x,
+        mouse_y,
+    }
+    .encode_buf(out)?;
+
+    Ok(())
+}
+
+/// Direct ARD lookup action at the session's tracked pointer position.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ArdLookupAction;
+
+impl SessionAction for ArdLookupAction {}
+
+fn on_ard_lookup_action(_: ArdLookupAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
+    let (x, y) = scaled_pointer_position(ctx);
+    ArdLookupEvent { x, y }.encode_buf(out)?;
     Ok(())
 }
 

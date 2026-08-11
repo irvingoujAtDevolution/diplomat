@@ -7,10 +7,10 @@ use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientInit, ArdClientInitHint, ArdClientPduHint, ArdClipboardData,
     ArdClipboardFlavor, ArdClipboardHint, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay,
     ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent,
-    ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse,
-    ArdServerDragEvent, ArdServerDragEventPduHint, ArdServerInit, ArdServerInitHint, ArdSetDisplay,
-    ArdSetServerScaling, ArdStateChange, ArdStateChangeHint, ArdViewerInfo, ArdViewerInfoHint, CursorPduHint,
-    DisplayInfoPduHint,
+    ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent,
+    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint,
+    ArdServerInit, ArdServerInitHint, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeHint,
+    ArdViewerInfo, ArdViewerInfoHint, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_consumed_equal_frame_length_property, frame_length_tests};
 use proptest::proptest;
@@ -21,6 +21,10 @@ fn consume_as_much_as_advertised() {
         if let Some(hint) = ironvnc_core::hint_downcast::<ArdClientPduHint>(hint) {
             match hint {
                 ArdClientPduHint::ArdAutoFrameUpdate => assert_consumed_equal_frame_length_property::<ArdAutoFrameUpdate>(&payload),
+                ArdClientPduHint::ArdLookupEvent => assert_consumed_equal_frame_length_property::<ArdLookupEvent>(&payload),
+                ArdClientPduHint::ArdMagnifyEvent => assert_consumed_equal_frame_length_property::<ArdMagnifyEvent>(&payload),
+                ArdClientPduHint::ArdPageSwipeEvent => assert_consumed_equal_frame_length_property::<ArdPageSwipeEvent>(&payload),
+                ArdClientPduHint::ArdRotationEvent => assert_consumed_equal_frame_length_property::<ArdRotationEvent>(&payload),
                 ArdClientPduHint::ArdSetDisplay => assert_consumed_equal_frame_length_property::<ArdSetDisplay>(&payload),
                 ArdClientPduHint::ArdScrollWheelEvent => assert_consumed_equal_frame_length_property::<ArdScrollWheelEvent>(&payload),
                 ArdClientPduHint::ArdSetServerScaling => assert_consumed_equal_frame_length_property::<ArdSetServerScaling>(&payload),
@@ -87,6 +91,10 @@ frame_length_tests! {
     generator_module: ard,
     ard_display;
     ard_auto_frame_update;
+    ard_lookup_event;
+    ard_magnify_event;
+    ard_page_swipe_event;
+    ard_rotation_event;
     ard_set_display;
     ard_scroll_wheel_event;
     ard_set_server_scaling;

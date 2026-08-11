@@ -7,13 +7,56 @@ use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientInit, ArdClientInitHint, ArdClientPduHint, ArdClipboardData,
     ArdClipboardFlavor, ArdClipboardHint, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay,
     ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent,
-    ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse,
-    ArdServerDragEvent, ArdServerDragEventPduHint, ArdServerInit, ArdServerInitHint, ArdSetDisplay,
-    ArdSetServerScaling, ArdStateChange, ArdStateChangeHint, ArdViewerInfo, ArdViewerInfoHint, CursorPduHint,
-    DisplayInfoPduHint,
+    ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent,
+    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint,
+    ArdServerInit, ArdServerInitHint, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeHint,
+    ArdViewerInfo, ArdViewerInfoHint, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_decode_encode_round_trip_property, encode_decode_round_trip_tests};
 use proptest::proptest;
+
+fn assert_gesture_header(message: impl ironvnc_core::Encode, expected: [u8; 8]) {
+    let encoded = message.encode_vec().expect("gesture event should encode");
+    assert_eq!(&encoded[..8], expected);
+}
+
+#[test]
+fn gesture_events_use_ard_wire_subtypes_and_sizes() {
+    assert_gesture_header(
+        ArdMagnifyEvent {
+            scale_factor: 1.0,
+            x: 0,
+            y: 0,
+        },
+        [23, 0, 0, 16, 0, 1, 0, 3],
+    );
+    assert_gesture_header(
+        ArdRotationEvent {
+            rotation: 1.0,
+            x: 0,
+            y: 0,
+        },
+        [23, 0, 0, 16, 0, 1, 0, 5],
+    );
+    assert_gesture_header(
+        ArdPageSwipeEvent {
+            motion: 0,
+            swipe_mask: 0,
+            progress: 0.0,
+            position_x: 0.0,
+            position_y: 0.0,
+            velocity_x: 0.0,
+            velocity_y: 0.0,
+            velocity_z: 0.0,
+            flag_bits: 0,
+            flavor: 0,
+            mouse_x: 0,
+            mouse_y: 0,
+        },
+        [23, 0, 0, 48, 0, 1, 0, 6],
+    );
+    assert_gesture_header(ArdLookupEvent { x: 0, y: 0 }, [23, 0, 0, 8, 0, 1, 0, 7]);
+}
 
 #[test]
 fn any_payload() {
@@ -21,6 +64,10 @@ fn any_payload() {
         if let Some(hint) = ironvnc_core::hint_downcast::<ArdClientPduHint>(hint) {
             match hint {
                 ArdClientPduHint::ArdAutoFrameUpdate => assert_decode_encode_round_trip_property::<ArdAutoFrameUpdate>(&payload),
+                ArdClientPduHint::ArdLookupEvent => assert_decode_encode_round_trip_property::<ArdLookupEvent>(&payload),
+                ArdClientPduHint::ArdMagnifyEvent => assert_decode_encode_round_trip_property::<ArdMagnifyEvent>(&payload),
+                ArdClientPduHint::ArdPageSwipeEvent => assert_decode_encode_round_trip_property::<ArdPageSwipeEvent>(&payload),
+                ArdClientPduHint::ArdRotationEvent => assert_decode_encode_round_trip_property::<ArdRotationEvent>(&payload),
                 ArdClientPduHint::ArdSetDisplay => assert_decode_encode_round_trip_property::<ArdSetDisplay>(&payload),
                 ArdClientPduHint::ArdScrollWheelEvent => assert_decode_encode_round_trip_property::<ArdScrollWheelEvent>(&payload),
                 ArdClientPduHint::ArdSetServerScaling => assert_decode_encode_round_trip_property::<ArdSetServerScaling>(&payload),
@@ -87,6 +134,10 @@ encode_decode_round_trip_tests! {
     generator_module: ard,
     ard_display;
     ard_auto_frame_update;
+    ard_lookup_event;
+    ard_magnify_event;
+    ard_page_swipe_event;
+    ard_rotation_event;
     ard_set_display;
     ard_scroll_wheel_event;
     ard_set_server_scaling;

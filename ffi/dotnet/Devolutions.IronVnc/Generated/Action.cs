@@ -161,6 +161,54 @@ public partial class Action: IDisposable
     /// <returns>
     /// A <c>Action</c> allocated on Rust side.
     /// </returns>
+    public static Action ArdMagnify(double scaleFactor)
+    {
+        unsafe
+        {
+            Raw.Action* result = Raw.Action.ArdMagnify(scaleFactor);
+            return new Action(result);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action ArdRotation(double rotation)
+    {
+        unsafe
+        {
+            Raw.Action* result = Raw.Action.ArdRotation(rotation);
+            return new Action(result);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action ArdPageSwipe(uint motion, uint swipeMask, float progress, float positionX, float positionY, float velocityX, float velocityY, float velocityZ, uint flagBits, uint flavor)
+    {
+        unsafe
+        {
+            Raw.Action* result = Raw.Action.ArdPageSwipe(motion, swipeMask, progress, positionX, positionY, velocityX, velocityY, velocityZ, flagBits, flavor);
+            return new Action(result);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action ArdLookup()
+    {
+        unsafe
+        {
+            Raw.Action* result = Raw.Action.ArdLookup();
+            return new Action(result);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
     public static Action ArdScrollWheel(short deltaX, short deltaY, short deltaZ, uint fixedDeltaX, uint fixedDeltaY, uint fixedDeltaZ, uint pointDeltaX, uint pointDeltaY, uint pointDeltaZ, uint scrollPhase, uint momentumPhase, uint scrollCount, uint flags)
     {
         unsafe

@@ -84,6 +84,10 @@ pub mod ffi {
                 super::action::ActionInner::TouchWheel(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::SetArdDisplay(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::SetArdServerScaling(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::ArdMagnify(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::ArdRotation(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::ArdPageSwipe(action) => self.0.process_action(action, out, token)?,
+                super::action::ActionInner::ArdLookup(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::ArdScrollWheel(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::CutText(action) => self.0.process_action(action, out, token)?,
                 super::action::ActionInner::ArdAvcNewVideoPacket(action) => {
