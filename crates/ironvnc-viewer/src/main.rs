@@ -8,7 +8,7 @@ use std::{env, io};
 
 use anyhow::Context as _;
 use clap::Parser as _;
-use ironvnc::connector::GenericAuthIdentity;
+use ironvnc::connector::{GenericAuthIdentity, PreconnectionBlob};
 use ironvnc_cfg::jpeg_quality_level_to_encoding_id;
 use ironvnc_softbuffer::Frontend;
 use ironvnc_viewer::chat::NativeChatFactory;
@@ -199,6 +199,9 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         quality_mode: args.ard_quality_mode,
         resolution_quality: args.resolution_quality,
         source_pixel_format: args.pixel_format,
+        preconnection_blob: args
+            .preconnection_blob
+            .map(|payload| PreconnectionBlob::new(args.preconnection_id, payload)),
         is_vmrc: args.vmid.is_some(),
         request_shared_session: args.request_shared_session,
         sharing_approval_mode: args.sharing_approval_mode.0,

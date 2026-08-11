@@ -165,6 +165,30 @@ public partial class ClientConnector: IDisposable
     }
 
     /// <exception cref="IronVncException"></exception>
+    public void SetPreconnectionBlob(uint preconnectionId, string preconnectionBlob)
+    {
+        unsafe
+        {
+            if (_inner.IsNull)
+            {
+                throw new ObjectDisposedException("ClientConnector");
+            }
+            if (preconnectionBlob == null) throw new ArgumentNullException(nameof(preconnectionBlob));
+            byte[] preconnectionBlobBytes = Diplomat.Utf8.Clone(preconnectionBlob);
+            fixed (byte* preconnectionBlobPtr = preconnectionBlobBytes)
+            {
+                var result = Raw.ClientConnector.SetPreconnectionBlob(AsFFI(), preconnectionId, new DiplomatSliceU8 { Ptr = preconnectionBlobPtr, Len = (nuint)preconnectionBlobBytes.Length });
+                GC.KeepAlive(this);
+                if (!result.IsOk)
+                {
+                    throw new IronVncException(new IronVncError(result.Err));
+                }
+                return;
+            }
+        }
+    }
+
+    /// <exception cref="IronVncException"></exception>
     public nuint Step(byte[] input, WriteBuf output)
     {
         unsafe

@@ -17,7 +17,7 @@ use ironvnc::ard_avc_impl::{
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
 use ironvnc::ard_pdu::ArdServerInit;
 use ironvnc::chat::action::ChatAction;
-use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
+use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity, PreconnectionBlob};
 use ironvnc::core::{Encode as _, EncodingId, PixelFormat, SecurityType, StaticName as _, WriteBuf, cast_int};
 use ironvnc::file_transfer::WinPathBuf;
 use ironvnc::file_transfer::action::{
@@ -101,6 +101,7 @@ pub struct SessionOptions {
     pub quality_mode: ArdQualityMode,
     pub resolution_quality: ResolutionQuality,
     pub source_pixel_format: Option<PixelFormat>,
+    pub preconnection_blob: Option<PreconnectionBlob>,
     pub is_vmrc: bool,
     pub request_shared_session: bool,
     pub sharing_approval_mode: AccessMode,
@@ -149,6 +150,14 @@ type CompatWsType = With<
     fn(Vec<u8>) -> Ready<Result<tungstenite::Message, tungstenite::Error>>,
 >;
 
+struct IdracTunnelOptions {
+    preconnection_blob: Option<PreconnectionBlob>,
+    force_ws_port: bool,
+    force_firmware_v7: bool,
+    request_shared_session: bool,
+    sharing_approval_mode: AccessMode,
+}
+
 impl TunnelSettings {
     /// Connect to the platform-specific tunnel.
     async fn connect_to_tunnel(
@@ -156,6 +165,7 @@ impl TunnelSettings {
         host: String,
         port: u16,
         auth_identity: GenericAuthIdentity,
+        preconnection_blob: Option<PreconnectionBlob>,
     ) -> anyhow::Result<(
         ConnectionResult,
         LocalTokioFramed<ErasedReadWrite>,
@@ -163,7 +173,8 @@ impl TunnelSettings {
     )> {
         match self {
             TunnelSettings::Vmrc { vmid } => {
-                let (connection_result, erased) = Self::connect_to_vmrc_tunnel(host, auth_identity, vmid).await?;
+                let (connection_result, erased) =
+                    Self::connect_to_vmrc_tunnel(host, auth_identity, preconnection_blob, vmid).await?;
 
                 Ok((connection_result, erased, None))
             }
@@ -177,10 +188,13 @@ impl TunnelSettings {
                     host,
                     port,
                     auth_identity,
-                    force_ws_port,
-                    force_firmware_v7,
-                    request_shared_session,
-                    sharing_approval_mode,
+                    IdracTunnelOptions {
+                        preconnection_blob,
+                        force_ws_port,
+                        force_firmware_v7,
+                        request_shared_session,
+                        sharing_approval_mode,
+                    },
                 )
                 .await
             }
@@ -190,6 +204,7 @@ impl TunnelSettings {
     async fn connect_to_vmrc_tunnel(
         host: String,
         auth_identity: GenericAuthIdentity,
+        preconnection_blob: Option<PreconnectionBlob>,
         vmid: String,
     ) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>)> {
         let https_client = VmrcHttpsClient::start_session(
@@ -223,7 +238,7 @@ impl TunnelSettings {
 
         // The tunnel transport is always TLS/WebSocket; the `transport_upgraded` flag from connect_vnc
         // is therefore irrelevant here (the caller marks tunnel captures unreplayable).
-        let (connection_result, erased, _) = connect_vnc(host, auth_identity, framed).await?;
+        let (connection_result, erased, _) = connect_vnc(host, auth_identity, preconnection_blob, framed).await?;
         Ok((connection_result, erased))
     }
 
@@ -231,15 +246,20 @@ impl TunnelSettings {
         host: String,
         port: u16,
         auth_identity: GenericAuthIdentity,
-        force_ws_port: bool,
-        force_firmware_v7: bool,
-        request_shared_session: bool,
-        sharing_approval_mode: AccessMode,
+        options: IdracTunnelOptions,
     ) -> anyhow::Result<(
         ConnectionResult,
         LocalTokioFramed<ErasedReadWrite>,
         Option<IdracConnectionResult>,
     )> {
+        let IdracTunnelOptions {
+            preconnection_blob,
+            force_ws_port,
+            force_firmware_v7,
+            request_shared_session,
+            sharing_approval_mode,
+        } = options;
+
         let http_client = IdracHttpsClient::get_kvm_session_info(
             host.clone(),
             port,
@@ -274,7 +294,7 @@ impl TunnelSettings {
 
         trace!("WSS connection established");
 
-        let (connection_result, erased, _) = connect_vnc(host, auth_identity, framed).await?;
+        let (connection_result, erased, _) = connect_vnc(host, auth_identity, preconnection_blob, framed).await?;
         let mut idrac_connection_result = None;
 
         let erased: Box<dyn Any> = erased.into_inner_no_leftover();
@@ -399,9 +419,16 @@ impl VncSession {
 
         info!(%host, %port, "Connecting to server...");
 
-        let connect_result = connect(host.clone(), port, auth_identity, tunnel_settings, &options.dump)
-            .await
-            .context("connect");
+        let connect_result = connect(
+            host.clone(),
+            port,
+            auth_identity,
+            options.preconnection_blob.clone(),
+            tunnel_settings,
+            &options.dump,
+        )
+        .await
+        .context("connect");
 
         let (connection_result, mut framed, idrac_data, transport_upgraded, open_handle) = match connect_result {
             Ok(value) => value,
@@ -495,6 +522,7 @@ async fn connect(
     host: String,
     port: u16,
     auth_identity: GenericAuthIdentity,
+    preconnection_blob: Option<PreconnectionBlob>,
     tunnel_settings: Option<TunnelSettings>,
     dump: &Dump,
 ) -> anyhow::Result<(
@@ -537,13 +565,15 @@ async fn connect(
 
             trace!("TCP connection established");
 
-            let (connection_result, erased, transport_upgraded) = connect_vnc(host, auth_identity, framed).await?;
+            let (connection_result, erased, transport_upgraded) =
+                connect_vnc(host, auth_identity, preconnection_blob, framed).await?;
 
             Ok((connection_result, erased, None, transport_upgraded, open_handle))
         }
         Some(tunnel_settings) => {
-            let (connection_result, framed, idrac) =
-                tunnel_settings.connect_to_tunnel(host, port, auth_identity).await?;
+            let (connection_result, framed, idrac) = tunnel_settings
+                .connect_to_tunnel(host, port, auth_identity, preconnection_blob)
+                .await?;
             // Tunnels run over TLS/WebSocket; their captures are not wire-level replayable, and the
             // raw stream is not recorded, so there is no deferred .vnc handle.
             Ok((connection_result, framed, idrac, true, None))
@@ -557,6 +587,7 @@ async fn connect(
 async fn connect_vnc<S>(
     host: String,
     auth_identity: GenericAuthIdentity,
+    preconnection_blob: Option<PreconnectionBlob>,
     mut framed: LocalTokioFramed<S>,
 ) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>, bool)>
 where
@@ -569,6 +600,9 @@ where
         Box::new(IronServerInitDecoderProvider),
         Box::new(IronSecurityResultDecoderProvider),
     );
+    if let Some(blob) = preconnection_blob {
+        connector.set_preconnection_blob(blob)?;
+    }
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)
         .await

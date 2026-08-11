@@ -47,6 +47,8 @@ export const sharingApprovalMode = (mode: string) => new Extension('sharing_appr
 
 export const ardQualityMode = (mode: string) => new Extension('ard_quality_mode', mode);
 
+export const preconnectionBlob = (blob: string, id = 0) => new Extension('preconnection_blob', [blob, id]);
+
 export const wheelSpeedFactor = (factor: number) => new Extension('wheel_speed_factor', factor);
 
 export const dynamicResizingSupportedCallback = (callback: DynamicResizingSupportedCallback) =>

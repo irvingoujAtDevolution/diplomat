@@ -26,6 +26,14 @@ pub struct Args {
     #[arg(long)]
     pub password: Option<Secret<String>>,
 
+    /// Send this UTF-8 string as a PCB v2 preconnection blob before the RFB handshake.
+    #[arg(long)]
+    pub preconnection_blob: Option<String>,
+
+    /// Identifier to include in the PCB v2 preconnection PDU.
+    #[arg(long, default_value_t = 0, requires = "preconnection_blob")]
+    pub preconnection_id: u32,
+
     /// Disable Cursor pseudo-encoding support
     ///
     /// UltraVNC, TightVNC and ARD servers don't draw the cursor into the framebuffer when the

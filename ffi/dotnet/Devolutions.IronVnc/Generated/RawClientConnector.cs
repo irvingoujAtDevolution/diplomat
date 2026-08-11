@@ -18,6 +18,9 @@ internal partial struct ClientConnector
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "ClientConnector_next_frame_info", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern NextFrameInfo* NextFrameInfo(ClientConnector* handle);
 
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "ClientConnector_set_preconnection_blob", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern DiplomatResultVoidIronVncError SetPreconnectionBlob(ClientConnector* handle, uint preconnectionId, DiplomatSliceU8 preconnectionBlob);
+
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "ClientConnector_step", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern DiplomatResultNUIntIronVncError Step(ClientConnector* handle, DiplomatSliceU8 input, WriteBuf* output);
 

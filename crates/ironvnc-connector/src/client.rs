@@ -10,8 +10,8 @@ use tracing::{debug, warn};
 
 use crate::{
     AuthenticatedData, ClientInitCreator, ConnectorError, ConnectorErrorExt as _, ConnectorResult, NextFrameInfo,
-    SecurityHandshake, SecurityResult, SecurityResultDecoder, SecurityResultDecoderProvider, Sequence,
-    ServerInitDecoder, ServerInitDecoderProvider, ServerRsaPublicKey, State, TransportUpgrade,
+    PreconnectionBlob, SecurityHandshake, SecurityResult, SecurityResultDecoder, SecurityResultDecoderProvider,
+    Sequence, ServerInitDecoder, ServerInitDecoderProvider, ServerRsaPublicKey, State, TransportUpgrade,
 };
 
 #[derive(Default, Debug)]
@@ -19,6 +19,9 @@ pub enum ClientConnectorState {
     #[default]
     Failed,
 
+    SendPreconnectionBlob {
+        blob: PreconnectionBlob,
+    },
     ExchangeVersion,
     ExchangeSecurity {
         version: ProtocolVersion,
@@ -83,6 +86,7 @@ impl State for ClientConnectorState {
     fn name(&self) -> &'static str {
         match self {
             Self::Failed => "Failed",
+            Self::SendPreconnectionBlob { .. } => "SendPreconnectionBlob",
             Self::ExchangeVersion => "ExchangeVersion",
             Self::ExchangeSecurity { .. } => "ExchangeSecurity",
             Self::SecurityHandshake { .. } => "SecurityHandshake",
@@ -174,9 +178,25 @@ impl ClientConnector {
         }
     }
 
+    /// Configures a version 2 preconnection PDU to be sent before receiving the server's RFB
+    /// protocol version.
+    ///
+    /// This must be called before starting the connector.
+    pub fn set_preconnection_blob(&mut self, blob: PreconnectionBlob) -> ConnectorResult<()> {
+        if !matches!(self.state, ClientConnectorState::ExchangeVersion) {
+            return Err(ConnectorError::general(
+                "preconnection blob can only be configured before starting the connector",
+            ));
+        }
+
+        self.state = ClientConnectorState::SendPreconnectionBlob { blob };
+        Ok(())
+    }
+
     pub fn version(&self) -> Option<ProtocolVersion> {
         match self.state {
             ClientConnectorState::Failed => None,
+            ClientConnectorState::SendPreconnectionBlob { .. } => None,
             ClientConnectorState::ExchangeVersion => None,
             ClientConnectorState::ExchangeSecurity { version } => Some(version),
             ClientConnectorState::SecurityHandshake { version, .. } => Some(version),
@@ -190,6 +210,7 @@ impl ClientConnector {
     pub fn security_type(&self) -> Option<SecurityType> {
         match self.state {
             ClientConnectorState::Failed => None,
+            ClientConnectorState::SendPreconnectionBlob { .. } => None,
             ClientConnectorState::ExchangeVersion => None,
             ClientConnectorState::ExchangeSecurity { .. } => None,
             ClientConnectorState::SecurityHandshake { ref handshake, .. } => Some(handshake.security_type()),
@@ -292,6 +313,10 @@ impl Sequence for ClientConnector {
         let (written, next_state) = match core::mem::take(&mut self.state) {
             ClientConnectorState::Failed => return Err(ConnectorError::general("connector in failed state")),
 
+            ClientConnectorState::SendPreconnectionBlob { blob } => {
+                let written = blob.write_to(output)?;
+                (written, ClientConnectorState::ExchangeVersion)
+            }
             ClientConnectorState::ExchangeVersion => {
                 //= https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
                 //# Handshaking begins by the server sending the client a ProtocolVersion
@@ -523,6 +548,7 @@ impl Sequence for ClientConnector {
     fn next_frame_info(&self) -> Option<NextFrameInfo> {
         match self.state {
             ClientConnectorState::Failed => None,
+            ClientConnectorState::SendPreconnectionBlob { .. } => None,
             ClientConnectorState::ExchangeVersion => Some(expect_next_frame!(ProtocolVersion)),
             ClientConnectorState::ExchangeSecurity { version, .. } => {
                 if version >= ProtocolVersion::V3_7 {
@@ -622,5 +648,86 @@ pub trait SecuritySelector: Send + Sync + Debug {
 impl Clone for Box<dyn SecuritySelector> {
     fn clone(&self) -> Self {
         self.boxed_clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::borrow::ToOwned as _;
+    use alloc::boxed::Box;
+
+    use ironvnc_core::{SecurityType, WriteBuf};
+    use ironvnc_rfc6143_pdu::initialisation::ClientInit;
+
+    use super::{
+        ClientConnector, ClientInitCreator, ConnectorResult, GenericAuthIdentity, PreconnectionBlob, ProtocolVersion,
+        SecurityHandshake, SecurityResultDecoder, SecurityResultDecoderProvider, SecuritySelector, ServerInitDecoder,
+        ServerInitDecoderProvider,
+    };
+    use crate::Sequence as _;
+
+    #[derive(Debug)]
+    struct Unused;
+
+    impl SecuritySelector for Unused {
+        fn select_security(
+            &self,
+            _types: &[SecurityType],
+            _version: ProtocolVersion,
+            _auth_identity: &mut GenericAuthIdentity,
+        ) -> ConnectorResult<Option<Box<dyn SecurityHandshake<SecurityType>>>> {
+            unreachable!("the test only sends the preconnection PDU")
+        }
+
+        fn boxed_clone(&self) -> Box<dyn SecuritySelector> {
+            Box::new(Self)
+        }
+    }
+
+    impl ClientInitCreator for Unused {
+        fn create(&self, _protocol_version: ProtocolVersion) -> Box<dyn ClientInit> {
+            unreachable!("the test only sends the preconnection PDU")
+        }
+    }
+
+    impl ServerInitDecoderProvider for Unused {
+        fn create(
+            &self,
+            _protocol_version: ProtocolVersion,
+            _security_type: SecurityType,
+        ) -> Box<dyn ServerInitDecoder> {
+            unreachable!("the test only sends the preconnection PDU")
+        }
+    }
+
+    impl SecurityResultDecoderProvider for Unused {
+        fn create(
+            &self,
+            _protocol_version: ProtocolVersion,
+            _security_type: SecurityType,
+        ) -> Box<dyn SecurityResultDecoder> {
+            unreachable!("the test only sends the preconnection PDU")
+        }
+    }
+
+    #[test]
+    fn sends_preconnection_blob_before_reading_the_rfb_version() {
+        let mut connector = ClientConnector::new(
+            GenericAuthIdentity::default(),
+            Box::new(Unused),
+            Box::new(Unused),
+            Box::new(Unused),
+            Box::new(Unused),
+        );
+        connector
+            .set_preconnection_blob(PreconnectionBlob::new(0, "route".to_owned()))
+            .unwrap();
+
+        assert!(connector.next_frame_info().is_none());
+
+        let mut output = WriteBuf::new();
+        assert_eq!(connector.step_no_input(&mut output).unwrap(), 30);
+        assert_eq!(&output.filled()[8..12], &2u32.to_le_bytes());
+        assert!(connector.next_frame_info().is_some());
     }
 }

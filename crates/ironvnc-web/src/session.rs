@@ -14,7 +14,7 @@ use gloo_net::websocket;
 use gloo_net::websocket::futures::WebSocket;
 use iron_remote_desktop::{CursorStyle, DesktopSize, Extension, IronErrorKind};
 use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, SetViewerInfoAction};
-use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity};
+use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity, PreconnectionBlob};
 use ironvnc::core::{EncodingId, PixelFormat, Secret, SecurityType, WriteBuf};
 use ironvnc::graphics::{PixelLayout, Region};
 use ironvnc::idrac_pdu::AccessMode;
@@ -51,6 +51,23 @@ use crate::cursor::{JsSetCursorStyleCallback, encode_cursor};
 use crate::error::IronError;
 use crate::input::{InputEvent, InputTransaction};
 
+fn parse_preconnection_blob(value: JsValue) -> Option<PreconnectionBlob> {
+    if let Some(blob) = value.as_string() {
+        return Some(PreconnectionBlob::new(0, blob));
+    }
+
+    let values = js_sys::Array::from(&value);
+    let blob = values.get(0).as_string()?;
+    let id = values.get(1).as_f64()?;
+    if !(0.0..=f64::from(u32::MAX)).contains(&id) || id.fract() != 0.0 {
+        return None;
+    }
+
+    #[expect(clippy::as_conversions, reason = "the ID is range-checked above")]
+    let id = id as u32;
+    Some(PreconnectionBlob::new(id, blob))
+}
+
 #[derive(Clone)]
 struct SessionOptions {
     pub enable_cursor: bool,
@@ -66,6 +83,7 @@ struct SessionOptions {
     pub force_ws_port: bool,
     pub force_firmware_v7: bool,
     pub ard_quality_mode: ArdQualityMode,
+    pub preconnection_blob: Option<PreconnectionBlob>,
 }
 
 #[derive(Clone)]
@@ -119,6 +137,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                 force_ws_port: false,
                 force_firmware_v7: false,
                 ard_quality_mode: ArdQualityMode::default(),
+                preconnection_blob: None,
             },
         })))
     }
@@ -269,6 +288,12 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                     Err(err) => error!(?err)
                 }
             };
+            |preconnection_blob: JsValue| {
+                match parse_preconnection_blob(preconnection_blob) {
+                    Some(preconnection_blob) => self.0.borrow_mut().session_options.preconnection_blob = Some(preconnection_blob),
+                    None => error!("Expected preconnection_blob extension to contain a blob string and a u32 ID"),
+                }
+            };
             |dynamic_resizing_supported_callback: JsValue| {
                 match dynamic_resizing_supported_callback.dyn_into::<js_sys::Function>() {
                     Ok(callback) => self.0.borrow_mut().dynamic_resizing_supported_callback = Some(callback),
@@ -317,7 +342,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             }
         }
 
-        let (connection_result, stream) = connect(ws, ctx.destination, auth_identity).await?;
+        let (connection_result, stream) = connect(ws, ctx.destination, auth_identity, ctx.preconnection_blob).await?;
 
         info!(
             server_name = %String::from_utf8_lossy(connection_result.server_init.name().as_bytes()),
@@ -369,6 +394,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             set_cursor_style_callback: JsSetCursorStyleCallback,
             dynamic_resizing_supported_callback: Option<js_sys::Function>,
             canvas_resized_callback: Option<js_sys::Function>,
+            preconnection_blob: Option<PreconnectionBlob>,
         }
 
         impl ConnectCtx {
@@ -411,6 +437,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                     set_cursor_style_callback,
                     dynamic_resizing_supported_callback: inner.dynamic_resizing_supported_callback.clone(),
                     canvas_resized_callback: inner.canvas_resized_callback.clone(),
+                    preconnection_blob: inner.session_options.preconnection_blob.clone(),
                 };
 
                 Ok(ctx)
@@ -667,6 +694,7 @@ async fn connect(
     ws: WebSocket,
     destination: String,
     auth_identity: GenericAuthIdentity,
+    preconnection_blob: Option<PreconnectionBlob>,
 ) -> Result<(ConnectionResult, ErasedReadWrite), IronError> {
     let mut framed = LocalFuturesFramed::new(ws);
 
@@ -679,6 +707,9 @@ async fn connect(
         Box::new(IronServerInitDecoderProvider),
         Box::new(IronSecurityResultDecoderProvider),
     );
+    if let Some(blob) = preconnection_blob {
+        connector.set_preconnection_blob(blob)?;
+    }
 
     let connection_state = ironvnc_async::connector::connect(&mut framed, &mut connector)
         .await

@@ -48,6 +48,21 @@ pub mod ffi {
             self.0.next_frame_info().map(NextFrameInfo).map(Box::new)
         }
 
+        /// Sends an RDP PCB v2 before the RFB version handshake. This must be called before the
+        /// first connector step.
+        pub fn set_preconnection_blob(
+            &mut self,
+            preconnection_id: u32,
+            preconnection_blob: &str,
+        ) -> Result<(), Box<IronVncError>> {
+            self.0
+                .set_preconnection_blob(ironvnc::connector::PreconnectionBlob::new(
+                    preconnection_id,
+                    preconnection_blob.into(),
+                ))?;
+            Ok(())
+        }
+
         pub fn step(&mut self, input: &[u8], output: &mut WriteBuf) -> Result<usize, Box<IronVncError>> {
             Ok(self.0.step(input, &mut output.0)?)
         }

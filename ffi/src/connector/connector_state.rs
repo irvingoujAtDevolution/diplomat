@@ -19,6 +19,7 @@ pub mod ffi {
         WaitForSecurityResult,
         WaitForServerInit,
         Connected,
+        SendPreconnectionBlob,
     }
 
     impl<'a> ClientConnectorState<'a> {
@@ -26,6 +27,9 @@ pub mod ffi {
         pub fn get_enum_type(&'a self) -> ClientConnectorStateEnum {
             match self.0 {
                 ironvnc::connector::ClientConnectorState::Failed => ClientConnectorStateEnum::Failed,
+                ironvnc::connector::ClientConnectorState::SendPreconnectionBlob { .. } => {
+                    ClientConnectorStateEnum::SendPreconnectionBlob
+                }
                 ironvnc::connector::ClientConnectorState::ExchangeVersion => ClientConnectorStateEnum::ExchangeVersion,
                 ironvnc::connector::ClientConnectorState::ExchangeSecurity { .. } => {
                     ClientConnectorStateEnum::ExchangeSecurity

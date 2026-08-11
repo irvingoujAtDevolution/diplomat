@@ -21,7 +21,10 @@ use core::fmt;
 use core::fmt::Debug;
 
 pub use initialization::*;
+
+mod preconnection;
 use ironvnc_core::{Hint, VncString, WriteBuf};
+pub use preconnection::*;
 
 pub trait State: Send + Sync + Debug {
     fn name(&self) -> &'static str;
