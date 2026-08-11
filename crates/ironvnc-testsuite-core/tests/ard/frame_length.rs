@@ -9,8 +9,8 @@ use ironard_pdu::{
     ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent,
     ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent,
     ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint,
-    ArdServerInit, ArdServerInitHint, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeHint,
-    ArdViewerInfo, ArdViewerInfoHint, CursorPduHint, DisplayInfoPduHint,
+    ArdServerInit, ArdServerInitHint, ArdSessionVisibility, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
+    ArdStateChangeHint, ArdViewerInfo, ArdViewerInfoHint, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_consumed_equal_frame_length_property, frame_length_tests};
 use proptest::proptest;
@@ -25,6 +25,9 @@ fn consume_as_much_as_advertised() {
                 ArdClientPduHint::ArdMagnifyEvent => assert_consumed_equal_frame_length_property::<ArdMagnifyEvent>(&payload),
                 ArdClientPduHint::ArdPageSwipeEvent => assert_consumed_equal_frame_length_property::<ArdPageSwipeEvent>(&payload),
                 ArdClientPduHint::ArdRotationEvent => assert_consumed_equal_frame_length_property::<ArdRotationEvent>(&payload),
+                ArdClientPduHint::ArdSessionVisibility => {
+                    assert_consumed_equal_frame_length_property::<ArdSessionVisibility<'_>>(&payload)
+                }
                 ArdClientPduHint::ArdSetDisplay => assert_consumed_equal_frame_length_property::<ArdSetDisplay>(&payload),
                 ArdClientPduHint::ArdScrollWheelEvent => assert_consumed_equal_frame_length_property::<ArdScrollWheelEvent>(&payload),
                 ArdClientPduHint::ArdSetServerScaling => assert_consumed_equal_frame_length_property::<ArdSetServerScaling>(&payload),
@@ -95,6 +98,7 @@ frame_length_tests! {
     ard_magnify_event;
     ard_page_swipe_event;
     ard_rotation_event;
+    ard_session_visibility;
     ard_set_display;
     ard_scroll_wheel_event;
     ard_set_server_scaling;

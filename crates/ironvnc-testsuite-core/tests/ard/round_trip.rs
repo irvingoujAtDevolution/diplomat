@@ -9,8 +9,8 @@ use ironard_pdu::{
     ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent,
     ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent,
     ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint,
-    ArdServerInit, ArdServerInitHint, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeHint,
-    ArdViewerInfo, ArdViewerInfoHint, CursorPduHint, DisplayInfoPduHint,
+    ArdServerInit, ArdServerInitHint, ArdSessionVisibility, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
+    ArdStateChangeHint, ArdViewerInfo, ArdViewerInfoHint, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_decode_encode_round_trip_property, encode_decode_round_trip_tests};
 use proptest::proptest;
@@ -68,6 +68,9 @@ fn any_payload() {
                 ArdClientPduHint::ArdMagnifyEvent => assert_decode_encode_round_trip_property::<ArdMagnifyEvent>(&payload),
                 ArdClientPduHint::ArdPageSwipeEvent => assert_decode_encode_round_trip_property::<ArdPageSwipeEvent>(&payload),
                 ArdClientPduHint::ArdRotationEvent => assert_decode_encode_round_trip_property::<ArdRotationEvent>(&payload),
+                ArdClientPduHint::ArdSessionVisibility => {
+                    assert_decode_encode_round_trip_property::<ArdSessionVisibility<'_>>(&payload)
+                }
                 ArdClientPduHint::ArdSetDisplay => assert_decode_encode_round_trip_property::<ArdSetDisplay>(&payload),
                 ArdClientPduHint::ArdScrollWheelEvent => assert_decode_encode_round_trip_property::<ArdScrollWheelEvent>(&payload),
                 ArdClientPduHint::ArdSetServerScaling => assert_decode_encode_round_trip_property::<ArdSetServerScaling>(&payload),
@@ -138,6 +141,7 @@ encode_decode_round_trip_tests! {
     ard_magnify_event;
     ard_page_swipe_event;
     ard_rotation_event;
+    ard_session_visibility;
     ard_set_display;
     ard_scroll_wheel_event;
     ard_set_server_scaling;

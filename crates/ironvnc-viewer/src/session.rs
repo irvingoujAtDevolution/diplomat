@@ -14,7 +14,9 @@ use ironard_avc_transport::ArdAvcSessionReadOutcome;
 use ironvnc::ard_avc_impl::{
     ArdAvcEvent, ArdAvcMessage, ArdAvcNewAudioPacketAction, ArdAvcNewVideoPacketAction, ArdAvcPreset, ArdAvcSessionOpen,
 };
-use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSetDisplayAction, SetViewerInfoAction};
+use ironvnc::ard_impl::{
+    ArdAutoPasteboardAction, ArdPreset, ArdSessionVisibilityAction, ArdSetDisplayAction, SetViewerInfoAction,
+};
 use ironvnc::ard_pdu::ArdServerInit;
 use ironvnc::chat::action::ChatAction;
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity, PreconnectionBlob};
@@ -1195,6 +1197,11 @@ async fn active_session_impl(
                             ctx.session
                                 .process_action(action, out, ready_to_process)
                                 .context("process chat action")?
+                        }
+                        UiEvent::ArdSessionVisibility { show, text } => {
+                            ctx.session
+                                .process_action(ArdSessionVisibilityAction { show, text }, out, ready_to_process)
+                                .context("process ARD session visibility action")?
                         }
                         UiEvent::SetDisplay(display_id) => {
                             ctx.frontend_handle.emit_display_select_finish();

@@ -13,7 +13,7 @@ use futures_util::{FutureExt as _, select};
 use gloo_net::websocket;
 use gloo_net::websocket::futures::WebSocket;
 use iron_remote_desktop::{CursorStyle, DesktopSize, Extension, IronErrorKind};
-use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, SetViewerInfoAction};
+use ironvnc::ard_impl::{ArdAutoPasteboardAction, ArdPreset, ArdSessionVisibilityAction, SetViewerInfoAction};
 use ironvnc::connector::{AuthenticatedData, ClientConnector, GenericAuthIdentity, PreconnectionBlob};
 use ironvnc::core::{EncodingId, PixelFormat, Secret, SecurityType, WriteBuf};
 use ironvnc::graphics::{PixelLayout, Region};
@@ -452,6 +452,7 @@ pub(crate) enum UiEvent {
     LocalClipboardChanged(ClipboardData),
     SendClipboardPdu(Clipboard),
     Input(InputEvent),
+    ArdSessionVisibility { show: bool, text: String },
     SetWheelSpeedFactor(f32),
     Shutdown,
 }
@@ -656,6 +657,42 @@ impl iron_remote_desktop::Session for Session {
                 self.input_event_tx
                     .try_send(UiEvent::SetWheelSpeedFactor(wheel_speed_factor))
                     .context("input events channel is full")?
+            };
+            |ard_show_session: bool| {
+                if ard_show_session {
+                    self.input_event_tx
+                        .try_send(UiEvent::ArdSessionVisibility {
+                            show: true,
+                            text: String::new(),
+                        })
+                        .context("input events channel is full")?
+                }
+            };
+            |ard_hide_session: String| {
+                self.input_event_tx
+                    .try_send(UiEvent::ArdSessionVisibility {
+                        show: false,
+                        text: ard_hide_session,
+                    })
+                    .context("input events channel is full")?
+            };
+            |ard_lock_screen: String| {
+                self.input_event_tx
+                    .try_send(UiEvent::ArdSessionVisibility {
+                        show: false,
+                        text: ard_lock_screen,
+                    })
+                    .context("input events channel is full")?
+            };
+            |ard_unlock_screen: bool| {
+                if ard_unlock_screen {
+                    self.input_event_tx
+                        .try_send(UiEvent::ArdSessionVisibility {
+                            show: true,
+                            text: String::new(),
+                        })
+                        .context("input events channel is full")?
+                }
             };
         }
 
@@ -1025,6 +1062,11 @@ async fn active_session(
                             session
                                 .process_action(TouchWheelAction { delta_pixel_x: delta_pixel_x * wheel_speed_factor, delta_pixel_y: delta_pixel_y * wheel_speed_factor, state }, &mut out, ready_to_process)
                                 .context("process touch wheel action")?
+                        }
+                        UiEvent::ArdSessionVisibility { show, text } => {
+                            session
+                                .process_action(ArdSessionVisibilityAction { show, text }, &mut out, ready_to_process)
+                                .context("process ARD session visibility action")?
                         }
                         UiEvent::LocalClipboardChanged(transaction) => {
                             if let Some(clipboard_backend) = &mut clipboard_backend {

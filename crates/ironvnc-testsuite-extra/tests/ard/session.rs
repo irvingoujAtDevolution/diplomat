@@ -4,15 +4,15 @@ use aes::cipher::{Array, InOutBuf};
 use cts::{Decrypt as _, EcbCs2};
 use ironard_impl::{
     AES128_KEY_LEN, ARD_REQUEST_CLIPBOARD_SESSION_ID, ArdAutoPasteboardAction, ArdLookupAction, ArdMagnifyAction,
-    ArdPageSwipeAction, ArdRotationAction, MAX_CLIPBOARD_SIZE, SetViewerInfoAction, compress_ard_clipboard_data,
-    decompress_ard_clipboard_data,
+    ArdPageSwipeAction, ArdRotationAction, ArdSessionVisibilityAction, MAX_CLIPBOARD_SIZE, SetViewerInfoAction,
+    compress_ard_clipboard_data, decompress_ard_clipboard_data,
 };
 use ironard_pdu::{
     ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID, ARD_SCROLL_WHEEL_EVENT_ID, ArdAutoPasteboard,
     ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdDisplay, ArdDisplayInfo,
     ArdEncryptedInputEvent, ArdKeyEvent, ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdPointerEvent,
     ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse,
-    ArdServerDragEvent, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo,
+    ArdServerDragEvent, ArdSessionVisibility, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_core::{
@@ -596,6 +596,62 @@ fn handle_set_viewer_info_action() {
     assert_encoded_expected_message(message, &mut out);
 
     assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn ard_session_visibility_pdu_encode_decode() {
+    let bytes = [12, 0, 0, 0, 0, 4, b'L', b'o', b'c', b'k'];
+
+    let decoded = ArdSessionVisibility::decode_owned(&bytes).expect("session visibility PDU should decode");
+    assert_eq!(
+        decoded,
+        ArdSessionVisibility {
+            show: false,
+            text: VncSlice::from_slice(b"Lock"),
+        }
+    );
+    assert_eq!(
+        decoded.encode_vec().expect("session visibility PDU should encode"),
+        bytes
+    );
+}
+
+#[test]
+fn handle_ard_session_visibility_actions() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+    let mut out = WriteBuf::new();
+
+    let (ready_to_process, session_events) = session_perform_action(
+        &mut session,
+        ArdSessionVisibilityAction::lock("Locked".to_owned()),
+        ready_to_process,
+        &mut out,
+    )
+    .expect("lock action should be handled");
+    assert_encoded_expected_message(
+        ArdSessionVisibility {
+            show: false,
+            text: VncSlice::from_slice(b"Locked"),
+        },
+        &mut out,
+    );
+    assert_eq!(session_events.len(), 0);
+
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        ArdSessionVisibilityAction::unlock(),
+        ready_to_process,
+        &mut out,
+    )
+    .expect("unlock action should be handled");
+    assert_encoded_expected_message(
+        ArdSessionVisibility {
+            show: true,
+            text: VncSlice::from_slice(b""),
+        },
+        &mut out,
+    );
     assert_eq!(session_events.len(), 0);
 }
 

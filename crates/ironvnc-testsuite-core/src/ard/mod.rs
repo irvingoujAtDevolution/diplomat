@@ -6,10 +6,10 @@ use ironard_pdu::{
     ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
     ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdLookupEvent, ArdMagnifyEvent,
     ArdPageSwipeEvent, ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard,
-    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerInit, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
-    ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData, OwnedArdClipboardFlavor,
-    OwnedArdClipboardItem, OwnedArdCursorImageAlpha, OwnedArdServerClipboardResponse, OwnedArdServerDragEvent,
-    OwnedArdServerInit, OwnedArdStateChange,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerInit, ArdSessionVisibility, ArdSetDisplay,
+    ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData,
+    OwnedArdClipboardFlavor, OwnedArdClipboardItem, OwnedArdCursorImageAlpha, OwnedArdServerClipboardResponse,
+    OwnedArdServerDragEvent, OwnedArdServerInit, OwnedArdStateChange,
 };
 use ironvnc_core::{GetHint as _, Hint, StaticHint as _, VncSlice};
 use proptest::array::{uniform16, uniform32};
@@ -39,6 +39,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(ard_magnify_event()).prop_map(|(_, payload)| (ArdMagnifyEvent::HINT, payload)),
         payload(ard_page_swipe_event()).prop_map(|(_, payload)| (ArdPageSwipeEvent::HINT, payload)),
         payload(ard_rotation_event()).prop_map(|(_, payload)| (ArdRotationEvent::HINT, payload)),
+        payload(ard_session_visibility()).prop_map(|(_, payload)| (ArdSessionVisibility::HINT, payload)),
         payload(ard_set_display()).prop_map(|(_, payload)| (ArdSetDisplay::HINT, payload)),
         payload(ard_scroll_wheel_event()).prop_map(|(_, payload)| (ArdScrollWheelEvent::HINT, payload)),
         payload(ard_set_server_scaling()).prop_map(|(_, payload)| (ArdSetServerScaling::HINT, payload)),
@@ -115,6 +116,15 @@ pub fn ard_set_display() -> impl Strategy<Value = ArdSetDisplay> {
             screen_id,
         }
     })
+}
+
+pub fn ard_session_visibility() -> impl Strategy<Value = ArdSessionVisibility<'static>> {
+    (prop::bool::ANY, 0..512usize)
+        .prop_flat_map(|(show, text_length)| (Just(show), vec(prop::num::u8::ANY, text_length)))
+        .prop_map(|(show, text)| ArdSessionVisibility {
+            show,
+            text: VncSlice::from_bytes(text),
+        })
 }
 
 pub fn ard_set_server_scaling() -> impl Strategy<Value = ArdSetServerScaling> {

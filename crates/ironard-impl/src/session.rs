@@ -7,8 +7,8 @@ use ironard_pdu::{
     ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem,
     ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent,
     ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse,
-    ArdServerDragEvent, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo,
-    NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
+    ArdServerDragEvent, ArdSessionVisibility, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent,
+    ArdViewerInfo, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_compression::zlib::{
@@ -79,6 +79,7 @@ impl SessionPreset for ArdPreset {
         session.register_action_handler(make_action_handler(on_ard_rotation_action));
         session.register_action_handler(make_action_handler(on_ard_page_swipe_action));
         session.register_action_handler(make_action_handler(on_ard_lookup_action));
+        session.register_action_handler(make_action_handler(on_ard_session_visibility_action));
         session.register_action_handler(make_action_handler(on_ard_scroll_wheel_action));
 
         let source_pixel_format = CheckedPixelFormat::new(session.ctx().current_display().pixel_format)
@@ -477,6 +478,42 @@ fn on_ard_set_server_scaling_action(
 ) -> SessionResult<()> {
     debug!(?scaling_factor, "Sending SetServerScaling");
     ArdSetServerScaling { scaling_factor }.encode_buf(out)?;
+
+    Ok(())
+}
+
+/// Controls whether the ARD host's local user can see the session.
+#[derive(Debug, Clone)]
+pub struct ArdSessionVisibilityAction {
+    pub show: bool,
+    pub text: String,
+}
+
+impl ArdSessionVisibilityAction {
+    pub fn lock(text: String) -> Self {
+        Self { show: false, text }
+    }
+
+    pub fn unlock() -> Self {
+        Self {
+            show: true,
+            text: String::new(),
+        }
+    }
+}
+
+impl SessionAction for ArdSessionVisibilityAction {}
+
+fn on_ard_session_visibility_action(
+    ArdSessionVisibilityAction { show, text }: ArdSessionVisibilityAction,
+    out: &mut WriteBuf,
+) -> SessionResult<()> {
+    debug!(show, "Sending ARD session visibility update");
+    ArdSessionVisibility {
+        show,
+        text: VncSlice::from_slice(text.as_bytes()),
+    }
+    .encode_buf(out)?;
 
     Ok(())
 }

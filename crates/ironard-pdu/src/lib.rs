@@ -16,6 +16,7 @@ mod gesture;
 mod input_events;
 mod scroll_wheel;
 mod server_init;
+mod session_visibility;
 mod set_display;
 mod set_server_scaling;
 
@@ -45,6 +46,7 @@ pub use scroll_wheel::{
     NSEVENT_PHASE_NONE,
 };
 pub use server_init::{ArdServerInit, ArdServerInitHint, OwnedArdServerInit};
+pub use session_visibility::{ArdSessionVisibility, OwnedArdSessionVisibility};
 pub use set_display::ArdSetDisplay;
 pub use set_server_scaling::ArdSetServerScaling;
 
@@ -61,6 +63,7 @@ pub enum ArdClientPduHint {
     ArdMagnifyEvent,
     ArdPageSwipeEvent,
     ArdRotationEvent,
+    ArdSessionVisibility,
     ArdSetDisplay,
     ArdScrollWheelEvent,
     ArdSetServerScaling,
@@ -74,6 +77,7 @@ impl Hint for ArdClientPduHint {
             ArdClientPduHint::ArdMagnifyEvent => "ArdMagnifyEvent",
             ArdClientPduHint::ArdPageSwipeEvent => "ArdPageSwipeEvent",
             ArdClientPduHint::ArdRotationEvent => "ArdRotationEvent",
+            ArdClientPduHint::ArdSessionVisibility => "ArdSessionVisibility",
             ArdClientPduHint::ArdSetDisplay => "ArdSetDisplay",
             ArdClientPduHint::ArdScrollWheelEvent => "ArdScrollWheelEvent",
             ArdClientPduHint::ArdSetServerScaling => "ArdSetServerScaling",

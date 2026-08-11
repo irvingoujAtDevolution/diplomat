@@ -45,6 +45,15 @@ internal partial struct Action
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_ard_lookup", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern Action* ArdLookup();
 
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_set_ard_session_visibility", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern Action* SetArdSessionVisibility([MarshalAs(UnmanagedType.U1)] bool show, DiplomatSliceU8 text);
+
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_lock_ard_screen", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern Action* LockArdScreen(DiplomatSliceU8 text);
+
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_unlock_ard_screen", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern Action* UnlockArdScreen();
+
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "Action_ard_scroll_wheel", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern Action* ArdScrollWheel(short deltaX, short deltaY, short deltaZ, uint fixedDeltaX, uint fixedDeltaY, uint fixedDeltaZ, uint pointDeltaX, uint pointDeltaY, uint pointDeltaZ, uint scrollPhase, uint momentumPhase, uint scrollCount, uint flags);
 

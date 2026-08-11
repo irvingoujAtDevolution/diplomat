@@ -1,6 +1,6 @@
 use ironvnc::ard_impl::{
     ArdLookupAction, ArdMagnifyAction, ArdPageSwipeAction, ArdRotationAction, ArdScrollWheelAction,
-    ArdSetDisplayAction, ArdSetServerScalingAction,
+    ArdSessionVisibilityAction, ArdSetDisplayAction, ArdSetServerScalingAction,
 };
 use ironvnc::rfc6143_impl::{
     CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
@@ -132,6 +132,31 @@ pub mod ffi {
             Box::new(Action(Some(ActionInner::ArdLookup(super::ArdLookupAction))))
         }
 
+        /// Show or hide the ARD host's local session. A hidden session displays `text` to the
+        /// local user.
+        pub fn set_ard_session_visibility(show: bool, text: &str) -> Box<Action> {
+            Box::new(Action(Some(ActionInner::ArdSessionVisibility(
+                ironvnc::ard_impl::ArdSessionVisibilityAction {
+                    show,
+                    text: text.to_owned(),
+                },
+            ))))
+        }
+
+        /// Hide the ARD host's local session and display a lock message.
+        pub fn lock_ard_screen(text: &str) -> Box<Action> {
+            Box::new(Action(Some(ActionInner::ArdSessionVisibility(
+                ironvnc::ard_impl::ArdSessionVisibilityAction::lock(text.to_owned()),
+            ))))
+        }
+
+        /// Show the ARD host's local session after it was locked.
+        pub fn unlock_ard_screen() -> Box<Action> {
+            Box::new(Action(Some(ActionInner::ArdSessionVisibility(
+                ironvnc::ard_impl::ArdSessionVisibilityAction::unlock(),
+            ))))
+        }
+
         /// ARD-specific scroll-wheel action that mirrors the wire `ArdScrollWheelEvent`
         /// PDU field-for-field. Intended for Cocoa-side consumers that have an `NSEvent`
         /// in hand and want to forward every dimension (precise pixel deltas, phase,
@@ -203,6 +228,7 @@ pub enum ActionInner {
     ArdRotation(ArdRotationAction),
     ArdPageSwipe(ArdPageSwipeAction),
     ArdLookup(ArdLookupAction),
+    ArdSessionVisibility(ArdSessionVisibilityAction),
     ArdScrollWheel(ArdScrollWheelAction),
     CutText(CutTextAction),
     ArdAvcNewVideoPacket(ironvnc::ard_avc_impl::ArdAvcNewVideoPacketAction),

@@ -47,6 +47,13 @@ export const sharingApprovalMode = (mode: string) => new Extension('sharing_appr
 
 export const ardQualityMode = (mode: string) => new Extension('ard_quality_mode', mode);
 
+export const ardSessionVisibility = (show: boolean, text: string) =>
+    show ? new Extension('ard_show_session', true) : new Extension('ard_hide_session', text);
+
+export const lockArdScreen = (text: string) => new Extension('ard_lock_screen', text);
+
+export const unlockArdScreen = () => new Extension('ard_unlock_screen', true);
+
 export const preconnectionBlob = (blob: string, id = 0) => new Extension('preconnection_blob', [blob, id]);
 
 export const wheelSpeedFactor = (factor: number) => new Extension('wheel_speed_factor', factor);

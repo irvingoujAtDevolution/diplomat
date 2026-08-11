@@ -38,6 +38,7 @@ pub enum UiEvent {
     Input(InputEvent),
     Clipboard(Clipboard),
     Chat(ChatUiEvent),
+    ArdSessionVisibility { show: bool, text: String },
     SetDisplay(u32),
     SelectDisplaysRequested,
     FileTransferUi(FileTransferUiEvent),

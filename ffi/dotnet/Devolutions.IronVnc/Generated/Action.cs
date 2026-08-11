@@ -209,6 +209,52 @@ public partial class Action: IDisposable
     /// <returns>
     /// A <c>Action</c> allocated on Rust side.
     /// </returns>
+    public static Action SetArdSessionVisibility(bool show, string text)
+    {
+        unsafe
+        {
+            if (text == null) throw new ArgumentNullException(nameof(text));
+            byte[] textBytes = Diplomat.Utf8.Clone(text);
+            fixed (byte* textPtr = textBytes)
+            {
+                Raw.Action* result = Raw.Action.SetArdSessionVisibility(show, new DiplomatSliceU8 { Ptr = textPtr, Len = (nuint)textBytes.Length });
+                return new Action(result);
+            }
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action LockArdScreen(string text)
+    {
+        unsafe
+        {
+            if (text == null) throw new ArgumentNullException(nameof(text));
+            byte[] textBytes = Diplomat.Utf8.Clone(text);
+            fixed (byte* textPtr = textBytes)
+            {
+                Raw.Action* result = Raw.Action.LockArdScreen(new DiplomatSliceU8 { Ptr = textPtr, Len = (nuint)textBytes.Length });
+                return new Action(result);
+            }
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
+    public static Action UnlockArdScreen()
+    {
+        unsafe
+        {
+            Raw.Action* result = Raw.Action.UnlockArdScreen();
+            return new Action(result);
+        }
+    }
+
+    /// <returns>
+    /// A <c>Action</c> allocated on Rust side.
+    /// </returns>
     public static Action ArdScrollWheel(short deltaX, short deltaY, short deltaZ, uint fixedDeltaX, uint fixedDeltaY, uint fixedDeltaZ, uint pointDeltaX, uint pointDeltaY, uint pointDeltaZ, uint scrollPhase, uint momentumPhase, uint scrollCount, uint flags)
     {
         unsafe
