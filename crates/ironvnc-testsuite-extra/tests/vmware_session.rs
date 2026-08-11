@@ -7,12 +7,13 @@ use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MoveP
 use ironvnc_rfc6143_pdu::initialisation::Rfc6143OwnedServerInit;
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{PixelLayout, ReadyToProcess, Session, SessionBuilder, SessionEvent, SetDesktopSizeAction};
-use ironvnc_vmware_impl::VmrcPreset;
+use ironvnc_vmware_impl::{VmrcEvent, VmrcPreset};
 use ironvnc_vmware_pdu::client_messages::{
     AudioAck, CacheInfo, CacheInfoFlags, ClientCaps, KeyEvent, PointerEvent2, ResolutionRequest, VmrcClientMessage,
 };
 use ironvnc_vmware_pdu::server_messages::{
-    Audio, VmrcCursorPosition, VmrcCursorState, VmrcServerCaps, VmrcServerMessage,
+    Audio, AudioMixer, SessionClose, VmrcCursorPosition, VmrcCursorState, VmrcLedState, VmrcServerCaps,
+    VmrcServerMessage,
 };
 
 use crate::common::{
@@ -20,10 +21,13 @@ use crate::common::{
 };
 
 fn session_bootstrap() -> (Session, ReadyToProcess) {
+    type LedState = VmrcLedState;
+
     define_encoding_set! {
         pub struct VmrcEncodingSet => enum VmrcEncoding {
             VmrcCursorPosition,
             VmrcCursorState,
+            LedState,
         }
     }
 
@@ -64,6 +68,16 @@ fn session_receive_server_capabilities(
     }
 
     ready_to_process
+}
+
+fn vmrc_event(events: &[SessionEvent]) -> &VmrcEvent {
+    events
+        .iter()
+        .find_map(|event| match event {
+            SessionEvent::Custom(extension) => extension.downcast_ref::<VmrcEvent>(),
+            _ => None,
+        })
+        .expect("VMRC event should be queued")
 }
 
 fn assert_framebuffer_update_acknowledge_request_id(
@@ -169,10 +183,22 @@ fn vmrc_server_audio_message_with_audio_ack_server_capability() {
         flags: 0,
         data: VncSlice::default(),
     });
-    session_input_message(&mut session, server_msg, ready_to_process, &mut out).unwrap();
+    let (_, session_events) = session_input_message(&mut session, server_msg, ready_to_process, &mut out).unwrap();
 
     let expected_msg = VmrcClientMessage::AudioAck(AudioAck { audio_timestamp });
     assert_encoded_expected_message(expected_msg, &mut out);
+    assert_eq!(
+        vmrc_event(&session_events),
+        &VmrcEvent::Audio(Audio {
+            sample_rate: 44100,
+            num_channels: 2,
+            sample_size: 16,
+            container_size: 1,
+            audio_timestamp,
+            flags: 0,
+            data: VncSlice::default(),
+        })
+    );
 }
 
 #[test]
@@ -189,10 +215,71 @@ fn vmrc_server_audio_message_without_audio_ack_server_capability() {
         flags: 0,
         data: VncSlice::default(),
     });
-    session_input_message(&mut session, server_msg, ready_to_process, &mut out).unwrap();
+    let (_, session_events) = session_input_message(&mut session, server_msg, ready_to_process, &mut out).unwrap();
 
-    // Check whether the client does nothing when the server doesn't send AUDIO_ACK capability.
+    // The raw packet remains available to the session consumer without an acknowledgement capability.
     assert!(out.filled().is_empty());
+    assert!(matches!(vmrc_event(&session_events), VmrcEvent::Audio(_)));
+}
+
+#[test]
+fn vmrc_server_audio_mixer_message_exposes_event() {
+    let (mut session, ready_to_process) = session_bootstrap();
+    let mut out = WriteBuf::new();
+    let audio_mixer = AudioMixer {
+        channel_id: 1,
+        msg_type: 2,
+        data: 3,
+        flags: 4,
+    };
+
+    let (_, session_events) = session_input_message(
+        &mut session,
+        VmrcServerMessage::AudioMixer(audio_mixer),
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    assert_eq!(vmrc_event(&session_events), &VmrcEvent::AudioMixer(audio_mixer));
+}
+
+#[test]
+fn vmrc_server_session_close_terminates_and_exposes_reason() {
+    let (mut session, ready_to_process) = session_bootstrap();
+    let mut out = WriteBuf::new();
+    let session_close = SessionClose { unknown: 42 };
+
+    let (_, session_events) = session_input_message(
+        &mut session,
+        VmrcServerMessage::SessionClose(session_close),
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    assert_eq!(vmrc_event(&session_events), &VmrcEvent::SessionClosed(session_close));
+    assert!(
+        session_events
+            .iter()
+            .any(|event| matches!(event, SessionEvent::Terminate))
+    );
+}
+
+#[test]
+fn vmrc_server_multi_monitor_capability_exposes_event() {
+    let (mut session, ready_to_process) = session_bootstrap();
+    let mut out = WriteBuf::new();
+
+    let (_, session_events) = session_input_message(
+        &mut session,
+        VmrcServerMessage::Caps(VmrcServerCaps::MULTI_MON),
+        ready_to_process,
+        &mut out,
+    )
+    .unwrap();
+
+    assert_eq!(vmrc_event(&session_events), &VmrcEvent::MultiMonitorAvailable);
 }
 
 #[test]
@@ -277,6 +364,27 @@ fn vmrc_cursor_state_encoding_state_not_visible() {
 
     let expected_event = SessionEvent::PointerHidden;
     assert_eq!(expected_event, session_events[0]);
+}
+
+#[test]
+fn vmrc_led_state_encoding_exposes_event() {
+    let (mut session, ready_to_process) = session_bootstrap();
+    let mut out = WriteBuf::new();
+    let led_state = VmrcLedState::CAPS_LOCK | VmrcLedState::NUM_LOCK;
+
+    let rectangle_header = RectangleHeader {
+        x_position: 0,
+        y_position: 0,
+        width: 0,
+        height: 0,
+        encoding_type: VmrcLedState::ID,
+    };
+
+    let (_, session_events) =
+        session_digest_framebuffer_update(&mut session, rectangle_header, led_state, ready_to_process, &mut out)
+            .unwrap();
+
+    assert_eq!(vmrc_event(&session_events), &VmrcEvent::KeyboardLedState(led_state));
 }
 
 #[test]

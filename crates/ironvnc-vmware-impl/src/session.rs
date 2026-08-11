@@ -1,7 +1,7 @@
 use anyhow::Context as _;
 use ironvnc_core::{
-    CheckedPixelFormat, Decode as _, Encode as _, EncodingId, Error, FindLength as _, RectangleHeader, TypeTag as _,
-    WriteBuf, cast_int,
+    CheckedPixelFormat, Decode as _, Encode as _, EncodingId, Error, FindLength as _, IntoOwned as _, RectangleHeader,
+    TypeTag as _, WriteBuf, cast_int,
 };
 use ironvnc_input::TouchPhase;
 use ironvnc_rfc6143_impl::raw::RawDecoder;
@@ -9,22 +9,39 @@ use ironvnc_rfc6143_impl::{KeyAction, MouseButtonAction, MouseWheelAction, MoveP
 use ironvnc_rfc6143_pdu::client::MouseButtonMask;
 use ironvnc_rfc6143_pdu::server::FramebufferUpdate;
 use ironvnc_session::{
-    FramebufferUpdateHandler, MessageHandler, Session, SessionCallback, SessionCtx, SessionEvent, SessionPreset,
-    SessionResult, SetDesktopSizeAction, make_action_handler, make_rectangle_handler,
+    Extension, FramebufferUpdateHandler, MessageHandler, Session, SessionCallback, SessionCtx, SessionEvent,
+    SessionPreset, SessionResult, SetDesktopSizeAction, make_action_handler, make_rectangle_handler,
 };
 use ironvnc_vmware_pdu::client_messages::{
     AudioAck, CacheInfo, CacheInfoFlags, ClientAcknowledge, ClientCaps, KeyEvent, PointerEvent2, ResolutionRequest,
     VmrcClientMessage,
 };
 use ironvnc_vmware_pdu::server_messages::{
-    VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcLedState, VmrcServerCaps, VmrcServerMessage,
-    VmrcStampUpdate,
+    Audio, AudioMixer, SessionClose, VmrcCacheUpdate, VmrcCursorPosition, VmrcCursorState, VmrcLedState,
+    VmrcServerCaps, VmrcServerMessage, VmrcStampUpdate,
 };
 use time::{Duration, OffsetDateTime};
 use tracing::{debug, error, info, trace};
 
 use crate::cursor_update_decoder::VmrcCursorUpdateDecoder;
 use crate::input::{VmrcKeyboard, VmrcMouseButtonMask};
+
+/// VMRC-specific data received from the server.
+///
+/// These events expose VMRC extension payloads without imposing audio playback or UI policy on a session consumer.
+#[derive(Debug, Clone, PartialEq)]
+pub enum VmrcEvent {
+    /// An audio packet received from the VMRC server.
+    Audio(Audio<'static>),
+    /// A VMRC audio mixer update received from the server.
+    AudioMixer(AudioMixer),
+    /// The remote keyboard lock-key state changed.
+    KeyboardLedState(VmrcLedState),
+    /// The server advertises support for VMRC multi-monitor sessions.
+    MultiMonitorAvailable,
+    /// The VMRC server requested that the session close.
+    SessionClosed(SessionClose),
+}
 
 pub struct VmrcPreset;
 
@@ -119,6 +136,11 @@ impl MessageHandler for ServerMessageHandler {
                     )));
                 }
 
+                if caps.contains(VmrcServerCaps::MULTI_MON) {
+                    ctx.event_queue
+                        .enqueue(SessionEvent::Custom(Extension::new(VmrcEvent::MultiMonitorAvailable)));
+                }
+
                 ctx.extensions.insert(caps);
             }
             VmrcServerMessage::Audio(audio) => {
@@ -134,15 +156,27 @@ impl MessageHandler for ServerMessageHandler {
                     })
                     .encode_buf(out)?;
                 }
+
+                ctx.event_queue
+                    .enqueue(SessionEvent::Custom(Extension::new(VmrcEvent::Audio(
+                        audio.into_owned(),
+                    ))));
             }
             VmrcServerMessage::AudioMixer(audio_mixer) => {
                 debug!(?audio_mixer, "Received message");
+                ctx.event_queue
+                    .enqueue(SessionEvent::Custom(Extension::new(VmrcEvent::AudioMixer(audio_mixer))));
             }
             VmrcServerMessage::Heartbeat(heartbeat) => {
                 debug!(?heartbeat, "Received message");
             }
             VmrcServerMessage::SessionClose(session_close) => {
                 debug!(?session_close, "Received message");
+                ctx.event_queue
+                    .enqueue(SessionEvent::Custom(Extension::new(VmrcEvent::SessionClosed(
+                        session_close,
+                    ))));
+                ctx.event_queue.enqueue(SessionEvent::Terminate);
             }
         }
 
@@ -198,8 +232,12 @@ pub fn on_cursor_position(_: VmrcCursorPosition, ctx: &mut SessionCtx, header: R
     Ok(())
 }
 
-fn on_led_state(led_state: VmrcLedState, _: RectangleHeader) -> SessionResult<()> {
+fn on_led_state(led_state: VmrcLedState, ctx: &mut SessionCtx, _: RectangleHeader) -> SessionResult<()> {
     debug!(?led_state, "Received");
+    ctx.event_queue
+        .enqueue(SessionEvent::Custom(Extension::new(VmrcEvent::KeyboardLedState(
+            led_state,
+        ))));
 
     Ok(())
 }
