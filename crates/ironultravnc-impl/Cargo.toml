@@ -19,6 +19,7 @@ test = false
 default = []
 std = ["ironvnc-core/std", "simd-adler32/std", "ironvnc-file-transfer/std"]
 arbitrary = ["std", "dep:arbitrary", "dep:rand", "ironvnc-connector/arbitrary", "ironvnc-rfc6143-pdu/arbitrary"]
+native-dsm = ["std", "dep:windows-sys"]
 
 [dependencies]
 ironvnc-core.workspace = true
@@ -44,6 +45,9 @@ cbc = { version = "0.2", default-features = false }
 cipher = { version = "0.5", features = ["block-padding"] }
 des = "0.9"
 time = { version = "0.3", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_LibraryLoader"], optional = true }
 
 [lints]
 workspace = true

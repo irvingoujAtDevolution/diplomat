@@ -8,3 +8,8 @@ mod dsm;
 pub use self::dsm::{
     DsmChallengeResult, DsmPlugin, DsmPluginSecurityHandshake, DsmResponse, DsmRuntime, DsmTransportUpgradeType,
 };
+
+#[cfg(all(feature = "native-dsm", target_os = "windows"))]
+mod native_dsm;
+#[cfg(all(feature = "native-dsm", target_os = "windows"))]
+pub use self::native_dsm::{DsmInterfaceKind, DsmLibrary, NativeDsmError, NativeDsmPlugin, WindowsDsmLibrary};
