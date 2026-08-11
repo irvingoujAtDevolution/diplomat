@@ -17,7 +17,7 @@ test = false
 
 [features]
 default = []
-std = ["ironvnc-core/std", "zune-jpeg/default"]
+std = ["ironvnc-core/std", "ironvnc-graphics/std", "ironvnc-connector/std", "zune-jpeg/default"]
 arbitrary = ["std", "dep:arbitrary", "dep:rand", "ironvnc-core/arbitrary"]
 
 [dependencies]
@@ -46,6 +46,12 @@ aes = { version = "0.9", features = ["zeroize"] }
 md5 = { version = "0.8", default-features = false }
 crypto-bigint = { version = "0.7", default-features = false, features = ["alloc"] }
 cts = "0.7"
+
+[dev-dependencies]
+ironvnc-core = { workspace = true, features = ["std"] }
+ironvnc-graphics = { workspace = true, features = ["std"] }
+ironvnc-rfbext-pdu = { workspace = true, features = ["std"] }
+ironvnc-compression = { workspace = true, features = ["zlib"] }
 
 [lints]
 workspace = true

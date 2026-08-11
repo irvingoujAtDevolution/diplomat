@@ -15,9 +15,9 @@ use ironvnc_rfbext_pdu::continuous_updates::ContinuousUpdates;
 use ironvnc_rfbext_pdu::copy_rect::CopyRect;
 use ironvnc_rfbext_pdu::desktop_name::DesktopName;
 use ironvnc_rfbext_pdu::encoding::{
-    ExtendedClipboard, Hextile, JpegQualityLevel0, JpegQualityLevel1, JpegQualityLevel2, JpegQualityLevel3,
-    JpegQualityLevel4, JpegQualityLevel5, JpegQualityLevel6, JpegQualityLevel7, JpegQualityLevel8, JpegQualityLevel9,
-    Tight, TightPng, Zlib,
+    CoRre, CompressionLevel6, ExtendedClipboard, Hextile, JpegQualityLevel0, JpegQualityLevel1, JpegQualityLevel2,
+    JpegQualityLevel3, JpegQualityLevel4, JpegQualityLevel5, JpegQualityLevel6, JpegQualityLevel7, JpegQualityLevel8,
+    JpegQualityLevel9, Rre, Tight, TightPng, Zlib, Zrle,
 };
 use ironvnc_rfbext_pdu::fence::Fence;
 use ironvnc_rfbext_pdu::last_rect::LastRect;
@@ -36,6 +36,7 @@ define_encoding_set! {
         CopyRect,
         Tight,
         TightPng,
+        Zrle,
         Hextile,
         ArdAvc,
         ArdMvs,
@@ -43,6 +44,8 @@ define_encoding_set! {
         ZlibThousands,
         Zlib16Gray,
         ZlibHalftone,
+        Rre,
+        CoRre,
         Raw,
 
         // -- Pseudo-encodings -- //
@@ -77,6 +80,8 @@ define_encoding_set! {
         JpegQualityLevel7,
         JpegQualityLevel8,
         JpegQualityLevel9,
+        // Advertise a mid-range zlib/Tight compression preference (matches RoyalVNC default).
+        CompressionLevel6,
     }
 }
 
@@ -143,6 +148,9 @@ pub enum GenuineEncoding {
     Tight,
     TightPng,
     ArdAvc,
+    Zrle,
+    Rre,
+    CoRre,
 }
 
 impl FromStr for GenuineEncoding {
@@ -157,6 +165,9 @@ impl FromStr for GenuineEncoding {
             "tight" => Ok(Self::Tight),
             "tight-png" => Ok(Self::TightPng),
             "ard-avc" => Ok(Self::ArdAvc),
+            "zrle" => Ok(Self::Zrle),
+            "rre" => Ok(Self::Rre),
+            "corre" | "co-rre" | "co_rre" => Ok(Self::CoRre),
             other => Err(anyhow::format_err!("unknown encoding name: {other}")),
         }
     }
@@ -172,6 +183,9 @@ impl From<GenuineEncoding> for EncodingId {
             GenuineEncoding::Tight => EncodingId::TIGHT,
             GenuineEncoding::TightPng => EncodingId::TIGHT_PNG,
             GenuineEncoding::ArdAvc => EncodingId::ARD_AVC,
+            GenuineEncoding::Zrle => EncodingId::ZRLE,
+            GenuineEncoding::Rre => EncodingId::RRE,
+            GenuineEncoding::CoRre => EncodingId::CO_RRE,
         }
     }
 }

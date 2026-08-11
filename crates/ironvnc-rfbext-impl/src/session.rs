@@ -15,7 +15,7 @@ use ironvnc_session::{
 };
 use tracing::{debug, info};
 
-use crate::graphics::HextileDecoder;
+use crate::graphics::{CoRreDecoder, HextileDecoder, RreDecoder, ZrleDecoder};
 use crate::{ServerCutTextHandler, TightDecoder, graphics, on_cut_text_extended};
 
 #[derive(Default, Clone, Copy, Debug)]
@@ -65,6 +65,10 @@ impl SessionPreset for RfbextPreset {
 
         // For TightDecoder is responsible for decoding TIGHT_PNG encoding as well.
         session.register_rectangle_handler((EncodingId::TIGHT_PNG, TightDecoder::new(source_pixel_format)));
+
+        session.register_rectangle_handler((EncodingId::ZRLE, ZrleDecoder::new(source_pixel_format)));
+        session.register_rectangle_handler((EncodingId::RRE, RreDecoder::new(source_pixel_format)));
+        session.register_rectangle_handler((EncodingId::CO_RRE, CoRreDecoder::new(source_pixel_format)));
 
         session.register_rectangle_handler(make_rectangle_handler((EncodingId::COPY_RECT, on_copy_rect)));
 

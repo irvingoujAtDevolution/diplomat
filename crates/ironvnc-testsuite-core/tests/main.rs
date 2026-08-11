@@ -21,6 +21,7 @@
 mod ard;
 mod connector;
 mod core;
+mod corre;
 mod graphics;
 mod hextile;
 mod idrac;
@@ -28,8 +29,10 @@ mod mvs;
 mod realvnc;
 mod regression;
 mod rfb;
+mod rre;
 mod session;
 mod tight;
 mod ultra;
 mod vencrypt;
 mod vmrc;
+mod zrle;

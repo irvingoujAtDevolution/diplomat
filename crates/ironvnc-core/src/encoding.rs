@@ -83,6 +83,26 @@ impl EncodingId {
     pub const JPEG_QUALITY_LEVEL_8: Self = Self(-24);
     /// JPEG Quality Level 9 encoding
     pub const JPEG_QUALITY_LEVEL_9: Self = Self(-23);
+    /// Compression Level 0 pseudo-encoding
+    pub const COMPRESSION_LEVEL_0: Self = Self(-256);
+    /// Compression Level 1 pseudo-encoding
+    pub const COMPRESSION_LEVEL_1: Self = Self(-255);
+    /// Compression Level 2 pseudo-encoding
+    pub const COMPRESSION_LEVEL_2: Self = Self(-254);
+    /// Compression Level 3 pseudo-encoding
+    pub const COMPRESSION_LEVEL_3: Self = Self(-253);
+    /// Compression Level 4 pseudo-encoding
+    pub const COMPRESSION_LEVEL_4: Self = Self(-252);
+    /// Compression Level 5 pseudo-encoding
+    pub const COMPRESSION_LEVEL_5: Self = Self(-251);
+    /// Compression Level 6 pseudo-encoding
+    pub const COMPRESSION_LEVEL_6: Self = Self(-250);
+    /// Compression Level 7 pseudo-encoding
+    pub const COMPRESSION_LEVEL_7: Self = Self(-249);
+    /// Compression Level 8 pseudo-encoding
+    pub const COMPRESSION_LEVEL_8: Self = Self(-248);
+    /// Compression Level 9 pseudo-encoding
+    pub const COMPRESSION_LEVEL_9: Self = Self(-247);
     /// DesktopSize Pseudo-encoding
     pub const DESKTOP_SIZE: Self = Self(-223);
     /// LastRect Pseudo-encoding
@@ -261,6 +281,16 @@ impl EncodingId {
             Self::JPEG_QUALITY_LEVEL_7 => Some("JPEG_QUALITY_LEVEL_7"),
             Self::JPEG_QUALITY_LEVEL_8 => Some("JPEG_QUALITY_LEVEL_8"),
             Self::JPEG_QUALITY_LEVEL_9 => Some("JPEG_QUALITY_LEVEL_9"),
+            Self::COMPRESSION_LEVEL_0 => Some("COMPRESSION_LEVEL_0"),
+            Self::COMPRESSION_LEVEL_1 => Some("COMPRESSION_LEVEL_1"),
+            Self::COMPRESSION_LEVEL_2 => Some("COMPRESSION_LEVEL_2"),
+            Self::COMPRESSION_LEVEL_3 => Some("COMPRESSION_LEVEL_3"),
+            Self::COMPRESSION_LEVEL_4 => Some("COMPRESSION_LEVEL_4"),
+            Self::COMPRESSION_LEVEL_5 => Some("COMPRESSION_LEVEL_5"),
+            Self::COMPRESSION_LEVEL_6 => Some("COMPRESSION_LEVEL_6"),
+            Self::COMPRESSION_LEVEL_7 => Some("COMPRESSION_LEVEL_7"),
+            Self::COMPRESSION_LEVEL_8 => Some("COMPRESSION_LEVEL_8"),
+            Self::COMPRESSION_LEVEL_9 => Some("COMPRESSION_LEVEL_9"),
             Self::DESKTOP_SIZE => Some("DESKTOP_SIZE"),
             Self::LAST_RECT => Some("LAST_RECT"),
             Self::CURSOR => Some("CURSOR"),
@@ -334,7 +364,7 @@ impl EncodingId {
             Self(-272..=-262) => Some("QEMU"),
             Self(-304..=-273 | 0x574d5600..=0x574d56ff) => Some("VMWARE"),
             Self(-528..=-523) => Some("CAR_CONNECTIVITY"),
-            Self(-256..=-247) => Some("COMPRESSION_LEVEL_PSEUDO_ENCODING"),
+            // COMPRESSION_LEVEL_0..=9 are matched by name above.
             Self(-512..=-412) => Some("JPEG_FINE_GRAINED_QUALITY_LEVEL_PSEUDO_ENCODING"),
             Self(-768..=-763) => Some("JPEG_SUB_SAMPLING_LEVEL_PSEUDO_ENCODING"),
             _ => None,

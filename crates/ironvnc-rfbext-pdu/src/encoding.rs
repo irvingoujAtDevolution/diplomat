@@ -310,6 +310,165 @@ impl_simple_pseudo_encoding!(JpegQualityLevel7, EncodingId::JPEG_QUALITY_LEVEL_7
 impl_simple_pseudo_encoding!(JpegQualityLevel8, EncodingId::JPEG_QUALITY_LEVEL_8);
 impl_simple_pseudo_encoding!(JpegQualityLevel9, EncodingId::JPEG_QUALITY_LEVEL_9);
 
+impl_simple_pseudo_encoding!(CompressionLevel0, EncodingId::COMPRESSION_LEVEL_0);
+impl_simple_pseudo_encoding!(CompressionLevel1, EncodingId::COMPRESSION_LEVEL_1);
+impl_simple_pseudo_encoding!(CompressionLevel2, EncodingId::COMPRESSION_LEVEL_2);
+impl_simple_pseudo_encoding!(CompressionLevel3, EncodingId::COMPRESSION_LEVEL_3);
+impl_simple_pseudo_encoding!(CompressionLevel4, EncodingId::COMPRESSION_LEVEL_4);
+impl_simple_pseudo_encoding!(CompressionLevel5, EncodingId::COMPRESSION_LEVEL_5);
+impl_simple_pseudo_encoding!(CompressionLevel6, EncodingId::COMPRESSION_LEVEL_6);
+impl_simple_pseudo_encoding!(CompressionLevel7, EncodingId::COMPRESSION_LEVEL_7);
+impl_simple_pseudo_encoding!(CompressionLevel8, EncodingId::COMPRESSION_LEVEL_8);
+impl_simple_pseudo_encoding!(CompressionLevel9, EncodingId::COMPRESSION_LEVEL_9);
+
+// =============================================================================
+// RRE / CoRRE / ZRLE
+// =============================================================================
+
+/// Helper shared by RRE and CoRRE length calculation.
+fn rre_family_data_length(
+    bytes: &[u8],
+    pixel_format: &PixelFormat,
+    coord_bytes: usize,
+) -> Result<Option<usize>, Error> {
+    // U32 number-of-subrectangles + PIXEL background-pixel-value
+    // + N × (PIXEL subrect-pixel-value + geometry)
+    check_size!(in: bytes, size: 4);
+    let n_subrects: usize = cast_length!(
+        u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
+        "RRE",
+        "nsubrects"
+    )?;
+    let bpp = usize::from(pixel_format.bytes_per_pixel());
+    let Some(per_subrect) = bpp.checked_add(coord_bytes) else {
+        return Err(Error::FieldTooBig {
+            name: "RRE",
+            field: "subrect_size",
+        });
+    };
+    let Some(body) = n_subrects.checked_mul(per_subrect).and_then(|v| v.checked_add(bpp)) else {
+        return Err(Error::FieldTooBig {
+            name: "RRE",
+            field: "payload_size",
+        });
+    };
+    let Some(total) = 4usize.checked_add(body) else {
+        return Err(Error::FieldTooBig {
+            name: "RRE",
+            field: "total_size",
+        });
+    };
+    check_size!(in: bytes, size: total);
+    Ok(Some(total))
+}
+
+/// Rise-and-Run-length Encoding (RRE).
+///
+/// Wire format (RFC 6143 §7.7.3):
+/// ```text
+/// U32  number-of-subrectangles
+/// PIXEL background-pixel-value
+/// repeated number-of-subrectangles times:
+///   PIXEL subrect-pixel-value
+///   U16 x-position
+///   U16 y-position
+///   U16 width
+///   U16 height
+/// ```
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Rre;
+
+impl Encoding for Rre {
+    const ID: EncodingId = EncodingId::RRE;
+    const IS_PSEUDO: bool = false;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn find_data_length(
+        bytes: &[u8],
+        pixel_format: &PixelFormat,
+        _rect_width: u16,
+        _rect_height: u16,
+    ) -> Result<Option<usize>, Error> {
+        // Each subrect geometry is 4 × U16 = 8 bytes.
+        rre_family_data_length(bytes, pixel_format, 8)
+    }
+}
+
+/// Compact RRE (CoRRE) encoding.
+///
+/// Same layout as RRE, but each subrectangle uses U8 geometry instead of U16.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CoRre;
+
+impl Encoding for CoRre {
+    const ID: EncodingId = EncodingId::CO_RRE;
+    const IS_PSEUDO: bool = false;
+    const TAG_LENGTH: usize = 0;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn find_data_length(
+        bytes: &[u8],
+        pixel_format: &PixelFormat,
+        _rect_width: u16,
+        _rect_height: u16,
+    ) -> Result<Option<usize>, Error> {
+        // Each subrect geometry is 4 × U8 = 4 bytes.
+        rre_family_data_length(bytes, pixel_format, 4)
+    }
+}
+
+/// ZRLE (Zlib Run-Length Encoding).
+///
+/// Wire format (rfbproto):
+/// ```text
+/// U32 length
+/// length bytes of zlib-compressed tile data
+/// ```
+///
+/// Like Zlib encoding, the U32 length is treated as a tag and stripped by
+/// [`Encoding::unpack_payload`] before the decoder runs.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Zrle;
+
+impl Encoding for Zrle {
+    const ID: EncodingId = EncodingId::ZRLE;
+    const IS_PSEUDO: bool = false;
+    const TAG_LENGTH: usize = 4 /* length */;
+
+    fn write_data(dst: &mut WriteCursor<'_>, data: &[u8]) -> Result<(), Error> {
+        dst.write_u32(cast_length!(data.len(), "ZRLE encoding", "length")?);
+        dst.write_slice(data);
+        Ok(())
+    }
+
+    fn find_data_length(bytes: &[u8], _: &PixelFormat, _: u16, _: u16) -> Result<Option<usize>, Error> {
+        check_size!(in: bytes, size: Self::TAG_LENGTH);
+
+        let (tag, _) = bytes
+            .split_first_chunk::<{ Self::TAG_LENGTH }>()
+            .expect("`bytes` is checked to have at least Self::TAG_LENGTH bytes");
+
+        let len: usize = cast_length!(u32::from_be_bytes(*tag), "ZRLE encoding", "length")?;
+
+        let Some(data_length) = Self::TAG_LENGTH.checked_add(len) else {
+            return Err(Error::FieldTooBig {
+                name: "ZrleEncoding",
+                field: "data_length",
+            });
+        };
+        Ok(Some(data_length))
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TightPng;
 

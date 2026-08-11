@@ -797,6 +797,8 @@ async fn ignite_session(
                 EncodingId::COPY_RECT => true,
                 EncodingId::DESKTOP_NAME => true,
                 EncodingId::LAST_RECT => true,
+                // Always advertise mid-range zlib/Tight compression preference from IronEncodingSet.
+                EncodingId::COMPRESSION_LEVEL_6 => true,
                 EncodingId::ARD_CURSOR_POSITION
                 | EncodingId::ARD_DISPLAY_INFO
                 | EncodingId::ARD_CURSOR_IMAGE_ALPHA

@@ -2914,6 +2914,7 @@ dependencies = [
  "ironultravnc-pdu",
  "ironvencrypt-pdu",
  "ironvnc-cfg",
+ "ironvnc-compression",
  "ironvnc-connector",
  "ironvnc-core",
  "ironvnc-graphics",
