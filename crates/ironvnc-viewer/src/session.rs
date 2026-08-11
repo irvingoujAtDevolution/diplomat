@@ -55,8 +55,8 @@ use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_async::framed::StreamWrapper as _;
 use ironvnc_cfg::{
-    ArdQualityMode, IronClientInitCreator, IronEncodingSet, IronSecurityResultDecoderProvider, IronSecuritySelector,
-    IronServerInitDecoderProvider,
+    ArdQualityMode, ArdSessionSelectingClientInitCreator, ArdSessionSelection, IronClientInitCreator, IronEncodingSet,
+    IronSecurityResultDecoderProvider, IronSecuritySelector, IronServerInitDecoderProvider,
 };
 use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FileTransferUiSettings, FrontendHandle,
@@ -101,6 +101,7 @@ pub struct SessionOptions {
     pub requested_desktop_size: Option<DesktopSize>,
     pub ultra_virtual_display: bool,
     pub quality_mode: ArdQualityMode,
+    pub ard_session_selection: Option<ArdSessionSelection>,
     pub resolution_quality: ResolutionQuality,
     pub source_pixel_format: Option<PixelFormat>,
     pub preconnection_blob: Option<PreconnectionBlob>,
@@ -154,6 +155,7 @@ type CompatWsType = With<
 
 struct IdracTunnelOptions {
     preconnection_blob: Option<PreconnectionBlob>,
+    ard_session_selection: Option<ArdSessionSelection>,
     force_ws_port: bool,
     force_firmware_v7: bool,
     request_shared_session: bool,
@@ -168,6 +170,7 @@ impl TunnelSettings {
         port: u16,
         auth_identity: GenericAuthIdentity,
         preconnection_blob: Option<PreconnectionBlob>,
+        ard_session_selection: Option<ArdSessionSelection>,
     ) -> anyhow::Result<(
         ConnectionResult,
         LocalTokioFramed<ErasedReadWrite>,
@@ -176,7 +179,8 @@ impl TunnelSettings {
         match self {
             TunnelSettings::Vmrc { vmid } => {
                 let (connection_result, erased) =
-                    Self::connect_to_vmrc_tunnel(host, auth_identity, preconnection_blob, vmid).await?;
+                    Self::connect_to_vmrc_tunnel(host, auth_identity, preconnection_blob, ard_session_selection, vmid)
+                        .await?;
 
                 Ok((connection_result, erased, None))
             }
@@ -192,6 +196,7 @@ impl TunnelSettings {
                     auth_identity,
                     IdracTunnelOptions {
                         preconnection_blob,
+                        ard_session_selection,
                         force_ws_port,
                         force_firmware_v7,
                         request_shared_session,
@@ -207,6 +212,7 @@ impl TunnelSettings {
         host: String,
         auth_identity: GenericAuthIdentity,
         preconnection_blob: Option<PreconnectionBlob>,
+        ard_session_selection: Option<ArdSessionSelection>,
         vmid: String,
     ) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>)> {
         let https_client = VmrcHttpsClient::start_session(
@@ -240,7 +246,8 @@ impl TunnelSettings {
 
         // The tunnel transport is always TLS/WebSocket; the `transport_upgraded` flag from connect_vnc
         // is therefore irrelevant here (the caller marks tunnel captures unreplayable).
-        let (connection_result, erased, _) = connect_vnc(host, auth_identity, preconnection_blob, framed).await?;
+        let (connection_result, erased, _) =
+            connect_vnc(host, auth_identity, preconnection_blob, ard_session_selection, framed).await?;
         Ok((connection_result, erased))
     }
 
@@ -256,6 +263,7 @@ impl TunnelSettings {
     )> {
         let IdracTunnelOptions {
             preconnection_blob,
+            ard_session_selection,
             force_ws_port,
             force_firmware_v7,
             request_shared_session,
@@ -296,7 +304,8 @@ impl TunnelSettings {
 
         trace!("WSS connection established");
 
-        let (connection_result, erased, _) = connect_vnc(host, auth_identity, preconnection_blob, framed).await?;
+        let (connection_result, erased, _) =
+            connect_vnc(host, auth_identity, preconnection_blob, ard_session_selection, framed).await?;
         let mut idrac_connection_result = None;
 
         let erased: Box<dyn Any> = erased.into_inner_no_leftover();
@@ -426,6 +435,7 @@ impl VncSession {
             port,
             auth_identity,
             options.preconnection_blob.clone(),
+            options.ard_session_selection.clone(),
             tunnel_settings,
             &options.dump,
         )
@@ -525,6 +535,7 @@ async fn connect(
     port: u16,
     auth_identity: GenericAuthIdentity,
     preconnection_blob: Option<PreconnectionBlob>,
+    ard_session_selection: Option<ArdSessionSelection>,
     tunnel_settings: Option<TunnelSettings>,
     dump: &Dump,
 ) -> anyhow::Result<(
@@ -568,13 +579,13 @@ async fn connect(
             trace!("TCP connection established");
 
             let (connection_result, erased, transport_upgraded) =
-                connect_vnc(host, auth_identity, preconnection_blob, framed).await?;
+                connect_vnc(host, auth_identity, preconnection_blob, ard_session_selection, framed).await?;
 
             Ok((connection_result, erased, None, transport_upgraded, open_handle))
         }
         Some(tunnel_settings) => {
             let (connection_result, framed, idrac) = tunnel_settings
-                .connect_to_tunnel(host, port, auth_identity, preconnection_blob)
+                .connect_to_tunnel(host, port, auth_identity, preconnection_blob, ard_session_selection)
                 .await?;
             // Tunnels run over TLS/WebSocket; their captures are not wire-level replayable, and the
             // raw stream is not recorded, so there is no deferred .vnc handle.
@@ -590,6 +601,7 @@ async fn connect_vnc<S>(
     host: String,
     auth_identity: GenericAuthIdentity,
     preconnection_blob: Option<PreconnectionBlob>,
+    ard_session_selection: Option<ArdSessionSelection>,
     mut framed: LocalTokioFramed<S>,
 ) -> anyhow::Result<(ConnectionResult, LocalTokioFramed<ErasedReadWrite>, bool)>
 where
@@ -598,7 +610,10 @@ where
     let mut connector = ClientConnector::new(
         auth_identity,
         Box::new(IronSecuritySelector),
-        Box::new(IronClientInitCreator),
+        match ard_session_selection {
+            Some(selection) => Box::new(ArdSessionSelectingClientInitCreator::new(selection)),
+            None => Box::new(IronClientInitCreator),
+        },
         Box::new(IronServerInitDecoderProvider),
         Box::new(IronSecurityResultDecoderProvider),
     );

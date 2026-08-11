@@ -32,9 +32,9 @@ use ironvnc_async::codec::Ra2Codec;
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
 use ironvnc_cfg::danger::NoCertificateVerification;
 use ironvnc_cfg::{
-    ArdQualityMode, EnabledEncodings, IronClientInitCreator, IronEncodingSet, IronSecurityResultDecoderProvider,
-    IronSecuritySelector, IronServerInitDecoderProvider, ParsedAccessMode, jpeg_quality_level_to_encoding_id,
-    parse_pixel_format,
+    ArdQualityMode, ArdSessionSelectingClientInitCreator, ArdSessionSelection, ArdSessionTarget, EnabledEncodings,
+    IronClientInitCreator, IronEncodingSet, IronSecurityResultDecoderProvider, IronSecuritySelector,
+    IronServerInitDecoderProvider, ParsedAccessMode, jpeg_quality_level_to_encoding_id, parse_pixel_format,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
@@ -83,6 +83,7 @@ struct SessionOptions {
     pub force_ws_port: bool,
     pub force_firmware_v7: bool,
     pub ard_quality_mode: ArdQualityMode,
+    pub ard_session_selection: Option<ArdSessionSelection>,
     pub preconnection_blob: Option<PreconnectionBlob>,
 }
 
@@ -137,6 +138,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                 force_ws_port: false,
                 force_firmware_v7: false,
                 ard_quality_mode: ArdQualityMode::default(),
+                ard_session_selection: None,
                 preconnection_blob: None,
             },
         })))
@@ -288,6 +290,14 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                     Err(err) => error!(?err)
                 }
             };
+            |ard_session_target: String| {
+                match ArdSessionTarget::from_str(&ard_session_target) {
+                    Ok(target) => {
+                        self.0.borrow_mut().session_options.ard_session_selection = Some(ArdSessionSelection::new(target))
+                    }
+                    Err(err) => error!(?err),
+                }
+            };
             |preconnection_blob: JsValue| {
                 match parse_preconnection_blob(preconnection_blob) {
                     Some(preconnection_blob) => self.0.borrow_mut().session_options.preconnection_blob = Some(preconnection_blob),
@@ -342,7 +352,14 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             }
         }
 
-        let (connection_result, stream) = connect(ws, ctx.destination, auth_identity, ctx.preconnection_blob).await?;
+        let (connection_result, stream) = connect(
+            ws,
+            ctx.destination,
+            auth_identity,
+            ctx.preconnection_blob,
+            ctx.ard_session_selection,
+        )
+        .await?;
 
         info!(
             server_name = %String::from_utf8_lossy(connection_result.server_init.name().as_bytes()),
@@ -395,6 +412,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
             dynamic_resizing_supported_callback: Option<js_sys::Function>,
             canvas_resized_callback: Option<js_sys::Function>,
             preconnection_blob: Option<PreconnectionBlob>,
+            ard_session_selection: Option<ArdSessionSelection>,
         }
 
         impl ConnectCtx {
@@ -438,6 +456,7 @@ impl iron_remote_desktop::SessionBuilder for SessionBuilder {
                     dynamic_resizing_supported_callback: inner.dynamic_resizing_supported_callback.clone(),
                     canvas_resized_callback: inner.canvas_resized_callback.clone(),
                     preconnection_blob: inner.session_options.preconnection_blob.clone(),
+                    ard_session_selection: inner.session_options.ard_session_selection.clone(),
                 };
 
                 Ok(ctx)
@@ -732,6 +751,7 @@ async fn connect(
     destination: String,
     auth_identity: GenericAuthIdentity,
     preconnection_blob: Option<PreconnectionBlob>,
+    ard_session_selection: Option<ArdSessionSelection>,
 ) -> Result<(ConnectionResult, ErasedReadWrite), IronError> {
     let mut framed = LocalFuturesFramed::new(ws);
 
@@ -740,7 +760,10 @@ async fn connect(
     let mut connector = ClientConnector::new(
         auth_identity,
         Box::new(IronSecuritySelector),
-        Box::new(IronClientInitCreator),
+        match ard_session_selection {
+            Some(selection) => Box::new(ArdSessionSelectingClientInitCreator::new(selection)),
+            None => Box::new(IronClientInitCreator),
+        },
         Box::new(IronServerInitDecoderProvider),
         Box::new(IronSecurityResultDecoderProvider),
     );

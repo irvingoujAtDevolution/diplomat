@@ -6,8 +6,8 @@ pub mod ffi {
     use ironvnc::realvnc_impl::Ra2Context;
     use ironvnc::realvnc_pdu::rsa_aes::RsaAesMessage;
     use ironvnc_cfg::{
-        DsmSecuritySelector, IronClientInitCreator, IronSecurityResultDecoderProvider, IronSecuritySelector,
-        IronServerInitDecoderProvider,
+        ArdSessionSelectingClientInitCreator, ArdSessionSelection, ArdSessionTarget, DsmSecuritySelector,
+        IronClientInitCreator, IronSecurityResultDecoderProvider, IronSecuritySelector, IronServerInitDecoderProvider,
     };
     use rand::SeedableRng as _;
     use rand::rngs::{ChaCha20Rng, SysRng};
@@ -22,6 +22,11 @@ pub mod ffi {
     #[diplomat::opaque_mut]
     pub struct ClientConnector(pub ironvnc::connector::ClientConnector);
 
+    pub enum ArdSessionSelectionTarget {
+        Console,
+        VirtualDisplay,
+    }
+
     impl ClientConnector {
         pub fn new(
             auth_identity: &mut GenericAuthIdentity,
@@ -34,6 +39,30 @@ pub mod ffi {
                 auth_identity,
                 security_selector,
                 Box::new(IronClientInitCreator),
+                Box::new(IronServerInitDecoderProvider),
+                Box::new(IronSecurityResultDecoderProvider),
+            ))))
+        }
+
+        /// Creates a connector that explicitly requests an ARD console or virtual-display session.
+        pub fn new_with_ard_session_selection(
+            auth_identity: &mut GenericAuthIdentity,
+            security_selector: &mut SecuritySelector,
+            target: ArdSessionSelectionTarget,
+        ) -> Result<Box<ClientConnector>, Box<IronVncError>> {
+            let security_selector = consume!(security_selector);
+            let auth_identity = consume!(auth_identity);
+            let target = match target {
+                ArdSessionSelectionTarget::Console => ArdSessionTarget::Console,
+                ArdSessionSelectionTarget::VirtualDisplay => ArdSessionTarget::VirtualDisplay,
+            };
+
+            Ok(Box::new(Self(ironvnc::connector::ClientConnector::new(
+                auth_identity,
+                security_selector,
+                Box::new(ArdSessionSelectingClientInitCreator::new(ArdSessionSelection::new(
+                    target,
+                ))),
                 Box::new(IronServerInitDecoderProvider),
                 Box::new(IronSecurityResultDecoderProvider),
             ))))

@@ -10,8 +10,9 @@ use tracing::{debug, warn};
 
 use crate::{
     AuthenticatedData, ClientInitCreator, ConnectorError, ConnectorErrorExt as _, ConnectorResult, NextFrameInfo,
-    PreconnectionBlob, SecurityHandshake, SecurityResult, SecurityResultDecoder, SecurityResultDecoderProvider,
-    Sequence, ServerInitDecoder, ServerInitDecoderProvider, ServerRsaPublicKey, State, TransportUpgrade,
+    PostServerInitHandshake, PreconnectionBlob, SecurityHandshake, SecurityResult, SecurityResultDecoder,
+    SecurityResultDecoderProvider, Sequence, ServerInitDecoder, ServerInitDecoderProvider, ServerRsaPublicKey, State,
+    TransportUpgrade,
 };
 
 #[derive(Default, Debug)]
@@ -47,6 +48,13 @@ pub enum ClientConnectorState {
         security: SecurityType,
         server_init_decoder: Box<dyn ServerInitDecoder>,
         authenticated_data: Option<AuthenticatedData>,
+    },
+    PostServerInit {
+        version: ProtocolVersion,
+        security: SecurityType,
+        server_init: Box<dyn ServerInit>,
+        authenticated_data: Option<AuthenticatedData>,
+        handshake: Box<dyn PostServerInitHandshake>,
     },
     Connected {
         version: ProtocolVersion,
@@ -93,6 +101,7 @@ impl State for ClientConnectorState {
             Self::TransportUpgrade { .. } => "TransportUpgrade",
             Self::WaitForSecurityResult { .. } => "WaitForSecurityResult",
             Self::WaitForServerInit { .. } => "WaitForServerInit",
+            Self::PostServerInit { .. } => "PostServerInit",
             Self::Connected { .. } => "Connected",
         }
     }
@@ -203,6 +212,7 @@ impl ClientConnector {
             ClientConnectorState::TransportUpgrade { version, .. } => Some(version),
             ClientConnectorState::WaitForSecurityResult { version, .. } => Some(version),
             ClientConnectorState::WaitForServerInit { version, .. } => Some(version),
+            ClientConnectorState::PostServerInit { version, .. } => Some(version),
             ClientConnectorState::Connected { version, .. } => Some(version),
         }
     }
@@ -217,6 +227,7 @@ impl ClientConnector {
             ClientConnectorState::TransportUpgrade { security, .. } => Some(security),
             ClientConnectorState::WaitForSecurityResult { security, .. } => Some(security),
             ClientConnectorState::WaitForServerInit { security, .. } => Some(security),
+            ClientConnectorState::PostServerInit { security, .. } => Some(security),
             ClientConnectorState::Connected { security, .. } => Some(security),
         }
     }
@@ -551,15 +562,57 @@ impl Sequence for ClientConnector {
                     );
                 }
 
-                (
-                    0,
+                let post_server_init = self
+                    .client_init_creator
+                    .post_server_init(version, server_init.as_ref())?;
+                if let Some(handshake) = post_server_init {
+                    (
+                        0,
+                        ClientConnectorState::PostServerInit {
+                            version,
+                            security,
+                            server_init,
+                            authenticated_data,
+                            handshake,
+                        },
+                    )
+                } else {
+                    (
+                        0,
+                        ClientConnectorState::Connected {
+                            version,
+                            security,
+                            server_init,
+                            authenticated_data,
+                        },
+                    )
+                }
+            }
+            ClientConnectorState::PostServerInit {
+                version,
+                security,
+                server_init,
+                authenticated_data,
+                mut handshake,
+            } => {
+                let written = handshake.step(input, output)?;
+                let next_state = if handshake.is_terminal() {
                     ClientConnectorState::Connected {
                         version,
                         security,
                         server_init,
                         authenticated_data,
-                    },
-                )
+                    }
+                } else {
+                    ClientConnectorState::PostServerInit {
+                        version,
+                        security,
+                        server_init,
+                        authenticated_data,
+                        handshake,
+                    }
+                };
+                (written, next_state)
             }
             ClientConnectorState::Connected { .. } => return Err(ConnectorError::general("already connected")),
         };
@@ -591,6 +644,7 @@ impl Sequence for ClientConnector {
                 ref server_init_decoder,
                 ..
             } => server_init_decoder.next_frame_info(),
+            ClientConnectorState::PostServerInit { ref handshake, .. } => handshake.next_frame_info(),
             ClientConnectorState::Connected { .. } => None,
         }
     }

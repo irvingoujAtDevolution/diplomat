@@ -12,6 +12,9 @@ internal partial struct ClientConnector
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "ClientConnector_new", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern DiplomatResultClientConnectorIronVncError New(GenericAuthIdentity* authIdentity, SecuritySelector* securitySelector);
 
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "ClientConnector_new_with_ard_session_selection", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern DiplomatResultClientConnectorIronVncError NewWithArdSessionSelection(GenericAuthIdentity* authIdentity, SecuritySelector* securitySelector, ArdSessionSelectionTarget target);
+
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "ClientConnector_get_state", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern ClientConnectorState* GetState(ClientConnector* handle);
 

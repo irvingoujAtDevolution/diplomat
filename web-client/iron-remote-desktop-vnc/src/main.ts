@@ -47,6 +47,9 @@ export const sharingApprovalMode = (mode: string) => new Extension('sharing_appr
 
 export const ardQualityMode = (mode: string) => new Extension('ard_quality_mode', mode);
 
+export const ardSessionTarget = (target: 'console' | 'virtual-display') =>
+    new Extension('ard_session_target', target);
+
 export const ardSessionVisibility = (show: boolean, text: string) =>
     show ? new Extension('ard_show_session', true) : new Extension('ard_hide_session', text);
 

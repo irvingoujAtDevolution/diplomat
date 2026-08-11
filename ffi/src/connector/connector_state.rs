@@ -20,6 +20,7 @@ pub mod ffi {
         WaitForServerInit,
         Connected,
         SendPreconnectionBlob,
+        PostServerInit,
     }
 
     impl<'a> ClientConnectorState<'a> {
@@ -45,6 +46,9 @@ pub mod ffi {
                 }
                 ironvnc::connector::ClientConnectorState::WaitForServerInit { .. } => {
                     ClientConnectorStateEnum::WaitForServerInit
+                }
+                ironvnc::connector::ClientConnectorState::PostServerInit { .. } => {
+                    ClientConnectorStateEnum::PostServerInit
                 }
                 ironvnc::connector::ClientConnectorState::Connected { .. } => ClientConnectorStateEnum::Connected,
             }

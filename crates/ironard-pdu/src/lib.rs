@@ -16,6 +16,7 @@ mod gesture;
 mod input_events;
 mod scroll_wheel;
 mod server_init;
+mod session_select;
 mod session_visibility;
 mod set_display;
 mod set_server_scaling;
@@ -46,6 +47,10 @@ pub use scroll_wheel::{
     NSEVENT_PHASE_NONE,
 };
 pub use server_init::{ArdServerInit, ArdServerInitHint, OwnedArdServerInit};
+pub use session_select::{
+    ARD_SESSION_SELECT_INFO, ArdSessionSelect, ArdSessionSelectInfo, ArdSessionSelectInfoHint,
+    ArdSessionSelectResponse, ArdSessionSelectResponseHint, ArdSessionTarget, OwnedArdSessionSelectInfo,
+};
 pub use session_visibility::{ArdSessionVisibility, OwnedArdSessionVisibility};
 pub use set_display::ArdSetDisplay;
 pub use set_server_scaling::ArdSetServerScaling;

@@ -5,7 +5,8 @@ use clap::{Parser, Subcommand, ValueEnum};
 use ironvnc::core::{PixelFormat, Secret};
 use ironvnc::session::{DesktopSize, ResolutionQuality};
 use ironvnc_cfg::{
-    ArdQualityMode, EnabledEncodings, ParsedAccessMode, ParsedBootOption, ParsedPowerOption, parse_pixel_format,
+    ArdQualityMode, ArdSessionTarget, EnabledEncodings, ParsedAccessMode, ParsedBootOption, ParsedPowerOption,
+    parse_pixel_format,
 };
 
 #[derive(Parser, Debug)]
@@ -92,6 +93,10 @@ pub struct Args {
     /// adaptive - Apple MVS codec.
     #[arg(long, default_value = "adaptive")]
     pub ard_quality_mode: ArdQualityMode,
+
+    /// Request an ARD console or virtual-display session. This opts into ARD session selection.
+    #[arg(long)]
+    pub ard_session_target: Option<ArdSessionTarget>,
 
     /// Set the resolution quality.
     ///

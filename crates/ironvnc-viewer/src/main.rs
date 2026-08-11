@@ -197,6 +197,7 @@ fn args_to_session_options(args: Args) -> anyhow::Result<SessionOptions> {
         requested_desktop_size: args.desktop_size,
         ultra_virtual_display: args.ultra_virtual_display,
         quality_mode: args.ard_quality_mode,
+        ard_session_selection: args.ard_session_target.map(ironvnc_cfg::ArdSessionSelection::new),
         resolution_quality: args.resolution_quality,
         source_pixel_format: args.pixel_format,
         preconnection_blob: args

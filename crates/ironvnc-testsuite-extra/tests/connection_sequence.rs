@@ -2,19 +2,25 @@ use core::time::Duration;
 
 use expect_test::{Expect, expect};
 use ironard_impl::ArdServerInitDecoder;
-use ironard_pdu::{ArdClientInit, ArdClientInitFlags, OwnedArdServerInit};
+use ironard_pdu::{
+    ARD_SESSION_SELECT_INFO, ArdClientInit, ArdClientInitFlags, ArdSessionSelect, ArdSessionSelectInfo,
+    ArdSessionSelectResponse, ArdSessionTarget as PduArdSessionTarget, OwnedArdServerInit,
+};
 use ironultravnc_impl::{DsmChallengeResult, DsmPlugin, DsmResponse, DsmRuntime};
 use ironultravnc_pdu::mslogon2::MsLogon2DhChallenge;
 use ironvencrypt_pdu::{
     VeNCryptAcknowledgment, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_async::connector::{ConnectionResult, ConnectionState};
-use ironvnc_cfg::{DsmSecuritySelector, IronSecurityResultDecoderProvider, IronSecuritySelector};
+use ironvnc_cfg::{
+    ArdSessionSelectingClientInitCreator, ArdSessionSelection, ArdSessionTarget, DsmSecuritySelector,
+    IronSecurityResultDecoderProvider, IronSecuritySelector,
+};
 use ironvnc_connector::{
     ClientConnector, ClientInitCreator, ConnectorResult, GenericAuthIdentity, SecurityHandshake as _,
     SecuritySelector as _, Sequence as _, ServerInitDecoder, ServerInitDecoderProvider,
 };
-use ironvnc_core::{BitsPerPixel, PixelFormat, Secret, SecurityType, VncStr, VncString};
+use ironvnc_core::{BitsPerPixel, Decode as _, PixelFormat, Secret, SecurityType, VncStr, VncString};
 use ironvnc_rfc6143_pdu::handshake::{
     ProtocolVersion, SecurityChoiceV33, SecurityListV37, SecurityResultV33, SecurityResultV38,
 };
@@ -1827,6 +1833,100 @@ async fn connect(#[case] test_case: TestCase) {
             .await
             .expect("connection result");
     }
+}
+
+#[rstest]
+#[case::console(ArdSessionTarget::Console, PduArdSessionTarget::Console)]
+#[case::virtual_display(ArdSessionTarget::VirtualDisplay, PduArdSessionTarget::VirtualDisplay)]
+#[tokio::test]
+async fn ard_session_selection_completes_before_connection(
+    #[case] target: ArdSessionTarget,
+    #[case] expected_target: PduArdSessionTarget,
+) {
+    let server_init = {
+        let mut server_init = ard_server_init();
+        server_init.server_flags = ARD_SESSION_SELECT_INFO;
+        server_init
+    };
+    let stream = MockStream::new()
+        .with(ProtocolVersion::V_ARD)
+        .with(SecurityListV37::Success {
+            security_types: vec![SecurityType::NONE],
+        })
+        .with(SecurityResultV33::Ok)
+        .with(server_init)
+        .with(ArdSessionSelectInfo {
+            data: [0x01, 0x02, 0x03].as_slice().into(),
+        })
+        .with(ArdSessionSelectResponse {
+            status: 0,
+            data: [0; 74],
+        });
+    let mut connector = ClientConnector::new(
+        Default::default(),
+        Box::new(NoSecuritySelector),
+        Box::new(ArdSessionSelectingClientInitCreator::new(ArdSessionSelection::new(
+            target,
+        ))),
+        Box::new(ArdServerInitDecoderProvider),
+        Box::new(IronSecurityResultDecoderProvider),
+    );
+    let mut framed = LocalTokioFramed::new(stream);
+
+    let result = ironvnc_async::connector::connect(&mut framed, &mut connector)
+        .await
+        .expect("ARD session selection connection result");
+    assert!(matches!(result, ConnectionState::Connected(_)));
+
+    let stream = framed.into_inner_no_leftover();
+    let request = ArdSessionSelect::decode(&stream.written()[stream.written().len() - 74..])
+        .expect("session-selection request must be sent after the capability record");
+    assert_eq!(request.target, expected_target);
+}
+
+#[tokio::test]
+async fn ard_session_selection_rejection_prevents_connection() {
+    let server_init = {
+        let mut server_init = ard_server_init();
+        server_init.server_flags = ARD_SESSION_SELECT_INFO;
+        server_init
+    };
+    let stream = MockStream::new()
+        .with(ProtocolVersion::V_ARD)
+        .with(SecurityListV37::Success {
+            security_types: vec![SecurityType::NONE],
+        })
+        .with(SecurityResultV33::Ok)
+        .with(server_init)
+        .with(ArdSessionSelectInfo {
+            data: [].as_slice().into(),
+        })
+        .with(ArdSessionSelectResponse {
+            status: ArdSessionSelectResponse::FAILURE_STATUS,
+            data: [0; 74],
+        });
+    let mut connector = ClientConnector::new(
+        Default::default(),
+        Box::new(NoSecuritySelector),
+        Box::new(ArdSessionSelectingClientInitCreator::new(ArdSessionSelection::new(
+            ArdSessionTarget::Console,
+        ))),
+        Box::new(ArdServerInitDecoderProvider),
+        Box::new(IronSecurityResultDecoderProvider),
+    );
+    let mut framed = LocalTokioFramed::new(stream);
+
+    assert!(
+        ironvnc_async::connector::connect(&mut framed, &mut connector)
+            .await
+            .is_err(),
+        "a rejected ARD session selection must not produce a connection"
+    );
+
+    let stream = framed.into_inner_no_leftover();
+    let request = ArdSessionSelect::decode(&stream.written()[stream.written().len() - 74..])
+        .expect("the request must be sent before the server rejects it");
+    assert_eq!(request.target, PduArdSessionTarget::Console);
 }
 
 #[derive(Debug, Default)]

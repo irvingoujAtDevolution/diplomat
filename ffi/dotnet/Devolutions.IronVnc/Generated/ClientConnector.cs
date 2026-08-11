@@ -147,6 +147,31 @@ public partial class ClientConnector: IDisposable
         }
     }
 
+    /// <exception cref="IronVncException"></exception>
+    /// <returns>
+    /// A <c>ClientConnector</c> allocated on Rust side.
+    /// </returns>
+    public static ClientConnector NewWithArdSessionSelection(GenericAuthIdentity authIdentity, SecuritySelector securitySelector, ArdSessionSelectionTarget target)
+    {
+        unsafe
+        {
+            if (authIdentity == null) throw new ArgumentNullException(nameof(authIdentity));
+            Raw.GenericAuthIdentity* authIdentityRaw = authIdentity.AsFFI();
+            if (authIdentityRaw == null) throw new ObjectDisposedException(nameof(GenericAuthIdentity));
+            if (securitySelector == null) throw new ArgumentNullException(nameof(securitySelector));
+            Raw.SecuritySelector* securitySelectorRaw = securitySelector.AsFFI();
+            if (securitySelectorRaw == null) throw new ObjectDisposedException(nameof(SecuritySelector));
+            var result = Raw.ClientConnector.NewWithArdSessionSelection(authIdentityRaw, securitySelectorRaw, target);
+            GC.KeepAlive(authIdentity);
+            GC.KeepAlive(securitySelector);
+            if (!result.IsOk)
+            {
+                throw new IronVncException(new IronVncError(result.Err));
+            }
+            return new ClientConnector(result.Ok);
+        }
+    }
+
     /// <returns>
     /// A <c>NextFrameInfo</c> allocated on Rust side.
     /// </returns>

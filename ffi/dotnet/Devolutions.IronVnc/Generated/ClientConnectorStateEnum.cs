@@ -11,4 +11,5 @@ public enum ClientConnectorStateEnum : int
     WaitForServerInit = 6,
     Connected = 7,
     SendPreconnectionBlob = 8,
+    PostServerInit = 9,
 }
