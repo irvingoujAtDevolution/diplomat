@@ -21,8 +21,8 @@ use ironultravnc_pdu::chat::UltraChatMessage;
 use ironultravnc_pdu::file_transfer::{UltraFileTransfer, UltraFileTransferHeaderResponse};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
 use ironvencrypt_pdu::{
-    VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
-    VeNCryptSecuritySubtypeList,
+    VeNCryptAcknowledgment, VeNCryptIdentCredentials, VeNCryptPlainCredentials, VeNCryptProtocolVersion,
+    VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_idrac_pdu::client_messages::{IDracClientMessage, IDracKey2Message, IDracKeyEvent};
 use ironvnc_idrac_pdu::server_messages::IDracServerMessage;
@@ -153,6 +153,7 @@ wrapper! {
         VeNCryptSecuritySubtype,
         VeNCryptSecuritySubtypeList,
         VeNCryptPlainCredentials<'a>,
+        VeNCryptIdentCredentials<'a>,
         TightTunnelCapability,
         TunnelList,
         TightSecuritySubtype,

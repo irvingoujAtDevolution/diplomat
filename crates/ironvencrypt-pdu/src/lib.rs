@@ -21,6 +21,7 @@ pub enum VeNCryptPduHint {
     SecuritySubtype,
     SecuritySubtypeList,
     VeNCryptPlain,
+    VeNCryptIdent,
 }
 
 impl Debug for VeNCryptPduHint {
@@ -37,6 +38,7 @@ impl Hint for VeNCryptPduHint {
             VeNCryptPduHint::SecuritySubtype => "SecuritySubtype",
             VeNCryptPduHint::SecuritySubtypeList => "SecuritySubtypeList",
             VeNCryptPduHint::VeNCryptPlain => "VeNCryptPlain",
+            VeNCryptPduHint::VeNCryptIdent => "VeNCryptIdent",
         }
     }
 }
@@ -138,6 +140,9 @@ pub enum VeNCryptSecuritySubtype {
     X509Plain,
     TlsSasl,
     X509Sasl,
+    Ident,
+    TlsIdent,
+    X509Ident,
     Vnc,
     None,
 }
@@ -150,6 +155,7 @@ impl VeNCryptSecuritySubtype {
                 | VeNCryptSecuritySubtype::TlsVnc
                 | VeNCryptSecuritySubtype::TlsPlain
                 | VeNCryptSecuritySubtype::TlsSasl
+                | VeNCryptSecuritySubtype::TlsIdent
         )
     }
 
@@ -160,6 +166,7 @@ impl VeNCryptSecuritySubtype {
                 | VeNCryptSecuritySubtype::X509Vnc
                 | VeNCryptSecuritySubtype::X509Plain
                 | VeNCryptSecuritySubtype::X509Sasl
+                | VeNCryptSecuritySubtype::X509Ident
         )
     }
 }
@@ -212,6 +219,9 @@ impl TryFrom<u32> for VeNCryptSecuritySubtype {
             262 => Ok(VeNCryptSecuritySubtype::X509Plain),
             263 => Ok(VeNCryptSecuritySubtype::TlsSasl),
             264 => Ok(VeNCryptSecuritySubtype::X509Sasl),
+            265 => Ok(VeNCryptSecuritySubtype::Ident),
+            266 => Ok(VeNCryptSecuritySubtype::TlsIdent),
+            267 => Ok(VeNCryptSecuritySubtype::X509Ident),
 
             // https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#id30
             // In addition, any of the normal VNC security types (except VeNCrypt) may be sent.
@@ -241,6 +251,9 @@ impl From<VeNCryptSecuritySubtype> for u32 {
             VeNCryptSecuritySubtype::X509Plain => 262,
             VeNCryptSecuritySubtype::TlsSasl => 263,
             VeNCryptSecuritySubtype::X509Sasl => 264,
+            VeNCryptSecuritySubtype::Ident => 265,
+            VeNCryptSecuritySubtype::TlsIdent => 266,
+            VeNCryptSecuritySubtype::X509Ident => 267,
         }
     }
 }
@@ -259,6 +272,9 @@ impl Display for VeNCryptSecuritySubtype {
             VeNCryptSecuritySubtype::X509Plain => write!(f, "VENCRYPT X509 PLAIN"),
             VeNCryptSecuritySubtype::TlsSasl => write!(f, "VENCRYPT TLS SASL"),
             VeNCryptSecuritySubtype::X509Sasl => write!(f, "VENCRYPT X509 SASL"),
+            VeNCryptSecuritySubtype::Ident => write!(f, "VENCRYPT IDENT"),
+            VeNCryptSecuritySubtype::TlsIdent => write!(f, "VENCRYPT TLS IDENT"),
+            VeNCryptSecuritySubtype::X509Ident => write!(f, "VENCRYPT X509 IDENT"),
         }
     }
 }
@@ -420,6 +436,75 @@ impl<'a> Decode<'a> for VeNCryptPlainCredentials<'a> {
         Ok(Self {
             username: VncStr::from_slice(src.read_slice(username_length)),
             password: VncStr::from_slice(src.read_slice(password_length)),
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+pub struct VeNCryptIdentCredentials<'a> {
+    pub username: VncStr<'a>,
+}
+
+impl_pdu_borrowing!(VeNCryptIdentCredentials, VeNCryptIdentCredentialsOwned);
+
+impl IntoOwned for VeNCryptIdentCredentials<'_> {
+    type Owned = VeNCryptIdentCredentialsOwned;
+
+    fn into_owned(self) -> Self::Owned {
+        VeNCryptIdentCredentialsOwned {
+            username: self.username.into_owned(),
+        }
+    }
+}
+
+impl StaticHint for VeNCryptIdentCredentials<'_> {
+    const HINT: &'static dyn Hint = &VeNCryptPduHint::VeNCryptIdent;
+}
+
+impl FindLength for VeNCryptIdentCredentials<'_> {
+    const FIXED_PART_SIZE: usize = 4 /* username-length */;
+
+    fn find_frame_length(bytes: &[u8]) -> Result<Option<usize>, Error> {
+        check_fixed_part_size!(in: bytes);
+
+        let mut src = ReadCursor::new(bytes);
+        let username_length: usize = cast_length!(src.read_u32(), "VeNCryptIdent", "username-length")?;
+
+        Self::FIXED_PART_SIZE
+            .checked_add(username_length)
+            .map(Some)
+            .ok_or(Error::FieldTooBig {
+                name: Self::NAME,
+                field: "frame_length",
+            })
+    }
+}
+
+impl Encode for VeNCryptIdentCredentials<'_> {
+    fn encode_cursor(&self, dst: &mut WriteCursor<'_>) -> Result<(), Error> {
+        dst.write_u32(cast_length!(self.username.len(), "VeNCryptIdent", "username-length")?);
+        dst.write_slice(self.username.as_bytes());
+
+        Ok(())
+    }
+
+    fn frame_length(&self) -> usize {
+        let out = Self::FIXED_PART_SIZE.saturating_add(self.username.len());
+        debug_assert_ne!(out, usize::MAX);
+        out
+    }
+}
+
+impl<'a> Decode<'a> for VeNCryptIdentCredentials<'a> {
+    fn decode_cursor(src: &mut ReadCursor<'a>) -> Result<Self, Error> {
+        ensure_fixed_part_size!(in: src);
+
+        let username_length: usize = cast_length!(src.read_u32(), "VeNCryptIdent", "username-length")?;
+        ensure_size!(name: "VeNCryptIdent", in: src, size: username_length);
+
+        Ok(Self {
+            username: VncStr::from_slice(src.read_slice(username_length)),
         })
     }
 }

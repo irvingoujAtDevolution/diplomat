@@ -20,8 +20,8 @@ use ironultravnc_pdu::chat::UltraChatMessage;
 use ironultravnc_pdu::file_transfer::{Drives, FileData, UltraFileTransfer, UltraFileTransferHeaderResponse};
 use ironultravnc_pdu::mslogon2::{MsLogon2DhChallenge, MsLogon2Response};
 use ironvencrypt_pdu::{
-    VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptProtocolVersion, VeNCryptSecuritySubtype,
-    VeNCryptSecuritySubtypeList,
+    VeNCryptAcknowledgment, VeNCryptIdentCredentials, VeNCryptPlainCredentials, VeNCryptProtocolVersion,
+    VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_core::{Decode, FindLength, ReadCursor, StaticName};
 use ironvnc_idrac_pdu::client_messages::{IDracClientMessage, IDracKey2Message, IDracKeyEvent};
@@ -93,6 +93,7 @@ pub fn oracle(data: &[u8]) {
     decode::<VeNCryptSecuritySubtype>(data);
     decode::<VeNCryptSecuritySubtypeList>(data);
     decode::<VeNCryptPlainCredentials<'_>>(data);
+    decode::<VeNCryptIdentCredentials<'_>>(data);
     decode::<TightTunnelCapability>(data);
     decode::<TunnelList>(data);
     decode::<TightSecuritySubtype>(data);

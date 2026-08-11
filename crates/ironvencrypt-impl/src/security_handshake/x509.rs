@@ -9,7 +9,7 @@ use ironvnc_core::WriteBuf;
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationHandshake};
 
 use super::TlsTransportUpgradeType;
-use crate::VeNCryptPlainSecurityHandshake;
+use crate::{VeNCryptIdentSecurityHandshake, VeNCryptPlainSecurityHandshake};
 
 #[derive(Debug, Default, PartialEq)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
@@ -49,6 +49,7 @@ enum VeNCryptX509HandshakeImpl {
     None(NoSecurityHandshake),
     Vnc(VncAuthenticationHandshake),
     Plain(VeNCryptPlainSecurityHandshake),
+    Ident(VeNCryptIdentSecurityHandshake),
 }
 
 impl VeNCryptX509Handshake {
@@ -72,6 +73,13 @@ impl VeNCryptX509Handshake {
             state: Default::default(),
         }
     }
+
+    pub fn ident(handshake: VeNCryptIdentSecurityHandshake) -> Self {
+        Self {
+            handshake_impl: VeNCryptX509HandshakeImpl::Ident(handshake),
+            state: Default::default(),
+        }
+    }
 }
 
 impl Sequence for VeNCryptX509Handshake {
@@ -88,6 +96,11 @@ impl Sequence for VeNCryptX509Handshake {
                         (written, handshake.state().is_terminal())
                     }
                     VeNCryptX509HandshakeImpl::Plain(handshake) => {
+                        let written = handshake.step(input, output)?;
+
+                        (written, handshake.state().is_terminal())
+                    }
+                    VeNCryptX509HandshakeImpl::Ident(handshake) => {
                         let written = handshake.step(input, output)?;
 
                         (written, handshake.state().is_terminal())
@@ -119,6 +132,7 @@ impl Sequence for VeNCryptX509Handshake {
                 VeNCryptX509HandshakeImpl::None(handshake) => handshake.next_frame_info(),
                 VeNCryptX509HandshakeImpl::Vnc(handshake) => handshake.next_frame_info(),
                 VeNCryptX509HandshakeImpl::Plain(handshake) => handshake.next_frame_info(),
+                VeNCryptX509HandshakeImpl::Ident(handshake) => handshake.next_frame_info(),
             },
             VeNCryptX509State::Final => None,
         }
@@ -135,6 +149,7 @@ impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptX509Handshake {
             VeNCryptX509HandshakeImpl::None(..) => VeNCryptSecuritySubtype::X509None,
             VeNCryptX509HandshakeImpl::Vnc(..) => VeNCryptSecuritySubtype::X509Vnc,
             VeNCryptX509HandshakeImpl::Plain(..) => VeNCryptSecuritySubtype::X509Plain,
+            VeNCryptX509HandshakeImpl::Ident(..) => VeNCryptSecuritySubtype::X509Ident,
         }
     }
 
@@ -159,10 +174,11 @@ impl SecurityHandshake<VeNCryptSecuritySubtype> for VeNCryptX509Handshake {
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for VeNCryptX509Handshake {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        Ok(match u.choose_index(3)? {
+        Ok(match u.choose_index(4)? {
             0 => VeNCryptX509Handshake::none(NoSecurityHandshake),
             1 => VeNCryptX509Handshake::vnc(VncAuthenticationHandshake::arbitrary(u)?),
             2 => VeNCryptX509Handshake::plain(VeNCryptPlainSecurityHandshake::arbitrary(u)?),
+            3 => VeNCryptX509Handshake::ident(VeNCryptIdentSecurityHandshake::arbitrary(u)?),
             _ => unreachable!(),
         })
     }

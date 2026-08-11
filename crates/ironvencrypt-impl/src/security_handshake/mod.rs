@@ -1,3 +1,4 @@
+mod ident;
 mod plain;
 mod x509;
 
@@ -19,6 +20,7 @@ use ironvnc_core::{Decode as _, Encode as _, Secret, SecurityType, WriteBuf};
 use ironvnc_rfc6143_impl::{NoSecurityHandshake, VncAuthenticationAuthIdentity, VncAuthenticationHandshake};
 use tracing::{debug, warn};
 
+pub use self::ident::VeNCryptIdentSecurityHandshake;
 pub use self::plain::VeNCryptPlainSecurityHandshake;
 pub use self::x509::VeNCryptX509Handshake;
 
@@ -36,7 +38,7 @@ pub struct VeNCryptAuthIdentity {
 
 impl VeNCryptAuthIdentity {
     /// Builds an identity from optional credentials, deferring the "required" check to the selected
-    /// subtype: a username is only needed for the Plain/X509Plain subtypes, so a caller (e.g. a
+    /// subtype: a username is only needed for the Plain/Ident/X509Plain/X509Ident subtypes, so a caller (e.g. a
     /// wrapping security type such as Tight) may not have both values yet.
     pub fn new(username: Option<String>, password: Option<Secret<String>>) -> Self {
         Self { username, password }
@@ -125,13 +127,14 @@ impl<'a> arbitrary::Arbitrary<'a> for VeNCryptAuthState {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         let arbitrary_handshake =
             |u: &mut arbitrary::Unstructured<'a>| -> arbitrary::Result<VeNCryptSecuritySubtypeHandshake> {
-                match u.choose_index(4)? {
+                match u.choose_index(5)? {
                     0 => Ok(Box::new(VeNCryptNoSecurityHandshake::new())),
                     1 => Ok(Box::new(VeNCryptVncAuthenticationHandshake::new(
                         VncAuthenticationHandshake::arbitrary(u)?,
                     ))),
                     2 => Ok(Box::new(VeNCryptPlainSecurityHandshake::arbitrary(u)?)),
-                    3 => Ok(Box::new(VeNCryptX509Handshake::arbitrary(u)?)),
+                    3 => Ok(Box::new(VeNCryptIdentSecurityHandshake::arbitrary(u)?)),
+                    4 => Ok(Box::new(VeNCryptX509Handshake::arbitrary(u)?)),
                     _ => unreachable!(),
                 }
             };
@@ -406,16 +409,19 @@ fn vencrypt_security_select(
     let vencrypt_subtype_priority = |subtype: &VeNCryptSecuritySubtype| -> u32 {
         match subtype {
             VeNCryptSecuritySubtype::X509Sasl => 0,
+            VeNCryptSecuritySubtype::X509Ident => 4,
             VeNCryptSecuritySubtype::X509Plain => 6,
             VeNCryptSecuritySubtype::X509Vnc => 5,
             VeNCryptSecuritySubtype::X509None => 4,
             VeNCryptSecuritySubtype::Plain => 3,
+            VeNCryptSecuritySubtype::Ident => 1,
             VeNCryptSecuritySubtype::Vnc => 2,
             VeNCryptSecuritySubtype::None => 1,
             VeNCryptSecuritySubtype::TlsSasl
             | VeNCryptSecuritySubtype::TlsNone
             | VeNCryptSecuritySubtype::TlsVnc
-            | VeNCryptSecuritySubtype::TlsPlain => 0,
+            | VeNCryptSecuritySubtype::TlsPlain
+            | VeNCryptSecuritySubtype::TlsIdent => 0,
         }
     };
 
@@ -433,6 +439,7 @@ fn vencrypt_security_select(
     // username and password, Vnc/X509Vnc need only the password, and None/X509None need neither.
     let handshake: VeNCryptSecuritySubtypeHandshake = match selected {
         VeNCryptSecuritySubtype::Plain => Box::new(VeNCryptPlainSecurityHandshake::try_new(identity)?),
+        VeNCryptSecuritySubtype::Ident => Box::new(VeNCryptIdentSecurityHandshake::try_new(identity)?),
         VeNCryptSecuritySubtype::X509None => Box::new(VeNCryptX509Handshake::none(NoSecurityHandshake)),
         VeNCryptSecuritySubtype::X509Vnc => Box::new(VeNCryptX509Handshake::vnc(VncAuthenticationHandshake::new(
             identity.try_into()?,
@@ -440,11 +447,17 @@ fn vencrypt_security_select(
         VeNCryptSecuritySubtype::X509Plain => Box::new(VeNCryptX509Handshake::plain(
             VeNCryptPlainSecurityHandshake::try_new(identity)?,
         )),
+        VeNCryptSecuritySubtype::X509Ident => Box::new(VeNCryptX509Handshake::ident(
+            VeNCryptIdentSecurityHandshake::try_new(identity)?,
+        )),
         VeNCryptSecuritySubtype::Vnc => Box::new(VeNCryptVncAuthenticationHandshake::new(
             VncAuthenticationHandshake::new(identity.try_into()?),
         )),
         VeNCryptSecuritySubtype::None => Box::new(VeNCryptNoSecurityHandshake::new()),
-        VeNCryptSecuritySubtype::TlsNone | VeNCryptSecuritySubtype::TlsVnc | VeNCryptSecuritySubtype::TlsPlain => {
+        VeNCryptSecuritySubtype::TlsNone
+        | VeNCryptSecuritySubtype::TlsVnc
+        | VeNCryptSecuritySubtype::TlsPlain
+        | VeNCryptSecuritySubtype::TlsIdent => {
             warn!("Anonymous TLS is no supported");
             return Ok(None);
         }

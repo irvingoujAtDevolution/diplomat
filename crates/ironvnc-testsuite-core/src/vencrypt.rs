@@ -1,6 +1,6 @@
 use ironvencrypt_pdu::{
-    VeNCryptAcknowledgment, VeNCryptPlainCredentials, VeNCryptPlainCredentialsOwned, VeNCryptProtocolVersion,
-    VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
+    VeNCryptAcknowledgment, VeNCryptIdentCredentials, VeNCryptIdentCredentialsOwned, VeNCryptPlainCredentials,
+    VeNCryptPlainCredentialsOwned, VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_core::{Hint, StaticHint as _, VncStr};
 use proptest::collection::vec;
@@ -15,6 +15,7 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(vencrypt_security_type()).prop_map(|(_, payload)| (VeNCryptSecuritySubtype::HINT, payload)),
         payload(vencrypt_security_list()).prop_map(|(_, payload)| (VeNCryptSecuritySubtypeList::HINT, payload)),
         payload(vencrypt_plain()).prop_map(|(_, payload)| (VeNCryptPlainCredentials::HINT, payload)),
+        payload(vencrypt_ident()).prop_map(|(_, payload)| (VeNCryptIdentCredentials::HINT, payload)),
     ]
     .no_shrink()
 }
@@ -41,6 +42,9 @@ pub fn vencrypt_security_type() -> impl Strategy<Value = VeNCryptSecuritySubtype
         Just(VeNCryptSecuritySubtype::X509Plain),
         Just(VeNCryptSecuritySubtype::TlsSasl),
         Just(VeNCryptSecuritySubtype::X509Sasl),
+        Just(VeNCryptSecuritySubtype::Ident),
+        Just(VeNCryptSecuritySubtype::TlsIdent),
+        Just(VeNCryptSecuritySubtype::X509Ident),
     ]
 }
 
@@ -58,5 +62,13 @@ pub fn vencrypt_plain() -> impl Strategy<Value = VeNCryptPlainCredentialsOwned> 
         .prop_map(|(username, password)| VeNCryptPlainCredentialsOwned {
             username: VncStr::from_bytes(username),
             password: VncStr::from_bytes(password),
+        })
+}
+
+pub fn vencrypt_ident() -> impl Strategy<Value = VeNCryptIdentCredentialsOwned> {
+    (0..20usize)
+        .prop_flat_map(|username_length| vec(any::<u8>(), username_length))
+        .prop_map(|username| VeNCryptIdentCredentialsOwned {
+            username: VncStr::from_bytes(username),
         })
 }

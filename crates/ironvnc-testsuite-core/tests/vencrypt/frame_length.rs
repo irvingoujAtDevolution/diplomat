@@ -1,6 +1,6 @@
 use ironvencrypt_pdu::{
-    VeNCryptAcknowledgment, VeNCryptPduHint, VeNCryptPlainCredentials, VeNCryptProtocolVersion,
-    VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
+    VeNCryptAcknowledgment, VeNCryptIdentCredentials, VeNCryptPduHint, VeNCryptPlainCredentials,
+    VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_testsuite_core::{assert_consumed_equal_frame_length_property, frame_length_tests, vencrypt};
 use proptest::prelude::*;
@@ -12,6 +12,7 @@ frame_length_tests! {
     vencrypt_security_type;
     vencrypt_security_list;
     vencrypt_plain;
+    vencrypt_ident;
 }
 
 #[test]
@@ -24,6 +25,7 @@ fn consume_as_much_as_advertised() {
                 VeNCryptPduHint::SecuritySubtype => assert_consumed_equal_frame_length_property::<VeNCryptSecuritySubtype>(&payload),
                 VeNCryptPduHint::SecuritySubtypeList => assert_consumed_equal_frame_length_property::<VeNCryptSecuritySubtypeList>(&payload),
                 VeNCryptPduHint::VeNCryptPlain => assert_consumed_equal_frame_length_property::<VeNCryptPlainCredentials<'_>>(&payload),
+                VeNCryptPduHint::VeNCryptIdent => assert_consumed_equal_frame_length_property::<VeNCryptIdentCredentials<'_>>(&payload),
             }
         } else {
             panic!("Unexpected PDU hint type: {hint:?}");

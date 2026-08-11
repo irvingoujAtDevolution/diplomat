@@ -1,6 +1,6 @@
 use ironvencrypt_pdu::{
-    VeNCryptAcknowledgment, VeNCryptPduHint, VeNCryptPlainCredentials, VeNCryptProtocolVersion,
-    VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
+    VeNCryptAcknowledgment, VeNCryptIdentCredentials, VeNCryptPduHint, VeNCryptPlainCredentials,
+    VeNCryptProtocolVersion, VeNCryptSecuritySubtype, VeNCryptSecuritySubtypeList,
 };
 use ironvnc_testsuite_core::{assert_decode_encode_round_trip_property, encode_decode_round_trip_tests, vencrypt};
 use proptest::prelude::*;
@@ -12,6 +12,7 @@ encode_decode_round_trip_tests! {
     vencrypt_security_type;
     vencrypt_security_list;
     vencrypt_plain;
+    vencrypt_ident;
 }
 
 #[test]
@@ -24,6 +25,7 @@ fn decode_encode_round_trip() {
                 VeNCryptPduHint::SecuritySubtype => assert_decode_encode_round_trip_property::<VeNCryptSecuritySubtype>(&payload),
                 VeNCryptPduHint::SecuritySubtypeList => assert_decode_encode_round_trip_property::<VeNCryptSecuritySubtypeList>(&payload),
                 VeNCryptPduHint::VeNCryptPlain => assert_decode_encode_round_trip_property::<VeNCryptPlainCredentials<'_>>(&payload),
+                VeNCryptPduHint::VeNCryptIdent => assert_decode_encode_round_trip_property::<VeNCryptIdentCredentials<'_>>(&payload),
             }
         }
         else {

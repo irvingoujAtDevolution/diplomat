@@ -31,6 +31,7 @@ mod rfbext_session;
 mod session;
 mod tight_file_transfer;
 mod ultra_file_transfer;
+mod vencrypt;
 mod vmware_session;
 
 #[test]
