@@ -60,6 +60,8 @@ ironvnc-idrac-pdu.workspace = true
 ironvnc-idrac-impl.workspace = true
 ironvnc-vmware-pdu.workspace = true
 ironvnc-vmware-impl.workspace = true
+ironvnc-qemu-pdu.workspace = true
+ironvnc-qemu-impl.workspace = true
 ironvnc-stream-filter.workspace = true
 ironvnc-input.workspace = true
 rsa = { version = "0.10.0-rc.18", default-features = false }

@@ -13,10 +13,14 @@ categories.workspace = true
 
 [lib]
 doctest = false
-test = false
 
 [features]
 default = []
+std = ["ironvnc-core/std"]
+
+[dependencies]
+bitflags = "2.11"
+ironvnc-core.workspace = true
 
 [lints]
 workspace = true

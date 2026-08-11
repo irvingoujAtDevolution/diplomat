@@ -17,6 +17,21 @@ test = false
 
 [features]
 default = []
+std = [
+  "ironvnc-core/std",
+  "ironvnc-qemu-pdu/std",
+  "ironvnc-rfc6143-impl/std",
+  "ironvnc-rfc6143-pdu/std",
+  "ironvnc-session/std",
+]
+
+[dependencies]
+ironvnc-core.workspace = true
+ironvnc-input.workspace = true
+ironvnc-qemu-pdu.workspace = true
+ironvnc-rfc6143-impl.workspace = true
+ironvnc-rfc6143-pdu.workspace = true
+ironvnc-session.workspace = true
 
 [lints]
 workspace = true

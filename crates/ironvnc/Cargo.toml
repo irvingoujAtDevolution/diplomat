@@ -104,6 +104,8 @@ std = [
     "ironvnc-graphics?/std",
     "ironvnc-idrac-pdu?/std",
     "ironvnc-idrac-impl?/std",
+    "ironvnc-qemu-pdu?/std",
+    "ironvnc-qemu-impl?/std",
     "ironvnc-rfbext-pdu?/std",
     "ironvnc-rfbext-impl?/std",
     "ironvnc-rfc6143-pdu?/std",

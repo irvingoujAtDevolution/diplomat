@@ -2782,10 +2782,22 @@ dependencies = [
 [[package]]
 name = "ironvnc-qemu-impl"
 version = "0.1.0"
+dependencies = [
+ "ironvnc-core",
+ "ironvnc-input",
+ "ironvnc-qemu-pdu",
+ "ironvnc-rfc6143-impl",
+ "ironvnc-rfc6143-pdu",
+ "ironvnc-session",
+]
 
 [[package]]
 name = "ironvnc-qemu-pdu"
 version = "0.1.0"
+dependencies = [
+ "bitflags 2.13.1",
+ "ironvnc-core",
+]
 
 [[package]]
 name = "ironvnc-rfbext-impl"
@@ -2970,6 +2982,8 @@ dependencies = [
  "ironvnc-idrac-impl",
  "ironvnc-idrac-pdu",
  "ironvnc-input",
+ "ironvnc-qemu-impl",
+ "ironvnc-qemu-pdu",
  "ironvnc-rfbext-impl",
  "ironvnc-rfbext-pdu",
  "ironvnc-rfc6143-impl",

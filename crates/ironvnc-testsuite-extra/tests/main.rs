@@ -26,6 +26,7 @@ mod filtered_stream;
 mod fuzz_regression;
 mod idrac_messages;
 mod pixel_format;
+mod qemu_session;
 mod rfbext_clipboard;
 mod rfbext_session;
 mod session;
