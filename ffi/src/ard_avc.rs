@@ -67,10 +67,6 @@ pub mod ffi {
             let encrypted = session.encrypt_rtcp(bytes).map_err(|_| IronVncErrorKind::Generic)?;
             Ok(Box::new(VecU8(encrypted)))
         }
-
-        pub fn ard_avc_encoding_id() -> i32 {
-            ironvnc::core::EncodingId::ARD_AVC.as_i32()
-        }
     }
 
     // --- ArdAvcMessage ---

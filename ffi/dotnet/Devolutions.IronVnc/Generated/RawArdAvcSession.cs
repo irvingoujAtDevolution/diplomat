@@ -18,9 +18,6 @@ internal partial struct ArdAvcSession
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "ArdAvcSession_encrypt_rtcp", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern DiplomatResultVecU8IronVncError EncryptRtcp(ArdAvcSession* handle, DiplomatSliceU8 bytes);
 
-    [DllImport(DiplomatNativeLib.Name, EntryPoint = "ArdAvcSession_ard_avc_encoding_id", CallingConvention = CallingConvention.Cdecl)]
-    internal static unsafe extern int ArdAvcEncodingId();
-
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "ArdAvcSession_destroy", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern void Destroy(ArdAvcSession* handle);
 }

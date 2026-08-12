@@ -133,14 +133,6 @@ public partial class ArdAvcSession: IDisposable
         }
     }
 
-    public static int ArdAvcEncodingId()
-    {
-        unsafe
-        {
-            return Raw.ArdAvcSession.ArdAvcEncodingId();
-        }
-    }
-
     /// <summary>
     /// Returns the underlying raw handle.
     /// </summary>
