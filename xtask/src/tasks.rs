@@ -525,12 +525,8 @@ pub fn cov_report_github(sh: &Shell, repo: &str, pr_id: u32) -> anyhow::Result<(
 pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
     let _s = Section::new("COV-GRCOV");
 
-    if !is_installed(sh, "cargo-fuzz") {
-        cargo_install(
-            sh,
-            &CARGO_FUZZ,
-            CargoInstallOptions::builder().release_build(true).build(),
-        )?;
+    if !is_installed(sh, &CARGO_FUZZ) {
+        fuzz_install(sh)?;
     }
 
     println!("Remove leftovers");
