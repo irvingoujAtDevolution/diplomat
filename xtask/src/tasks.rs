@@ -527,6 +527,11 @@ pub fn cov_grcov(sh: &Shell) -> anyhow::Result<()> {
 
     if !is_installed(sh, &CARGO_FUZZ) {
         fuzz_install(sh)?;
+        cmd!(
+            sh,
+            "rustup component add --toolchain {NIGHTLY_TOOLCHAIN} llvm-tools-preview"
+        )
+        .run()?;
     }
 
     println!("Remove leftovers");
