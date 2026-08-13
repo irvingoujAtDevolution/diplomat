@@ -8,7 +8,7 @@ namespace Devolutions.IronVnc;
 
 #nullable enable
 
-public partial class FileTransferEvent: IDisposable
+public partial class FileTransferEvent
 {
     private unsafe RustHandle<Raw.FileTransferEvent> _inner;
 
@@ -36,9 +36,10 @@ public partial class FileTransferEvent: IDisposable
     }
 
     /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. Explicitly
-    /// <c>Dispose</c>-ing a parent while a borrowing child is in use is still a
-    /// use-after-free and remains the caller's responsibility.
+    /// Edges only keep the borrowed-from objects GC-reachable. If this type is
+    /// opted into a public <c>Dispose</c>, disposing a parent while a borrowing
+    /// child is in use is still a use-after-free and remains the caller's
+    /// responsibility.
     /// </remarks>
     internal unsafe FileTransferEvent(Raw.FileTransferEvent* handle, object[] edges)
     {
@@ -47,10 +48,10 @@ public partial class FileTransferEvent: IDisposable
     }
 
     /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A
-    /// borrowed return passes a non-owning handle, so Dispose and the finalizer
-    /// leave Rust's pointer alone; the edges keep the borrowed-from owners alive
-    /// while this view is in use.
+    /// Wraps a handle that already knows whether it owns the pointer. A borrowed
+    /// return passes a non-owning handle, so cleanup leaves Rust's pointer
+    /// alone; the edges keep the borrowed-from owners alive while this view is
+    /// in use.
     /// </summary>
     internal unsafe FileTransferEvent(RustHandle<Raw.FileTransferEvent> inner, object[] edges)
     {
@@ -66,10 +67,7 @@ public partial class FileTransferEvent: IDisposable
         return _inner.Ptr;
     }
 
-    /// <summary>
-    /// Destroys the underlying object immediately.
-    /// </summary>
-    public void Dispose()
+    private void Cleanup()
     {
         unsafe
         {
@@ -86,13 +84,16 @@ public partial class FileTransferEvent: IDisposable
                 (edge as DiplomatPinnedMemory)?.Dispose();
             }
             _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
-
-            GC.SuppressFinalize(this);
         }
     }
-
     ~FileTransferEvent()
     {
-        Dispose();
+        try
+        {
+            Cleanup();
+        }
+        catch
+        {
+        }
     }
 }

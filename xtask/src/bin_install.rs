@@ -44,6 +44,13 @@ pub struct CargoPackage {
     pub name: &'static str,
     pub binary_name: &'static str,
     pub version: &'static str,
+    pub source: CargoPackageSource,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum CargoPackageSource {
+    Registry,
+    GitTag { url: &'static str, tag: &'static str },
 }
 
 impl CargoPackage {
@@ -52,12 +59,20 @@ impl CargoPackage {
             name,
             binary_name: name,
             version,
+            source: CargoPackageSource::Registry,
         }
     }
 
     pub const fn with_binary_name(self, name: &'static str) -> Self {
         Self {
             binary_name: name,
+            ..self
+        }
+    }
+
+    pub const fn with_git_tag(self, url: &'static str, tag: &'static str) -> Self {
+        Self {
+            source: CargoPackageSource::GitTag { url, tag },
             ..self
         }
     }
@@ -72,25 +87,42 @@ pub fn cargo_install(sh: &Shell, package: &CargoPackage, options: CargoInstallOp
     }
 
     let force = is_installed(sh, package).then_some("--force");
-    let package_spec = format!("{package_name}@={}", package.version);
 
-    if cargo_binstall_is_available(sh) {
-        trace!("cargo-binstall is available");
-        cmd!(
-            sh,
-            "{CARGO} binstall --no-confirm {force...} --root {LOCAL_CARGO_ROOT} {package_spec}"
-        )
-        .run()?;
-    } else {
-        trace!("Install {package_name} using cargo install");
+    match package.source {
+        CargoPackageSource::GitTag { url, tag } => {
+            // cargo-binstall cannot install from the protected Devolutions tag.
+            let debug_build = (!options.release_build()).then_some("--debug");
+            cmd!(
+                sh,
+                "{CARGO} install {debug_build...} --locked {force...} --root {LOCAL_CARGO_ROOT} --git {url} --tag {tag} {package_name}"
+            )
+            .run()?;
+            let source_marker_path = crate::local_cargo_root().join(format!("{}.source", package.binary_name));
+            sh.write_file(source_marker_path, format!("git+{url}?tag={tag}"))
+                .with_context(|| format!("record installed {} source", package.name))?;
+        }
+        CargoPackageSource::Registry => {
+            let package_spec = format!("{package_name}@={}", package.version);
 
-        let debug_build = (!options.release_build()).then_some("--debug");
+            if cargo_binstall_is_available(sh) {
+                trace!("cargo-binstall is available");
+                cmd!(
+                    sh,
+                    "{CARGO} binstall --no-confirm {force...} --root {LOCAL_CARGO_ROOT} {package_spec}"
+                )
+                .run()?;
+            } else {
+                trace!("Install {package_name} using cargo install");
 
-        cmd!(
-            sh,
-            "{CARGO} install {debug_build...} --locked {force...} --root {LOCAL_CARGO_ROOT} {package_spec}"
-        )
-        .run()?;
+                let debug_build = (!options.release_build()).then_some("--debug");
+
+                cmd!(
+                    sh,
+                    "{CARGO} install {debug_build...} --locked {force...} --root {LOCAL_CARGO_ROOT} {package_spec}"
+                )
+                .run()?;
+            }
+        }
     }
 
     let version_marker_path = crate::local_cargo_root().join(format!("{}.version", package.binary_name));
@@ -138,6 +170,14 @@ pub fn is_installed(sh: &Shell, package: impl GetBinaryName) -> bool {
 pub fn is_version_satisfied(sh: &Shell, package: &CargoPackage) -> anyhow::Result<bool> {
     if !is_installed(sh, package) {
         return Ok(false);
+    }
+
+    if let CargoPackageSource::GitTag { url, tag } = package.source {
+        let path = crate::local_cargo_root().join(format!("{}.source", package.binary_name));
+        let expected_source = format!("git+{url}?tag={tag}");
+        if sh.read_file(path).ok().as_deref().map(str::trim) != Some(expected_source.as_str()) {
+            return Ok(false);
+        }
     }
 
     if let Some(installed_version) = installed_binary_version(sh, package) {

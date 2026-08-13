@@ -20,8 +20,9 @@ doctest = false
 [dependencies]
 anyhow = "1.0"
 bytes = "1.11"
-diplomat = "0.16"
-diplomat-runtime = "0.16"
+# Devolutions fork tag until rust-diplomat/diplomat#1250 lands on crates.io.
+diplomat = { git = "https://github.com/Devolutions/diplomat", tag = "0.16.0-devo.2" }
+diplomat-runtime = { git = "https://github.com/Devolutions/diplomat", tag = "0.16.0-devo.2" }
 ironard-avc-transport = { workspace = true }
 ironvnc = { workspace = true, features = ["full"] }
 ironvnc-clipboard-types = { workspace = true }

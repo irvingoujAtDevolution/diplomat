@@ -31,6 +31,7 @@ pub mod ffi {
     use crate::session::ffi::Session;
 
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct SessionBuilder(pub Option<ironvnc::session::SessionBuilder>);
 
     #[diplomat::opaque]
@@ -269,6 +270,7 @@ pub mod ffi {
     }
 
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct BuilderBuildResult {
         pub session: Option<ironvnc::session::Session>,
         pub must_poll: Option<ironvnc::session::MustPoll>,

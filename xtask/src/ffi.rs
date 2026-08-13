@@ -3,12 +3,10 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 
-use crate::bin_install::{CargoInstallOptions, cargo_install, get_local_binary_path, is_version_satisfied};
+use crate::bin_install::{
+    CargoInstallOptions, CargoPackageSource, cargo_install, get_local_binary_path, is_version_satisfied,
+};
 use crate::bin_version::DIPLOMAT_TOOL;
-
-// The generated C# must be produced by the pinned diplomat-tool while the FFI
-// crate remains in its compatible minor series. The tool and crate may use
-// different patch versions, but must remain in the same minor series.
 
 #[cfg(target_os = "windows")]
 const OUTPUT_LIB_NAME: &str = "ironvnc.dll";
@@ -36,27 +34,41 @@ pub(crate) fn install(sh: &xshell::Shell) -> anyhow::Result<()> {
     cargo_install(sh, &DIPLOMAT_TOOL, CargoInstallOptions::default())
 }
 
-/// Fails unless both diplomat dependency lines in `ffi/Cargo.toml` use
-/// the pinned `DIPLOMAT_TOOL`'s compatible minor series, so a half-updated
-/// version can't slip through.
 fn assert_version_matches_ffi_crate(sh: &xshell::Shell) -> anyhow::Result<()> {
     let ffi_cargo_toml = sh.read_file("ffi/Cargo.toml").context("read ffi/Cargo.toml")?;
-    let compatible_minor_version = DIPLOMAT_TOOL
-        .version
-        .rsplit_once('.')
-        .map(|(minor_version, _)| minor_version)
-        .context("parse pinned diplomat-tool version")?;
+    let manifest: toml::Value = toml::from_str(&ffi_cargo_toml).context("parse ffi/Cargo.toml")?;
+    let dependencies = manifest
+        .get("dependencies")
+        .and_then(toml::Value::as_table)
+        .context("ffi/Cargo.toml has no dependencies table")?;
 
-    for dep in ["diplomat", "diplomat-runtime"] {
-        let line = ffi_cargo_toml
-            .lines()
-            .find(|line| line.trim_start().starts_with(&format!("{dep} = ")))
-            .with_context(|| format!("`{dep}` dependency not found in ffi/Cargo.toml"))?;
-
-        anyhow::ensure!(
-            line.trim() == format!("{dep} = \"{compatible_minor_version}\""),
-            "ffi/Cargo.toml `{dep}` must use diplomat-tool's compatible {compatible_minor_version} series"
-        );
+    match DIPLOMAT_TOOL.source {
+        CargoPackageSource::GitTag { url, tag } => {
+            for dep in ["diplomat", "diplomat-runtime"] {
+                let dependency = dependencies
+                    .get(dep)
+                    .and_then(toml::Value::as_table)
+                    .with_context(|| format!("ffi/Cargo.toml `{dep}` must be a dependency table"))?;
+                anyhow::ensure!(
+                    dependency.get("git").and_then(toml::Value::as_str) == Some(url)
+                        && dependency.get("tag").and_then(toml::Value::as_str) == Some(tag),
+                    "ffi/Cargo.toml `{dep}` must use git `{url}` at tag `{tag}`"
+                );
+            }
+        }
+        CargoPackageSource::Registry => {
+            let compatible_minor_version = DIPLOMAT_TOOL
+                .version
+                .rsplit_once('.')
+                .map(|(minor_version, _)| minor_version)
+                .context("parse pinned diplomat-tool version")?;
+            for dep in ["diplomat", "diplomat-runtime"] {
+                anyhow::ensure!(
+                    dependencies.get(dep).and_then(toml::Value::as_str) == Some(compatible_minor_version),
+                    "ffi/Cargo.toml `{dep}` must use diplomat-tool's compatible {compatible_minor_version} series"
+                );
+            }
+        }
     }
 
     Ok(())
