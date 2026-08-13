@@ -4,13 +4,14 @@ use ironard_avc_pdu::{
     VcMediaControlInfoFaceTimeVideo, VcMediaControlInfoFaceTimeVideoHint,
 };
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientInit, ArdClientInitHint, ArdClientPduHint, ArdClipboardData,
-    ArdClipboardFlavor, ArdClipboardHint, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay,
-    ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent,
-    ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent,
-    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint,
-    ArdServerInit, ArdServerInitHint, ArdSessionVisibility, ArdSetDisplay, ArdSetServerScaling, ArdStateChange,
-    ArdStateChangeHint, ArdViewerInfo, ArdViewerInfoHint, CursorPduHint, DisplayInfoPduHint,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientEncryption, ArdClientInit, ArdClientInitHint, ArdClientPduHint,
+    ArdClipboardData, ArdClipboardFlavor, ArdClipboardHint, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition,
+    ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdEncryptedMessage,
+    ArdEncryptedMessageBody, ArdEncryptionHint, ArdInputEventHint, ArdKeyEvent, ArdLookupEvent, ArdMagnifyEvent,
+    ArdPageSwipeEvent, ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerDragEventPduHint, ArdServerEncryption, ArdServerInit,
+    ArdServerInitHint, ArdSessionVisibility, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeHint,
+    ArdViewerInfo, ArdViewerInfoHint, CursorPduHint, DisplayInfoPduHint,
 };
 use ironvnc_testsuite_core::{ard, assert_decode_encode_round_trip_property, encode_decode_round_trip_tests};
 use proptest::proptest;
@@ -105,6 +106,13 @@ fn any_payload() {
                 ArdClipboardHint::RequestClipboard => assert_decode_encode_round_trip_property::<ArdRequestClipboard>(&payload),
                 ArdClipboardHint::AutoPasteboard => assert_decode_encode_round_trip_property::<ArdAutoPasteboard>(&payload),
             }
+        } else if let Some(hint) = ironvnc_core::hint_downcast::<ArdEncryptionHint>(hint).copied() {
+            match hint {
+                ArdEncryptionHint::ArdClientEncryption => assert_decode_encode_round_trip_property::<ArdClientEncryption>(&payload),
+                ArdEncryptionHint::ArdServerEncryption => assert_decode_encode_round_trip_property::<ArdServerEncryption>(&payload),
+                ArdEncryptionHint::ArdEncryptedMessage => assert_decode_encode_round_trip_property::<ArdEncryptedMessage<'_>>(&payload),
+                ArdEncryptionHint::ArdEncryptedMessageBody => assert_decode_encode_round_trip_property::<ArdEncryptedMessageBody<'_>>(&payload),
+            }
         } else if ironvnc_core::hint_is::<ArdViewerInfoHint>(hint) {
             assert_decode_encode_round_trip_property::<ArdViewerInfo>(&payload);
         } else if ironvnc_core::hint_is::<ArdStateChangeHint>(hint) {
@@ -162,6 +170,10 @@ encode_decode_round_trip_tests! {
     ard_viewer_info;
     ard_state_change;
     ard_auto_pasteboard;
+    ard_client_encryption;
+    ard_server_encryption;
+    ard_encrypted_message;
+    ard_encrypted_message_body;
     ard_server_init;
     ard_client_init;
     ard_avc;

@@ -12,6 +12,7 @@ mod cursor;
 mod display_info;
 mod drag_event;
 mod encoding;
+mod encryption;
 mod gesture;
 mod input_events;
 mod scroll_wheel;
@@ -40,6 +41,12 @@ pub use clipboard::{
 pub use cursor::{ArdCursorImageAlpha, ArdCursorPosition, CursorPduHint, OwnedArdCursorImageAlpha};
 pub use drag_event::{ArdServerDragEvent, ArdServerDragEventPduHint, OwnedArdServerDragEvent};
 pub use encoding::{ArdMvs, Zlib16Gray, ZlibHalftone, ZlibThousands};
+pub use encryption::ArdEncryptionHint;
+pub use encryption::client_encryption::{ArdClientEncryption, ArdClientEncryptionCommand};
+pub use encryption::encrypted_message::{
+    ArdEncryptedMessage, ArdEncryptedMessageBody, OwnedArdEncryptedMessage, OwnedArdEncryptedMessageBody,
+};
+pub use encryption::server_encryption::{ArdServerEncryption, ArdServerEncryptionCommand};
 pub use gesture::{ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdRotationEvent};
 pub use input_events::{ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent};
 pub use scroll_wheel::{

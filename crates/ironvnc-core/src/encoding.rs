@@ -167,6 +167,8 @@ impl EncodingId {
     pub const ARD_CURSOR_POSITION: Self = Self(1100);
     /// Apple Inc. ARD Display Info Pseudo-encoding (by reverse engineering)
     pub const ARD_DISPLAY_INFO: Self = Self(1101);
+    /// Apple Inc. ARD Server Encryption Pseudo-encoding (by reverse engineering)
+    pub const ARD_SERVER_ENCRYPTION: Self = Self(1103);
     /// Apple Inc. ARD Cursor Image Alpha Pseudo-encoding (by reverse engineering)
     pub const ARD_CURSOR_IMAGE_ALPHA: Self = Self(1104);
     /// Apple Inc. ARD Display Info 2 Pseudo-encoding (by reverse engineering)

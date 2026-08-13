@@ -4,10 +4,11 @@ use ironard_avc_pdu::{
     VcMediaControlInfoFaceTimeVideo,
 };
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientInit, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem,
-    ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent,
-    ArdPointerEvent, ArdRequestClipboard, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse,
-    ArdServerDragEvent, ArdServerInit, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientEncryption, ArdClientInit, ArdClipboardData, ArdClipboardFlavor,
+    ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent,
+    ArdEncryptedMessage, ArdEncryptedMessageBody, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard,
+    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerEncryption,
+    ArdServerInit, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use irontightvnc_pdu::{
@@ -200,6 +201,10 @@ wrapper! {
         ArdViewerInfo,
         ArdStateChange<'a>,
         ArdAutoPasteboard,
+        ArdClientEncryption,
+        ArdServerEncryption,
+        ArdEncryptedMessage<'a>,
+        ArdEncryptedMessageBody<'a>,
         ArdClientInit,
         ArdServerInit<'a>,
         ArdAvc<'a>,

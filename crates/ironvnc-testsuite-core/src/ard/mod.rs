@@ -2,14 +2,16 @@ use ironard_avc_pdu::{
     AggregationPacket, DecodingOrder, FragmentationNalu, HevcHeader, VcMediaControlInfoFaceTimeVideo,
 };
 use ironard_pdu::{
-    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClientInit, ArdClientInitFlags, ArdClipboardData,
-    ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplay, ArdDisplay2,
-    ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent, ArdKeyEvent, ArdLookupEvent, ArdMagnifyEvent,
-    ArdPageSwipeEvent, ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard,
-    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerInit, ArdSessionVisibility, ArdSetDisplay,
-    ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, OwnedArdClipboard, OwnedArdClipboardData,
-    OwnedArdClipboardFlavor, OwnedArdClipboardItem, OwnedArdCursorImageAlpha, OwnedArdServerClipboardResponse,
-    OwnedArdServerDragEvent, OwnedArdServerInit, OwnedArdStateChange,
+    ArdAutoFrameUpdate, ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClientEncryption, ArdClientEncryptionCommand,
+    ArdClientInit, ArdClientInitFlags, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdCursorImageAlpha,
+    ArdCursorPosition, ArdDisplay, ArdDisplay2, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent,
+    ArdEncryptedMessage, ArdEncryptedMessageBody, ArdKeyEvent, ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent,
+    ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerEncryption, ArdServerEncryptionCommand, ArdServerInit,
+    ArdSessionVisibility, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo,
+    OwnedArdClipboard, OwnedArdClipboardData, OwnedArdClipboardFlavor, OwnedArdClipboardItem, OwnedArdCursorImageAlpha,
+    OwnedArdEncryptedMessage, OwnedArdEncryptedMessageBody, OwnedArdServerClipboardResponse, OwnedArdServerDragEvent,
+    OwnedArdServerInit, OwnedArdStateChange,
 };
 use ironvnc_core::{GetHint as _, Hint, StaticHint as _, VncSlice};
 use proptest::array::{uniform16, uniform32};
@@ -62,6 +64,10 @@ pub fn any_payload() -> impl Strategy<Value = (&'static dyn Hint, Vec<u8>)> {
         payload(ard_viewer_info()).prop_map(|(_, payload)| (ArdViewerInfo::HINT, payload)),
         payload(ard_state_change()).prop_map(|(_, payload)| (ArdStateChange::HINT, payload)),
         payload(ard_auto_pasteboard()).prop_map(|(_, payload)| (ArdAutoPasteboard::HINT, payload)),
+        payload(ard_client_encryption()).prop_map(|(_, payload)| (ArdClientEncryption::HINT, payload)),
+        payload(ard_server_encryption()).prop_map(|(_, payload)| (ArdServerEncryption::HINT, payload)),
+        payload(ard_encrypted_message()).prop_map(|(_, payload)| (ArdEncryptedMessage::HINT, payload)),
+        payload(ard_encrypted_message_body()).prop_map(|(_, payload)| (ArdEncryptedMessageBody::HINT, payload)),
         payload(ard_server_init()).prop_map(|(_, payload)| (ArdServerInit::HINT, payload)),
         payload(ard_client_init()).prop_map(|(_, payload)| (ArdClientInit::HINT, payload)),
         payload(ard_avc()).prop_map(|(message, payload)| (message.hint(), payload)),
@@ -421,6 +427,52 @@ pub fn ard_auto_pasteboard() -> impl Strategy<Value = ArdAutoPasteboard> {
         reserved1,
         reserved2,
     })
+}
+
+pub fn ard_client_encryption() -> impl Strategy<Value = ArdClientEncryption> {
+    (0..3usize)
+        .prop_flat_map(|methods_size| {
+            (
+                prop_oneof![
+                    Just(ArdClientEncryptionCommand::EnableServerMessagesEncryption),
+                    Just(ArdClientEncryptionCommand::EnableClientMessagesEncryption)
+                ],
+                prop::num::u16::ANY,
+                vec(prop::num::u32::ANY, methods_size),
+            )
+        })
+        .prop_map(|(command, level, methods)| ArdClientEncryption {
+            command,
+            level,
+            methods,
+        })
+}
+
+pub fn ard_server_encryption() -> impl Strategy<Value = ArdServerEncryption> {
+    (
+        Just(ArdServerEncryptionCommand::EnableServerMessagesEncryption),
+        prop::num::u16::ANY,
+        uniform16(prop::num::u8::ANY),
+        uniform16(prop::num::u8::ANY),
+    )
+        .prop_map(|(command, version, key, iv)| ArdServerEncryption {
+            command,
+            version,
+            key: key.into(),
+            iv: iv.into(),
+        })
+}
+
+pub fn ard_encrypted_message() -> impl Strategy<Value = OwnedArdEncryptedMessage> {
+    (2..5usize)
+        .prop_flat_map(|len| vec(prop::num::u8::ANY, len).prop_map(VncSlice::from_bytes))
+        .prop_map(|encrypted_message| OwnedArdEncryptedMessage { encrypted_message })
+}
+
+pub fn ard_encrypted_message_body() -> impl Strategy<Value = OwnedArdEncryptedMessageBody> {
+    (2..5usize)
+        .prop_flat_map(|len| vec(prop::num::u8::ANY, len).prop_map(VncSlice::from_bytes))
+        .prop_map(|data| OwnedArdEncryptedMessageBody { data })
 }
 
 pub fn ard_client_init() -> impl Strategy<Value = ArdClientInit> {
