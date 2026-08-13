@@ -8,6 +8,7 @@ use proptest::prop_oneof;
 use proptest::strategy::{BoxedStrategy, Just, Strategy};
 
 use crate::rfb::hextile::hextile_encoding_data_strategy;
+use crate::rfb::rre::{corre_encoding, rre_encoding};
 use crate::rfb::tight::tight_encoding;
 use crate::vmrc::{
     vmrc_cache_update, vmrc_cursor_state, vmrc_cursor_update, vmrc_key_repeat_info, vmrc_led_state, vmrc_stamp_update,
@@ -21,6 +22,9 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::TIGHT),
         Just(EncodingId::TIGHT_PNG),
         Just(EncodingId::CURSOR),
+        Just(EncodingId::ZRLE),
+        Just(EncodingId::RRE),
+        Just(EncodingId::CO_RRE),
         Just(EncodingId::ZLIB_HALFTONE),
         Just(EncodingId::ZLIB_16GRAY),
         Just(EncodingId::ZLIB_THOUSANDS),
@@ -44,6 +48,7 @@ pub fn encoding_id() -> impl Strategy<Value = EncodingId> {
         Just(EncodingId::JPEG_QUALITY_LEVEL_7),
         Just(EncodingId::JPEG_QUALITY_LEVEL_8),
         Just(EncodingId::JPEG_QUALITY_LEVEL_9),
+        Just(EncodingId::COMPRESSION_LEVEL_6),
         Just(EncodingId::VMWARE_UPDATE_CACHE),
         Just(EncodingId::VMWARE_FRAME_STAMP),
         Just(EncodingId::VMWARE_KEY_REPEAT),
@@ -88,6 +93,19 @@ pub fn encoding_data(
                 .no_shrink()
                 .boxed(),
             EncodingId::TIGHT_PNG => tight_encoding(usize::from(width), usize::from(height), pixel_format)
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
+            EncodingId::ZRLE => vec(any::<u8>(), usize::from(len))
+                .prop_map(move |payload| [(u32::from(len)).to_be_bytes().as_slice(), payload.as_slice()].concat())
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
+            EncodingId::RRE => rre_encoding(width, height, pixel_format)
+                .prop_map_into()
+                .no_shrink()
+                .boxed(),
+            EncodingId::CO_RRE => corre_encoding(width, height, pixel_format)
                 .prop_map_into()
                 .no_shrink()
                 .boxed(),
@@ -214,6 +232,7 @@ pub fn encoding_data(
             EncodingId::JPEG_QUALITY_LEVEL_7 => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
             EncodingId::JPEG_QUALITY_LEVEL_8 => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
             EncodingId::JPEG_QUALITY_LEVEL_9 => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
+            EncodingId::COMPRESSION_LEVEL_6 => Just(Vec::new()).prop_map_into().no_shrink().boxed(),
             EncodingId::VMWARE_UPDATE_CACHE => vmrc_cache_update()
                 .prop_map(|cache_update| {
                     cache_update

@@ -36,16 +36,16 @@ define_encoding_set! {
         CopyRect,
         Tight,
         TightPng,
-        Zrle,
         Hextile,
+        Zrle,
         ArdAvc,
         ArdMvs,
         Zlib,
         ZlibThousands,
         Zlib16Gray,
         ZlibHalftone,
-        Rre,
         CoRre,
+        Rre,
         Raw,
 
         // -- Pseudo-encodings -- //

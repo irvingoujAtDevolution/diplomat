@@ -1,7 +1,7 @@
 use ironard_impl::{Zlib16GrayDecoder, ZlibHalftoneDecoder, ZlibThousandsDecoder};
 use ironard_mvs::MvsDecoder;
 use ironvnc_graphics::PixelsDecoder as _;
-use ironvnc_rfbext_impl::{HextileDecoder, TightDecoder, ZlibDecoder};
+use ironvnc_rfbext_impl::{CoRreDecoder, HextileDecoder, RreDecoder, TightDecoder, ZlibDecoder, ZrleDecoder};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 use ironvnc_vmware_impl::VmrcCursorUpdateDecoder;
 
@@ -122,6 +122,43 @@ fn vmrc_cursor_encoding(context: &mut EncodingContext<'_>) {
     let _ = decoder.decode(data, *region, framebuffer);
 }
 
+fn zrle_encoding(context: &mut EncodingContext<'_>) {
+    let EncodingContext {
+        region,
+        framebuffer,
+        data,
+        pixel_format,
+    } = context;
+
+    let mut decoder = ZrleDecoder::new(*pixel_format);
+    let _ = decoder.decode(data, *region, framebuffer);
+}
+
+fn rre_encoding(context: &mut EncodingContext<'_>) {
+    let EncodingContext {
+        region,
+        framebuffer,
+        data,
+        pixel_format,
+    } = context;
+
+    let mut decoder = RreDecoder::new(*pixel_format);
+    let _ = decoder.decode(data, *region, framebuffer);
+}
+
+fn corre_encoding(context: &mut EncodingContext<'_>) {
+    let EncodingContext {
+        region,
+        framebuffer,
+        data,
+        pixel_format,
+    } = context;
+
+    let mut decoder = CoRreDecoder::new(*pixel_format);
+
+    let _ = decoder.decode(data, *region, framebuffer);
+}
+
 pub fn oracle(mut context: EncodingContext<'_>) {
     raw_encoding(&mut context);
     zlib_encoding(&mut context);
@@ -132,4 +169,7 @@ pub fn oracle(mut context: EncodingContext<'_>) {
     hextile_encoding(&mut context);
     tight_encoding(&mut context);
     vmrc_cursor_encoding(&mut context);
+    zrle_encoding(&mut context);
+    rre_encoding(&mut context);
+    corre_encoding(&mut context);
 }

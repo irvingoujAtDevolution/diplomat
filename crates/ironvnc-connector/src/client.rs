@@ -392,7 +392,6 @@ impl Sequence for ClientConnector {
                 //# Once the protocol version has been decided, the server and client
                 //# must agree on the type of security to be used on the connection.
 
-                // decode_security_types already returns ConnectorError with context.
                 let security_types = decode_security_types(input, version)?;
 
                 let handshake = self

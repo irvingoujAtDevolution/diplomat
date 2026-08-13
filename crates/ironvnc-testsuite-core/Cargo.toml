@@ -37,7 +37,6 @@ ironvnc-rfc6143-impl.workspace = true
 ironvnc-rfbext-impl.workspace = true
 ironvnc-vmware-pdu = { workspace = true, features = ["std"] }
 ironvnc-cfg.workspace = true
-ironvnc-compression = { workspace = true, features = ["zlib"] }
 proptest = "1.11"
 rand_core = "0.10"
 pretty_assertions = "1.4"

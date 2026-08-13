@@ -1,4 +1,4 @@
-use ironvnc_core::{CheckedPixelFormat, Error, ErrorContext, ReadCursor, StaticName, ensure_size};
+use ironvnc_core::{CheckedPixelFormat, Error, ErrorContext, ReadCursor, StaticName, cast_int, ensure_size};
 use ironvnc_graphics::{Framebuffer, PixelsDecoder, Region, validate_region};
 use ironvnc_rfc6143_impl::raw::RawDecoder;
 
@@ -27,9 +27,7 @@ impl PixelsDecoder for RreDecoder {
         let mut src = ReadCursor::new(raw_data);
 
         ensure_size!(in: src, size: 4);
-        let n_subrects = usize::try_from(src.read_u32()).map_err(|_| Error::Other {
-            context: ErrorContext::new("RRE").with_reason("number-of-subrectangles is too large"),
-        })?;
+        let n_subrects: usize = cast_int!(src.read_u32(), "n_subrects")?;
 
         ensure_size!(in: src, size: self.bytes_per_pixel);
         let background = self.raw_decoder.decode_pixel(&mut src);

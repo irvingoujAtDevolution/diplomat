@@ -34,9 +34,9 @@ use crate::tight::tight_server_init;
 mod clipboard;
 mod encoding;
 mod hextile;
+mod rre;
 mod security;
 mod tight;
-
 // NOTE: shrinking is disabled for big ranges strategies because the shrinking step can become quite slow otherwise.
 
 pub fn vnc_string() -> impl Strategy<Value = VncString> {

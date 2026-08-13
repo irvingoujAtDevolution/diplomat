@@ -1,7 +1,7 @@
 use bitflags::bitflags;
 use ironvnc_core::{
-    Encoding, EncodingId, Error, ErrorContext, PixelFormat, ReadCursor, StaticName, WriteCursor, cast_int, cast_length,
-    check_size, ensure_size, impl_simple_pseudo_encoding,
+    BitsPerPixel, CheckedPixelFormat, Encoding, EncodingId, Error, ErrorContext, PixelFormat, ReadCursor, StaticName,
+    WriteCursor, cast_int, cast_length, check_size, ensure_size, impl_simple_pseudo_encoding,
 };
 use ironvnc_rfc6143_pdu::encoding::Raw;
 
@@ -326,10 +326,9 @@ impl_simple_pseudo_encoding!(CompressionLevel9, EncodingId::COMPRESSION_LEVEL_9)
 // =============================================================================
 
 /// Helper shared by RRE and CoRRE length calculation.
-fn rre_family_data_length(
+fn rre_family_data_length<const COORD_BYTES: usize>(
     bytes: &[u8],
     pixel_format: &PixelFormat,
-    coord_bytes: usize,
 ) -> Result<Option<usize>, Error> {
     // U32 number-of-subrectangles + PIXEL background-pixel-value
     // + N × (PIXEL subrect-pixel-value + geometry)
@@ -340,7 +339,7 @@ fn rre_family_data_length(
         "nsubrects"
     )?;
     let bpp = usize::from(pixel_format.bytes_per_pixel());
-    let Some(per_subrect) = bpp.checked_add(coord_bytes) else {
+    let Some(per_subrect) = bpp.checked_add(COORD_BYTES) else {
         return Err(Error::FieldTooBig {
             name: "RRE",
             field: "subrect_size",
@@ -395,7 +394,7 @@ impl Encoding for Rre {
         _rect_height: u16,
     ) -> Result<Option<usize>, Error> {
         // Each subrect geometry is 4 × U16 = 8 bytes.
-        rre_family_data_length(bytes, pixel_format, 8)
+        rre_family_data_length::<8>(bytes, pixel_format)
     }
 }
 
@@ -422,7 +421,7 @@ impl Encoding for CoRre {
         _rect_height: u16,
     ) -> Result<Option<usize>, Error> {
         // Each subrect geometry is 4 × U8 = 4 bytes.
-        rre_family_data_length(bytes, pixel_format, 4)
+        rre_family_data_length::<4>(bytes, pixel_format)
     }
 }
 
@@ -436,8 +435,48 @@ impl Encoding for CoRre {
 ///
 /// Like Zlib encoding, the U32 length is treated as a tag and stripped by
 /// [`Encoding::unpack_payload`] before the decoder runs.
+///
+
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Zrle;
+
+impl Zrle {
+    // The zlibData when uncompressed represents tiles of 64x64 pixels.
+    //
+    // Reference: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding
+    pub const TILE_SIZE: usize = 64;
+
+    // ZRLE makes use of a new type CPIXEL (compressed pixel).
+    // This is the same as a PIXEL for the agreed pixel format, except where true-colour-flag is non-zero,
+    // bits-per-pixel is 32, depth is 24 or less and all of the bits making up the red, green and blue
+    // intensities fit in either the least significant 3 bytes or the most significant 3 bytes.
+    pub const CPIXEL_SIZE: u8 = 3;
+    const RAW: u8 = 0;
+    const SOLID: u8 = 1;
+    const PACKET_PALETTE_LOWER: u8 = 2;
+    const PACKET_PALETTE_UPPER: u8 = 16;
+    const PLAIN_RLE: u8 = 128;
+    const PALETTE_RLE_LOWER: u8 = 130;
+    const PALETTE_RLE_UPPER: u8 = 255;
+
+    pub fn bytes_per_pixel(pixel_format: &CheckedPixelFormat) -> u8 {
+        if pixel_format.bits_per_pixel() != BitsPerPixel::Bpp32 || pixel_format.depth() > 24 {
+            return pixel_format.bytes_per_pixel();
+        }
+
+        let max_pixel = (u32::from(pixel_format.red_max()) << pixel_format.red_shift())
+            | (u32::from(pixel_format.green_max()) << pixel_format.green_shift())
+            | (u32::from(pixel_format.blue_max()) << pixel_format.blue_shift());
+        let fits_ls_3_bytes = max_pixel < (1 << 24);
+        let fits_ms_3_bytes = (max_pixel & 0xff) == 0;
+
+        if !fits_ls_3_bytes && !fits_ms_3_bytes {
+            return pixel_format.bytes_per_pixel();
+        }
+
+        Zrle::CPIXEL_SIZE
+    }
+}
 
 impl Encoding for Zrle {
     const ID: EncodingId = EncodingId::ZRLE;
@@ -466,6 +505,84 @@ impl Encoding for Zrle {
             });
         };
         Ok(Some(data_length))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ZrleSubencoding {
+    Raw,
+    Solid,
+    Packed(u8),
+    Plain,
+    Palette(u8),
+}
+
+impl TryFrom<u8> for ZrleSubencoding {
+    type Error = Error;
+
+    fn try_from(subencoding: u8) -> Result<Self, Self::Error> {
+        match subencoding {
+            // 0 -> Raw pixel data.
+            // 1 -> A solid tile consisting of a single colour.
+            // 2 to 16 -> Packed palette types.
+            // 17 to 127 -> Unused (no advantage over palette RLE).
+            // 128 -> Plain RLE.
+            // 129 -> Unused.
+            // 130 to 255 -> Palette RLE. Where paletteSize = (subencoding - 128)
+            //
+            // Reference: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding
+            Zrle::RAW => Ok(Self::Raw),
+            Zrle::SOLID => Ok(Self::Solid),
+            Zrle::PACKET_PALETTE_LOWER..=Zrle::PACKET_PALETTE_UPPER => Ok(Self::Packed(subencoding)),
+            Zrle::PLAIN_RLE => Ok(Self::Plain),
+            Zrle::PALETTE_RLE_LOWER..=Zrle::PALETTE_RLE_UPPER => Ok(Self::Palette(subencoding - 128)),
+            value => Err(Error::Other {
+                context: ErrorContext::new("unknown ZRLE sub-encoding type")
+                    .with_reason(alloc::format!("{value} is unknown ZRLE sub-encoding type")),
+            }),
+        }
+    }
+}
+
+impl TryFrom<ZrleSubencoding> for u8 {
+    type Error = Error;
+
+    fn try_from(value: ZrleSubencoding) -> Result<Self, Self::Error> {
+        match value {
+            ZrleSubencoding::Raw => Ok(Zrle::RAW),
+            ZrleSubencoding::Solid => Ok(Zrle::SOLID),
+            ZrleSubencoding::Packed(num) => {
+                if (Zrle::PACKET_PALETTE_LOWER..=Zrle::PACKET_PALETTE_UPPER).contains(&num) {
+                    Ok(num)
+                } else {
+                    Err(Error::Other {
+                        context: ErrorContext::new("packed palette size is out of bounds").with_reason(alloc::format!(
+                            "{num} is out of bounds, allowed range is from ({}) to ({})",
+                            Zrle::PACKET_PALETTE_LOWER,
+                            Zrle::PACKET_PALETTE_UPPER
+                        )),
+                    })
+                }
+            }
+            ZrleSubencoding::Plain => Ok(Zrle::PLAIN_RLE),
+            ZrleSubencoding::Palette(num) => {
+                // `num` is the palette size (raw subencoding byte minus 128).
+                // Valid palette sizes are 2..=127, corresponding to raw bytes 130..=255.
+                let min_size = Zrle::PALETTE_RLE_LOWER - 128; // 2
+                let max_size = Zrle::PALETTE_RLE_UPPER - 128; // 127
+                if (min_size..=max_size).contains(&num) {
+                    Ok(num + 128)
+                } else {
+                    Err(Error::Other {
+                        context: ErrorContext::new("palette RLE palette size is out of bounds").with_reason(
+                            alloc::format!(
+                                "{num} is out of bounds, allowed range is from ({min_size}) to ({max_size})",
+                            ),
+                        ),
+                    })
+                }
+            }
+        }
     }
 }
 

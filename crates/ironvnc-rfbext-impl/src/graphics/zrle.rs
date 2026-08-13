@@ -3,13 +3,13 @@ extern crate alloc;
 use alloc::vec::Vec;
 
 use ironvnc_compression::zlib;
-use ironvnc_core::{
-    BitsPerPixel, CheckedPixelFormat, Error, ErrorContext, ReadCursor, StaticName, WriteBuf, ensure_size,
+use ironvnc_core::{CheckedPixelFormat, Error, ErrorContext, ReadCursor, StaticName, WriteBuf, ensure_size};
+use ironvnc_graphics::{
+    BE, DecodePixelFn, Framebuffer, Img, LE, PixelsDecoder, RGB8, Region, decode_pixel_from_bytes,
+    decode_pixel_from_bytes_scaled, get_decode_pixel_fn, validate_region,
 };
-use ironvnc_graphics::{Framebuffer, Img, PixelsDecoder, RGB8, Region, validate_region};
-use ironvnc_rfc6143_impl::raw::RawDecoder;
-
-const ZRLE_TILE_SIZE: usize = 64;
+use ironvnc_rfbext_pdu::encoding::{Zrle, ZrleSubencoding};
+use tracing::debug;
 
 /// ZRLE (Zlib Run-Length Encoding) decoder.
 ///
@@ -18,68 +18,141 @@ const ZRLE_TILE_SIZE: usize = 64;
 /// [rfbproto ZRLE](https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding)
 #[derive(Debug)]
 pub struct ZrleDecoder {
-    raw_decoder: RawDecoder,
+    pixel_from_bytes_fn: DecodePixelFn,
+    bpp: u8,
     source_pixel_format: CheckedPixelFormat,
-    cpixel: CpixelLayout,
+    display_pixel_format: CheckedPixelFormat,
     zlib_decompressor: zlib::Decompressor,
-    zlib_buf: Vec<u8>,
+    zlib_buf: WriteBuf,
     /// Scratch buffer for one tile of RGB pixels (row-major).
+    // TODO: It can be just an array, but the performance difference needs to be measured.
     tile_pixels: Vec<RGB8>,
 }
 
 impl ZrleDecoder {
-    pub fn new(pixel_format: CheckedPixelFormat) -> Self {
-        let cpixel = CpixelLayout::from_pixel_format(pixel_format);
+    pub fn new_with_display_pixel_format(
+        source_pixel_format: CheckedPixelFormat,
+        display_pixel_format: CheckedPixelFormat,
+    ) -> Self {
+        let bpp = Zrle::bytes_per_pixel(&source_pixel_format);
+        debug!("ZRLE decoder using {bpp} bytes per pixel");
+
+        let pixel_from_bytes_fn = if bpp == 3 {
+            // CPIXEL: 3-byte compressed pixel.
+            // The padding byte position depends on whether the color bits occupy the least-significant
+            // or most-significant 3 bytes of the original 32-bit pixel value.
+            let is_ls3b = is_cpixel_least_significant(&source_pixel_format);
+            match (
+                source_pixel_format.is_color_depth_different(&display_pixel_format),
+                is_ls3b,
+                source_pixel_format.big_endian(),
+            ) {
+                // LS3B, BE: pad at MSB → [0, b0, b1, b2]
+                (true, true, true) => |source_pixel_format: &CheckedPixelFormat,
+                                       display_pixel_format: &CheckedPixelFormat,
+                                       src: &mut ReadCursor<'_>|
+                 -> RGB8 {
+                    let bytes = src.read_slice(usize::from(Zrle::CPIXEL_SIZE));
+                    decode_pixel_from_bytes_scaled::<4, u32, BE>(
+                        source_pixel_format,
+                        display_pixel_format,
+                        [0, bytes[0], bytes[1], bytes[2]],
+                    )
+                },
+                // LS3B, LE: pad at MSB → [b0, b1, b2, 0]
+                (true, true, false) => |source_pixel_format: &CheckedPixelFormat,
+                                        display_pixel_format: &CheckedPixelFormat,
+                                        src: &mut ReadCursor<'_>|
+                 -> RGB8 {
+                    let bytes = src.read_slice(usize::from(Zrle::CPIXEL_SIZE));
+                    decode_pixel_from_bytes_scaled::<4, u32, LE>(
+                        source_pixel_format,
+                        display_pixel_format,
+                        [bytes[0], bytes[1], bytes[2], 0],
+                    )
+                },
+                // MS3B, BE: pad at LSB → [b0, b1, b2, 0]
+                (true, false, true) => |source_pixel_format: &CheckedPixelFormat,
+                                        display_pixel_format: &CheckedPixelFormat,
+                                        src: &mut ReadCursor<'_>|
+                 -> RGB8 {
+                    let bytes = src.read_slice(usize::from(Zrle::CPIXEL_SIZE));
+                    decode_pixel_from_bytes_scaled::<4, u32, BE>(
+                        source_pixel_format,
+                        display_pixel_format,
+                        [bytes[0], bytes[1], bytes[2], 0],
+                    )
+                },
+                // MS3B, LE: pad at LSB → [0, b0, b1, b2]
+                (true, false, false) => |source_pixel_format: &CheckedPixelFormat,
+                                         display_pixel_format: &CheckedPixelFormat,
+                                         src: &mut ReadCursor<'_>|
+                 -> RGB8 {
+                    let bytes = src.read_slice(usize::from(Zrle::CPIXEL_SIZE));
+                    decode_pixel_from_bytes_scaled::<4, u32, LE>(
+                        source_pixel_format,
+                        display_pixel_format,
+                        [0, bytes[0], bytes[1], bytes[2]],
+                    )
+                },
+                // LS3B, BE (no scaling)
+                (false, true, true) => |source_pixel_format: &CheckedPixelFormat,
+                                        _: &CheckedPixelFormat,
+                                        src: &mut ReadCursor<'_>|
+                 -> RGB8 {
+                    let bytes = src.read_slice(usize::from(Zrle::CPIXEL_SIZE));
+                    decode_pixel_from_bytes::<4, u32, BE>(source_pixel_format, [0, bytes[0], bytes[1], bytes[2]])
+                },
+                // LS3B, LE (no scaling)
+                (false, true, false) => |source_pixel_format: &CheckedPixelFormat,
+                                         _: &CheckedPixelFormat,
+                                         src: &mut ReadCursor<'_>|
+                 -> RGB8 {
+                    let bytes = src.read_slice(usize::from(Zrle::CPIXEL_SIZE));
+                    decode_pixel_from_bytes::<4, u32, LE>(source_pixel_format, [bytes[0], bytes[1], bytes[2], 0])
+                },
+                // MS3B, BE (no scaling)
+                (false, false, true) => |source_pixel_format: &CheckedPixelFormat,
+                                         _: &CheckedPixelFormat,
+                                         src: &mut ReadCursor<'_>|
+                 -> RGB8 {
+                    let bytes = src.read_slice(usize::from(Zrle::CPIXEL_SIZE));
+                    decode_pixel_from_bytes::<4, u32, BE>(source_pixel_format, [bytes[0], bytes[1], bytes[2], 0])
+                },
+                // MS3B, LE (no scaling)
+                (false, false, false) => |source_pixel_format: &CheckedPixelFormat,
+                                          _: &CheckedPixelFormat,
+                                          src: &mut ReadCursor<'_>|
+                 -> RGB8 {
+                    let bytes = src.read_slice(usize::from(Zrle::CPIXEL_SIZE));
+                    decode_pixel_from_bytes::<4, u32, LE>(source_pixel_format, [0, bytes[0], bytes[1], bytes[2]])
+                },
+            }
+        } else {
+            get_decode_pixel_fn(&source_pixel_format, &display_pixel_format)
+        };
+
         Self {
-            raw_decoder: RawDecoder::new(pixel_format),
-            source_pixel_format: pixel_format,
-            cpixel,
+            bpp,
+            pixel_from_bytes_fn,
+            source_pixel_format,
+            display_pixel_format,
             zlib_decompressor: zlib::Decompressor::new(zlib::DecompressionConfig::default().with_header()),
-            zlib_buf: Vec::with_capacity(4096),
-            tile_pixels: Vec::with_capacity(ZRLE_TILE_SIZE * ZRLE_TILE_SIZE),
+            zlib_buf: WriteBuf::from_vec(Vec::with_capacity(Zrle::TILE_SIZE * Zrle::TILE_SIZE)),
+            tile_pixels: Vec::with_capacity(Zrle::TILE_SIZE * Zrle::TILE_SIZE),
         }
     }
 
-    fn decode_cpixel(&self, src: &mut ReadCursor<'_>) -> Result<RGB8, Error> {
-        ensure_size!(in: src, size: self.cpixel.size);
-        if self.cpixel.size == 3 {
-            // Compact CPIXEL: the three least- or most-significant bytes of PIXEL.
-            // Rebuild a full 32-bit wire PIXEL and reuse RawDecoder.
-            let c = src.read_slice(3);
-            let mut pixel_bytes = [0u8; 4];
-            match (self.cpixel.least_significant, self.source_pixel_format.big_endian()) {
-                // LS 3 bytes of the pixel value: pad is the MSB on the wire for BE, LSB for LE.
-                (true, true) => {
-                    pixel_bytes[1] = c[0];
-                    pixel_bytes[2] = c[1];
-                    pixel_bytes[3] = c[2];
-                }
-                (true, false) => {
-                    pixel_bytes[0] = c[0];
-                    pixel_bytes[1] = c[1];
-                    pixel_bytes[2] = c[2];
-                }
-                // MS 3 bytes of the pixel value: pad is the LSB on the wire for BE, MSB for LE.
-                (false, true) => {
-                    pixel_bytes[0] = c[0];
-                    pixel_bytes[1] = c[1];
-                    pixel_bytes[2] = c[2];
-                }
-                (false, false) => {
-                    pixel_bytes[1] = c[0];
-                    pixel_bytes[2] = c[1];
-                    pixel_bytes[3] = c[2];
-                }
-            }
-            let mut cursor = ReadCursor::new(&pixel_bytes);
-            Ok(self.raw_decoder.decode_pixel(&mut cursor))
-        } else {
-            Ok(self.raw_decoder.decode_pixel(src))
-        }
+    pub fn new(source_pixel_format: CheckedPixelFormat) -> Self {
+        Self::new_with_display_pixel_format(source_pixel_format, CheckedPixelFormat::RGB888LE)
     }
 
     fn read_rle_length(src: &mut ReadCursor<'_>) -> Result<usize, Error> {
-        // length = sum(bytes) + 1, continue while byte == 255
+        // The length is represented as one or more bytes.
+        // The length is calculated as one more than the sum of all the bytes representing the length.
+        // Any byte value other than 255 indicates the final byte.
+        //
+        // Reference: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding
         let mut length = 0usize;
         loop {
             ensure_size!(in: src, size: 1);
@@ -103,11 +176,15 @@ impl ZrleDecoder {
         tile_height: usize,
         out: &mut [RGB8],
     ) -> Result<(), Error> {
+        // Raw pixel data. width * height pixel values follow (where width and height are the width and height of the tile).
+        //
+        // Reference: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding
         let n = tile_width.checked_mul(tile_height).ok_or_else(|| Error::Other {
             context: ErrorContext::new("ZRLE").with_reason("tile size overflow"),
         })?;
+        ensure_size!(in: src, size: usize::from(self.bpp) * n);
         for pixel in out.iter_mut().take(n) {
-            *pixel = self.decode_cpixel(src)?;
+            *pixel = (self.pixel_from_bytes_fn)(&self.source_pixel_format, &self.display_pixel_format, src);
         }
         Ok(())
     }
@@ -119,7 +196,11 @@ impl ZrleDecoder {
         tile_height: usize,
         out: &mut [RGB8],
     ) -> Result<(), Error> {
-        let color = self.decode_cpixel(src)?;
+        // A solid tile consisting of a single colour.
+        //
+        // Reference: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding
+        ensure_size!(in: src, size: usize::from(self.bpp));
+        let color = (self.pixel_from_bytes_fn)(&self.source_pixel_format, &self.display_pixel_format, src);
         let n = tile_width * tile_height;
         out[..n].fill(color);
         Ok(())
@@ -128,17 +209,26 @@ impl ZrleDecoder {
     fn decode_palette_tile(
         &self,
         src: &mut ReadCursor<'_>,
-        palette_size: usize,
+        palette_size: u8,
         tile_width: usize,
         tile_height: usize,
         out: &mut [RGB8],
     ) -> Result<(), Error> {
-        let mut palette = [RGB8 { r: 0, g: 0, b: 0 }; 16];
-        for entry in palette.iter_mut().take(palette_size) {
-            *entry = self.decode_cpixel(src)?;
+        // Packed palette types. Followed by the palette, consisting of paletteSize (=*subencoding*)
+        // pixel values. Then the packed pixels follow, each pixel represented as a bit field yielding
+        // an index into the palette (0 meaning the first palette entry). For paletteSize 2,
+        // a 1-bit field is used, for paletteSize 3 or 4 a 2-bit field is used and for paletteSize
+        // from 5 to 16 a 4-bit field is used. For tiles not a multiple of 8, 4 or 2 pixels wide
+        // (as appropriate), padding bits are used to align each row to an exact number of bytes.
+        //
+        // Reference: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding
+        let mut palette = [RGB8::default(); 16];
+        ensure_size!(in: src, size: usize::from(self.bpp) * usize::from(palette_size));
+        for entry in palette.iter_mut().take(usize::from(palette_size)) {
+            *entry = (self.pixel_from_bytes_fn)(&self.source_pixel_format, &self.display_pixel_format, src);
         }
 
-        let bits_per_index = bits_per_palette_index(palette_size);
+        let bits_per_index = usize::from(bits_per_palette_index(palette_size));
         let mask = (1usize << bits_per_index) - 1;
 
         let mut encoded = 0usize;
@@ -157,7 +247,7 @@ impl ZrleDecoder {
 
                 bits_remaining -= bits_per_index;
                 let index = (encoded >> bits_remaining) & mask;
-                if index >= palette_size {
+                if index >= usize::from(palette_size) {
                     return Err(Error::Other {
                         context: ErrorContext::new("ZRLE")
                             .with_reason(format!("palette index {index} >= palette size {palette_size}")),
@@ -172,9 +262,15 @@ impl ZrleDecoder {
     }
 
     fn decode_rle_tile(&self, src: &mut ReadCursor<'_>, tile_pixels: usize, out: &mut [RGB8]) -> Result<(), Error> {
+        // Plain RLE. Consists of a number of runs, repeated until the tile is done.
+        // Runs may continue from the end of one row to the beginning of the next.
+        // Each run is a represented by a single pixel value followed by the length of the run.
+        //
+        // Reference: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding
         let mut idx = 0usize;
         while idx < tile_pixels {
-            let color = self.decode_cpixel(src)?;
+            ensure_size!(in: src, size: usize::from(self.bpp));
+            let color = (self.pixel_from_bytes_fn)(&self.source_pixel_format, &self.display_pixel_format, src);
             let length = Self::read_rle_length(src)?;
             if idx.checked_add(length).is_none_or(|end| end > tile_pixels) {
                 return Err(Error::Other {
@@ -192,13 +288,21 @@ impl ZrleDecoder {
     fn decode_palette_rle_tile(
         &self,
         src: &mut ReadCursor<'_>,
-        palette_size: usize,
+        palette_size: u8,
         tile_pixels: usize,
         out: &mut [RGB8],
     ) -> Result<(), Error> {
-        let mut palette = [RGB8 { r: 0, g: 0, b: 0 }; 127];
-        for entry in palette.iter_mut().take(palette_size) {
-            *entry = self.decode_cpixel(src)?;
+        // Palette RLE. Followed by the palette, consisting of paletteSize = (subencoding - 128)
+        // pixel value. Consists of a number of runs, repeated until the tile is done.
+        // A run of length one is represented simply by a palette index.
+        // A run of length more than one is represented by a palette index with the top bit set,
+        // followed by the length of the run as for plain RLE.
+        //
+        // Reference: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding
+        let mut palette = [RGB8::default(); 127];
+        ensure_size!(in: src, size: usize::from(self.bpp) * usize::from(palette_size));
+        for entry in palette.iter_mut().take(usize::from(palette_size)) {
+            *entry = (self.pixel_from_bytes_fn)(&self.source_pixel_format, &self.display_pixel_format, src);
         }
 
         let mut idx = 0usize;
@@ -212,7 +316,7 @@ impl ZrleDecoder {
                 1
             };
 
-            if index >= palette_size {
+            if index >= usize::from(palette_size) {
                 return Err(Error::Other {
                     context: ErrorContext::new("ZRLE")
                         .with_reason(format!("palette RLE index {index} >= palette size {palette_size}")),
@@ -239,75 +343,77 @@ impl PixelsDecoder for ZrleDecoder {
         validate_region(&region, framebuffer)?;
 
         // Decompress zlib payload (length tag already stripped by Encoding::unpack_payload).
-        let mut zlib_buf = WriteBuf::from_vec(core::mem::take(&mut self.zlib_buf));
-        if let Err(e) = self.zlib_decompressor.decompress(raw_data, &mut zlib_buf) {
-            self.zlib_buf = zlib_buf.into_inner();
-            return Err(e);
-        }
-        let decompressed = zlib_buf.filled().to_vec();
-        self.zlib_buf = zlib_buf.into_inner();
-
-        let mut src = ReadCursor::new(&decompressed);
+        self.zlib_buf.clear();
+        self.zlib_decompressor.decompress(raw_data, &mut self.zlib_buf)?;
+        let mut src = ReadCursor::new(self.zlib_buf.filled());
 
         // Take the scratch buffer out so tile helpers can borrow `self` immutably
         // while mutating the pixel scratch independently.
         let mut tile_pixels = core::mem::take(&mut self.tile_pixels);
+        tile_pixels.clear();
 
         let mut y = region.top;
+        let mut x = region.left;
         let max_y = region.top + region.height;
         let max_x = region.left + region.width;
 
         let decode_result = (|| -> Result<(), Error> {
-            while y < max_y {
-                let tile_height = usize::min(ZRLE_TILE_SIZE, max_y - y);
-                let mut x = region.left;
+            while x < max_x && y < max_y {
+                // The zlibData when uncompressed represents tiles of 64x64 pixels in left-to-right,
+                // top-to-bottom order, similar to hextile. If the width of the rectangle is not an
+                // exact multiple of 64 then the width of the last tile in each row is smaller, and
+                // if the height of the rectangle is not an exact multiple of 64 then the height of
+                // each tile in the final row is smaller.
+                //
+                // Reference: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding
+                let tile_height = usize::min(Zrle::TILE_SIZE, max_y - y);
+                let tile_width = usize::min(Zrle::TILE_SIZE, max_x - x);
 
-                while x < max_x {
-                    let tile_width = usize::min(ZRLE_TILE_SIZE, max_x - x);
-                    let tile_pixel_count = tile_width * tile_height;
+                let tile_pixel_count = tile_width * tile_height;
 
-                    tile_pixels.clear();
-                    tile_pixels.resize(tile_pixel_count, RGB8 { r: 0, g: 0, b: 0 });
+                tile_pixels.resize(tile_pixel_count, RGB8::default());
 
-                    ensure_size!(in: src, size: 1);
-                    let subencoding = src.read_u8();
+                // Each tile begins with a subencoding type byte. The top bit of this byte is set
+                // if the tile has been run-length encoded, clear otherwise. The bottom seven bits
+                // indicate the size of the palette used: zero means no palette, one means that the
+                // tile is of a single colour, 2 to 127 indicate a palette of that size.
+                //
+                // Reference: https://github.com/rfbproto/rfbproto/blob/master/rfbproto.rst#zrle-encoding
+                ensure_size!(in: src, size: 1);
+                let subencoding = ZrleSubencoding::try_from(src.read_u8())?;
 
-                    match subencoding {
-                        0 => self.decode_raw_tile(&mut src, tile_width, tile_height, &mut tile_pixels)?,
-                        1 => self.decode_solid_tile(&mut src, tile_width, tile_height, &mut tile_pixels)?,
-                        2..=16 => self.decode_palette_tile(
-                            &mut src,
-                            usize::from(subencoding),
-                            tile_width,
-                            tile_height,
-                            &mut tile_pixels,
-                        )?,
-                        128 => self.decode_rle_tile(&mut src, tile_pixel_count, &mut tile_pixels)?,
-                        130..=255 => self.decode_palette_rle_tile(
-                            &mut src,
-                            usize::from(subencoding) - 128,
-                            tile_pixel_count,
-                            &mut tile_pixels,
-                        )?,
-                        other => {
-                            return Err(Error::Other {
-                                context: ErrorContext::new("ZRLE").with_reason(format!("invalid subencoding {other}")),
-                            });
-                        }
+                match subencoding {
+                    ZrleSubencoding::Raw => {
+                        self.decode_raw_tile(&mut src, tile_width, tile_height, &mut tile_pixels)?
                     }
-
-                    let tile = Region {
-                        left: x,
-                        top: y,
-                        width: tile_width,
-                        height: tile_height,
-                    };
-                    framebuffer.fill_region_with_pixels(Img::new(&tile_pixels, tile_width, tile_height), tile);
-
-                    x += tile_width;
+                    ZrleSubencoding::Solid => {
+                        self.decode_solid_tile(&mut src, tile_width, tile_height, &mut tile_pixels)?
+                    }
+                    ZrleSubencoding::Packed(palette_size) => {
+                        self.decode_palette_tile(&mut src, palette_size, tile_width, tile_height, &mut tile_pixels)?
+                    }
+                    ZrleSubencoding::Plain => self.decode_rle_tile(&mut src, tile_pixel_count, &mut tile_pixels)?,
+                    ZrleSubencoding::Palette(palette_size) => {
+                        self.decode_palette_rle_tile(&mut src, palette_size, tile_pixel_count, &mut tile_pixels)?
+                    }
                 }
 
-                y += tile_height;
+                let tile = Region {
+                    left: x,
+                    top: y,
+                    width: tile_width,
+                    height: tile_height,
+                };
+                framebuffer.fill_region_with_pixels(Img::new(&tile_pixels, tile_width, tile_height), tile);
+
+                x += tile_width;
+                if x >= max_x {
+                    y += tile_height;
+
+                    if y < max_y {
+                        x = region.left;
+                    }
+                }
             }
 
             Ok(())
@@ -322,48 +428,7 @@ impl StaticName for ZrleDecoder {
     const NAME: &'static str = "ZrleDecoder";
 }
 
-/// Wire size and significance of ZRLE CPIXEL for a pixel format.
-///
-/// Per rfbproto / RFC 6143: CPIXEL equals PIXEL, except when bpp is 32, depth ≤ 24, and all
-/// colour bits fit in either the least-significant or most-significant 3 bytes of the 32-bit
-/// PIXEL value. In that case CPIXEL is those 3 bytes (TigerVNC prefers LS when both fit).
-#[derive(Debug, Clone, Copy)]
-struct CpixelLayout {
-    size: usize,
-    /// When `size == 3`, whether CPIXEL carries the least-significant 3 bytes of PIXEL.
-    least_significant: bool,
-}
-
-impl CpixelLayout {
-    fn from_pixel_format(pf: CheckedPixelFormat) -> Self {
-        let full = Self {
-            size: usize::from(pf.bytes_per_pixel()),
-            least_significant: true,
-        };
-
-        if pf.bits_per_pixel() != BitsPerPixel::Bpp32 || pf.depth() > 24 {
-            return full;
-        }
-
-        let max_pixel = (u32::from(pf.red_max()) << pf.red_shift())
-            | (u32::from(pf.green_max()) << pf.green_shift())
-            | (u32::from(pf.blue_max()) << pf.blue_shift());
-        let fits_ls_3_bytes = max_pixel < (1 << 24);
-        let fits_ms_3_bytes = (max_pixel & 0xff) == 0;
-
-        if !fits_ls_3_bytes && !fits_ms_3_bytes {
-            return full;
-        }
-
-        // Prefer least-significant packing when both fit (matches TigerVNC).
-        Self {
-            size: 3,
-            least_significant: fits_ls_3_bytes,
-        }
-    }
-}
-
-fn bits_per_palette_index(palette_size: usize) -> usize {
+fn bits_per_palette_index(palette_size: u8) -> u8 {
     if palette_size <= 2 {
         1
     } else if palette_size <= 4 {
@@ -371,4 +436,21 @@ fn bits_per_palette_index(palette_size: usize) -> usize {
     } else {
         4
     }
+}
+
+/// Returns `true` when the 3-byte CPIXEL carries the least-significant 3 bytes of the
+/// 32-bit pixel value. Returns `false` when it carries the most-significant 3 bytes.
+///
+/// When both packings are possible, LS3B is preferred (matching TigerVNC convention).
+///
+/// # Panics
+///
+/// Must only be called when [`Zrle::bytes_per_pixel`] returns 3.
+fn is_cpixel_least_significant(pixel_format: &CheckedPixelFormat) -> bool {
+    let max_pixel = (u32::from(pixel_format.red_max()) << pixel_format.red_shift())
+        | (u32::from(pixel_format.green_max()) << pixel_format.green_shift())
+        | (u32::from(pixel_format.blue_max()) << pixel_format.blue_shift());
+
+    // Prefer LS when both fit (TigerVNC convention).
+    max_pixel < (1 << 24)
 }

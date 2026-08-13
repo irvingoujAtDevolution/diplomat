@@ -22,6 +22,7 @@ use ironvnc_session::{Extension, Session, SessionCallback, SessionResult};
 mod ard;
 mod common;
 mod connection_sequence;
+mod corre;
 mod filtered_stream;
 mod fuzz_regression;
 mod idrac_messages;
@@ -29,11 +30,13 @@ mod pixel_format;
 mod qemu_session;
 mod rfbext_clipboard;
 mod rfbext_session;
+mod rre;
 mod session;
 mod tight_file_transfer;
 mod ultra_file_transfer;
 mod vencrypt;
 mod vmware_session;
+mod zrle;
 
 #[test]
 #[should_panic]

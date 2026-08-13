@@ -366,7 +366,6 @@ impl EncodingId {
             Self(-272..=-262) => Some("QEMU"),
             Self(-304..=-273 | 0x574d5600..=0x574d56ff) => Some("VMWARE"),
             Self(-528..=-523) => Some("CAR_CONNECTIVITY"),
-            // COMPRESSION_LEVEL_0..=9 are matched by name above.
             Self(-512..=-412) => Some("JPEG_FINE_GRAINED_QUALITY_LEVEL_PSEUDO_ENCODING"),
             Self(-768..=-763) => Some("JPEG_SUB_SAMPLING_LEVEL_PSEUDO_ENCODING"),
             _ => None,
