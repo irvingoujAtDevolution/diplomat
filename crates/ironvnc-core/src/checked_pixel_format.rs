@@ -309,3 +309,65 @@ fn validate_pixel_format(pixel_format: PixelFormat) -> Result<CheckedPixelFormat
 
     Ok(CheckedPixelFormat(pixel_format))
 }
+
+#[cfg(feature = "arbitrary")]
+impl<'a> arbitrary::Arbitrary<'a> for CheckedPixelFormat {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        // Generate three color depths in [1; 8].
+        let red_depth: u8 = u.int_in_range(1..=8)?;
+        let green_depth: u8 = u.int_in_range(1..=8)?;
+        let blue_depth: u8 = u.int_in_range(1..=8)?;
+
+        let depth = red_depth + green_depth + blue_depth;
+
+        let bits_per_pixel = if depth <= 8 {
+            BitsPerPixel::Bpp8
+        } else if depth <= 16 {
+            BitsPerPixel::Bpp16
+        } else {
+            BitsPerPixel::Bpp32
+        };
+
+        let big_endian: bool = u.arbitrary()?;
+
+        // Choose RGB or BGR order.
+        let is_rgb: bool = u.arbitrary()?;
+
+        let (red_shift, green_shift, blue_shift) = if is_rgb {
+            // RGB: red_shift > green_shift > blue_shift
+            // Validation computes depths as: red_depth = depth - red_shift,
+            // green_depth = red_shift - green_shift, blue_depth = green_shift - blue_shift.
+            // So the lowest shift must be 0 to satisfy depth == sum of computed depths.
+            let blue_shift: u8 = 0;
+            let green_shift = blue_shift + blue_depth;
+            let red_shift = green_shift + green_depth;
+            (red_shift, green_shift, blue_shift)
+        } else {
+            // BGR: blue_shift > green_shift > red_shift
+            // Validation computes depths as: red_depth = green_shift - red_shift,
+            // green_depth = blue_shift - green_shift, blue_depth = depth - blue_shift.
+            // So the lowest shift must be 0 to satisfy depth == sum of computed depths.
+            let red_shift: u8 = 0;
+            let green_shift = red_shift + red_depth;
+            let blue_shift = green_shift + green_depth;
+            (red_shift, green_shift, blue_shift)
+        };
+
+        let red_max = (1u16 << red_depth) - 1;
+        let green_max = (1u16 << green_depth) - 1;
+        let blue_max = (1u16 << blue_depth) - 1;
+
+        Ok(CheckedPixelFormat(PixelFormat {
+            bits_per_pixel,
+            depth,
+            big_endian,
+            true_color: true,
+            red_max,
+            green_max,
+            blue_max,
+            red_shift,
+            green_shift,
+            blue_shift,
+        }))
+    }
+}

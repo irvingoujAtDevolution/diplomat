@@ -29,8 +29,8 @@ pub(crate) fn check_round_trip() {
 }
 
 #[test]
-pub(crate) fn check_encodings() {
-    check!(encodings);
+pub(crate) fn check_encodings_old() {
+    check!(encodings_old);
 }
 
 #[test]
