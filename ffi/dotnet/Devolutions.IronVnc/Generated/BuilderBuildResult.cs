@@ -10,13 +10,7 @@ namespace Devolutions.IronVnc;
 
 public partial class BuilderBuildResult: IDisposable
 {
-    private unsafe RustHandle<Raw.BuilderBuildResult> _inner;
-
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
+    private unsafe RustHandle<Raw.BuilderBuildResult>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.BuilderBuildResult> _destroy = Raw.BuilderBuildResult.Destroy;
 
@@ -32,31 +26,25 @@ public partial class BuilderBuildResult: IDisposable
     internal unsafe BuilderBuildResult(Raw.BuilderBuildResult* handle)
     {
         _inner = RustHandle<Raw.BuilderBuildResult>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. If this type is
-    /// opted into a public <c>Dispose</c>, disposing a parent while a borrowing
-    /// child is in use is still a use-after-free and remains the caller's
-    /// responsibility.
-    /// </remarks>
-    internal unsafe BuilderBuildResult(Raw.BuilderBuildResult* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.BuilderBuildResult>.Owned(handle, _destroy);
-        _edges = edges;
     }
 
     /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A borrowed
-    /// return passes a non-owning handle, so cleanup leaves Rust's pointer
-    /// alone; the edges keep the borrowed-from owners alive while this view is
-    /// in use.
+    /// Owned construction with lifetime resources released after the Rust
+    /// destructor.
     /// </summary>
-    internal unsafe BuilderBuildResult(RustHandle<Raw.BuilderBuildResult> inner, object[] edges)
+    internal unsafe BuilderBuildResult(Raw.BuilderBuildResult* handle, object[] edges)
+    {
+        _inner = RustHandle<Raw.BuilderBuildResult>.Owned(handle, _destroy, edges);
+    }
+
+    /// <summary>
+    /// Wraps a handle that already knows whether it owns the pointer. A
+    /// borrowed return passes a non-owning handle, so cleanup leaves Rust's
+    /// pointer alone.
+    /// </summary>
+    internal unsafe BuilderBuildResult(RustHandle<Raw.BuilderBuildResult> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <exception cref="IronVncException"></exception>
@@ -67,7 +55,7 @@ public partial class BuilderBuildResult: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
+            if (_inner is null || _inner.IsNull)
             {
                 throw new ObjectDisposedException("BuilderBuildResult");
             }
@@ -89,7 +77,7 @@ public partial class BuilderBuildResult: IDisposable
     {
         unsafe
         {
-            if (_inner.IsNull)
+            if (_inner is null || _inner.IsNull)
             {
                 throw new ObjectDisposedException("BuilderBuildResult");
             }
@@ -108,31 +96,58 @@ public partial class BuilderBuildResult: IDisposable
     /// </summary>
     internal unsafe Raw.BuilderBuildResult* AsFFI()
     {
+        if (_inner is null || _inner.IsNull)
+        {
+            throw new ObjectDisposedException("BuilderBuildResult");
+        }
         return _inner.Ptr;
+    }
+
+    /// <summary>
+    /// Retains this value's native resource for a new direct dependent.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">
+    /// This <c>BuilderBuildResult</c> was already disposed/finalized, so there is
+    /// nothing left to lend a dependent.
+    /// </exception>
+    internal unsafe IDisposable DiplomatRetainDependency()
+    {
+        if (_inner is null || _inner.IsNull)
+        {
+            throw new ObjectDisposedException("BuilderBuildResult");
+        }
+        return _inner.Retain();
     }
 
     private void Cleanup()
     {
         unsafe
         {
-            if (_inner.IsNull)
+            RustHandle<Raw.BuilderBuildResult>? inner = _inner;
+            if (inner is null)
             {
                 return;
             }
 
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
+            _inner = null;
+            inner.Release();
         }
     }
     /// <summary>
-    /// Destroys the underlying object immediately.
+    /// Requests/releases this wrapper's own ownership reference.
     /// </summary>
+    /// <remarks>
+    /// This only relinquishes THIS wrapper's own reference; the underlying
+    /// native resource is not necessarily destroyed when this method
+    /// returns. If another wrapper still holds a live borrow-dependency on
+    /// it (see <c>RustHandle.cs</c>), the actual Rust destructor call
+    /// is deferred until that borrower releases its own reference too — so
+    /// existing borrowers obtained before this call remain fully valid.
+    /// After this call, this <c>BuilderBuildResult</c> instance itself is unusable:
+    /// its methods (and any attempt to retain a new dependent from it) throw
+    /// <see cref="ObjectDisposedException"/> immediately, regardless of
+    /// whether the physical native destruction happened yet.
+    /// </remarks>
     public void Dispose()
     {
         Cleanup();

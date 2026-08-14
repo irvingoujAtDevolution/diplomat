@@ -4,7 +4,9 @@ pub mod ffi {
 
     use crate::consume;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
+    // Full-screen pixel store (width*height*bpp) — free promptly, don't wait on GC.
     #[diplomat::opaque]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct FrameBuffer(pub ironvnc::graphics::Framebuffer);
 
     impl FrameBuffer {
@@ -13,10 +15,14 @@ pub mod ffi {
         }
     }
 
+    // Owned RGB8 pixel buffer — can be a full-frame sub-image clone.
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct ImgVecRgbU8(pub Option<ironvnc::graphics::ImgVec<ironvnc::graphics::RGB8>>);
 
+    // Owns its ImgVec pixels after construction.
     #[diplomat::opaque]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct ImgRegion(pub ironvnc::graphics::ImgRegion);
 
     impl ImgRegion {

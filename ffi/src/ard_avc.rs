@@ -12,7 +12,9 @@ pub mod ffi {
     ///
     /// The FFI consumer manages their own UDP socket and uses this type
     /// to decrypt incoming packets and encrypt outgoing RTCP packets.
+    // SRTP session with master keys — free promptly when media stops.
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct ArdAvcSession(pub ironard_avc_transport::ArdAvcSession);
 
     impl ArdAvcSession {
@@ -72,7 +74,9 @@ pub mod ffi {
     // --- ArdAvcMessage ---
 
     /// An ARD AVC message ready to be fed into a session as an action.
+    // Decrypted media packet payload.
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct ArdAvcMessage(pub Option<ironvnc::ard_avc_impl::ArdAvcMessage>);
 
     impl ArdAvcMessage {

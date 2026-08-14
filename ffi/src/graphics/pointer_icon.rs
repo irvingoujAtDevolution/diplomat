@@ -13,7 +13,9 @@ pub mod ffi {
     ///
     /// Pixels are stored as packed `RGBA8` (4 bytes per pixel, premultiplied alpha is
     /// **not** assumed — composite according to your renderer's blending mode).
+    // Cloned RGBA cursor sprite; dispose when swapping icons.
     #[diplomat::opaque]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct PointerIcon(pub ironvnc::graphics::PointerIcon);
 
     impl PointerIcon {

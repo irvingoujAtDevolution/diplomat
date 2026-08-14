@@ -10,13 +10,7 @@ namespace Devolutions.IronVnc;
 
 public partial class SecurityListV37
 {
-    private unsafe RustHandle<Raw.SecurityListV37> _inner;
-
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
+    private unsafe RustHandle<Raw.SecurityListV37>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.SecurityListV37> _destroy = Raw.SecurityListV37.Destroy;
 
@@ -26,7 +20,7 @@ public partial class SecurityListV37
         {
             unsafe
             {
-                if (_inner.IsNull)
+                if (_inner is null || _inner.IsNull)
                 {
                     throw new ObjectDisposedException("SecurityListV37");
                 }
@@ -51,7 +45,7 @@ public partial class SecurityListV37
         {
             unsafe
             {
-                if (_inner.IsNull)
+                if (_inner is null || _inner.IsNull)
                 {
                     throw new ObjectDisposedException("SecurityListV37");
                 }
@@ -61,7 +55,7 @@ public partial class SecurityListV37
                 {
                     throw new IronVncException(new IronVncError(result.Err));
                 }
-                return new SecurityListV37Failure(result.Ok, new object[] { this });
+                return new SecurityListV37Failure(result.Ok, new object[] { this.DiplomatRetainDependency() });
             }
         }
     }
@@ -76,7 +70,7 @@ public partial class SecurityListV37
         {
             unsafe
             {
-                if (_inner.IsNull)
+                if (_inner is null || _inner.IsNull)
                 {
                     throw new ObjectDisposedException("SecurityListV37");
                 }
@@ -103,31 +97,25 @@ public partial class SecurityListV37
     internal unsafe SecurityListV37(Raw.SecurityListV37* handle)
     {
         _inner = RustHandle<Raw.SecurityListV37>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. If this type is
-    /// opted into a public <c>Dispose</c>, disposing a parent while a borrowing
-    /// child is in use is still a use-after-free and remains the caller's
-    /// responsibility.
-    /// </remarks>
-    internal unsafe SecurityListV37(Raw.SecurityListV37* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.SecurityListV37>.Owned(handle, _destroy);
-        _edges = edges;
     }
 
     /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A borrowed
-    /// return passes a non-owning handle, so cleanup leaves Rust's pointer
-    /// alone; the edges keep the borrowed-from owners alive while this view is
-    /// in use.
+    /// Owned construction with lifetime resources released after the Rust
+    /// destructor.
     /// </summary>
-    internal unsafe SecurityListV37(RustHandle<Raw.SecurityListV37> inner, object[] edges)
+    internal unsafe SecurityListV37(Raw.SecurityListV37* handle, object[] edges)
+    {
+        _inner = RustHandle<Raw.SecurityListV37>.Owned(handle, _destroy, edges);
+    }
+
+    /// <summary>
+    /// Wraps a handle that already knows whether it owns the pointer. A
+    /// borrowed return passes a non-owning handle, so cleanup leaves Rust's
+    /// pointer alone.
+    /// </summary>
+    internal unsafe SecurityListV37(RustHandle<Raw.SecurityListV37> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <exception cref="IronVncException"></exception>
@@ -168,26 +156,41 @@ public partial class SecurityListV37
     /// </summary>
     internal unsafe Raw.SecurityListV37* AsFFI()
     {
+        if (_inner is null || _inner.IsNull)
+        {
+            throw new ObjectDisposedException("SecurityListV37");
+        }
         return _inner.Ptr;
+    }
+
+    /// <summary>
+    /// Retains this value's native resource for a new direct dependent.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">
+    /// This <c>SecurityListV37</c> was already disposed/finalized, so there is
+    /// nothing left to lend a dependent.
+    /// </exception>
+    internal unsafe IDisposable DiplomatRetainDependency()
+    {
+        if (_inner is null || _inner.IsNull)
+        {
+            throw new ObjectDisposedException("SecurityListV37");
+        }
+        return _inner.Retain();
     }
 
     private void Cleanup()
     {
         unsafe
         {
-            if (_inner.IsNull)
+            RustHandle<Raw.SecurityListV37>? inner = _inner;
+            if (inner is null)
             {
                 return;
             }
 
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
+            _inner = null;
+            inner.Release();
         }
     }
     ~SecurityListV37()

@@ -10,13 +10,7 @@ namespace Devolutions.IronVnc;
 
 public partial class IronVncError
 {
-    private unsafe RustHandle<Raw.IronVncError> _inner;
-
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
+    private unsafe RustHandle<Raw.IronVncError>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.IronVncError> _destroy = Raw.IronVncError.Destroy;
 
@@ -26,7 +20,7 @@ public partial class IronVncError
         {
             unsafe
             {
-                if (_inner.IsNull)
+                if (_inner is null || _inner.IsNull)
                 {
                     throw new ObjectDisposedException("IronVncError");
                 }
@@ -49,38 +43,32 @@ public partial class IronVncError
     internal unsafe IronVncError(Raw.IronVncError* handle)
     {
         _inner = RustHandle<Raw.IronVncError>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. If this type is
-    /// opted into a public <c>Dispose</c>, disposing a parent while a borrowing
-    /// child is in use is still a use-after-free and remains the caller's
-    /// responsibility.
-    /// </remarks>
-    internal unsafe IronVncError(Raw.IronVncError* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.IronVncError>.Owned(handle, _destroy);
-        _edges = edges;
     }
 
     /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A borrowed
-    /// return passes a non-owning handle, so cleanup leaves Rust's pointer
-    /// alone; the edges keep the borrowed-from owners alive while this view is
-    /// in use.
+    /// Owned construction with lifetime resources released after the Rust
+    /// destructor.
     /// </summary>
-    internal unsafe IronVncError(RustHandle<Raw.IronVncError> inner, object[] edges)
+    internal unsafe IronVncError(Raw.IronVncError* handle, object[] edges)
+    {
+        _inner = RustHandle<Raw.IronVncError>.Owned(handle, _destroy, edges);
+    }
+
+    /// <summary>
+    /// Wraps a handle that already knows whether it owns the pointer. A
+    /// borrowed return passes a non-owning handle, so cleanup leaves Rust's
+    /// pointer alone.
+    /// </summary>
+    internal unsafe IronVncError(RustHandle<Raw.IronVncError> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     public string ToDisplay()
     {
         unsafe
         {
-            if (_inner.IsNull)
+            if (_inner is null || _inner.IsNull)
             {
                 throw new ObjectDisposedException("IronVncError");
             }
@@ -103,26 +91,41 @@ public partial class IronVncError
     /// </summary>
     internal unsafe Raw.IronVncError* AsFFI()
     {
+        if (_inner is null || _inner.IsNull)
+        {
+            throw new ObjectDisposedException("IronVncError");
+        }
         return _inner.Ptr;
+    }
+
+    /// <summary>
+    /// Retains this value's native resource for a new direct dependent.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">
+    /// This <c>IronVncError</c> was already disposed/finalized, so there is
+    /// nothing left to lend a dependent.
+    /// </exception>
+    internal unsafe IDisposable DiplomatRetainDependency()
+    {
+        if (_inner is null || _inner.IsNull)
+        {
+            throw new ObjectDisposedException("IronVncError");
+        }
+        return _inner.Retain();
     }
 
     private void Cleanup()
     {
         unsafe
         {
-            if (_inner.IsNull)
+            RustHandle<Raw.IronVncError>? inner = _inner;
+            if (inner is null)
             {
                 return;
             }
 
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
+            _inner = null;
+            inner.Release();
         }
     }
     ~IronVncError()

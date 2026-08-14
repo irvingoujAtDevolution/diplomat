@@ -2,7 +2,9 @@
 pub mod ffi {
     use crate::error::ffi::IronVncError;
 
+    // Owned byte bag (media packets, RTCP, etc.) — can be large.
     #[diplomat::opaque]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct VecU8(pub Vec<u8>);
 
     impl VecU8 {
@@ -31,7 +33,9 @@ pub mod ffi {
         }
     }
 
+    // Shared-buffer owned bytes from the wire/decode path.
     #[diplomat::opaque]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct Bytes(pub bytes::Bytes);
 
     #[diplomat::opaque]

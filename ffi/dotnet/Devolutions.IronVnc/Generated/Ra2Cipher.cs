@@ -8,15 +8,9 @@ namespace Devolutions.IronVnc;
 
 #nullable enable
 
-public partial class Ra2Cipher
+public partial class Ra2Cipher: IDisposable
 {
-    private unsafe RustHandle<Raw.Ra2Cipher> _inner;
-
-    /// <summary>
-    /// Roots the wrappers this value borrows from so the GC cannot finalize
-    /// a borrowed-from parent while this value is alive.
-    /// </summary>
-    private object[] _edges;
+    private unsafe RustHandle<Raw.Ra2Cipher>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Ra2Cipher> _destroy = Raw.Ra2Cipher.Destroy;
 
@@ -32,31 +26,25 @@ public partial class Ra2Cipher
     internal unsafe Ra2Cipher(Raw.Ra2Cipher* handle)
     {
         _inner = RustHandle<Raw.Ra2Cipher>.Owned(handle, _destroy);
-        _edges = System.Array.Empty<object>();
-    }
-
-    /// <remarks>
-    /// Edges only keep the borrowed-from objects GC-reachable. If this type is
-    /// opted into a public <c>Dispose</c>, disposing a parent while a borrowing
-    /// child is in use is still a use-after-free and remains the caller's
-    /// responsibility.
-    /// </remarks>
-    internal unsafe Ra2Cipher(Raw.Ra2Cipher* handle, object[] edges)
-    {
-        _inner = RustHandle<Raw.Ra2Cipher>.Owned(handle, _destroy);
-        _edges = edges;
     }
 
     /// <summary>
-    /// Wraps a handle that already knows whether it owns the pointer. A borrowed
-    /// return passes a non-owning handle, so cleanup leaves Rust's pointer
-    /// alone; the edges keep the borrowed-from owners alive while this view is
-    /// in use.
+    /// Owned construction with lifetime resources released after the Rust
+    /// destructor.
     /// </summary>
-    internal unsafe Ra2Cipher(RustHandle<Raw.Ra2Cipher> inner, object[] edges)
+    internal unsafe Ra2Cipher(Raw.Ra2Cipher* handle, object[] edges)
+    {
+        _inner = RustHandle<Raw.Ra2Cipher>.Owned(handle, _destroy, edges);
+    }
+
+    /// <summary>
+    /// Wraps a handle that already knows whether it owns the pointer. A
+    /// borrowed return passes a non-owning handle, so cleanup leaves Rust's
+    /// pointer alone.
+    /// </summary>
+    internal unsafe Ra2Cipher(RustHandle<Raw.Ra2Cipher> inner)
     {
         _inner = inner;
-        _edges = edges;
     }
 
     /// <exception cref="IronVncException"></exception>
@@ -64,7 +52,7 @@ public partial class Ra2Cipher
     {
         unsafe
         {
-            if (_inner.IsNull)
+            if (_inner is null || _inner.IsNull)
             {
                 throw new ObjectDisposedException("Ra2Cipher");
             }
@@ -91,7 +79,7 @@ public partial class Ra2Cipher
     {
         unsafe
         {
-            if (_inner.IsNull)
+            if (_inner is null || _inner.IsNull)
             {
                 throw new ObjectDisposedException("Ra2Cipher");
             }
@@ -118,27 +106,62 @@ public partial class Ra2Cipher
     /// </summary>
     internal unsafe Raw.Ra2Cipher* AsFFI()
     {
+        if (_inner is null || _inner.IsNull)
+        {
+            throw new ObjectDisposedException("Ra2Cipher");
+        }
         return _inner.Ptr;
+    }
+
+    /// <summary>
+    /// Retains this value's native resource for a new direct dependent.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">
+    /// This <c>Ra2Cipher</c> was already disposed/finalized, so there is
+    /// nothing left to lend a dependent.
+    /// </exception>
+    internal unsafe IDisposable DiplomatRetainDependency()
+    {
+        if (_inner is null || _inner.IsNull)
+        {
+            throw new ObjectDisposedException("Ra2Cipher");
+        }
+        return _inner.Retain();
     }
 
     private void Cleanup()
     {
         unsafe
         {
-            if (_inner.IsNull)
+            RustHandle<Raw.Ra2Cipher>? inner = _inner;
+            if (inner is null)
             {
                 return;
             }
 
-            _inner.Release();
-            _inner = default;
-            // Unpin only after Release: Rust's Drop may still read the pinned buffer.
-            foreach (object edge in _edges)
-            {
-                (edge as DiplomatPinnedMemory)?.Dispose();
-            }
-            _edges = System.Array.Empty<object>(); // release refs so borrowed-from owners can be GC'd
+            _inner = null;
+            inner.Release();
         }
+    }
+    /// <summary>
+    /// Requests/releases this wrapper's own ownership reference.
+    /// </summary>
+    /// <remarks>
+    /// This only relinquishes THIS wrapper's own reference; the underlying
+    /// native resource is not necessarily destroyed when this method
+    /// returns. If another wrapper still holds a live borrow-dependency on
+    /// it (see <c>RustHandle.cs</c>), the actual Rust destructor call
+    /// is deferred until that borrower releases its own reference too — so
+    /// existing borrowers obtained before this call remain fully valid.
+    /// After this call, this <c>Ra2Cipher</c> instance itself is unusable:
+    /// its methods (and any attempt to retain a new dependent from it) throw
+    /// <see cref="ObjectDisposedException"/> immediately, regardless of
+    /// whether the physical native destruction happened yet.
+    /// </remarks>
+    public void Dispose()
+    {
+        Cleanup();
+        GC.SuppressFinalize(this);
     }
     ~Ra2Cipher()
     {

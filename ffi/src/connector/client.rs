@@ -19,7 +19,9 @@ pub mod ffi {
     use crate::core::write_buf::ffi::WriteBuf;
     use crate::error::ffi::{IronVncError, IronVncErrorKind};
 
+    // Owns the whole RFB connect state machine — free when the handshake ends.
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct ClientConnector(pub ironvnc::connector::ClientConnector);
 
     pub enum ArdSessionSelectionTarget {
@@ -167,7 +169,9 @@ pub mod ffi {
     ///
     /// Each call advances the corresponding nonce counter, so messages must be processed strictly in
     /// order; the two directions are independent.
+    // RA2 crypto context (keys + nonces) — dispose to drop secrets promptly.
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct Ra2Cipher(pub Ra2Context);
 
     impl Ra2Cipher {

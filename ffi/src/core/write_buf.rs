@@ -1,6 +1,8 @@
 #[diplomat::bridge]
 pub mod ffi {
+    // Growable encode buffer reused across wire writes.
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct WriteBuf(pub ironvnc::core::WriteBuf);
 
     impl WriteBuf {
