@@ -62,7 +62,7 @@ use ironvnc_softbuffer::{
     ChatUiEvent, FileTransferContent, FileTransferStatus, FileTransferUiEvent, FileTransferUiSettings, FrontendHandle,
     InputEvent, PixelRegion, RemoteDisplay, RemoteDrive, RemoteDriveType, UiEvent,
 };
-use ironvnc_tokio::{ErasedReadWrite, FilteredStream, LocalTokioFramed, TokioRa2Stream};
+use ironvnc_tokio::{ErasedReadWrite, FilteredStream, LocalTokioFramed, TokioEncryptedStream, TokioRa2Codec};
 use rand::SeedableRng as _;
 use rand::rngs::{ChaCha20Rng, SysRng};
 use smallvec::SmallVec;
@@ -657,7 +657,7 @@ where
                         bail!("Ra2Context downcast failed");
                     };
 
-                    let ra2_stream = TokioRa2Stream::new(stream, Ra2Codec::new(context));
+                    let ra2_stream = TokioEncryptedStream::new(stream, TokioRa2Codec::new(Ra2Codec::new(context)));
 
                     LocalTokioFramed::new(Box::new(ra2_stream))
                 }

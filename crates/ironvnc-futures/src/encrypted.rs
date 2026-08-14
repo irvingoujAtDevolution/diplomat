@@ -1,64 +1,62 @@
 use core::pin::Pin;
-use core::task::{Context, Poll, ready};
+use core::task::{Context, Poll};
 use std::io;
 
-use futures_util::{Sink as _, Stream as _};
-use ironvnc_async::codec::Ra2Codec;
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
-use tokio_util::codec::Framed;
+use asynchronous_codec::{Decoder, Encoder, Framed};
+use futures_util::{AsyncRead, AsyncWrite, Sink as _, Stream as _, ready};
 
-use crate::codec::TokioRa2Codec;
-
-pub struct TokioRa2Stream<S> {
-    framed: Framed<S, TokioRa2Codec>,
+pub struct FuturesEncryptedStream<S, C> {
+    framed: Framed<S, C>,
     read_buf: Option<Vec<u8>>,
 }
 
-impl<S> TokioRa2Stream<S>
+impl<S, C> FuturesEncryptedStream<S, C>
 where
     S: AsyncRead + AsyncWrite,
+    C: Encoder + Decoder,
 {
-    pub fn new(stream: S, codec: Ra2Codec) -> Self {
+    pub fn new(stream: S, codec: C) -> Self {
         Self {
-            framed: Framed::new(stream, TokioRa2Codec::new(codec)),
+            framed: Framed::new(stream, codec),
             read_buf: None,
         }
     }
 }
 
-impl<S> AsyncRead for TokioRa2Stream<S>
+impl<S, C> AsyncRead for FuturesEncryptedStream<S, C>
 where
-    S: Unpin + AsyncRead,
+    S: AsyncRead + Unpin,
+    C: Decoder<Item = Vec<u8>, Error = io::Error>,
 {
-    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut [u8]) -> Poll<io::Result<usize>> {
         let mut message = if let Some(leftover) = self.read_buf.take() {
             leftover
         } else {
             match ready!(Pin::new(&mut self.framed).poll_next(cx)) {
                 Some(Ok(message)) => message,
                 Some(Err(err)) => return Poll::Ready(Err(io::Error::other(err))),
-                None => return Poll::Ready(Ok(())),
+                None => return Poll::Ready(Ok(0)),
             }
         };
 
-        let bytes_to_copy = core::cmp::min(buf.remaining(), message.len());
+        let bytes_to_copy = core::cmp::min(buf.len(), message.len());
 
-        let dst = buf.initialize_unfilled_to(bytes_to_copy);
+        let (dst, _) = buf.split_at_mut(bytes_to_copy);
         dst.copy_from_slice(&message[..bytes_to_copy]);
-        buf.advance(bytes_to_copy);
 
         if message.len() > bytes_to_copy {
             message.drain(..bytes_to_copy);
             self.read_buf = Some(message);
         }
 
-        Poll::Ready(Ok(()))
+        Poll::Ready(Ok(bytes_to_copy))
     }
 }
 
-impl<S> AsyncWrite for TokioRa2Stream<S>
+impl<S, C> AsyncWrite for FuturesEncryptedStream<S, C>
 where
-    S: Unpin + AsyncWrite,
+    S: AsyncWrite + Unpin,
+    C: Encoder<Item<'static> = Vec<u8>, Error = io::Error>,
 {
     fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
         if let Err(err) = ready!(Pin::new(&mut self.framed).poll_ready(cx)) {
@@ -76,7 +74,7 @@ where
         Pin::new(&mut self.framed).poll_flush(cx)
     }
 
-    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+    fn poll_close(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Pin::new(&mut self.framed).poll_close(cx)
     }
 }

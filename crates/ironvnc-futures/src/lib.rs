@@ -1,12 +1,12 @@
 use futures_util::{AsyncRead, AsyncWrite};
 
 mod codec;
+mod encrypted;
 mod framed;
-mod ra2;
 
 pub use codec::{FuturesRa2Codec, FuturesVncCodec};
+pub use encrypted::FuturesEncryptedStream;
 pub use framed::{FuturesFramed, FuturesStream, LocalFuturesFramed, LocalFuturesStream};
-pub use ra2::FuturesRa2Stream;
 
 pub trait AsyncReadWrite: AsyncRead + AsyncWrite + Unpin {}
 

@@ -3,12 +3,12 @@ use core::any::Any;
 use tokio::io::{AsyncRead, AsyncWrite};
 
 mod codec;
+mod encrypted;
 mod framed;
-mod ra2;
 
 pub use self::codec::{TokioRa2Codec, TokioVncCodec};
+pub use self::encrypted::TokioEncryptedStream;
 pub use self::framed::{FilteredStream, LocalTokioFramed, LocalTokioStream, TokioFramed, TokioStream};
-pub use self::ra2::TokioRa2Stream;
 
 pub trait AsyncReadWrite: AsyncRead + AsyncWrite + Unpin + Any {}
 

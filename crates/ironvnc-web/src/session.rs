@@ -37,7 +37,7 @@ use ironvnc_cfg::{
     IronServerInitDecoderProvider, ParsedAccessMode, jpeg_quality_level_to_encoding_id, parse_pixel_format,
 };
 use ironvnc_clipboard_types::Clipboard;
-use ironvnc_futures::{ErasedReadWrite, FuturesRa2Stream, LocalFuturesFramed};
+use ironvnc_futures::{ErasedReadWrite, FuturesEncryptedStream, FuturesRa2Codec, LocalFuturesFramed};
 use rand::SeedableRng as _;
 use rand::rngs::{ChaCha20Rng, SysRng};
 use tracing::{debug, error, info, instrument, trace, warn};
@@ -812,7 +812,7 @@ async fn connect(
                         return Err(anyhow!("failed to downcast to Ra2Context").into());
                     };
 
-                    let ra2_stream = FuturesRa2Stream::new(stream, Ra2Codec::new(context));
+                    let ra2_stream = FuturesEncryptedStream::new(stream, FuturesRa2Codec::new(Ra2Codec::new(context)));
 
                     LocalFuturesFramed::new(Box::new(ra2_stream))
                 }
