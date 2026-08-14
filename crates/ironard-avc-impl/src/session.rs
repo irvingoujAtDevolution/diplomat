@@ -33,6 +33,8 @@ struct HevcDecoderFactory<T: HevcVideoDecoder>(HevcDecoderFactoryFn<T>);
 
 type RegisterCallbacks = Box<dyn FnOnce(&mut Session) + Send + Sync>;
 
+const MAX_NEGOTIATOR_MEDIA_BLOB_SIZE: usize = 1024 * 1024;
+
 pub struct ArdAvcPreset {
     rand: Option<Box<dyn VncRand>>,
     clock: Option<Box<dyn Clock>>,
@@ -354,7 +356,11 @@ fn handle_avc_media_stream_answer(
     let video_media_stream = MediaStream::from_bytes(&answer.video_stream)?;
 
     let mut video_negotiator_media_blob = WriteBuf::new();
-    let mut zlib_decompressor = Decompressor::new(DecompressionConfig::default().with_header());
+    let mut zlib_decompressor = Decompressor::new(
+        DecompressionConfig::default()
+            .with_header()
+            .with_max_output_size(MAX_NEGOTIATOR_MEDIA_BLOB_SIZE),
+    );
     zlib_decompressor
         .decompress(
             video_media_stream.negotiator_media_blob.as_slice(),

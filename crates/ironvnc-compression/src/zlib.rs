@@ -54,6 +54,7 @@ impl From<CompressionLevel> for u32 {
 #[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
 pub struct DecompressionConfig {
     header_included: bool,
+    max_output_size: Option<usize>,
 }
 
 impl DecompressionConfig {
@@ -63,18 +64,27 @@ impl DecompressionConfig {
         self.header_included = true;
         self
     }
+
+    /// Limit the number of bytes produced by the decompressor.
+    #[must_use]
+    pub fn with_max_output_size(mut self, max_output_size: usize) -> Self {
+        self.max_output_size = Some(max_output_size);
+        self
+    }
 }
 
 /// Zlib decompressor.
 #[derive(Debug)]
 pub struct Decompressor {
     inner: Decompress,
+    max_output_size: Option<usize>,
 }
 
 impl Decompressor {
     pub fn new(config: DecompressionConfig) -> Self {
         Self {
             inner: Decompress::new(config.header_included),
+            max_output_size: config.max_output_size,
         }
     }
 
@@ -85,6 +95,7 @@ impl Decompressor {
     /// Returns an error in one of the following cases:
     /// * The `compressed` data is invalid.
     /// * The total data length decompressed by [`Decompressor`] cannot be represented as `usize`.
+    /// * The configured maximum output size is exceeded.
     pub fn decompress(&mut self, mut compressed: &[u8], output: &mut WriteBuf) -> Result<(), Error> {
         let mut buf = [0; CHUNK_SIZE];
 
@@ -102,6 +113,10 @@ impl Decompressor {
 
             let read_len = read_after - read_before;
             let written_len = written_after - written_before;
+
+            if self.max_output_size.is_some_and(|limit| written_after > limit) {
+                return Err(decompression_error("maximum output size exceeded".to_owned()));
+            }
 
             output.write_slice(&buf[0..written_len]);
             compressed = &compressed[read_len..];
