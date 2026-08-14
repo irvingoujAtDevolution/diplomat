@@ -144,23 +144,6 @@ pub(crate) fn build_bindings(sh: &xshell::Shell, skip_dotnet_build: bool) -> any
         .arg(diplomat_config)
         .run()?;
 
-    // Diplomat 0.16 narrows borrowed slice lengths without checking the
-    // `nuint` value first. Keep generated views within .NET Span limits.
-    let borrowed_span_path = generated_code_dir.join("DiplomatBorrowedSpan.cs");
-    let borrowed_span =
-        fs::read_to_string(&borrowed_span_path).with_context(|| format!("read {}", borrowed_span_path.display()))?;
-    let constructor = "    {\n        _ptr = ptr;\n        _len = (int)len;";
-    let guarded_constructor = "    {\n        if (len > (nuint)int.MaxValue)\n        {\n            throw new IndexOutOfRangeException(\"Borrowed Rust slice is too large for a .NET Span/Memory\");\n        }\n        _ptr = ptr;\n        _len = (int)len;";
-    anyhow::ensure!(
-        borrowed_span.contains(constructor),
-        "DiplomatBorrowedSpan constructor changed; update the generated length guard"
-    );
-    fs::write(
-        &borrowed_span_path,
-        borrowed_span.replacen(constructor, guarded_constructor, 1),
-    )
-    .with_context(|| format!("write {}", borrowed_span_path.display()))?;
-
     if skip_dotnet_build {
         return Ok(());
     }
