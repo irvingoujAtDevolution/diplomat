@@ -35,6 +35,7 @@ pub mod ffi {
     pub struct SessionBuilder(pub Option<ironvnc::session::SessionBuilder>);
 
     #[diplomat::opaque]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct Preset(PresetInner);
 
     impl Preset {

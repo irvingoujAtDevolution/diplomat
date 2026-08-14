@@ -113,6 +113,7 @@ pub mod ffi {
 
     /// An ARD AVC event extracted from a `Custom` session event.
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct ArdAvcEvent(pub Option<ironvnc::ard_avc_impl::ArdAvcEvent>);
 
     impl ArdAvcEvent {
@@ -160,6 +161,7 @@ pub mod ffi {
 
     /// Data for opening an ARD AVC session (ports and SRTP keys).
     #[diplomat::opaque]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct ArdAvcSessionOpen(pub ironvnc::ard_avc_impl::ArdAvcSessionOpen);
 
     impl ArdAvcSessionOpen {

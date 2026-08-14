@@ -8,7 +8,7 @@ namespace Devolutions.IronVnc;
 
 #nullable enable
 
-public partial class SessionEvent
+public partial class SessionEvent: IDisposable
 {
     private unsafe RustHandle<Raw.SessionEvent>? _inner;
 
@@ -292,6 +292,26 @@ public partial class SessionEvent
             _inner = null;
             inner.Release();
         }
+    }
+    /// <summary>
+    /// Requests/releases this wrapper's own ownership reference.
+    /// </summary>
+    /// <remarks>
+    /// This only relinquishes THIS wrapper's own reference; the underlying
+    /// native resource is not necessarily destroyed when this method
+    /// returns. If another wrapper still holds a live borrow-dependency on
+    /// it (see <c>RustHandle.cs</c>), the actual Rust destructor call
+    /// is deferred until that borrower releases its own reference too — so
+    /// existing borrowers obtained before this call remain fully valid.
+    /// After this call, this <c>SessionEvent</c> instance itself is unusable:
+    /// its methods (and any attempt to retain a new dependent from it) throw
+    /// <see cref="ObjectDisposedException"/> immediately, regardless of
+    /// whether the physical native destruction happened yet.
+    /// </remarks>
+    public void Dispose()
+    {
+        Cleanup();
+        GC.SuppressFinalize(this);
     }
     ~SessionEvent()
     {

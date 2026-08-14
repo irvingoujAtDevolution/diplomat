@@ -11,6 +11,7 @@ pub mod ffi {
     use crate::{borrow, consume};
 
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct SessionEvent(pub Option<ironvnc::session::SessionEvent>);
 
     pub enum SessionEventEnum {

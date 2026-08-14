@@ -214,6 +214,7 @@ pub mod ffi {
     }
 
     #[diplomat::opaque_mut]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct GenericAuthIdentity(pub Option<ironvnc::connector::GenericAuthIdentity>);
 
     impl GenericAuthIdentity {

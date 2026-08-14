@@ -208,6 +208,7 @@ pub mod ffi {
     }
 
     #[diplomat::opaque]
+    #[diplomat::attr(dotnet, manually_disposable)]
     pub struct ClientConnectorStateConnected {
         version: ironvnc::rfc6143_pdu::handshake::ProtocolVersion,
         security: ironvnc::core::SecurityType,
