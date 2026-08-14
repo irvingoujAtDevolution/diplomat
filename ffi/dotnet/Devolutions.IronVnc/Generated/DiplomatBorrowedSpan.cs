@@ -37,11 +37,6 @@ public sealed unsafe class DiplomatBorrowedSpan<T> where T : unmanaged
     {
         if (len > (nuint)int.MaxValue)
         {
-            foreach (object edge in edges)
-            {
-                (edge as IDisposable)?.Dispose();
-            }
-            GC.SuppressFinalize(this);
             throw new IndexOutOfRangeException("Borrowed Rust slice is too large for a .NET Span/Memory");
         }
         _ptr = ptr;
