@@ -145,12 +145,15 @@ pub(crate) fn build_bindings(sh: &xshell::Shell, skip_dotnet_build: bool) -> any
         .run()?;
 
     // Diplomat 0.16 narrows borrowed slice lengths without checking the
-    // `nuint` value first. Keep generated views within .NET Span limits.
+    // `nuint` value first. Keep generated views within .NET Span limits, and
+    // dispose retain-token edges before throwing so a failed constructor does
+    // not leave parent native allocations retained (finalizer would NRE on
+    // unassigned `_edges` and swallow it).
     let borrowed_span_path = generated_code_dir.join("DiplomatBorrowedSpan.cs");
     let borrowed_span =
         fs::read_to_string(&borrowed_span_path).with_context(|| format!("read {}", borrowed_span_path.display()))?;
     let constructor = "    {\n        _ptr = ptr;\n        _len = (int)len;";
-    let guarded_constructor = "    {\n        if (len > (nuint)int.MaxValue)\n        {\n            throw new IndexOutOfRangeException(\"Borrowed Rust slice is too large for a .NET Span/Memory\");\n        }\n        _ptr = ptr;\n        _len = (int)len;";
+    let guarded_constructor = "    {\n        if (len > (nuint)int.MaxValue)\n        {\n            foreach (object edge in edges)\n            {\n                (edge as IDisposable)?.Dispose();\n            }\n            GC.SuppressFinalize(this);\n            throw new IndexOutOfRangeException(\"Borrowed Rust slice is too large for a .NET Span/Memory\");\n        }\n        _ptr = ptr;\n        _len = (int)len;";
     anyhow::ensure!(
         borrowed_span.contains(constructor),
         "DiplomatBorrowedSpan constructor changed; update the generated length guard"
