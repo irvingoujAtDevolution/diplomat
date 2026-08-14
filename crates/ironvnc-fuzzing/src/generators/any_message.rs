@@ -6,9 +6,10 @@ use ironard_avc_pdu::{
 use ironard_pdu::{
     ArdAutoFrameUpdate, ArdAutoPasteboard, ArdClientEncryption, ArdClientInit, ArdClipboardData, ArdClipboardFlavor,
     ArdClipboardItem, ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdEncryptedInputEvent,
-    ArdEncryptedMessage, ArdEncryptedMessageBody, ArdKeyEvent, ArdPointerEvent, ArdRequestClipboard,
-    ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse, ArdServerDragEvent, ArdServerEncryption,
-    ArdServerInit, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
+    ArdEncryptedMessage, ArdEncryptedMessageBody, ArdKeyEvent, ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent,
+    ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerEncryption, ArdServerInit, ArdSetDisplay,
+    ArdSetServerScaling, ArdStateChange, ArdViewerInfo,
 };
 use ironrealvnc_pdu::rsa_aes::{ChallengeExchange, CredentialsSubtype, HashExchange, PublicKeyExchange, RsaAesMessage};
 use irontightvnc_pdu::{
@@ -209,6 +210,10 @@ wrapper! {
         ArdServerInit<'a>,
         ArdAvc<'a>,
         ArdAvcSettingsResponse<'a>,
+        ArdMagnifyEvent,
+        ArdRotationEvent,
+        ArdPageSwipeEvent,
+        ArdLookupEvent,
         VcMediaControlInfoFaceTimeVideo,
         HevcHeader,
         DecodingOrder,

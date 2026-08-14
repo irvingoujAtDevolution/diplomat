@@ -15,7 +15,6 @@ mod encoding;
 mod encryption;
 mod gesture;
 mod input_events;
-mod scroll_wheel;
 mod server_init;
 mod session_select;
 mod session_visibility;
@@ -47,12 +46,11 @@ pub use encryption::encrypted_message::{
     ArdEncryptedMessage, ArdEncryptedMessageBody, OwnedArdEncryptedMessage, OwnedArdEncryptedMessageBody,
 };
 pub use encryption::server_encryption::{ArdServerEncryption, ArdServerEncryptionCommand};
-pub use gesture::{ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdRotationEvent};
-pub use input_events::{ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent};
-pub use scroll_wheel::{
-    ARD_SCROLL_WHEEL_EVENT_ID, ArdScrollWheelEvent, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED,
-    NSEVENT_PHASE_NONE,
+pub use gesture::{
+    ARD_SCROLL_WHEEL_EVENT_ID, ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdRotationEvent,
+    ArdScrollWheelEvent, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
+pub use input_events::{ArdEncryptedInputEvent, ArdInputEventHint, ArdKeyEvent, ArdPointerEvent};
 pub use server_init::{ArdServerInit, ArdServerInitHint, OwnedArdServerInit};
 pub use session_select::{
     ARD_SESSION_SELECT_INFO, ArdSessionSelect, ArdSessionSelectInfo, ArdSessionSelectInfoHint,
@@ -61,12 +59,6 @@ pub use session_select::{
 pub use session_visibility::{ArdSessionVisibility, OwnedArdSessionVisibility};
 pub use set_display::ArdSetDisplay;
 pub use set_server_scaling::ArdSetServerScaling;
-
-pub(crate) const ARD_MSG_GESTURE_EVENT_ID: u8 = 23;
-pub const ARD_GESTURE_EVENT_MAGNIFY_ID: u16 = 3;
-pub const ARD_GESTURE_EVENT_ROTATION_ID: u16 = 5;
-pub const ARD_GESTURE_EVENT_PAGE_SWIPE_ID: u16 = 6;
-pub const ARD_GESTURE_EVENT_LOOKUP_ID: u16 = 7;
 
 #[derive(Debug)]
 pub enum ArdClientPduHint {
