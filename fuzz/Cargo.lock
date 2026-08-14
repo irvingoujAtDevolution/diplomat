@@ -413,6 +413,7 @@ dependencies = [
  "aes",
  "anyhow",
  "arbitrary",
+ "cbc",
  "cts",
  "ironard-mvs",
  "ironard-pdu",
@@ -427,6 +428,8 @@ dependencies = [
  "ironvnc-rfc6143-pdu",
  "ironvnc-session",
  "rgb",
+ "sha1",
+ "subtle",
  "time",
  "tracing",
 ]

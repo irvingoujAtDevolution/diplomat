@@ -1,14 +1,15 @@
 use core::any::Any;
 
-use anyhow::Context as _;
+use anyhow::{Context as _, bail};
 use ironard_mvs::MvsDecoder;
 use ironard_pdu::{
     ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID, ARD_SCROLL_WHEEL_EVENT_ID, ArdAutoFrameUpdate,
-    ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem,
-    ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent,
-    ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse,
-    ArdServerDragEvent, ArdSessionVisibility, ArdSetDisplay, ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent,
-    ArdViewerInfo, NSEVENT_PHASE_BEGAN, NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
+    ArdAutoPasteboard, ArdAutoPasteboardMode, ArdClientEncryption, ArdClipboardData, ArdClipboardFlavor,
+    ArdClipboardItem, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdLookupEvent, ArdMagnifyEvent,
+    ArdPageSwipeEvent, ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerEncryption, ArdSessionVisibility, ArdSetDisplay,
+    ArdSetServerScaling, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo, NSEVENT_PHASE_BEGAN,
+    NSEVENT_PHASE_CANCELLED, NSEVENT_PHASE_ENDED, NSEVENT_PHASE_NONE,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_compression::zlib::{
@@ -28,16 +29,17 @@ use ironvnc_rfc6143_impl::{
 use ironvnc_rfc6143_pdu::client::FramebufferUpdateRequest;
 use ironvnc_rfc6143_pdu::server::{Bell, FramebufferUpdate, ServerCutText, SetColorMapEntries};
 use ironvnc_session::{
-    DisplayCtx, FramebufferOp, MAIN_SCREEN_ID, MessageHandler, ResolutionQuality, Session, SessionAction,
+    DisplayCtx, Extension, FramebufferOp, MAIN_SCREEN_ID, MessageHandler, ResolutionQuality, Session, SessionAction,
     SessionCallback, SessionCtx, SessionEvent, SessionPreset, SessionResult, make_action_handler,
     make_rectangle_handler,
 };
 use tracing::{debug, error, trace};
 
-use crate::AES128_KEY_LEN;
 use crate::cursor::ArdCursorImageDecoder;
+use crate::encryption::aes128_ecb_decrypt_bytes_in_place;
 use crate::graphics::{Zlib16GrayDecoder, ZlibHalftoneDecoder, ZlibThousandsDecoder};
 use crate::input_event::ArdInputEncryptor;
+use crate::{AES128_KEY_LEN, ArdEncryptionContext};
 
 // This limitation was discovered experimentally with ARD. A maximum of 15_026_411 characters/bytes could be transferred.
 // It is also worth noting that the server can accept a buffer of size 104_857_481 characters/bytes (after decompression).
@@ -67,11 +69,13 @@ impl SessionPreset for ArdPreset {
             last_event_time: None,
         });
 
+        session.register_rectangle_handler(make_rectangle_handler(on_server_encryption));
         session.register_rectangle_handler(make_rectangle_handler(on_cursor_position));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info));
         session.register_rectangle_handler(make_rectangle_handler(on_display_info_2));
 
         session.register_action_handler(make_action_handler(on_viewer_info));
+        session.register_action_handler(make_action_handler(on_enable_ard_session_encryption));
         session.register_action_handler(make_action_handler(on_set_clipboard_sync));
         session.register_action_handler(make_action_handler(on_ard_set_display_action));
         session.register_action_handler(make_action_handler(on_ard_set_server_scaling_action));
@@ -724,12 +728,10 @@ pub fn on_mouse_button(mut action: MouseButtonAction, ctx: &mut SessionCtx, out:
         return Ok(());
     };
 
-    let ard_input_encryptor = ctx
-        .extensions
-        .get_mut::<ArdInputEncryptor>()
-        .context("cannot send mouse button since ArdInputEvent is not set")?;
-
-    ard_input_encryptor.new_pointer_event(pointer)?.encode_buf(out)?;
+    match ctx.extensions.get_mut::<ArdInputEncryptor>() {
+        Some(ard_input_encryptor) => ard_input_encryptor.new_pointer_event(pointer)?.encode_buf(out)?,
+        None => pointer.encode_buf(out)?,
+    };
 
     Ok(())
 }
@@ -737,23 +739,21 @@ pub fn on_mouse_button(mut action: MouseButtonAction, ctx: &mut SessionCtx, out:
 pub fn on_mouse_move(to: MovePointerAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
     let pointer = ironvnc_rfc6143_impl::make_pointer_event_from_pointer_move_action(to, ctx)?;
 
-    let ard_input_encryptor = ctx
-        .extensions
-        .get_mut::<ArdInputEncryptor>()
-        .context("cannot send mouse button since ArdInputEvent is not set")?;
-
-    ard_input_encryptor.new_pointer_event(pointer)?.encode_buf(out)?;
+    match ctx.extensions.get_mut::<ArdInputEncryptor>() {
+        Some(ard_input_encryptor) => ard_input_encryptor.new_pointer_event(pointer)?.encode_buf(out)?,
+        None => pointer.encode_buf(out)?,
+    };
 
     Ok(())
 }
 
 pub fn on_key(KeyAction { is_down, key }: KeyAction, ctx: &mut SessionCtx, out: &mut WriteBuf) -> SessionResult<()> {
-    let ard_input_event = ctx
-        .extensions
-        .get_mut::<ArdInputEncryptor>()
-        .context("cannot send key since ArdInputEvent is not set")?;
-
-    ard_input_event.new_key_event(is_down, key)?.encode_buf(out)?;
+    match ctx.extensions.get_mut::<ArdInputEncryptor>() {
+        Some(ard_input_event) => {
+            ard_input_event.new_key_event(is_down, key)?.encode_buf(out)?;
+        }
+        None => ironvnc_rfc6143_impl::on_key(KeyAction { is_down, key }, out)?,
+    }
 
     Ok(())
 }
@@ -1112,6 +1112,55 @@ pub fn on_set_clipboard_sync(sync_clipboard: ArdAutoPasteboardAction, out: &mut 
         reserved2: sync_clipboard.reserved2,
     }
     .encode_buf(out)?;
+
+    Ok(())
+}
+
+#[derive(Debug, Clone)]
+pub struct EnableArdSessionEncryptionAction;
+
+impl SessionAction for EnableArdSessionEncryptionAction {}
+
+pub fn on_enable_ard_session_encryption(_: EnableArdSessionEncryptionAction, out: &mut WriteBuf) -> SessionResult<()> {
+    ArdClientEncryption::enable_server_messages_encryption().encode_buf(out)?;
+
+    Ok(())
+}
+
+fn on_server_encryption(
+    server_encryption: ArdServerEncryption,
+    ctx: &mut SessionCtx,
+    _: RectangleHeader,
+    _: &mut WriteBuf,
+) -> SessionResult<()> {
+    if server_encryption.version != 1 {
+        bail!("unknown server encryption version: {}", server_encryption.version);
+    }
+
+    debug!("Received ArdServerEncryption");
+
+    // To avoid double encryption of input events, we remove the ArdInputEncryptor from the extensions
+    // and then send the standard RFB input events.
+    let Some(ard_input_encryptor) = ctx.extensions.remove::<ArdInputEncryptor>() else {
+        // Encryption was already established; ignore duplicate PDU.
+        debug!("ArdServerEncryption received again; ignoring");
+        return Ok(());
+    };
+
+    let mut key = server_encryption.key;
+    let mut iv = server_encryption.iv;
+
+    aes128_ecb_decrypt_bytes_in_place(&ard_input_encryptor.session_key, key.as_mut())?;
+    aes128_ecb_decrypt_bytes_in_place(&ard_input_encryptor.session_key, iv.as_mut())?;
+
+    ctx.event_queue
+        .enqueue(SessionEvent::Callback(SessionCallback::new(|_, out| {
+            ArdClientEncryption::enable_client_messages_encryption().encode_buf(out)?;
+            Ok(())
+        })));
+
+    ctx.event_queue
+        .enqueue(SessionEvent::Custom(Extension::new(ArdEncryptionContext::new(key, iv))));
 
     Ok(())
 }

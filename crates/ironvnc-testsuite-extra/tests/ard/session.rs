@@ -1,18 +1,20 @@
 use core::fmt::Debug;
 
-use aes::cipher::{Array, InOutBuf};
+use aes::cipher::{Array, InOutBuf, KeyInit as _};
 use cts::{Decrypt as _, EcbCs2};
 use ironard_impl::{
-    AES128_KEY_LEN, ARD_REQUEST_CLIPBOARD_SESSION_ID, ArdAutoPasteboardAction, ArdLookupAction, ArdMagnifyAction,
-    ArdPageSwipeAction, ArdRotationAction, ArdSessionVisibilityAction, MAX_CLIPBOARD_SIZE, SetViewerInfoAction,
-    compress_ard_clipboard_data, decompress_ard_clipboard_data,
+    AES128_KEY_LEN, ARD_REQUEST_CLIPBOARD_SESSION_ID, ArdAutoPasteboardAction, ArdEncryptionContext, ArdLookupAction,
+    ArdMagnifyAction, ArdPageSwipeAction, ArdRotationAction, ArdSessionVisibilityAction,
+    EnableArdSessionEncryptionAction, MAX_CLIPBOARD_SIZE, SetViewerInfoAction, compress_ard_clipboard_data,
+    decompress_ard_clipboard_data,
 };
 use ironard_pdu::{
     ARD_MSG_SERVER_FILE_COPY, ARD_MSG_SERVER_FILE_REQUEST_ID, ARD_SCROLL_WHEEL_EVENT_ID, ArdAutoPasteboard,
-    ArdAutoPasteboardMode, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdDisplay, ArdDisplayInfo,
-    ArdEncryptedInputEvent, ArdKeyEvent, ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent, ArdPointerEvent,
-    ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard, ArdServerClipboardResponse,
-    ArdServerDragEvent, ArdSessionVisibility, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo,
+    ArdAutoPasteboardMode, ArdClientEncryption, ArdClipboardData, ArdClipboardFlavor, ArdClipboardItem, ArdDisplay,
+    ArdDisplayInfo, ArdEncryptedInputEvent, ArdKeyEvent, ArdLookupEvent, ArdMagnifyEvent, ArdPageSwipeEvent,
+    ArdPointerEvent, ArdRequestClipboard, ArdRotationEvent, ArdScrollWheelEvent, ArdSendClipboard,
+    ArdServerClipboardResponse, ArdServerDragEvent, ArdServerEncryption, ArdServerEncryptionCommand,
+    ArdSessionVisibility, ArdStateChange, ArdStateChangeEvent, ArdViewerInfo,
 };
 use ironvnc_clipboard_types::Clipboard;
 use ironvnc_core::{
@@ -23,11 +25,11 @@ use ironvnc_input::{Keysym, MouseButton, TouchPhase};
 use ironvnc_rfc6143_impl::{
     CutTextAction, KeyAction, MouseButtonAction, MouseWheelAction, MovePointerAction, TouchWheelAction,
 };
-use ironvnc_rfc6143_pdu::client::{MouseButtonMask, PointerEvent};
+use ironvnc_rfc6143_pdu::client::{FramebufferUpdateRequest, MouseButtonMask, PointerEvent};
 use ironvnc_rfc6143_pdu::server::{Bell, FramebufferUpdate, ServerCutText, SetColorMapEntries};
 use ironvnc_session::SessionEvent;
 
-use crate::ard::ArdSessionBuilder;
+use crate::ard::{ArdSessionBuilder, SessionKey};
 use crate::common::{
     assert_encoded_expected_message, decode_encoded_message, session_digest_framebuffer_update, session_input_message,
     session_perform_action,
@@ -45,9 +47,7 @@ fn assert_encrypted_expected_message<'a, M>(
 ) where
     M: WellDefinedPdu<'a> + Debug + PartialEq + DecodeOwned,
 {
-    use aes::Aes128;
-    use aes::cipher::KeyInit as _;
-    type Aes128EcbEnc = EcbCs2<Aes128>;
+    type Aes128EcbEnc = EcbCs2<aes::Aes128>;
 
     let mut decoded = ArdEncryptedInputEvent::decode_owned(out.filled()).unwrap();
 
@@ -65,6 +65,13 @@ fn assert_encrypted_expected_message<'a, M>(
     let decoded = M::decode_owned(&decoded.encrypted_data).unwrap();
 
     pretty_assertions::assert_eq!(expected_message, decoded);
+}
+
+fn aes128_ecb_decrypt(session_key: SessionKey, payload: &mut [u8]) {
+    type Aes128EcbDec = EcbCs2<aes::Aes128>;
+    let key = Array::try_from(session_key.as_ref().as_slice()).unwrap();
+    let inout = InOutBuf::from(payload);
+    Aes128EcbDec::new(&key).decrypt_inout(inout).unwrap();
 }
 
 #[test]
@@ -760,6 +767,82 @@ fn handle_ard_auto_pasteboard_action_manual() {
 
     assert_eq!(out.filled_len(), 0);
     assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_enable_session_encryption_action() {
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_perform_action(
+        &mut session,
+        EnableArdSessionEncryptionAction,
+        ready_to_process,
+        &mut out,
+    )
+    .expect("EnableArdSessionEncryptionAction should be handled");
+
+    assert_encoded_expected_message(ArdClientEncryption::enable_server_messages_encryption(), &mut out);
+
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 0);
+}
+
+#[test]
+fn handle_ard_server_encryption() {
+    let session_key: Secret<[u8; AES128_KEY_LEN]> = Default::default();
+
+    let (mut session, ready_to_process) = ArdSessionBuilder::new().build();
+
+    let mut key = Secret::new([139, 120, 71, 30, 160, 246, 14, 91, 89, 178, 230, 84, 183, 45, 93, 55]);
+    let mut iv = Secret::new([84, 186, 113, 97, 156, 181, 64, 56, 9, 250, 174, 160, 60, 134, 233, 75]);
+
+    let mut out = WriteBuf::new();
+    let (_, session_events) = session_digest_framebuffer_update(
+        &mut session,
+        RectangleHeader {
+            x_position: 0,
+            y_position: 0,
+            width: 0,
+            height: 0,
+            encoding_type: ArdServerEncryption::ID,
+        },
+        ArdServerEncryption {
+            command: ArdServerEncryptionCommand::EnableServerMessagesEncryption,
+            version: 1,
+            key: key.clone(),
+            iv: iv.clone(),
+        },
+        ready_to_process,
+        &mut out,
+    )
+    .expect("ArdServerEncryption should be handled");
+
+    assert_encoded_expected_message(
+        FramebufferUpdateRequest {
+            incremental: true,
+            width: 1920,
+            height: 1080,
+            x_position: 0,
+            y_position: 0,
+        },
+        &mut out,
+    );
+
+    aes128_ecb_decrypt(session_key.clone(), key.as_mut());
+    aes128_ecb_decrypt(session_key, iv.as_mut());
+
+    // We send second ArdClientEncryption in the SessionEvent::Callback.
+    assert_eq!(out.filled_len(), 0);
+    assert_eq!(session_events.len(), 2);
+    matches!(session_events[0], SessionEvent::Callback(_));
+
+    let SessionEvent::Custom(session_extension) = &session_events[1] else {
+        panic!("Expected SessionEvent::Custom");
+    };
+    let ard_encryption_context = session_extension.downcast_ref::<ArdEncryptionContext>().unwrap();
+    assert_eq!(ard_encryption_context.key(), &key);
+    assert_eq!(ard_encryption_context.client_iv(), &iv);
 }
 
 #[test]

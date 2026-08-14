@@ -2,7 +2,7 @@ use alloc::borrow::Cow;
 use alloc::vec::Vec;
 use core::borrow::Borrow;
 use core::fmt;
-use core::ops::Deref;
+use core::ops::{Deref, DerefMut};
 
 /// VNC byte slice
 #[derive(Clone, PartialEq, Eq)]
@@ -76,6 +76,13 @@ impl Deref for VncSlice<'_> {
     #[inline]
     fn deref(&self) -> &[u8] {
         &self.0
+    }
+}
+
+impl DerefMut for VncSlice<'_> {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut [u8] {
+        self.0.to_mut()
     }
 }
 

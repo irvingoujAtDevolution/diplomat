@@ -1,6 +1,6 @@
 use ironard_avc_impl::{DecodedFrame, FrameContext, HevcVideoDecoder};
 use ironard_impl::{AES128_KEY_LEN, ArdPreset};
-use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2};
+use ironard_pdu::{ArdCursorImageAlpha, ArdCursorPosition, ArdDisplayInfo, ArdDisplayInfo2, ArdServerEncryption};
 use ironvnc_core::{PixelFormat, Secret, define_encoding_set};
 use ironvnc_rfc6143_pdu::initialisation::Rfc6143OwnedServerInit;
 use ironvnc_session::{PixelLayout, ReadyToProcess, ResolutionQuality, Session, SessionResult};
@@ -8,6 +8,7 @@ use time::Duration;
 
 mod avc;
 mod cursor;
+mod encryption;
 mod scale_factor;
 mod session;
 
@@ -85,6 +86,7 @@ impl ArdSessionBuilder {
                 ArdDisplayInfo2,
                 ArdCursorPosition,
                 ArdCursorImageAlpha,
+                ArdServerEncryption,
             }
         }
 

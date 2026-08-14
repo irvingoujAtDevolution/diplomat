@@ -1,5 +1,5 @@
 use aes::cipher::{Array, InOutBuf, KeyInit as _};
-use anyhow::{Context as _, anyhow};
+use anyhow::anyhow;
 use cts::{EcbCs2, Encrypt as _};
 use ironard_pdu::{ArdEncryptedInputEvent, ArdKeyEvent, ArdPointerEvent};
 use ironvnc_core::{Encode as _, FindLength as _, Secret, WriteCursor};
@@ -8,7 +8,7 @@ use ironvnc_rfc6143_pdu::client::PointerEvent;
 use ironvnc_session::SessionResult;
 use time::{Duration, OffsetDateTime};
 
-pub const AES128_KEY_LEN: usize = 128 / 8;
+use crate::AES128_KEY_LEN;
 
 pub(crate) struct ArdInputEncryptor {
     pub session_key: Secret<[u8; AES128_KEY_LEN]>,
@@ -76,7 +76,7 @@ impl ArdInputEncryptor {
         use aes::Aes128;
 
         type Aes128EcbEnc = EcbCs2<Aes128>;
-        let key = Array::try_from(self.session_key.as_ref().as_slice()).context("AES128 key length is not 16 bytes")?;
+        let key = Array::from(*self.session_key.as_ref());
         let inout = InOutBuf::from(bytes);
         Aes128EcbEnc::new(&key)
             .encrypt_inout(inout)

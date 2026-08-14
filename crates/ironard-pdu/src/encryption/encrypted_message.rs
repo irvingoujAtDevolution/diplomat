@@ -137,7 +137,7 @@ impl IntoOwned for ArdEncryptedMessageBody<'_> {
     }
 }
 
-// Computes the number of zero-padding bytes needed so that the total AES-128-CBC
+/// Computes the number of zero-padding bytes needed so that the total AES-128-CBC
 /// frame (`OUTER_HEADER_SIZE + data_len + padding`) is a multiple of 16 bytes.
 ///
 /// The outer header consists of: 1 (message type) + 1 (padding) + 2 (sequence)
