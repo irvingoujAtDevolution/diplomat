@@ -68,11 +68,14 @@ internal struct LifetimeEdges
     }
 
     internal IBorrowLease[] AcquireVersionedLeases()
+        => AcquireVersionedLeases(Volatile.Read(ref _edges));
+
+    internal static IBorrowLease[] AcquireVersionedLeases(ILifetimeEdge?[] edges)
     {
         List<IBorrowLease>? acquired = null;
         try
         {
-            foreach (ILifetimeEdge? edge in Volatile.Read(ref _edges))
+            foreach (ILifetimeEdge? edge in edges)
             {
                 if (edge is IVersionedReference dependency)
                 {
@@ -86,12 +89,17 @@ internal struct LifetimeEdges
         {
             if (acquired is not null)
             {
-                for (int i = acquired.Count - 1; i >= 0; i--)
-                {
-                    acquired[i].Release();
-                }
+                ReleaseLeases(acquired.ToArray());
             }
             throw;
+        }
+    }
+
+    internal static void ReleaseLeases(IBorrowLease[] leases)
+    {
+        for (int i = leases.Length - 1; i >= 0; i--)
+        {
+            leases[i].Release();
         }
     }
 
