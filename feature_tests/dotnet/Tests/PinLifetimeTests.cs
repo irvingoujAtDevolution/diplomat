@@ -5,24 +5,8 @@ using Xunit;
 
 namespace Somelib.FeatureTests;
 
-// Regression coverage for the pin-lifetime bug: an opaque wrapper's own
-// pinned input buffer(s) must only be unpinned once the SHARED
-// RustHandle refcount actually reaches zero — i.e. strictly after this
-// wrapper's own Rust destructor runs — even when that destructor call is
-// deferred behind a still-outstanding RC dependent rather than triggered by
-// this wrapper's own `Dispose()`/finalizer.
-//
-// Before the fix, an opaque's `Cleanup()` called `_inner.Release()` (which,
-// in the deferred case, only decrements the shared refcount without running
-// the destructor) and then *unconditionally* disposed its own pinned edges
-// right afterwards, regardless of whether the destructor had actually run.
-// A later deferred Rust `Drop` could then read an already-unpinned,
-// possibly-moved buffer.
-//
-// `PinnedRcSource` combines both mechanisms in one type (a pinned input AND
-// an RC borrow-dependency source), exactly matching the bug's shape. Its
-// Rust `Drop` reads the borrowed slice and records a checksum, so a
-// moved/corrupted buffer would be directly observable from here.
+// A dependent can defer source cleanup, so pinned inputs must stay pinned
+// until the SafeHandle runs the Rust destructor.
 public class PinLifetimeTests
 {
     [MethodImpl(MethodImplOptions.NoInlining

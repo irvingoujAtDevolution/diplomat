@@ -6,26 +6,8 @@ using Xunit;
 
 namespace Somelib.FeatureTests;
 
-// Regression coverage for the `RustHandle<T>._refCount` / GC-finalizer-thread
-// race — exercised WITHOUT any user-side thread-safety violation.
-//
-// Every operation THIS test performs is confined to one thread: it creates
-// one source and repeatedly creates-and-abandons borrowed views of it. But
-// each abandoned view is finalized on the GC finalizer thread, and that
-// finalizer disposes the view's DependencyToken, which calls `Decrement()`
-// on the SOURCE's handle. Meanwhile the user thread's next `View()` call
-// runs `Retain()` on that same handle. The finalizer thread is therefore an
-// unavoidable second lifecycle thread on the shared handle.
-//
-// With a plain unfenced `_refCount++` / `--_refCount` (the bug), interleaved
-// increments/decrements lose updates:
-//   * lost Retain()  -> refcount hits zero early -> the native source is
-//     destroyed while the live, undisposed source wrapper still owns its
-//     reference (use-after-free);
-//   * lost Release() -> refcount never reaches zero -> the native source is
-//     never destroyed (leak).
-// Either outcome trips one of the two assertions below. The Interlocked
-// CAS/Decrement in `RustHandle.cs` makes both lanes impossible.
+// Abandoned views release SafeHandle references on the finalizer thread while
+// the user thread creates views, so source lifetime crosses both threads.
 [Collection(RcSharedNativeStateCollection.Name)]
 public class RcFinalizerRaceTests
 {
@@ -36,9 +18,7 @@ public class RcFinalizerRaceTests
     )]
     private static void CreateAndAbandonView(RcSource source)
     {
-        // Retain()s the source's handle (+1, user thread). The abandoned
-        // wrapper is later finalized on the GC finalizer thread, whose
-        // cleanup Decrement()s the same handle (-1).
+        // The abandoned view moves its source reference to the finalizer thread.
         source.View();
     }
 
@@ -53,7 +33,7 @@ public class RcFinalizerRaceTests
     }
 
     [Fact]
-    public void RetainOnUserThread_WhileFinalizerThreadReleases_KeepsRefCountConsistent()
+    public void AddRefOnUserThread_WhileFinalizerThreadReleases_KeepsHandleAlive()
     {
         // Drain leftovers, then root the owner against parallel GC.Collect.
         DrainFinalizers();
@@ -67,8 +47,8 @@ public class RcFinalizerRaceTests
             bool prematureDestruction = false;
             for (int i = 0; i < Iterations; i++)
             {
-                // Detect a lost Retain() as soon as it manifests, and bail out
-                // before the next View() call would P/Invoke into freed memory.
+                // Detect premature destruction before the next call could use
+                // freed native memory.
                 if (RcSource.DropCount() != 0)
                 {
                     prematureDestruction = true;
@@ -77,9 +57,8 @@ public class RcFinalizerRaceTests
 
                 CreateAndAbandonView(source);
 
-                // Kick dead views onto the finalizer queue WITHOUT waiting, so
-                // the finalizer thread drains (and Decrement()s) concurrently
-                // with this thread's ongoing Retain()s.
+                // Let the finalizer thread release references concurrently
+                // with this thread's ongoing AddRefs.
                 if ((i & 2047) == 0)
                 {
                     GC.Collect(0);
@@ -92,23 +71,21 @@ public class RcFinalizerRaceTests
 
             Assert.False(
                 prematureDestruction,
-                "lost Retain(): the native RcSource was destroyed while the owning wrapper " +
+                "the native RcSource was destroyed while the owning wrapper " +
                 "was still live and undisposed (use-after-free window)"
             );
             Assert.Equal(0ul, RcSource.DropCount());
 
-            // Every view token has been released; the only remaining reference
-            // is the source wrapper's own. Releasing it must destroy the native
-            // value exactly once.
+            // Every view reference is gone. Disposing the source must destroy
+            // the native value exactly once.
             source.Dispose();
             DrainFinalizers();
 
             ulong drops = RcSource.DropCount();
             Assert.True(
                 drops == 1ul,
-                $"lost Release(): expected exactly one native destruction after the last " +
-                $"reference was released, got {drops} — a finalizer-thread Decrement() and a " +
-                $"user-thread Retain() overwrote each other (refcount corruption)"
+                $"expected exactly one native destruction after the last SafeHandle " +
+                $"reference was released, got {drops}"
             );
         }
         finally
