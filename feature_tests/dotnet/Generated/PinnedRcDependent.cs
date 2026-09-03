@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class PinnedRcDependent : IDisposable
 {
-    internal unsafe RustHandle<Raw.PinnedRcDependent>? _inner;
+    private unsafe RustHandle<Raw.PinnedRcDependent>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.PinnedRcDependent> _destroy = Raw.PinnedRcDependent.Destroy;
 
@@ -44,6 +44,9 @@ public partial class PinnedRcDependent : IDisposable
     {
         _inner = RustHandle<Raw.PinnedRcDependent>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.PinnedRcDependent> Handle =>
+        _inner ?? throw new ObjectDisposedException("PinnedRcDependent");
 
     public static void ResetDropStats()
     {

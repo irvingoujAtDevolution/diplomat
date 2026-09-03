@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RenamedOpaqueZSTIndexer
 {
-    internal unsafe RustHandle<Raw.RenamedOpaqueZSTIndexer>? _inner;
+    private unsafe RustHandle<Raw.RenamedOpaqueZSTIndexer>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RenamedOpaqueZSTIndexer> _destroy = Raw.RenamedOpaqueZSTIndexer.Destroy;
 
@@ -45,6 +45,9 @@ public partial class RenamedOpaqueZSTIndexer
         _inner = RustHandle<Raw.RenamedOpaqueZSTIndexer>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.RenamedOpaqueZSTIndexer> Handle =>
+        _inner ?? throw new ObjectDisposedException("RenamedOpaqueZSTIndexer");
+
     /// <returns>
     /// A <c>RenamedOpaqueZSTIndexer</c> allocated on Rust side.
     /// </returns>
@@ -64,7 +67,7 @@ public partial class RenamedOpaqueZSTIndexer
     {
         unsafe
         {
-            BorrowLease<Raw.RenamedOpaqueZSTIndexer>? selfLease = (_inner ?? throw new ObjectDisposedException("RenamedOpaqueZSTIndexer")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.RenamedOpaqueZSTIndexer>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.Index(selfLease!.Ptr, idx);

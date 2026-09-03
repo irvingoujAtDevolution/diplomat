@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OpaqueThin : IDisposable
 {
-    internal unsafe RustHandle<Raw.OpaqueThin>? _inner;
+    private unsafe RustHandle<Raw.OpaqueThin>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueThin> _destroy = Raw.OpaqueThin.Destroy;
 
@@ -20,7 +20,7 @@ public partial class OpaqueThin : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.OpaqueThin>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.OpaqueThin>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     var result = Raw.OpaqueThin.A(selfLease!.Ptr);
@@ -41,7 +41,7 @@ public partial class OpaqueThin : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.OpaqueThin>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.OpaqueThin>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     var result = Raw.OpaqueThin.B(selfLease!.Ptr);
@@ -62,7 +62,7 @@ public partial class OpaqueThin : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.OpaqueThin>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.OpaqueThin>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     DiplomatWrite writeable = new DiplomatWrite();
@@ -115,6 +115,9 @@ public partial class OpaqueThin : IDisposable
     {
         _inner = RustHandle<Raw.OpaqueThin>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.OpaqueThin> Handle =>
+        _inner ?? throw new ObjectDisposedException("OpaqueThin");
 
     private void Cleanup()
     {

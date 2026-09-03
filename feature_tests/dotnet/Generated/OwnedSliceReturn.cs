@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OwnedSliceReturn
 {
-    internal unsafe RustHandle<Raw.OwnedSliceReturn>? _inner;
+    private unsafe RustHandle<Raw.OwnedSliceReturn>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OwnedSliceReturn> _destroy = Raw.OwnedSliceReturn.Destroy;
 
@@ -44,6 +44,9 @@ public partial class OwnedSliceReturn
     {
         _inner = RustHandle<Raw.OwnedSliceReturn>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.OwnedSliceReturn> Handle =>
+        _inner ?? throw new ObjectDisposedException("OwnedSliceReturn");
 
     public static RustVec MakeBytes(uint len)
     {

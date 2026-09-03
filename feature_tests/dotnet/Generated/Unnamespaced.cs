@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class Unnamespaced
 {
-    internal unsafe RustHandle<Raw.Unnamespaced>? _inner;
+    private unsafe RustHandle<Raw.Unnamespaced>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Unnamespaced> _destroy = Raw.Unnamespaced.Destroy;
 
@@ -45,6 +45,9 @@ public partial class Unnamespaced
         _inner = RustHandle<Raw.Unnamespaced>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.Unnamespaced> Handle =>
+        _inner ?? throw new ObjectDisposedException("Unnamespaced");
+
     /// <returns>
     /// A <c>Unnamespaced</c> allocated on Rust side.
     /// </returns>
@@ -62,8 +65,8 @@ public partial class Unnamespaced
         unsafe
         {
             if (n == null) throw new ArgumentNullException(nameof(n));
-            BorrowLease<Raw.Unnamespaced>? selfLease = (_inner ?? throw new ObjectDisposedException("Unnamespaced")).Lease(BorrowKind.Shared);
-            BorrowLease<Raw.AttrOpaque1Renamed>? nLease = (n._inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Unnamespaced>? selfLease = Handle.Lease(BorrowKind.Shared);
+            BorrowLease<Raw.AttrOpaque1Renamed>? nLease = n.Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.Unnamespaced.UseNamespaced(selfLease!.Ptr, nLease!.Ptr);

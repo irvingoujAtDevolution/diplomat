@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class Locale
 {
-    internal unsafe RustHandle<Raw.Locale>? _inner;
+    private unsafe RustHandle<Raw.Locale>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Locale> _destroy = Raw.Locale.Destroy;
 
@@ -44,6 +44,9 @@ public partial class Locale
     {
         _inner = RustHandle<Raw.Locale>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.Locale> Handle =>
+        _inner ?? throw new ObjectDisposedException("Locale");
 
     /// <returns>
     /// A <c>Locale</c> allocated on Rust side.

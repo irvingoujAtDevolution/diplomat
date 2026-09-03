@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class PinnedRcSource : IDisposable
 {
-    internal unsafe RustHandle<Raw.PinnedRcSource>? _inner;
+    private unsafe RustHandle<Raw.PinnedRcSource>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.PinnedRcSource> _destroy = Raw.PinnedRcSource.Destroy;
 
@@ -44,6 +44,9 @@ public partial class PinnedRcSource : IDisposable
     {
         _inner = RustHandle<Raw.PinnedRcSource>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.PinnedRcSource> Handle =>
+        _inner ?? throw new ObjectDisposedException("PinnedRcSource");
 
     /// <returns>
     /// A <c>PinnedRcSource</c> allocated on Rust side.
@@ -86,7 +89,7 @@ public partial class PinnedRcSource : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.PinnedRcSource>? selfLease = (_inner ?? throw new ObjectDisposedException("PinnedRcSource")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.PinnedRcSource>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.PinnedRcDependent* result = Raw.PinnedRcSource.MakeDependent(selfLease!.Ptr);

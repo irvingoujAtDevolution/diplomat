@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RenamedVectorTest : IDisposable
 {
-    internal unsafe RustHandle<Raw.RenamedVectorTest>? _inner;
+    private unsafe RustHandle<Raw.RenamedVectorTest>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RenamedVectorTest> _destroy = Raw.RenamedVectorTest.Destroy;
 
@@ -20,7 +20,7 @@ public partial class RenamedVectorTest : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.RenamedVectorTest>? selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.RenamedVectorTest>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     var result = Raw.RenamedVectorTest.Len(selfLease!.Ptr);
@@ -66,6 +66,9 @@ public partial class RenamedVectorTest : IDisposable
         _inner = RustHandle<Raw.RenamedVectorTest>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.RenamedVectorTest> Handle =>
+        _inner ?? throw new ObjectDisposedException("RenamedVectorTest");
+
     /// <returns>
     /// A <c>RenamedVectorTest</c> allocated on Rust side.
     /// </returns>
@@ -82,7 +85,7 @@ public partial class RenamedVectorTest : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.RenamedVectorTest>? selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.RenamedVectorTest>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.RenamedVectorTest.Get(selfLease!.Ptr, idx);
@@ -100,7 +103,7 @@ public partial class RenamedVectorTest : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.RenamedVectorTest>? selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Exclusive);
+            BorrowLease<Raw.RenamedVectorTest>? selfLease = Handle.Lease(BorrowKind.Exclusive);
             try
             {
                 Raw.RenamedVectorTest.Push(selfLease!.Ptr, value);

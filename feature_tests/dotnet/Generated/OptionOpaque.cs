@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OptionOpaque : IDisposable
 {
-    internal unsafe RustHandle<Raw.OptionOpaque>? _inner;
+    private unsafe RustHandle<Raw.OptionOpaque>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OptionOpaque> _destroy = Raw.OptionOpaque.Destroy;
 
@@ -45,6 +45,9 @@ public partial class OptionOpaque : IDisposable
         _inner = RustHandle<Raw.OptionOpaque>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.OptionOpaque> Handle =>
+        _inner ?? throw new ObjectDisposedException("OptionOpaque");
+
     /// <returns>
     /// A <c>OptionOpaque</c> allocated on Rust side.
     /// </returns>
@@ -73,7 +76,7 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OptionOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OptionOpaque>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OptionOpaque.OptionIsize(selfLease!.Ptr);
@@ -91,7 +94,7 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OptionOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OptionOpaque>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OptionOpaque.OptionUsize(selfLease!.Ptr);
@@ -109,7 +112,7 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OptionOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OptionOpaque>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OptionOpaque.OptionI32(selfLease!.Ptr);
@@ -127,7 +130,7 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OptionOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OptionOpaque>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OptionOpaque.OptionU32(selfLease!.Ptr);
@@ -145,7 +148,7 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OptionOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OptionOpaque>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.OptionOpaque.AssertInteger(selfLease!.Ptr, i);
@@ -162,7 +165,7 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OptionOpaque>? argLease = arg == null ? null : (arg._inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OptionOpaque>? argLease = arg == null ? null : arg.Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OptionOpaque.OptionOpaqueArgument(argLease == null ? null : argLease.Ptr);

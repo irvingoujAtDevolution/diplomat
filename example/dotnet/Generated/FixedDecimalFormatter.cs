@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class FixedDecimalFormatter
 {
-    internal unsafe RustHandle<Raw.FixedDecimalFormatter>? _inner;
+    private unsafe RustHandle<Raw.FixedDecimalFormatter>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.FixedDecimalFormatter> _destroy = Raw.FixedDecimalFormatter.Destroy;
 
@@ -45,6 +45,9 @@ public partial class FixedDecimalFormatter
         _inner = RustHandle<Raw.FixedDecimalFormatter>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.FixedDecimalFormatter> Handle =>
+        _inner ?? throw new ObjectDisposedException("FixedDecimalFormatter");
+
     /// <exception cref="InvalidOperationException"></exception>
     /// <returns>
     /// A <c>FixedDecimalFormatter</c> allocated on Rust side.
@@ -55,8 +58,8 @@ public partial class FixedDecimalFormatter
         {
             if (locale == null) throw new ArgumentNullException(nameof(locale));
             if (provider == null) throw new ArgumentNullException(nameof(provider));
-            BorrowLease<Raw.Locale>? localeLease = (locale._inner ?? throw new ObjectDisposedException("Locale")).Lease(BorrowKind.Shared);
-            BorrowLease<Raw.DataProvider>? providerLease = (provider._inner ?? throw new ObjectDisposedException("DataProvider")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Locale>? localeLease = locale.Handle.Lease(BorrowKind.Shared);
+            BorrowLease<Raw.DataProvider>? providerLease = provider.Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.FixedDecimalFormatter.TryNew(localeLease!.Ptr, providerLease!.Ptr, options.AsFFI());
@@ -81,8 +84,8 @@ public partial class FixedDecimalFormatter
         unsafe
         {
             if (value == null) throw new ArgumentNullException(nameof(value));
-            BorrowLease<Raw.FixedDecimalFormatter>? selfLease = (_inner ?? throw new ObjectDisposedException("FixedDecimalFormatter")).Lease(BorrowKind.Shared);
-            BorrowLease<Raw.FixedDecimal>? valueLease = (value._inner ?? throw new ObjectDisposedException("FixedDecimal")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.FixedDecimalFormatter>? selfLease = Handle.Lease(BorrowKind.Shared);
+            BorrowLease<Raw.FixedDecimal>? valueLease = value.Handle.Lease(BorrowKind.Shared);
             try
             {
                 DiplomatWrite writeable = new DiplomatWrite();

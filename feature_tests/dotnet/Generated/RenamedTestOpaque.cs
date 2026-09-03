@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RenamedTestOpaque
 {
-    internal unsafe RustHandle<Raw.RenamedTestOpaque>? _inner;
+    private unsafe RustHandle<Raw.RenamedTestOpaque>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RenamedTestOpaque> _destroy = Raw.RenamedTestOpaque.Destroy;
 
@@ -44,6 +44,9 @@ public partial class RenamedTestOpaque
     {
         _inner = RustHandle<Raw.RenamedTestOpaque>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.RenamedTestOpaque> Handle =>
+        _inner ?? throw new ObjectDisposedException("RenamedTestOpaque");
 
     private void Cleanup()
     {

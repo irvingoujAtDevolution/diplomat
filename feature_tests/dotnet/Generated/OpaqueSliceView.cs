@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OpaqueSliceView : IDisposable
 {
-    internal unsafe RustHandle<Raw.OpaqueSliceView>? _inner;
+    private unsafe RustHandle<Raw.OpaqueSliceView>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueSliceView> _destroy = Raw.OpaqueSliceView.Destroy;
 
@@ -44,6 +44,9 @@ public partial class OpaqueSliceView : IDisposable
     {
         _inner = RustHandle<Raw.OpaqueSliceView>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.OpaqueSliceView> Handle =>
+        _inner ?? throw new ObjectDisposedException("OpaqueSliceView");
 
     /// <exception cref="SliceParseErrorException"></exception>
     /// <returns>
@@ -146,7 +149,7 @@ public partial class OpaqueSliceView : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueSliceView>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueSliceView>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueSliceView.Length(selfLease!.Ptr);
@@ -164,7 +167,7 @@ public partial class OpaqueSliceView : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueSliceView>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueSliceView>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueSliceView.Get(selfLease!.Ptr, index);
@@ -182,7 +185,7 @@ public partial class OpaqueSliceView : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueSliceView>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueSliceView>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueSliceView.Sum(selfLease!.Ptr);

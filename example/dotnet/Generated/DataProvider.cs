@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class DataProvider
 {
-    internal unsafe RustHandle<Raw.DataProvider>? _inner;
+    private unsafe RustHandle<Raw.DataProvider>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.DataProvider> _destroy = Raw.DataProvider.Destroy;
 
@@ -44,6 +44,9 @@ public partial class DataProvider
     {
         _inner = RustHandle<Raw.DataProvider>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.DataProvider> Handle =>
+        _inner ?? throw new ObjectDisposedException("DataProvider");
 
     /// <returns>
     /// A <c>DataProvider</c> allocated on Rust side.

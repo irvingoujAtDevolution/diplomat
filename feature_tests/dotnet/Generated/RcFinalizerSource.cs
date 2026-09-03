@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RcFinalizerSource
 {
-    internal unsafe RustHandle<Raw.RcFinalizerSource>? _inner;
+    private unsafe RustHandle<Raw.RcFinalizerSource>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RcFinalizerSource> _destroy = Raw.RcFinalizerSource.Destroy;
 
@@ -45,6 +45,9 @@ public partial class RcFinalizerSource
         _inner = RustHandle<Raw.RcFinalizerSource>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.RcFinalizerSource> Handle =>
+        _inner ?? throw new ObjectDisposedException("RcFinalizerSource");
+
     /// <returns>
     /// A <c>RcFinalizerSource</c> allocated on Rust side.
     /// </returns>
@@ -61,7 +64,7 @@ public partial class RcFinalizerSource
     {
         unsafe
         {
-            BorrowLease<Raw.RcFinalizerSource>? selfLease = (_inner ?? throw new ObjectDisposedException("RcFinalizerSource")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.RcFinalizerSource>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.RcFinalizerSource.Id(selfLease!.Ptr);
@@ -87,7 +90,7 @@ public partial class RcFinalizerSource
     {
         unsafe
         {
-            BorrowLease<Raw.RcFinalizerSource>? selfLease = (_inner ?? throw new ObjectDisposedException("RcFinalizerSource")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.RcFinalizerSource>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.RcFinalizerDependent* result = Raw.RcFinalizerSource.MakeDependent(selfLease!.Ptr);

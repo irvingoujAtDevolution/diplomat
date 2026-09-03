@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OpaqueMut
 {
-    internal unsafe RustHandle<Raw.OpaqueMut>? _inner;
+    private unsafe RustHandle<Raw.OpaqueMut>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueMut> _destroy = Raw.OpaqueMut.Destroy;
 
@@ -44,6 +44,9 @@ public partial class OpaqueMut
     {
         _inner = RustHandle<Raw.OpaqueMut>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.OpaqueMut> Handle =>
+        _inner ?? throw new ObjectDisposedException("OpaqueMut");
 
     /// <returns>
     /// A <c>OpaqueMut</c> allocated on Rust side.

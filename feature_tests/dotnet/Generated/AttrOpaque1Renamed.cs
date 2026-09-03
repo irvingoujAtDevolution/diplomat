@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class AttrOpaque1Renamed
 {
-    internal unsafe RustHandle<Raw.AttrOpaque1Renamed>? _inner;
+    private unsafe RustHandle<Raw.AttrOpaque1Renamed>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.AttrOpaque1Renamed> _destroy = Raw.AttrOpaque1Renamed.Destroy;
 
@@ -20,7 +20,7 @@ public partial class AttrOpaque1Renamed
         {
             unsafe
             {
-                BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     var result = Raw.AttrOpaque1Renamed.Abirenamed(selfLease!.Ptr);
@@ -41,7 +41,7 @@ public partial class AttrOpaque1Renamed
         {
             unsafe
             {
-                BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     var result = Raw.AttrOpaque1Renamed.method_renamed(selfLease!.Ptr);
@@ -86,6 +86,9 @@ public partial class AttrOpaque1Renamed
     {
         _inner = RustHandle<Raw.AttrOpaque1Renamed>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.AttrOpaque1Renamed> Handle =>
+        _inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed");
 
     /// <returns>
     /// A <c>AttrOpaque1Renamed</c> allocated on Rust side.
@@ -132,8 +135,8 @@ public partial class AttrOpaque1Renamed
         unsafe
         {
             if (un == null) throw new ArgumentNullException(nameof(un));
-            BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared);
-            BorrowLease<Raw.Unnamespaced>? unLease = (un._inner ?? throw new ObjectDisposedException("Unnamespaced")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = Handle.Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Unnamespaced>? unLease = un.Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.AttrOpaque1Renamed.UseUnnamespaced(selfLease!.Ptr, unLease!.Ptr);
@@ -152,7 +155,7 @@ public partial class AttrOpaque1Renamed
     {
         unsafe
         {
-            BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.AttrOpaque1Renamed.UseNamespaced(selfLease!.Ptr, n);

@@ -2072,7 +2072,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                     idiomatic_param: String::new(),
                     raw_call_arg: format!("{lease_var}!.Ptr"),
                     borrow_statement: Some(format!(
-                        "BorrowLease<Raw.{name}>? {lease_var} = (_inner ?? throw new ObjectDisposedException(\"{name}\")).Lease({kind});"
+                        "BorrowLease<Raw.{name}>? {lease_var} = Handle.Lease({kind});"
                     )),
                     borrow_lease: Some(OpaqueBorrowLease {
                         source: "this".into(),
@@ -2268,10 +2268,10 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 };
                 let borrow_statement = if optional {
                     format!(
-                        "BorrowLease<Raw.{ty}>? {lease_var} = {arg_name} == null ? null : ({arg_name}._inner ?? throw new ObjectDisposedException(\"{ty}\")).Lease({kind});"
+                        "BorrowLease<Raw.{ty}>? {lease_var} = {arg_name} == null ? null : {arg_name}.Handle.Lease({kind});"
                     )
                 } else {
-                    format!("BorrowLease<Raw.{ty}>? {lease_var} = ({arg_name}._inner ?? throw new ObjectDisposedException(\"{ty}\")).Lease({kind});")
+                    format!("BorrowLease<Raw.{ty}>? {lease_var} = {arg_name}.Handle.Lease({kind});")
                 };
                 InputLowering {
                     raw_param: format!("{ty}* {raw_name}"),

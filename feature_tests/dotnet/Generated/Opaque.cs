@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class Opaque : IDisposable
 {
-    internal unsafe RustHandle<Raw.Opaque>? _inner;
+    private unsafe RustHandle<Raw.Opaque>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Opaque> _destroy = Raw.Opaque.Destroy;
 
@@ -44,6 +44,9 @@ public partial class Opaque : IDisposable
     {
         _inner = RustHandle<Raw.Opaque>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.Opaque> Handle =>
+        _inner ?? throw new ObjectDisposedException("Opaque");
 
     /// <returns>
     /// A <c>Opaque</c> allocated on Rust side.
@@ -94,7 +97,7 @@ public partial class Opaque : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.Opaque>? selfLease = (_inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Opaque>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 DiplomatWrite writeable = new DiplomatWrite();
@@ -120,7 +123,7 @@ public partial class Opaque : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.Opaque>? selfLease = (_inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Opaque>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.Opaque.AssertStruct(selfLease!.Ptr, s.AsFFI());

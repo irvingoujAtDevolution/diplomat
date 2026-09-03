@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class BorrowingError : IDisposable
 {
-    internal unsafe RustHandle<Raw.BorrowingError>? _inner;
+    private unsafe RustHandle<Raw.BorrowingError>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.BorrowingError> _destroy = Raw.BorrowingError.Destroy;
 
@@ -45,6 +45,9 @@ public partial class BorrowingError : IDisposable
         _inner = RustHandle<Raw.BorrowingError>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.BorrowingError> Handle =>
+        _inner ?? throw new ObjectDisposedException("BorrowingError");
+
     /// <returns>
     /// A view into the Rust-backed <c>OpaqueThin</c>.
     /// </returns>
@@ -57,7 +60,7 @@ public partial class BorrowingError : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.BorrowingError>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowingError")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.BorrowingError>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.OpaqueThin* result = Raw.BorrowingError.OwnerFirst(selfLease!.Ptr);

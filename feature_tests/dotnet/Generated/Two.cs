@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class Two
 {
-    internal unsafe RustHandle<Raw.Two>? _inner;
+    private unsafe RustHandle<Raw.Two>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Two> _destroy = Raw.Two.Destroy;
 
@@ -44,6 +44,9 @@ public partial class Two
     {
         _inner = RustHandle<Raw.Two>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.Two> Handle =>
+        _inner ?? throw new ObjectDisposedException("Two");
 
     private void Cleanup()
     {

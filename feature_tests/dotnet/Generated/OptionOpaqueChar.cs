@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OptionOpaqueChar : IDisposable
 {
-    internal unsafe RustHandle<Raw.OptionOpaqueChar>? _inner;
+    private unsafe RustHandle<Raw.OptionOpaqueChar>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OptionOpaqueChar> _destroy = Raw.OptionOpaqueChar.Destroy;
 
@@ -45,11 +45,14 @@ public partial class OptionOpaqueChar : IDisposable
         _inner = RustHandle<Raw.OptionOpaqueChar>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.OptionOpaqueChar> Handle =>
+        _inner ?? throw new ObjectDisposedException("OptionOpaqueChar");
+
     public void AssertChar(uint ch)
     {
         unsafe
         {
-            BorrowLease<Raw.OptionOpaqueChar>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaqueChar")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OptionOpaqueChar>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.OptionOpaqueChar.AssertChar(selfLease!.Ptr, ch);

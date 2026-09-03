@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RenamedAttrOpaque2
 {
-    internal unsafe RustHandle<Raw.RenamedAttrOpaque2>? _inner;
+    private unsafe RustHandle<Raw.RenamedAttrOpaque2>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RenamedAttrOpaque2> _destroy = Raw.RenamedAttrOpaque2.Destroy;
 
@@ -44,6 +44,9 @@ public partial class RenamedAttrOpaque2
     {
         _inner = RustHandle<Raw.RenamedAttrOpaque2>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.RenamedAttrOpaque2> Handle =>
+        _inner ?? throw new ObjectDisposedException("RenamedAttrOpaque2");
 
     private void Cleanup()
     {

@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class MyString : IDisposable
 {
-    internal unsafe RustHandle<Raw.MyString>? _inner;
+    private unsafe RustHandle<Raw.MyString>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.MyString> _destroy = Raw.MyString.Destroy;
 
@@ -20,7 +20,7 @@ public partial class MyString : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.MyString>? selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.MyString>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     DiplomatWrite writeable = new DiplomatWrite();
@@ -47,7 +47,7 @@ public partial class MyString : IDisposable
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 byte[] valueBytes = Diplomat.Utf8.Clone(value);
-                BorrowLease<Raw.MyString>? selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Exclusive);
+                BorrowLease<Raw.MyString>? selfLease = Handle.Lease(BorrowKind.Exclusive);
                 try
                 {
                     fixed (byte* valuePtr = valueBytes)
@@ -94,6 +94,9 @@ public partial class MyString : IDisposable
     {
         _inner = RustHandle<Raw.MyString>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.MyString> Handle =>
+        _inner ?? throw new ObjectDisposedException("MyString");
 
     /// <returns>
     /// A <c>MyString</c> allocated on Rust side.
@@ -158,7 +161,7 @@ public partial class MyString : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.MyString>? selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.MyString>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.MyString.Borrow(selfLease!.Ptr);

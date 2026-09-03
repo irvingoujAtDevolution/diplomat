@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RcDependent : IDisposable
 {
-    internal unsafe RustHandle<Raw.RcDependent>? _inner;
+    private unsafe RustHandle<Raw.RcDependent>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RcDependent> _destroy = Raw.RcDependent.Destroy;
 
@@ -45,11 +45,14 @@ public partial class RcDependent : IDisposable
         _inner = RustHandle<Raw.RcDependent>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.RcDependent> Handle =>
+        _inner ?? throw new ObjectDisposedException("RcDependent");
+
     public ulong Id()
     {
         unsafe
         {
-            BorrowLease<Raw.RcDependent>? selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.RcDependent>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.RcDependent.Id(selfLease!.Ptr);
@@ -67,7 +70,7 @@ public partial class RcDependent : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.RcDependent>? selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.RcDependent>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.RcDependent.SourceId(selfLease!.Ptr);
@@ -93,7 +96,7 @@ public partial class RcDependent : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.RcDependent>? selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.RcDependent>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.RcDependent2* result = Raw.RcDependent.MakeDependent2(selfLease!.Ptr);

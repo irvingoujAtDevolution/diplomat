@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class PropertyMarshals : IDisposable
 {
-    internal unsafe RustHandle<Raw.PropertyMarshals>? _inner;
+    private unsafe RustHandle<Raw.PropertyMarshals>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.PropertyMarshals> _destroy = Raw.PropertyMarshals.Destroy;
 
@@ -20,7 +20,7 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     var result = Raw.PropertyMarshals.Choice(selfLease!.Ptr);
@@ -37,7 +37,7 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Exclusive);
                 try
                 {
                     Raw.PropertyMarshals.SetChoice(selfLease!.Ptr, value);
@@ -60,7 +60,7 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     Raw.Opaque* result = Raw.PropertyMarshals.Held(selfLease!.Ptr);
@@ -78,8 +78,8 @@ public partial class PropertyMarshals : IDisposable
             unsafe
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
-                BorrowLease<Raw.Opaque>? valueLease = (value._inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Exclusive);
+                BorrowLease<Raw.Opaque>? valueLease = value.Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     Raw.PropertyMarshals.SetHeld(selfLease!.Ptr, valueLease!.Ptr);
@@ -101,7 +101,7 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     var result = Raw.PropertyMarshals.Number(selfLease!.Ptr);
@@ -118,7 +118,7 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Exclusive);
                 try
                 {
                     Raw.PropertyMarshals.SetNumber(selfLease!.Ptr, value);
@@ -138,7 +138,7 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     Raw.PrimitiveStruct result = Raw.PropertyMarshals.Point(selfLease!.Ptr);
@@ -155,7 +155,7 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Exclusive);
                 try
                 {
                     Raw.PropertyMarshals.SetPoint(selfLease!.Ptr, value.AsFFI());
@@ -175,7 +175,7 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     DiplomatWrite writeable = new DiplomatWrite();
@@ -201,7 +201,7 @@ public partial class PropertyMarshals : IDisposable
             unsafe
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Exclusive);
                 try
                 {
                     fixed (char* valuePtr = value)
@@ -224,7 +224,7 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     DiplomatWrite writeable = new DiplomatWrite();
@@ -251,7 +251,7 @@ public partial class PropertyMarshals : IDisposable
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 byte[] valueBytes = Diplomat.Utf8.Clone(value);
-                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Exclusive);
                 try
                 {
                     fixed (byte* valuePtr = valueBytes)
@@ -298,6 +298,9 @@ public partial class PropertyMarshals : IDisposable
     {
         _inner = RustHandle<Raw.PropertyMarshals>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.PropertyMarshals> Handle =>
+        _inner ?? throw new ObjectDisposedException("PropertyMarshals");
 
     /// <returns>
     /// A <c>PropertyMarshals</c> allocated on Rust side.

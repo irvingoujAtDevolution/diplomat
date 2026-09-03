@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class DefaultDropProbe
 {
-    internal unsafe RustHandle<Raw.DefaultDropProbe>? _inner;
+    private unsafe RustHandle<Raw.DefaultDropProbe>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.DefaultDropProbe> _destroy = Raw.DefaultDropProbe.Destroy;
 
@@ -44,6 +44,9 @@ public partial class DefaultDropProbe
     {
         _inner = RustHandle<Raw.DefaultDropProbe>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.DefaultDropProbe> Handle =>
+        _inner ?? throw new ObjectDisposedException("DefaultDropProbe");
 
     /// <returns>
     /// A <c>DefaultDropProbe</c> allocated on Rust side.

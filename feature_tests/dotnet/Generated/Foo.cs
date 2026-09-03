@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class Foo : IDisposable
 {
-    internal unsafe RustHandle<Raw.Foo>? _inner;
+    private unsafe RustHandle<Raw.Foo>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Foo> _destroy = Raw.Foo.Destroy;
 
@@ -28,7 +28,7 @@ public partial class Foo : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.Foo>? selfLease = (_inner ?? throw new ObjectDisposedException("Foo")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.Foo>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     Raw.Bar* result = Raw.Foo.GetBar(selfLease!.Ptr);
@@ -73,6 +73,9 @@ public partial class Foo : IDisposable
     {
         _inner = RustHandle<Raw.Foo>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.Foo> Handle =>
+        _inner ?? throw new ObjectDisposedException("Foo");
 
     private void Cleanup()
     {

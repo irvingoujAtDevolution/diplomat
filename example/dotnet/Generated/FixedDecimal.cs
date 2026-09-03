@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class FixedDecimal
 {
-    internal unsafe RustHandle<Raw.FixedDecimal>? _inner;
+    private unsafe RustHandle<Raw.FixedDecimal>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.FixedDecimal> _destroy = Raw.FixedDecimal.Destroy;
 
@@ -45,6 +45,9 @@ public partial class FixedDecimal
         _inner = RustHandle<Raw.FixedDecimal>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.FixedDecimal> Handle =>
+        _inner ?? throw new ObjectDisposedException("FixedDecimal");
+
     /// <returns>
     /// A <c>FixedDecimal</c> allocated on Rust side.
     /// </returns>
@@ -61,7 +64,7 @@ public partial class FixedDecimal
     {
         unsafe
         {
-            BorrowLease<Raw.FixedDecimal>? selfLease = (_inner ?? throw new ObjectDisposedException("FixedDecimal")).Lease(BorrowKind.Exclusive);
+            BorrowLease<Raw.FixedDecimal>? selfLease = Handle.Lease(BorrowKind.Exclusive);
             try
             {
                 Raw.FixedDecimal.MultiplyPow10(selfLease!.Ptr, power);
@@ -79,7 +82,7 @@ public partial class FixedDecimal
     {
         unsafe
         {
-            BorrowLease<Raw.FixedDecimal>? selfLease = (_inner ?? throw new ObjectDisposedException("FixedDecimal")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.FixedDecimal>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 DiplomatWrite writeable = new DiplomatWrite();

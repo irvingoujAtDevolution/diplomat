@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OpaqueThinVec : IDisposable
 {
-    internal unsafe RustHandle<Raw.OpaqueThinVec>? _inner;
+    private unsafe RustHandle<Raw.OpaqueThinVec>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueThinVec> _destroy = Raw.OpaqueThinVec.Destroy;
 
@@ -28,7 +28,7 @@ public partial class OpaqueThinVec : IDisposable
         {
             unsafe
             {
-                BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+                BorrowLease<Raw.OpaqueThinVec>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
                     Raw.OpaqueThin* result = Raw.OpaqueThinVec.First(selfLease!.Ptr);
@@ -51,7 +51,7 @@ public partial class OpaqueThinVec : IDisposable
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 byte[] valueBytes = Diplomat.Utf8.Clone(value);
-                BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Exclusive);
+                BorrowLease<Raw.OpaqueThinVec>? selfLease = Handle.Lease(BorrowKind.Exclusive);
                 try
                 {
                     fixed (byte* valuePtr = valueBytes)
@@ -99,6 +99,9 @@ public partial class OpaqueThinVec : IDisposable
         _inner = RustHandle<Raw.OpaqueThinVec>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.OpaqueThinVec> Handle =>
+        _inner ?? throw new ObjectDisposedException("OpaqueThinVec");
+
     /// <returns>
     /// A <c>OpaqueThinVec</c> allocated on Rust side.
     /// </returns>
@@ -127,7 +130,7 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.Iter(selfLease!.Ptr);
@@ -145,7 +148,7 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueThinVec.Len(selfLease!.Ptr);
@@ -171,7 +174,7 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.OpaqueThin* result = Raw.OpaqueThinVec.Get(selfLease!.Ptr, idx);
@@ -198,7 +201,7 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueThinVec.TryFirst(selfLease!.Ptr, fail);
@@ -229,7 +232,7 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueThinVec.TryGet(selfLease!.Ptr, idx, fail);
@@ -260,7 +263,7 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueThinVec.TryIter(selfLease!.Ptr, fail);
@@ -290,7 +293,7 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.OptionalIter(selfLease!.Ptr, some);
@@ -309,7 +312,7 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueThinVec.TryBorrow(selfLease!.Ptr, fail);

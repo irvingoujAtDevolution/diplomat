@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class GcRaceProbe
 {
-    internal unsafe RustHandle<Raw.GcRaceProbe>? _inner;
+    private unsafe RustHandle<Raw.GcRaceProbe>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.GcRaceProbe> _destroy = Raw.GcRaceProbe.Destroy;
 
@@ -45,6 +45,9 @@ public partial class GcRaceProbe
         _inner = RustHandle<Raw.GcRaceProbe>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.GcRaceProbe> Handle =>
+        _inner ?? throw new ObjectDisposedException("GcRaceProbe");
+
     /// <returns>
     /// A <c>GcRaceProbe</c> allocated on Rust side.
     /// </returns>
@@ -61,7 +64,7 @@ public partial class GcRaceProbe
     {
         unsafe
         {
-            BorrowLease<Raw.GcRaceProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("GcRaceProbe")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.GcRaceProbe>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.GcRaceProbe.DropsDuringSpin(selfLease!.Ptr, millis);

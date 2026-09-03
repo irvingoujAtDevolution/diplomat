@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RefListParameter
 {
-    internal unsafe RustHandle<Raw.RefListParameter>? _inner;
+    private unsafe RustHandle<Raw.RefListParameter>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RefListParameter> _destroy = Raw.RefListParameter.Destroy;
 
@@ -44,6 +44,9 @@ public partial class RefListParameter
     {
         _inner = RustHandle<Raw.RefListParameter>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.RefListParameter> Handle =>
+        _inner ?? throw new ObjectDisposedException("RefListParameter");
 
     private void Cleanup()
     {

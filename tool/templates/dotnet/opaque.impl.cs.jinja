@@ -10,7 +10,7 @@ namespace {{ namespace }};
 
 public partial class {{ name }}{% if manually_disposable %} : IDisposable{% endif %}
 {
-    internal unsafe RustHandle<Raw.{{ name }}>? _inner;
+    private unsafe RustHandle<Raw.{{ name }}>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.{{ name }}> _destroy = Raw.{{ name }}.Destroy;
     {%- for property in properties %}
@@ -46,6 +46,9 @@ public partial class {{ name }}{% if manually_disposable %} : IDisposable{% endi
     {
         _inner = RustHandle<Raw.{{ name }}>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.{{ name }}> Handle =>
+        _inner ?? throw new ObjectDisposedException("{{ name }}");
 
     {#- One idiomatic method per HIR method. `DiplomatWrite`-returning
         methods surface as `string` — the writer is allocated, filled, and

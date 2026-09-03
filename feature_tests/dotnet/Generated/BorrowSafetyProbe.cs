@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class BorrowSafetyProbe : IDisposable
 {
-    internal unsafe RustHandle<Raw.BorrowSafetyProbe>? _inner;
+    private unsafe RustHandle<Raw.BorrowSafetyProbe>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.BorrowSafetyProbe> _destroy = Raw.BorrowSafetyProbe.Destroy;
 
@@ -44,6 +44,9 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         _inner = RustHandle<Raw.BorrowSafetyProbe>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.BorrowSafetyProbe> Handle =>
+        _inner ?? throw new ObjectDisposedException("BorrowSafetyProbe");
 
     /// <returns>
     /// A <c>BorrowSafetyProbe</c> allocated on Rust side.
@@ -101,7 +104,7 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.BorrowSafetyProbe.HoldShared(selfLease!.Ptr);
@@ -118,7 +121,7 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.BorrowSafetyProbe.PingShared(selfLease!.Ptr);
@@ -160,7 +163,7 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Exclusive);
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = Handle.Lease(BorrowKind.Exclusive);
             try
             {
                 Raw.BorrowSafetyProbe.HoldMutable(selfLease!.Ptr);
@@ -177,7 +180,7 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Exclusive);
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = Handle.Lease(BorrowKind.Exclusive);
             try
             {
                 var result = Raw.BorrowSafetyProbe.PingMutable(selfLease!.Ptr);
@@ -203,7 +206,7 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.BorrowSafetyProbe* result = Raw.BorrowSafetyProbe.View(selfLease!.Ptr);
@@ -229,7 +232,7 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Exclusive);
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = Handle.Lease(BorrowKind.Exclusive);
             try
             {
                 Raw.BorrowSafetyProbe* result = Raw.BorrowSafetyProbe.ViewMut(selfLease!.Ptr);
@@ -251,8 +254,8 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.BorrowSafetyProbe>? firstLease = first == null ? null : (first._inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared);
-            BorrowLease<Raw.BorrowSafetyProbe>? secondLease = second == null ? null : (second._inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.BorrowSafetyProbe>? firstLease = first == null ? null : first.Handle.Lease(BorrowKind.Shared);
+            BorrowLease<Raw.BorrowSafetyProbe>? secondLease = second == null ? null : second.Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.BorrowSafetyProbe.BorrowStaticFromOptional(firstLease == null ? null : firstLease.Ptr, secondLease == null ? null : secondLease.Ptr);

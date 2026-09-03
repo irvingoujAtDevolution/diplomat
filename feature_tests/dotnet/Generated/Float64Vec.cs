@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class Float64Vec : IDisposable
 {
-    internal unsafe RustHandle<Raw.Float64Vec>? _inner;
+    private unsafe RustHandle<Raw.Float64Vec>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Float64Vec> _destroy = Raw.Float64Vec.Destroy;
 
@@ -45,6 +45,9 @@ public partial class Float64Vec : IDisposable
         _inner = RustHandle<Raw.Float64Vec>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.Float64Vec> Handle =>
+        _inner ?? throw new ObjectDisposedException("Float64Vec");
+
     /// <returns>
     /// A <c>Float64Vec</c> allocated on Rust side.
     /// </returns>
@@ -65,7 +68,7 @@ public partial class Float64Vec : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.Float64Vec>? selfLease = (_inner ?? throw new ObjectDisposedException("Float64Vec")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Float64Vec>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 DiplomatWrite writeable = new DiplomatWrite();
@@ -91,7 +94,7 @@ public partial class Float64Vec : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.Float64Vec>? selfLease = (_inner ?? throw new ObjectDisposedException("Float64Vec")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Float64Vec>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.Float64Vec.Get(selfLease!.Ptr, i);

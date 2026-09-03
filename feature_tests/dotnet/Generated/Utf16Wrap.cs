@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class Utf16Wrap : IDisposable
 {
-    internal unsafe RustHandle<Raw.Utf16Wrap>? _inner;
+    private unsafe RustHandle<Raw.Utf16Wrap>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Utf16Wrap> _destroy = Raw.Utf16Wrap.Destroy;
 
@@ -45,6 +45,9 @@ public partial class Utf16Wrap : IDisposable
         _inner = RustHandle<Raw.Utf16Wrap>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.Utf16Wrap> Handle =>
+        _inner ?? throw new ObjectDisposedException("Utf16Wrap");
+
     /// <returns>
     /// A <c>Utf16Wrap</c> allocated on Rust side.
     /// </returns>
@@ -65,7 +68,7 @@ public partial class Utf16Wrap : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.Utf16Wrap>? selfLease = (_inner ?? throw new ObjectDisposedException("Utf16Wrap")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Utf16Wrap>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 DiplomatWrite writeable = new DiplomatWrite();
@@ -95,7 +98,7 @@ public partial class Utf16Wrap : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.Utf16Wrap>? selfLease = (_inner ?? throw new ObjectDisposedException("Utf16Wrap")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Utf16Wrap>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.Utf16Wrap.BorrowCont(selfLease!.Ptr);

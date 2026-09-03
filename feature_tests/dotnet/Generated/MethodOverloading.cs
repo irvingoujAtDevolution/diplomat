@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class MethodOverloading : IDisposable
 {
-    internal unsafe RustHandle<Raw.MethodOverloading>? _inner;
+    private unsafe RustHandle<Raw.MethodOverloading>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.MethodOverloading> _destroy = Raw.MethodOverloading.Destroy;
 
@@ -44,6 +44,9 @@ public partial class MethodOverloading : IDisposable
     {
         _inner = RustHandle<Raw.MethodOverloading>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.MethodOverloading> Handle =>
+        _inner ?? throw new ObjectDisposedException("MethodOverloading");
 
     /// <returns>
     /// A <c>MethodOverloading</c> allocated on Rust side.

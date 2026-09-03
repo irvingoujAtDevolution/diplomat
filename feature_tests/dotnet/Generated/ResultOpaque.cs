@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class ResultOpaque : IDisposable
 {
-    internal unsafe RustHandle<Raw.ResultOpaque>? _inner;
+    private unsafe RustHandle<Raw.ResultOpaque>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.ResultOpaque> _destroy = Raw.ResultOpaque.Destroy;
 
@@ -44,6 +44,9 @@ public partial class ResultOpaque : IDisposable
     {
         _inner = RustHandle<Raw.ResultOpaque>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.ResultOpaque> Handle =>
+        _inner ?? throw new ObjectDisposedException("ResultOpaque");
 
     /// <exception cref="ErrorEnumException"></exception>
     /// <returns>
@@ -176,7 +179,7 @@ public partial class ResultOpaque : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.ResultOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("ResultOpaque")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.ResultOpaque>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.ResultOpaque.AssertInteger(selfLease!.Ptr, i);

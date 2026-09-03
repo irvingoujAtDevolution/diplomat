@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OpaqueMutexedString : IDisposable
 {
-    internal unsafe RustHandle<Raw.OpaqueMutexedString>? _inner;
+    private unsafe RustHandle<Raw.OpaqueMutexedString>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueMutexedString> _destroy = Raw.OpaqueMutexedString.Destroy;
 
@@ -45,6 +45,9 @@ public partial class OpaqueMutexedString : IDisposable
         _inner = RustHandle<Raw.OpaqueMutexedString>.Borrowed(handle, kind, edges);
     }
 
+    internal unsafe RustHandle<Raw.OpaqueMutexedString> Handle =>
+        _inner ?? throw new ObjectDisposedException("OpaqueMutexedString");
+
     /// <returns>
     /// A <c>OpaqueMutexedString</c> allocated on Rust side.
     /// </returns>
@@ -61,7 +64,7 @@ public partial class OpaqueMutexedString : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueMutexedString>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueMutexedString>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.OpaqueMutexedString.Change(selfLease!.Ptr, number);
@@ -78,7 +81,7 @@ public partial class OpaqueMutexedString : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueMutexedString>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueMutexedString>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueMutexedString.GetLenAndAdd(selfLease!.Ptr, other);
@@ -100,7 +103,7 @@ public partial class OpaqueMutexedString : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueMutexedString>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueMutexedString>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueMutexedString.DummyStr(selfLease!.Ptr);
@@ -121,7 +124,7 @@ public partial class OpaqueMutexedString : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueMutexedString>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueMutexedString>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 Raw.Utf16Wrap* result = Raw.OpaqueMutexedString.Wrapper(selfLease!.Ptr);
@@ -139,7 +142,7 @@ public partial class OpaqueMutexedString : IDisposable
     {
         unsafe
         {
-            BorrowLease<Raw.OpaqueMutexedString>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.OpaqueMutexedString>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
                 var result = Raw.OpaqueMutexedString.ToUnsignedFromUnsigned(selfLease!.Ptr, input);

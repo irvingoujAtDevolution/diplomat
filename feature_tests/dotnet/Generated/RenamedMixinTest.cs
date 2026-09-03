@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RenamedMixinTest
 {
-    internal unsafe RustHandle<Raw.RenamedMixinTest>? _inner;
+    private unsafe RustHandle<Raw.RenamedMixinTest>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RenamedMixinTest> _destroy = Raw.RenamedMixinTest.Destroy;
 
@@ -44,6 +44,9 @@ public partial class RenamedMixinTest
     {
         _inner = RustHandle<Raw.RenamedMixinTest>.Borrowed(handle, kind, edges);
     }
+
+    internal unsafe RustHandle<Raw.RenamedMixinTest> Handle =>
+        _inner ?? throw new ObjectDisposedException("RenamedMixinTest");
 
     public static string Hello()
     {
