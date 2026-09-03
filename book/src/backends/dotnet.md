@@ -96,8 +96,8 @@ returning `&T` or `Option<&T>` are safe to wrap without risking a double-free.
 Every `RustHandle<T>` contains one `NativeHandle<T>` derived from .NET's `SafeHandle`.
 `NativeHandle<T>` owns the pointer, thread-safe reference count, and critical finalizer;
 its `ownsHandle` value is true exactly when a Rust destructor is present. The outer
-`RustHandle<T>` directly contains `LifetimeEdges` for pins and retained dependency leases,
-plus a `BorrowLedger` for borrow state. Each `BorrowLease` takes a `NativeHandle<T>` reference plus
+`NativeHandle<T>` contains `LifetimeEdges` for pins and retained dependency leases, while
+`RustHandle<T>` contains a `BorrowLedger` for borrow state. Each `BorrowLease` takes a `NativeHandle<T>` reference plus
 a shared or exclusive borrow. A returned borrowed value takes over that lease: shared views
 convert it to a versioned edge (`IntoVersionedEdge()`), while exclusive views and
 owned-borrowing returns keep the original lease until cleanup. An owned

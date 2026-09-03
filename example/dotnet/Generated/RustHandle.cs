@@ -206,18 +206,19 @@ internal struct BorrowLedger
 internal sealed unsafe class NativeHandle<T> : SafeHandle where T : unmanaged
 {
     private readonly RustDestructor<T>? _destructor;
-    private readonly RustHandle<T> _owner;
+    private LifetimeEdges _edges;
 
     internal NativeHandle(
         T* ptr,
         RustDestructor<T>? destructor,
-        RustHandle<T> owner)
+        WrapperKind kind,
+        ILifetimeEdge?[] edges)
         : base(
             invalidHandleValue: IntPtr.Zero,
             ownsHandle: destructor is not null)
     {
         _destructor = destructor;
-        _owner = owner;
+        _edges = new LifetimeEdges(kind, edges);
         SetHandle((IntPtr)ptr);
     }
 
@@ -226,6 +227,10 @@ internal sealed unsafe class NativeHandle<T> : SafeHandle where T : unmanaged
     internal T* Ptr => (T*)handle;
 
     internal bool IsBorrowedClosed => _destructor is null && IsClosed;
+
+    internal IBorrowLease[] AcquireVersionedLeases() => _edges.AcquireVersionedLeases();
+
+    internal void ReleaseEdges() => _edges.Release();
 
     protected override bool ReleaseHandle()
     {
@@ -238,7 +243,7 @@ internal sealed unsafe class NativeHandle<T> : SafeHandle where T : unmanaged
         }
         finally
         {
-            _owner.ReleaseEdgesAfterDrop();
+            _edges.Release();
             handle = IntPtr.Zero;
         }
 
@@ -253,7 +258,6 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
 {
     private readonly NativeHandle<T> _native;
     private readonly WrapperKind _wrapperKind;
-    private LifetimeEdges _edges;
     private BorrowLedger _borrows;
 
     private RustHandle(
@@ -263,8 +267,7 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         ILifetimeEdge?[] edges)
     {
         _wrapperKind = kind;
-        _edges = new LifetimeEdges(kind, edges);
-        _native = new NativeHandle<T>(ptr, destructor, this);
+        _native = new NativeHandle<T>(ptr, destructor, kind, edges);
         if (destructor is not null)
         {
             GC.SuppressFinalize(this);
@@ -359,7 +362,7 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
                     this,
                     kind,
                     _native.Ptr,
-                    _edges.AcquireVersionedLeases());
+                    _native.AcquireVersionedLeases());
             }
             catch
             {
@@ -424,7 +427,7 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
     {
         if (_native.IsBorrowedClosed)
         {
-            _edges.Release();
+            _native.ReleaseEdges();
         }
     }
 
@@ -439,9 +442,7 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
     {
         if (_borrows.CanReleaseScopedEdges())
         {
-            _edges.Release();
+            _native.ReleaseEdges();
         }
     }
-
-    internal void ReleaseEdgesAfterDrop() => _edges.Release();
 }

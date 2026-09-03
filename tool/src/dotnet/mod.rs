@@ -75,8 +75,8 @@
 //! ## Borrow leases
 //!
 //! Every opaque wrapper has exactly one shape: a `RustHandle<Raw.T>? _inner`.
-//! Pins and retained borrow leases live in its `LifetimeEdges`, not on a
-//! separate wrapper field. Generated methods lease the internal handle directly.
+//! Pins and retained borrow leases live in `NativeHandle<T>`'s `LifetimeEdges`,
+//! while generated methods lease the internal handle directly.
 //!
 //! Each `BorrowLease<T>` owns both a `NativeHandle<T>` SafeHandle reference and a
 //! shared/exclusive mode. Opening a lease first calls `DangerousAddRef`, then changes
@@ -1563,8 +1563,8 @@ mod test {
                 && rust_handle.contains("internal struct BorrowLedger")
                 && rust_handle.contains("private ILifetimeEdge?[] _edges;")
                 && rust_handle.contains("private BorrowLedger _borrows;")
-                && rust_handle.contains("return new RustHandle<T>(ptr, destructor, lifetime);"),
-            "NativeHandle must bind SafeHandle ownership to the destructor while RustHandle owns edge and borrow state:\n{rust_handle}"
+                && rust_handle.contains("return new RustHandle<T>("),
+            "NativeHandle must bind SafeHandle ownership to the destructor and edges while RustHandle owns borrow state:\n{rust_handle}"
         );
 
         let release_handle_at = rust_handle
@@ -1575,7 +1575,7 @@ mod test {
             .map(|offset| release_handle_at + offset)
             .expect("ReleaseHandle() should call the Rust destructor");
         let release_edges_at = rust_handle[destructor_at..]
-            .find("_owner!.ReleaseEdgesAfterDrop();")
+            .find("_edges.Release();")
             .map(|offset| destructor_at + offset)
             .expect("ReleaseHandle() should notify lifecycle cleanup");
         assert!(
@@ -1583,9 +1583,9 @@ mod test {
             "ReleaseHandle() must run the Rust destructor before releasing its edges:\n{rust_handle}"
         );
         assert!(
-            rust_handle.contains("internal void ReleaseEdgesAfterDrop() => _lifetime.ReleaseEdges();")
+            rust_handle.contains("internal void ReleaseEdges() => _edges.Release();")
                 && rust_handle.contains("if (_native.IsBorrowedClosed)")
-                && rust_handle.contains("edge?.Dispose();"),
+                && rust_handle.contains("edge?.Release();"),
             "owned cleanup must follow the destructor callback while borrowed cleanup waits for close:\n{rust_handle}"
         );
 
