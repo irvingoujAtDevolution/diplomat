@@ -406,17 +406,5 @@ public partial class One : IDisposable
     public void Dispose()
     {
         Cleanup();
-        GC.SuppressFinalize(this);
-    }
-
-    ~One()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
     }
 }

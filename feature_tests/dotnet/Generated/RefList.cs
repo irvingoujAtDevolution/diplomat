@@ -102,17 +102,5 @@ public partial class RefList : IDisposable
     public void Dispose()
     {
         Cleanup();
-        GC.SuppressFinalize(this);
-    }
-
-    ~RefList()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
     }
 }

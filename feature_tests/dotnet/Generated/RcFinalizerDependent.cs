@@ -117,17 +117,5 @@ public partial class RcFinalizerDependent : IDisposable
     public void Dispose()
     {
         Cleanup();
-        GC.SuppressFinalize(this);
-    }
-
-    ~RcFinalizerDependent()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
     }
 }

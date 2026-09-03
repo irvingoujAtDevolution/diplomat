@@ -92,17 +92,5 @@ public partial class OptionOpaqueChar : IDisposable
     public void Dispose()
     {
         Cleanup();
-        GC.SuppressFinalize(this);
-    }
-
-    ~OptionOpaqueChar()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
     }
 }

@@ -183,17 +183,5 @@ public partial class Opaque : IDisposable
     public void Dispose()
     {
         Cleanup();
-        GC.SuppressFinalize(this);
-    }
-
-    ~Opaque()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
     }
 }

@@ -73,15 +73,4 @@ public partial class OwnedSliceReturn
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~OwnedSliceReturn()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

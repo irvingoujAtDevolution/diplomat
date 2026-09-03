@@ -101,18 +101,6 @@ public partial class {{ name }}{% if manually_disposable %} : IDisposable{% endi
     public void Dispose()
     {
         Cleanup();
-        GC.SuppressFinalize(this);
     }
 {%- endif %}
-
-    ~{{ name }}()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

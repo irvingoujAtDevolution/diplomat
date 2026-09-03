@@ -267,17 +267,5 @@ public partial class BorrowSafetyProbe : IDisposable
     public void Dispose()
     {
         Cleanup();
-        GC.SuppressFinalize(this);
-    }
-
-    ~BorrowSafetyProbe()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
     }
 }

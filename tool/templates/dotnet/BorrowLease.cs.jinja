@@ -28,12 +28,18 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
     private RustHandle<T>? _owner;
     private readonly BorrowKind _kind;
     private IBorrowLease[] _dependencies;
+    private readonly bool _releaseReference;
 
-    internal BorrowLease(RustHandle<T> owner, BorrowKind kind, IBorrowLease[] dependencies)
+    internal BorrowLease(
+        RustHandle<T> owner,
+        BorrowKind kind,
+        IBorrowLease[] dependencies,
+        bool releaseReference)
     {
         _owner = owner;
         _kind = kind;
         _dependencies = dependencies;
+        _releaseReference = releaseReference;
         Ptr = owner.Ptr;
     }
 
@@ -41,7 +47,11 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
 
     internal IDisposable Transfer()
     {
-        return new BorrowToken(TakeOwner(), _kind, TakeDependencies());
+        return new BorrowToken(
+            TakeOwner(),
+            _kind,
+            TakeDependencies(),
+            _releaseReference);
     }
 
     IDisposable IBorrowLease.Transfer() => Transfer();
@@ -79,7 +89,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
         }
         finally
         {
-            owner.ReleaseBorrow(_kind);
+            owner.ReleaseBorrow(_kind, _releaseReference);
         }
     }
 
@@ -116,12 +126,18 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
         private RustHandle<T>? _owner;
         private readonly BorrowKind _kind;
         private IBorrowLease[] _dependencies;
+        private readonly bool _releaseReference;
 
-        internal BorrowToken(RustHandle<T> owner, BorrowKind kind, IBorrowLease[] dependencies)
+        internal BorrowToken(
+            RustHandle<T> owner,
+            BorrowKind kind,
+            IBorrowLease[] dependencies,
+            bool releaseReference)
         {
             _owner = owner;
             _kind = kind;
             _dependencies = dependencies;
+            _releaseReference = releaseReference;
         }
 
         public void Dispose()
@@ -138,7 +154,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
             }
             finally
             {
-                owner.ReleaseBorrow(_kind);
+                owner.ReleaseBorrow(_kind, _releaseReference);
             }
         }
     }
@@ -169,7 +185,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
                 throw Invalidated();
             }
 
-            BorrowLease<T> lease = owner.Lease(BorrowKind.Shared);
+            BorrowLease<T> lease = owner.LeaseRetained(BorrowKind.Shared);
             if (!owner.IsScopeEnded && owner.Version == _version)
             {
                 return lease;

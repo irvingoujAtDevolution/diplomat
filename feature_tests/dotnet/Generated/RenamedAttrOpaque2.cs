@@ -64,15 +64,4 @@ public partial class RenamedAttrOpaque2
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~RenamedAttrOpaque2()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

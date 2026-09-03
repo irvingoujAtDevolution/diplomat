@@ -80,15 +80,4 @@ public partial class Locale
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~Locale()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

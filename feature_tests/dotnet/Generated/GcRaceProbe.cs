@@ -89,15 +89,4 @@ public partial class GcRaceProbe
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~GcRaceProbe()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

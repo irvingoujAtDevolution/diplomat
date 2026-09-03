@@ -76,15 +76,4 @@ public partial class OpaqueMut
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~OpaqueMut()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

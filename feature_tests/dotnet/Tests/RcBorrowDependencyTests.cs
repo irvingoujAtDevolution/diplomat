@@ -1,6 +1,9 @@
 using System;
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Somelib;
+using Somelib.Diplomat;
 using Xunit;
 
 namespace Somelib.FeatureTests;
@@ -24,6 +27,22 @@ public class RcSharedNativeStateCollection
 [Collection(RcSharedNativeStateCollection.Name)]
 public class RcBorrowDependencyTests
 {
+    [Fact]
+    public void OpaqueFinalization_IsOwnedBySafeHandleState()
+    {
+        MethodInfo? wrapperFinalizer = typeof(RcSource).GetMethod(
+            "Finalize",
+            BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly
+        );
+
+        Assert.Null(wrapperFinalizer);
+        Assert.True(
+            typeof(SafeHandle).IsAssignableFrom(
+                typeof(RustHandle<Somelib.Raw.RcSource>)
+            )
+        );
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining
 #if !NETFRAMEWORK
         | MethodImplOptions.AggressiveOptimization

@@ -64,15 +64,4 @@ public partial class Two
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~Two()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

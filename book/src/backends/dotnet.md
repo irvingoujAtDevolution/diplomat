@@ -72,7 +72,8 @@ compile the result.
 
 A getter that returns an owned `Box<[u8]>` (`RustVec`) hands back a value you own, so
 dispose it — `using var x = thing.Data;`. A getter returning an owned opaque supports the
-same pattern because every generated opaque implements `IDisposable`.
+same pattern when that opaque is marked `manually_disposable`; otherwise its internal
+handle provides finalizer cleanup.
 
 In accessor position a string-shaped parameter is always `string`, even for
 `&DiplomatStr` (which is `byte[]` everywhere else, zero-copy and unvalidated). A property
@@ -88,25 +89,25 @@ methods and types. Static accessors are not supported.
 
 Every opaque type is backed by a `RustHandle<T>` rather than a bare pointer. A handle
 remembers who owns the underlying memory: an **owned** handle carries the Rust destructor
-and runs it on release; a **borrowed** handle carries none, so releasing it is a no-op
-because Rust still owns (and will free) that memory. This means methods returning `&T` or
-`Option<&T>` are safe to wrap without risking a double-free.
+and runs it on release; a **borrowed** handle carries none, so releasing it only releases
+its dependency edges because Rust still owns (and will free) that memory. This means methods
+returning `&T` or `Option<&T>` are safe to wrap without risking a double-free.
 
-Every `RustHandle<T>` is a small reference-counted class: pointer, destructor, edges,
-lifetime references, and borrow state live in exactly one place. Construction starts the reference
-count at 1 (the owning wrapper). Each `BorrowLease` adds one reference and a shared or exclusive
-mode. A returned borrowed value takes over that lease: shared views convert it to a versioned
-token (`TransferVersioned()`), exclusive views keep the exclusive lease until their bare
-wrapper is disposed, and owned-borrowing returns keep the transferred lease until cleanup.
-Physical native destruction waits until the last reference is gone, in whatever order managed
-lifetimes end. Cleanup always runs the native destructor first, then disposes every edge
-(pins and borrow tokens).
+Every `RustHandle<T>` derives from .NET's `SafeHandle` and contains a borrow ledger. The
+SafeHandle owns the pointer, destructor, pins, and transferred dependency leases. Each
+`BorrowLease` takes a SafeHandle reference plus a
+shared or exclusive borrow. A returned borrowed value takes over that lease: shared views
+convert it to a versioned token (`TransferVersioned()`), exclusive views keep the exclusive
+lease until their bare wrapper is disposed, and owned-borrowing returns keep the transferred
+lease until cleanup. `ReleaseHandle()` always runs the native destructor first, then disposes
+every edge.
 
-The reference count is updated with `Interlocked` so a user-thread retain can
-race a finalizer-thread token release on the same handle without lost updates.
-Teardown still runs only on the thread that drives the count to zero.
+SafeHandle supplies the thread-safe lifetime reference count and critical finalizer. The
+borrow ledger independently enforces shared/exclusive access and view invalidation. Existing
+SafeHandle references defer native destruction when a wrapper is disposed or finalized in
+an arbitrary order.
 
-Every opaque keeps a finalizer as a fallback. Add
+Opaque wrappers do not have finalizers; their internal SafeHandle provides the fallback. Add
 `#[diplomat::attr(dotnet, manually_disposable)]` to opt into `IDisposable`. The .NET
 generator requires the attribute on a returned opaque in these cases:
 
@@ -177,10 +178,9 @@ A plain owned opaque with no borrowed data does not require the attribute. A sha
 a source that is not manually disposable does not require it either. You may still opt in
 when no rule requires deterministic cleanup.
 
-`Dispose()` runs the same private idempotent cleanup path as the finalizer and calls
-`GC.SuppressFinalize(this)`. It releases this wrapper's ownership reference but does not
-necessarily destroy the native value immediately: existing borrowers keep it alive and
-remain valid. The disposed wrapper itself rejects further use with
+`Dispose()` atomically detaches the wrapper and closes its SafeHandle. It does not necessarily
+destroy the native value immediately: existing SafeHandle references keep it alive and remain
+valid. The disposed wrapper itself rejects further use with
 `ObjectDisposedException`. Native calls are followed by `GC.KeepAlive(this)` to prevent
 finalization while P/Invoke is still using the pointer.
 

@@ -91,15 +91,4 @@ public partial class Unnamespaced
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~Unnamespaced()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

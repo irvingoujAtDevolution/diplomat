@@ -163,15 +163,4 @@ public partial class AttrOpaque1Renamed
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~AttrOpaque1Renamed()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

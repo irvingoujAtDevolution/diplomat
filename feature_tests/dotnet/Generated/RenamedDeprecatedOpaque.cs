@@ -64,15 +64,4 @@ public partial class RenamedDeprecatedOpaque
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~RenamedDeprecatedOpaque()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

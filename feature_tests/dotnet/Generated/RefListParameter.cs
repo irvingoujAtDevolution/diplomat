@@ -64,15 +64,4 @@ public partial class RefListParameter
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~RefListParameter()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

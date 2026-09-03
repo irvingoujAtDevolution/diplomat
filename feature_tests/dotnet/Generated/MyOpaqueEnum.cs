@@ -97,15 +97,4 @@ public partial class MyOpaqueEnum
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~MyOpaqueEnum()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

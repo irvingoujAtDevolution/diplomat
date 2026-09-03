@@ -81,15 +81,4 @@ public partial class RenamedMixinTest
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~RenamedMixinTest()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

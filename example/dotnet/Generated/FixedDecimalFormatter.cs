@@ -113,15 +113,4 @@ public partial class FixedDecimalFormatter
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~FixedDecimalFormatter()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

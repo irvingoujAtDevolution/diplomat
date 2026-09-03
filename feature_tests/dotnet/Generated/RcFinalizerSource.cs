@@ -134,15 +134,4 @@ public partial class RcFinalizerSource
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~RcFinalizerSource()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

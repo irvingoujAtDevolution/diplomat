@@ -92,15 +92,4 @@ public partial class RenamedOpaqueZSTIndexer
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~RenamedOpaqueZSTIndexer()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

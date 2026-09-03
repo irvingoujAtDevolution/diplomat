@@ -90,15 +90,4 @@ public partial class DataProvider
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~DataProvider()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

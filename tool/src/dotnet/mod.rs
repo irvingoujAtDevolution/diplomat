@@ -4,16 +4,16 @@
 //! P/Invoke (`[DllImport]` externs with the `Cdecl` calling convention).
 //! Every opaque Rust handle maps to a partial class backed by the same
 //! `RustHandle<T>` (`tool/templates/dotnet/RustHandle.cs.jinja`) — a class that
-//! holds the pointer, destructor, edges, lifetime references, and borrow state.
+//! combines a SafeHandle-owned native resource with a separate borrow ledger.
 //! Opaques marked `manually_disposable` implement `IDisposable`. The generator
 //! requires the attribute when a method returns a mutable borrow, an owned
 //! opaque that borrows from an input, an opaque that pins a managed slice, or
 //! a view that retains a manually disposable opaque. The last rule is
 //! transitive: every returned view in that retention chain must be manually
 //! disposable. A plain owned opaque and a shared view of a non-disposable
-//! source do not require the attribute. Every opaque keeps a finalizer as a
-//! fallback. Consumers should dispose owned-borrowing returns before mutating
-//! their source.
+//! source do not require the attribute. The internal SafeHandle provides
+//! finalizer fallback. Consumers should dispose owned-borrowing returns before
+//! mutating their source.
 //! Slices, `&DiplomatStr` (unvalidated UTF-8) and `&DiplomatStr16` pin
 //! zero-copy; a validated `&str` still copies, since only a transcode from a
 //! real `System.String` can guarantee well-formed UTF-8. Callbacks are
@@ -77,14 +77,14 @@
 //! Pins and transferred borrow leases live on that handle, not on a separate
 //! wrapper field. Every opaque exposes `Lease(BorrowKind)`.
 //!
-//! Each `BorrowLease<T>` owns both a lifetime reference and a shared/exclusive mode.
-//! Opening a lease first adds the reference, then changes the borrow state. Failure
-//! rolls both changes back. A returned borrowed value transfers that same lease
-//! into its edge array instead of creating a second lifetime-only token.
+//! Each `BorrowLease<T>` owns both a SafeHandle reference and a shared/exclusive mode.
+//! Opening a lease first calls `DangerousAddRef`, then changes the borrow state.
+//! Failure rolls both changes back. A returned borrowed value transfers that same
+//! lease into its edge array instead of creating a second lifetime-only token.
 //!
-//! Cleanup order in `RustHandle<T>.ReleaseReference()` (once the reference count reaches
-//! zero): run the native destructor/Rust `Drop` first, then dispose every
-//! edge. Pins and borrow leases both implement `IDisposable`. This ensures a
+//! Cleanup order in `RustHandle<T>.ReleaseHandle()`: run the native
+//! destructor/Rust `Drop` first, then dispose every edge. Pins and borrow
+//! leases both implement `IDisposable`. This ensures a
 //! dependent's own Rust destructor always finishes reading whatever it
 //! borrowed before that source can be destroyed, and that a wrapper's own
 //! pinned buffers are never released before its own destructor has read them
@@ -1516,19 +1516,10 @@ mod test {
         );
     }
 
-    // Regression test for the pin-lifetime bug: a wrapper's own pinned input
-    // buffers must only be unpinned once the SHARED refcount reaches zero —
-    // i.e. strictly after this value's own Rust destructor actually runs,
-    // even when that destructor call is deferred behind a still-outstanding
-    // RC dependent rather than invoked by this wrapper's own owner-release
-    // call. Before the fix, an opaque's `Cleanup()` unpinned its own
-    // `_edges` unconditionally right after calling `_inner.ReleaseOwnerReference()`,
-    // regardless of whether that specific call was the one that actually
-    // ran the destructor — so a deferred destructor (because some other
-    // dependent still held a reference) could read an already-unpinned,
-    // possibly-moved buffer.
+    // A SafeHandle state owns both the Rust destructor and its edges so a
+    // deferred destructor cannot observe an already-released pin or source.
     #[test]
-    fn generated_rc_runtime_unpins_only_after_its_own_destructor_runs() {
+    fn generated_safehandle_runtime_releases_edges_after_its_own_destructor() {
         let tk_stream = quote! {
             #[diplomat::bridge]
             mod ffi {
@@ -1558,38 +1549,35 @@ mod test {
             .get("RustHandle.cs")
             .expect("expected RustHandle.cs output");
 
-        // The combined edges array must be a constructor parameter of
-        // `RustHandle<T>` itself (not a separately-released field on
-        // the generated wrapper), so both a wrapper's own pins and any
-        // transferred dependency leases live behind the exact same
-        // refcount-reaching-zero gate as the Rust destructor.
         assert!(
-            rust_handle.contains("private RustHandle(")
-                && rust_handle.contains("Ownership ownership,")
-                && rust_handle.contains("object[] edges"),
-            "edges must be threaded into RustHandle's own constructor:\n{rust_handle}"
+            rust_handle.contains("class RustHandle<T> : SafeHandle")
+                && rust_handle.contains("private readonly RustDestructor<T>? _destructor;")
+                && rust_handle.contains("private object[] _edges;")
+                && rust_handle.contains("private BorrowLedger _borrows;")
+                && rust_handle.contains(
+                    "return new RustHandle<T>(ptr, destructor, ownership, capturedEdges);"
+                ),
+            "one SafeHandle must own the destructor, edges, and borrow ledger:\n{rust_handle}"
         );
 
-        // Inside `ReleaseReference()`, the destructor call must textually precede
-        // the edges-disposal loop, and both must be reachable only from the
-        // refcount-reaches-zero branch — never unconditionally on every
-        // release call.
-        let refcount_zero_branch = rust_handle
-            .find("if (!_references.DecrementAndIsZero())")
-            .expect("ReleaseReference() should return unless the reference count just hit zero");
-        let destructor_at = rust_handle.find("_destructor(ptr);").expect(
-            "ReleaseReference() should call the destructor once the reference count hits zero",
-        );
-        let unpin_at = rust_handle
-            .find("(edge as IDisposable)?.Dispose();")
-            .expect(
-            "ReleaseReference() should dispose this wrapper's own edges (pins and dependencies)",
+        let release_handle_at = rust_handle
+            .find("protected override bool ReleaseHandle()")
+            .expect("the SafeHandle state should own final cleanup");
+        let destructor_at = rust_handle[release_handle_at..]
+            .find("_destructor((T*)pointer);")
+            .map(|offset| release_handle_at + offset)
+            .expect("ReleaseHandle() should call the Rust destructor");
+        let release_edges_at = rust_handle[destructor_at..]
+            .find("ReleaseEdges();")
+            .map(|offset| destructor_at + offset)
+            .expect("ReleaseHandle() should release pins and dependencies");
+        assert!(
+            release_handle_at < destructor_at && destructor_at < release_edges_at,
+            "ReleaseHandle() must run the Rust destructor before releasing its edges:\n{rust_handle}"
         );
         assert!(
-            refcount_zero_branch < destructor_at && destructor_at < unpin_at,
-            "the destructor must run, in order, strictly between the \
-             refcount-zero check and the edges-disposal sweep — both gated \
-             on the SAME zero-refcount branch, not on every ReleaseOwnerReference() call:\n{rust_handle}"
+            rust_handle.contains("(edge as IDisposable)?.Dispose();"),
+            "SafeHandle cleanup must dispose pins and dependencies:\n{rust_handle}"
         );
 
         // No opaque wrapper should do its own separate pin-disposal — that
@@ -1805,10 +1793,9 @@ mod test {
         );
     }
 
-    // Rust's Drop may still read the buffer, so the unpin lives behind the
-    // RustHandle's own destruction seam, gated on the refcount
-    // reaching zero — never in a holder finalizer, and never unconditionally
-    // on this wrapper's own Cleanup().
+    // Rust's Drop may still read the buffer, so SafeHandle releases the pin
+    // only after the native destructor — never in a holder finalizer or the
+    // public wrapper's Cleanup().
     #[test]
     fn owned_return_borrowing_byte_slice_unpins_on_dispose() {
         let tk_stream = quote! {
@@ -2822,7 +2809,7 @@ mod test {
             my_string.contains(
                 "new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { selfLease })"
             ),
-            "the returned view should retain `this` as an RC dependency:\n{my_string}"
+            "the returned view should retain `this` as a lifetime dependency:\n{my_string}"
         );
         assert!(
             my_string
@@ -2907,7 +2894,7 @@ mod test {
             buffer.contains(
                 "new DiplomatBorrowedSpan<uint>(result.Ptr, result.Len, new object[] { selfLease })"
             ),
-            "the returned view should retain `this` as an RC dependency:\n{buffer}"
+            "the returned view should retain `this` as a lifetime dependency:\n{buffer}"
         );
     }
 
@@ -3126,13 +3113,14 @@ mod test {
         let plain = files.get("Plain.cs").expect("expected Plain.cs output");
         assert!(!plain.contains("IDisposable"));
         assert!(!plain.contains("public void Dispose()"));
+        assert!(!plain.contains("~Plain()"));
+        let rust_handle = files
+            .get("RustHandle.cs")
+            .expect("expected RustHandle.cs output");
         assert!(
-            plain.contains("private void Cleanup()")
-                && plain.contains("~Plain()")
-                && plain.contains("try")
-                && plain.contains("Cleanup();")
-                && plain.contains("catch"),
-            "every opaque should keep the finalizer fallback through Cleanup:\n{plain}"
+            rust_handle.contains("class RustHandle<T> : SafeHandle")
+                && rust_handle.contains("protected override bool ReleaseHandle()"),
+            "the internal SafeHandle must provide finalizer fallback:\n{rust_handle}"
         );
     }
 
@@ -3180,13 +3168,9 @@ mod test {
         assert!(
             !finalizer_only.contains("IDisposable")
                 && !finalizer_only.contains("public void Dispose()")
-                && !finalizer_only.contains("GC.SuppressFinalize(this);"),
+                && !finalizer_only.contains("GC.SuppressFinalize(this);")
+                && !finalizer_only.contains("~FinalizerOnly()"),
             "unmarked opaque must expose only finalizer-backed cleanup:\n{finalizer_only}"
-        );
-        assert!(
-            finalizer_only.contains("private void Cleanup()")
-                && finalizer_only.contains("~FinalizerOnly()"),
-            "unmarked opaque must keep private cleanup and the finalizer fallback:\n{finalizer_only}"
         );
 
         let manual = files.get("Manual.cs").expect("expected Manual.cs output");
@@ -3197,12 +3181,9 @@ mod test {
         assert!(
             manual.contains("public void Dispose()")
                 && manual.contains("Cleanup();")
-                && manual.contains("GC.SuppressFinalize(this);"),
-            "the standard Dispose must suppress finalization:\n{manual}"
-        );
-        assert!(
-            manual.contains("~Manual()") && manual.contains("try") && manual.contains("catch"),
-            "marked opaque must keep the finalizer fallback:\n{manual}"
+                && !manual.contains("GC.SuppressFinalize(this);")
+                && !manual.contains("~Manual()"),
+            "Dispose must close the SafeHandle-backed state without a wrapper finalizer:\n{manual}"
         );
         assert!(
             manual.contains("public void Ping()")
@@ -3322,8 +3303,7 @@ mod test {
         assert!(
             !gated.contains("IDisposable")
                 && !gated.contains("public void Dispose()")
-                && gated.contains("private void Cleanup()")
-                && gated.contains("~Gated()"),
+                && !gated.contains("~Gated()"),
             "dotnet-disabled manually_disposable attr must keep finalizer-only output:\n{gated}"
         );
     }

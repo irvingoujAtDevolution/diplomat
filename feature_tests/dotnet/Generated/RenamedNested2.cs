@@ -64,15 +64,4 @@ public partial class RenamedNested2
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~RenamedNested2()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

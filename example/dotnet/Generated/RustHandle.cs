@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Somelib.Diplomat;
@@ -24,60 +25,84 @@ internal enum Ownership
 }
 
 /// <summary>
-/// Tracks the native lifetime and active borrow mode for one opaque value.
-/// The initial reference belongs to the wrapper. Each borrow lease adds one reference.
+/// Tracks the native resource and active borrow mode for one opaque value.
 /// </summary>
 /// <remarks>
-/// Two ledgers live in this one object: <see cref="ReferenceCounter"/> counts who still
-/// needs the native value alive, and <see cref="BorrowLedger"/> tracks who is
-/// borrowing it right now. They are not separate objects on purpose. C# gives no
-/// static guarantee that a borrow ends before the wrapper it came from dies: a
-/// view can outlive its source wrapper, and finalizers run in any order. So the
-/// one decision that needs both answers — may this handle let go of its edges
-/// yet — is made here, from both ledgers: at the last reference
-/// (<see cref="ReleaseReference"/>), and for an exclusive view once its scope has ended
-/// and no call is in flight (<see cref="ReleaseScopedEdgesIfReady"/>). When the
-/// last reference ends, this runs the native destructor before releasing the
-/// value's dependency edges.
+/// <see cref="SafeHandle"/> owns native lifetime and cleanup ordering.
+/// <see cref="BorrowLedger"/> enforces Rust's shared/exclusive rules.
 /// </remarks>
-internal sealed unsafe class RustHandle<T> where T : unmanaged
+internal sealed unsafe class RustHandle<T> : SafeHandle where T : unmanaged
 {
-    private T* _ptr;
     private readonly RustDestructor<T>? _destructor;
     private object[] _edges;
+    private IntPtr _pointer;
+    private int _cleanupArmed;
     private readonly Ownership _ownership;
-    // Both ledgers must stay mutable fields: C# calls a method on a readonly
-    // struct field through a defensive copy, so the atomics would update the copy.
-    private ReferenceCounter _references = ReferenceCounter.Initial;
     private BorrowLedger _borrows;
 
     private RustHandle(
         T* ptr,
         RustDestructor<T>? destructor,
         Ownership ownership,
-        object[] edges
-    )
+        object[] edges)
+        : base(IntPtr.Zero, ownsHandle: true)
     {
-        _ptr = ptr;
         _destructor = destructor;
+        _edges = edges;
+        _pointer = (IntPtr)ptr;
+        _cleanupArmed = 1;
         _ownership = ownership;
-        _edges = CaptureEdges(edges, versioned: ownership == Ownership.SharedView);
+        SetHandle((IntPtr)ptr);
     }
+
+    public override bool IsInvalid => Volatile.Read(ref _cleanupArmed) == 0;
 
     /// The C# side owns the pointer and will run its destructor on release.
     internal static RustHandle<T> Owned(T* ptr, RustDestructor<T> destructor) =>
-        new RustHandle<T>(ptr, destructor, Ownership.Owned, System.Array.Empty<object>());
+        Create(ptr, destructor, Ownership.Owned, System.Array.Empty<object>());
 
     /// Owned handle that also roots pins and/or borrow leases in <paramref name="edges"/>.
     internal static RustHandle<T> Owned(T* ptr, RustDestructor<T> destructor, object[] edges) =>
-        new RustHandle<T>(ptr, destructor, Ownership.Owned, edges);
+        Create(ptr, destructor, Ownership.Owned, edges);
 
     /// Rust still owns the pointer; release never runs a destructor. Edges root
     /// what the borrowed value depends on.
     internal static RustHandle<T> Borrowed(T* ptr, Ownership ownership, object[] edges) =>
-        new RustHandle<T>(ptr, null, ownership, edges);
+        Create(ptr, null, ownership, edges);
 
-    internal T* Ptr => _ptr;
+    internal T* Ptr => (T*)Volatile.Read(ref _pointer);
+
+    private static RustHandle<T> Create(
+        T* ptr,
+        RustDestructor<T>? destructor,
+        Ownership ownership,
+        object[] edges)
+    {
+        object[] capturedEdges = edges;
+        try
+        {
+            capturedEdges = CaptureEdges(
+                edges,
+                versioned: ownership == Ownership.SharedView);
+            return new RustHandle<T>(ptr, destructor, ownership, capturedEdges);
+        }
+        catch
+        {
+            try
+            {
+                if (ptr != null && destructor is not null)
+                {
+                    destructor(ptr);
+                }
+            }
+            finally
+            {
+                ReleaseEdgesNoThrow(capturedEdges);
+            }
+
+            throw;
+        }
+    }
 
     private static object[] CaptureEdges(object[] edges, bool versioned)
     {
@@ -96,9 +121,6 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
 
     internal bool IsScopeEnded => _borrows.IsScopeEnded;
 
-    // A lease is a reference plus a borrow, taken in that order so the value cannot
-    // be destroyed between the two steps. Either step failing hands back what
-    // the other took.
     internal BorrowLease<T> Lease(BorrowKind kind)
     {
         if (kind == BorrowKind.Exclusive && _ownership == Ownership.SharedView)
@@ -106,19 +128,38 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
             throw new InvalidOperationException("This wrapper only carries a shared borrow.");
         }
 
-        _references.IncrementUnlessZero();
+        bool addedReference = false;
         try
         {
-            return OpenBorrowLease(kind);
+            DangerousAddRef(ref addedReference);
+            if (!addedReference)
+            {
+                throw new ObjectDisposedException(typeof(T).Name);
+            }
+
+            return OpenBorrowLease(kind, releaseReference: true);
         }
         catch
         {
-            ReleaseReference();
+            if (addedReference)
+            {
+                DangerousRelease();
+            }
             throw;
         }
     }
 
-    private BorrowLease<T> OpenBorrowLease(BorrowKind kind)
+    internal BorrowLease<T> LeaseRetained(BorrowKind kind)
+    {
+        if (kind == BorrowKind.Exclusive && _ownership == Ownership.SharedView)
+        {
+            throw new InvalidOperationException("This wrapper only carries a shared borrow.");
+        }
+
+        return OpenBorrowLease(kind, releaseReference: false);
+    }
+
+    private BorrowLease<T> OpenBorrowLease(BorrowKind kind, bool releaseReference)
     {
         _borrows.Enter(kind);
         try
@@ -129,7 +170,7 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
                     "This borrowed view was invalidated by mutation of its source."
                 );
             }
-            return new BorrowLease<T>(this, kind, LeaseDependencies());
+            return new BorrowLease<T>(this, kind, LeaseDependencies(), releaseReference);
         }
         catch
         {
@@ -143,7 +184,7 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         List<IBorrowLease>? acquired = null;
         try
         {
-            foreach (object edge in _edges)
+            foreach (object edge in Volatile.Read(ref _edges))
             {
                 if (edge is IVersionedReference dependency)
                 {
@@ -166,10 +207,13 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         }
     }
 
-    internal void ReleaseBorrow(BorrowKind kind)
+    internal void ReleaseBorrow(BorrowKind kind, bool releaseReference)
     {
         ExitBorrowKeepingReference(kind);
-        ReleaseReference();
+        if (releaseReference)
+        {
+            ReleaseReference();
+        }
     }
 
     /// Hands the borrow back but keeps the lifetime reference. Returns the version
@@ -181,7 +225,7 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         return version;
     }
 
-    /// Ends the wrapper's own reference; an exclusive view also ends its scope.
+    /// Closes the wrapper's handle; an exclusive view also ends its scope.
     internal void ReleaseOwnerReference()
     {
         if (_ownership == Ownership.ExclusiveView && _borrows.EndScope())
@@ -189,26 +233,10 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
             ReleaseScopedEdgesIfReady();
         }
 
-        ReleaseReference();
+        Dispose();
     }
 
-    /// Releases one lifetime reference; the last one runs the destructor, then the edges.
-    internal void ReleaseReference()
-    {
-        if (!_references.DecrementAndIsZero())
-        {
-            return;
-        }
-
-        T* ptr = _ptr;
-        _ptr = null;
-        if (ptr != null && _destructor is not null)
-        {
-            _destructor(ptr);
-        }
-
-        ReleaseEdges();
-    }
+    internal void ReleaseReference() => DangerousRelease();
 
     // An exclusive view's edges hold its source borrowed. They may go only once
     // the view is both disposed and idle; whichever of those happens second
@@ -224,46 +252,55 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
     private void ReleaseEdges()
     {
         object[] edges = Interlocked.Exchange(ref _edges, System.Array.Empty<object>());
+        ReleaseEdgesNoThrow(edges);
+    }
+
+    private static void ReleaseEdgesNoThrow(object[] edges)
+    {
         foreach (object edge in edges)
         {
-            (edge as IDisposable)?.Dispose();
+            try
+            {
+                (edge as IDisposable)?.Dispose();
+            }
+            catch
+            {
+            }
         }
     }
 
-    /// <summary>
-    /// Counts who still needs the native value alive: the wrapper, every active
-    /// lease, and every token a dependent holds. Zero means the destructor may run.
-    /// </summary>
-    private struct ReferenceCounter
+    protected override bool ReleaseHandle()
     {
-        private int _count;
-
-        private ReferenceCounter(int count)
+        try
         {
-            _count = count;
-        }
-
-        internal static ReferenceCounter Initial => new ReferenceCounter(1);
-
-        internal void IncrementUnlessZero()
-        {
-            while (true)
+            if (Interlocked.Exchange(ref _cleanupArmed, 0) != 0)
             {
-                int current = Volatile.Read(ref _count);
-                if (current == 0)
+                IntPtr pointer = Interlocked.Exchange(ref _pointer, IntPtr.Zero);
+                try
                 {
-                    throw new ObjectDisposedException(typeof(T).Name);
+                    if (pointer != IntPtr.Zero && _destructor is not null)
+                    {
+                        _destructor((T*)pointer);
+                    }
                 }
-
-                if (Interlocked.CompareExchange(ref _count, current + 1, current) == current)
+                catch
                 {
-                    return;
+                }
+                finally
+                {
+                    ReleaseEdges();
                 }
             }
         }
+        catch
+        {
+        }
+        finally
+        {
+            handle = IntPtr.Zero;
+        }
 
-        /// True when this was the last reference.
-        internal bool DecrementAndIsZero() => Interlocked.Decrement(ref _count) == 0;
+        return true;
     }
 
     /// <summary>

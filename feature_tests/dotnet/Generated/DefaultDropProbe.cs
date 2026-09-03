@@ -92,15 +92,4 @@ public partial class DefaultDropProbe
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~DefaultDropProbe()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

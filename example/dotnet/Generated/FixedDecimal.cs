@@ -114,15 +114,4 @@ public partial class FixedDecimal
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~FixedDecimal()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

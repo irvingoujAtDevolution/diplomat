@@ -64,15 +64,4 @@ public partial class RenamedTestOpaque
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~RenamedTestOpaque()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }

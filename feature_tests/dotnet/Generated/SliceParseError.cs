@@ -64,15 +64,4 @@ public partial class SliceParseError
             inner?.ReleaseOwnerReference();
         }
     }
-
-    ~SliceParseError()
-    {
-        try
-        {
-            Cleanup();
-        }
-        catch
-        {
-        }
-    }
 }
