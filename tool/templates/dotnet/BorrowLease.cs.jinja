@@ -52,7 +52,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
     public ILifetimeEdge IntoVersionedEdge()
     {
         RustHandle<T> owner = TakeOwner();
-        long mutationVersion = owner.ExitBorrowKeepingReference(_kind);
+        MutationVersion mutationVersion = owner.ExitBorrowKeepingReference(_kind);
         try
         {
             ReleaseDependencies(TakeDependencies());
@@ -119,9 +119,9 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
     private sealed class VersionedReference : IVersionedReference
     {
         private RustHandle<T>? _owner;
-        private readonly long _expectedMutationVersion;
+        private readonly MutationVersion _expectedMutationVersion;
 
-        internal VersionedReference(RustHandle<T> owner, long mutationVersion)
+        internal VersionedReference(RustHandle<T> owner, MutationVersion mutationVersion)
         {
             _owner = owner;
             _expectedMutationVersion = mutationVersion;

@@ -29,6 +29,18 @@ internal enum WrapperKind
     ExclusiveView,
 }
 
+internal readonly struct MutationVersion
+{
+    private readonly long _value;
+
+    internal MutationVersion(long value)
+    {
+        _value = value;
+    }
+
+    internal bool Equals(MutationVersion other) => _value == other._value;
+}
+
 internal struct LifetimeEdges
 {
     private ILifetimeEdge?[] _edges;
@@ -118,8 +130,8 @@ internal struct BorrowLedger
 
     internal bool IsScopeOpen() => Volatile.Read(ref _scopeEnded) == 0;
 
-    internal bool IsCurrent(long mutationVersion) =>
-        IsScopeOpen() && _mutations.Read() == mutationVersion;
+    internal bool IsCurrent(MutationVersion mutationVersion) =>
+        IsScopeOpen() && _mutations.Read().Equals(mutationVersion);
 
     internal bool CanReleaseScopedEdges() =>
         !IsScopeOpen() && Volatile.Read(ref _state) == Free;
@@ -153,16 +165,16 @@ internal struct BorrowLedger
         }
     }
 
-    internal long Exit(BorrowKind kind)
+    internal MutationVersion Exit(BorrowKind kind)
     {
         if (kind == BorrowKind.Shared)
         {
-            long version = _mutations.Read();
+            MutationVersion version = _mutations.Read();
             Interlocked.Decrement(ref _state);
             return version;
         }
 
-        long nextVersion = _mutations.Advance();
+        MutationVersion nextVersion = _mutations.Advance();
         Volatile.Write(ref _state, Free);
         return nextVersion;
     }
@@ -171,9 +183,10 @@ internal struct BorrowLedger
     {
         private long _version;
 
-        internal long Read() => Volatile.Read(ref _version);
+        internal MutationVersion Read() => new MutationVersion(Volatile.Read(ref _version));
 
-        internal long Advance() => Interlocked.Increment(ref _version);
+        internal MutationVersion Advance() =>
+            new MutationVersion(Interlocked.Increment(ref _version));
     }
 }
 
@@ -351,7 +364,7 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         }
     }
 
-    internal BorrowLease<T>? TryLeaseCurrentVersion(long mutationVersion)
+    internal BorrowLease<T>? TryLeaseCurrentVersion(MutationVersion mutationVersion)
     {
         if (!_borrows.IsCurrent(mutationVersion))
         {
@@ -376,7 +389,7 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
 
     /// Hands the borrow back but keeps the lifetime reference. Returns the version
     /// a view created from this borrow has to check against.
-    internal long ExitBorrowKeepingReference(BorrowKind kind) =>
+    internal MutationVersion ExitBorrowKeepingReference(BorrowKind kind) =>
         ExitBorrow(kind);
 
     /// Closes the wrapper's handle; an exclusive view also ends its scope.
@@ -405,9 +418,9 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         }
     }
 
-    private long ExitBorrow(BorrowKind kind)
+    private MutationVersion ExitBorrow(BorrowKind kind)
     {
-        long version = _borrows.Exit(kind);
+        MutationVersion version = _borrows.Exit(kind);
         ReleaseScopedEdgesIfReady();
         return version;
     }
