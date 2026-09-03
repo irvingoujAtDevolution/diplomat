@@ -34,17 +34,17 @@ public partial class {{ name }}{% if manually_disposable %} : IDisposable{% endi
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe {{ name }}(Raw.{{ name }}* handle, params object[] edges)
+    internal unsafe {{ name }}(Raw.{{ name }}* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.{{ name }}>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe {{ name }}(
         Raw.{{ name }}* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.{{ name }}>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.{{ name }}>.Borrowed(handle, kind, edges);
     }
 
     {#- One idiomatic method per HIR method. `DiplomatWrite`-returning
@@ -80,7 +80,7 @@ public partial class {{ name }}{% if manually_disposable %} : IDisposable{% endi
         {
             RustHandle<Raw.{{ name }}>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 

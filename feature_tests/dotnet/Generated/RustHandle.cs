@@ -10,13 +10,18 @@ namespace Somelib.Diplomat;
 /// Frees a Rust-owned <typeparamref name="T"/> by calling its native destructor.
 internal unsafe delegate void RustDestructor<T>(T* ptr) where T : unmanaged;
 
+internal interface ILifetimeEdge
+{
+    void Release();
+}
+
 /// <summary>
 /// What a wrapper is to its native value: the C# stand-in for <c>Box&lt;T&gt;</c>,
 /// <c>&amp;T</c>, or <c>&amp;mut T</c>. Set once at construction.
 /// </summary>
-internal enum Ownership
+internal enum WrapperKind
 {
-    /// <c>Box&lt;T&gt;</c>: runs the destructor at the last reference and may take any lease.
+    /// A wrapper around <c>Box&lt;T&gt;</c>; may take any lease.
     Owned,
     /// <c>&amp;T</c>: edges are versioned, and an exclusive lease is refused.
     SharedView,
@@ -24,167 +29,53 @@ internal enum Ownership
     ExclusiveView,
 }
 
-/// <summary>
-/// Tracks the native resource and active borrow mode for one opaque value.
-/// </summary>
-/// <remarks>
-/// <see cref="SafeHandle"/> owns native lifetime and cleanup ordering.
-/// <see cref="BorrowLedger"/> enforces Rust's shared/exclusive rules.
-/// </remarks>
-internal sealed unsafe class RustHandle<T> : SafeHandle where T : unmanaged
+internal struct LifetimeState
 {
-    private readonly RustDestructor<T>? _destructor;
-    private object[] _edges;
-    private IntPtr _pointer;
-    private int _cleanupArmed;
-    private readonly Ownership _ownership;
+    private ILifetimeEdge?[] _edges;
+    private readonly WrapperKind _wrapperKind;
     private BorrowLedger _borrows;
 
-    private RustHandle(
-        T* ptr,
-        RustDestructor<T>? destructor,
-        Ownership ownership,
-        object[] edges)
-        : base(IntPtr.Zero, ownsHandle: true)
+    internal LifetimeState(WrapperKind kind, ILifetimeEdge?[] edges)
     {
-        _destructor = destructor;
+        _wrapperKind = kind;
         _edges = edges;
-        _pointer = (IntPtr)ptr;
-        _cleanupArmed = 1;
-        _ownership = ownership;
-        SetHandle((IntPtr)ptr);
-    }
-
-    public override bool IsInvalid => Volatile.Read(ref _cleanupArmed) == 0;
-
-    /// The C# side owns the pointer and will run its destructor on release.
-    internal static RustHandle<T> Owned(T* ptr, RustDestructor<T> destructor) =>
-        Create(ptr, destructor, Ownership.Owned, System.Array.Empty<object>());
-
-    /// Owned handle that also roots pins and/or borrow leases in <paramref name="edges"/>.
-    internal static RustHandle<T> Owned(T* ptr, RustDestructor<T> destructor, object[] edges) =>
-        Create(ptr, destructor, Ownership.Owned, edges);
-
-    /// Rust still owns the pointer; release never runs a destructor. Edges root
-    /// what the borrowed value depends on.
-    internal static RustHandle<T> Borrowed(T* ptr, Ownership ownership, object[] edges) =>
-        Create(ptr, null, ownership, edges);
-
-    internal T* Ptr => (T*)Volatile.Read(ref _pointer);
-
-    private static RustHandle<T> Create(
-        T* ptr,
-        RustDestructor<T>? destructor,
-        Ownership ownership,
-        object[] edges)
-    {
-        object[] capturedEdges = edges;
-        try
-        {
-            capturedEdges = CaptureEdges(
-                edges,
-                versioned: ownership == Ownership.SharedView);
-            return new RustHandle<T>(ptr, destructor, ownership, capturedEdges);
-        }
-        catch
-        {
-            try
-            {
-                if (ptr != null && destructor is not null)
-                {
-                    destructor(ptr);
-                }
-            }
-            finally
-            {
-                ReleaseEdgesNoThrow(capturedEdges);
-            }
-
-            throw;
-        }
-    }
-
-    private static object[] CaptureEdges(object[] edges, bool versioned)
-    {
+        _borrows = default;
+        bool versioned = kind == WrapperKind.SharedView;
         for (int i = 0; i < edges.Length; i++)
         {
             if (edges[i] is IBorrowLease lease)
             {
-                edges[i] = versioned ? lease.TransferVersioned() : lease.Transfer();
+                if (versioned)
+                {
+                    edges[i] = lease.IntoVersionedEdge();
+                }
+                else
+                {
+                    lease.MoveToEdge();
+                }
             }
         }
-
-        return edges;
     }
 
     internal long Version => _borrows.Version;
 
     internal bool IsScopeEnded => _borrows.IsScopeEnded;
 
-    internal BorrowLease<T> Lease(BorrowKind kind)
+    internal void Enter(BorrowKind borrowKind)
     {
-        if (kind == BorrowKind.Exclusive && _ownership == Ownership.SharedView)
+        if (borrowKind == BorrowKind.Exclusive && _wrapperKind == WrapperKind.SharedView)
         {
             throw new InvalidOperationException("This wrapper only carries a shared borrow.");
         }
-
-        bool addedReference = false;
-        try
-        {
-            DangerousAddRef(ref addedReference);
-            if (!addedReference)
-            {
-                throw new ObjectDisposedException(typeof(T).Name);
-            }
-
-            return OpenBorrowLease(kind, releaseReference: true);
-        }
-        catch
-        {
-            if (addedReference)
-            {
-                DangerousRelease();
-            }
-            throw;
-        }
+        _borrows.Enter(borrowKind);
     }
 
-    internal BorrowLease<T> LeaseRetained(BorrowKind kind)
-    {
-        if (kind == BorrowKind.Exclusive && _ownership == Ownership.SharedView)
-        {
-            throw new InvalidOperationException("This wrapper only carries a shared borrow.");
-        }
-
-        return OpenBorrowLease(kind, releaseReference: false);
-    }
-
-    private BorrowLease<T> OpenBorrowLease(BorrowKind kind, bool releaseReference)
-    {
-        _borrows.Enter(kind);
-        try
-        {
-            if (_borrows.IsScopeEnded)
-            {
-                throw new InvalidOperationException(
-                    "This borrowed view was invalidated by mutation of its source."
-                );
-            }
-            return new BorrowLease<T>(this, kind, LeaseDependencies(), releaseReference);
-        }
-        catch
-        {
-            ExitBorrowKeepingReference(kind);
-            throw;
-        }
-    }
-
-    private IBorrowLease[] LeaseDependencies()
+    internal IBorrowLease[] LeaseDependencies()
     {
         List<IBorrowLease>? acquired = null;
         try
         {
-            foreach (object edge in Volatile.Read(ref _edges))
+            foreach (ILifetimeEdge? edge in Volatile.Read(ref _edges))
             {
                 if (edge is IVersionedReference dependency)
                 {
@@ -200,47 +91,36 @@ internal sealed unsafe class RustHandle<T> : SafeHandle where T : unmanaged
             {
                 for (int i = acquired.Count - 1; i >= 0; i--)
                 {
-                    acquired[i].Dispose();
+                    acquired[i].Release();
                 }
             }
             throw;
         }
     }
 
-    internal void ReleaseBorrow(BorrowKind kind, bool releaseReference)
-    {
-        ExitBorrowKeepingReference(kind);
-        if (releaseReference)
-        {
-            ReleaseReference();
-        }
-    }
-
-    /// Hands the borrow back but keeps the lifetime reference. Returns the version
-    /// a view created from this borrow has to check against.
-    internal long ExitBorrowKeepingReference(BorrowKind kind)
+    internal long ExitBorrow(BorrowKind kind)
     {
         long version = _borrows.Exit(kind);
         ReleaseScopedEdgesIfReady();
         return version;
     }
 
-    /// Closes the wrapper's handle; an exclusive view also ends its scope.
-    internal void ReleaseOwnerReference()
+    internal void EndWrapperScope()
     {
-        if (_ownership == Ownership.ExclusiveView && _borrows.EndScope())
+        if (_wrapperKind == WrapperKind.ExclusiveView && _borrows.EndScope())
         {
             ReleaseScopedEdgesIfReady();
         }
-
-        Dispose();
     }
 
-    internal void ReleaseReference() => DangerousRelease();
+    internal void ReleaseEdges()
+    {
+        ILifetimeEdge?[] edges = Interlocked.Exchange(
+            ref _edges,
+            System.Array.Empty<ILifetimeEdge?>());
+        ReleaseEdgesNoThrow(edges);
+    }
 
-    // An exclusive view's edges hold its source borrowed. They may go only once
-    // the view is both disposed and idle; whichever of those happens second
-    // does the release.
     private void ReleaseScopedEdgesIfReady()
     {
         if (_borrows.IsScopeEnded && _borrows.IsFree)
@@ -249,58 +129,18 @@ internal sealed unsafe class RustHandle<T> : SafeHandle where T : unmanaged
         }
     }
 
-    private void ReleaseEdges()
+    internal static void ReleaseEdgesNoThrow(ILifetimeEdge?[] edges)
     {
-        object[] edges = Interlocked.Exchange(ref _edges, System.Array.Empty<object>());
-        ReleaseEdgesNoThrow(edges);
-    }
-
-    private static void ReleaseEdgesNoThrow(object[] edges)
-    {
-        foreach (object edge in edges)
+        foreach (ILifetimeEdge? edge in edges)
         {
             try
             {
-                (edge as IDisposable)?.Dispose();
+                edge?.Release();
             }
             catch
             {
             }
         }
-    }
-
-    protected override bool ReleaseHandle()
-    {
-        try
-        {
-            if (Interlocked.Exchange(ref _cleanupArmed, 0) != 0)
-            {
-                IntPtr pointer = Interlocked.Exchange(ref _pointer, IntPtr.Zero);
-                try
-                {
-                    if (pointer != IntPtr.Zero && _destructor is not null)
-                    {
-                        _destructor((T*)pointer);
-                    }
-                }
-                catch
-                {
-                }
-                finally
-                {
-                    ReleaseEdges();
-                }
-            }
-        }
-        catch
-        {
-        }
-        finally
-        {
-            handle = IntPtr.Zero;
-        }
-
-        return true;
     }
 
     /// <summary>
@@ -372,4 +212,213 @@ internal sealed unsafe class RustHandle<T> : SafeHandle where T : unmanaged
             return nextVersion;
         }
     }
+}
+
+/// <summary>
+/// Owns the native pointer when a Rust destructor is present.
+/// </summary>
+internal sealed unsafe class NativeHandle<T> : SafeHandle where T : unmanaged
+{
+    private readonly RustDestructor<T>? _destructor;
+    private readonly RustHandle<T> _owner;
+
+    internal NativeHandle(
+        T* ptr,
+        RustDestructor<T>? destructor,
+        RustHandle<T> owner)
+        : base(
+            invalidHandleValue: IntPtr.Zero,
+            ownsHandle: destructor is not null)
+    {
+        _destructor = destructor;
+        _owner = owner;
+        SetHandle((IntPtr)ptr);
+    }
+
+    public override bool IsInvalid => handle == IntPtr.Zero;
+
+    internal T* Ptr => (T*)handle;
+
+    internal bool IsBorrowedClosed => _destructor is null && IsClosed;
+
+    protected override bool ReleaseHandle()
+    {
+        try
+        {
+            _destructor!((T*)handle);
+        }
+        catch
+        {
+        }
+        finally
+        {
+            _owner.ReleaseEdgesAfterDrop();
+            handle = IntPtr.Zero;
+        }
+
+        return true;
+    }
+}
+
+/// <summary>
+/// Coordinates native calls, dependency edges, and Rust borrow rules.
+/// </summary>
+internal sealed unsafe class RustHandle<T> where T : unmanaged
+{
+    private readonly NativeHandle<T> _native;
+    private LifetimeState _lifetime;
+
+    private RustHandle(
+        T* ptr,
+        RustDestructor<T>? destructor,
+        LifetimeState lifetime)
+    {
+        _lifetime = lifetime;
+        _native = new NativeHandle<T>(ptr, destructor, this);
+        if (destructor is not null)
+        {
+            GC.SuppressFinalize(this);
+        }
+    }
+
+    ~RustHandle()
+    {
+        try
+        {
+            ReleaseWrapper();
+        }
+        catch
+        {
+        }
+    }
+
+    /// The C# side owns the pointer and will run its destructor on release.
+    internal static RustHandle<T> Owned(T* ptr, RustDestructor<T> destructor) =>
+        Create(ptr, destructor, WrapperKind.Owned, System.Array.Empty<ILifetimeEdge?>());
+
+    /// Owned handle that also roots pins and/or borrow leases in <paramref name="edges"/>.
+    internal static RustHandle<T> Owned(
+        T* ptr,
+        RustDestructor<T> destructor,
+        ILifetimeEdge?[] edges) =>
+        Create(ptr, destructor, WrapperKind.Owned, edges);
+
+    /// Rust still owns the pointer; release never runs a destructor. Edges root
+    /// what the borrowed value depends on.
+    internal static RustHandle<T> Borrowed(
+        T* ptr,
+        WrapperKind kind,
+        ILifetimeEdge?[] edges) =>
+        Create(ptr, null, kind, edges);
+
+    internal T* Ptr => _native.Ptr;
+
+    private static RustHandle<T> Create(
+        T* ptr,
+        RustDestructor<T>? destructor,
+        WrapperKind kind,
+        ILifetimeEdge?[] edges)
+    {
+        try
+        {
+            return new RustHandle<T>(
+                ptr,
+                destructor,
+                new LifetimeState(kind, edges));
+        }
+        catch
+        {
+            try
+            {
+                if (ptr != null && destructor is not null)
+                {
+                    destructor(ptr);
+                }
+            }
+            finally
+            {
+                LifetimeState.ReleaseEdgesNoThrow(edges);
+            }
+
+            throw;
+        }
+    }
+
+    internal long Version => _lifetime.Version;
+
+    internal bool IsScopeEnded => _lifetime.IsScopeEnded;
+
+    internal BorrowLease<T> Lease(BorrowKind kind)
+    {
+        bool addedReference = false;
+        _native.DangerousAddRef(ref addedReference);
+        try
+        {
+            return OpenBorrowLease(kind);
+        }
+        catch
+        {
+            ReleaseNativeReference();
+            throw;
+        }
+    }
+
+    private BorrowLease<T> OpenBorrowLease(BorrowKind kind)
+    {
+        _lifetime.Enter(kind);
+        try
+        {
+            if (_lifetime.IsScopeEnded)
+            {
+                throw new InvalidOperationException(
+                    "This borrowed view was invalidated by mutation of its source."
+                );
+            }
+            return new BorrowLease<T>(
+                this,
+                kind,
+                _lifetime.LeaseDependencies());
+        }
+        catch
+        {
+            ExitBorrowKeepingReference(kind);
+            throw;
+        }
+    }
+
+    internal void ReleaseBorrow(BorrowKind kind)
+    {
+        ExitBorrowKeepingReference(kind);
+        ReleaseNativeReference();
+    }
+
+    /// Hands the borrow back but keeps the lifetime reference. Returns the version
+    /// a view created from this borrow has to check against.
+    internal long ExitBorrowKeepingReference(BorrowKind kind) =>
+        _lifetime.ExitBorrow(kind);
+
+    /// Closes the wrapper's handle; an exclusive view also ends its scope.
+    internal void ReleaseWrapper()
+    {
+        _lifetime.EndWrapperScope();
+        _native.Dispose();
+        ReleaseBorrowedEdgesIfClosed();
+        GC.SuppressFinalize(this);
+    }
+
+    internal void ReleaseNativeReference()
+    {
+        _native.DangerousRelease();
+        ReleaseBorrowedEdgesIfClosed();
+    }
+
+    private void ReleaseBorrowedEdgesIfClosed()
+    {
+        if (_native.IsBorrowedClosed)
+        {
+            _lifetime.ReleaseEdges();
+        }
+    }
+
+    internal void ReleaseEdgesAfterDrop() => _lifetime.ReleaseEdges();
 }

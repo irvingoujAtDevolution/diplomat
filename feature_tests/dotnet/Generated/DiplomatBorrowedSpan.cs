@@ -33,10 +33,10 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
 {
     private readonly T* _ptr;
     private readonly int _len;
-    private object[] _edges;
+    private ILifetimeEdge?[] _edges;
     private int _disposed;
 
-    internal DiplomatBorrowedSpan(T* ptr, nuint len, object[] edges)
+    internal DiplomatBorrowedSpan(T* ptr, nuint len, ILifetimeEdge?[] edges)
     {
         // Mirror RustVec: .NET Span/Memory lengths are int-sized. Call sites
         // build borrow-lease edges before construction; on the oversize path
@@ -45,9 +45,9 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
         // field, catch {} swallows it, and the parent retain leaks.
         if (len > (nuint)int.MaxValue)
         {
-            foreach (object edge in edges)
+            foreach (ILifetimeEdge? edge in edges)
             {
-                (edge as IDisposable)?.Dispose();
+                edge?.Release();
             }
             GC.SuppressFinalize(this);
             throw new IndexOutOfRangeException("Borrowed Rust slice is too large for a .NET Span/Memory");
@@ -61,7 +61,7 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
             {
                 if (_edges[i] is IBorrowLease lease)
                 {
-                    _edges[i] = lease.TransferVersioned();
+                    _edges[i] = lease.IntoVersionedEdge();
                 }
             }
         }
@@ -135,7 +135,7 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
 
     private IBorrowLease[] LeaseDependencies()
     {
-        object[] edges = Volatile.Read(ref _edges);
+        ILifetimeEdge?[] edges = Volatile.Read(ref _edges);
         if (Volatile.Read(ref _disposed) != 0)
         {
             throw new ObjectDisposedException(nameof(DiplomatBorrowedSpan<T>));
@@ -144,7 +144,7 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
         List<IBorrowLease>? acquired = null;
         try
         {
-            foreach (object edge in edges)
+            foreach (ILifetimeEdge? edge in edges)
             {
                 if (edge is IVersionedReference dependency)
                 {
@@ -168,7 +168,7 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
     {
         for (int i = dependencies.Length - 1; i >= 0; i--)
         {
-            dependencies[i].Dispose();
+            dependencies[i].Release();
         }
     }
 
@@ -179,10 +179,12 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
             return;
         }
 
-        object[] edges = Interlocked.Exchange(ref _edges, System.Array.Empty<object>());
-        foreach (object edge in edges)
+        ILifetimeEdge?[] edges = Interlocked.Exchange(
+            ref _edges,
+            System.Array.Empty<ILifetimeEdge?>());
+        foreach (ILifetimeEdge? edge in edges)
         {
-            (edge as IDisposable)?.Dispose();
+            edge?.Release();
         }
     }
 }

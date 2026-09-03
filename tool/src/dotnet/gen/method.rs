@@ -49,9 +49,9 @@ impl Display for RawExprParseError {
 
 pub(crate) fn dependencies_array_expr(sources: &[String]) -> String {
     if sources.is_empty() {
-        "System.Array.Empty<object>()".to_string()
+        "System.Array.Empty<ILifetimeEdge?>()".to_string()
     } else {
-        format!("new object[] {{ {} }}", sources.join(", "))
+        format!("new ILifetimeEdge?[] {{ {} }}", sources.join(", "))
     }
 }
 
@@ -462,10 +462,10 @@ impl DotnetReturnType {
             // `new {name}(...)` (not `{name}.Borrowed(...)`) so the type
             // always resolves even when the wrapper has a same-named method.
             Ownership::Borrowed(hir::Mutability::Immutable) => {
-                format!("new {name}({raw_expr}, Ownership.SharedView{edges})")
+                format!("new {name}({raw_expr}, WrapperKind.SharedView{edges})")
             }
             Ownership::Borrowed(hir::Mutability::Mutable) => {
-                format!("new {name}({raw_expr}, Ownership.ExclusiveView{edges})")
+                format!("new {name}({raw_expr}, WrapperKind.ExclusiveView{edges})")
             }
         }
     }

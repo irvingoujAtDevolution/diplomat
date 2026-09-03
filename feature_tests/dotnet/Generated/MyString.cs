@@ -72,17 +72,17 @@ public partial class MyString : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe MyString(Raw.MyString* handle, params object[] edges)
+    internal unsafe MyString(Raw.MyString* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.MyString>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe MyString(
         Raw.MyString* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.MyString>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.MyString>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -152,7 +152,7 @@ public partial class MyString : IDisposable
             {
                 var result = Raw.MyString.Borrow(selfLease.Ptr);
                 GC.KeepAlive(this);
-                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { selfLease });
+                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { selfLease });
             }
         }
     }
@@ -173,7 +173,7 @@ public partial class MyString : IDisposable
         {
             RustHandle<Raw.MyString>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

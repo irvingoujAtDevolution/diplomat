@@ -20,13 +20,13 @@ namespace Somelib.FeatureTests;
 // fight process-global native drop counters from other tests.
 public class BorrowedSpanOversizeTests
 {
-    private sealed class CountingEdge : IDisposable
+    private sealed class CountingEdge : ILifetimeEdge
     {
         private int _disposeCount;
 
         public int DisposeCount => Volatile.Read(ref _disposeCount);
 
-        public void Dispose() => Interlocked.Increment(ref _disposeCount);
+        public void Release() => Interlocked.Increment(ref _disposeCount);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining
@@ -46,7 +46,7 @@ public class BorrowedSpanOversizeTests
 
     // Pointer is never dereferenced on the oversize path; only len + edges matter.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static unsafe void ConstructOversizeBorrowedSpan(object[] edges)
+    private static unsafe void ConstructOversizeBorrowedSpan(ILifetimeEdge?[] edges)
     {
         nuint oversize = (nuint)int.MaxValue + 1;
         _ = new DiplomatBorrowedSpan<byte>(null, oversize, edges);
@@ -56,7 +56,7 @@ public class BorrowedSpanOversizeTests
     public void OversizeConstructor_ThrowsAndDisposesBorrowEdgesImmediately()
     {
         var edge = new CountingEdge();
-        object[] edges = new object[] { edge };
+        ILifetimeEdge?[] edges = new ILifetimeEdge?[] { edge };
 
         IndexOutOfRangeException ex = Assert.Throws<IndexOutOfRangeException>(() =>
             ConstructOversizeBorrowedSpan(edges)
@@ -77,7 +77,7 @@ public class BorrowedSpanOversizeTests
     public void OversizeConstructor_FailedObjectDoesNotLeakRetainAcrossGc()
     {
         var edge = new CountingEdge();
-        object[] edges = new object[] { edge };
+        ILifetimeEdge?[] edges = new ILifetimeEdge?[] { edge };
 
         try
         {

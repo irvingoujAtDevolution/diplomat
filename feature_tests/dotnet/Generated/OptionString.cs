@@ -32,17 +32,17 @@ public partial class OptionString : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe OptionString(Raw.OptionString* handle, params object[] edges)
+    internal unsafe OptionString(Raw.OptionString* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.OptionString>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe OptionString(
         Raw.OptionString* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.OptionString>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.OptionString>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -103,7 +103,7 @@ public partial class OptionString : IDisposable
         {
             RustHandle<Raw.OptionString>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

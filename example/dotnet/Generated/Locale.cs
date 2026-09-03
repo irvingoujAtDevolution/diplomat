@@ -32,17 +32,17 @@ public partial class Locale
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe Locale(Raw.Locale* handle, params object[] edges)
+    internal unsafe Locale(Raw.Locale* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.Locale>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe Locale(
         Raw.Locale* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.Locale>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.Locale>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -77,7 +77,7 @@ public partial class Locale
         {
             RustHandle<Raw.Locale>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

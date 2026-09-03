@@ -32,17 +32,17 @@ public partial class BorrowSafetyProbe : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe BorrowSafetyProbe(Raw.BorrowSafetyProbe* handle, params object[] edges)
+    internal unsafe BorrowSafetyProbe(Raw.BorrowSafetyProbe* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.BorrowSafetyProbe>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe BorrowSafetyProbe(
         Raw.BorrowSafetyProbe* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.BorrowSafetyProbe>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.BorrowSafetyProbe>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -187,7 +187,7 @@ public partial class BorrowSafetyProbe : IDisposable
             {
                 Raw.BorrowSafetyProbe* result = Raw.BorrowSafetyProbe.View(selfLease.Ptr);
                 GC.KeepAlive(this);
-                return new BorrowSafetyProbe(result, Ownership.SharedView, selfLease);
+                return new BorrowSafetyProbe(result, WrapperKind.SharedView, selfLease);
             }
         }
     }
@@ -208,7 +208,7 @@ public partial class BorrowSafetyProbe : IDisposable
             {
                 Raw.BorrowSafetyProbe* result = Raw.BorrowSafetyProbe.ViewMut(selfLease.Ptr);
                 GC.KeepAlive(this);
-                return new BorrowSafetyProbe(result, Ownership.ExclusiveView, selfLease);
+                return new BorrowSafetyProbe(result, WrapperKind.ExclusiveView, selfLease);
             }
         }
     }
@@ -227,7 +227,7 @@ public partial class BorrowSafetyProbe : IDisposable
                 var result = Raw.BorrowSafetyProbe.BorrowStaticFromOptional(firstLease == null ? null : firstLease.Ptr, secondLease == null ? null : secondLease.Ptr);
                 GC.KeepAlive(first);
                 GC.KeepAlive(second);
-                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { firstLease!, secondLease! });
+                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { firstLease!, secondLease! });
             }
         }
     }
@@ -248,7 +248,7 @@ public partial class BorrowSafetyProbe : IDisposable
         {
             RustHandle<Raw.BorrowSafetyProbe>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

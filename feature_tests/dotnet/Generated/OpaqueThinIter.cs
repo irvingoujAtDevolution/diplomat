@@ -32,17 +32,17 @@ public partial class OpaqueThinIter : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe OpaqueThinIter(Raw.OpaqueThinIter* handle, params object[] edges)
+    internal unsafe OpaqueThinIter(Raw.OpaqueThinIter* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.OpaqueThinIter>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe OpaqueThinIter(
         Raw.OpaqueThinIter* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.OpaqueThinIter>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.OpaqueThinIter>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -61,7 +61,7 @@ public partial class OpaqueThinIter : IDisposable
             {
                 Raw.OpaqueThin* result = Raw.OpaqueThinIter.Next(selfLease.Ptr);
                 GC.KeepAlive(this);
-                return result == null ? null : new OpaqueThin(result, Ownership.SharedView, selfLease);
+                return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, selfLease);
             }
         }
     }
@@ -82,7 +82,7 @@ public partial class OpaqueThinIter : IDisposable
         {
             RustHandle<Raw.OpaqueThinIter>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

@@ -32,17 +32,17 @@ public partial class RenamedAttrOpaque2
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe RenamedAttrOpaque2(Raw.RenamedAttrOpaque2* handle, params object[] edges)
+    internal unsafe RenamedAttrOpaque2(Raw.RenamedAttrOpaque2* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RenamedAttrOpaque2>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe RenamedAttrOpaque2(
         Raw.RenamedAttrOpaque2* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.RenamedAttrOpaque2>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.RenamedAttrOpaque2>.Borrowed(handle, kind, edges);
     }
 
     internal unsafe BorrowLease<Raw.RenamedAttrOpaque2> Lease(BorrowKind kind)
@@ -61,7 +61,7 @@ public partial class RenamedAttrOpaque2
         {
             RustHandle<Raw.RenamedAttrOpaque2>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

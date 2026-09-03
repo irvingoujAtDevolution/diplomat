@@ -32,17 +32,17 @@ public partial class MyOpaqueEnum
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe MyOpaqueEnum(Raw.MyOpaqueEnum* handle, params object[] edges)
+    internal unsafe MyOpaqueEnum(Raw.MyOpaqueEnum* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.MyOpaqueEnum>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe MyOpaqueEnum(
         Raw.MyOpaqueEnum* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.MyOpaqueEnum>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.MyOpaqueEnum>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -94,7 +94,7 @@ public partial class MyOpaqueEnum
         {
             RustHandle<Raw.MyOpaqueEnum>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

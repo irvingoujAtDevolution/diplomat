@@ -32,17 +32,17 @@ public partial class OpaqueMut
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe OpaqueMut(Raw.OpaqueMut* handle, params object[] edges)
+    internal unsafe OpaqueMut(Raw.OpaqueMut* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.OpaqueMut>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe OpaqueMut(
         Raw.OpaqueMut* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.OpaqueMut>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.OpaqueMut>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -73,7 +73,7 @@ public partial class OpaqueMut
         {
             RustHandle<Raw.OpaqueMut>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

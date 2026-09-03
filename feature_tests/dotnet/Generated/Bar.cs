@@ -32,7 +32,7 @@ public partial class Bar : IDisposable
                 {
                     Raw.Foo* result = Raw.Bar.Foo(selfLease.Ptr);
                     GC.KeepAlive(this);
-                    return new Foo(result, Ownership.SharedView, selfLease);
+                    return new Foo(result, WrapperKind.SharedView, selfLease);
                 }
             }
         }
@@ -56,17 +56,17 @@ public partial class Bar : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe Bar(Raw.Bar* handle, params object[] edges)
+    internal unsafe Bar(Raw.Bar* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.Bar>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe Bar(
         Raw.Bar* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.Bar>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.Bar>.Borrowed(handle, kind, edges);
     }
 
     internal unsafe BorrowLease<Raw.Bar> Lease(BorrowKind kind)
@@ -85,7 +85,7 @@ public partial class Bar : IDisposable
         {
             RustHandle<Raw.Bar>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

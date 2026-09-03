@@ -48,17 +48,17 @@ public partial class RenamedVectorTest : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe RenamedVectorTest(Raw.RenamedVectorTest* handle, params object[] edges)
+    internal unsafe RenamedVectorTest(Raw.RenamedVectorTest* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RenamedVectorTest>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe RenamedVectorTest(
         Raw.RenamedVectorTest* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.RenamedVectorTest>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.RenamedVectorTest>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -114,7 +114,7 @@ public partial class RenamedVectorTest : IDisposable
         {
             RustHandle<Raw.RenamedVectorTest>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

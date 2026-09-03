@@ -11,71 +11,68 @@ internal enum BorrowKind
     Exclusive,
 }
 
-internal interface IBorrowLease : IDisposable
+internal interface IBorrowLease : ILifetimeEdge
 {
-    IDisposable Transfer();
-    IDisposable TransferVersioned();
+    void MoveToEdge();
+    ILifetimeEdge IntoVersionedEdge();
 }
 
-internal interface IVersionedReference
+internal interface IVersionedReference : ILifetimeEdge
 {
     /// A dependency hold is always a live shared lease on the source.
     IBorrowLease Lease();
 }
 
-internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
+internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T : unmanaged
 {
     private RustHandle<T>? _owner;
     private readonly BorrowKind _kind;
     private IBorrowLease[] _dependencies;
-    private readonly bool _releaseReference;
+    private bool _ownedByEdge;
 
     internal BorrowLease(
         RustHandle<T> owner,
         BorrowKind kind,
-        IBorrowLease[] dependencies,
-        bool releaseReference)
+        IBorrowLease[] dependencies)
     {
         _owner = owner;
         _kind = kind;
         _dependencies = dependencies;
-        _releaseReference = releaseReference;
         Ptr = owner.Ptr;
     }
 
     internal T* Ptr { get; }
 
-    internal IDisposable Transfer()
+    public void MoveToEdge()
     {
-        return new BorrowToken(
-            TakeOwner(),
-            _kind,
-            TakeDependencies(),
-            _releaseReference);
+        _ownedByEdge = true;
     }
 
-    IDisposable IBorrowLease.Transfer() => Transfer();
-
-    internal IDisposable TransferVersioned()
+    public ILifetimeEdge IntoVersionedEdge()
     {
         RustHandle<T> owner = TakeOwner();
         long version = owner.ExitBorrowKeepingReference(_kind);
-        VersionedReference token = new VersionedReference(owner, version);
         try
         {
             ReleaseDependencies(TakeDependencies());
-            return token;
+            return new VersionedReference(owner, version);
         }
         catch
         {
-            token.Dispose();
+            owner.ReleaseNativeReference();
             throw;
         }
     }
 
-    IDisposable IBorrowLease.TransferVersioned() => TransferVersioned();
-
     public void Dispose()
+    {
+        if (!_ownedByEdge)
+        {
+            Release();
+        }
+    }
+
+    public void Release()
     {
         RustHandle<T>? owner = Interlocked.Exchange(ref _owner, null);
         if (owner is null)
@@ -89,7 +86,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
         }
         finally
         {
-            owner.ReleaseBorrow(_kind, _releaseReference);
+            owner.ReleaseBorrow(_kind);
         }
     }
 
@@ -104,64 +101,21 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
         return owner;
     }
 
-    private IBorrowLease[] TakeDependencies() => Take(ref _dependencies);
-
-    private static IBorrowLease[] Take(ref IBorrowLease[] dependencies)
-    {
-        IBorrowLease[] taken = dependencies;
-        dependencies = System.Array.Empty<IBorrowLease>();
-        return taken;
-    }
+    private IBorrowLease[] TakeDependencies() => Interlocked.Exchange(
+        ref _dependencies,
+        System.Array.Empty<IBorrowLease>());
 
     private static void ReleaseDependencies(IBorrowLease[] dependencies)
     {
         for (int i = dependencies.Length - 1; i >= 0; i--)
         {
-            dependencies[i].Dispose();
-        }
-    }
-
-    private sealed class BorrowToken : IDisposable
-    {
-        private RustHandle<T>? _owner;
-        private readonly BorrowKind _kind;
-        private IBorrowLease[] _dependencies;
-        private readonly bool _releaseReference;
-
-        internal BorrowToken(
-            RustHandle<T> owner,
-            BorrowKind kind,
-            IBorrowLease[] dependencies,
-            bool releaseReference)
-        {
-            _owner = owner;
-            _kind = kind;
-            _dependencies = dependencies;
-            _releaseReference = releaseReference;
-        }
-
-        public void Dispose()
-        {
-            RustHandle<T>? owner = Interlocked.Exchange(ref _owner, null);
-            if (owner is null)
-            {
-                return;
-            }
-
-            try
-            {
-                ReleaseDependencies(Take(ref _dependencies));
-            }
-            finally
-            {
-                owner.ReleaseBorrow(_kind, _releaseReference);
-            }
+            dependencies[i].Release();
         }
     }
 
     /// A reference to the source plus the version the view saw. It holds no borrow;
     /// each call re-borrows through <see cref="IVersionedReference.Lease"/>.
-    private sealed class VersionedReference : IVersionedReference, IDisposable
+    private sealed class VersionedReference : IVersionedReference
     {
         private RustHandle<T>? _owner;
         private readonly long _version;
@@ -185,7 +139,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
                 throw Invalidated();
             }
 
-            BorrowLease<T> lease = owner.LeaseRetained(BorrowKind.Shared);
+            BorrowLease<T> lease = owner.Lease(BorrowKind.Shared);
             if (!owner.IsScopeEnded && owner.Version == _version)
             {
                 return lease;
@@ -195,10 +149,10 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
             throw Invalidated();
         }
 
-        public void Dispose()
+        public void Release()
         {
             RustHandle<T>? owner = Interlocked.Exchange(ref _owner, null);
-            owner?.ReleaseReference();
+            owner?.ReleaseNativeReference();
         }
 
         private static InvalidOperationException Invalidated() =>

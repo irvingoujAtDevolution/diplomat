@@ -32,17 +32,17 @@ public partial class FixedDecimalFormatter
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe FixedDecimalFormatter(Raw.FixedDecimalFormatter* handle, params object[] edges)
+    internal unsafe FixedDecimalFormatter(Raw.FixedDecimalFormatter* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.FixedDecimalFormatter>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe FixedDecimalFormatter(
         Raw.FixedDecimalFormatter* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.FixedDecimalFormatter>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.FixedDecimalFormatter>.Borrowed(handle, kind, edges);
     }
 
     /// <exception cref="InvalidOperationException"></exception>
@@ -110,7 +110,7 @@ public partial class FixedDecimalFormatter
         {
             RustHandle<Raw.FixedDecimalFormatter>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

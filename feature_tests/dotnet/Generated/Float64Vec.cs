@@ -32,17 +32,17 @@ public partial class Float64Vec : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe Float64Vec(Raw.Float64Vec* handle, params object[] edges)
+    internal unsafe Float64Vec(Raw.Float64Vec* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.Float64Vec>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe Float64Vec(
         Raw.Float64Vec* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.Float64Vec>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.Float64Vec>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -111,7 +111,7 @@ public partial class Float64Vec : IDisposable
         {
             RustHandle<Raw.Float64Vec>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

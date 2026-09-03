@@ -32,17 +32,17 @@ public partial class OwnedSliceReturn
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe OwnedSliceReturn(Raw.OwnedSliceReturn* handle, params object[] edges)
+    internal unsafe OwnedSliceReturn(Raw.OwnedSliceReturn* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.OwnedSliceReturn>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe OwnedSliceReturn(
         Raw.OwnedSliceReturn* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.OwnedSliceReturn>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.OwnedSliceReturn>.Borrowed(handle, kind, edges);
     }
 
     public static RustVec MakeBytes(uint len)
@@ -70,7 +70,7 @@ public partial class OwnedSliceReturn
         {
             RustHandle<Raw.OwnedSliceReturn>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

@@ -32,17 +32,17 @@ public partial class GcRaceProbe
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe GcRaceProbe(Raw.GcRaceProbe* handle, params object[] edges)
+    internal unsafe GcRaceProbe(Raw.GcRaceProbe* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.GcRaceProbe>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe GcRaceProbe(
         Raw.GcRaceProbe* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.GcRaceProbe>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.GcRaceProbe>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -86,7 +86,7 @@ public partial class GcRaceProbe
         {
             RustHandle<Raw.GcRaceProbe>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

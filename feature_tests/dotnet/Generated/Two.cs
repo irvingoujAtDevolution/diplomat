@@ -32,17 +32,17 @@ public partial class Two
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe Two(Raw.Two* handle, params object[] edges)
+    internal unsafe Two(Raw.Two* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.Two>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe Two(
         Raw.Two* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.Two>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.Two>.Borrowed(handle, kind, edges);
     }
 
     internal unsafe BorrowLease<Raw.Two> Lease(BorrowKind kind)
@@ -61,7 +61,7 @@ public partial class Two
         {
             RustHandle<Raw.Two>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

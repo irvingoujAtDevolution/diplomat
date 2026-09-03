@@ -32,17 +32,17 @@ public partial class DefaultDropProbe
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe DefaultDropProbe(Raw.DefaultDropProbe* handle, params object[] edges)
+    internal unsafe DefaultDropProbe(Raw.DefaultDropProbe* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.DefaultDropProbe>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe DefaultDropProbe(
         Raw.DefaultDropProbe* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.DefaultDropProbe>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.DefaultDropProbe>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -89,7 +89,7 @@ public partial class DefaultDropProbe
         {
             RustHandle<Raw.DefaultDropProbe>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

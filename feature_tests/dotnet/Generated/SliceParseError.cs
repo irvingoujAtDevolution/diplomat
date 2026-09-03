@@ -32,17 +32,17 @@ public partial class SliceParseError
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe SliceParseError(Raw.SliceParseError* handle, params object[] edges)
+    internal unsafe SliceParseError(Raw.SliceParseError* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.SliceParseError>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe SliceParseError(
         Raw.SliceParseError* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.SliceParseError>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.SliceParseError>.Borrowed(handle, kind, edges);
     }
 
     internal unsafe BorrowLease<Raw.SliceParseError> Lease(BorrowKind kind)
@@ -61,7 +61,7 @@ public partial class SliceParseError
         {
             RustHandle<Raw.SliceParseError>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

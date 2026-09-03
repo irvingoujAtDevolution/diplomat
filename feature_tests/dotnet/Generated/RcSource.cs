@@ -32,17 +32,17 @@ public partial class RcSource : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe RcSource(Raw.RcSource* handle, params object[] edges)
+    internal unsafe RcSource(Raw.RcSource* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RcSource>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe RcSource(
         Raw.RcSource* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.RcSource>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.RcSource>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -86,7 +86,7 @@ public partial class RcSource : IDisposable
             {
                 Raw.RcSource* result = Raw.RcSource.View(selfLease.Ptr);
                 GC.KeepAlive(this);
-                return new RcSource(result, Ownership.SharedView, selfLease);
+                return new RcSource(result, WrapperKind.SharedView, selfLease);
             }
         }
     }
@@ -107,7 +107,7 @@ public partial class RcSource : IDisposable
             {
                 Raw.RcSource* result = Raw.RcSource.ViewMut(selfLease.Ptr);
                 GC.KeepAlive(this);
-                return new RcSource(result, Ownership.ExclusiveView, selfLease);
+                return new RcSource(result, WrapperKind.ExclusiveView, selfLease);
             }
         }
     }
@@ -128,7 +128,7 @@ public partial class RcSource : IDisposable
             {
                 Raw.RcSource* result = Raw.RcSource.MaybeViewMut(selfLease.Ptr, present);
                 GC.KeepAlive(this);
-                return result == null ? null : new RcSource(result, Ownership.ExclusiveView, selfLease);
+                return result == null ? null : new RcSource(result, WrapperKind.ExclusiveView, selfLease);
             }
         }
     }
@@ -207,7 +207,7 @@ public partial class RcSource : IDisposable
         {
             RustHandle<Raw.RcSource>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

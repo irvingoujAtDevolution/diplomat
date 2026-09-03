@@ -32,17 +32,17 @@ public partial class RefList : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe RefList(Raw.RefList* handle, params object[] edges)
+    internal unsafe RefList(Raw.RefList* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RefList>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe RefList(
         Raw.RefList* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.RefList>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.RefList>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -83,7 +83,7 @@ public partial class RefList : IDisposable
         {
             RustHandle<Raw.RefList>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

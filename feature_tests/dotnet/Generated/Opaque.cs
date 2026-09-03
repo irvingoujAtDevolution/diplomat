@@ -32,17 +32,17 @@ public partial class Opaque : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe Opaque(Raw.Opaque* handle, params object[] edges)
+    internal unsafe Opaque(Raw.Opaque* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.Opaque>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe Opaque(
         Raw.Opaque* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.Opaque>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.Opaque>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -164,7 +164,7 @@ public partial class Opaque : IDisposable
         {
             RustHandle<Raw.Opaque>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

@@ -32,17 +32,17 @@ public partial class OpaqueMutexedString : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe OpaqueMutexedString(Raw.OpaqueMutexedString* handle, params object[] edges)
+    internal unsafe OpaqueMutexedString(Raw.OpaqueMutexedString* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.OpaqueMutexedString>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe OpaqueMutexedString(
         Raw.OpaqueMutexedString* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.OpaqueMutexedString>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.OpaqueMutexedString>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -94,7 +94,7 @@ public partial class OpaqueMutexedString : IDisposable
             {
                 var result = Raw.OpaqueMutexedString.DummyStr(selfLease.Ptr);
                 GC.KeepAlive(this);
-                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { selfLease });
+                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { selfLease });
             }
         }
     }
@@ -144,7 +144,7 @@ public partial class OpaqueMutexedString : IDisposable
         {
             RustHandle<Raw.OpaqueMutexedString>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

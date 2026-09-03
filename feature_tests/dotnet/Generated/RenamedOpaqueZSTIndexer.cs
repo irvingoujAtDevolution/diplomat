@@ -32,17 +32,17 @@ public partial class RenamedOpaqueZSTIndexer
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe RenamedOpaqueZSTIndexer(Raw.RenamedOpaqueZSTIndexer* handle, params object[] edges)
+    internal unsafe RenamedOpaqueZSTIndexer(Raw.RenamedOpaqueZSTIndexer* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RenamedOpaqueZSTIndexer>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe RenamedOpaqueZSTIndexer(
         Raw.RenamedOpaqueZSTIndexer* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.RenamedOpaqueZSTIndexer>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.RenamedOpaqueZSTIndexer>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -89,7 +89,7 @@ public partial class RenamedOpaqueZSTIndexer
         {
             RustHandle<Raw.RenamedOpaqueZSTIndexer>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

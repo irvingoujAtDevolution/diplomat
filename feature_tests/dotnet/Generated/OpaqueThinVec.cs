@@ -32,7 +32,7 @@ public partial class OpaqueThinVec : IDisposable
                 {
                     Raw.OpaqueThin* result = Raw.OpaqueThinVec.First(selfLease.Ptr);
                     GC.KeepAlive(this);
-                    return result == null ? null : new OpaqueThin(result, Ownership.SharedView, selfLease);
+                    return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, selfLease);
                 }
             }
         }
@@ -76,17 +76,17 @@ public partial class OpaqueThinVec : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe OpaqueThinVec(Raw.OpaqueThinVec* handle, params object[] edges)
+    internal unsafe OpaqueThinVec(Raw.OpaqueThinVec* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.OpaqueThinVec>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe OpaqueThinVec(
         Raw.OpaqueThinVec* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.OpaqueThinVec>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.OpaqueThinVec>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -155,7 +155,7 @@ public partial class OpaqueThinVec : IDisposable
             {
                 Raw.OpaqueThin* result = Raw.OpaqueThinVec.Get(selfLease.Ptr, idx);
                 GC.KeepAlive(this);
-                return result == null ? null : new OpaqueThin(result, Ownership.SharedView, selfLease);
+                return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, selfLease);
             }
         }
     }
@@ -181,7 +181,7 @@ public partial class OpaqueThinVec : IDisposable
                 {
                     throw new InvalidOperationException("FFI function failed with unit error");
                 }
-                return new OpaqueThin(result.Ok, Ownership.SharedView, selfLease);
+                return new OpaqueThin(result.Ok, WrapperKind.SharedView, selfLease);
             }
         }
     }
@@ -207,7 +207,7 @@ public partial class OpaqueThinVec : IDisposable
                 {
                     throw new InvalidOperationException("FFI function failed with unit error");
                 }
-                return result.Ok == null ? null : new OpaqueThin(result.Ok, Ownership.SharedView, selfLease);
+                return result.Ok == null ? null : new OpaqueThin(result.Ok, WrapperKind.SharedView, selfLease);
             }
         }
     }
@@ -293,7 +293,7 @@ public partial class OpaqueThinVec : IDisposable
         {
             RustHandle<Raw.OpaqueThinVec>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

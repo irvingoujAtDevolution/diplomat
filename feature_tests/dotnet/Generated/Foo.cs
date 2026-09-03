@@ -56,17 +56,17 @@ public partial class Foo : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe Foo(Raw.Foo* handle, params object[] edges)
+    internal unsafe Foo(Raw.Foo* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.Foo>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe Foo(
         Raw.Foo* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.Foo>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.Foo>.Borrowed(handle, kind, edges);
     }
 
     internal unsafe BorrowLease<Raw.Foo> Lease(BorrowKind kind)
@@ -85,7 +85,7 @@ public partial class Foo : IDisposable
         {
             RustHandle<Raw.Foo>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

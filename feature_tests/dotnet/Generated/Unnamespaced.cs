@@ -32,17 +32,17 @@ public partial class Unnamespaced
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe Unnamespaced(Raw.Unnamespaced* handle, params object[] edges)
+    internal unsafe Unnamespaced(Raw.Unnamespaced* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.Unnamespaced>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe Unnamespaced(
         Raw.Unnamespaced* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.Unnamespaced>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.Unnamespaced>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -88,7 +88,7 @@ public partial class Unnamespaced
         {
             RustHandle<Raw.Unnamespaced>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

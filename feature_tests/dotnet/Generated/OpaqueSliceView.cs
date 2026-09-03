@@ -32,17 +32,17 @@ public partial class OpaqueSliceView : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe OpaqueSliceView(Raw.OpaqueSliceView* handle, params object[] edges)
+    internal unsafe OpaqueSliceView(Raw.OpaqueSliceView* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.OpaqueSliceView>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe OpaqueSliceView(
         Raw.OpaqueSliceView* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.OpaqueSliceView>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.OpaqueSliceView>.Borrowed(handle, kind, edges);
     }
 
     /// <exception cref="SliceParseErrorException"></exception>
@@ -197,7 +197,7 @@ public partial class OpaqueSliceView : IDisposable
         {
             RustHandle<Raw.OpaqueSliceView>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

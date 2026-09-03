@@ -32,17 +32,17 @@ public partial class RenamedMixinTest
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe RenamedMixinTest(Raw.RenamedMixinTest* handle, params object[] edges)
+    internal unsafe RenamedMixinTest(Raw.RenamedMixinTest* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RenamedMixinTest>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe RenamedMixinTest(
         Raw.RenamedMixinTest* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.RenamedMixinTest>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.RenamedMixinTest>.Borrowed(handle, kind, edges);
     }
 
     public static string Hello()
@@ -78,7 +78,7 @@ public partial class RenamedMixinTest
         {
             RustHandle<Raw.RenamedMixinTest>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

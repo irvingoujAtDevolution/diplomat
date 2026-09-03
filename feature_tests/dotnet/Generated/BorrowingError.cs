@@ -32,17 +32,17 @@ public partial class BorrowingError : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe BorrowingError(Raw.BorrowingError* handle, params object[] edges)
+    internal unsafe BorrowingError(Raw.BorrowingError* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.BorrowingError>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe BorrowingError(
         Raw.BorrowingError* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.BorrowingError>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.BorrowingError>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -61,7 +61,7 @@ public partial class BorrowingError : IDisposable
             {
                 Raw.OpaqueThin* result = Raw.BorrowingError.OwnerFirst(selfLease.Ptr);
                 GC.KeepAlive(this);
-                return result == null ? null : new OpaqueThin(result, Ownership.SharedView, selfLease);
+                return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, selfLease);
             }
         }
     }
@@ -82,7 +82,7 @@ public partial class BorrowingError : IDisposable
         {
             RustHandle<Raw.BorrowingError>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

@@ -32,17 +32,17 @@ public partial class One : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe One(Raw.One* handle, params object[] edges)
+    internal unsafe One(Raw.One* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.One>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe One(
         Raw.One* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.One>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.One>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -387,7 +387,7 @@ public partial class One : IDisposable
         {
             RustHandle<Raw.One>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

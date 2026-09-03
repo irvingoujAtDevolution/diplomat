@@ -32,17 +32,17 @@ public partial class DataProvider
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe DataProvider(Raw.DataProvider* handle, params object[] edges)
+    internal unsafe DataProvider(Raw.DataProvider* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.DataProvider>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe DataProvider(
         Raw.DataProvider* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.DataProvider>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.DataProvider>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -87,7 +87,7 @@ public partial class DataProvider
         {
             RustHandle<Raw.DataProvider>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

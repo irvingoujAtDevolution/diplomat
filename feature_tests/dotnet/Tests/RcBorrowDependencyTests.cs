@@ -28,7 +28,7 @@ public class RcSharedNativeStateCollection
 public class RcBorrowDependencyTests
 {
     [Fact]
-    public void OpaqueFinalization_IsOwnedBySafeHandleState()
+    public void OpaqueFinalization_UsesOneNativeSafeHandleLayer()
     {
         MethodInfo? wrapperFinalizer = typeof(RcSource).GetMethod(
             "Finalize",
@@ -36,11 +36,8 @@ public class RcBorrowDependencyTests
         );
 
         Assert.Null(wrapperFinalizer);
-        Assert.True(
-            typeof(SafeHandle).IsAssignableFrom(
-                typeof(RustHandle<Somelib.Raw.RcSource>)
-            )
-        );
+        Assert.False(typeof(SafeHandle).IsAssignableFrom(typeof(RustHandle<Somelib.Raw.RcSource>)));
+        Assert.True(typeof(SafeHandle).IsAssignableFrom(typeof(NativeHandle<Somelib.Raw.RcSource>)));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining

@@ -4,14 +4,15 @@
 //! P/Invoke (`[DllImport]` externs with the `Cdecl` calling convention).
 //! Every opaque Rust handle maps to a partial class backed by the same
 //! `RustHandle<T>` (`tool/templates/dotnet/RustHandle.cs.jinja`) — a class that
-//! combines a SafeHandle-owned native resource with a separate borrow ledger.
+//! coordinates one SafeHandle-owned native resource with a `LifetimeState`
+//! for dependency edges and borrow rules.
 //! Opaques marked `manually_disposable` implement `IDisposable`. The generator
 //! requires the attribute when a method returns a mutable borrow, an owned
 //! opaque that borrows from an input, an opaque that pins a managed slice, or
 //! a view that retains a manually disposable opaque. The last rule is
 //! transitive: every returned view in that retention chain must be manually
 //! disposable. A plain owned opaque and a shared view of a non-disposable
-//! source do not require the attribute. The internal SafeHandle provides
+//! source do not require the attribute. Internal handle state provides
 //! finalizer fallback. Consumers should dispose owned-borrowing returns before
 //! mutating their source.
 //! Slices, `&DiplomatStr` (unvalidated UTF-8) and `&DiplomatStr16` pin
@@ -37,7 +38,7 @@
 //!   When an owned opaque success return borrows a `&[u8]` / `&[u32]` /
 //!   `&DiplomatStr` / `&DiplomatStr16` param, that param instead surfaces as
 //!   `ReadOnlyMemory` and is pinned via `DiplomatPinnedMemory`, rooted as a
-//!   pin holder on the returned handle's edges and unpinned after
+//!   pin holder on the returned handle's lifetime state and unpinned after
 //!   the Rust destructor runs. A validated `&str` can't take this path — the
 //!   transcode-copy only lives for the call, so this borrow position (and
 //!   other borrow positions: borrowed errors, Option-wrapped or non-opaque
@@ -74,17 +75,18 @@
 //! ## Borrow leases
 //!
 //! Every opaque wrapper has exactly one shape: a `RustHandle<Raw.T>? _inner`.
-//! Pins and transferred borrow leases live on that handle, not on a separate
-//! wrapper field. Every opaque exposes `Lease(BorrowKind)`.
+//! Pins and transferred borrow leases live in its `LifetimeState`, not on a
+//! separate wrapper field. Every opaque exposes `Lease(BorrowKind)`.
 //!
-//! Each `BorrowLease<T>` owns both a SafeHandle reference and a shared/exclusive mode.
-//! Opening a lease first calls `DangerousAddRef`, then changes the borrow state.
-//! Failure rolls both changes back. A returned borrowed value transfers that same
-//! lease into its edge array instead of creating a second lifetime-only token.
+//! Each `BorrowLease<T>` owns both a `NativeHandle<T>` SafeHandle reference and a
+//! shared/exclusive mode. Opening a lease first calls `DangerousAddRef`, then changes
+//! the borrow state. Failure rolls both changes back. A returned borrowed value
+//! transfers that same lease into its edge array instead of creating a second
+//! lifetime-only token.
 //!
-//! Cleanup order in `RustHandle<T>.ReleaseHandle()`: run the native
-//! destructor/Rust `Drop` first, then dispose every edge. Pins and borrow
-//! leases both implement `IDisposable`. This ensures a
+//! Cleanup order in `NativeHandle<T>.ReleaseHandle()`: run the native
+//! destructor/Rust `Drop` first, then notify `RustHandle<T>` to dispose every
+//! lifetime edge. Pins and borrow leases both implement `IDisposable`. This ensures a
 //! dependent's own Rust destructor always finishes reading whatever it
 //! borrowed before that source can be destroyed, and that a wrapper's own
 //! pinned buffers are never released before its own destructor has read them
@@ -1221,7 +1223,7 @@ mod test {
         );
         assert!(
             foo.contains(
-                "return result == null ? null : new Foo(result, Ownership.ExclusiveView, selfLease);"
+                "return result == null ? null : new Foo(result, WrapperKind.ExclusiveView, selfLease);"
             ),
             "an optional mutable borrow must lower to a nullable bare wrapper:\n{foo}"
         );
@@ -1339,7 +1341,7 @@ mod test {
             foo.lines()
                 .find(|line| line.trim_start().starts_with("return new Foo"))
                 .map(str::trim),
-            Some("return new Foo(result, Ownership.SharedView, selfLease);")
+            Some("return new Foo(result, WrapperKind.SharedView, selfLease);")
         );
         assert_eq!(
             foo.lines()
@@ -1382,7 +1384,7 @@ mod test {
             foo.lines()
                 .find(|line| line.trim_start().starts_with("return new Foo"))
                 .map(str::trim),
-            Some("return new Foo(result, Ownership.ExclusiveView, selfLease);")
+            Some("return new Foo(result, WrapperKind.ExclusiveView, selfLease);")
         );
     }
 
@@ -1417,7 +1419,7 @@ mod test {
                 .find(|line| line.trim_start().starts_with("return result == null"))
                 .map(str::trim),
             Some(
-                "return result == null ? null : new Foo(result, Ownership.SharedView, selfLease);"
+                "return result == null ? null : new Foo(result, WrapperKind.SharedView, selfLease);"
             )
         );
     }
@@ -1454,7 +1456,7 @@ mod test {
             foo.lines()
                 .find(|line| line.trim_start().starts_with("return new Foo"))
                 .map(str::trim),
-            Some("return new Foo(result, Ownership.SharedView, selfLease);")
+            Some("return new Foo(result, WrapperKind.SharedView, selfLease);")
         );
     }
 
@@ -1502,7 +1504,7 @@ mod test {
             .expect("expected Dependent.cs output");
         assert!(
             dependent.contains(
-                "internal unsafe Dependent(Raw.Dependent* handle, params object[] edges)"
+                "internal unsafe Dependent(Raw.Dependent* handle, params ILifetimeEdge?[] edges)"
             ),
             "the owned-borrowing wrapper should accept its retained \
              dependencies through the same combined `edges` constructor \
@@ -1516,8 +1518,8 @@ mod test {
         );
     }
 
-    // A SafeHandle state owns both the Rust destructor and its edges so a
-    // deferred destructor cannot observe an already-released pin or source.
+    // The native SafeHandle owns the Rust destructor, while the outer handle
+    // keeps edges until that destructor has finished.
     #[test]
     fn generated_safehandle_runtime_releases_edges_after_its_own_destructor() {
         let tk_stream = quote! {
@@ -1550,34 +1552,39 @@ mod test {
             .expect("expected RustHandle.cs output");
 
         assert!(
-            rust_handle.contains("class RustHandle<T> : SafeHandle")
+            rust_handle.contains("class NativeHandle<T> : SafeHandle")
                 && rust_handle.contains("private readonly RustDestructor<T>? _destructor;")
-                && rust_handle.contains("private object[] _edges;")
+                && rust_handle.contains("ownsHandle: destructor is not null")
+                && rust_handle.contains("class RustHandle<T> where T : unmanaged")
+                && rust_handle.contains("private readonly NativeHandle<T> _native;")
+                && rust_handle.contains("private LifetimeState _lifetime;")
+                && rust_handle.contains("internal struct LifetimeState")
+                && rust_handle.contains("private ILifetimeEdge?[] _edges;")
                 && rust_handle.contains("private BorrowLedger _borrows;")
-                && rust_handle.contains(
-                    "return new RustHandle<T>(ptr, destructor, ownership, capturedEdges);"
-                ),
-            "one SafeHandle must own the destructor, edges, and borrow ledger:\n{rust_handle}"
+                && rust_handle.contains("return new RustHandle<T>(ptr, destructor, lifetime);"),
+            "NativeHandle must bind SafeHandle ownership to the destructor while RustHandle owns lifecycle state:\n{rust_handle}"
         );
 
         let release_handle_at = rust_handle
             .find("protected override bool ReleaseHandle()")
             .expect("the SafeHandle state should own final cleanup");
         let destructor_at = rust_handle[release_handle_at..]
-            .find("_destructor((T*)pointer);")
+            .find("_destructor!((T*)handle);")
             .map(|offset| release_handle_at + offset)
             .expect("ReleaseHandle() should call the Rust destructor");
         let release_edges_at = rust_handle[destructor_at..]
-            .find("ReleaseEdges();")
+            .find("_owner!.ReleaseEdgesAfterDrop();")
             .map(|offset| destructor_at + offset)
-            .expect("ReleaseHandle() should release pins and dependencies");
+            .expect("ReleaseHandle() should notify lifecycle cleanup");
         assert!(
             release_handle_at < destructor_at && destructor_at < release_edges_at,
             "ReleaseHandle() must run the Rust destructor before releasing its edges:\n{rust_handle}"
         );
         assert!(
-            rust_handle.contains("(edge as IDisposable)?.Dispose();"),
-            "SafeHandle cleanup must dispose pins and dependencies:\n{rust_handle}"
+            rust_handle.contains("internal void ReleaseEdgesAfterDrop() => _lifetime.ReleaseEdges();")
+                && rust_handle.contains("if (_native.IsBorrowedClosed)")
+                && rust_handle.contains("edge?.Dispose();"),
+            "owned cleanup must follow the destructor callback while borrowed cleanup waits for close:\n{rust_handle}"
         );
 
         // No opaque wrapper should do its own separate pin-disposal — that
@@ -2419,7 +2426,7 @@ mod test {
 
         let owner = files.get("Owner.cs").expect("expected Owner.cs output");
         assert!(
-            owner.contains("new Owner(result.Ok, Ownership.SharedView, selfLease)"),
+            owner.contains("new Owner(result.Ok, WrapperKind.SharedView, selfLease)"),
             "Ok path should use the non-owning Borrowed factory:\n{owner}"
         );
         assert!(
@@ -2807,7 +2814,7 @@ mod test {
         );
         assert!(
             my_string.contains(
-                "new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { selfLease })"
+                "new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { selfLease })"
             ),
             "the returned view should retain `this` as a lifetime dependency:\n{my_string}"
         );
@@ -2850,7 +2857,7 @@ mod test {
             "borrowed views must reject lengths that don't fit a .NET Span:\n{span}"
         );
         assert!(
-            span.contains("(edge as IDisposable)?.Dispose()")
+            span.contains("edge?.Dispose()")
                 && span.contains("GC.SuppressFinalize(this)")
                 && span.contains(
                     "throw new IndexOutOfRangeException(\"Borrowed Rust slice is too large for a .NET Span/Memory\")"
@@ -2892,7 +2899,7 @@ mod test {
         );
         assert!(
             buffer.contains(
-                "new DiplomatBorrowedSpan<uint>(result.Ptr, result.Len, new object[] { selfLease })"
+                "new DiplomatBorrowedSpan<uint>(result.Ptr, result.Len, new ILifetimeEdge?[] { selfLease })"
             ),
             "the returned view should retain `this` as a lifetime dependency:\n{buffer}"
         );
@@ -2927,7 +2934,7 @@ mod test {
         let source = files.get("Source.cs").expect("expected Source.cs output");
         assert!(
             source.contains(
-                "new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new object[] { firstLease!, secondLease! })"
+                "new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { firstLease!, secondLease! })"
             ),
             "the span constructor should receive nullable leases without invoking them:\n{source}"
         );
@@ -2937,7 +2944,7 @@ mod test {
             .expect("expected DiplomatBorrowedSpan.cs output");
         assert!(
             span.contains("if (_edges[i] is IBorrowLease lease)")
-                && span.contains("_edges[i] = lease.TransferVersioned();"),
+                && span.contains("_edges[i] = lease.IntoVersionedEdge();"),
             "the span must capture only present leases inside its constructor:\n{span}"
         );
     }
@@ -3118,9 +3125,11 @@ mod test {
             .get("RustHandle.cs")
             .expect("expected RustHandle.cs output");
         assert!(
-            rust_handle.contains("class RustHandle<T> : SafeHandle")
-                && rust_handle.contains("protected override bool ReleaseHandle()"),
-            "the internal SafeHandle must provide finalizer fallback:\n{rust_handle}"
+            rust_handle.contains("class NativeHandle<T> : SafeHandle")
+                && rust_handle.contains("ownsHandle: destructor is not null")
+                && rust_handle.contains("protected override bool ReleaseHandle()")
+                && rust_handle.contains("~RustHandle()"),
+            "owned pointers and borrowed lifecycle state must both have finalizer fallback:\n{rust_handle}"
         );
     }
 

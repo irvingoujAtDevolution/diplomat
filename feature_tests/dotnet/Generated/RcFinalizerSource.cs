@@ -32,17 +32,17 @@ public partial class RcFinalizerSource
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe RcFinalizerSource(Raw.RcFinalizerSource* handle, params object[] edges)
+    internal unsafe RcFinalizerSource(Raw.RcFinalizerSource* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RcFinalizerSource>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe RcFinalizerSource(
         Raw.RcFinalizerSource* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.RcFinalizerSource>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.RcFinalizerSource>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -131,7 +131,7 @@ public partial class RcFinalizerSource
         {
             RustHandle<Raw.RcFinalizerSource>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

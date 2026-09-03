@@ -32,17 +32,17 @@ public partial class OptionOpaqueChar : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe OptionOpaqueChar(Raw.OptionOpaqueChar* handle, params object[] edges)
+    internal unsafe OptionOpaqueChar(Raw.OptionOpaqueChar* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.OptionOpaqueChar>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe OptionOpaqueChar(
         Raw.OptionOpaqueChar* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.OptionOpaqueChar>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.OptionOpaqueChar>.Borrowed(handle, kind, edges);
     }
 
     public void AssertChar(uint ch)
@@ -73,7 +73,7 @@ public partial class OptionOpaqueChar : IDisposable
         {
             RustHandle<Raw.OptionOpaqueChar>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

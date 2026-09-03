@@ -32,17 +32,17 @@ public partial class Utf16Wrap : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe Utf16Wrap(Raw.Utf16Wrap* handle, params object[] edges)
+    internal unsafe Utf16Wrap(Raw.Utf16Wrap* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.Utf16Wrap>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe Utf16Wrap(
         Raw.Utf16Wrap* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.Utf16Wrap>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.Utf16Wrap>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -94,7 +94,7 @@ public partial class Utf16Wrap : IDisposable
             {
                 var result = Raw.Utf16Wrap.BorrowCont(selfLease.Ptr);
                 GC.KeepAlive(this);
-                return new DiplomatBorrowedSpan<char>(result.Ptr, result.Len, new object[] { selfLease });
+                return new DiplomatBorrowedSpan<char>(result.Ptr, result.Len, new ILifetimeEdge?[] { selfLease });
             }
         }
     }
@@ -115,7 +115,7 @@ public partial class Utf16Wrap : IDisposable
         {
             RustHandle<Raw.Utf16Wrap>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

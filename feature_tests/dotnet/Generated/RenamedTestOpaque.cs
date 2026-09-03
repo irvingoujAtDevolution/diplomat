@@ -32,17 +32,17 @@ public partial class RenamedTestOpaque
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe RenamedTestOpaque(Raw.RenamedTestOpaque* handle, params object[] edges)
+    internal unsafe RenamedTestOpaque(Raw.RenamedTestOpaque* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RenamedTestOpaque>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe RenamedTestOpaque(
         Raw.RenamedTestOpaque* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.RenamedTestOpaque>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.RenamedTestOpaque>.Borrowed(handle, kind, edges);
     }
 
     internal unsafe BorrowLease<Raw.RenamedTestOpaque> Lease(BorrowKind kind)
@@ -61,7 +61,7 @@ public partial class RenamedTestOpaque
         {
             RustHandle<Raw.RenamedTestOpaque>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }

@@ -93,22 +93,25 @@ and runs it on release; a **borrowed** handle carries none, so releasing it only
 its dependency edges because Rust still owns (and will free) that memory. This means methods
 returning `&T` or `Option<&T>` are safe to wrap without risking a double-free.
 
-Every `RustHandle<T>` derives from .NET's `SafeHandle` and contains a borrow ledger. The
-SafeHandle owns the pointer, destructor, pins, and transferred dependency leases. Each
-`BorrowLease` takes a SafeHandle reference plus a
-shared or exclusive borrow. A returned borrowed value takes over that lease: shared views
-convert it to a versioned token (`TransferVersioned()`), exclusive views keep the exclusive
-lease until their bare wrapper is disposed, and owned-borrowing returns keep the transferred
-lease until cleanup. `ReleaseHandle()` always runs the native destructor first, then disposes
-every edge.
+Every `RustHandle<T>` contains one `NativeHandle<T>` derived from .NET's `SafeHandle`.
+`NativeHandle<T>` owns the pointer, thread-safe reference count, and critical finalizer;
+its `ownsHandle` value is true exactly when a Rust destructor is present. The outer
+`RustHandle<T>` coordinates a `LifetimeState` containing pins, retained dependency
+leases, and the borrow ledger. Each `BorrowLease` takes a `NativeHandle<T>` reference plus
+a shared or exclusive borrow. A returned borrowed value takes over that lease: shared views
+convert it to a versioned edge (`IntoVersionedEdge()`), while exclusive views and
+owned-borrowing returns keep the original lease until cleanup. An owned
+`NativeHandle<T>.ReleaseHandle()` always runs the native
+destructor first, then asks `RustHandle<T>` to dispose every edge.
 
-SafeHandle supplies the thread-safe lifetime reference count and critical finalizer. The
-borrow ledger independently enforces shared/exclusive access and view invalidation. Existing
-SafeHandle references defer native destruction when a wrapper is disposed or finalized in
-an arbitrary order.
+SafeHandle supplies the thread-safe lifetime reference count and owned-pointer finalizer.
+The borrow ledger independently enforces shared/exclusive access and view invalidation.
+Existing SafeHandle references defer native destruction when a wrapper is disposed or
+finalized in an arbitrary order. Borrowed `RustHandle<T>` values use their outer lifecycle
+finalizer because their non-owning SafeHandle does not run `ReleaseHandle()`.
 
-Opaque wrappers do not have finalizers; their internal SafeHandle provides the fallback. Add
-`#[diplomat::attr(dotnet, manually_disposable)]` to opt into `IDisposable`. The .NET
+Opaque wrappers do not have finalizers; their internal handle state provides the fallback.
+Add `#[diplomat::attr(dotnet, manually_disposable)]` to opt into `IDisposable`. The .NET
 generator requires the attribute on a returned opaque in these cases:
 
 1. A method returns a mutable borrow. Only `Dispose()` ends the exclusive borrow.

@@ -32,17 +32,17 @@ public partial class RcDependent : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe RcDependent(Raw.RcDependent* handle, params object[] edges)
+    internal unsafe RcDependent(Raw.RcDependent* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RcDependent>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe RcDependent(
         Raw.RcDependent* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.RcDependent>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.RcDependent>.Borrowed(handle, kind, edges);
     }
 
     public ulong Id()
@@ -132,7 +132,7 @@ public partial class RcDependent : IDisposable
         {
             RustHandle<Raw.RcDependent>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

@@ -32,17 +32,17 @@ public partial class MethodOverloading : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe MethodOverloading(Raw.MethodOverloading* handle, params object[] edges)
+    internal unsafe MethodOverloading(Raw.MethodOverloading* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.MethodOverloading>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe MethodOverloading(
         Raw.MethodOverloading* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.MethodOverloading>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.MethodOverloading>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -97,7 +97,7 @@ public partial class MethodOverloading : IDisposable
         {
             RustHandle<Raw.MethodOverloading>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

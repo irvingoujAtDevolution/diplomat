@@ -32,17 +32,17 @@ public partial class DisposableDropProbe : IDisposable
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe DisposableDropProbe(Raw.DisposableDropProbe* handle, params object[] edges)
+    internal unsafe DisposableDropProbe(Raw.DisposableDropProbe* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.DisposableDropProbe>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe DisposableDropProbe(
         Raw.DisposableDropProbe* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.DisposableDropProbe>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.DisposableDropProbe>.Borrowed(handle, kind, edges);
     }
 
     /// <returns>
@@ -102,7 +102,7 @@ public partial class DisposableDropProbe : IDisposable
         {
             RustHandle<Raw.DisposableDropProbe>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
     /// <summary>

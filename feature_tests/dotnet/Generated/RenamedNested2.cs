@@ -32,17 +32,17 @@ public partial class RenamedNested2
     /// Owned construction with lifetime resources released after the Rust
     /// destructor.
     /// </summary>
-    internal unsafe RenamedNested2(Raw.RenamedNested2* handle, params object[] edges)
+    internal unsafe RenamedNested2(Raw.RenamedNested2* handle, params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RenamedNested2>.Owned(handle, _destroy, edges);
     }
 
     internal unsafe RenamedNested2(
         Raw.RenamedNested2* handle,
-        Ownership ownership,
-        params object[] edges)
+        WrapperKind kind,
+        params ILifetimeEdge?[] edges)
     {
-        _inner = RustHandle<Raw.RenamedNested2>.Borrowed(handle, ownership, edges);
+        _inner = RustHandle<Raw.RenamedNested2>.Borrowed(handle, kind, edges);
     }
 
     internal unsafe BorrowLease<Raw.RenamedNested2> Lease(BorrowKind kind)
@@ -61,7 +61,7 @@ public partial class RenamedNested2
         {
             RustHandle<Raw.RenamedNested2>? inner =
                 System.Threading.Interlocked.Exchange(ref _inner, null);
-            inner?.ReleaseOwnerReference();
+            inner?.ReleaseWrapper();
         }
     }
 }
