@@ -8,8 +8,8 @@ using Xunit;
 namespace Somelib.FeatureTests;
 
 // GC object-lifetime regression. Once a native call reads the receiver's
-// pointer the GC may finalize it (-> ~T() -> Destroy -> drop) mid-call — a
-// UAF that the generated GC.KeepAlive(this) prevents. See
+// pointer the wrapper may become unreachable mid-call. The call's BorrowLease
+// keeps the SafeHandle referenced until the native call returns. See
 // https://learn.microsoft.com/dotnet/standard/unsafe-code/best-practices
 //
 // Needs optimized IL so the JIT drops the receiver at last use; the csproj

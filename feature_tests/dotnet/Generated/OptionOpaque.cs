@@ -80,7 +80,6 @@ public partial class OptionOpaque : IDisposable
             try
             {
                 var result = Raw.OptionOpaque.OptionIsize(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (nint?)null;
             }
             finally
@@ -98,7 +97,6 @@ public partial class OptionOpaque : IDisposable
             try
             {
                 var result = Raw.OptionOpaque.OptionUsize(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (nuint?)null;
             }
             finally
@@ -116,7 +114,6 @@ public partial class OptionOpaque : IDisposable
             try
             {
                 var result = Raw.OptionOpaque.OptionI32(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (int?)null;
             }
             finally
@@ -134,7 +131,6 @@ public partial class OptionOpaque : IDisposable
             try
             {
                 var result = Raw.OptionOpaque.OptionU32(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (uint?)null;
             }
             finally
@@ -152,7 +148,6 @@ public partial class OptionOpaque : IDisposable
             try
             {
                 Raw.OptionOpaque.AssertInteger(selfLease!.Ptr, i);
-                GC.KeepAlive(this);
             }
             finally
             {
@@ -168,9 +163,7 @@ public partial class OptionOpaque : IDisposable
             BorrowLease<Raw.OptionOpaque>? argLease = arg == null ? null : arg.Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.OptionOpaque.OptionOpaqueArgument(argLease == null ? null : argLease.Ptr);
-                GC.KeepAlive(arg);
-                return result;
+                return Raw.OptionOpaque.OptionOpaqueArgument(argLease == null ? null : argLease.Ptr);
             }
             finally
             {

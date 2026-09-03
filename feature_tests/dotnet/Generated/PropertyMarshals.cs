@@ -23,9 +23,7 @@ public partial class PropertyMarshals : IDisposable
                 BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
-                    var result = Raw.PropertyMarshals.Choice(selfLease!.Ptr);
-                    GC.KeepAlive(this);
-                    return result;
+                    return Raw.PropertyMarshals.Choice(selfLease!.Ptr);
                 }
                 finally
                 {
@@ -41,7 +39,6 @@ public partial class PropertyMarshals : IDisposable
                 try
                 {
                     Raw.PropertyMarshals.SetChoice(selfLease!.Ptr, value);
-                    GC.KeepAlive(this);
                 }
                 finally
                 {
@@ -64,7 +61,6 @@ public partial class PropertyMarshals : IDisposable
                 try
                 {
                     Raw.Opaque* result = Raw.PropertyMarshals.Held(selfLease!.Ptr);
-                    GC.KeepAlive(this);
                     return new Opaque(result);
                 }
                 finally
@@ -83,8 +79,6 @@ public partial class PropertyMarshals : IDisposable
                 try
                 {
                     Raw.PropertyMarshals.SetHeld(selfLease!.Ptr, valueLease!.Ptr);
-                    GC.KeepAlive(this);
-                    GC.KeepAlive(value);
                 }
                 finally
                 {
@@ -104,9 +98,7 @@ public partial class PropertyMarshals : IDisposable
                 BorrowLease<Raw.PropertyMarshals>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
-                    var result = Raw.PropertyMarshals.Number(selfLease!.Ptr);
-                    GC.KeepAlive(this);
-                    return result;
+                    return Raw.PropertyMarshals.Number(selfLease!.Ptr);
                 }
                 finally
                 {
@@ -122,7 +114,6 @@ public partial class PropertyMarshals : IDisposable
                 try
                 {
                     Raw.PropertyMarshals.SetNumber(selfLease!.Ptr, value);
-                    GC.KeepAlive(this);
                 }
                 finally
                 {
@@ -142,7 +133,6 @@ public partial class PropertyMarshals : IDisposable
                 try
                 {
                     Raw.PrimitiveStruct result = Raw.PropertyMarshals.Point(selfLease!.Ptr);
-                    GC.KeepAlive(this);
                     return PrimitiveStruct.FromFFI(result);
                 }
                 finally
@@ -159,7 +149,6 @@ public partial class PropertyMarshals : IDisposable
                 try
                 {
                     Raw.PropertyMarshals.SetPoint(selfLease!.Ptr, value.AsFFI());
-                    GC.KeepAlive(this);
                 }
                 finally
                 {
@@ -182,7 +171,6 @@ public partial class PropertyMarshals : IDisposable
                     try
                     {
                         Raw.PropertyMarshals.Utf16Text(selfLease!.Ptr, &writeable);
-                        GC.KeepAlive(this);
                         return writeable.ToUnicode();
                     }
                     finally
@@ -207,7 +195,6 @@ public partial class PropertyMarshals : IDisposable
                     fixed (char* valuePtr = value)
                     {
                         Raw.PropertyMarshals.SetUtf16Text(selfLease!.Ptr, new DiplomatSliceU16 { Ptr = valuePtr, Len = (nuint)value.Length });
-                        GC.KeepAlive(this);
                     }
                 }
                 finally
@@ -231,7 +218,6 @@ public partial class PropertyMarshals : IDisposable
                     try
                     {
                         Raw.PropertyMarshals.Utf8Text(selfLease!.Ptr, &writeable);
-                        GC.KeepAlive(this);
                         return writeable.ToUnicode();
                     }
                     finally
@@ -257,7 +243,6 @@ public partial class PropertyMarshals : IDisposable
                     fixed (byte* valuePtr = valueBytes)
                     {
                         Raw.PropertyMarshals.SetUtf8Text(selfLease!.Ptr, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
-                        GC.KeepAlive(this);
                     }
                 }
                 finally

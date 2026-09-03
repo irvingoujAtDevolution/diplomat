@@ -71,7 +71,6 @@ public partial class MyOpaqueEnum
                 try
                 {
                     Raw.MyOpaqueEnum.ToString(selfLease!.Ptr, &writeable);
-                    GC.KeepAlive(this);
                     return writeable.ToUnicode();
                 }
                 finally

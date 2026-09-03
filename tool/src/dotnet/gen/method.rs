@@ -596,10 +596,6 @@ struct InputLowering {
     /// shape that cannot be a property at all (a callback).
     accessor_value: Option<AccessorValue>,
 
-    /// Wrapper to `GC.KeepAlive` after the raw call — else the GC may free its
-    /// pointer mid-call. `Some` for opaque self/params, `None` otherwise.
-    keep_alive_target: Option<String>,
-
     /// `Some` for a `ReadOnlyMemory` param the output borrows — pin statements
     /// and the keep-alive edge both derive from it.
     borrowed_slice_pin: Option<SlicePin>,
@@ -663,8 +659,6 @@ pub(super) struct DotnetInputs {
     /// The value a setter assigns, i.e. what its property exposes. `None` for
     /// every method that is not a setter.
     pub(super) setter_value: Option<AccessorValue>,
-    /// Keep-alive targets (opaque self + params), in raw-call arg order.
-    pub(super) keep_alive_targets: Vec<String>,
     /// Pinned borrowed-slice params, in declaration order.
     pub(super) borrowed_slice_pins: Vec<SlicePin>,
 }
@@ -974,22 +968,6 @@ impl MethodInfo<'_> {
 
     pub(super) fn direct_raw_return_statement(&self, owner_name: &str) -> String {
         format!("return {};", self.raw_call_expr(owner_name))
-    }
-
-    /// True if any opaque pointer crosses the raw call — then a direct
-    /// `return Raw...(...)` must capture-then-return so the keep-alive runs.
-    pub(super) fn has_keep_alive(&self) -> bool {
-        !self.inputs.keep_alive_targets.is_empty()
-    }
-
-    /// `GC.KeepAlive(x);` lines to emit after the raw call, one per opaque
-    /// wrapper. Empty when none cross the boundary.
-    pub(super) fn keep_alive_statements(&self) -> Vec<String> {
-        self.inputs
-            .keep_alive_targets
-            .iter()
-            .map(|target| format!("GC.KeepAlive({target});"))
-            .collect()
     }
 
     /// Pin locals are declared nullable before the `try` so the `catch` can
@@ -1976,15 +1954,11 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         let mut fix_statements = Vec::new();
         let mut to_bytes_statements = Vec::new();
         let mut setter_value = None;
-        let mut keep_alive_targets = Vec::new();
         let mut borrowed_slice_pins = Vec::new();
 
         if let Some(s) = &self_lowering {
             raw_params.push(s.raw_param.as_str());
             call_args.push(s.raw_call_arg.as_str());
-            if let Some(target) = &s.keep_alive_target {
-                keep_alive_targets.push(target.clone());
-            }
             if let Some(statement) = &s.borrow_statement {
                 borrow_statements.push(statement.clone());
             }
@@ -2030,9 +2004,6 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             if let Some(to_bytes) = &p.to_bytes_statement {
                 to_bytes_statements.push(to_bytes.clone());
             }
-            if let Some(target) = &p.keep_alive_target {
-                keep_alive_targets.push(target.clone());
-            }
             if let Some(pin) = &p.borrowed_slice_pin {
                 borrowed_slice_pins.push(pin.clone());
             }
@@ -2049,7 +2020,6 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             fix_statements,
             to_bytes_statements,
             setter_value,
-            keep_alive_targets,
             borrowed_slice_pins,
         })
     }
@@ -2078,7 +2048,6 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                         source: "this".into(),
                         lease_expr: lease_var,
                     }),
-                    keep_alive_target: Some("this".into()),
                     ..Default::default()
                 }
             }
@@ -2292,7 +2261,6 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                         AccessorMarshal::Opaque(ty),
                     )),
                     // Keep the param's wrapper alive across the call.
-                    keep_alive_target: Some(arg_name.to_string()),
                     ..Default::default()
                 }
             }
@@ -2375,7 +2343,6 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                                             _ => AccessorMarshal::UnvalidatedUtf8Param,
                                         },
                                     )),
-                                    keep_alive_target: None,
                                     borrowed_slice_pin: None,
                                 }
                             }

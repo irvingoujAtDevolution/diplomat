@@ -23,9 +23,7 @@ public partial class AttrOpaque1Renamed
                 BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
-                    var result = Raw.AttrOpaque1Renamed.Abirenamed(selfLease!.Ptr);
-                    GC.KeepAlive(this);
-                    return result;
+                    return Raw.AttrOpaque1Renamed.Abirenamed(selfLease!.Ptr);
                 }
                 finally
                 {
@@ -44,9 +42,7 @@ public partial class AttrOpaque1Renamed
                 BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
-                    var result = Raw.AttrOpaque1Renamed.method_renamed(selfLease!.Ptr);
-                    GC.KeepAlive(this);
-                    return result;
+                    return Raw.AttrOpaque1Renamed.method_renamed(selfLease!.Ptr);
                 }
                 finally
                 {
@@ -140,8 +136,6 @@ public partial class AttrOpaque1Renamed
             try
             {
                 Raw.AttrOpaque1Renamed.UseUnnamespaced(selfLease!.Ptr, unLease!.Ptr);
-                GC.KeepAlive(this);
-                GC.KeepAlive(un);
             }
             finally
             {
@@ -159,7 +153,6 @@ public partial class AttrOpaque1Renamed
             try
             {
                 Raw.AttrOpaque1Renamed.UseNamespaced(selfLease!.Ptr, n);
-                GC.KeepAlive(this);
             }
             finally
             {

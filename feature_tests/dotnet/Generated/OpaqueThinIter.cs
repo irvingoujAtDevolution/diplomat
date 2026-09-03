@@ -64,7 +64,6 @@ public partial class OpaqueThinIter : IDisposable
             try
             {
                 Raw.OpaqueThin* result = Raw.OpaqueThinIter.Next(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
             }
             finally

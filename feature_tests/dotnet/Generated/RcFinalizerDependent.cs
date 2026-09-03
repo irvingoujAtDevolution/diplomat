@@ -55,9 +55,7 @@ public partial class RcFinalizerDependent : IDisposable
             BorrowLease<Raw.RcFinalizerDependent>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.RcFinalizerDependent.Id(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.RcFinalizerDependent.Id(selfLease!.Ptr);
             }
             finally
             {

@@ -152,9 +152,7 @@ public partial class OpaqueSliceView : IDisposable
             BorrowLease<Raw.OpaqueSliceView>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.OpaqueSliceView.Length(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.OpaqueSliceView.Length(selfLease!.Ptr);
             }
             finally
             {
@@ -170,9 +168,7 @@ public partial class OpaqueSliceView : IDisposable
             BorrowLease<Raw.OpaqueSliceView>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.OpaqueSliceView.Get(selfLease!.Ptr, index);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.OpaqueSliceView.Get(selfLease!.Ptr, index);
             }
             finally
             {
@@ -188,9 +184,7 @@ public partial class OpaqueSliceView : IDisposable
             BorrowLease<Raw.OpaqueSliceView>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.OpaqueSliceView.Sum(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.OpaqueSliceView.Sum(selfLease!.Ptr);
             }
             finally
             {

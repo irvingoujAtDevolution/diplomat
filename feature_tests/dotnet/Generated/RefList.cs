@@ -65,7 +65,6 @@ public partial class RefList : IDisposable
             try
             {
                 Raw.RefList* result = Raw.RefList.Node(dataLease!.Ptr);
-                GC.KeepAlive(data);
                 return new RefList(result, LifetimeEdge.Move(ref dataLease));
             }
             finally

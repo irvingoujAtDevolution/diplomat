@@ -23,9 +23,7 @@ public partial class RenamedVectorTest : IDisposable
                 BorrowLease<Raw.RenamedVectorTest>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
-                    var result = Raw.RenamedVectorTest.Len(selfLease!.Ptr);
-                    GC.KeepAlive(this);
-                    return result;
+                    return Raw.RenamedVectorTest.Len(selfLease!.Ptr);
                 }
                 finally
                 {
@@ -89,7 +87,6 @@ public partial class RenamedVectorTest : IDisposable
             try
             {
                 var result = Raw.RenamedVectorTest.Get(selfLease!.Ptr, idx);
-                GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (double?)null;
             }
             finally
@@ -107,7 +104,6 @@ public partial class RenamedVectorTest : IDisposable
             try
             {
                 Raw.RenamedVectorTest.Push(selfLease!.Ptr, value);
-                GC.KeepAlive(this);
             }
             finally
             {

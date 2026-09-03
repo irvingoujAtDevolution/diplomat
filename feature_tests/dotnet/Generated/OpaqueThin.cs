@@ -23,9 +23,7 @@ public partial class OpaqueThin : IDisposable
                 BorrowLease<Raw.OpaqueThin>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
-                    var result = Raw.OpaqueThin.A(selfLease!.Ptr);
-                    GC.KeepAlive(this);
-                    return result;
+                    return Raw.OpaqueThin.A(selfLease!.Ptr);
                 }
                 finally
                 {
@@ -44,9 +42,7 @@ public partial class OpaqueThin : IDisposable
                 BorrowLease<Raw.OpaqueThin>? selfLease = Handle.Lease(BorrowKind.Shared);
                 try
                 {
-                    var result = Raw.OpaqueThin.B(selfLease!.Ptr);
-                    GC.KeepAlive(this);
-                    return result;
+                    return Raw.OpaqueThin.B(selfLease!.Ptr);
                 }
                 finally
                 {
@@ -69,7 +65,6 @@ public partial class OpaqueThin : IDisposable
                     try
                     {
                         Raw.OpaqueThin.C(selfLease!.Ptr, &writeable);
-                        GC.KeepAlive(this);
                         return writeable.ToUnicode();
                     }
                     finally

@@ -75,7 +75,6 @@ public partial class Float64Vec : IDisposable
                 try
                 {
                     Raw.Float64Vec.ToString(selfLease!.Ptr, &writeable);
-                    GC.KeepAlive(this);
                     return writeable.ToUnicode();
                 }
                 finally
@@ -98,7 +97,6 @@ public partial class Float64Vec : IDisposable
             try
             {
                 var result = Raw.Float64Vec.Get(selfLease!.Ptr, i);
-                GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (double?)null;
             }
             finally

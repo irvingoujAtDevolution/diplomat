@@ -71,7 +71,6 @@ public partial class RenamedOpaqueZSTIndexer
             try
             {
                 Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.Index(selfLease!.Ptr, idx);
-                GC.KeepAlive(this);
                 return result == null ? null : new RenamedOpaqueZSTIndexer(result);
             }
             finally

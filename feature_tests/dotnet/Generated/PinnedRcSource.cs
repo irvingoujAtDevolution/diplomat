@@ -93,7 +93,6 @@ public partial class PinnedRcSource : IDisposable
             try
             {
                 Raw.PinnedRcDependent* result = Raw.PinnedRcSource.MakeDependent(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new PinnedRcDependent(result, LifetimeEdge.Move(ref selfLease));
             }
             finally

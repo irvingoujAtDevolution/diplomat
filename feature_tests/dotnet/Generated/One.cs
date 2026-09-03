@@ -67,8 +67,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.Transitivity(holdLease!.Ptr, noholdLease!.Ptr);
-                GC.KeepAlive(hold);
-                GC.KeepAlive(nohold);
                 return new One(result, LifetimeEdge.Move(ref holdLease));
             }
             finally
@@ -98,8 +96,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.Cycle(holdLease!.Ptr, noholdLease!.Ptr);
-                GC.KeepAlive(hold);
-                GC.KeepAlive(nohold);
                 return new One(result, LifetimeEdge.Move(ref holdLease));
             }
             finally
@@ -135,11 +131,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.ManyDependents(aLease!.Ptr, bLease!.Ptr, cLease!.Ptr, dLease!.Ptr, noholdLease!.Ptr);
-                GC.KeepAlive(a);
-                GC.KeepAlive(b);
-                GC.KeepAlive(c);
-                GC.KeepAlive(d);
-                GC.KeepAlive(nohold);
                 return new One(result, LifetimeEdge.Move(ref aLease), LifetimeEdge.Move(ref bLease), LifetimeEdge.Move(ref cLease), LifetimeEdge.Move(ref dLease));
             }
             finally
@@ -172,8 +163,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.ReturnOutlivesParam(holdLease!.Ptr, noholdLease!.Ptr);
-                GC.KeepAlive(hold);
-                GC.KeepAlive(nohold);
                 return new One(result, LifetimeEdge.Move(ref holdLease));
             }
             finally
@@ -207,10 +196,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.DiamondTop(topLease!.Ptr, leftLease!.Ptr, rightLease!.Ptr, bottomLease!.Ptr);
-                GC.KeepAlive(top);
-                GC.KeepAlive(left);
-                GC.KeepAlive(right);
-                GC.KeepAlive(bottom);
                 return new One(result, LifetimeEdge.Move(ref topLease), LifetimeEdge.Move(ref leftLease), LifetimeEdge.Move(ref rightLease), LifetimeEdge.Move(ref bottomLease));
             }
             finally
@@ -246,10 +231,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.DiamondLeft(topLease!.Ptr, leftLease!.Ptr, rightLease!.Ptr, bottomLease!.Ptr);
-                GC.KeepAlive(top);
-                GC.KeepAlive(left);
-                GC.KeepAlive(right);
-                GC.KeepAlive(bottom);
                 return new One(result, LifetimeEdge.Move(ref leftLease), LifetimeEdge.Move(ref bottomLease));
             }
             finally
@@ -285,10 +266,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.DiamondRight(topLease!.Ptr, leftLease!.Ptr, rightLease!.Ptr, bottomLease!.Ptr);
-                GC.KeepAlive(top);
-                GC.KeepAlive(left);
-                GC.KeepAlive(right);
-                GC.KeepAlive(bottom);
                 return new One(result, LifetimeEdge.Move(ref rightLease), LifetimeEdge.Move(ref bottomLease));
             }
             finally
@@ -324,10 +301,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.DiamondBottom(topLease!.Ptr, leftLease!.Ptr, rightLease!.Ptr, bottomLease!.Ptr);
-                GC.KeepAlive(top);
-                GC.KeepAlive(left);
-                GC.KeepAlive(right);
-                GC.KeepAlive(bottom);
                 return new One(result, LifetimeEdge.Move(ref bottomLease));
             }
             finally
@@ -365,11 +338,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.DiamondAndNestedTypes(aLease!.Ptr, bLease!.Ptr, cLease!.Ptr, dLease!.Ptr, noholdLease!.Ptr);
-                GC.KeepAlive(a);
-                GC.KeepAlive(b);
-                GC.KeepAlive(c);
-                GC.KeepAlive(d);
-                GC.KeepAlive(nohold);
                 return new One(result, LifetimeEdge.Move(ref aLease), LifetimeEdge.Move(ref bLease), LifetimeEdge.Move(ref cLease), LifetimeEdge.Move(ref dLease));
             }
             finally
@@ -404,9 +372,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.ImplicitBounds(explicitHoldLease!.Ptr, implicitHoldLease!.Ptr, noholdLease!.Ptr);
-                GC.KeepAlive(explicitHold);
-                GC.KeepAlive(implicitHold);
-                GC.KeepAlive(nohold);
                 return new One(result, LifetimeEdge.Move(ref explicitHoldLease), LifetimeEdge.Move(ref implicitHoldLease));
             }
             finally
@@ -441,10 +406,6 @@ public partial class One : IDisposable
             try
             {
                 Raw.One* result = Raw.One.ImplicitBoundsDeep(explicitLease!.Ptr, implicit1lease!.Ptr, implicit2lease!.Ptr, noholdLease!.Ptr);
-                GC.KeepAlive(@explicit);
-                GC.KeepAlive(implicit1);
-                GC.KeepAlive(implicit2);
-                GC.KeepAlive(nohold);
                 return new One(result, LifetimeEdge.Move(ref explicitLease), LifetimeEdge.Move(ref implicit1lease), LifetimeEdge.Move(ref implicit2lease));
             }
             finally

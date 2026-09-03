@@ -67,9 +67,7 @@ public partial class GcRaceProbe
             BorrowLease<Raw.GcRaceProbe>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.GcRaceProbe.DropsDuringSpin(selfLease!.Ptr, millis);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.GcRaceProbe.DropsDuringSpin(selfLease!.Ptr, millis);
             }
             finally
             {

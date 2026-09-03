@@ -183,7 +183,6 @@ public partial class ResultOpaque : IDisposable
             try
             {
                 Raw.ResultOpaque.AssertInteger(selfLease!.Ptr, i);
-                GC.KeepAlive(this);
             }
             finally
             {

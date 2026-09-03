@@ -184,8 +184,8 @@ when no rule requires deterministic cleanup.
 `Dispose()` atomically detaches the wrapper and closes its SafeHandle. It does not necessarily
 destroy the native value immediately: existing SafeHandle references keep it alive and remain
 valid. The disposed wrapper itself rejects further use with
-`ObjectDisposedException`. Native calls are followed by `GC.KeepAlive(this)` to prevent
-finalization while P/Invoke is still using the pointer.
+`ObjectDisposedException`. Each native call holds a `BorrowLease`, whose SafeHandle
+reference prevents native destruction until the call returns.
 
 Shared versioned views do not keep their source borrowed between calls: a mutable source
 call can proceed and invalidates the old view. Exclusive views are bare wrappers, and owned

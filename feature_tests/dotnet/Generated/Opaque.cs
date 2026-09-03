@@ -104,7 +104,6 @@ public partial class Opaque : IDisposable
                 try
                 {
                     Raw.Opaque.GetDebugStr(selfLease!.Ptr, &writeable);
-                    GC.KeepAlive(this);
                     return writeable.ToUnicode();
                 }
                 finally
@@ -127,7 +126,6 @@ public partial class Opaque : IDisposable
             try
             {
                 Raw.Opaque.AssertStruct(selfLease!.Ptr, s.AsFFI());
-                GC.KeepAlive(this);
             }
             finally
             {

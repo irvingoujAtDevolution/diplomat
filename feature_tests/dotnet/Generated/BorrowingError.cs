@@ -64,7 +64,6 @@ public partial class BorrowingError : IDisposable
             try
             {
                 Raw.OpaqueThin* result = Raw.BorrowingError.OwnerFirst(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
             }
             finally

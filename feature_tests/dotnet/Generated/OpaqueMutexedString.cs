@@ -68,7 +68,6 @@ public partial class OpaqueMutexedString : IDisposable
             try
             {
                 Raw.OpaqueMutexedString.Change(selfLease!.Ptr, number);
-                GC.KeepAlive(this);
             }
             finally
             {
@@ -84,9 +83,7 @@ public partial class OpaqueMutexedString : IDisposable
             BorrowLease<Raw.OpaqueMutexedString>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.OpaqueMutexedString.GetLenAndAdd(selfLease!.Ptr, other);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.OpaqueMutexedString.GetLenAndAdd(selfLease!.Ptr, other);
             }
             finally
             {
@@ -107,7 +104,6 @@ public partial class OpaqueMutexedString : IDisposable
             try
             {
                 var result = Raw.OpaqueMutexedString.DummyStr(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { LifetimeEdge.Move(ref selfLease) });
             }
             finally
@@ -128,7 +124,6 @@ public partial class OpaqueMutexedString : IDisposable
             try
             {
                 Raw.Utf16Wrap* result = Raw.OpaqueMutexedString.Wrapper(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new Utf16Wrap(result);
             }
             finally
@@ -145,9 +140,7 @@ public partial class OpaqueMutexedString : IDisposable
             BorrowLease<Raw.OpaqueMutexedString>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.OpaqueMutexedString.ToUnsignedFromUnsigned(selfLease!.Ptr, input);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.OpaqueMutexedString.ToUnsignedFromUnsigned(selfLease!.Ptr, input);
             }
             finally
             {

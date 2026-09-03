@@ -70,8 +70,6 @@ public partial class Unnamespaced
             try
             {
                 Raw.Unnamespaced.UseNamespaced(selfLease!.Ptr, nLease!.Ptr);
-                GC.KeepAlive(this);
-                GC.KeepAlive(n);
             }
             finally
             {

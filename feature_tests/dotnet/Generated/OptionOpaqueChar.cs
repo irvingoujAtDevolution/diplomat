@@ -56,7 +56,6 @@ public partial class OptionOpaqueChar : IDisposable
             try
             {
                 Raw.OptionOpaqueChar.AssertChar(selfLease!.Ptr, ch);
-                GC.KeepAlive(this);
             }
             finally
             {

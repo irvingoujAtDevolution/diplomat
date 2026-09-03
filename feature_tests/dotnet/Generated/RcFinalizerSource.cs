@@ -67,9 +67,7 @@ public partial class RcFinalizerSource
             BorrowLease<Raw.RcFinalizerSource>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.RcFinalizerSource.Id(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.RcFinalizerSource.Id(selfLease!.Ptr);
             }
             finally
             {
@@ -94,7 +92,6 @@ public partial class RcFinalizerSource
             try
             {
                 Raw.RcFinalizerDependent* result = Raw.RcFinalizerSource.MakeDependent(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new RcFinalizerDependent(result, LifetimeEdge.Move(ref selfLease));
             }
             finally

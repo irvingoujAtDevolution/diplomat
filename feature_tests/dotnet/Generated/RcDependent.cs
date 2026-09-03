@@ -55,9 +55,7 @@ public partial class RcDependent : IDisposable
             BorrowLease<Raw.RcDependent>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.RcDependent.Id(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.RcDependent.Id(selfLease!.Ptr);
             }
             finally
             {
@@ -73,9 +71,7 @@ public partial class RcDependent : IDisposable
             BorrowLease<Raw.RcDependent>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.RcDependent.SourceId(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.RcDependent.SourceId(selfLease!.Ptr);
             }
             finally
             {
@@ -100,7 +96,6 @@ public partial class RcDependent : IDisposable
             try
             {
                 Raw.RcDependent2* result = Raw.RcDependent.MakeDependent2(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new RcDependent2(result, LifetimeEdge.Move(ref selfLease));
             }
             finally

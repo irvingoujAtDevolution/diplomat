@@ -67,9 +67,7 @@ public partial class RcSource : IDisposable
             BorrowLease<Raw.RcSource>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.RcSource.Id(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.RcSource.Id(selfLease!.Ptr);
             }
             finally
             {
@@ -94,7 +92,6 @@ public partial class RcSource : IDisposable
             try
             {
                 Raw.RcSource* result = Raw.RcSource.View(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new RcSource(result, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
             }
             finally
@@ -120,7 +117,6 @@ public partial class RcSource : IDisposable
             try
             {
                 Raw.RcSource* result = Raw.RcSource.ViewMut(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new RcSource(result, WrapperKind.ExclusiveView, LifetimeEdge.Move(ref selfLease));
             }
             finally
@@ -146,7 +142,6 @@ public partial class RcSource : IDisposable
             try
             {
                 Raw.RcSource* result = Raw.RcSource.MaybeViewMut(selfLease!.Ptr, present);
-                GC.KeepAlive(this);
                 return result == null ? null : new RcSource(result, WrapperKind.ExclusiveView, LifetimeEdge.Move(ref selfLease));
             }
             finally
@@ -163,9 +158,7 @@ public partial class RcSource : IDisposable
             BorrowLease<Raw.RcSource>? selfLease = Handle.Lease(BorrowKind.Exclusive);
             try
             {
-                var result = Raw.RcSource.PingMutable(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.RcSource.PingMutable(selfLease!.Ptr);
             }
             finally
             {
@@ -190,7 +183,6 @@ public partial class RcSource : IDisposable
             try
             {
                 Raw.RcDependent* result = Raw.RcSource.MakeDependent(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new RcDependent(result, LifetimeEdge.Move(ref selfLease));
             }
             finally

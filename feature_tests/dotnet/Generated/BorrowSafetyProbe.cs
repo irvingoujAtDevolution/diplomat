@@ -108,7 +108,6 @@ public partial class BorrowSafetyProbe : IDisposable
             try
             {
                 Raw.BorrowSafetyProbe.HoldShared(selfLease!.Ptr);
-                GC.KeepAlive(this);
             }
             finally
             {
@@ -124,9 +123,7 @@ public partial class BorrowSafetyProbe : IDisposable
             BorrowLease<Raw.BorrowSafetyProbe>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.BorrowSafetyProbe.PingShared(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.BorrowSafetyProbe.PingShared(selfLease!.Ptr);
             }
             finally
             {
@@ -167,7 +164,6 @@ public partial class BorrowSafetyProbe : IDisposable
             try
             {
                 Raw.BorrowSafetyProbe.HoldMutable(selfLease!.Ptr);
-                GC.KeepAlive(this);
             }
             finally
             {
@@ -183,9 +179,7 @@ public partial class BorrowSafetyProbe : IDisposable
             BorrowLease<Raw.BorrowSafetyProbe>? selfLease = Handle.Lease(BorrowKind.Exclusive);
             try
             {
-                var result = Raw.BorrowSafetyProbe.PingMutable(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.BorrowSafetyProbe.PingMutable(selfLease!.Ptr);
             }
             finally
             {
@@ -210,7 +204,6 @@ public partial class BorrowSafetyProbe : IDisposable
             try
             {
                 Raw.BorrowSafetyProbe* result = Raw.BorrowSafetyProbe.View(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new BorrowSafetyProbe(result, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
             }
             finally
@@ -236,7 +229,6 @@ public partial class BorrowSafetyProbe : IDisposable
             try
             {
                 Raw.BorrowSafetyProbe* result = Raw.BorrowSafetyProbe.ViewMut(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new BorrowSafetyProbe(result, WrapperKind.ExclusiveView, LifetimeEdge.Move(ref selfLease));
             }
             finally
@@ -259,8 +251,6 @@ public partial class BorrowSafetyProbe : IDisposable
             try
             {
                 var result = Raw.BorrowSafetyProbe.BorrowStaticFromOptional(firstLease == null ? null : firstLease.Ptr, secondLease == null ? null : secondLease.Ptr);
-                GC.KeepAlive(first);
-                GC.KeepAlive(second);
                 return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { LifetimeEdge.Move(ref firstLease), LifetimeEdge.Move(ref secondLease) });
             }
             finally

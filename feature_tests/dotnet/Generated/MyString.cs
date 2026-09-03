@@ -27,7 +27,6 @@ public partial class MyString : IDisposable
                     try
                     {
                         Raw.MyString.GetStr(selfLease!.Ptr, &writeable);
-                        GC.KeepAlive(this);
                         return writeable.ToUnicode();
                     }
                     finally
@@ -53,7 +52,6 @@ public partial class MyString : IDisposable
                     fixed (byte* valuePtr = valueBytes)
                     {
                         Raw.MyString.SetStr(selfLease!.Ptr, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
-                        GC.KeepAlive(this);
                     }
                 }
                 finally
@@ -165,7 +163,6 @@ public partial class MyString : IDisposable
             try
             {
                 var result = Raw.MyString.Borrow(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { LifetimeEdge.Move(ref selfLease) });
             }
             finally

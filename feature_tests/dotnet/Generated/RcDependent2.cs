@@ -55,9 +55,7 @@ public partial class RcDependent2 : IDisposable
             BorrowLease<Raw.RcDependent2>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.RcDependent2.Id(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.RcDependent2.Id(selfLease!.Ptr);
             }
             finally
             {

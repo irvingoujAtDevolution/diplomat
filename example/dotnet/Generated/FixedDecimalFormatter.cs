@@ -63,8 +63,6 @@ public partial class FixedDecimalFormatter
             try
             {
                 var result = Raw.FixedDecimalFormatter.TryNew(localeLease!.Ptr, providerLease!.Ptr, options.AsFFI());
-                GC.KeepAlive(locale);
-                GC.KeepAlive(provider);
                 if (!result.IsOk)
                 {
                     throw new InvalidOperationException("FFI function failed with unit error");
@@ -92,8 +90,6 @@ public partial class FixedDecimalFormatter
                 try
                 {
                     Raw.FixedDecimalFormatter.FormatWrite(selfLease!.Ptr, valueLease!.Ptr, &writeable);
-                    GC.KeepAlive(this);
-                    GC.KeepAlive(value);
                     return writeable.ToUnicode();
                 }
                 finally

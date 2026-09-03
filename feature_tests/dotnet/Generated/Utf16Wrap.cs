@@ -75,7 +75,6 @@ public partial class Utf16Wrap : IDisposable
                 try
                 {
                     Raw.Utf16Wrap.GetDebugStr(selfLease!.Ptr, &writeable);
-                    GC.KeepAlive(this);
                     return writeable.ToUnicode();
                 }
                 finally
@@ -102,7 +101,6 @@ public partial class Utf16Wrap : IDisposable
             try
             {
                 var result = Raw.Utf16Wrap.BorrowCont(selfLease!.Ptr);
-                GC.KeepAlive(this);
                 return new DiplomatBorrowedSpan<char>(result.Ptr, result.Len, new ILifetimeEdge?[] { LifetimeEdge.Move(ref selfLease) });
             }
             finally

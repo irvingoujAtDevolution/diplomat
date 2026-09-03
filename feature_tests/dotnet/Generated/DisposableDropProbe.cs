@@ -67,9 +67,7 @@ public partial class DisposableDropProbe : IDisposable
             BorrowLease<Raw.DisposableDropProbe>? selfLease = Handle.Lease(BorrowKind.Shared);
             try
             {
-                var result = Raw.DisposableDropProbe.IsAlive(selfLease!.Ptr);
-                GC.KeepAlive(this);
-                return result;
+                return Raw.DisposableDropProbe.IsAlive(selfLease!.Ptr);
             }
             finally
             {

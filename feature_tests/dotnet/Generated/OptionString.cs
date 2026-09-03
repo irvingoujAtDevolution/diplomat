@@ -76,7 +76,6 @@ public partial class OptionString : IDisposable
                 try
                 {
                     var result = Raw.OptionString.Write(selfLease!.Ptr, &writeable);
-                    GC.KeepAlive(this);
                     if (!result.IsOk)
                     {
                         throw new InvalidOperationException("FFI function failed with unit error");

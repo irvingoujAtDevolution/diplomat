@@ -32,7 +32,6 @@ public partial class Foo : IDisposable
                 try
                 {
                     Raw.Bar* result = Raw.Foo.GetBar(selfLease!.Ptr);
-                    GC.KeepAlive(this);
                     return new Bar(result, LifetimeEdge.Move(ref selfLease));
                 }
                 finally

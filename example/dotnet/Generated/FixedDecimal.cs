@@ -68,7 +68,6 @@ public partial class FixedDecimal
             try
             {
                 Raw.FixedDecimal.MultiplyPow10(selfLease!.Ptr, power);
-                GC.KeepAlive(this);
             }
             finally
             {
@@ -89,7 +88,6 @@ public partial class FixedDecimal
                 try
                 {
                     var result = Raw.FixedDecimal.ToString(selfLease!.Ptr, &writeable);
-                    GC.KeepAlive(this);
                     if (!result.IsOk)
                     {
                         throw new InvalidOperationException("FFI function failed with unit error");
