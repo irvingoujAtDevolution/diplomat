@@ -4,8 +4,8 @@
 //! P/Invoke (`[DllImport]` externs with the `Cdecl` calling convention).
 //! Every opaque Rust handle maps to a partial class backed by the same
 //! `RustHandle<T>` (`tool/templates/dotnet/RustHandle.cs.jinja`) — a class that
-//! coordinates one SafeHandle-owned native resource with a `LifetimeState`
-//! for dependency edges and borrow rules.
+//! coordinates one SafeHandle-owned native resource with separate lifetime-edge
+//! and borrow ledgers.
 //! Opaques marked `manually_disposable` implement `IDisposable`. The generator
 //! requires the attribute when a method returns a mutable borrow, an owned
 //! opaque that borrows from an input, an opaque that pins a managed slice, or
@@ -75,7 +75,7 @@
 //! ## Borrow leases
 //!
 //! Every opaque wrapper has exactly one shape: a `RustHandle<Raw.T>? _inner`.
-//! Pins and transferred borrow leases live in its `LifetimeState`, not on a
+//! Pins and retained borrow leases live in its `LifetimeEdges`, not on a
 //! separate wrapper field. Generated methods lease the internal handle directly.
 //!
 //! Each `BorrowLease<T>` owns both a `NativeHandle<T>` SafeHandle reference and a
@@ -1557,12 +1557,14 @@ mod test {
                 && rust_handle.contains("ownsHandle: destructor is not null")
                 && rust_handle.contains("class RustHandle<T> where T : unmanaged")
                 && rust_handle.contains("private readonly NativeHandle<T> _native;")
-                && rust_handle.contains("private LifetimeState _lifetime;")
-                && rust_handle.contains("internal struct LifetimeState")
+                && rust_handle.contains("private LifetimeEdges _edges;")
+                && rust_handle.contains("private BorrowLedger _borrows;")
+                && rust_handle.contains("internal struct LifetimeEdges")
+                && rust_handle.contains("internal struct BorrowLedger")
                 && rust_handle.contains("private ILifetimeEdge?[] _edges;")
                 && rust_handle.contains("private BorrowLedger _borrows;")
                 && rust_handle.contains("return new RustHandle<T>(ptr, destructor, lifetime);"),
-            "NativeHandle must bind SafeHandle ownership to the destructor while RustHandle owns lifecycle state:\n{rust_handle}"
+            "NativeHandle must bind SafeHandle ownership to the destructor while RustHandle owns edge and borrow state:\n{rust_handle}"
         );
 
         let release_handle_at = rust_handle
