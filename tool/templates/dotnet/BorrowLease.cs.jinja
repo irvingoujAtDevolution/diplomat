@@ -123,10 +123,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
                 throw new ObjectDisposedException(nameof(VersionedReference));
             }
 
-            return owner.TryLeaseCurrentVersion(_expectedMutationVersion)
-                ?? throw new InvalidOperationException(
-                    "This borrowed view was invalidated by mutation of its source."
-                );
+            return owner.LeaseCurrentVersion(_expectedMutationVersion);
         }
 
         public void Release()

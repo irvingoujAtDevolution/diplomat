@@ -377,11 +377,11 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         }
     }
 
-    internal BorrowLease<T>? TryLeaseCurrentVersion(MutationVersion mutationVersion)
+    internal BorrowLease<T> LeaseCurrentVersion(MutationVersion mutationVersion)
     {
         if (!_borrows.IsCurrent(mutationVersion))
         {
-            return null;
+            throw ViewInvalidated();
         }
 
         BorrowLease<T> lease = Lease(BorrowKind.Shared);
@@ -391,8 +391,13 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         }
 
         lease.Dispose();
-        return null;
+        throw ViewInvalidated();
     }
+
+    private static InvalidOperationException ViewInvalidated() =>
+        new InvalidOperationException(
+            "This borrowed view was invalidated by mutation of its source."
+        );
 
     internal void ReleaseBorrow(BorrowKind kind)
     {
