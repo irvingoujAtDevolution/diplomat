@@ -20,12 +20,13 @@ public partial class MyString : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.MyString> selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.MyString>? selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Shared);
+                try
                 {
                     DiplomatWrite writeable = new DiplomatWrite();
                     try
                     {
-                        Raw.MyString.GetStr(selfLease.Ptr, &writeable);
+                        Raw.MyString.GetStr(selfLease!.Ptr, &writeable);
                         GC.KeepAlive(this);
                         return writeable.ToUnicode();
                     }
@@ -33,6 +34,10 @@ public partial class MyString : IDisposable
                     {
                         writeable.Dispose();
                     }
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -42,13 +47,18 @@ public partial class MyString : IDisposable
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 byte[] valueBytes = Diplomat.Utf8.Clone(value);
-                using (BorrowLease<Raw.MyString> selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Exclusive))
+                BorrowLease<Raw.MyString>? selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Exclusive);
+                try
                 {
                     fixed (byte* valuePtr = valueBytes)
                     {
-                        Raw.MyString.SetStr(selfLease.Ptr, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
+                        Raw.MyString.SetStr(selfLease!.Ptr, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
                         GC.KeepAlive(this);
                     }
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -148,11 +158,16 @@ public partial class MyString : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.MyString> selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.MyString>? selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.MyString.Borrow(selfLease.Ptr);
+                var result = Raw.MyString.Borrow(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { selfLease });
+                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { LifetimeEdge.Move(ref selfLease) });
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

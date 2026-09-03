@@ -20,11 +20,16 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                try
                 {
-                    var result = Raw.PropertyMarshals.Choice(selfLease.Ptr);
+                    var result = Raw.PropertyMarshals.Choice(selfLease!.Ptr);
                     GC.KeepAlive(this);
                     return result;
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -32,10 +37,15 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                try
                 {
-                    Raw.PropertyMarshals.SetChoice(selfLease.Ptr, value);
+                    Raw.PropertyMarshals.SetChoice(selfLease!.Ptr, value);
                     GC.KeepAlive(this);
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -50,11 +60,16 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                try
                 {
-                    Raw.Opaque* result = Raw.PropertyMarshals.Held(selfLease.Ptr);
+                    Raw.Opaque* result = Raw.PropertyMarshals.Held(selfLease!.Ptr);
                     GC.KeepAlive(this);
                     return new Opaque(result);
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -63,12 +78,18 @@ public partial class PropertyMarshals : IDisposable
             unsafe
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive))
-                using (BorrowLease<Raw.Opaque> valueLease = (value._inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                BorrowLease<Raw.Opaque>? valueLease = (value._inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared);
+                try
                 {
-                    Raw.PropertyMarshals.SetHeld(selfLease.Ptr, valueLease.Ptr);
+                    Raw.PropertyMarshals.SetHeld(selfLease!.Ptr, valueLease!.Ptr);
                     GC.KeepAlive(this);
                     GC.KeepAlive(value);
+                }
+                finally
+                {
+                    selfLease?.Release();
+                    valueLease?.Release();
                 }
             }
         }
@@ -80,11 +101,16 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                try
                 {
-                    var result = Raw.PropertyMarshals.Number(selfLease.Ptr);
+                    var result = Raw.PropertyMarshals.Number(selfLease!.Ptr);
                     GC.KeepAlive(this);
                     return result;
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -92,10 +118,15 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                try
                 {
-                    Raw.PropertyMarshals.SetNumber(selfLease.Ptr, value);
+                    Raw.PropertyMarshals.SetNumber(selfLease!.Ptr, value);
                     GC.KeepAlive(this);
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -107,11 +138,16 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                try
                 {
-                    Raw.PrimitiveStruct result = Raw.PropertyMarshals.Point(selfLease.Ptr);
+                    Raw.PrimitiveStruct result = Raw.PropertyMarshals.Point(selfLease!.Ptr);
                     GC.KeepAlive(this);
                     return PrimitiveStruct.FromFFI(result);
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -119,10 +155,15 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                try
                 {
-                    Raw.PropertyMarshals.SetPoint(selfLease.Ptr, value.AsFFI());
+                    Raw.PropertyMarshals.SetPoint(selfLease!.Ptr, value.AsFFI());
                     GC.KeepAlive(this);
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -134,12 +175,13 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                try
                 {
                     DiplomatWrite writeable = new DiplomatWrite();
                     try
                     {
-                        Raw.PropertyMarshals.Utf16Text(selfLease.Ptr, &writeable);
+                        Raw.PropertyMarshals.Utf16Text(selfLease!.Ptr, &writeable);
                         GC.KeepAlive(this);
                         return writeable.ToUnicode();
                     }
@@ -148,6 +190,10 @@ public partial class PropertyMarshals : IDisposable
                         writeable.Dispose();
                     }
                 }
+                finally
+                {
+                    selfLease?.Release();
+                }
             }
         }
         set
@@ -155,13 +201,18 @@ public partial class PropertyMarshals : IDisposable
             unsafe
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                try
                 {
                     fixed (char* valuePtr = value)
                     {
-                        Raw.PropertyMarshals.SetUtf16Text(selfLease.Ptr, new DiplomatSliceU16 { Ptr = valuePtr, Len = (nuint)value.Length });
+                        Raw.PropertyMarshals.SetUtf16Text(selfLease!.Ptr, new DiplomatSliceU16 { Ptr = valuePtr, Len = (nuint)value.Length });
                         GC.KeepAlive(this);
                     }
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -173,12 +224,13 @@ public partial class PropertyMarshals : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Shared);
+                try
                 {
                     DiplomatWrite writeable = new DiplomatWrite();
                     try
                     {
-                        Raw.PropertyMarshals.Utf8Text(selfLease.Ptr, &writeable);
+                        Raw.PropertyMarshals.Utf8Text(selfLease!.Ptr, &writeable);
                         GC.KeepAlive(this);
                         return writeable.ToUnicode();
                     }
@@ -186,6 +238,10 @@ public partial class PropertyMarshals : IDisposable
                     {
                         writeable.Dispose();
                     }
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -195,13 +251,18 @@ public partial class PropertyMarshals : IDisposable
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 byte[] valueBytes = Diplomat.Utf8.Clone(value);
-                using (BorrowLease<Raw.PropertyMarshals> selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive))
+                BorrowLease<Raw.PropertyMarshals>? selfLease = (_inner ?? throw new ObjectDisposedException("PropertyMarshals")).Lease(BorrowKind.Exclusive);
+                try
                 {
                     fixed (byte* valuePtr = valueBytes)
                     {
-                        Raw.PropertyMarshals.SetUtf8Text(selfLease.Ptr, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
+                        Raw.PropertyMarshals.SetUtf8Text(selfLease!.Ptr, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
                         GC.KeepAlive(this);
                     }
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }

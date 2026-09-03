@@ -61,11 +61,16 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RcSource>? selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.RcSource.Id(selfLease.Ptr);
+                var result = Raw.RcSource.Id(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -82,11 +87,16 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RcSource>? selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.RcSource* result = Raw.RcSource.View(selfLease.Ptr);
+                Raw.RcSource* result = Raw.RcSource.View(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new RcSource(result, WrapperKind.SharedView, selfLease);
+                return new RcSource(result, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -103,11 +113,16 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Exclusive))
+            BorrowLease<Raw.RcSource>? selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Exclusive);
+            try
             {
-                Raw.RcSource* result = Raw.RcSource.ViewMut(selfLease.Ptr);
+                Raw.RcSource* result = Raw.RcSource.ViewMut(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new RcSource(result, WrapperKind.ExclusiveView, selfLease);
+                return new RcSource(result, WrapperKind.ExclusiveView, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -124,11 +139,16 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Exclusive))
+            BorrowLease<Raw.RcSource>? selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Exclusive);
+            try
             {
-                Raw.RcSource* result = Raw.RcSource.MaybeViewMut(selfLease.Ptr, present);
+                Raw.RcSource* result = Raw.RcSource.MaybeViewMut(selfLease!.Ptr, present);
                 GC.KeepAlive(this);
-                return result == null ? null : new RcSource(result, WrapperKind.ExclusiveView, selfLease);
+                return result == null ? null : new RcSource(result, WrapperKind.ExclusiveView, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -137,11 +157,16 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Exclusive))
+            BorrowLease<Raw.RcSource>? selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Exclusive);
+            try
             {
-                var result = Raw.RcSource.PingMutable(selfLease.Ptr);
+                var result = Raw.RcSource.PingMutable(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -158,11 +183,16 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RcSource>? selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.RcDependent* result = Raw.RcSource.MakeDependent(selfLease.Ptr);
+                Raw.RcDependent* result = Raw.RcSource.MakeDependent(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new RcDependent(result, selfLease);
+                return new RcDependent(result, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

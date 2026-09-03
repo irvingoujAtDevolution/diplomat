@@ -61,10 +61,15 @@ public partial class OpaqueMutexedString : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueMutexedString> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueMutexedString>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.OpaqueMutexedString.Change(selfLease.Ptr, number);
+                Raw.OpaqueMutexedString.Change(selfLease!.Ptr, number);
                 GC.KeepAlive(this);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -73,11 +78,16 @@ public partial class OpaqueMutexedString : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueMutexedString> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueMutexedString>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueMutexedString.GetLenAndAdd(selfLease.Ptr, other);
+                var result = Raw.OpaqueMutexedString.GetLenAndAdd(selfLease!.Ptr, other);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -90,11 +100,16 @@ public partial class OpaqueMutexedString : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueMutexedString> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueMutexedString>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueMutexedString.DummyStr(selfLease.Ptr);
+                var result = Raw.OpaqueMutexedString.DummyStr(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { selfLease });
+                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { LifetimeEdge.Move(ref selfLease) });
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -106,11 +121,16 @@ public partial class OpaqueMutexedString : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueMutexedString> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueMutexedString>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.Utf16Wrap* result = Raw.OpaqueMutexedString.Wrapper(selfLease.Ptr);
+                Raw.Utf16Wrap* result = Raw.OpaqueMutexedString.Wrapper(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return new Utf16Wrap(result);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -119,11 +139,16 @@ public partial class OpaqueMutexedString : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueMutexedString> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueMutexedString>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueMutexedString")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueMutexedString.ToUnsignedFromUnsigned(selfLease.Ptr, input);
+                var result = Raw.OpaqueMutexedString.ToUnsignedFromUnsigned(selfLease!.Ptr, input);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

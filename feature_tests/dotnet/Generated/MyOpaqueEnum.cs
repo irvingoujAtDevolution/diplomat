@@ -61,12 +61,13 @@ public partial class MyOpaqueEnum
     {
         unsafe
         {
-            using (BorrowLease<Raw.MyOpaqueEnum> selfLease = (_inner ?? throw new ObjectDisposedException("MyOpaqueEnum")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.MyOpaqueEnum>? selfLease = (_inner ?? throw new ObjectDisposedException("MyOpaqueEnum")).Lease(BorrowKind.Shared);
+            try
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
                 {
-                    Raw.MyOpaqueEnum.ToString(selfLease.Ptr, &writeable);
+                    Raw.MyOpaqueEnum.ToString(selfLease!.Ptr, &writeable);
                     GC.KeepAlive(this);
                     return writeable.ToUnicode();
                 }
@@ -74,6 +75,10 @@ public partial class MyOpaqueEnum
                 {
                     writeable.Dispose();
                 }
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

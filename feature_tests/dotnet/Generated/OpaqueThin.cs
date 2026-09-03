@@ -20,11 +20,16 @@ public partial class OpaqueThin : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.OpaqueThin> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.OpaqueThin>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared);
+                try
                 {
-                    var result = Raw.OpaqueThin.A(selfLease.Ptr);
+                    var result = Raw.OpaqueThin.A(selfLease!.Ptr);
                     GC.KeepAlive(this);
                     return result;
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -36,11 +41,16 @@ public partial class OpaqueThin : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.OpaqueThin> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.OpaqueThin>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared);
+                try
                 {
-                    var result = Raw.OpaqueThin.B(selfLease.Ptr);
+                    var result = Raw.OpaqueThin.B(selfLease!.Ptr);
                     GC.KeepAlive(this);
                     return result;
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -52,12 +62,13 @@ public partial class OpaqueThin : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.OpaqueThin> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.OpaqueThin>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared);
+                try
                 {
                     DiplomatWrite writeable = new DiplomatWrite();
                     try
                     {
-                        Raw.OpaqueThin.C(selfLease.Ptr, &writeable);
+                        Raw.OpaqueThin.C(selfLease!.Ptr, &writeable);
                         GC.KeepAlive(this);
                         return writeable.ToUnicode();
                     }
@@ -65,6 +76,10 @@ public partial class OpaqueThin : IDisposable
                     {
                         writeable.Dispose();
                     }
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }

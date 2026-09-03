@@ -49,11 +49,16 @@ public partial class RcFinalizerDependent : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcFinalizerDependent> selfLease = (_inner ?? throw new ObjectDisposedException("RcFinalizerDependent")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RcFinalizerDependent>? selfLease = (_inner ?? throw new ObjectDisposedException("RcFinalizerDependent")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.RcFinalizerDependent.Id(selfLease.Ptr);
+                var result = Raw.RcFinalizerDependent.Id(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

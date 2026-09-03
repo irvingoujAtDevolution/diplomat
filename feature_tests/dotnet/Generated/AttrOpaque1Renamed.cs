@@ -20,11 +20,16 @@ public partial class AttrOpaque1Renamed
         {
             unsafe
             {
-                using (BorrowLease<Raw.AttrOpaque1Renamed> selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared);
+                try
                 {
-                    var result = Raw.AttrOpaque1Renamed.Abirenamed(selfLease.Ptr);
+                    var result = Raw.AttrOpaque1Renamed.Abirenamed(selfLease!.Ptr);
                     GC.KeepAlive(this);
                     return result;
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -36,11 +41,16 @@ public partial class AttrOpaque1Renamed
         {
             unsafe
             {
-                using (BorrowLease<Raw.AttrOpaque1Renamed> selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared);
+                try
                 {
-                    var result = Raw.AttrOpaque1Renamed.method_renamed(selfLease.Ptr);
+                    var result = Raw.AttrOpaque1Renamed.method_renamed(selfLease!.Ptr);
                     GC.KeepAlive(this);
                     return result;
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -122,12 +132,18 @@ public partial class AttrOpaque1Renamed
         unsafe
         {
             if (un == null) throw new ArgumentNullException(nameof(un));
-            using (BorrowLease<Raw.AttrOpaque1Renamed> selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.Unnamespaced> unLease = (un._inner ?? throw new ObjectDisposedException("Unnamespaced")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Unnamespaced>? unLease = (un._inner ?? throw new ObjectDisposedException("Unnamespaced")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.AttrOpaque1Renamed.UseUnnamespaced(selfLease.Ptr, unLease.Ptr);
+                Raw.AttrOpaque1Renamed.UseUnnamespaced(selfLease!.Ptr, unLease!.Ptr);
                 GC.KeepAlive(this);
                 GC.KeepAlive(un);
+            }
+            finally
+            {
+                selfLease?.Release();
+                unLease?.Release();
             }
         }
     }
@@ -136,10 +152,15 @@ public partial class AttrOpaque1Renamed
     {
         unsafe
         {
-            using (BorrowLease<Raw.AttrOpaque1Renamed> selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.AttrOpaque1Renamed>? selfLease = (_inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.AttrOpaque1Renamed.UseNamespaced(selfLease.Ptr, n);
+                Raw.AttrOpaque1Renamed.UseNamespaced(selfLease!.Ptr, n);
                 GC.KeepAlive(this);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

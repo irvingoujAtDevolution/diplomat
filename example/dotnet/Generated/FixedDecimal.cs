@@ -61,10 +61,15 @@ public partial class FixedDecimal
     {
         unsafe
         {
-            using (BorrowLease<Raw.FixedDecimal> selfLease = (_inner ?? throw new ObjectDisposedException("FixedDecimal")).Lease(BorrowKind.Exclusive))
+            BorrowLease<Raw.FixedDecimal>? selfLease = (_inner ?? throw new ObjectDisposedException("FixedDecimal")).Lease(BorrowKind.Exclusive);
+            try
             {
-                Raw.FixedDecimal.MultiplyPow10(selfLease.Ptr, power);
+                Raw.FixedDecimal.MultiplyPow10(selfLease!.Ptr, power);
                 GC.KeepAlive(this);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -74,12 +79,13 @@ public partial class FixedDecimal
     {
         unsafe
         {
-            using (BorrowLease<Raw.FixedDecimal> selfLease = (_inner ?? throw new ObjectDisposedException("FixedDecimal")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.FixedDecimal>? selfLease = (_inner ?? throw new ObjectDisposedException("FixedDecimal")).Lease(BorrowKind.Shared);
+            try
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
                 {
-                    var result = Raw.FixedDecimal.ToString(selfLease.Ptr, &writeable);
+                    var result = Raw.FixedDecimal.ToString(selfLease!.Ptr, &writeable);
                     GC.KeepAlive(this);
                     if (!result.IsOk)
                     {
@@ -91,6 +97,10 @@ public partial class FixedDecimal
                 {
                     writeable.Dispose();
                 }
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

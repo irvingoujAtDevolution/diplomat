@@ -73,11 +73,16 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OptionOpaque> selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OptionOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OptionOpaque.OptionIsize(selfLease.Ptr);
+                var result = Raw.OptionOpaque.OptionIsize(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (nint?)null;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -86,11 +91,16 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OptionOpaque> selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OptionOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OptionOpaque.OptionUsize(selfLease.Ptr);
+                var result = Raw.OptionOpaque.OptionUsize(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (nuint?)null;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -99,11 +109,16 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OptionOpaque> selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OptionOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OptionOpaque.OptionI32(selfLease.Ptr);
+                var result = Raw.OptionOpaque.OptionI32(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (int?)null;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -112,11 +127,16 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OptionOpaque> selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OptionOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OptionOpaque.OptionU32(selfLease.Ptr);
+                var result = Raw.OptionOpaque.OptionU32(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (uint?)null;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -125,10 +145,15 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OptionOpaque> selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OptionOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.OptionOpaque.AssertInteger(selfLease.Ptr, i);
+                Raw.OptionOpaque.AssertInteger(selfLease!.Ptr, i);
                 GC.KeepAlive(this);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -137,11 +162,16 @@ public partial class OptionOpaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OptionOpaque>? argLease = arg == null ? null : (arg._inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OptionOpaque>? argLease = arg == null ? null : (arg._inner ?? throw new ObjectDisposedException("OptionOpaque")).Lease(BorrowKind.Shared);
+            try
             {
                 var result = Raw.OptionOpaque.OptionOpaqueArgument(argLease == null ? null : argLease.Ptr);
                 GC.KeepAlive(arg);
                 return result;
+            }
+            finally
+            {
+                argLease?.Release();
             }
         }
     }

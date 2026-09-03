@@ -94,12 +94,13 @@ public partial class Opaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.Opaque> selfLease = (_inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.Opaque>? selfLease = (_inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared);
+            try
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
                 {
-                    Raw.Opaque.GetDebugStr(selfLease.Ptr, &writeable);
+                    Raw.Opaque.GetDebugStr(selfLease!.Ptr, &writeable);
                     GC.KeepAlive(this);
                     return writeable.ToUnicode();
                 }
@@ -108,6 +109,10 @@ public partial class Opaque : IDisposable
                     writeable.Dispose();
                 }
             }
+            finally
+            {
+                selfLease?.Release();
+            }
         }
     }
 
@@ -115,10 +120,15 @@ public partial class Opaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.Opaque> selfLease = (_inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.Opaque>? selfLease = (_inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.Opaque.AssertStruct(selfLease.Ptr, s.AsFFI());
+                Raw.Opaque.AssertStruct(selfLease!.Ptr, s.AsFFI());
                 GC.KeepAlive(this);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

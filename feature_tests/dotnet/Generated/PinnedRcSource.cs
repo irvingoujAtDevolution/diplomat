@@ -86,11 +86,16 @@ public partial class PinnedRcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.PinnedRcSource> selfLease = (_inner ?? throw new ObjectDisposedException("PinnedRcSource")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.PinnedRcSource>? selfLease = (_inner ?? throw new ObjectDisposedException("PinnedRcSource")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.PinnedRcDependent* result = Raw.PinnedRcSource.MakeDependent(selfLease.Ptr);
+                Raw.PinnedRcDependent* result = Raw.PinnedRcSource.MakeDependent(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new PinnedRcDependent(result, selfLease);
+                return new PinnedRcDependent(result, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

@@ -65,12 +65,13 @@ public partial class Utf16Wrap : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.Utf16Wrap> selfLease = (_inner ?? throw new ObjectDisposedException("Utf16Wrap")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.Utf16Wrap>? selfLease = (_inner ?? throw new ObjectDisposedException("Utf16Wrap")).Lease(BorrowKind.Shared);
+            try
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
                 {
-                    Raw.Utf16Wrap.GetDebugStr(selfLease.Ptr, &writeable);
+                    Raw.Utf16Wrap.GetDebugStr(selfLease!.Ptr, &writeable);
                     GC.KeepAlive(this);
                     return writeable.ToUnicode();
                 }
@@ -78,6 +79,10 @@ public partial class Utf16Wrap : IDisposable
                 {
                     writeable.Dispose();
                 }
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -90,11 +95,16 @@ public partial class Utf16Wrap : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.Utf16Wrap> selfLease = (_inner ?? throw new ObjectDisposedException("Utf16Wrap")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.Utf16Wrap>? selfLease = (_inner ?? throw new ObjectDisposedException("Utf16Wrap")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.Utf16Wrap.BorrowCont(selfLease.Ptr);
+                var result = Raw.Utf16Wrap.BorrowCont(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new DiplomatBorrowedSpan<char>(result.Ptr, result.Len, new ILifetimeEdge?[] { selfLease });
+                return new DiplomatBorrowedSpan<char>(result.Ptr, result.Len, new ILifetimeEdge?[] { LifetimeEdge.Move(ref selfLease) });
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

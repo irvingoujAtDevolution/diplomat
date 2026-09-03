@@ -62,12 +62,18 @@ public partial class Unnamespaced
         unsafe
         {
             if (n == null) throw new ArgumentNullException(nameof(n));
-            using (BorrowLease<Raw.Unnamespaced> selfLease = (_inner ?? throw new ObjectDisposedException("Unnamespaced")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.AttrOpaque1Renamed> nLease = (n._inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.Unnamespaced>? selfLease = (_inner ?? throw new ObjectDisposedException("Unnamespaced")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.AttrOpaque1Renamed>? nLease = (n._inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.Unnamespaced.UseNamespaced(selfLease.Ptr, nLease.Ptr);
+                Raw.Unnamespaced.UseNamespaced(selfLease!.Ptr, nLease!.Ptr);
                 GC.KeepAlive(this);
                 GC.KeepAlive(n);
+            }
+            finally
+            {
+                selfLease?.Release();
+                nLease?.Release();
             }
         }
     }

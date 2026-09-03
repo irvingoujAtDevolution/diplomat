@@ -65,12 +65,13 @@ public partial class Float64Vec : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.Float64Vec> selfLease = (_inner ?? throw new ObjectDisposedException("Float64Vec")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.Float64Vec>? selfLease = (_inner ?? throw new ObjectDisposedException("Float64Vec")).Lease(BorrowKind.Shared);
+            try
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
                 {
-                    Raw.Float64Vec.ToString(selfLease.Ptr, &writeable);
+                    Raw.Float64Vec.ToString(selfLease!.Ptr, &writeable);
                     GC.KeepAlive(this);
                     return writeable.ToUnicode();
                 }
@@ -79,6 +80,10 @@ public partial class Float64Vec : IDisposable
                     writeable.Dispose();
                 }
             }
+            finally
+            {
+                selfLease?.Release();
+            }
         }
     }
 
@@ -86,11 +91,16 @@ public partial class Float64Vec : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.Float64Vec> selfLease = (_inner ?? throw new ObjectDisposedException("Float64Vec")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.Float64Vec>? selfLease = (_inner ?? throw new ObjectDisposedException("Float64Vec")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.Float64Vec.Get(selfLease.Ptr, i);
+                var result = Raw.Float64Vec.Get(selfLease!.Ptr, i);
                 GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (double?)null;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

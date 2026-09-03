@@ -28,11 +28,16 @@ public partial class Bar : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.Bar> selfLease = (_inner ?? throw new ObjectDisposedException("Bar")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.Bar>? selfLease = (_inner ?? throw new ObjectDisposedException("Bar")).Lease(BorrowKind.Shared);
+                try
                 {
-                    Raw.Foo* result = Raw.Bar.Foo(selfLease.Ptr);
+                    Raw.Foo* result = Raw.Bar.Foo(selfLease!.Ptr);
                     GC.KeepAlive(this);
-                    return new Foo(result, WrapperKind.SharedView, selfLease);
+                    return new Foo(result, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }

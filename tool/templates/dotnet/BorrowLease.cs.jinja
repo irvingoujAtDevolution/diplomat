@@ -13,7 +13,6 @@ internal enum BorrowKind
 
 internal interface IBorrowLease : ILifetimeEdge
 {
-    void MoveToEdge();
     ILifetimeEdge IntoVersionedEdge();
 }
 
@@ -28,7 +27,6 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
     private RustHandle<T>? _owner;
     private readonly BorrowKind _kind;
     private IBorrowLease[] _dependencies;
-    private bool _ownedByEdge;
 
     internal BorrowLease(
         RustHandle<T> owner,
@@ -43,11 +41,6 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
     }
 
     internal T* Ptr { get; }
-
-    public void MoveToEdge()
-    {
-        _ownedByEdge = true;
-    }
 
     public ILifetimeEdge IntoVersionedEdge()
     {
@@ -66,12 +59,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
     }
 
     public void Dispose()
-    {
-        if (!_ownedByEdge)
-        {
-            Release();
-        }
-    }
+        => Release();
 
     public void Release()
     {

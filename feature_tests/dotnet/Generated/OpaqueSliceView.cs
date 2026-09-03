@@ -146,11 +146,16 @@ public partial class OpaqueSliceView : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueSliceView> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueSliceView>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueSliceView.Length(selfLease.Ptr);
+                var result = Raw.OpaqueSliceView.Length(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -159,11 +164,16 @@ public partial class OpaqueSliceView : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueSliceView> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueSliceView>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueSliceView.Get(selfLease.Ptr, index);
+                var result = Raw.OpaqueSliceView.Get(selfLease!.Ptr, index);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -172,11 +182,16 @@ public partial class OpaqueSliceView : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueSliceView> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueSliceView>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueSliceView.Sum(selfLease.Ptr);
+                var result = Raw.OpaqueSliceView.Sum(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

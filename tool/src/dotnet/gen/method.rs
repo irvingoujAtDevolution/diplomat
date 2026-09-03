@@ -656,6 +656,7 @@ pub(super) struct DotnetInputs {
     pub(super) raw_call_args: String,
     pub(super) validation_statements: Vec<String>,
     pub(super) borrow_statements: Vec<String>,
+    pub(super) borrow_release_statements: Vec<String>,
     borrow_leases: Vec<OpaqueBorrowLease>,
     pub(super) fix_statements: Vec<String>,
     pub(super) to_bytes_statements: Vec<String>,
@@ -1423,7 +1424,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                     .borrow_leases
                     .iter()
                     .find(|lease| lease.source == source)
-                    .map(|lease| lease.lease_expr.clone())
+                    .map(|lease| format!("LifetimeEdge.Move(ref {})", lease.lease_expr))
                     .or_else(|| {
                         self.errors.push_error(format!(
                             "[.NET backend] no borrow lease was generated for opaque source `{source}`"
@@ -1970,6 +1971,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         let mut call_args = Vec::new();
         let mut validation_statements = Vec::new();
         let mut borrow_statements = Vec::new();
+        let mut borrow_release_statements = Vec::new();
         let mut borrow_leases = Vec::new();
         let mut fix_statements = Vec::new();
         let mut to_bytes_statements = Vec::new();
@@ -1988,6 +1990,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             }
             if let Some(lease) = &s.borrow_lease {
                 borrow_leases.push(lease.clone());
+                borrow_release_statements.push(format!("{}?.Release();", lease.lease_expr));
             }
             // self contributes nothing to the idiomatic decl — `this` is implicit.
         }
@@ -2022,6 +2025,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             }
             if let Some(lease) = &p.borrow_lease {
                 borrow_leases.push(lease.clone());
+                borrow_release_statements.push(format!("{}?.Release();", lease.lease_expr));
             }
             if let Some(to_bytes) = &p.to_bytes_statement {
                 to_bytes_statements.push(to_bytes.clone());
@@ -2040,6 +2044,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             raw_call_args: call_args.join(", "),
             validation_statements,
             borrow_statements,
+            borrow_release_statements,
             borrow_leases,
             fix_statements,
             to_bytes_statements,
@@ -2065,9 +2070,9 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 InputLowering {
                     raw_param: format!("{name}* handle"),
                     idiomatic_param: String::new(),
-                    raw_call_arg: format!("{lease_var}.Ptr"),
+                    raw_call_arg: format!("{lease_var}!.Ptr"),
                     borrow_statement: Some(format!(
-                        "using (BorrowLease<Raw.{name}> {lease_var} = (_inner ?? throw new ObjectDisposedException(\"{name}\")).Lease({kind}))"
+                        "BorrowLease<Raw.{name}>? {lease_var} = (_inner ?? throw new ObjectDisposedException(\"{name}\")).Lease({kind});"
                     )),
                     borrow_lease: Some(OpaqueBorrowLease {
                         source: "this".into(),
@@ -2263,10 +2268,10 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 };
                 let borrow_statement = if optional {
                     format!(
-                        "using (BorrowLease<Raw.{ty}>? {lease_var} = {arg_name} == null ? null : ({arg_name}._inner ?? throw new ObjectDisposedException(\"{ty}\")).Lease({kind}))"
+                        "BorrowLease<Raw.{ty}>? {lease_var} = {arg_name} == null ? null : ({arg_name}._inner ?? throw new ObjectDisposedException(\"{ty}\")).Lease({kind});"
                     )
                 } else {
-                    format!("using (BorrowLease<Raw.{ty}> {lease_var} = ({arg_name}._inner ?? throw new ObjectDisposedException(\"{ty}\")).Lease({kind}))")
+                    format!("BorrowLease<Raw.{ty}>? {lease_var} = ({arg_name}._inner ?? throw new ObjectDisposedException(\"{ty}\")).Lease({kind});")
                 };
                 InputLowering {
                     raw_param: format!("{ty}* {raw_name}"),
@@ -2274,17 +2279,13 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                     raw_call_arg: if optional {
                         format!("{lease_var} == null ? null : {lease_var}.Ptr")
                     } else {
-                        format!("{lease_var}.Ptr")
+                        format!("{lease_var}!.Ptr")
                     },
                     validation_statement,
                     borrow_statement: Some(borrow_statement),
                     borrow_lease: Some(OpaqueBorrowLease {
                         source: arg_name.to_string(),
-                        lease_expr: if optional {
-                            format!("{lease_var}!")
-                        } else {
-                            lease_var
-                        },
+                        lease_expr: lease_var,
                     }),
                     accessor_value: Some(AccessorValue::nullable_if(
                         optional,

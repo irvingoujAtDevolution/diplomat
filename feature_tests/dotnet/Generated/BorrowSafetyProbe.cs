@@ -101,10 +101,15 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.BorrowSafetyProbe> selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.BorrowSafetyProbe.HoldShared(selfLease.Ptr);
+                Raw.BorrowSafetyProbe.HoldShared(selfLease!.Ptr);
                 GC.KeepAlive(this);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -113,11 +118,16 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.BorrowSafetyProbe> selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.BorrowSafetyProbe.PingShared(selfLease.Ptr);
+                var result = Raw.BorrowSafetyProbe.PingShared(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -150,10 +160,15 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.BorrowSafetyProbe> selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Exclusive))
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Exclusive);
+            try
             {
-                Raw.BorrowSafetyProbe.HoldMutable(selfLease.Ptr);
+                Raw.BorrowSafetyProbe.HoldMutable(selfLease!.Ptr);
                 GC.KeepAlive(this);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -162,11 +177,16 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.BorrowSafetyProbe> selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Exclusive))
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Exclusive);
+            try
             {
-                var result = Raw.BorrowSafetyProbe.PingMutable(selfLease.Ptr);
+                var result = Raw.BorrowSafetyProbe.PingMutable(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -183,11 +203,16 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.BorrowSafetyProbe> selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.BorrowSafetyProbe* result = Raw.BorrowSafetyProbe.View(selfLease.Ptr);
+                Raw.BorrowSafetyProbe* result = Raw.BorrowSafetyProbe.View(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new BorrowSafetyProbe(result, WrapperKind.SharedView, selfLease);
+                return new BorrowSafetyProbe(result, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -204,11 +229,16 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.BorrowSafetyProbe> selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Exclusive))
+            BorrowLease<Raw.BorrowSafetyProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Exclusive);
+            try
             {
-                Raw.BorrowSafetyProbe* result = Raw.BorrowSafetyProbe.ViewMut(selfLease.Ptr);
+                Raw.BorrowSafetyProbe* result = Raw.BorrowSafetyProbe.ViewMut(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new BorrowSafetyProbe(result, WrapperKind.ExclusiveView, selfLease);
+                return new BorrowSafetyProbe(result, WrapperKind.ExclusiveView, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -221,13 +251,19 @@ public partial class BorrowSafetyProbe : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.BorrowSafetyProbe>? firstLease = first == null ? null : (first._inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.BorrowSafetyProbe>? secondLease = second == null ? null : (second._inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.BorrowSafetyProbe>? firstLease = first == null ? null : (first._inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.BorrowSafetyProbe>? secondLease = second == null ? null : (second._inner ?? throw new ObjectDisposedException("BorrowSafetyProbe")).Lease(BorrowKind.Shared);
+            try
             {
                 var result = Raw.BorrowSafetyProbe.BorrowStaticFromOptional(firstLease == null ? null : firstLease.Ptr, secondLease == null ? null : secondLease.Ptr);
                 GC.KeepAlive(first);
                 GC.KeepAlive(second);
-                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { firstLease!, secondLease! });
+                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { LifetimeEdge.Move(ref firstLease), LifetimeEdge.Move(ref secondLease) });
+            }
+            finally
+            {
+                firstLease?.Release();
+                secondLease?.Release();
             }
         }
     }

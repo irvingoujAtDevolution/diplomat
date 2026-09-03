@@ -55,10 +55,11 @@ public partial class FixedDecimalFormatter
         {
             if (locale == null) throw new ArgumentNullException(nameof(locale));
             if (provider == null) throw new ArgumentNullException(nameof(provider));
-            using (BorrowLease<Raw.Locale> localeLease = (locale._inner ?? throw new ObjectDisposedException("Locale")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.DataProvider> providerLease = (provider._inner ?? throw new ObjectDisposedException("DataProvider")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.Locale>? localeLease = (locale._inner ?? throw new ObjectDisposedException("Locale")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.DataProvider>? providerLease = (provider._inner ?? throw new ObjectDisposedException("DataProvider")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.FixedDecimalFormatter.TryNew(localeLease.Ptr, providerLease.Ptr, options.AsFFI());
+                var result = Raw.FixedDecimalFormatter.TryNew(localeLease!.Ptr, providerLease!.Ptr, options.AsFFI());
                 GC.KeepAlive(locale);
                 GC.KeepAlive(provider);
                 if (!result.IsOk)
@@ -66,6 +67,11 @@ public partial class FixedDecimalFormatter
                     throw new InvalidOperationException("FFI function failed with unit error");
                 }
                 return new FixedDecimalFormatter(result.Ok);
+            }
+            finally
+            {
+                localeLease?.Release();
+                providerLease?.Release();
             }
         }
     }
@@ -75,13 +81,14 @@ public partial class FixedDecimalFormatter
         unsafe
         {
             if (value == null) throw new ArgumentNullException(nameof(value));
-            using (BorrowLease<Raw.FixedDecimalFormatter> selfLease = (_inner ?? throw new ObjectDisposedException("FixedDecimalFormatter")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.FixedDecimal> valueLease = (value._inner ?? throw new ObjectDisposedException("FixedDecimal")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.FixedDecimalFormatter>? selfLease = (_inner ?? throw new ObjectDisposedException("FixedDecimalFormatter")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.FixedDecimal>? valueLease = (value._inner ?? throw new ObjectDisposedException("FixedDecimal")).Lease(BorrowKind.Shared);
+            try
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
                 {
-                    Raw.FixedDecimalFormatter.FormatWrite(selfLease.Ptr, valueLease.Ptr, &writeable);
+                    Raw.FixedDecimalFormatter.FormatWrite(selfLease!.Ptr, valueLease!.Ptr, &writeable);
                     GC.KeepAlive(this);
                     GC.KeepAlive(value);
                     return writeable.ToUnicode();
@@ -90,6 +97,11 @@ public partial class FixedDecimalFormatter
                 {
                     writeable.Dispose();
                 }
+            }
+            finally
+            {
+                selfLease?.Release();
+                valueLease?.Release();
             }
         }
     }

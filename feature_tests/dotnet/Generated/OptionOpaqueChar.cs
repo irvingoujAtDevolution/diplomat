@@ -49,10 +49,15 @@ public partial class OptionOpaqueChar : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OptionOpaqueChar> selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaqueChar")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OptionOpaqueChar>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionOpaqueChar")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.OptionOpaqueChar.AssertChar(selfLease.Ptr, ch);
+                Raw.OptionOpaqueChar.AssertChar(selfLease!.Ptr, ch);
                 GC.KeepAlive(this);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

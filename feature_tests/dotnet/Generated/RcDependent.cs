@@ -49,11 +49,16 @@ public partial class RcDependent : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcDependent> selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RcDependent>? selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.RcDependent.Id(selfLease.Ptr);
+                var result = Raw.RcDependent.Id(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -62,11 +67,16 @@ public partial class RcDependent : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcDependent> selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RcDependent>? selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.RcDependent.SourceId(selfLease.Ptr);
+                var result = Raw.RcDependent.SourceId(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -83,11 +93,16 @@ public partial class RcDependent : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcDependent> selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RcDependent>? selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.RcDependent2* result = Raw.RcDependent.MakeDependent2(selfLease.Ptr);
+                Raw.RcDependent2* result = Raw.RcDependent.MakeDependent2(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new RcDependent2(result, selfLease);
+                return new RcDependent2(result, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

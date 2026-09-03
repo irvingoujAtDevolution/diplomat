@@ -49,11 +49,16 @@ public partial class RcDependent2 : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcDependent2> selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent2")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RcDependent2>? selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent2")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.RcDependent2.Id(selfLease.Ptr);
+                var result = Raw.RcDependent2.Id(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

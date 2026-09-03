@@ -66,12 +66,13 @@ public partial class OptionString : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OptionString> selfLease = (_inner ?? throw new ObjectDisposedException("OptionString")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OptionString>? selfLease = (_inner ?? throw new ObjectDisposedException("OptionString")).Lease(BorrowKind.Shared);
+            try
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
                 {
-                    var result = Raw.OptionString.Write(selfLease.Ptr, &writeable);
+                    var result = Raw.OptionString.Write(selfLease!.Ptr, &writeable);
                     GC.KeepAlive(this);
                     if (!result.IsOk)
                     {
@@ -83,6 +84,10 @@ public partial class OptionString : IDisposable
                 {
                     writeable.Dispose();
                 }
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

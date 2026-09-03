@@ -58,11 +58,16 @@ public partial class RefList : IDisposable
         unsafe
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
-            using (BorrowLease<Raw.RefListParameter> dataLease = (data._inner ?? throw new ObjectDisposedException("RefListParameter")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RefListParameter>? dataLease = (data._inner ?? throw new ObjectDisposedException("RefListParameter")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.RefList* result = Raw.RefList.Node(dataLease.Ptr);
+                Raw.RefList* result = Raw.RefList.Node(dataLease!.Ptr);
                 GC.KeepAlive(data);
-                return new RefList(result, dataLease);
+                return new RefList(result, LifetimeEdge.Move(ref dataLease));
+            }
+            finally
+            {
+                dataLease?.Release();
             }
         }
     }

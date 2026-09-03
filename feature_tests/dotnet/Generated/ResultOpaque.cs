@@ -176,10 +176,15 @@ public partial class ResultOpaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.ResultOpaque> selfLease = (_inner ?? throw new ObjectDisposedException("ResultOpaque")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.ResultOpaque>? selfLease = (_inner ?? throw new ObjectDisposedException("ResultOpaque")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.ResultOpaque.AssertInteger(selfLease.Ptr, i);
+                Raw.ResultOpaque.AssertInteger(selfLease!.Ptr, i);
                 GC.KeepAlive(this);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

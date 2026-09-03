@@ -61,11 +61,16 @@ public partial class DisposableDropProbe : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.DisposableDropProbe> selfLease = (_inner ?? throw new ObjectDisposedException("DisposableDropProbe")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.DisposableDropProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("DisposableDropProbe")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.DisposableDropProbe.IsAlive(selfLease.Ptr);
+                var result = Raw.DisposableDropProbe.IsAlive(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

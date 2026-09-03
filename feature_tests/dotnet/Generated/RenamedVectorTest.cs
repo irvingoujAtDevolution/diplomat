@@ -20,11 +20,16 @@ public partial class RenamedVectorTest : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.RenamedVectorTest> selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.RenamedVectorTest>? selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Shared);
+                try
                 {
-                    var result = Raw.RenamedVectorTest.Len(selfLease.Ptr);
+                    var result = Raw.RenamedVectorTest.Len(selfLease!.Ptr);
                     GC.KeepAlive(this);
                     return result;
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -77,11 +82,16 @@ public partial class RenamedVectorTest : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RenamedVectorTest> selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RenamedVectorTest>? selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.RenamedVectorTest.Get(selfLease.Ptr, idx);
+                var result = Raw.RenamedVectorTest.Get(selfLease!.Ptr, idx);
                 GC.KeepAlive(this);
                 return result.IsSome ? result.Value : (double?)null;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -90,10 +100,15 @@ public partial class RenamedVectorTest : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RenamedVectorTest> selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Exclusive))
+            BorrowLease<Raw.RenamedVectorTest>? selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Exclusive);
+            try
             {
-                Raw.RenamedVectorTest.Push(selfLease.Ptr, value);
+                Raw.RenamedVectorTest.Push(selfLease!.Ptr, value);
                 GC.KeepAlive(this);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

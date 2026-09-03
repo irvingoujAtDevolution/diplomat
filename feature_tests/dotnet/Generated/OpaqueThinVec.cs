@@ -28,11 +28,16 @@ public partial class OpaqueThinVec : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.OpaqueThinVec> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared))
+                BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+                try
                 {
-                    Raw.OpaqueThin* result = Raw.OpaqueThinVec.First(selfLease.Ptr);
+                    Raw.OpaqueThin* result = Raw.OpaqueThinVec.First(selfLease!.Ptr);
                     GC.KeepAlive(this);
-                    return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, selfLease);
+                    return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -46,13 +51,18 @@ public partial class OpaqueThinVec : IDisposable
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 byte[] valueBytes = Diplomat.Utf8.Clone(value);
-                using (BorrowLease<Raw.OpaqueThinVec> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Exclusive))
+                BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Exclusive);
+                try
                 {
                     fixed (byte* valuePtr = valueBytes)
                     {
-                        Raw.OpaqueThinVec.SetFirstC(selfLease.Ptr, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
+                        Raw.OpaqueThinVec.SetFirstC(selfLease!.Ptr, new DiplomatSliceU8 { Ptr = valuePtr, Len = (nuint)valueBytes.Length });
                         GC.KeepAlive(this);
                     }
+                }
+                finally
+                {
+                    selfLease?.Release();
                 }
             }
         }
@@ -117,11 +127,16 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueThinVec> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.Iter(selfLease.Ptr);
+                Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.Iter(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new OpaqueThinIter(result, selfLease);
+                return new OpaqueThinIter(result, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -130,11 +145,16 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueThinVec> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueThinVec.Len(selfLease.Ptr);
+                var result = Raw.OpaqueThinVec.Len(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -151,11 +171,16 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueThinVec> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.OpaqueThin* result = Raw.OpaqueThinVec.Get(selfLease.Ptr, idx);
+                Raw.OpaqueThin* result = Raw.OpaqueThinVec.Get(selfLease!.Ptr, idx);
                 GC.KeepAlive(this);
-                return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, selfLease);
+                return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -173,15 +198,20 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueThinVec> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueThinVec.TryFirst(selfLease.Ptr, fail);
+                var result = Raw.OpaqueThinVec.TryFirst(selfLease!.Ptr, fail);
                 GC.KeepAlive(this);
                 if (!result.IsOk)
                 {
                     throw new InvalidOperationException("FFI function failed with unit error");
                 }
-                return new OpaqueThin(result.Ok, WrapperKind.SharedView, selfLease);
+                return new OpaqueThin(result.Ok, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -199,15 +229,20 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueThinVec> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueThinVec.TryGet(selfLease.Ptr, idx, fail);
+                var result = Raw.OpaqueThinVec.TryGet(selfLease!.Ptr, idx, fail);
                 GC.KeepAlive(this);
                 if (!result.IsOk)
                 {
                     throw new InvalidOperationException("FFI function failed with unit error");
                 }
-                return result.Ok == null ? null : new OpaqueThin(result.Ok, WrapperKind.SharedView, selfLease);
+                return result.Ok == null ? null : new OpaqueThin(result.Ok, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -225,15 +260,20 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueThinVec> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueThinVec.TryIter(selfLease.Ptr, fail);
+                var result = Raw.OpaqueThinVec.TryIter(selfLease!.Ptr, fail);
                 GC.KeepAlive(this);
                 if (!result.IsOk)
                 {
                     throw new InvalidOperationException("FFI function failed with unit error");
                 }
-                return new OpaqueThinIter(result.Ok, selfLease);
+                return new OpaqueThinIter(result.Ok, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -250,11 +290,16 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueThinVec> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.OptionalIter(selfLease.Ptr, some);
+                Raw.OpaqueThinIter* result = Raw.OpaqueThinVec.OptionalIter(selfLease!.Ptr, some);
                 GC.KeepAlive(this);
-                return result == null ? null : new OpaqueThinIter(result, selfLease);
+                return result == null ? null : new OpaqueThinIter(result, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -264,15 +309,20 @@ public partial class OpaqueThinVec : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueThinVec> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.OpaqueThinVec>? selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinVec")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.OpaqueThinVec.TryBorrow(selfLease.Ptr, fail);
+                var result = Raw.OpaqueThinVec.TryBorrow(selfLease!.Ptr, fail);
                 GC.KeepAlive(this);
                 if (!result.IsOk)
                 {
-                    throw new BorrowingErrorException(new BorrowingError(result.Err, selfLease));
+                    throw new BorrowingErrorException(new BorrowingError(result.Err, LifetimeEdge.Move(ref selfLease)));
                 }
                 return result.Ok;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

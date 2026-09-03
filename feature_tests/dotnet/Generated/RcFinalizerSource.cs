@@ -61,11 +61,16 @@ public partial class RcFinalizerSource
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcFinalizerSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcFinalizerSource")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RcFinalizerSource>? selfLease = (_inner ?? throw new ObjectDisposedException("RcFinalizerSource")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.RcFinalizerSource.Id(selfLease.Ptr);
+                var result = Raw.RcFinalizerSource.Id(selfLease!.Ptr);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }
@@ -82,11 +87,16 @@ public partial class RcFinalizerSource
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcFinalizerSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcFinalizerSource")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RcFinalizerSource>? selfLease = (_inner ?? throw new ObjectDisposedException("RcFinalizerSource")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.RcFinalizerDependent* result = Raw.RcFinalizerSource.MakeDependent(selfLease.Ptr);
+                Raw.RcFinalizerDependent* result = Raw.RcFinalizerSource.MakeDependent(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return new RcFinalizerDependent(result, selfLease);
+                return new RcFinalizerDependent(result, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

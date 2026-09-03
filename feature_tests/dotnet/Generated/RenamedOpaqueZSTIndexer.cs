@@ -64,11 +64,16 @@ public partial class RenamedOpaqueZSTIndexer
     {
         unsafe
         {
-            using (BorrowLease<Raw.RenamedOpaqueZSTIndexer> selfLease = (_inner ?? throw new ObjectDisposedException("RenamedOpaqueZSTIndexer")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.RenamedOpaqueZSTIndexer>? selfLease = (_inner ?? throw new ObjectDisposedException("RenamedOpaqueZSTIndexer")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.Index(selfLease.Ptr, idx);
+                Raw.RenamedOpaqueZSTIndexer* result = Raw.RenamedOpaqueZSTIndexer.Index(selfLease!.Ptr, idx);
                 GC.KeepAlive(this);
                 return result == null ? null : new RenamedOpaqueZSTIndexer(result);
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

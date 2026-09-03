@@ -59,13 +59,19 @@ public partial class One : IDisposable
         {
             if (hold == null) throw new ArgumentNullException(nameof(hold));
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            using (BorrowLease<Raw.One> holdLease = (hold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.One>? holdLease = (hold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.Transitivity(holdLease.Ptr, noholdLease.Ptr);
+                Raw.One* result = Raw.One.Transitivity(holdLease!.Ptr, noholdLease!.Ptr);
                 GC.KeepAlive(hold);
                 GC.KeepAlive(nohold);
-                return new One(result, holdLease);
+                return new One(result, LifetimeEdge.Move(ref holdLease));
+            }
+            finally
+            {
+                holdLease?.Release();
+                noholdLease?.Release();
             }
         }
     }
@@ -84,13 +90,19 @@ public partial class One : IDisposable
         {
             if (hold == null) throw new ArgumentNullException(nameof(hold));
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            using (BorrowLease<Raw.Two> holdLease = (hold._inner ?? throw new ObjectDisposedException("Two")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.Two>? holdLease = (hold._inner ?? throw new ObjectDisposedException("Two")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.Cycle(holdLease.Ptr, noholdLease.Ptr);
+                Raw.One* result = Raw.One.Cycle(holdLease!.Ptr, noholdLease!.Ptr);
                 GC.KeepAlive(hold);
                 GC.KeepAlive(nohold);
-                return new One(result, holdLease);
+                return new One(result, LifetimeEdge.Move(ref holdLease));
+            }
+            finally
+            {
+                holdLease?.Release();
+                noholdLease?.Release();
             }
         }
     }
@@ -112,19 +124,28 @@ public partial class One : IDisposable
             if (c == null) throw new ArgumentNullException(nameof(c));
             if (d == null) throw new ArgumentNullException(nameof(d));
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            using (BorrowLease<Raw.One> aLease = (a._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> bLease = (b._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.Two> cLease = (c._inner ?? throw new ObjectDisposedException("Two")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.Two> dLease = (d._inner ?? throw new ObjectDisposedException("Two")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.Two> noholdLease = (nohold._inner ?? throw new ObjectDisposedException("Two")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.One>? aLease = (a._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? bLease = (b._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Two>? cLease = (c._inner ?? throw new ObjectDisposedException("Two")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Two>? dLease = (d._inner ?? throw new ObjectDisposedException("Two")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.Two>? noholdLease = (nohold._inner ?? throw new ObjectDisposedException("Two")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.ManyDependents(aLease.Ptr, bLease.Ptr, cLease.Ptr, dLease.Ptr, noholdLease.Ptr);
+                Raw.One* result = Raw.One.ManyDependents(aLease!.Ptr, bLease!.Ptr, cLease!.Ptr, dLease!.Ptr, noholdLease!.Ptr);
                 GC.KeepAlive(a);
                 GC.KeepAlive(b);
                 GC.KeepAlive(c);
                 GC.KeepAlive(d);
                 GC.KeepAlive(nohold);
-                return new One(result, aLease, bLease, cLease, dLease);
+                return new One(result, LifetimeEdge.Move(ref aLease), LifetimeEdge.Move(ref bLease), LifetimeEdge.Move(ref cLease), LifetimeEdge.Move(ref dLease));
+            }
+            finally
+            {
+                aLease?.Release();
+                bLease?.Release();
+                cLease?.Release();
+                dLease?.Release();
+                noholdLease?.Release();
             }
         }
     }
@@ -143,13 +164,19 @@ public partial class One : IDisposable
         {
             if (hold == null) throw new ArgumentNullException(nameof(hold));
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            using (BorrowLease<Raw.Two> holdLease = (hold._inner ?? throw new ObjectDisposedException("Two")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.Two>? holdLease = (hold._inner ?? throw new ObjectDisposedException("Two")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.ReturnOutlivesParam(holdLease.Ptr, noholdLease.Ptr);
+                Raw.One* result = Raw.One.ReturnOutlivesParam(holdLease!.Ptr, noholdLease!.Ptr);
                 GC.KeepAlive(hold);
                 GC.KeepAlive(nohold);
-                return new One(result, holdLease);
+                return new One(result, LifetimeEdge.Move(ref holdLease));
+            }
+            finally
+            {
+                holdLease?.Release();
+                noholdLease?.Release();
             }
         }
     }
@@ -170,17 +197,25 @@ public partial class One : IDisposable
             if (left == null) throw new ArgumentNullException(nameof(left));
             if (right == null) throw new ArgumentNullException(nameof(right));
             if (bottom == null) throw new ArgumentNullException(nameof(bottom));
-            using (BorrowLease<Raw.One> topLease = (top._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> leftLease = (left._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> rightLease = (right._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> bottomLease = (bottom._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.One>? topLease = (top._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? leftLease = (left._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? rightLease = (right._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? bottomLease = (bottom._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.DiamondTop(topLease.Ptr, leftLease.Ptr, rightLease.Ptr, bottomLease.Ptr);
+                Raw.One* result = Raw.One.DiamondTop(topLease!.Ptr, leftLease!.Ptr, rightLease!.Ptr, bottomLease!.Ptr);
                 GC.KeepAlive(top);
                 GC.KeepAlive(left);
                 GC.KeepAlive(right);
                 GC.KeepAlive(bottom);
-                return new One(result, topLease, leftLease, rightLease, bottomLease);
+                return new One(result, LifetimeEdge.Move(ref topLease), LifetimeEdge.Move(ref leftLease), LifetimeEdge.Move(ref rightLease), LifetimeEdge.Move(ref bottomLease));
+            }
+            finally
+            {
+                topLease?.Release();
+                leftLease?.Release();
+                rightLease?.Release();
+                bottomLease?.Release();
             }
         }
     }
@@ -201,17 +236,25 @@ public partial class One : IDisposable
             if (left == null) throw new ArgumentNullException(nameof(left));
             if (right == null) throw new ArgumentNullException(nameof(right));
             if (bottom == null) throw new ArgumentNullException(nameof(bottom));
-            using (BorrowLease<Raw.One> topLease = (top._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> leftLease = (left._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> rightLease = (right._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> bottomLease = (bottom._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.One>? topLease = (top._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? leftLease = (left._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? rightLease = (right._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? bottomLease = (bottom._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.DiamondLeft(topLease.Ptr, leftLease.Ptr, rightLease.Ptr, bottomLease.Ptr);
+                Raw.One* result = Raw.One.DiamondLeft(topLease!.Ptr, leftLease!.Ptr, rightLease!.Ptr, bottomLease!.Ptr);
                 GC.KeepAlive(top);
                 GC.KeepAlive(left);
                 GC.KeepAlive(right);
                 GC.KeepAlive(bottom);
-                return new One(result, leftLease, bottomLease);
+                return new One(result, LifetimeEdge.Move(ref leftLease), LifetimeEdge.Move(ref bottomLease));
+            }
+            finally
+            {
+                topLease?.Release();
+                leftLease?.Release();
+                rightLease?.Release();
+                bottomLease?.Release();
             }
         }
     }
@@ -232,17 +275,25 @@ public partial class One : IDisposable
             if (left == null) throw new ArgumentNullException(nameof(left));
             if (right == null) throw new ArgumentNullException(nameof(right));
             if (bottom == null) throw new ArgumentNullException(nameof(bottom));
-            using (BorrowLease<Raw.One> topLease = (top._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> leftLease = (left._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> rightLease = (right._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> bottomLease = (bottom._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.One>? topLease = (top._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? leftLease = (left._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? rightLease = (right._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? bottomLease = (bottom._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.DiamondRight(topLease.Ptr, leftLease.Ptr, rightLease.Ptr, bottomLease.Ptr);
+                Raw.One* result = Raw.One.DiamondRight(topLease!.Ptr, leftLease!.Ptr, rightLease!.Ptr, bottomLease!.Ptr);
                 GC.KeepAlive(top);
                 GC.KeepAlive(left);
                 GC.KeepAlive(right);
                 GC.KeepAlive(bottom);
-                return new One(result, rightLease, bottomLease);
+                return new One(result, LifetimeEdge.Move(ref rightLease), LifetimeEdge.Move(ref bottomLease));
+            }
+            finally
+            {
+                topLease?.Release();
+                leftLease?.Release();
+                rightLease?.Release();
+                bottomLease?.Release();
             }
         }
     }
@@ -263,17 +314,25 @@ public partial class One : IDisposable
             if (left == null) throw new ArgumentNullException(nameof(left));
             if (right == null) throw new ArgumentNullException(nameof(right));
             if (bottom == null) throw new ArgumentNullException(nameof(bottom));
-            using (BorrowLease<Raw.One> topLease = (top._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> leftLease = (left._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> rightLease = (right._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> bottomLease = (bottom._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.One>? topLease = (top._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? leftLease = (left._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? rightLease = (right._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? bottomLease = (bottom._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.DiamondBottom(topLease.Ptr, leftLease.Ptr, rightLease.Ptr, bottomLease.Ptr);
+                Raw.One* result = Raw.One.DiamondBottom(topLease!.Ptr, leftLease!.Ptr, rightLease!.Ptr, bottomLease!.Ptr);
                 GC.KeepAlive(top);
                 GC.KeepAlive(left);
                 GC.KeepAlive(right);
                 GC.KeepAlive(bottom);
-                return new One(result, bottomLease);
+                return new One(result, LifetimeEdge.Move(ref bottomLease));
+            }
+            finally
+            {
+                topLease?.Release();
+                leftLease?.Release();
+                rightLease?.Release();
+                bottomLease?.Release();
             }
         }
     }
@@ -295,19 +354,28 @@ public partial class One : IDisposable
             if (c == null) throw new ArgumentNullException(nameof(c));
             if (d == null) throw new ArgumentNullException(nameof(d));
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            using (BorrowLease<Raw.One> aLease = (a._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> bLease = (b._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> cLease = (c._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> dLease = (d._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.One>? aLease = (a._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? bLease = (b._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? cLease = (c._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? dLease = (d._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.DiamondAndNestedTypes(aLease.Ptr, bLease.Ptr, cLease.Ptr, dLease.Ptr, noholdLease.Ptr);
+                Raw.One* result = Raw.One.DiamondAndNestedTypes(aLease!.Ptr, bLease!.Ptr, cLease!.Ptr, dLease!.Ptr, noholdLease!.Ptr);
                 GC.KeepAlive(a);
                 GC.KeepAlive(b);
                 GC.KeepAlive(c);
                 GC.KeepAlive(d);
                 GC.KeepAlive(nohold);
-                return new One(result, aLease, bLease, cLease, dLease);
+                return new One(result, LifetimeEdge.Move(ref aLease), LifetimeEdge.Move(ref bLease), LifetimeEdge.Move(ref cLease), LifetimeEdge.Move(ref dLease));
+            }
+            finally
+            {
+                aLease?.Release();
+                bLease?.Release();
+                cLease?.Release();
+                dLease?.Release();
+                noholdLease?.Release();
             }
         }
     }
@@ -327,15 +395,22 @@ public partial class One : IDisposable
             if (explicitHold == null) throw new ArgumentNullException(nameof(explicitHold));
             if (implicitHold == null) throw new ArgumentNullException(nameof(implicitHold));
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            using (BorrowLease<Raw.One> explicitHoldLease = (explicitHold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> implicitHoldLease = (implicitHold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.One>? explicitHoldLease = (explicitHold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? implicitHoldLease = (implicitHold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.ImplicitBounds(explicitHoldLease.Ptr, implicitHoldLease.Ptr, noholdLease.Ptr);
+                Raw.One* result = Raw.One.ImplicitBounds(explicitHoldLease!.Ptr, implicitHoldLease!.Ptr, noholdLease!.Ptr);
                 GC.KeepAlive(explicitHold);
                 GC.KeepAlive(implicitHold);
                 GC.KeepAlive(nohold);
-                return new One(result, explicitHoldLease, implicitHoldLease);
+                return new One(result, LifetimeEdge.Move(ref explicitHoldLease), LifetimeEdge.Move(ref implicitHoldLease));
+            }
+            finally
+            {
+                explicitHoldLease?.Release();
+                implicitHoldLease?.Release();
+                noholdLease?.Release();
             }
         }
     }
@@ -356,17 +431,25 @@ public partial class One : IDisposable
             if (implicit1 == null) throw new ArgumentNullException(nameof(implicit1));
             if (implicit2 == null) throw new ArgumentNullException(nameof(implicit2));
             if (nohold == null) throw new ArgumentNullException(nameof(nohold));
-            using (BorrowLease<Raw.One> explicitLease = (@explicit._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> implicit1lease = (implicit1._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> implicit2lease = (implicit2._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.One> noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.One>? explicitLease = (@explicit._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? implicit1lease = (implicit1._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? implicit2lease = (implicit2._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            BorrowLease<Raw.One>? noholdLease = (nohold._inner ?? throw new ObjectDisposedException("One")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.One* result = Raw.One.ImplicitBoundsDeep(explicitLease.Ptr, implicit1lease.Ptr, implicit2lease.Ptr, noholdLease.Ptr);
+                Raw.One* result = Raw.One.ImplicitBoundsDeep(explicitLease!.Ptr, implicit1lease!.Ptr, implicit2lease!.Ptr, noholdLease!.Ptr);
                 GC.KeepAlive(@explicit);
                 GC.KeepAlive(implicit1);
                 GC.KeepAlive(implicit2);
                 GC.KeepAlive(nohold);
-                return new One(result, explicitLease, implicit1lease, implicit2lease);
+                return new One(result, LifetimeEdge.Move(ref explicitLease), LifetimeEdge.Move(ref implicit1lease), LifetimeEdge.Move(ref implicit2lease));
+            }
+            finally
+            {
+                explicitLease?.Release();
+                implicit1lease?.Release();
+                implicit2lease?.Release();
+                noholdLease?.Release();
             }
         }
     }

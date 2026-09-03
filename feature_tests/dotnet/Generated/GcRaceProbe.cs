@@ -61,11 +61,16 @@ public partial class GcRaceProbe
     {
         unsafe
         {
-            using (BorrowLease<Raw.GcRaceProbe> selfLease = (_inner ?? throw new ObjectDisposedException("GcRaceProbe")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.GcRaceProbe>? selfLease = (_inner ?? throw new ObjectDisposedException("GcRaceProbe")).Lease(BorrowKind.Shared);
+            try
             {
-                var result = Raw.GcRaceProbe.DropsDuringSpin(selfLease.Ptr, millis);
+                var result = Raw.GcRaceProbe.DropsDuringSpin(selfLease!.Ptr, millis);
                 GC.KeepAlive(this);
                 return result;
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

@@ -41,6 +41,7 @@
 {%- for statement in method.inputs.borrow_statements %}
 {{ extra_indent }}            {{ statement }}
 {%- endfor %}
+{{ extra_indent }}            try
 {{ extra_indent }}            {
 {%- endif %}
 {%- if method.has_pinned_inputs() %}
@@ -131,5 +132,11 @@
 {{ method.borrow_body_indent(extra_indent) }}}
 {%- endif %}
 {%- if !method.inputs.borrow_statements.is_empty() %}
+{{ extra_indent }}            }
+{{ extra_indent }}            finally
+{{ extra_indent }}            {
+{%- for statement in method.inputs.borrow_release_statements %}
+{{ extra_indent }}                {{ statement }}
+{%- endfor %}
 {{ extra_indent }}            }
 {%- endif %}

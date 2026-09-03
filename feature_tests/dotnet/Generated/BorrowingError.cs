@@ -57,11 +57,16 @@ public partial class BorrowingError : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.BorrowingError> selfLease = (_inner ?? throw new ObjectDisposedException("BorrowingError")).Lease(BorrowKind.Shared))
+            BorrowLease<Raw.BorrowingError>? selfLease = (_inner ?? throw new ObjectDisposedException("BorrowingError")).Lease(BorrowKind.Shared);
+            try
             {
-                Raw.OpaqueThin* result = Raw.BorrowingError.OwnerFirst(selfLease.Ptr);
+                Raw.OpaqueThin* result = Raw.BorrowingError.OwnerFirst(selfLease!.Ptr);
                 GC.KeepAlive(this);
-                return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, selfLease);
+                return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, LifetimeEdge.Move(ref selfLease));
+            }
+            finally
+            {
+                selfLease?.Release();
             }
         }
     }

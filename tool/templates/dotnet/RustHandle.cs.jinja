@@ -15,6 +15,12 @@ internal interface ILifetimeEdge
     void Release();
 }
 
+internal static class LifetimeEdge
+{
+    internal static ILifetimeEdge? Move<T>(ref BorrowLease<T>? lease) where T : unmanaged =>
+        Interlocked.Exchange(ref lease, null);
+}
+
 /// <summary>
 /// What a wrapper is to its native value: the C# stand-in for <c>Box&lt;T&gt;</c>,
 /// <c>&amp;T</c>, or <c>&amp;mut T</c>. Set once at construction.
@@ -56,10 +62,6 @@ internal struct LifetimeEdges
                 if (versioned)
                 {
                     edges[i] = lease.IntoVersionedEdge();
-                }
-                else
-                {
-                    lease.MoveToEdge();
                 }
             }
         }
