@@ -11,10 +11,7 @@ namespace Somelib.FeatureTests;
 // Call sites build borrow-lease edges *before* `new DiplomatBorrowedSpan(...)`.
 // The constructor normally converts those leases to versioned tokens. If construction
 // throws because `len` does not fit a .NET Span — without disposing the edges
-// and without SuppressFinalize on the half-built object — then:
-//   1. `_edges` is still null
-//   2. ~DiplomatBorrowedSpan NREs on the foreach, catch {} swallows it
-//   3. the borrow leases are never released → parent native alloc leaks
+// the borrow leases are never released and the parent native allocation leaks.
 //
 // We use a pure-managed counting edge so this is deterministic and does not
 // fight process-global native drop counters from other tests.

@@ -32,7 +32,7 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
 {
     private readonly T* _ptr;
     private readonly int _len;
-    private ILifetimeEdge?[] _edges;
+    private ILifetimeEdge?[] _edges = System.Array.Empty<ILifetimeEdge?>();
     private int _disposed;
 
     internal DiplomatBorrowedSpan(T* ptr, nuint len, ILifetimeEdge?[] edges)
@@ -40,8 +40,6 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
         // Mirror RustVec: .NET Span/Memory lengths are int-sized. Call sites
         // build borrow-lease edges before construction; on the oversize path
         // release them and suppress this incomplete finalizer before throwing.
-        // Otherwise ~DiplomatBorrowedSpan NREs on the still-null `_edges`
-        // field, catch {} swallows it, and the parent retain leaks.
         if (len > (nuint)int.MaxValue)
         {
             foreach (ILifetimeEdge? edge in edges)
