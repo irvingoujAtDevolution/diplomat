@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OpaqueThinIter : IDisposable
 {
-    private unsafe RustHandle<Raw.OpaqueThinIter>? _inner;
+    internal unsafe RustHandle<Raw.OpaqueThinIter>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueThinIter> _destroy = Raw.OpaqueThinIter.Destroy;
 
@@ -57,23 +57,13 @@ public partial class OpaqueThinIter : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueThinIter> selfLease = Lease(BorrowKind.Exclusive))
+            using (BorrowLease<Raw.OpaqueThinIter> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThinIter")).Lease(BorrowKind.Exclusive))
             {
                 Raw.OpaqueThin* result = Raw.OpaqueThinIter.Next(selfLease.Ptr);
                 GC.KeepAlive(this);
                 return result == null ? null : new OpaqueThin(result, WrapperKind.SharedView, selfLease);
             }
         }
-    }
-
-    internal unsafe BorrowLease<Raw.OpaqueThinIter> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.OpaqueThinIter>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("OpaqueThinIter");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

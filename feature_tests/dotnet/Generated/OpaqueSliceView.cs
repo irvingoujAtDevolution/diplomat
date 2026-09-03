@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OpaqueSliceView : IDisposable
 {
-    private unsafe RustHandle<Raw.OpaqueSliceView>? _inner;
+    internal unsafe RustHandle<Raw.OpaqueSliceView>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueSliceView> _destroy = Raw.OpaqueSliceView.Destroy;
 
@@ -146,7 +146,7 @@ public partial class OpaqueSliceView : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueSliceView> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.OpaqueSliceView> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.OpaqueSliceView.Length(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -159,7 +159,7 @@ public partial class OpaqueSliceView : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueSliceView> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.OpaqueSliceView> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.OpaqueSliceView.Get(selfLease.Ptr, index);
                 GC.KeepAlive(this);
@@ -172,23 +172,13 @@ public partial class OpaqueSliceView : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OpaqueSliceView> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.OpaqueSliceView> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueSliceView")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.OpaqueSliceView.Sum(selfLease.Ptr);
                 GC.KeepAlive(this);
                 return result;
             }
         }
-    }
-
-    internal unsafe BorrowLease<Raw.OpaqueSliceView> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.OpaqueSliceView>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("OpaqueSliceView");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

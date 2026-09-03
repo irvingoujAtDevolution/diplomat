@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OpaqueThin : IDisposable
 {
-    private unsafe RustHandle<Raw.OpaqueThin>? _inner;
+    internal unsafe RustHandle<Raw.OpaqueThin>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueThin> _destroy = Raw.OpaqueThin.Destroy;
 
@@ -20,7 +20,7 @@ public partial class OpaqueThin : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.OpaqueThin> selfLease = Lease(BorrowKind.Shared))
+                using (BorrowLease<Raw.OpaqueThin> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared))
                 {
                     var result = Raw.OpaqueThin.A(selfLease.Ptr);
                     GC.KeepAlive(this);
@@ -36,7 +36,7 @@ public partial class OpaqueThin : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.OpaqueThin> selfLease = Lease(BorrowKind.Shared))
+                using (BorrowLease<Raw.OpaqueThin> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared))
                 {
                     var result = Raw.OpaqueThin.B(selfLease.Ptr);
                     GC.KeepAlive(this);
@@ -52,7 +52,7 @@ public partial class OpaqueThin : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.OpaqueThin> selfLease = Lease(BorrowKind.Shared))
+                using (BorrowLease<Raw.OpaqueThin> selfLease = (_inner ?? throw new ObjectDisposedException("OpaqueThin")).Lease(BorrowKind.Shared))
                 {
                     DiplomatWrite writeable = new DiplomatWrite();
                     try
@@ -99,16 +99,6 @@ public partial class OpaqueThin : IDisposable
         params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.OpaqueThin>.Borrowed(handle, kind, edges);
-    }
-
-    internal unsafe BorrowLease<Raw.OpaqueThin> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.OpaqueThin>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("OpaqueThin");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

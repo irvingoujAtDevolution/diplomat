@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OptionString : IDisposable
 {
-    private unsafe RustHandle<Raw.OptionString>? _inner;
+    internal unsafe RustHandle<Raw.OptionString>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OptionString> _destroy = Raw.OptionString.Destroy;
 
@@ -66,7 +66,7 @@ public partial class OptionString : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.OptionString> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.OptionString> selfLease = (_inner ?? throw new ObjectDisposedException("OptionString")).Lease(BorrowKind.Shared))
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
@@ -85,16 +85,6 @@ public partial class OptionString : IDisposable
                 }
             }
         }
-    }
-
-    internal unsafe BorrowLease<Raw.OptionString> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.OptionString>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("OptionString");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

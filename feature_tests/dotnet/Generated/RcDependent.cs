@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RcDependent : IDisposable
 {
-    private unsafe RustHandle<Raw.RcDependent>? _inner;
+    internal unsafe RustHandle<Raw.RcDependent>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RcDependent> _destroy = Raw.RcDependent.Destroy;
 
@@ -49,7 +49,7 @@ public partial class RcDependent : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcDependent> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.RcDependent> selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.RcDependent.Id(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -62,7 +62,7 @@ public partial class RcDependent : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcDependent> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.RcDependent> selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.RcDependent.SourceId(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -83,7 +83,7 @@ public partial class RcDependent : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcDependent> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.RcDependent> selfLease = (_inner ?? throw new ObjectDisposedException("RcDependent")).Lease(BorrowKind.Shared))
             {
                 Raw.RcDependent2* result = Raw.RcDependent.MakeDependent2(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -114,16 +114,6 @@ public partial class RcDependent : IDisposable
         {
             return Raw.RcDependent.DropSeq();
         }
-    }
-
-    internal unsafe BorrowLease<Raw.RcDependent> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.RcDependent>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("RcDependent");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

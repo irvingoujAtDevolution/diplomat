@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class MyOpaqueEnum
 {
-    private unsafe RustHandle<Raw.MyOpaqueEnum>? _inner;
+    internal unsafe RustHandle<Raw.MyOpaqueEnum>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.MyOpaqueEnum> _destroy = Raw.MyOpaqueEnum.Destroy;
 
@@ -61,7 +61,7 @@ public partial class MyOpaqueEnum
     {
         unsafe
         {
-            using (BorrowLease<Raw.MyOpaqueEnum> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.MyOpaqueEnum> selfLease = (_inner ?? throw new ObjectDisposedException("MyOpaqueEnum")).Lease(BorrowKind.Shared))
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
@@ -76,16 +76,6 @@ public partial class MyOpaqueEnum
                 }
             }
         }
-    }
-
-    internal unsafe BorrowLease<Raw.MyOpaqueEnum> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.MyOpaqueEnum>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("MyOpaqueEnum");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

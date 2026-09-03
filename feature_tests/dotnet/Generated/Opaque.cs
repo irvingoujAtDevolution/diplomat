@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class Opaque : IDisposable
 {
-    private unsafe RustHandle<Raw.Opaque>? _inner;
+    internal unsafe RustHandle<Raw.Opaque>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Opaque> _destroy = Raw.Opaque.Destroy;
 
@@ -94,7 +94,7 @@ public partial class Opaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.Opaque> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.Opaque> selfLease = (_inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared))
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
@@ -115,7 +115,7 @@ public partial class Opaque : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.Opaque> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.Opaque> selfLease = (_inner ?? throw new ObjectDisposedException("Opaque")).Lease(BorrowKind.Shared))
             {
                 Raw.Opaque.AssertStruct(selfLease.Ptr, s.AsFFI());
                 GC.KeepAlive(this);
@@ -146,16 +146,6 @@ public partial class Opaque : IDisposable
             Raw.ImportedStruct result = Raw.Opaque.ReturnsImported();
             return ImportedStruct.FromFFI(result);
         }
-    }
-
-    internal unsafe BorrowLease<Raw.Opaque> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.Opaque>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("Opaque");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

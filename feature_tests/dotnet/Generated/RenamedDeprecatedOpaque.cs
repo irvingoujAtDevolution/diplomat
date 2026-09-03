@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RenamedDeprecatedOpaque
 {
-    private unsafe RustHandle<Raw.RenamedDeprecatedOpaque>? _inner;
+    internal unsafe RustHandle<Raw.RenamedDeprecatedOpaque>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RenamedDeprecatedOpaque> _destroy = Raw.RenamedDeprecatedOpaque.Destroy;
 
@@ -43,16 +43,6 @@ public partial class RenamedDeprecatedOpaque
         params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RenamedDeprecatedOpaque>.Borrowed(handle, kind, edges);
-    }
-
-    internal unsafe BorrowLease<Raw.RenamedDeprecatedOpaque> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.RenamedDeprecatedOpaque>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("RenamedDeprecatedOpaque");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

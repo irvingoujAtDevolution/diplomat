@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RenamedAttrOpaque2
 {
-    private unsafe RustHandle<Raw.RenamedAttrOpaque2>? _inner;
+    internal unsafe RustHandle<Raw.RenamedAttrOpaque2>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RenamedAttrOpaque2> _destroy = Raw.RenamedAttrOpaque2.Destroy;
 
@@ -43,16 +43,6 @@ public partial class RenamedAttrOpaque2
         params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RenamedAttrOpaque2>.Borrowed(handle, kind, edges);
-    }
-
-    internal unsafe BorrowLease<Raw.RenamedAttrOpaque2> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.RenamedAttrOpaque2>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("RenamedAttrOpaque2");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

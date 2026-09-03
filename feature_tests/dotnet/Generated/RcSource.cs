@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RcSource : IDisposable
 {
-    private unsafe RustHandle<Raw.RcSource>? _inner;
+    internal unsafe RustHandle<Raw.RcSource>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RcSource> _destroy = Raw.RcSource.Destroy;
 
@@ -61,7 +61,7 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.RcSource.Id(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -82,7 +82,7 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Shared))
             {
                 Raw.RcSource* result = Raw.RcSource.View(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -103,7 +103,7 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = Lease(BorrowKind.Exclusive))
+            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Exclusive))
             {
                 Raw.RcSource* result = Raw.RcSource.ViewMut(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -124,7 +124,7 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = Lease(BorrowKind.Exclusive))
+            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Exclusive))
             {
                 Raw.RcSource* result = Raw.RcSource.MaybeViewMut(selfLease.Ptr, present);
                 GC.KeepAlive(this);
@@ -137,7 +137,7 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = Lease(BorrowKind.Exclusive))
+            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Exclusive))
             {
                 var result = Raw.RcSource.PingMutable(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -158,7 +158,7 @@ public partial class RcSource : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcSource> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.RcSource> selfLease = (_inner ?? throw new ObjectDisposedException("RcSource")).Lease(BorrowKind.Shared))
             {
                 Raw.RcDependent* result = Raw.RcSource.MakeDependent(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -189,16 +189,6 @@ public partial class RcSource : IDisposable
         {
             return Raw.RcSource.DropSeq();
         }
-    }
-
-    internal unsafe BorrowLease<Raw.RcSource> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.RcSource>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("RcSource");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

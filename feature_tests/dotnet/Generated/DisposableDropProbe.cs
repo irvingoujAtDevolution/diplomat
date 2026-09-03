@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class DisposableDropProbe : IDisposable
 {
-    private unsafe RustHandle<Raw.DisposableDropProbe>? _inner;
+    internal unsafe RustHandle<Raw.DisposableDropProbe>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.DisposableDropProbe> _destroy = Raw.DisposableDropProbe.Destroy;
 
@@ -61,7 +61,7 @@ public partial class DisposableDropProbe : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.DisposableDropProbe> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.DisposableDropProbe> selfLease = (_inner ?? throw new ObjectDisposedException("DisposableDropProbe")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.DisposableDropProbe.IsAlive(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -84,16 +84,6 @@ public partial class DisposableDropProbe : IDisposable
         {
             return Raw.DisposableDropProbe.DropCount();
         }
-    }
-
-    internal unsafe BorrowLease<Raw.DisposableDropProbe> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.DisposableDropProbe>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("DisposableDropProbe");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class MyString : IDisposable
 {
-    private unsafe RustHandle<Raw.MyString>? _inner;
+    internal unsafe RustHandle<Raw.MyString>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.MyString> _destroy = Raw.MyString.Destroy;
 
@@ -20,7 +20,7 @@ public partial class MyString : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.MyString> selfLease = Lease(BorrowKind.Shared))
+                using (BorrowLease<Raw.MyString> selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Shared))
                 {
                     DiplomatWrite writeable = new DiplomatWrite();
                     try
@@ -42,7 +42,7 @@ public partial class MyString : IDisposable
             {
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 byte[] valueBytes = Diplomat.Utf8.Clone(value);
-                using (BorrowLease<Raw.MyString> selfLease = Lease(BorrowKind.Exclusive))
+                using (BorrowLease<Raw.MyString> selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Exclusive))
                 {
                     fixed (byte* valuePtr = valueBytes)
                     {
@@ -148,23 +148,13 @@ public partial class MyString : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.MyString> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.MyString> selfLease = (_inner ?? throw new ObjectDisposedException("MyString")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.MyString.Borrow(selfLease.Ptr);
                 GC.KeepAlive(this);
                 return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { selfLease });
             }
         }
-    }
-
-    internal unsafe BorrowLease<Raw.MyString> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.MyString>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("MyString");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

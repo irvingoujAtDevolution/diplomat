@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RenamedNested2
 {
-    private unsafe RustHandle<Raw.RenamedNested2>? _inner;
+    internal unsafe RustHandle<Raw.RenamedNested2>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RenamedNested2> _destroy = Raw.RenamedNested2.Destroy;
 
@@ -43,16 +43,6 @@ public partial class RenamedNested2
         params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.RenamedNested2>.Borrowed(handle, kind, edges);
-    }
-
-    internal unsafe BorrowLease<Raw.RenamedNested2> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.RenamedNested2>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("RenamedNested2");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

@@ -10,7 +10,7 @@ namespace {{ namespace }};
 
 public partial class {{ name }}{% if manually_disposable %} : IDisposable{% endif %}
 {
-    private unsafe RustHandle<Raw.{{ name }}>? _inner;
+    internal unsafe RustHandle<Raw.{{ name }}>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.{{ name }}> _destroy = Raw.{{ name }}.Destroy;
     {%- for property in properties %}
@@ -63,16 +63,6 @@ public partial class {{ name }}{% if manually_disposable %} : IDisposable{% endi
         }
     }
     {%- endfor %}
-
-    internal unsafe BorrowLease<Raw.{{ name }}> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.{{ name }}>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("{{ name }}");
-        }
-        return inner.Lease(kind);
-    }
 
     private void Cleanup()
     {

@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RenamedVectorTest : IDisposable
 {
-    private unsafe RustHandle<Raw.RenamedVectorTest>? _inner;
+    internal unsafe RustHandle<Raw.RenamedVectorTest>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RenamedVectorTest> _destroy = Raw.RenamedVectorTest.Destroy;
 
@@ -20,7 +20,7 @@ public partial class RenamedVectorTest : IDisposable
         {
             unsafe
             {
-                using (BorrowLease<Raw.RenamedVectorTest> selfLease = Lease(BorrowKind.Shared))
+                using (BorrowLease<Raw.RenamedVectorTest> selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Shared))
                 {
                     var result = Raw.RenamedVectorTest.Len(selfLease.Ptr);
                     GC.KeepAlive(this);
@@ -77,7 +77,7 @@ public partial class RenamedVectorTest : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RenamedVectorTest> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.RenamedVectorTest> selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.RenamedVectorTest.Get(selfLease.Ptr, idx);
                 GC.KeepAlive(this);
@@ -90,22 +90,12 @@ public partial class RenamedVectorTest : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RenamedVectorTest> selfLease = Lease(BorrowKind.Exclusive))
+            using (BorrowLease<Raw.RenamedVectorTest> selfLease = (_inner ?? throw new ObjectDisposedException("RenamedVectorTest")).Lease(BorrowKind.Exclusive))
             {
                 Raw.RenamedVectorTest.Push(selfLease.Ptr, value);
                 GC.KeepAlive(this);
             }
         }
-    }
-
-    internal unsafe BorrowLease<Raw.RenamedVectorTest> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.RenamedVectorTest>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("RenamedVectorTest");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

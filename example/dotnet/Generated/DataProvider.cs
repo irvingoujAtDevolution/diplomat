@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class DataProvider
 {
-    private unsafe RustHandle<Raw.DataProvider>? _inner;
+    internal unsafe RustHandle<Raw.DataProvider>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.DataProvider> _destroy = Raw.DataProvider.Destroy;
 
@@ -69,16 +69,6 @@ public partial class DataProvider
             }
             return;
         }
-    }
-
-    internal unsafe BorrowLease<Raw.DataProvider> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.DataProvider>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("DataProvider");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

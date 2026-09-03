@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RcFinalizerDependent : IDisposable
 {
-    private unsafe RustHandle<Raw.RcFinalizerDependent>? _inner;
+    internal unsafe RustHandle<Raw.RcFinalizerDependent>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RcFinalizerDependent> _destroy = Raw.RcFinalizerDependent.Destroy;
 
@@ -49,7 +49,7 @@ public partial class RcFinalizerDependent : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.RcFinalizerDependent> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.RcFinalizerDependent> selfLease = (_inner ?? throw new ObjectDisposedException("RcFinalizerDependent")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.RcFinalizerDependent.Id(selfLease.Ptr);
                 GC.KeepAlive(this);
@@ -80,16 +80,6 @@ public partial class RcFinalizerDependent : IDisposable
         {
             return Raw.RcFinalizerDependent.DropSeq();
         }
-    }
-
-    internal unsafe BorrowLease<Raw.RcFinalizerDependent> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.RcFinalizerDependent>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("RcFinalizerDependent");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

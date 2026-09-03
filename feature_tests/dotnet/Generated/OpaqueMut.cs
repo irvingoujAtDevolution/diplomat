@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class OpaqueMut
 {
-    private unsafe RustHandle<Raw.OpaqueMut>? _inner;
+    internal unsafe RustHandle<Raw.OpaqueMut>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.OpaqueMut> _destroy = Raw.OpaqueMut.Destroy;
 
@@ -55,16 +55,6 @@ public partial class OpaqueMut
             Raw.OpaqueMut* result = Raw.OpaqueMut.New();
             return new OpaqueMut(result);
         }
-    }
-
-    internal unsafe BorrowLease<Raw.OpaqueMut> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.OpaqueMut>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("OpaqueMut");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

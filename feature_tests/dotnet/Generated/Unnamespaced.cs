@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class Unnamespaced
 {
-    private unsafe RustHandle<Raw.Unnamespaced>? _inner;
+    internal unsafe RustHandle<Raw.Unnamespaced>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Unnamespaced> _destroy = Raw.Unnamespaced.Destroy;
 
@@ -62,24 +62,14 @@ public partial class Unnamespaced
         unsafe
         {
             if (n == null) throw new ArgumentNullException(nameof(n));
-            using (BorrowLease<Raw.Unnamespaced> selfLease = Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.AttrOpaque1Renamed> nLease = n.Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.Unnamespaced> selfLease = (_inner ?? throw new ObjectDisposedException("Unnamespaced")).Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.AttrOpaque1Renamed> nLease = (n._inner ?? throw new ObjectDisposedException("AttrOpaque1Renamed")).Lease(BorrowKind.Shared))
             {
                 Raw.Unnamespaced.UseNamespaced(selfLease.Ptr, nLease.Ptr);
                 GC.KeepAlive(this);
                 GC.KeepAlive(n);
             }
         }
-    }
-
-    internal unsafe BorrowLease<Raw.Unnamespaced> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.Unnamespaced>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("Unnamespaced");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

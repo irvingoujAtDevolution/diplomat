@@ -33,12 +33,13 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
     internal BorrowLease(
         RustHandle<T> owner,
         BorrowKind kind,
+        T* ptr,
         IBorrowLease[] dependencies)
     {
         _owner = owner;
         _kind = kind;
         _dependencies = dependencies;
-        Ptr = owner.Ptr;
+        Ptr = ptr;
     }
 
     internal T* Ptr { get; }
@@ -51,11 +52,11 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
     public ILifetimeEdge IntoVersionedEdge()
     {
         RustHandle<T> owner = TakeOwner();
-        long version = owner.ExitBorrowKeepingReference(_kind);
+        long mutationVersion = owner.ExitBorrowKeepingReference(_kind);
         try
         {
             ReleaseDependencies(TakeDependencies());
-            return new VersionedReference(owner, version);
+            return new VersionedReference(owner, mutationVersion);
         }
         catch
         {
@@ -118,12 +119,12 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
     private sealed class VersionedReference : IVersionedReference
     {
         private RustHandle<T>? _owner;
-        private readonly long _version;
+        private readonly long _expectedMutationVersion;
 
-        internal VersionedReference(RustHandle<T> owner, long version)
+        internal VersionedReference(RustHandle<T> owner, long mutationVersion)
         {
             _owner = owner;
-            _version = version;
+            _expectedMutationVersion = mutationVersion;
         }
 
         IBorrowLease IVersionedReference.Lease()
@@ -134,19 +135,10 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
                 throw new ObjectDisposedException(nameof(VersionedReference));
             }
 
-            if (owner.IsScopeEnded || owner.Version != _version)
-            {
-                throw Invalidated();
-            }
-
-            BorrowLease<T> lease = owner.Lease(BorrowKind.Shared);
-            if (!owner.IsScopeEnded && owner.Version == _version)
-            {
-                return lease;
-            }
-
-            lease.Dispose();
-            throw Invalidated();
+            return owner.TryLeaseCurrentVersion(_expectedMutationVersion)
+                ?? throw new InvalidOperationException(
+                    "This borrowed view was invalidated by mutation of its source."
+                );
         }
 
         public void Release()
@@ -154,10 +146,5 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease, IDisposable where T 
             RustHandle<T>? owner = Interlocked.Exchange(ref _owner, null);
             owner?.ReleaseNativeReference();
         }
-
-        private static InvalidOperationException Invalidated() =>
-            new InvalidOperationException(
-                "This borrowed view was invalidated by mutation of its source."
-            );
     }
 }

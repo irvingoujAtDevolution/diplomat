@@ -57,18 +57,26 @@ internal struct LifetimeState
         }
     }
 
-    internal long Version => _borrows.Version;
-
-    internal bool IsScopeEnded => _borrows.IsScopeEnded;
-
-    internal void Enter(BorrowKind borrowKind)
+    internal void BeginBorrow(BorrowKind borrowKind)
     {
         if (borrowKind == BorrowKind.Exclusive && _wrapperKind == WrapperKind.SharedView)
         {
             throw new InvalidOperationException("This wrapper only carries a shared borrow.");
         }
         _borrows.Enter(borrowKind);
+        if (_borrows.IsScopeOpen())
+        {
+            return;
+        }
+
+        _borrows.Exit(borrowKind);
+        throw new InvalidOperationException(
+            "This borrowed view was invalidated by mutation of its source."
+        );
     }
+
+    internal bool IsCurrent(long mutationVersion) =>
+        _borrows.IsCurrent(mutationVersion);
 
     internal IBorrowLease[] LeaseDependencies()
     {
@@ -123,7 +131,7 @@ internal struct LifetimeState
 
     private void ReleaseScopedEdgesIfReady()
     {
-        if (_borrows.IsScopeEnded && _borrows.IsFree)
+        if (_borrows.CanReleaseScopedEdges())
         {
             ReleaseEdges();
         }
@@ -156,14 +164,16 @@ internal struct LifetimeState
         private const int Exclusive = -1;
 
         private int _state;
-        private long _version;
+        private MutationClock _mutations;
         private int _scopeEnded;
 
-        internal long Version => Volatile.Read(ref _version);
+        internal bool IsScopeOpen() => Volatile.Read(ref _scopeEnded) == 0;
 
-        internal bool IsFree => Volatile.Read(ref _state) == Free;
+        internal bool IsCurrent(long mutationVersion) =>
+            IsScopeOpen() && _mutations.Read() == mutationVersion;
 
-        internal bool IsScopeEnded => Volatile.Read(ref _scopeEnded) != 0;
+        internal bool CanReleaseScopedEdges() =>
+            !IsScopeOpen() && Volatile.Read(ref _state) == Free;
 
         /// True only for the call that ends the scope; it ends once.
         internal bool EndScope() => Interlocked.Exchange(ref _scopeEnded, 1) == 0;
@@ -202,14 +212,23 @@ internal struct LifetimeState
         {
             if (kind == BorrowKind.Shared)
             {
-                long version = Volatile.Read(ref _version);
+                long version = _mutations.Read();
                 Interlocked.Decrement(ref _state);
                 return version;
             }
 
-            long nextVersion = Interlocked.Increment(ref _version);
+            long nextVersion = _mutations.Advance();
             Volatile.Write(ref _state, Free);
             return nextVersion;
+        }
+
+        private struct MutationClock
+        {
+            private long _version;
+
+            internal long Read() => Volatile.Read(ref _version);
+
+            internal long Advance() => Interlocked.Increment(ref _version);
         }
     }
 }
@@ -311,8 +330,6 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         ILifetimeEdge?[] edges) =>
         Create(ptr, null, kind, edges);
 
-    internal T* Ptr => _native.Ptr;
-
     private static RustHandle<T> Create(
         T* ptr,
         RustDestructor<T>? destructor,
@@ -344,17 +361,26 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         }
     }
 
-    internal long Version => _lifetime.Version;
-
-    internal bool IsScopeEnded => _lifetime.IsScopeEnded;
-
     internal BorrowLease<T> Lease(BorrowKind kind)
     {
         bool addedReference = false;
         _native.DangerousAddRef(ref addedReference);
         try
         {
-            return OpenBorrowLease(kind);
+            _lifetime.BeginBorrow(kind);
+            try
+            {
+                return new BorrowLease<T>(
+                    this,
+                    kind,
+                    _native.Ptr,
+                    _lifetime.LeaseDependencies());
+            }
+            catch
+            {
+                ExitBorrowKeepingReference(kind);
+                throw;
+            }
         }
         catch
         {
@@ -363,27 +389,21 @@ internal sealed unsafe class RustHandle<T> where T : unmanaged
         }
     }
 
-    private BorrowLease<T> OpenBorrowLease(BorrowKind kind)
+    internal BorrowLease<T>? TryLeaseCurrentVersion(long mutationVersion)
     {
-        _lifetime.Enter(kind);
-        try
+        if (!_lifetime.IsCurrent(mutationVersion))
         {
-            if (_lifetime.IsScopeEnded)
-            {
-                throw new InvalidOperationException(
-                    "This borrowed view was invalidated by mutation of its source."
-                );
-            }
-            return new BorrowLease<T>(
-                this,
-                kind,
-                _lifetime.LeaseDependencies());
+            return null;
         }
-        catch
+
+        BorrowLease<T> lease = Lease(BorrowKind.Shared);
+        if (_lifetime.IsCurrent(mutationVersion))
         {
-            ExitBorrowKeepingReference(kind);
-            throw;
+            return lease;
         }
+
+        lease.Dispose();
+        return null;
     }
 
     internal void ReleaseBorrow(BorrowKind kind)

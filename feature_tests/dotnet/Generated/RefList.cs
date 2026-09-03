@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class RefList : IDisposable
 {
-    private unsafe RustHandle<Raw.RefList>? _inner;
+    internal unsafe RustHandle<Raw.RefList>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.RefList> _destroy = Raw.RefList.Destroy;
 
@@ -58,23 +58,13 @@ public partial class RefList : IDisposable
         unsafe
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
-            using (BorrowLease<Raw.RefListParameter> dataLease = data.Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.RefListParameter> dataLease = (data._inner ?? throw new ObjectDisposedException("RefListParameter")).Lease(BorrowKind.Shared))
             {
                 Raw.RefList* result = Raw.RefList.Node(dataLease.Ptr);
                 GC.KeepAlive(data);
                 return new RefList(result, dataLease);
             }
         }
-    }
-
-    internal unsafe BorrowLease<Raw.RefList> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.RefList>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("RefList");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

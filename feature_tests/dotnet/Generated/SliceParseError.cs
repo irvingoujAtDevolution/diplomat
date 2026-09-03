@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class SliceParseError
 {
-    private unsafe RustHandle<Raw.SliceParseError>? _inner;
+    internal unsafe RustHandle<Raw.SliceParseError>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.SliceParseError> _destroy = Raw.SliceParseError.Destroy;
 
@@ -43,16 +43,6 @@ public partial class SliceParseError
         params ILifetimeEdge?[] edges)
     {
         _inner = RustHandle<Raw.SliceParseError>.Borrowed(handle, kind, edges);
-    }
-
-    internal unsafe BorrowLease<Raw.SliceParseError> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.SliceParseError>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("SliceParseError");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

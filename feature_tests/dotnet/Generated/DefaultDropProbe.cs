@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class DefaultDropProbe
 {
-    private unsafe RustHandle<Raw.DefaultDropProbe>? _inner;
+    internal unsafe RustHandle<Raw.DefaultDropProbe>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.DefaultDropProbe> _destroy = Raw.DefaultDropProbe.Destroy;
 
@@ -71,16 +71,6 @@ public partial class DefaultDropProbe
         {
             return Raw.DefaultDropProbe.DropCount();
         }
-    }
-
-    internal unsafe BorrowLease<Raw.DefaultDropProbe> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.DefaultDropProbe>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("DefaultDropProbe");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

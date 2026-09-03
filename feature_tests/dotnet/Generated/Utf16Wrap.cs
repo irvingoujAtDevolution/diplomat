@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class Utf16Wrap : IDisposable
 {
-    private unsafe RustHandle<Raw.Utf16Wrap>? _inner;
+    internal unsafe RustHandle<Raw.Utf16Wrap>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.Utf16Wrap> _destroy = Raw.Utf16Wrap.Destroy;
 
@@ -65,7 +65,7 @@ public partial class Utf16Wrap : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.Utf16Wrap> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.Utf16Wrap> selfLease = (_inner ?? throw new ObjectDisposedException("Utf16Wrap")).Lease(BorrowKind.Shared))
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
@@ -90,23 +90,13 @@ public partial class Utf16Wrap : IDisposable
     {
         unsafe
         {
-            using (BorrowLease<Raw.Utf16Wrap> selfLease = Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.Utf16Wrap> selfLease = (_inner ?? throw new ObjectDisposedException("Utf16Wrap")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.Utf16Wrap.BorrowCont(selfLease.Ptr);
                 GC.KeepAlive(this);
                 return new DiplomatBorrowedSpan<char>(result.Ptr, result.Len, new ILifetimeEdge?[] { selfLease });
             }
         }
-    }
-
-    internal unsafe BorrowLease<Raw.Utf16Wrap> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.Utf16Wrap>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("Utf16Wrap");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

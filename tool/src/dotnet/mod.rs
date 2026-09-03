@@ -76,7 +76,7 @@
 //!
 //! Every opaque wrapper has exactly one shape: a `RustHandle<Raw.T>? _inner`.
 //! Pins and transferred borrow leases live in its `LifetimeState`, not on a
-//! separate wrapper field. Every opaque exposes `Lease(BorrowKind)`.
+//! separate wrapper field. Generated methods lease the internal handle directly.
 //!
 //! Each `BorrowLease<T>` owns both a `NativeHandle<T>` SafeHandle reference and a
 //! shared/exclusive mode. Opening a lease first calls `DangerousAddRef`, then changes

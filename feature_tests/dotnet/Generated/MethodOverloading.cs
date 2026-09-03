@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class MethodOverloading : IDisposable
 {
-    private unsafe RustHandle<Raw.MethodOverloading>? _inner;
+    internal unsafe RustHandle<Raw.MethodOverloading>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.MethodOverloading> _destroy = Raw.MethodOverloading.Destroy;
 
@@ -79,16 +79,6 @@ public partial class MethodOverloading : IDisposable
             Raw.MethodOverloading* result = Raw.MethodOverloading.from(v);
             return new MethodOverloading(result);
         }
-    }
-
-    internal unsafe BorrowLease<Raw.MethodOverloading> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.MethodOverloading>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("MethodOverloading");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()

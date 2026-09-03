@@ -10,7 +10,7 @@ namespace Somelib;
 
 public partial class FixedDecimalFormatter
 {
-    private unsafe RustHandle<Raw.FixedDecimalFormatter>? _inner;
+    internal unsafe RustHandle<Raw.FixedDecimalFormatter>? _inner;
 
     private static readonly unsafe RustDestructor<Raw.FixedDecimalFormatter> _destroy = Raw.FixedDecimalFormatter.Destroy;
 
@@ -55,8 +55,8 @@ public partial class FixedDecimalFormatter
         {
             if (locale == null) throw new ArgumentNullException(nameof(locale));
             if (provider == null) throw new ArgumentNullException(nameof(provider));
-            using (BorrowLease<Raw.Locale> localeLease = locale.Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.DataProvider> providerLease = provider.Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.Locale> localeLease = (locale._inner ?? throw new ObjectDisposedException("Locale")).Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.DataProvider> providerLease = (provider._inner ?? throw new ObjectDisposedException("DataProvider")).Lease(BorrowKind.Shared))
             {
                 var result = Raw.FixedDecimalFormatter.TryNew(localeLease.Ptr, providerLease.Ptr, options.AsFFI());
                 GC.KeepAlive(locale);
@@ -75,8 +75,8 @@ public partial class FixedDecimalFormatter
         unsafe
         {
             if (value == null) throw new ArgumentNullException(nameof(value));
-            using (BorrowLease<Raw.FixedDecimalFormatter> selfLease = Lease(BorrowKind.Shared))
-            using (BorrowLease<Raw.FixedDecimal> valueLease = value.Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.FixedDecimalFormatter> selfLease = (_inner ?? throw new ObjectDisposedException("FixedDecimalFormatter")).Lease(BorrowKind.Shared))
+            using (BorrowLease<Raw.FixedDecimal> valueLease = (value._inner ?? throw new ObjectDisposedException("FixedDecimal")).Lease(BorrowKind.Shared))
             {
                 DiplomatWrite writeable = new DiplomatWrite();
                 try
@@ -92,16 +92,6 @@ public partial class FixedDecimalFormatter
                 }
             }
         }
-    }
-
-    internal unsafe BorrowLease<Raw.FixedDecimalFormatter> Lease(BorrowKind kind)
-    {
-        RustHandle<Raw.FixedDecimalFormatter>? inner = _inner;
-        if (inner is null)
-        {
-            throw new ObjectDisposedException("FixedDecimalFormatter");
-        }
-        return inner.Lease(kind);
     }
 
     private void Cleanup()
