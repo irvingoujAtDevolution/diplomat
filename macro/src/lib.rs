@@ -862,6 +862,26 @@ mod tests {
     }
 
     #[test]
+    fn bridge_does_not_inject_drop_for_opaque_types() {
+        let output = pretty_print_code(
+            gen_bridge(parse_quote! {
+                mod ffi {
+                    #[diplomat::opaque]
+                    pub struct Foo;
+
+                    impl Drop for Foo {
+                        fn drop(&mut self) {}
+                    }
+                }
+            })
+            .to_token_stream(),
+        );
+
+        assert_eq!(output.matches("impl Drop for Foo").count(), 1);
+        assert!(!output.contains("clippy::empty_drop"));
+    }
+
+    #[test]
     fn slices() {
         insta::assert_snapshot!(pretty_print_code(
             gen_bridge(parse_quote! {

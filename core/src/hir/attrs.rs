@@ -1393,6 +1393,9 @@ pub struct BackendAttrSupport {
     pub generate_mocking_interface: bool,
     /// Whether this backend accepts the legacy no-op `manually_disposable` attribute.
     pub manually_disposable: bool,
+    /// Whether this backend accepts explicit Rust `Drop` implementations on
+    /// opaque types.
+    pub custom_opaque_drop: CustomOpaqueDropSupport,
     /// Passing of structs that only hold (non-slice) primitive types
     /// (for use in slices and languages that support taking direct pointers to structs):
     pub abi_compatibles: bool,
@@ -1424,6 +1427,16 @@ pub struct BackendAttrSupport {
     /// If a callback's return in a given backend has the possibility to always fail (with the exception of unit types).
     /// See https://github.com/rust-diplomat/diplomat/issues/1262
     pub callback_returns_must_be_fallible: bool,
+}
+
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CustomOpaqueDropSupport {
+    #[default]
+    Allowed,
+    Rejected {
+        reason: &'static str,
+    },
 }
 
 impl BackendAttrSupport {
@@ -1459,6 +1472,7 @@ impl BackendAttrSupport {
             traits_are_sync: true,
             generate_mocking_interface: true,
             manually_disposable: true,
+            custom_opaque_drop: CustomOpaqueDropSupport::Allowed,
             abi_compatibles: true,
             struct_refs: true,
             mut_struct_refs: true,
@@ -1502,6 +1516,10 @@ impl BackendAttrSupport {
             "traits_are_send" => Some(self.traits_are_send),
             "traits_are_sync" => Some(self.traits_are_sync),
             "manually_disposable" => Some(self.manually_disposable),
+            "custom_opaque_drop" => Some(matches!(
+                self.custom_opaque_drop,
+                CustomOpaqueDropSupport::Allowed
+            )),
             "abi_compatibles" => Some(self.abi_compatibles),
             "ffi_error" => Some(self.callback_returns_must_be_fallible),
             "struct_refs" => Some(self.struct_refs),
@@ -1660,6 +1678,7 @@ impl AttributeValidator for BasicAttributeValidator {
                 traits_are_sync,
                 generate_mocking_interface,
                 manually_disposable,
+                custom_opaque_drop,
                 abi_compatibles,
                 struct_refs,
                 mut_struct_refs,
@@ -1703,6 +1722,9 @@ impl AttributeValidator for BasicAttributeValidator {
                 "traits_are_sync" => traits_are_sync,
                 "generate_mocking_interface" => generate_mocking_interface,
                 "manually_disposable" => manually_disposable,
+                "custom_opaque_drop" => {
+                    matches!(custom_opaque_drop, CustomOpaqueDropSupport::Allowed)
+                }
                 "abi_compatibles" => abi_compatibles,
                 "struct_refs" => struct_refs,
                 "mut_struct_refs" => mut_struct_refs,

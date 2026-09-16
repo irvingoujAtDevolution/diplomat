@@ -4,7 +4,7 @@ use crate::ast::idents::IntoWithSpan;
 use crate::ast::SpanLocation;
 
 use super::docs::Docs;
-use super::{Attrs, Ident, LifetimeEnv, Method, Mutability};
+use super::{Attrs, Ident, LifetimeEnv, Method, Mutability, Span};
 
 /// A type annotated with [`diplomat::opaque`] whose fields/variants are not visible.
 /// Opaque types cannot be passed by-value across the FFI boundary, so they
@@ -18,6 +18,10 @@ pub struct OpaqueType {
     pub methods: Vec<Method>,
     pub mutability: Mutability,
     pub attrs: Attrs,
+    /// Location of an explicit `Drop` implementation for this opaque, if one
+    /// was found in the parsed source.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) custom_drop: Option<Span>,
     /// The ABI name of the generated destructor
     pub dtor_abi_name: Ident,
 }
@@ -41,6 +45,7 @@ impl OpaqueType {
             methods: vec![],
             mutability,
             attrs,
+            custom_drop: None,
         }
     }
 
@@ -62,6 +67,7 @@ impl OpaqueType {
             methods: vec![],
             mutability,
             attrs,
+            custom_drop: None,
         }
     }
 

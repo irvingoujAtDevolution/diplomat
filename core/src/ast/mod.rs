@@ -12,6 +12,8 @@ pub use methods::{BorrowedParams, Method, Param, SelfParam, TraitSelfParam};
 mod modules;
 pub use modules::{File, Module, ModuleIncludeInfo};
 
+mod explicit_impls;
+
 mod structs;
 pub use structs::Struct;
 

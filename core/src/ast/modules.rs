@@ -7,6 +7,9 @@ use serde::Serialize;
 use syn::spanned::Spanned;
 use syn::{ImplItem, Item, ItemMod, UseTree, Visibility};
 
+use super::explicit_impls::{
+    collect_explicit_drop_impls, module_source_location, ExplicitDropImpl,
+};
 use super::{
     AttrInheritContext, Attrs, CustomType, Enum, Ident, Macros, Method, ModSymbol, Mutability,
     OpaqueType, Path, PathType, RustLink, Struct, Trait,
@@ -613,30 +616,59 @@ impl File {
         let mut out = BTreeMap::new();
         file.items.iter().for_each(|i| {
             if let Item::Mod(item_mod) = i {
-                let module_location = match entry_location {
-                    SpanLocation::FilePath(p) => {
-                        // Entry location points to a folder, so we can just join to add a subfolder:
-                        let pth = std::path::Path::new(p);
-                        let new_pth = pth.join(format!("{}.rs", item_mod.ident));
-                        if !new_pth.exists() {
-                            // We could just be in an item submodule, so we stay in the entry module path:
-                            &SpanLocation::FilePath(p.clone())
-                        } else {
-                            &SpanLocation::FilePath(new_pth.to_string_lossy().into())
-                        }
-                    }
-                    SpanLocation::None => &SpanLocation::None,
-                    SpanLocation::LocalSource(..) => unreachable!("Span Location for ast::File should never be LocalSource, we expect a filepath.")
-                };
+                let module_location = module_source_location(
+                    entry_location,
+                    &[item_mod.ident.to_string()],
+                    entry_location,
+                );
                 out.insert(
                     item_mod.ident.to_string(),
-                    Module::from_syn(item_mod, false, include_info.clone(), module_location),
+                    Module::from_syn(item_mod, false, include_info.clone(), &module_location),
                 );
             }
         });
 
-        File { modules: out }
+        let explicit_drops = collect_explicit_drop_impls(file, entry_location);
+
+        let mut file = File { modules: out };
+        file.apply_explicit_drop_impls(explicit_drops);
+        file
     }
+
+    fn apply_explicit_drop_impls(&mut self, explicit_drops: Vec<ExplicitDropImpl>) {
+        for explicit_drop in explicit_drops {
+            for target in explicit_drop.targets {
+                let Some((type_name, module_path)) = target.split_last() else {
+                    continue;
+                };
+                let Some(module) = find_module_mut(&mut self.modules, module_path) else {
+                    continue;
+                };
+                let Some(CustomType::Opaque(opaque)) =
+                    module.declared_types.get_mut(type_name.as_str())
+                else {
+                    continue;
+                };
+                opaque.custom_drop.get_or_insert(explicit_drop.span.clone());
+                break;
+            }
+        }
+    }
+}
+
+fn find_module_mut<'a>(
+    modules: &'a mut BTreeMap<String, Module>,
+    path: &[String],
+) -> Option<&'a mut Module> {
+    let (first, rest) = path.split_first()?;
+    let mut module = modules.get_mut(first)?;
+    for segment in rest {
+        module = module
+            .sub_modules
+            .iter_mut()
+            .find(|child| child.name.as_str() == segment)?;
+    }
+    Some(module)
 }
 
 pub fn parse_macro_file(
@@ -739,7 +771,7 @@ mod tests {
 
     use syn;
 
-    use crate::ast::{File, Module, SpanLocation};
+    use crate::ast::{CustomType, File, Module, SpanLocation};
 
     #[test]
     fn simple_mod() {
@@ -866,5 +898,146 @@ mod tests {
                 }
             }));
         });
+    }
+
+    #[test]
+    fn explicit_drop_impls_are_attached_to_their_opaque_types() {
+        let file = File::from(&syn::parse_quote! {
+            mod outer {
+                #[diplomat::bridge]
+                mod ffi {
+                    #[diplomat::opaque]
+                    pub struct Inside;
+
+                    #[diplomat::opaque]
+                    pub struct Outside;
+
+                    #[diplomat::opaque]
+                    pub struct Aliased;
+
+                    impl Drop for Inside {
+                        fn drop(&mut self) {}
+                    }
+                }
+
+                impl std::ops::Drop for ffi::Outside {
+                    fn drop(&mut self) {}
+                }
+
+                use ffi::Aliased as Alias;
+
+                impl Drop for Alias {
+                    fn drop(&mut self) {}
+                }
+            }
+        });
+
+        let outer = file.modules.get("outer").expect("outer module");
+        let ffi = outer
+            .sub_modules
+            .iter()
+            .find(|module| module.name.as_str() == "ffi")
+            .expect("ffi module");
+
+        for name in ["Inside", "Outside", "Aliased"] {
+            let Some(CustomType::Opaque(opaque)) = ffi.declared_types.get(name) else {
+                panic!("expected opaque {name}");
+            };
+            assert!(
+                opaque.custom_drop.is_some(),
+                "expected explicit Drop metadata for {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_local_trait_named_drop_is_not_treated_as_std_drop() {
+        let file = File::from(&syn::parse_quote! {
+            mod outer {
+                trait Drop {}
+
+                #[diplomat::bridge]
+                mod ffi {
+                    #[diplomat::opaque]
+                    pub struct Foo;
+                }
+
+                impl Drop for ffi::Foo {}
+            }
+        });
+
+        let outer = file.modules.get("outer").expect("outer module");
+        let ffi = outer
+            .sub_modules
+            .iter()
+            .find(|module| module.name.as_str() == "ffi")
+            .expect("ffi module");
+        let Some(CustomType::Opaque(foo)) = ffi.declared_types.get("Foo") else {
+            panic!("expected opaque Foo");
+        };
+        assert!(foo.custom_drop.is_none());
+    }
+
+    #[test]
+    fn a_local_module_named_std_is_not_treated_as_the_standard_library() {
+        let file = File::from(&syn::parse_quote! {
+            mod outer {
+                mod std {
+                    pub mod ops {
+                        pub trait Drop {}
+                    }
+                }
+
+                #[diplomat::bridge]
+                mod ffi {
+                    #[diplomat::opaque]
+                    pub struct Foo;
+                }
+
+                impl std::ops::Drop for ffi::Foo {}
+            }
+        });
+
+        let outer = file.modules.get("outer").expect("outer module");
+        let ffi = outer
+            .sub_modules
+            .iter()
+            .find(|module| module.name.as_str() == "ffi")
+            .expect("ffi module");
+        let Some(CustomType::Opaque(foo)) = ffi.declared_types.get("Foo") else {
+            panic!("expected opaque Foo");
+        };
+        assert!(foo.custom_drop.is_none());
+    }
+
+    #[test]
+    fn use_alias_resolution_is_independent_of_declaration_order() {
+        let file = File::from(&syn::parse_quote! {
+            mod outer {
+                #[diplomat::bridge]
+                mod ffi {
+                    #[diplomat::opaque]
+                    pub struct Foo;
+                }
+
+                use api::Foo as Alias;
+                use self::ffi as api;
+
+                impl Drop for Alias {
+                    fn drop(&mut self) {}
+                }
+            }
+        });
+
+        let outer = file.modules.get("outer").expect("outer module");
+        let ffi = outer
+            .sub_modules
+            .iter()
+            .find(|module| module.name.as_str() == "ffi")
+            .expect("ffi module");
+        let Some(CustomType::Opaque(foo)) = ffi.declared_types.get("Foo") else {
+            panic!("expected opaque Foo");
+        };
+        assert!(foo.custom_drop.is_some());
     }
 }

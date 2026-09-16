@@ -73,10 +73,14 @@
 //! fail generation. Application code must synchronize calls and disposal across
 //! threads; this backend does not promise that race to be safe. Finalizer
 //! cleanup still uses atomic state so exactly-once bookkeeping remains valid on
-//! the finalizer thread.
+//! the finalizer thread. Explicit custom `Drop` implementations on opaques are
+//! rejected by this backend because the CLR does not order source and dependent
+//! finalizers; other backends retain their existing policy.
 
 use askama::Template;
-use diplomat_core::hir::{BackendAttrSupport, DocsUrlGenerator, TypeContext};
+use diplomat_core::hir::{
+    BackendAttrSupport, CustomOpaqueDropSupport, DocsUrlGenerator, TypeContext,
+};
 use heck::ToUpperCamelCase;
 use serde::{Deserialize, Serialize};
 
@@ -292,6 +296,10 @@ pub(crate) fn attr_support() -> BackendAttrSupport {
     a.traits_are_sync = false;
     a.generate_mocking_interface = false;
     a.manually_disposable = true;
+    a.custom_opaque_drop = CustomOpaqueDropSupport::Rejected {
+        reason: ".NET does not guarantee finalizer order, so a dependent destructor could access \
+                 borrowed source storage after the source was destroyed",
+    };
 
     a
 }
@@ -633,7 +641,9 @@ pub(crate) fn run<'tcx>(
 mod test {
     use std::collections::HashMap;
 
-    use diplomat_core::hir::{BasicAttributeValidator, DocsUrlGenerator, TypeContext};
+    use diplomat_core::hir::{
+        BackendAttrSupport, BasicAttributeValidator, DocsUrlGenerator, TypeContext,
+    };
     use quote::quote;
 
     use crate::Config;
@@ -684,6 +694,24 @@ mod test {
             Ok(_) => Vec::new(),
             Err(e) => e.into_iter().map(|err| err.to_string()).collect(),
         }
+    }
+
+    fn backend_accepts(
+        tk_stream: proc_macro2::TokenStream,
+        backend_name: &str,
+        support: BackendAttrSupport,
+    ) -> bool {
+        let file = syn::parse2::<syn::File>(tk_stream).expect("failed to parse test module");
+        let mut attr_validator = BasicAttributeValidator::new(backend_name);
+        attr_validator.support = support;
+        TypeContext::from_syn(
+            &file,
+            Default::default(),
+            attr_validator,
+            None,
+            &diplomat_core::ast::SpanLocation::None,
+        )
+        .is_ok()
     }
 
     // Property accessors and the internal `Handle` getter share one indentation,
@@ -1568,6 +1596,121 @@ mod test {
                  runtime:\n{contents}"
             );
         }
+    }
+
+    #[test]
+    fn custom_opaque_drop_is_rejected_only_by_opted_in_backends() {
+        let inside_bridge = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Foo;
+
+                impl Drop for Foo {
+                    fn drop(&mut self) {}
+                }
+            }
+        };
+        let errors = lowering_errors(inside_bridge.clone(), true);
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].contains("dotnet"));
+        assert!(errors[0].contains("does not support custom `Drop`"));
+        assert!(
+            backend_accepts(inside_bridge, "c", crate::c::attr_support()),
+            "the C backend must remain unaffected by the .NET policy"
+        );
+
+        let outside_bridge = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Foo;
+            }
+
+            impl core::ops::Drop for ffi::Foo {
+                fn drop(&mut self) {}
+            }
+        };
+        let errors = lowering_errors(outside_bridge.clone(), true);
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].contains("does not support custom `Drop`"));
+        assert!(
+            backend_accepts(outside_bridge, "c", crate::c::attr_support()),
+            "an out-of-bridge Drop impl must also remain valid for other backends"
+        );
+    }
+
+    #[test]
+    fn dotnet_disabled_opaque_does_not_apply_the_custom_drop_policy() {
+        let tk_stream = quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                #[diplomat::attr(dotnet, disable)]
+                pub struct Foo;
+
+                impl Drop for Foo {
+                    fn drop(&mut self) {}
+                }
+            }
+        };
+
+        assert!(backend_accepts(tk_stream, "dotnet", super::attr_support()));
+    }
+
+    #[test]
+    fn custom_drop_diagnostic_renders_from_external_module_file() {
+        let entry_source = "mod thing;\n";
+        let module_source = r#"
+#[diplomat::bridge]
+mod ffi {
+    #[diplomat::opaque]
+    pub struct Foo;
+}
+
+impl Drop for ffi::Foo {
+    fn drop(&mut self) {}
+}
+"#;
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock before Unix epoch")
+            .as_nanos();
+        let directory = std::env::temp_dir().join(format!(
+            "diplomat-custom-drop-{}-{unique}",
+            std::process::id()
+        ));
+        std::fs::create_dir(&directory).expect("create temporary source directory");
+        let entry = directory.join("lib.rs");
+        let module = directory.join("thing.rs");
+        std::fs::write(&entry, entry_source).expect("write temporary Rust entry");
+        std::fs::write(&module, module_source).expect("write temporary Rust module");
+
+        let file = syn_inline_mod::parse_and_inline_modules(&entry);
+        let mut attr_validator = BasicAttributeValidator::new("dotnet");
+        attr_validator.support = super::attr_support();
+        let result = TypeContext::from_syn(
+            &file,
+            Default::default(),
+            attr_validator,
+            None,
+            &diplomat_core::ast::SpanLocation::FilePath(entry.to_string_lossy().into()),
+        );
+        let rendered = match result {
+            Ok(_) => String::new(),
+            Err(errors) => errors
+                .into_iter()
+                .next()
+                .expect("expected custom Drop diagnostic")
+                .to_string(),
+        };
+
+        std::fs::remove_file(&module).expect("remove temporary Rust module");
+        std::fs::remove_file(&entry).expect("remove temporary Rust source");
+        std::fs::remove_dir(&directory).expect("remove temporary source directory");
+
+        assert!(rendered.contains("does not support custom `Drop`"));
+        assert!(rendered.contains("thing.rs"));
     }
 
     // `&DiplomatStr` (`UnvalidatedUtf8`) carries no caller-side validity

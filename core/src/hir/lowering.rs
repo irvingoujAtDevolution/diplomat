@@ -1,12 +1,12 @@
 use super::{
     AttributeContext, AttributeValidator, Attrs, Borrow, BoundedLifetime, Callback, CallbackParam,
-    EnumDef, EnumPath, EnumVariant, Everywhere, IdentBuf, InputOnly, Lifetime, LifetimeEnv,
-    LifetimeLowerer, LookupId, MaybeOwn, Method, Mutability, NonOptional, OpaqueDef, OpaquePath,
-    Optional, OutStructDef, OutStructField, OutStructPath, OutType, Param, ParamLifetimeLowerer,
-    ParamSelf, PrimitiveType, ReturnLifetimeLowerer, ReturnType, ReturnableStructPath,
-    SelfParamLifetimeLowerer, SelfType, Slice, SpecialMethod, SpecialMethodPresence, StructDef,
-    StructField, StructPath, SuccessType, TraitDef, TraitParamSelf, TraitPath, TyPosition, Type,
-    TypeDef, TypeId,
+    CustomOpaqueDropSupport, EnumDef, EnumPath, EnumVariant, Everywhere, IdentBuf, InputOnly,
+    Lifetime, LifetimeEnv, LifetimeLowerer, LookupId, MaybeOwn, Method, Mutability, NonOptional,
+    OpaqueDef, OpaquePath, Optional, OutStructDef, OutStructField, OutStructPath, OutType, Param,
+    ParamLifetimeLowerer, ParamSelf, PrimitiveType, ReturnLifetimeLowerer, ReturnType,
+    ReturnableStructPath, SelfParamLifetimeLowerer, SelfType, Slice, SpecialMethod,
+    SpecialMethodPresence, StructDef, StructField, StructPath, SuccessType, TraitDef,
+    TraitParamSelf, TraitPath, TyPosition, Type, TypeDef, TypeId,
 };
 use crate::ast::attrs::AttrInheritContext;
 use crate::ast::logging::write_report;
@@ -134,6 +134,12 @@ impl ReportContext for super::defs::Ident {
 impl ReportContext for Option<crate::ast::Span> {
     fn to_span(&self) -> Option<crate::ast::Span> {
         self.clone()
+    }
+}
+
+impl ReportContext for crate::ast::Span {
+    fn to_span(&self) -> Option<crate::ast::Span> {
+        Some(self.clone())
     }
 }
 
@@ -366,6 +372,22 @@ impl<'ast> LoweringContext<'ast> {
             item.ty_parent_attrs.clone(),
             &mut self.errors,
         );
+        if !attrs.disable {
+            if let (Some(custom_drop), CustomOpaqueDropSupport::Rejected { reason }) = (
+                ast_opaque.custom_drop.as_ref(),
+                self.attr_validator.attrs_supported().custom_opaque_drop,
+            ) {
+                self.errors.set_item(ast_opaque.name.as_str(), custom_drop);
+                self.errors.push(LoweringError::Other(format!(
+                    "the `{}` backend does not support custom `Drop` implementations on opaque \
+                     types: {reason}. Remove the custom `Drop` implementation or disable this \
+                     opaque for that backend",
+                    self.attr_validator.primary_name()
+                )));
+                self.errors
+                    .set_item(ast_opaque.name.as_str(), &ast_opaque.name);
+            }
+        }
         let mut special_method_presence = SpecialMethodPresence::default();
         let methods = if attrs.disable {
             Vec::new()
