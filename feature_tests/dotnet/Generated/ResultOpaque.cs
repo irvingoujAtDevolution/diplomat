@@ -7,7 +7,7 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class ResultOpaque: IDisposable
+public partial class ResultOpaque : IDisposable
 {
     private unsafe RustHandle<Raw.ResultOpaque>? _inner;
 
@@ -200,21 +200,6 @@ public partial class ResultOpaque: IDisposable
             }
         }
     }
-
-    private void Cleanup()
-    {
-        unsafe
-        {
-            RustHandle<Raw.ResultOpaque>? inner = _inner;
-            if (inner is null)
-            {
-                return;
-            }
-
-            inner.ReleaseWrapper();
-            _inner = null;
-        }
-    }
     /// <summary>
     /// Releases this wrapper's native resource immediately.
     /// </summary>
@@ -226,7 +211,16 @@ public partial class ResultOpaque: IDisposable
     /// </remarks>
     public void Dispose()
     {
-        Cleanup();
-        GC.SuppressFinalize(this);
+        unsafe
+        {
+            RustHandle<Raw.ResultOpaque>? inner = _inner;
+            if (inner is null)
+            {
+                return;
+            }
+
+            inner.Dispose();
+            _inner = null;
+        }
     }
 }

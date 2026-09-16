@@ -7,7 +7,7 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class MyOpaqueEnum: IDisposable
+public partial class MyOpaqueEnum : IDisposable
 {
     private unsafe RustHandle<Raw.MyOpaqueEnum>? _inner;
 
@@ -94,21 +94,6 @@ public partial class MyOpaqueEnum: IDisposable
             }
         }
     }
-
-    private void Cleanup()
-    {
-        unsafe
-        {
-            RustHandle<Raw.MyOpaqueEnum>? inner = _inner;
-            if (inner is null)
-            {
-                return;
-            }
-
-            inner.ReleaseWrapper();
-            _inner = null;
-        }
-    }
     /// <summary>
     /// Releases this wrapper's native resource immediately.
     /// </summary>
@@ -120,7 +105,16 @@ public partial class MyOpaqueEnum: IDisposable
     /// </remarks>
     public void Dispose()
     {
-        Cleanup();
-        GC.SuppressFinalize(this);
+        unsafe
+        {
+            RustHandle<Raw.MyOpaqueEnum>? inner = _inner;
+            if (inner is null)
+            {
+                return;
+            }
+
+            inner.Dispose();
+            _inner = null;
+        }
     }
 }

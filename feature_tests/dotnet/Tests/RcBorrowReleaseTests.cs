@@ -5,11 +5,9 @@ using Xunit;
 
 namespace Somelib.FeatureTests;
 
-// Caller-synchronized lifetime coverage. The no-RC contract does not promise
-// safe concurrent call/dispose races, so this test keeps every operation on
-// one thread and checks that temporary views release only borrow bookkeeping.
+// Temporary views release only borrow bookkeeping; they never retain native ownership.
 [Collection(RcSharedNativeStateCollection.Name)]
-public class RcFinalizerRaceTests
+public class RcBorrowReleaseTests
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference CreateSourceAfterRepeatedBorrowedViews()

@@ -7,7 +7,7 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class MethodOverloading: IDisposable
+public partial class MethodOverloading : IDisposable
 {
     private unsafe RustHandle<Raw.MethodOverloading>? _inner;
 
@@ -92,21 +92,6 @@ public partial class MethodOverloading: IDisposable
             return new MethodOverloading(result);
         }
     }
-
-    private void Cleanup()
-    {
-        unsafe
-        {
-            RustHandle<Raw.MethodOverloading>? inner = _inner;
-            if (inner is null)
-            {
-                return;
-            }
-
-            inner.ReleaseWrapper();
-            _inner = null;
-        }
-    }
     /// <summary>
     /// Releases this wrapper's native resource immediately.
     /// </summary>
@@ -118,7 +103,16 @@ public partial class MethodOverloading: IDisposable
     /// </remarks>
     public void Dispose()
     {
-        Cleanup();
-        GC.SuppressFinalize(this);
+        unsafe
+        {
+            RustHandle<Raw.MethodOverloading>? inner = _inner;
+            if (inner is null)
+            {
+                return;
+            }
+
+            inner.Dispose();
+            _inner = null;
+        }
     }
 }

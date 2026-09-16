@@ -17,7 +17,6 @@ public delegate void RustVecSpanAction(Span<byte> span);
 /// </summary>
 public sealed class RustVec : IDisposable
 {
-    private readonly object _gate = new object();
     private IntPtr _ptr;
     private readonly int _length;
     private readonly bool _hasMemoryPressure;
@@ -51,11 +50,8 @@ public sealed class RustVec : IDisposable
     {
         get
         {
-            lock (_gate)
-            {
-                ThrowIfDisposed();
-                return _length;
-            }
+            ThrowIfDisposed();
+            return _length;
         }
     }
 
@@ -68,22 +64,19 @@ public sealed class RustVec : IDisposable
         {
             throw new ArgumentNullException(nameof(action));
         }
-        lock (_gate)
+        ThrowIfDisposed();
+        _activeCallbacks++;
+        try
         {
-            ThrowIfDisposed();
-            _activeCallbacks++;
-            try
+            unsafe
             {
-                unsafe
-                {
-                    action(_ptr == IntPtr.Zero ? Span<byte>.Empty : new Span<byte>(_ptr.ToPointer(), _length));
-                }
+                action(_ptr == IntPtr.Zero ? Span<byte>.Empty : new Span<byte>(_ptr.ToPointer(), _length));
             }
-            finally
-            {
-                _activeCallbacks--;
-                GC.KeepAlive(this);
-            }
+        }
+        finally
+        {
+            _activeCallbacks--;
+            GC.KeepAlive(this);
         }
     }
 
@@ -92,38 +85,32 @@ public sealed class RustVec : IDisposable
     /// </summary>
     public byte[] Clone()
     {
-        lock (_gate)
+        ThrowIfDisposed();
+        byte[] clone = new byte[_length];
+        try
         {
-            ThrowIfDisposed();
-            byte[] clone = new byte[_length];
-            try
+            if (_ptr != IntPtr.Zero)
             {
-                if (_ptr != IntPtr.Zero)
+                unsafe
                 {
-                    unsafe
-                    {
-                        new ReadOnlySpan<byte>(_ptr.ToPointer(), _length).CopyTo(clone);
-                    }
+                    new ReadOnlySpan<byte>(_ptr.ToPointer(), _length).CopyTo(clone);
                 }
             }
-            finally
-            {
-                GC.KeepAlive(this);
-            }
-            return clone;
         }
+        finally
+        {
+            GC.KeepAlive(this);
+        }
+        return clone;
     }
 
     public void Dispose()
     {
-        lock (_gate)
+        if (_activeCallbacks != 0)
         {
-            if (_activeCallbacks != 0)
-            {
-                throw new InvalidOperationException("Cannot dispose RustVec during a WithSpan callback");
-            }
-            Release();
+            throw new InvalidOperationException("Cannot dispose RustVec during a WithSpan callback");
         }
+        Release();
         GC.SuppressFinalize(this);
     }
 
@@ -160,9 +147,6 @@ public sealed class RustVec : IDisposable
 
     ~RustVec()
     {
-        lock (_gate)
-        {
-            Release();
-        }
+        Release();
     }
 }

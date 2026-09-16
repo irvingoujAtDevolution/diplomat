@@ -128,34 +128,11 @@ public partial class PinnedRcSource
         }
     }
 
-    public static ulong DropSeq()
-    {
-        unsafe
-        {
-            return Raw.PinnedRcSource.DropSeq();
-        }
-    }
-
     public static ulong DropChecksum()
     {
         unsafe
         {
             return Raw.PinnedRcSource.DropChecksum();
-        }
-    }
-
-    private void Cleanup()
-    {
-        unsafe
-        {
-            RustHandle<Raw.PinnedRcSource>? inner = _inner;
-            if (inner is null)
-            {
-                return;
-            }
-
-            inner.ReleaseWrapper();
-            _inner = null;
         }
     }
 }

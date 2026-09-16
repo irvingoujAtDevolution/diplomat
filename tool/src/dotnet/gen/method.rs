@@ -1818,9 +1818,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             }
             hir::SuccessType::OutType(hir::Type::Slice(slice)) => match slice {
                 hir::Slice::Str(Some(lifetime), encoding) => {
-                    // `'static` string returns have no managed owner to root
-                    // and no dispose path on DiplomatBorrowedSpan — reject
-                    // until there's an explicit static-slice design.
+                    // The backend does not advertise static-slice support, so
+                    // keep an explicit diagnostic if one reaches this layer.
                     if matches!(lifetime, hir::MaybeStatic::Static) {
                         self.errors.push_error(
                             "[.NET backend] `'static` string returns are not supported \
@@ -1843,9 +1842,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                             return None;
                         }
                     };
-                    // Span never owns the bytes — pin holders must not ride
-                    // on it (no Dispose to unpin). Slice-param borrow edges
-                    // are rejected later via ownership == Borrowed.
+                    // Pinning a slice parameter onto a returned borrowed span
+                    // is not implemented, so those edges are rejected later.
                     ownership = Ownership::Borrowed(hir::Mutability::Immutable);
                     DotnetReturnType::BorrowedSpan(elem)
                 }

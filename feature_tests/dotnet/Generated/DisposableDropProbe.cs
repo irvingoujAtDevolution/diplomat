@@ -7,7 +7,7 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class DisposableDropProbe: IDisposable
+public partial class DisposableDropProbe : IDisposable
 {
     private unsafe RustHandle<Raw.DisposableDropProbe>? _inner;
 
@@ -86,31 +86,6 @@ public partial class DisposableDropProbe: IDisposable
         }
     }
 
-    public ulong DropsDuringSpin(ulong millis)
-    {
-        unsafe
-        {
-            BorrowLease<Raw.DisposableDropProbe>? selfLease = null;
-            try
-            {
-                selfLease = Handle.Lease(BorrowKind.Shared);
-                return Raw.DisposableDropProbe.DropsDuringSpin(selfLease!.Ptr, millis);
-            }
-            finally
-            {
-                selfLease?.Release();
-            }
-        }
-    }
-
-    public static bool IsSpinning()
-    {
-        unsafe
-        {
-            return Raw.DisposableDropProbe.IsSpinning();
-        }
-    }
-
     public static void ResetDropCount()
     {
         unsafe
@@ -126,21 +101,6 @@ public partial class DisposableDropProbe: IDisposable
             return Raw.DisposableDropProbe.DropCount();
         }
     }
-
-    private void Cleanup()
-    {
-        unsafe
-        {
-            RustHandle<Raw.DisposableDropProbe>? inner = _inner;
-            if (inner is null)
-            {
-                return;
-            }
-
-            inner.ReleaseWrapper();
-            _inner = null;
-        }
-    }
     /// <summary>
     /// Releases this wrapper's native resource immediately.
     /// </summary>
@@ -152,7 +112,16 @@ public partial class DisposableDropProbe: IDisposable
     /// </remarks>
     public void Dispose()
     {
-        Cleanup();
-        GC.SuppressFinalize(this);
+        unsafe
+        {
+            RustHandle<Raw.DisposableDropProbe>? inner = _inner;
+            if (inner is null)
+            {
+                return;
+            }
+
+            inner.Dispose();
+            _inner = null;
+        }
     }
 }

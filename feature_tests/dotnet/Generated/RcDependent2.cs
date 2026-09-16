@@ -7,7 +7,7 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class RcDependent2: IDisposable
+public partial class RcDependent2 : IDisposable
 {
     private unsafe RustHandle<Raw.RcDependent2>? _inner;
 
@@ -89,29 +89,6 @@ public partial class RcDependent2: IDisposable
             return Raw.RcDependent2.DropCount();
         }
     }
-
-    public static ulong DropSeq()
-    {
-        unsafe
-        {
-            return Raw.RcDependent2.DropSeq();
-        }
-    }
-
-    private void Cleanup()
-    {
-        unsafe
-        {
-            RustHandle<Raw.RcDependent2>? inner = _inner;
-            if (inner is null)
-            {
-                return;
-            }
-
-            inner.ReleaseWrapper();
-            _inner = null;
-        }
-    }
     /// <summary>
     /// Releases this wrapper's native resource immediately.
     /// </summary>
@@ -123,7 +100,16 @@ public partial class RcDependent2: IDisposable
     /// </remarks>
     public void Dispose()
     {
-        Cleanup();
-        GC.SuppressFinalize(this);
+        unsafe
+        {
+            RustHandle<Raw.RcDependent2>? inner = _inner;
+            if (inner is null)
+            {
+                return;
+            }
+
+            inner.Dispose();
+            _inner = null;
+        }
     }
 }

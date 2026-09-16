@@ -7,7 +7,7 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class ExclusiveWriter: IDisposable
+public partial class ExclusiveWriter : IDisposable
 {
     private unsafe RustHandle<Raw.ExclusiveWriter>? _inner;
 
@@ -73,21 +73,6 @@ public partial class ExclusiveWriter: IDisposable
             }
         }
     }
-
-    private void Cleanup()
-    {
-        unsafe
-        {
-            RustHandle<Raw.ExclusiveWriter>? inner = _inner;
-            if (inner is null)
-            {
-                return;
-            }
-
-            inner.ReleaseWrapper();
-            _inner = null;
-        }
-    }
     /// <summary>
     /// Releases this wrapper's native resource immediately.
     /// </summary>
@@ -99,7 +84,16 @@ public partial class ExclusiveWriter: IDisposable
     /// </remarks>
     public void Dispose()
     {
-        Cleanup();
-        GC.SuppressFinalize(this);
+        unsafe
+        {
+            RustHandle<Raw.ExclusiveWriter>? inner = _inner;
+            if (inner is null)
+            {
+                return;
+            }
+
+            inner.Dispose();
+            _inner = null;
+        }
     }
 }

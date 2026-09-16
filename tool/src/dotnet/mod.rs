@@ -10,8 +10,7 @@
 //! opts a type into a public `IDisposable` surface.
 //! Slices, `&DiplomatStr` (unvalidated UTF-8) and `&DiplomatStr16` pin
 //! zero-copy; a validated `&str` still copies, since only a transcode from a
-//! real `System.String` can guarantee well-formed UTF-8. Callbacks are
-//! pinned via `GCHandle`.
+//! real `System.String` can guarantee well-formed UTF-8.
 //!
 //! This file is the entry point that the Diplomat CLI dispatches to. Codegen
 //! itself lives in [`gen`] and naming/type-formatting concerns live in
@@ -50,8 +49,9 @@
 //!   uses. It exposes `WithSpan(...)` (scoped, zero-copy, read-only access)
 //!   and `Clone()` (an explicit, independent `T[]`) — never a bare
 //!   `Span`-returning property, since nothing would keep the view's
-//!   dependencies valid once the span escaped it. Disposal during a span
-//!   callback is rejected before edges are released.
+//!   dependencies valid once the span escaped it. A scoped source lease keeps
+//!   the memory valid during `WithSpan`, even if the view is disposed inside
+//!   its callback.
 //! * An owned `Box<[u8]>` return wraps the `DiplomatOwnedSliceU8` `(ptr, len)`
 //!   struct in `RustVec`, which owns the native allocation and is
 //!   `IDisposable`. It offers the same `WithSpan(...)` / `Clone()` shape as
@@ -250,8 +250,8 @@ pub(crate) fn attr_support() -> BackendAttrSupport {
     //   - `utf16_strings`: `&DiplomatStr16` inputs are zero-copy (call-scoped
     //     and borrowed-by-return); borrowed string *returns* (`&'a str` /
     //     `&'a DiplomatStr` / `&'a DiplomatStr16`) work bare when they borrow
-    //     an opaque owner, but not when they borrow a slice/string parameter
-    //     (no Dispose path to unpin) and not wrapped in `Result`/`Option`
+    //     an opaque owner, but pinning a slice/string parameter onto a returned
+    //     borrowed span is not implemented, nor is `Result`/`Option` wrapping
     //     yet; `'static` string/slice returns are rejected; owned string
     //     returns (`Box<str>`) aren't supported (see the separately-decided
     //     owned-slice-return design in DECISIONS.md); `&[&str]`
@@ -1223,8 +1223,8 @@ mod test {
             "borrowed return should build a shared non-owning view:\n{foo}"
         );
         assert!(
-            foo.contains("RustHandle<Raw.Foo>") && foo.contains("inner.ReleaseWrapper()"),
-            "a wrapper should release its own handle without owning the borrowed pointer:\n{foo}"
+            foo.contains("RustHandle<Raw.Foo>") && !foo.contains("ReleaseWrapper"),
+            "a borrowed wrapper should leave finalization to its non-owning handle:\n{foo}"
         );
         assert!(
             !foo.contains("_owned"),
@@ -1320,7 +1320,7 @@ mod test {
         );
     }
 
-    // The shared runtime owns one pointer and keeps active-operation guards
+    // The shared runtime owns one pointer and keeps direct-call guards
     // separate from managed source edges.
     #[test]
     fn owned_child_from_shared_borrow_is_a_versioned_read_view() {
@@ -1547,10 +1547,13 @@ mod test {
         assert!(
             rust_handle.contains("DangerousAddRef(ref success)")
                 && rust_handle.contains("internal void ExitOperation() => DangerousRelease();")
-                && rust_handle.contains("HoldForCall()")
-                && borrow_lease.contains("return owner.HoldForCall();")
-                && !borrow_lease.contains("return owner.StartCall();"),
-            "only the directly invoked handle should take a SafeHandle operation claim:\n\
+                && rust_handle.contains("_edges.Validate();")
+                && borrow_lease.contains("owner.ValidateDependency();")
+                && !borrow_lease.contains("owner.StartCall();")
+                && !rust_handle.contains("HoldForCall")
+                && !rust_handle.contains("HoldDependenciesForCall"),
+            "only the directly invoked handle should take a SafeHandle operation claim, and \
+             dependencies should only be validated for ordinary calls:\n\
              RustHandle.cs:\n{rust_handle}\nBorrowLease.cs:\n{borrow_lease}"
         );
         assert!(!rust_handle.contains("_refCount") && !rust_handle.contains("_activeOperations"));
@@ -1615,12 +1618,12 @@ mod test {
                 && foo.contains("Owned(handle, _destroy, edges)"),
             "Foo threads edges into RustHandle.Owned like any other \
              opaque; its own pin is unpinned right after its own Rust \
-             destructor runs in Cleanup():\n{foo}"
+             destructor runs in ReleaseHandle():\n{foo}"
         );
         assert!(
             !foo.contains("as DiplomatPinnedMemory"),
-            "Cleanup() should not manually sweep pins itself — that lives \
-             entirely in the shared RustHandle.cs runtime:\n{foo}"
+            "opaque wrappers should not manually sweep pins — that lives \
+             entirely in RustHandle.ReleaseHandle():\n{foo}"
         );
 
         // The actual destructor-then-unpin ordering is enforced once, in the
@@ -1799,13 +1802,13 @@ mod test {
             foo.contains("_inner = RustHandle<Raw.Foo>.Owned(handle, _destroy);")
                 && foo.contains("Owned(handle, _destroy, edges)"),
             "Foo threads edges into RustHandle.Owned like any other \
-             opaque; its own pin is unpinned right after Cleanup() runs its \
-             own Rust destructor:\n{foo}"
+             opaque; its own pin is unpinned right after ReleaseHandle() runs \
+             its own Rust destructor:\n{foo}"
         );
         assert!(
             !foo.contains("as DiplomatPinnedMemory"),
-            "Cleanup() should not manually sweep pins itself — that lives \
-             entirely in the shared RustHandle.cs runtime:\n{foo}"
+            "opaque wrappers should not manually sweep pins — that lives \
+             entirely in RustHandle.ReleaseHandle():\n{foo}"
         );
     }
 
@@ -2896,8 +2899,9 @@ mod test {
             "the view should release its managed source edges explicitly:\n{span}"
         );
         assert!(
-            span.contains("Cannot dispose DiplomatBorrowedSpan during a WithSpan callback"),
-            "disposing a borrowed span from its active callback must fail before releasing edges:\n{span}"
+            !span.contains("_activeCallbacks")
+                && !span.contains("Cannot dispose DiplomatBorrowedSpan during a WithSpan callback"),
+            "a callback's scoped source lease makes an extra reentrant-disposal guard unnecessary:\n{span}"
         );
         assert!(
             span.contains("LifetimeEdges.ReleaseNoThrow(edges)"),
@@ -3013,11 +3017,9 @@ mod test {
         );
     }
 
-    // A borrowed span that borrows a slice/string param would pin that
-    // buffer onto DiplomatBorrowedSpan._edges, but the span has no Dispose
-    // and the pin holder has no finalizer — permanent pin. Reject rather
-    // than generate a leaky binding. (Owned opaque success returns that
-    // borrow a slice param remain supported: their Dispose unpins.)
+    // Pinning a slice/string parameter onto a returned borrowed span is not
+    // implemented. Owned opaque success returns that borrow a slice parameter
+    // remain supported.
     #[test]
     fn borrowed_span_return_borrowing_slice_param_is_rejected() {
         let tk_stream = quote! {
@@ -3045,8 +3047,8 @@ mod test {
         );
     }
 
-    // `'static` string returns have no managed owner and no dispose path on
-    // the span — reject until there's an explicit static-slice design.
+    // The backend does not advertise static-slice support, so keep an explicit
+    // diagnostic if one reaches return lowering.
     #[test]
     fn static_string_return_is_rejected() {
         let tk_stream = quote! {
@@ -3128,8 +3130,8 @@ mod test {
             "default opaque should not expose public Dispose:\n{plain}"
         );
         assert!(
-            plain.contains("private void Cleanup()") && !plain.contains("~Plain()"),
-            "default opaque leaves finalization to its RustHandle; the wrapper has no finalizer:\n{plain}"
+            !plain.contains("private void Cleanup()") && !plain.contains("~Plain()"),
+            "default opaque leaves all cleanup to its RustHandle:\n{plain}"
         );
     }
 
@@ -3183,21 +3185,21 @@ mod test {
             "unmarked opaque must stay finalizer-only:\n{finalizer_only}"
         );
         assert!(
-            finalizer_only.contains("private void Cleanup()")
+            !finalizer_only.contains("private void Cleanup()")
                 && !finalizer_only.contains("~FinalizerOnly()"),
-            "unmarked opaque keeps private cleanup and leaves finalization to its RustHandle:\n{finalizer_only}"
+            "unmarked opaque leaves all cleanup to its RustHandle:\n{finalizer_only}"
         );
 
         let manual = files.get("Manual.cs").expect("expected Manual.cs output");
         assert!(
-            manual.contains("public partial class Manual: IDisposable"),
+            manual.contains("public partial class Manual : IDisposable"),
             "`manually_disposable` must generate `: IDisposable`:\n{manual}"
         );
         assert!(
             manual.contains("public void Dispose()")
-                && manual.contains("Cleanup();")
-                && manual.contains("GC.SuppressFinalize(this);"),
-            "`manually_disposable` must expose Dispose() that suppresses finalization:\n{manual}"
+                && manual.contains("inner.Dispose();")
+                && !manual.contains("GC.SuppressFinalize(this);"),
+            "`manually_disposable` must dispose its RustHandle directly:\n{manual}"
         );
         assert!(
             !manual.contains("~Manual()"),
@@ -3741,43 +3743,43 @@ mod test {
     }
 
     #[test]
-    fn an_opaque_property_colliding_with_cleanup_is_rejected() {
-        let (_files, errors) = run_dotnet(property_test_module(quote! {
+    fn an_opaque_property_named_cleanup_is_accepted() {
+        let (files, errors) = run_dotnet(property_test_module(quote! {
             #[diplomat::attr(auto, getter = "cleanup")]
             pub fn cleanup_state(&self) -> bool {
                 unimplemented!()
             }
         }));
 
-        assert_eq!(
-            errors.len(),
-            1,
-            "expected exactly one diagnostic: {errors:?}"
-        );
         assert!(
-            errors[0].contains("two members named `Cleanup`"),
-            "the collision must be reported; got: {}",
-            errors[0]
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+        let config = files.get("Config.cs").expect("expected Config.cs output");
+        assert!(
+            config.contains("public bool Cleanup"),
+            "opaque wrappers no longer reserve a private Cleanup member:\n{config}"
         );
     }
 
     #[test]
-    fn an_opaque_method_colliding_with_cleanup_is_rejected() {
-        let (_files, errors) = run_dotnet(property_test_module(quote! {
+    fn an_opaque_method_named_cleanup_is_accepted() {
+        let (files, errors) = run_dotnet(property_test_module(quote! {
             pub fn cleanup(&self) {
                 unimplemented!()
             }
         }));
 
-        assert_eq!(
-            errors.len(),
-            1,
-            "expected exactly one diagnostic: {errors:?}"
-        );
         assert!(
-            errors[0].contains("two members named `Cleanup`"),
-            "the collision must be reported; got: {}",
-            errors[0]
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+        let config = files.get("Config.cs").expect("expected Config.cs output");
+        assert!(
+            config.contains("public void Cleanup()"),
+            "opaque wrappers no longer reserve a private Cleanup member:\n{config}"
         );
     }
 
@@ -4191,17 +4193,47 @@ mod test {
     }
 
     // `#[diplomat::rename]` lands verbatim, after case conversion, so it is the
-    // one thing that can produce a name case-folding never would — including the
-    // exact spelling of a member the template always generates.
+    // one thing that can produce a name case-folding never would.
     #[test]
-    fn a_renamed_property_colliding_with_as_ffi_is_rejected() {
-        let (_files, errors) = run_dotnet(property_test_module(quote! {
+    fn an_opaque_property_named_as_ffi_is_accepted() {
+        let (files, errors) = run_dotnet(property_test_module(quote! {
             #[diplomat::attr(dotnet, rename = "AsFFI")]
             #[diplomat::attr(auto, getter)]
             pub fn handle(&self) -> u8 {
                 unimplemented!()
             }
         }));
+
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+        let config = files.get("Config.cs").expect("expected Config.cs output");
+        assert!(
+            config.contains("public byte AsFFI"),
+            "opaque wrappers do not generate AsFFI:\n{config}"
+        );
+    }
+
+    #[test]
+    fn a_struct_property_colliding_with_as_ffi_is_rejected() {
+        let (_files, errors) = run_dotnet(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub struct Config {
+                    value: u8,
+                }
+
+                impl Config {
+                    #[diplomat::attr(dotnet, rename = "AsFFI")]
+                    #[diplomat::attr(auto, getter)]
+                    pub fn handle(self) -> u8 {
+                        unimplemented!()
+                    }
+                }
+            }
+        });
 
         assert_eq!(
             errors.len(),
@@ -4210,7 +4242,7 @@ mod test {
         );
         assert!(
             errors[0].contains("two members named `AsFFI`"),
-            "the collision must be reported; got: {}",
+            "structs still generate AsFFI; got: {}",
             errors[0]
         );
     }

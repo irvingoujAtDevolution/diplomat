@@ -7,7 +7,7 @@ namespace Somelib;
 
 #nullable enable
 
-public partial class RenamedVectorTest: IDisposable
+public partial class RenamedVectorTest : IDisposable
 {
     private unsafe RustHandle<Raw.RenamedVectorTest>? _inner;
 
@@ -123,21 +123,6 @@ public partial class RenamedVectorTest: IDisposable
             }
         }
     }
-
-    private void Cleanup()
-    {
-        unsafe
-        {
-            RustHandle<Raw.RenamedVectorTest>? inner = _inner;
-            if (inner is null)
-            {
-                return;
-            }
-
-            inner.ReleaseWrapper();
-            _inner = null;
-        }
-    }
     /// <summary>
     /// Releases this wrapper's native resource immediately.
     /// </summary>
@@ -149,7 +134,16 @@ public partial class RenamedVectorTest: IDisposable
     /// </remarks>
     public void Dispose()
     {
-        Cleanup();
-        GC.SuppressFinalize(this);
+        unsafe
+        {
+            RustHandle<Raw.RenamedVectorTest>? inner = _inner;
+            if (inner is null)
+            {
+                return;
+            }
+
+            inner.Dispose();
+            _inner = null;
+        }
     }
 }
