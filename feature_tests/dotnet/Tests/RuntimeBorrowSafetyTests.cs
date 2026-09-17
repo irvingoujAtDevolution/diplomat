@@ -54,6 +54,22 @@ public class RuntimeBorrowSafetyTests
     }
 
     [Fact]
+    public void ExclusiveView_InvalidatesOlderReadViewImmediately()
+    {
+        ExclusiveSource source = ExclusiveSource.Create(1);
+        using ExclusiveView read = source.View();
+
+        using (ExclusiveView writer = source.ViewMut())
+        {
+            Assert.Throws<InvalidOperationException>(() => read.Value());
+            writer.Add(2);
+        }
+
+        Assert.Throws<InvalidOperationException>(() => read.Value());
+        Assert.Equal(3ul, source.Value());
+    }
+
+    [Fact]
     public void ExclusiveOwnedChild_BlocksSourceUntilDisposed()
     {
         ExclusiveSource source = ExclusiveSource.Create(1);
@@ -123,6 +139,7 @@ public class RuntimeBorrowSafetyTests
 
         Assert.Equal(Utf8("value"), view.Clone());
         view.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = view.Length);
         Assert.Throws<ObjectDisposedException>(() => view.Clone());
     }
 }
