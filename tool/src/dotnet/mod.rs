@@ -3790,7 +3790,11 @@ mod test {
             }
         }));
 
-        assert_eq!(errors.len(), 1, "expected one diagnostic: {errors:?}");
+        assert_eq!(
+            errors.len(),
+            1,
+            "expected exactly one diagnostic: {errors:?}"
+        );
         assert!(
             errors[0].contains("two members named `Handle`"),
             "the collision must be reported; got: {}",
@@ -3804,7 +3808,11 @@ mod test {
             pub fn handle(&self) {}
         }));
 
-        assert_eq!(errors.len(), 1, "expected one diagnostic: {errors:?}");
+        assert_eq!(
+            errors.len(),
+            1,
+            "expected exactly one diagnostic: {errors:?}"
+        );
         assert!(
             errors[0].contains("two members named `Handle`"),
             "the collision must be reported; got: {}",
