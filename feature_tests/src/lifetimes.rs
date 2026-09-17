@@ -810,8 +810,16 @@ pub mod ffi {
             self.0.value = value;
         }
 
+        pub fn view<'a>(&'a self) -> &'a ExclusiveView {
+            &self.0
+        }
+
         pub fn view_mut<'a>(&'a mut self) -> &'a mut ExclusiveView {
             &mut self.0
+        }
+
+        pub fn view_from_mut<'a>(&'a mut self) -> &'a ExclusiveView {
+            &self.0
         }
 
         pub fn take_writer<'a>(&'a mut self) -> Box<ExclusiveWriter<'a>> {

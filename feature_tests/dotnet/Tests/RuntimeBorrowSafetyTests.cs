@@ -54,6 +54,37 @@ public class RuntimeBorrowSafetyTests
     }
 
     [Fact]
+    public void ExclusiveView_InvalidatesOlderReadViewImmediately()
+    {
+        ExclusiveSource source = ExclusiveSource.Create(1);
+        using ExclusiveView read = source.View();
+
+        using (ExclusiveView writer = source.ViewMut())
+        {
+            Assert.Throws<InvalidOperationException>(() => read.Value());
+            writer.Add(2);
+        }
+
+        Assert.Throws<InvalidOperationException>(() => read.Value());
+        Assert.Equal(3ul, source.Value());
+    }
+
+    [Fact]
+    public void ReadOnlyViewFromExclusiveReceiver_IsInvalidatedByMutation()
+    {
+        ExclusiveSource source = ExclusiveSource.Create(1);
+        using ExclusiveView view = source.ViewFromMut();
+
+        Assert.Equal(1ul, view.Value());
+        Assert.Throws<InvalidOperationException>(() => view.Add(1));
+
+        source.SetValue(2);
+
+        Assert.Throws<InvalidOperationException>(() => view.Value());
+        Assert.Equal(2ul, source.Value());
+    }
+
+    [Fact]
     public void ExclusiveOwnedChild_BlocksSourceUntilDisposed()
     {
         ExclusiveSource source = ExclusiveSource.Create(1);
@@ -124,6 +155,7 @@ public class RuntimeBorrowSafetyTests
 
         value.Str = "after";
         view.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = view.Length);
         Assert.Throws<ObjectDisposedException>(() => view.Clone());
     }
 }

@@ -55,7 +55,14 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
         }
     }
 
-    public int Length => _len;
+    public int Length
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _len;
+        }
+    }
 
     /// <summary>
     /// Synchronous, zero-copy, read-only access. The span is valid only for
@@ -118,12 +125,17 @@ public sealed unsafe class DiplomatBorrowedSpan<T> : IDisposable where T : unman
 
     private LifetimeEdges GetDependenciesForAccess()
     {
+        ThrowIfDisposed();
+
+        return new LifetimeEdges(WrapperKind.SharedView, Volatile.Read(ref _edges));
+    }
+
+    private void ThrowIfDisposed()
+    {
         if (Volatile.Read(ref _disposed) != 0)
         {
             throw new ObjectDisposedException(nameof(DiplomatBorrowedSpan<T>));
         }
-
-        return new LifetimeEdges(WrapperKind.SharedView, Volatile.Read(ref _edges));
     }
 
     private void Cleanup()

@@ -1352,8 +1352,11 @@ mod test {
             .get("RustHandle.cs")
             .expect("expected RustHandle.cs output");
         assert!(
-            rust_handle.contains("kind == WrapperKind.Owned && lease.Kind == BorrowKind.Shared"),
-            "an owned wrapper must turn a shared source lease into a versioned edge:\n{rust_handle}"
+            rust_handle.contains("kind == WrapperKind.SharedView")
+                && rust_handle.contains(
+                    "kind == WrapperKind.Owned && lease.Kind == BorrowKind.Shared"
+                ),
+            "shared views and owned children of shared borrows must become versioned edges:\n{rust_handle}"
         );
     }
 
@@ -1414,6 +1417,37 @@ mod test {
         assert!(
             source.contains("WrapperKind.ExclusiveView"),
             "the `&mut` view keeps its exclusive borrow until disposed:\n{source}"
+        );
+    }
+
+    #[test]
+    fn shared_view_return_from_exclusive_receiver_is_a_read_view() {
+        let (files, errors) = run_dotnet(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque_mut]
+                pub struct Source(View);
+
+                #[diplomat::opaque]
+                pub struct View;
+
+                impl Source {
+                    pub fn view<'a>(&'a mut self) -> &'a View {
+                        unimplemented!()
+                    }
+                }
+            }
+        });
+
+        assert!(
+            errors.is_empty(),
+            "unexpected diagnostics: {}",
+            errors.join("\n")
+        );
+        let source = files.get("Source.cs").expect("expected Source.cs output");
+        assert!(
+            source.contains("WrapperKind.SharedView"),
+            "an immutable return is a versioned read view after the call:\n{source}"
         );
     }
 
@@ -3780,6 +3814,37 @@ mod test {
         assert!(
             config.contains("public void Cleanup()"),
             "opaque wrappers no longer reserve a private Cleanup member:\n{config}"
+        );
+    }
+
+    #[test]
+    fn an_opaque_property_colliding_with_handle_is_rejected() {
+        let (_files, errors) = run_dotnet(property_test_module(quote! {
+            #[diplomat::attr(auto, getter = "handle")]
+            pub fn handle_value(&self) -> bool {
+                unimplemented!()
+            }
+        }));
+
+        assert_eq!(errors.len(), 1, "expected one diagnostic: {errors:?}");
+        assert!(
+            errors[0].contains("two members named `Handle`"),
+            "the collision must be reported; got: {}",
+            errors[0]
+        );
+    }
+
+    #[test]
+    fn an_opaque_method_colliding_with_handle_is_rejected() {
+        let (_files, errors) = run_dotnet(property_test_module(quote! {
+            pub fn handle(&self) {}
+        }));
+
+        assert_eq!(errors.len(), 1, "expected one diagnostic: {errors:?}");
+        assert!(
+            errors[0].contains("two members named `Handle`"),
+            "the collision must be reported; got: {}",
+            errors[0]
         );
     }
 

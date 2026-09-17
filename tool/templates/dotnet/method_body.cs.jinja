@@ -126,14 +126,14 @@
     path returned from inside the try, so reaching here means the wrapper
     never took ownership of the pins. #}
 {%- if method.has_pinned_inputs() %}
-{{ method.borrow_body_indent(extra_indent)}}}
-{{ method.borrow_body_indent(extra_indent)}}catch
-{{ method.borrow_body_indent(extra_indent)}}{
+{{ method.borrow_body_indent(extra_indent) }}}
+{{ method.borrow_body_indent(extra_indent) }}catch
+{{ method.borrow_body_indent(extra_indent) }}{
 {%- for statement in method.pin_dispose_statements() %}
 {{ method.borrow_body_indent(extra_indent) }}    {{ statement }}
 {%- endfor %}
 {{ method.borrow_body_indent(extra_indent) }}    throw;
-{{ method.borrow_body_indent(extra_indent)}}}
+{{ method.borrow_body_indent(extra_indent) }}}
 {%- endif %}
 {%- if !method.inputs.borrow_statements.is_empty() %}
 {{ extra_indent }}            }

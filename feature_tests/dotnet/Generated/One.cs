@@ -61,7 +61,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One Transitivity(One hold, One nohold)
@@ -91,7 +92,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One Cycle(Two hold, One nohold)
@@ -121,7 +123,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One ManyDependents(One a, One b, Two c, Two d, Two nohold)
@@ -163,7 +166,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One ReturnOutlivesParam(Two hold, One nohold)
@@ -193,7 +197,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One DiamondTop(One top, One left, One right, One bottom)
@@ -231,7 +236,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One DiamondLeft(One top, One left, One right, One bottom)
@@ -269,7 +275,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One DiamondRight(One top, One left, One right, One bottom)
@@ -307,7 +314,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One DiamondBottom(One top, One left, One right, One bottom)
@@ -345,7 +353,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One DiamondAndNestedTypes(One a, One b, One c, One d, One nohold)
@@ -387,7 +396,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One ImplicitBounds(One explicitHold, One implicitHold, One nohold)
@@ -421,7 +431,8 @@ public partial class One
     /// A <c>One</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public static One ImplicitBoundsDeep(One @explicit, One implicit1, One implicit2, One nohold)

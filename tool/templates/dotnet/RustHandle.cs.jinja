@@ -14,6 +14,13 @@ internal interface ILifetimeEdge
     void Release();
 }
 
+internal interface ILifetimeReference : ILifetimeEdge
+{
+    void Validate();
+
+    ILifetimeEdge LeaseForAccess();
+}
+
 internal static class LifetimeEdge
 {
     internal static ILifetimeEdge? Move<T>(ref BorrowLease<T>? lease) where T : unmanaged
@@ -59,32 +66,20 @@ internal struct LifetimeEdges
         _edges = edges;
         for (int i = 0; i < _edges.Length; i++)
         {
-            if (_edges[i] is IBorrowLease lease && IsReadView(kind, lease))
+            if (_edges[i] is IBorrowLease lease
+                && (kind == WrapperKind.SharedView
+                    || (kind == WrapperKind.Owned && lease.Kind == BorrowKind.Shared)))
             {
                 _edges[i] = lease.IntoVersionedEdge();
             }
         }
     }
 
-    // A value born from an exclusive borrow is its source's only writer until released, so
-    // it keeps the borrow; every other dependent is a read view that only remembers a version.
-    private static bool IsReadView(WrapperKind kind, IBorrowLease lease) =>
-        kind == WrapperKind.SharedView
-        || (kind == WrapperKind.Owned && lease.Kind == BorrowKind.Shared);
-
     internal void Validate()
     {
         foreach (ILifetimeEdge? edge in _edges)
         {
-            switch (edge)
-            {
-                case IVersionedReference versioned:
-                    versioned.Validate();
-                    break;
-                case IBorrowLease borrow:
-                    borrow.Validate();
-                    break;
-            }
+            (edge as ILifetimeReference)?.Validate();
         }
     }
 
@@ -95,12 +90,7 @@ internal struct LifetimeEdges
         {
             foreach (ILifetimeEdge? edge in _edges)
             {
-                ILifetimeEdge? access = edge switch
-                {
-                    IVersionedReference versioned => versioned.LeaseForAccess(),
-                    IBorrowLease borrow => borrow.LeaseForAccess(),
-                    _ => null,
-                };
+                ILifetimeEdge? access = (edge as ILifetimeReference)?.LeaseForAccess();
                 if (access is not null)
                 {
                     (leased ??= new List<ILifetimeEdge>()).Add(access);
@@ -158,7 +148,8 @@ internal struct BorrowLedger
     private MutationClock _mutations;
 
     internal bool IsCurrent(MutationVersion mutationVersion) =>
-        _mutations.Read().Equals(mutationVersion);
+        Volatile.Read(ref _state) != Exclusive
+        && _mutations.Read().Equals(mutationVersion);
 
     internal void Enter(BorrowKind kind)
     {

@@ -176,11 +176,11 @@ pub(crate) struct ErrorInfo {
 }
 
 impl ErrorInfo {
-    /// `dependencies` are the direct opaque borrow sources this error arm
-    /// moves into the inner error opaque's own
-    /// construction (see `DotnetErrorType::exception_inner_expr`), not a
-    /// separate array on the exception class — so the exception class
-    /// itself needs no edge plumbing at all. Pins are structurally
+    /// `dependencies` lists the direct opaque borrow sources. This error arm
+    /// moves them into the inner error opaque's own construction (see
+    /// `DotnetErrorType::exception_inner_expr`), not a separate array on the
+    /// exception class — so the exception class itself needs no edge plumbing
+    /// at all. Pins are structurally
     /// impossible here (a thrown exception has no unpin path). The error
     /// arm's own construction is always the Owned lane regardless of the
     /// inner error opaque's classified role (`DotnetErrorType::new` rejects

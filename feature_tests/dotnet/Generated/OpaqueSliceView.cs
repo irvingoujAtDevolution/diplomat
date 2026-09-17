@@ -62,12 +62,16 @@ public partial class OpaqueSliceView : IDisposable
     /// A <c>OpaqueSliceView</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// <br/>
-    /// Warning: this call pins the buffer passed via <c>ReadOnlyMemory</c> for as long as the returned value, and anything borrowing from it, is alive.
-    /// The pin is released by <c>Dispose()</c> when the type has one, otherwise only when the garbage collector finalizes the value.
-    /// Do not mutate the buffer while the returned value is in use, and keep the returned value short-lived if the buffer is large.
+    /// Warning: this call pins the buffer passed via <c>ReadOnlyMemory</c> for
+    /// as long as the returned value, and anything borrowing from it, is alive.
+    /// The pin is released by <c>Dispose()</c> when the type has one, otherwise
+    /// only when the garbage collector finalizes the value.
+    /// Do not mutate the buffer while the returned value is in use, and keep
+    /// the returned value short-lived if the buffer is large.
     /// </remarks>
     public static OpaqueSliceView Parse(ReadOnlyMemory<byte> data)
     {
@@ -97,12 +101,16 @@ public partial class OpaqueSliceView : IDisposable
     /// A <c>OpaqueSliceView</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// <br/>
-    /// Warning: this call pins the buffer passed via <c>ReadOnlyMemory</c> for as long as the returned value, and anything borrowing from it, is alive.
-    /// The pin is released by <c>Dispose()</c> when the type has one, otherwise only when the garbage collector finalizes the value.
-    /// Do not mutate the buffer while the returned value is in use, and keep the returned value short-lived if the buffer is large.
+    /// Warning: this call pins the buffer passed via <c>ReadOnlyMemory</c> for
+    /// as long as the returned value, and anything borrowing from it, is alive.
+    /// The pin is released by <c>Dispose()</c> when the type has one, otherwise
+    /// only when the garbage collector finalizes the value.
+    /// Do not mutate the buffer while the returned value is in use, and keep
+    /// the returned value short-lived if the buffer is large.
     /// </remarks>
     public static OpaqueSliceView ParseStrict(ReadOnlyMemory<byte> data)
     {
@@ -131,12 +139,16 @@ public partial class OpaqueSliceView : IDisposable
     /// A <c>OpaqueSliceView</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// <br/>
-    /// Warning: this call pins the buffer passed via <c>ReadOnlyMemory</c> for as long as the returned value, and anything borrowing from it, is alive.
-    /// The pin is released by <c>Dispose()</c> when the type has one, otherwise only when the garbage collector finalizes the value.
-    /// Do not mutate the buffer while the returned value is in use, and keep the returned value short-lived if the buffer is large.
+    /// Warning: this call pins the buffer passed via <c>ReadOnlyMemory</c> for
+    /// as long as the returned value, and anything borrowing from it, is alive.
+    /// The pin is released by <c>Dispose()</c> when the type has one, otherwise
+    /// only when the garbage collector finalizes the value.
+    /// Do not mutate the buffer while the returned value is in use, and keep
+    /// the returned value short-lived if the buffer is large.
     /// </remarks>
     public static OpaqueSliceView Wrap(ReadOnlyMemory<byte> data)
     {

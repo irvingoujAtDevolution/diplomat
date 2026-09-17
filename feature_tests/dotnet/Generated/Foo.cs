@@ -17,7 +17,8 @@ public partial class Foo
     /// A <c>Bar</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public Bar Bar

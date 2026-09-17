@@ -61,7 +61,8 @@ public partial class BorrowingError
     /// A <c>OpaqueThin</c> allocated on Rust side.
     /// </returns>
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public OpaqueThin? OwnerFirst()

@@ -23,23 +23,14 @@ public class RcBorrowReleaseTests
         return new WeakReference(source);
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ForceGcUntil(Func<bool> condition)
-    {
-        for (int i = 0; i < 50 && !condition(); i++)
-        {
-            RcTestGc.DrainFinalizers();
-        }
-    }
-
     [Fact]
     public void RepeatedBorrowedViewsReleaseWithoutRetainingNativeOwnership()
     {
-        RcTestGc.DrainFinalizers();
+        TestGc.DrainFinalizers();
         RcSource.ResetDropStats();
 
         WeakReference sourceRef = CreateSourceAfterRepeatedBorrowedViews();
-        ForceGcUntil(() => !sourceRef.IsAlive && RcSource.DropCount() == 1ul);
+        TestGc.ForceUntil(() => !sourceRef.IsAlive && RcSource.DropCount() == 1ul);
 
         Assert.False(sourceRef.IsAlive);
         Assert.Equal(1ul, RcSource.DropCount());

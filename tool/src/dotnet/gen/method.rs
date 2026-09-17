@@ -1203,9 +1203,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 )
             })
             .collect();
-        let manually_disposable_sources =
-            self.manually_disposable_borrow_sources(method, &param_borrows);
-        let exclusive_sources = self.exclusive_borrow_sources(method, &param_borrows);
+        let (manually_disposable_sources, exclusive_sources) =
+            self.borrow_sources(method, &param_borrows);
         let borrow_map = visitor.borrow_map();
 
         let inputs = self.lower_inputs(method_context, param_borrows)?;
@@ -1319,58 +1318,39 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         ))
     }
 
-    fn manually_disposable_borrow_sources(
+    fn borrow_sources(
         &self,
         method: &'tcx Method,
         param_borrows: &[(ParamNames, ParamBorrowInfo<'tcx>)],
-    ) -> BTreeMap<String, String> {
-        let mut sources = BTreeMap::new();
+    ) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+        let mut manually_disposable = BTreeMap::new();
+        let mut exclusive = BTreeMap::new();
 
         if let Some(param_self) = method.param_self.as_ref() {
             if let hir::SelfType::Opaque(path) = &param_self.ty {
+                let source_type = self.opaque_name_borrowed(path);
                 if path.resolve(self.tcx).attrs.manually_disposable {
-                    sources.insert("this".to_string(), self.opaque_name_borrowed(path));
+                    manually_disposable.insert("this".to_string(), source_type.clone());
                 }
-            }
-        }
-
-        for (param, (names, _)) in method.params.iter().zip(param_borrows) {
-            if let hir::Type::Opaque(path) = &param.ty {
-                if path.resolve(self.tcx).attrs.manually_disposable {
-                    sources.insert(names.local.clone(), self.opaque_name_borrowed(path));
-                }
-            }
-        }
-
-        sources
-    }
-
-    /// The receiver and opaque parameters this method borrows exclusively (`&mut`),
-    /// keyed by the local name the generated body uses, valued by the C# type name.
-    fn exclusive_borrow_sources(
-        &self,
-        method: &'tcx Method,
-        param_borrows: &[(ParamNames, ParamBorrowInfo<'tcx>)],
-    ) -> BTreeMap<String, String> {
-        let mut sources = BTreeMap::new();
-
-        if let Some(param_self) = method.param_self.as_ref() {
-            if let hir::SelfType::Opaque(path) = &param_self.ty {
                 if matches!(param_self.get_mutability(), hir::Mutability::Mutable) {
-                    sources.insert("this".to_string(), self.opaque_name_borrowed(path));
+                    exclusive.insert("this".to_string(), source_type);
                 }
             }
         }
 
         for (param, (names, _)) in method.params.iter().zip(param_borrows) {
             if let hir::Type::Opaque(path) = &param.ty {
+                let source_type = self.opaque_name_borrowed(path);
+                if path.resolve(self.tcx).attrs.manually_disposable {
+                    manually_disposable.insert(names.local.clone(), source_type.clone());
+                }
                 if matches!(path.owner.mutability, hir::Mutability::Mutable) {
-                    sources.insert(names.local.clone(), self.opaque_name_borrowed(path));
+                    exclusive.insert(names.local.clone(), source_type);
                 }
             }
         }
 
-        sources
+        (manually_disposable, exclusive)
     }
 
     /// A value born from an exclusive borrow is its source's only writer, so it keeps
@@ -1391,7 +1371,6 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         };
 
         let mut rejected = false;
-        // A shared view lets go of its borrow at construction, whatever it came from.
         if !matches!(ownership, Ownership::Borrowed(hir::Mutability::Immutable)) {
             rejected |= self.reject_undisposable_exclusive_arm(
                 method_name,

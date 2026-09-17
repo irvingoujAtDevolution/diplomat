@@ -100,7 +100,8 @@ public partial class Utf16Wrap
     }
 
     /// <remarks>
-    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Lifetime: the returned native-backed value may borrow from the receiver
+    /// or one or more inputs.
     /// Source handles stay reachable while the returned value exists.
     /// </remarks>
     public DiplomatBorrowedSpan<char> BorrowCont()

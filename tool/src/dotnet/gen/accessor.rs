@@ -385,7 +385,9 @@ pub(super) fn reject_member_collisions(
     let mut seen = BTreeMap::<&str, &str>::new();
     seen.insert(ty, ENCLOSING_TYPE);
     let mut generated_members = BTreeMap::<&str, &str>::new();
-    if !is_opaque {
+    if is_opaque {
+        generated_members.insert("Handle", "a member Diplomat generates for opaques");
+    } else {
         for member in ["AsFFI", "FromFFI"] {
             generated_members.insert(member, "a member Diplomat generates for structs");
         }

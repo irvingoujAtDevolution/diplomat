@@ -4,23 +4,14 @@ namespace {{ namespace }}.Diplomat;
 
 #nullable enable
 
-internal interface IBorrowLease : ILifetimeEdge
+internal interface IBorrowLease : ILifetimeReference
 {
     BorrowKind Kind { get; }
-
-    void Validate();
-
-    ILifetimeEdge LeaseForAccess();
 
     ILifetimeEdge IntoVersionedEdge();
 }
 
-internal interface IVersionedReference : ILifetimeEdge
-{
-    void Validate();
-
-    IBorrowLease LeaseForAccess();
-}
+internal interface IVersionedReference : ILifetimeReference { }
 
 internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
 {
@@ -142,7 +133,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
             owner.ValidateCurrentVersion(_version);
         }
 
-        public IBorrowLease LeaseForAccess()
+        public ILifetimeEdge LeaseForAccess()
         {
             RustHandle<T>? owner = _owner;
             if (owner is null)
