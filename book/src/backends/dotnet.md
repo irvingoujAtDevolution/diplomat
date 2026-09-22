@@ -129,10 +129,12 @@ impl Source {
 }
 ```
 
-A mutation attempt while an operation or `WithSpan` callback exposes a native pointer throws
-instead of invalidating that pointer. Every handle is a `SafeHandle`; a scoped operation guard
-protects the directly invoked value during its native call. Source edges validate borrow state
-without recursively taking `SafeHandle` claims.
+While a `WithSpan` delegate exposes borrowed memory, a scoped source lease rejects reentrant
+mutation of that source. The span itself may be disposed inside the delegate; the scoped lease
+keeps the memory valid until the delegate returns. Every handle is a `SafeHandle`; a scoped
+operation guard protects only the directly invoked value during its native call. Ordinary calls
+validate source edges without temporarily borrowing them or recursively taking `SafeHandle`
+claims.
 
 The generated API does not synchronize calls, mutation, or disposal across threads. Callers
 must serialize access to every value in a dependency chain; racing these operations is outside

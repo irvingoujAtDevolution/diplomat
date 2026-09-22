@@ -392,6 +392,11 @@ pub mod ffi {
         pub fn next(&'a mut self) -> Option<&'a OpaqueThin> {
             self.0.next().map(OpaqueThin::transparent_convert)
         }
+
+        #[diplomat::attr(not(dotnet), disable)]
+        pub fn borrow_first_c<'b>(&'b self) -> DiplomatStrSlice<'b> {
+            self.0.as_slice()[0].c.as_bytes().into()
+        }
     }
 
     #[diplomat::opaque_mut]

@@ -82,6 +82,28 @@ public partial class OpaqueThinIter
         }
     }
 
+    /// <remarks>
+    /// Lifetime: the returned native-backed value may borrow from the receiver or one or more inputs.
+    /// Source handles stay reachable while the returned value exists.
+    /// </remarks>
+    public DiplomatBorrowedSpan<byte> BorrowFirstC()
+    {
+        unsafe
+        {
+            BorrowLease<Raw.OpaqueThinIter>? selfLease = null;
+            try
+            {
+                selfLease = _diplomatHandle.Lease(BorrowKind.Shared);
+                var result = Raw.OpaqueThinIter.BorrowFirstC(selfLease!.Ptr);
+                return new DiplomatBorrowedSpan<byte>(result.Ptr, result.Len, new ILifetimeEdge?[] { LifetimeEdge.Move(ref selfLease) });
+            }
+            finally
+            {
+                selfLease?.Release();
+            }
+        }
+    }
+
     private void Cleanup()
     {
         unsafe

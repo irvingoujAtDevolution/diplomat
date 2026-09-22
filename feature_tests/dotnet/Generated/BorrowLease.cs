@@ -9,14 +9,18 @@ internal interface IBorrowLease : ILifetimeEdge
 {
     BorrowKind Kind { get; }
 
-    ILifetimeEdge HoldForCall();
+    void Validate();
+
+    ILifetimeEdge LeaseForAccess();
 
     ILifetimeEdge IntoVersionedEdge();
 }
 
 internal interface IVersionedReference : ILifetimeEdge
 {
-    IBorrowLease LeaseForOperation();
+    void Validate();
+
+    IBorrowLease LeaseForAccess();
 }
 
 internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
@@ -41,7 +45,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
 
     public BorrowKind Kind => _kind;
 
-    public ILifetimeEdge HoldForCall()
+    public void Validate()
     {
         RustHandle<T>? owner = Volatile.Read(ref _owner);
         if (owner is null)
@@ -50,7 +54,19 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
                 "The source of this borrowed value is no longer available.");
         }
 
-        return owner.HoldForCall();
+        owner.ValidateDependency();
+    }
+
+    public ILifetimeEdge LeaseForAccess()
+    {
+        RustHandle<T>? owner = Volatile.Read(ref _owner);
+        if (owner is null)
+        {
+            throw new InvalidOperationException(
+                "The source of this borrowed value is no longer available.");
+        }
+
+        return owner.LeaseDependenciesForAccess();
     }
 
     public ILifetimeEdge IntoVersionedEdge()
@@ -108,7 +124,7 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
             _version = version;
         }
 
-        public IBorrowLease LeaseForOperation()
+        public void Validate()
         {
             RustHandle<T>? owner = Volatile.Read(ref _owner);
             if (owner is null)
@@ -117,7 +133,19 @@ internal sealed unsafe class BorrowLease<T> : IBorrowLease where T : unmanaged
                     "The source of this borrowed value is no longer available.");
             }
 
-            return owner.LeaseVersionForOperation(_version);
+            owner.ValidateVersionAccessible(_version);
+        }
+
+        public IBorrowLease LeaseForAccess()
+        {
+            RustHandle<T>? owner = Volatile.Read(ref _owner);
+            if (owner is null)
+            {
+                throw new InvalidOperationException(
+                    "The source of this borrowed value is no longer available.");
+            }
+
+            return owner.LeaseVersionForAccess(_version);
         }
 
         public void Release()

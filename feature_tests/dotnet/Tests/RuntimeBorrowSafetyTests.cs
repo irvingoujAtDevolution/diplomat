@@ -126,19 +126,43 @@ public class RuntimeBorrowSafetyTests
     }
 
     [Fact]
-    public void SpanDispose_DuringWithSpanThrowsWithoutChangingState()
+    public void SpanDispose_DuringWithSpanIsAllowed()
     {
         MyString value = MyString.New(Utf8("value"));
         DiplomatBorrowedSpan<byte> view = value.Borrow();
 
         view.WithSpan(span =>
         {
-            Assert.Throws<InvalidOperationException>(() => view.Dispose());
+            view.Dispose();
+            Assert.Throws<InvalidOperationException>(() => value.Str = "nested");
             Assert.Equal((byte)'v', span[0]);
+            Assert.Throws<ObjectDisposedException>(() => view.Clone());
         });
 
-        Assert.Equal(Utf8("value"), view.Clone());
+        value.Str = "after";
         view.Dispose();
         Assert.Throws<ObjectDisposedException>(() => view.Clone());
+    }
+
+    [Fact]
+    public void NestedSpanLease_SurvivesSelfDisposeAndCallbackFailure()
+    {
+        OpaqueThinVec source = OpaqueThinVec.CreateSingle(7, 1.5f, Utf8("hi"));
+        OpaqueThinIter dependent = source.Iter();
+        DiplomatBorrowedSpan<byte> view = dependent.BorrowFirstC();
+
+        view.WithSpan(span =>
+        {
+            view.Dispose();
+            Assert.Throws<InvalidOperationException>(() => source.FirstC = "nested");
+            Assert.Equal((byte)'h', span[0]);
+        });
+
+        using DiplomatBorrowedSpan<byte> failingView = dependent.BorrowFirstC();
+        Assert.Throws<ApplicationException>(() =>
+            failingView.WithSpan(_ => throw new ApplicationException("callback failure")));
+
+        source.FirstC = "after";
+        Assert.Throws<InvalidOperationException>(() => dependent.BorrowFirstC());
     }
 }

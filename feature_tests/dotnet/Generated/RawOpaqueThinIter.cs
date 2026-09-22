@@ -12,6 +12,9 @@ internal partial struct OpaqueThinIter
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "OpaqueThinIter_next", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern OpaqueThin* Next(OpaqueThinIter* handle);
 
+    [DllImport(DiplomatNativeLib.Name, EntryPoint = "OpaqueThinIter_borrow_first_c", CallingConvention = CallingConvention.Cdecl)]
+    internal static unsafe extern DiplomatSliceU8 BorrowFirstC(OpaqueThinIter* handle);
+
     [DllImport(DiplomatNativeLib.Name, EntryPoint = "OpaqueThinIter_destroy", CallingConvention = CallingConvention.Cdecl)]
     internal static unsafe extern void Destroy(OpaqueThinIter* handle);
 }
