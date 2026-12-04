@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-e1ccec87.js";
+            window.path_to_searchindex_js = "../searchindex-528e1644.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-548185b0.js"></script>
@@ -242,9 +242,9 @@ dispose it — <code>using var x = thing.Data;</code>. A getter returning an own
 the same way only when that opaque is opted into
 <code>#[diplomat::attr(dotnet, manually_disposable)]</code>.</p>
 <p>In accessor position a string-shaped parameter is always <code>string</code>, even for
-<code>&amp;DiplomatStr</code> (which is <code>byte[]</code> everywhere else, zero-copy and unvalidated). A property
+<code>&amp;DiplomatUnvalidatedUtf8</code> (which is <code>byte[]</code> everywhere else, zero-copy and unvalidated). A property
 cannot have one type for reading and another for writing, and every other backend already
-maps <code>&amp;DiplomatStr</code> to its string type — <code>std::string_view</code> in C++/Nanobind, <code>String</code> in
+maps <code>&amp;DiplomatUnvalidatedUtf8</code> to its string type — <code>std::string_view</code> in C++/Nanobind, <code>String</code> in
 Dart, <code>string</code> in JS. Parameters outside accessors keep the zero-copy <code>byte[]</code> shape.</p>
 <p><code>#[diplomat::rename]</code> is applied after case conversion, so its value is used verbatim
 (<code>#[rename = "UTCTime"]</code> stays <code>UTCTime</code>, not <code>UtcTime</code>) — matching how this backend names
@@ -288,6 +288,37 @@ impl Source {
     pub fn view_mut(&amp;mut self) -&gt; &amp;mut View { &amp;mut self.0 } // `View` must be disposable
 }
 <span class="boring">}</span></code></pre>
+<p>An argument can also be kept by another argument instead of by the return value. The signature
+allows that when one of the argument’s lifetimes outlives a lifetime the other argument’s type
+is generic over, so the generator treats every such pair as stored:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>#[diplomat::opaque]
+pub struct Holder&lt;'a&gt;(RefCell&lt;&amp;'a Target&gt;);
+
+impl&lt;'a&gt; Holder&lt;'a&gt; {
+    pub fn store(&amp;self, target: &amp;'a Target) { *self.0.borrow_mut() = target; }
+}
+<span class="boring">}</span></code></pre>
+<p>After the native call, <code>holder.Store(target)</code> adds an edge from <code>holder</code> to <code>target</code>, the same
+kind of edge a returned value gets, so <code>target</code> stays reachable while <code>holder</code> is. A shared
+<code>&amp;'a Target</code> becomes a read view as above; an <code>&amp;'a mut Target</code> keeps its borrow, so the holder’s
+type must be <code>manually_disposable</code>. When only a lifetime inside the argument’s type matches
+(<code>&amp;Banana&lt;'b&gt;</code> into <code>Apple&lt;'a&gt;</code> with <code>'b: 'a</code>), the holder can only get data the argument already
+borrows, but it gets the same edge, so mutating the argument also invalidates the holder.</p>
+<p>The generator rejects a stored argument that can’t be kept alive this way: slices, strings and
+structs, <code>manually_disposable</code> types, <code>&amp;'static</code> borrows, and data reached through an <code>&amp;mut</code>
+argument. It also rejects any store that could close a loop of edges between types, including a
+type storing its own type, because every call walks those edges. At run time, calling such a
+method on a borrowed view throws <code>InvalidOperationException</code>, because a view can’t keep anything
+alive for the value it points into.</p>
+<p>One case is not covered yet: a value can store data borrowed from itself inside itself, through
+<code>&amp;'a self</code> or <code>&amp;'a mut self</code> on a type generic over <code>'a</code>. The generated API does not stop a later
+<code>&amp;mut</code> call that frees that data. <code>&amp;'a mut self</code> is also the usual iterator pattern
+(<code>fn next(&amp;'a mut self)</code>), so it is left unchanged for now.</p>
+<p>Values that share interior state are not covered either. If <code>fork(&amp;self) -&gt; Box&lt;Self&gt;</code> hands out
+a second owner of the same <code>Rc</code>, <code>original.Fork().Store(target)</code> keeps <code>target</code> alive only from
+the fork, so once the fork is collected the original can point at freed memory.</p>
 <p>A mutation attempt while an operation or <code>WithSpan</code> callback exposes a native pointer throws
 instead of invalidating that pointer. Every handle is a <code>SafeHandle</code>; a scoped operation guard
 protects the directly invoked value during its native call. Source edges validate borrow state
@@ -314,10 +345,10 @@ stays alive and its source edges remain reachable and validated through P/Invoke
 <p>The backend supports both UTF-8 and UTF-16 strings, zero-copy wherever the C# and Rust
 representations line up:</p>
 <ul>
-<li><code>&amp;DiplomatStr16</code> params and returns: a C# <code>string</code> is already a flat UTF-16 buffer, so
+<li><code>&amp;DiplomatUnvalidatedUtf16</code> params and returns: a C# <code>string</code> is already a flat UTF-16 buffer, so
 these are always zero-copy — pinned directly with <code>fixed</code> (or, if the return value
 borrows it, via <code>ReadOnlyMemory&lt;char&gt;</code> + the same pinning holder slices use).</li>
-<li><code>&amp;DiplomatStr</code> params and returns (unvalidated UTF-8 — Rust places no validity
+<li><code>&amp;DiplomatUnvalidatedUtf8</code> params and returns (unvalidated UTF-8 — Rust places no validity
 requirement on the caller): treated exactly like <code>&amp;[u8]</code>, so these are also zero-copy —
 <code>byte[]</code> / <code>ReadOnlyMemory&lt;byte&gt;</code> pinned directly, no transcoding.</li>
 <li><code>&amp;str</code> params (validated UTF-8 — Rust requires the caller to guarantee well-formed
@@ -326,7 +357,7 @@ unavoidable here. That copy is always routed through the explicitly-named
 <code>Diplomat.Utf8.Clone(...)</code> helper rather than inlined, so it stays visible in the
 generated source instead of hiding inside generic marshalling.</li>
 </ul>
-<p>A borrowed string or slice return (<code>&amp;'a str</code> / <code>&amp;'a DiplomatStr</code> / <code>&amp;'a DiplomatStr16</code> /
+<p>A borrowed string or slice return (<code>&amp;'a str</code> / <code>&amp;'a DiplomatUnvalidatedUtf8</code> / <code>&amp;'a DiplomatUnvalidatedUtf16</code> /
 <code>&amp;'a [u8]</code> / <code>&amp;'a [u32]</code>) surfaces as <code>DiplomatBorrowedSpan&lt;T&gt;</code> — a zero-copy view over
 memory Rust still owns, rooted with managed source-handle edges. It validates those sources
 before every raw access and implements <code>IDisposable</code> to release its edges. It intentionally
@@ -337,7 +368,7 @@ read-only access instead. Producing an independent <code>T[]</code> is a separat
 <code>IDisposable</code>, and offers the same <code>WithSpan(...)</code> / <code>Clone()</code> shape as
 <code>DiplomatBorrowedSpan&lt;T&gt;</code> (it deliberately avoids <code>MemoryManager&lt;T&gt;</code> for the same reason:
 <code>GetSpan()</code>’s result wouldn’t keep the owner alive). Other owned string/slice returns
-(<code>Box&lt;str&gt;</code>, <code>Box&lt;[T]&gt;</code> for <code>T</code> other than <code>u8</code>) and <code>&amp;[&amp;str]</code> (<code>&amp;[DiplomatStrSlice]</code>)
+(<code>Box&lt;str&gt;</code>, <code>Box&lt;[T]&gt;</code> for <code>T</code> other than <code>u8</code>) and <code>&amp;[&amp;str]</code> (<code>&amp;[DiplomatUnvalidatedUtf8Slice]</code>)
 parameters aren’t supported yet.</p>
 <h2 id="examples"><a class="header" href="#examples">Examples</a></h2>
 <p>The best way to learn to use the .NET backend is to first understand Diplomat generally
