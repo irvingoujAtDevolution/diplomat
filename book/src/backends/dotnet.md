@@ -224,6 +224,46 @@ An owned `Box<[u8]>` return surfaces as `RustVec` — it owns the native allocat
 (`Box<str>`, `Box<[T]>` for `T` other than `u8`) and `&[&str]` (`&[DiplomatUnvalidatedUtf8Slice]`)
 parameters aren't supported yet.
 
+## Traits
+
+A Rust `pub trait` becomes a public C# `interface` (preserving the trait's name verbatim, honoring
+`#[diplomat::rename]`). Methods taking `impl MyTrait` accept any C# object implementing that
+interface.
+
+This backend enables `traits`, `traits_are_send`, `traits_are_sync`, and
+`callback_returns_must_be_fallible`:
+
+* Every trait method must take a `self` receiver and return `Result<T, E>`, where `E` is an enum
+  marking one variant `#[diplomat::attr(auto, ffi_error)]`.
+* Returning normally sends `Ok`. Throwing the generated `{E}Exception` sends `Err(ex.Inner)`.
+  Any other managed exception — or an invalid C# enum discriminant cast — is converted to
+  `Err(E.{FfiVariant})` so managed exceptions never unwind into Rust and invalid discriminants
+  never reach Rust. (Rust may propagate or ignore that `Result`.)
+* Do not disable individual methods on a trait with `#[diplomat::attr(dotnet, disable)]`: Rust's
+  compiled VTable still includes every declared method slot, so the backend rejects any trait
+  with disabled methods to prevent a VTable layout mismatch. Disable the entire trait instead.
+* Supported trait method parameter types: supported primitives, enums, non-zero-sized structs,
+  strings (`&str`, `&DiplomatUnvalidatedUtf8`, `&DiplomatUnvalidatedUtf16`), immutable primitive
+  slices (`&[u8]`, `&[u16]`, `&[u32]`), self-contained owned opaques (`Box<T>`, `Option<Box<T>>`
+  without non-`'static` inner borrows), and — when `unsafe_references_in_callbacks = true` is
+  enabled — borrowed opaques (`&T`, `&mut T`, and their `Option` forms) whose type is marked
+  `#[diplomat::attr(dotnet, manually_disposable)]`. Borrowed opaque parameters are bound to the
+  invoking thread and invalidated as soon as the trait method returns.
+* Supported `Ok` return types: `()`, supported primitives, enums, and non-zero-sized by-value
+  structs.
+* `async void` implementations of `void` interface methods are rejected with `ArgumentException`
+  before entering Rust (this checks the implementing interface method directly, not indirect
+  calls to separate `async void` helpers).
+* Threading and aliasing contracts:
+  * For `: Send` traits, methods and drop cleanup may run on a Rust-owned thread (do not touch UI
+    controls directly). For `: Sync` traits, Rust may invoke methods concurrently from multiple
+    threads; synchronize shared mutable state in your C# implementation.
+  * For stored `'static` traits, do not hold a strong reference to the Rust holder wrapper inside
+    the C# trait implementation unless the holder is `manually_disposable` and disposed explicitly
+    to break the reference cycle.
+  * Do not mutate a managed array passed as `&[T]` — and do not read or write one passed as
+    `&mut [T]` — from inside a trait method invoked during the same Rust call.
+
 ## Examples
 The best way to learn to use the .NET backend is to first understand Diplomat generally
 by reading this [book](../SUMMARY.md). Then look at the `example` and `feature_tests`

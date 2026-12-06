@@ -74,7 +74,60 @@
 {{ bi }}DiplomatWrite writeable = new DiplomatWrite();
 {{ bi }}try
 {{ bi }}{
-    {%- if method.error_info.is_some() %}
+    {%- if method.inputs.has_trait_bindings() %}
+        {%- for tb in method.inputs.trait_bindings %}
+{{ bi }}    Raw.DiplomatTraitStruct_{{ tb.stem }} {{ tb.local_name }} = default;
+        {%- endfor %}
+{{ bi }}    try
+{{ bi }}    {
+        {%- for tb in method.inputs.trait_bindings %}
+{{ bi }}        {{ tb.local_name }} = {{ tb.create_expr }};
+        {%- endfor %}
+{{ bi }}    }
+{{ bi }}    catch
+{{ bi }}    {
+        {%- for tb in method.inputs.trait_bindings %}
+{{ bi }}        Trait_{{ tb.stem }}.Free(ref {{ tb.local_name }});
+        {%- endfor %}
+{{ bi }}        throw;
+{{ bi }}    }
+        {%- if method.error_info.is_some() %}
+{{ bi }}    {{ method.raw_result_type_decl() }} result;
+{{ bi }}    try
+{{ bi }}    {
+{{ bi }}        result = Raw.{{ name }}.{{ method.name }}({{ method.raw_call_args_with_writer() }});
+{{ bi }}    }
+{{ bi }}    catch (Exception _diplomatEx) when (_diplomatEx is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or System.Runtime.InteropServices.MarshalDirectiveException)
+{{ bi }}    {
+            {%- for tb in method.inputs.trait_bindings %}
+{{ bi }}        Trait_{{ tb.stem }}.Free(ref {{ tb.local_name }});
+            {%- endfor %}
+{{ bi }}        throw;
+{{ bi }}    }
+            {%- for keep_alive in method.keep_alive_statements() %}
+{{ bi }}    {{ keep_alive }}
+            {%- endfor %}
+{{ bi }}    if (!result.IsOk)
+{{ bi }}    {
+{{ bi }}        {{ method.error_throw_statement() }}
+{{ bi }}    }
+        {%- else %}
+{{ bi }}    try
+{{ bi }}    {
+{{ bi }}        Raw.{{ name }}.{{ method.name }}({{ method.raw_call_args_with_writer() }});
+{{ bi }}    }
+{{ bi }}    catch (Exception _diplomatEx) when (_diplomatEx is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or System.Runtime.InteropServices.MarshalDirectiveException)
+{{ bi }}    {
+            {%- for tb in method.inputs.trait_bindings %}
+{{ bi }}        Trait_{{ tb.stem }}.Free(ref {{ tb.local_name }});
+            {%- endfor %}
+{{ bi }}        throw;
+{{ bi }}    }
+            {%- for keep_alive in method.keep_alive_statements() %}
+{{ bi }}    {{ keep_alive }}
+            {%- endfor %}
+        {%- endif %}
+    {%- else if method.error_info.is_some() %}
 {{ bi }}    var result = Raw.{{ name }}.{{ method.name }}({{ method.raw_call_args_with_writer() }});
     {%- for keep_alive in method.keep_alive_statements() %}
 {{ bi }}    {{ keep_alive }}
@@ -95,6 +148,77 @@
 {{ bi }}{
 {{ bi }}    writeable.Dispose();
 {{ bi }}}
+{%- else if method.inputs.has_trait_bindings() %}
+{%- for tb in method.inputs.trait_bindings %}
+{{ bi }}Raw.DiplomatTraitStruct_{{ tb.stem }} {{ tb.local_name }} = default;
+{%- endfor %}
+{{ bi }}try
+{{ bi }}{
+{%- for tb in method.inputs.trait_bindings %}
+{{ bi }}    {{ tb.local_name }} = {{ tb.create_expr }};
+{%- endfor %}
+{{ bi }}}
+{{ bi }}catch
+{{ bi }}{
+{%- for tb in method.inputs.trait_bindings %}
+{{ bi }}    Trait_{{ tb.stem }}.Free(ref {{ tb.local_name }});
+{%- endfor %}
+{{ bi }}    throw;
+{{ bi }}}
+{%- if method.error_info.is_some() %}
+{{ bi }}{{ method.raw_result_type_decl() }} result;
+{{ bi }}try
+{{ bi }}{
+{{ bi }}    result = {{ method.raw_call_expr(name) }};
+{{ bi }}}
+{{ bi }}catch (Exception _diplomatEx) when (_diplomatEx is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or System.Runtime.InteropServices.MarshalDirectiveException)
+{{ bi }}{
+{%- for tb in method.inputs.trait_bindings %}
+{{ bi }}    Trait_{{ tb.stem }}.Free(ref {{ tb.local_name }});
+{%- endfor %}
+{{ bi }}    throw;
+{{ bi }}}
+{%- for keep_alive in method.keep_alive_statements() %}
+{{ bi }}{{ keep_alive }}
+{%- endfor %}
+{{ bi }}if (!result.IsOk)
+{{ bi }}{
+{{ bi }}    {{ method.error_throw_statement() }}
+{{ bi }}}
+{{ bi }}{{ method.success_return_statement("result.Ok") }}
+{%- else if method.return_type.is_void() %}
+{{ bi }}try
+{{ bi }}{
+{{ bi }}    {{ method.raw_call_statement(name) }}
+{{ bi }}}
+{{ bi }}catch (Exception _diplomatEx) when (_diplomatEx is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or System.Runtime.InteropServices.MarshalDirectiveException)
+{{ bi }}{
+{%- for tb in method.inputs.trait_bindings %}
+{{ bi }}    Trait_{{ tb.stem }}.Free(ref {{ tb.local_name }});
+{%- endfor %}
+{{ bi }}    throw;
+{{ bi }}}
+{%- for keep_alive in method.keep_alive_statements() %}
+{{ bi }}{{ keep_alive }}
+{%- endfor %}
+{%- else %}
+{{ bi }}{{ method.raw_result_type_decl() }} result;
+{{ bi }}try
+{{ bi }}{
+{{ bi }}    result = {{ method.raw_call_expr(name) }};
+{{ bi }}}
+{{ bi }}catch (Exception _diplomatEx) when (_diplomatEx is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or System.Runtime.InteropServices.MarshalDirectiveException)
+{{ bi }}{
+{%- for tb in method.inputs.trait_bindings %}
+{{ bi }}    Trait_{{ tb.stem }}.Free(ref {{ tb.local_name }});
+{%- endfor %}
+{{ bi }}    throw;
+{{ bi }}}
+{%- for keep_alive in method.keep_alive_statements() %}
+{{ bi }}{{ keep_alive }}
+{%- endfor %}
+{{ bi }}{{ method.success_return_statement("result") }}
+{%- endif %}
 {%- else if method.error_info.is_some() %}
 {{ bi }}var result = {{ method.raw_call_expr(name) }};
 {%- for keep_alive in method.keep_alive_statements() %}

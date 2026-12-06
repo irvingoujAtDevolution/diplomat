@@ -231,6 +231,12 @@ struct RustVecTemplate<'a> {
     namespace: &'a str,
 }
 
+#[derive(Template)]
+#[template(path = "dotnet/DiplomatTraitRuntime.cs.jinja", escape = "none")]
+struct DiplomatTraitRuntimeTemplate<'a> {
+    namespace: &'a str,
+}
+
 pub(crate) fn attr_support() -> BackendAttrSupport {
     let mut a = BackendAttrSupport::default();
 
@@ -298,10 +304,11 @@ pub(crate) fn attr_support() -> BackendAttrSupport {
     a.iterables = false;
     a.indexing = false;
     a.callbacks = false;
-    a.traits = false;
+    a.traits = true;
     a.custom_errors = false;
-    a.traits_are_send = false;
-    a.traits_are_sync = false;
+    a.traits_are_send = true;
+    a.traits_are_sync = true;
+    a.callback_returns_must_be_fallible = true;
     a.generate_mocking_interface = false;
     a.manually_disposable = true;
 
@@ -415,8 +422,14 @@ pub(crate) fn run<'tcx>(
         option_slice_registry: std::cell::RefCell::new(std::collections::HashSet::new()),
         option_struct_registry: std::cell::RefCell::new(std::collections::HashMap::new()),
         callback_struct_registry: std::cell::RefCell::new(std::collections::HashMap::new()),
+        valid_traits: std::cell::RefCell::new(std::collections::HashMap::new()),
         store_graph: std::cell::OnceCell::new(),
     };
+
+    // Lower traits first so `valid_traits` is populated before methods lower
+    // `impl Trait` parameters and so trait-only `Result` / exception types are
+    // registered before `result_struct_registry` is consumed.
+    let rendered_traits = ctx.render_all_traits();
 
     /*
      * Raw represents the layer of C# that directly manipulates the C ABI. It is expected to be unsafe and low-level, and is not intended for direct consumption by end-users.
@@ -431,6 +444,35 @@ pub(crate) fn run<'tcx>(
             add_cs_file(&files, format!("Raw{}.cs", rendered.display_name), raw);
         }
         add_cs_file(&files, file_name, rendered.content);
+    }
+
+    if !rendered_traits.is_empty() {
+        add_cs_file(
+            &files,
+            "DiplomatTraitRuntime.cs".to_string(),
+            DiplomatTraitRuntimeTemplate {
+                namespace: &namespace,
+            }
+            .render()
+            .expect("DiplomatTraitRuntime template render failed"),
+        );
+        for rendered in rendered_traits {
+            add_cs_file(
+                &files,
+                format!("{}.cs", rendered.stem),
+                rendered.interface_content,
+            );
+            add_cs_file(
+                &files,
+                format!("RawDiplomatTraitStruct_{}.cs", rendered.stem),
+                rendered.raw_content,
+            );
+            add_cs_file(
+                &files,
+                format!("Trait_{}.cs", rendered.stem),
+                rendered.glue_content,
+            );
+        }
     }
 
     // Emit result structs + their exception classes. One exception per
@@ -4655,6 +4697,384 @@ mod test {
             !config.contains("public nuint Size"),
             "an unannotated method must not become a property, got:
 {config}"
+        );
+    }
+
+    fn run_dotnet_with_trait_refs(
+        tk_stream: proc_macro2::TokenStream,
+    ) -> (HashMap<String, String>, Vec<String>) {
+        let file = syn::parse2::<syn::File>(tk_stream).expect("failed to parse test module");
+        let mut attr_validator = BasicAttributeValidator::new("dotnet");
+        attr_validator.support = super::attr_support();
+        let mut cfg = diplomat_core::hir::LoweringConfig::default();
+        cfg.unsafe_references_in_callbacks = true;
+        let tcx = TypeContext::from_syn(
+            &file,
+            cfg,
+            attr_validator,
+            None,
+            &diplomat_core::ast::SpanLocation::None,
+        )
+        .expect("Failed to create context");
+
+        let mut config = Config::default();
+        config.shared_config.lib_name = Some("somelib".to_string());
+        let docs_url_gen = DocsUrlGenerator::with_base_urls(None, HashMap::new());
+        let (files, errors) = super::run(&tcx, &config, &docs_url_gen);
+        let errors = errors
+            .take_all()
+            .into_iter()
+            .map(|e| format!("{}: {}", e.0, e.1))
+            .collect();
+        (files.take_files(), errors)
+    }
+
+    #[test]
+    fn trait_generates_interface_raw_vtable_glue_and_runtime() {
+        let (files, errors) = run_dotnet(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub enum TraitErr {
+                    #[diplomat::attr(auto, ffi_error)]
+                    Ffi,
+                    User,
+                }
+
+                pub struct Point {
+                    pub x: i32,
+                    pub err: TraitErr,
+                }
+
+                pub trait Handler: std::marker::Send + std::marker::Sync {
+                    fn ping(&self) -> Result<(), TraitErr>;
+                    fn echo(&self, flag: bool, p: Point) -> Result<Point, TraitErr>;
+                }
+
+                #[diplomat::opaque]
+                pub struct Runner;
+
+                impl Runner {
+                    pub fn run(h: impl Handler) -> Result<Point, TraitErr> {
+                        unimplemented!()
+                    }
+                }
+            }
+        });
+
+        assert!(errors.is_empty(), "unexpected diagnostics: {errors:?}");
+        assert!(files.contains_key("DiplomatTraitRuntime.cs"));
+        assert!(files.contains_key("TraitErrException.cs"));
+        assert!(files.contains_key("DiplomatResultVoidTraitErr.cs"));
+        assert!(files.contains_key("DiplomatResultPointTraitErr.cs"));
+
+        let iface = files.get("Handler.cs").expect("expected Handler.cs");
+        for expected in [
+            "public interface Handler",
+            "void Ping();",
+            "Point Echo(bool flag, Point p);",
+        ] {
+            assert!(
+                iface.contains(expected),
+                "missing `{expected}` in:\n{iface}"
+            );
+        }
+
+        let raw = files
+            .get("RawDiplomatTraitStruct_Handler.cs")
+            .expect("expected RawDiplomatTraitStruct_Handler.cs");
+        for expected in [
+            "internal struct DiplomatTraitStruct_Handler",
+            "internal struct VTable",
+            "internal IntPtr destructor;",
+            "internal nuint size;",
+            "internal nuint alignment;",
+            "internal IntPtr run_ping_callback;",
+            "internal IntPtr run_echo_callback;",
+            "internal IntPtr data;",
+            "internal VTable vtable;",
+        ] {
+            assert!(raw.contains(expected), "missing `{expected}` in:\n{raw}");
+        }
+
+        let glue = files
+            .get("Trait_Handler.cs")
+            .expect("expected Trait_Handler.cs");
+        for expected in [
+            "[UnmanagedFunctionPointer(CallingConvention.Cdecl)]",
+            "DiplomatTraitRuntime.ValidateSyncVoidMethods(instance, typeof(Handler));",
+            "Environment.FailFast(\"Failed to resolve a Rust trait handle.\", exception);",
+            "if (!(result.Err is TraitErr.Ffi or TraitErr.User))",
+            "if (!(exception.Inner is TraitErr.Ffi or TraitErr.User))",
+            "return Raw.DiplomatResultPointTraitErr.FromOk(result.AsFFI());",
+            "return Raw.DiplomatResultPointTraitErr.FromErr(TraitErr.Ffi);",
+        ] {
+            assert!(glue.contains(expected), "missing `{expected}` in:\n{glue}");
+        }
+
+        let runner = files.get("Runner.cs").expect("expected Runner.cs");
+        for expected in [
+            "if (h == null) throw new ArgumentNullException(nameof(h));",
+            "Raw.DiplomatTraitStruct_Handler hTrait = default;",
+            "hTrait = Trait_Handler.Create(h);",
+            "Trait_Handler.Free(ref hTrait);",
+            "Raw.DiplomatResultPointTraitErr result;",
+            "MarshalDirectiveException",
+        ] {
+            assert!(
+                runner.contains(expected),
+                "missing `{expected}` in:\n{runner}"
+            );
+        }
+    }
+
+    #[test]
+    fn trait_runtime_is_omitted_when_no_traits_exist() {
+        let (files, errors) = run_dotnet(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque]
+                pub struct Foo;
+                impl Foo {
+                    pub fn ping(&self) {}
+                }
+            }
+        });
+
+        assert!(errors.is_empty(), "unexpected diagnostics: {errors:?}");
+        assert!(!files.contains_key("DiplomatTraitRuntime.cs"));
+    }
+
+    #[test]
+    fn trait_with_disabled_method_is_rejected_for_vtable_abi_safety() {
+        let (files, errors) = run_dotnet(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub enum TraitErr {
+                    #[diplomat::attr(auto, ffi_error)]
+                    Ffi,
+                }
+
+                pub trait Partial {
+                    fn first(&self) -> Result<(), TraitErr>;
+                    #[diplomat::attr(dotnet, disable)]
+                    fn hidden(&self) -> Result<(), TraitErr>;
+                    fn last(&self) -> Result<(), TraitErr>;
+                }
+
+                #[diplomat::opaque]
+                pub struct Caller;
+
+                impl Caller {
+                    pub fn run(p: impl Partial) {}
+                }
+            }
+        });
+
+        assert!(
+            errors.iter().any(|e| e.contains("disabled methods")),
+            "expected disabled-method VTable diagnostic, got: {errors:?}"
+        );
+        assert!(!files.contains_key("Partial.cs"));
+        assert!(!files.contains_key("RawDiplomatTraitStruct_Partial.cs"));
+        assert!(!files.contains_key("Trait_Partial.cs"));
+    }
+
+    #[test]
+    fn trait_rejects_non_static_owned_opaque_and_non_disposable_borrowed_opaque() {
+        let (files, errors) = run_dotnet_with_trait_refs(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub enum TraitErr {
+                    #[diplomat::attr(auto, ffi_error)]
+                    Ffi,
+                }
+
+                #[diplomat::opaque]
+                pub struct View<'a>(&'a u8);
+
+                #[diplomat::opaque_mut]
+                pub struct PlainBuf;
+
+                #[diplomat::opaque_mut]
+                #[diplomat::attr(dotnet, manually_disposable)]
+                pub struct DisposableBuf;
+
+                pub trait BadOwned {
+                    fn take<'a>(&self, anchor: &'a DisposableBuf, v: Box<View<'a>>) -> Result<(), TraitErr>;
+                }
+
+                pub trait BadBorrowed {
+                    fn take(&self, b: &PlainBuf) -> Result<(), TraitErr>;
+                }
+
+                pub trait GoodOpaques {
+                    fn take(&self, a: &str, own1: Box<PlainBuf>, own2: Option<Box<PlainBuf>>, b: &mut DisposableBuf) -> Result<(), TraitErr>;
+                }
+            }
+        });
+
+        assert!(
+            errors.iter().any(|e| e.contains("non-'static borrow")),
+            "expected non-static owned opaque rejection, got: {errors:?}"
+        );
+        assert!(
+            errors.iter().any(|e| e.contains("manually_disposable")),
+            "expected manually_disposable rejection, got: {errors:?}"
+        );
+        assert!(!files.contains_key("BadOwned.cs"));
+        assert!(!files.contains_key("BadBorrowed.cs"));
+        let good = files
+            .get("Trait_GoodOpaques.cs")
+            .expect("expected Trait_GoodOpaques.cs");
+        for expected in [
+            "Raw.PlainBuf* rawArg1 = arg1;",
+            "arg1 = null;",
+            "managedArg1 = new PlainBuf(rawArg1);",
+            "if (arg1 != null) Raw.PlainBuf.Destroy(arg1);",
+            "new DisposableBuf(arg3, WrapperKind.ExclusiveView, new NonSendGuard())",
+            "arg3Handle?.ReleaseWrapper();",
+        ] {
+            assert!(good.contains(expected), "missing `{expected}` in:\n{good}");
+        }
+    }
+
+    #[test]
+    fn trait_rejects_disabled_referenced_types_mut_slices_and_borrowed_ok_returns() {
+        let (files, errors) = run_dotnet_with_trait_refs(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub enum TraitErr {
+                    #[diplomat::attr(auto, ffi_error)]
+                    Ffi,
+                }
+
+                #[diplomat::attr(dotnet, disable)]
+                pub enum HiddenEnum {
+                    A,
+                }
+
+                #[diplomat::opaque]
+                #[diplomat::attr(dotnet, manually_disposable)]
+                pub struct Item;
+
+                pub trait UsesHidden {
+                    fn f(&self, e: HiddenEnum) -> Result<(), TraitErr>;
+                }
+
+                pub trait UsesMutSlice {
+                    fn f(&self, buf: &mut [u8]) -> Result<(), TraitErr>;
+                }
+
+                pub trait ReturnsBorrowedOpaque {
+                    fn f<'a>(&self, item: &'a Item) -> Result<&'a Item, TraitErr>;
+                }
+            }
+        });
+
+        assert!(
+            errors.iter().any(|e| e.contains("disabled enum")),
+            "expected disabled enum diagnostic, got: {errors:?}"
+        );
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("unsupported slice parameter")),
+            "expected mut slice diagnostic, got: {errors:?}"
+        );
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("unsupported `Result` Ok type")),
+            "expected borrowed Ok return diagnostic, got: {errors:?}"
+        );
+        assert!(!files.contains_key("UsesHidden.cs"));
+        assert!(!files.contains_key("UsesMutSlice.cs"));
+        assert!(!files.contains_key("ReturnsBorrowedOpaque.cs"));
+    }
+
+    #[test]
+    fn trait_keyword_name_uses_unescaped_stem_and_reserved_name_is_rejected() {
+        let (files, errors) = run_dotnet(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub enum TraitErr {
+                    #[diplomat::attr(auto, ffi_error)]
+                    Ffi,
+                }
+
+                #[diplomat::attr(dotnet, rename = "class")]
+                pub trait KeywordTrait {
+                    fn ping(&self) -> Result<(), TraitErr>;
+                }
+
+                pub trait DiplomatTraitRuntime {
+                    fn ping(&self) -> Result<(), TraitErr>;
+                }
+            }
+        });
+
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("collides with reserved generated helper")),
+            "expected reserved helper collision diagnostic, got: {errors:?}"
+        );
+        assert!(files.contains_key("class.cs"));
+        assert!(files.contains_key("RawDiplomatTraitStruct_class.cs"));
+        assert!(files.contains_key("Trait_class.cs"));
+        let iface = files.get("class.cs").unwrap();
+        assert!(iface.contains("public interface @class"));
+        let glue = files.get("Trait_class.cs").unwrap();
+        assert!(glue.contains("internal static class Trait_class"));
+        assert!(glue.contains("Create(@class instance)"));
+    }
+
+    #[test]
+    fn trait_duplicate_method_signature_is_rejected() {
+        let (files, errors) = run_dotnet(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                pub enum TraitErr {
+                    #[diplomat::attr(auto, ffi_error)]
+                    Ffi,
+                }
+
+                pub trait DupMethods {
+                    #[diplomat::attr(dotnet, rename = "Ping")]
+                    fn a(&self) -> Result<(), TraitErr>;
+                    #[diplomat::attr(dotnet, rename = "Ping")]
+                    fn b(&self) -> Result<(), TraitErr>;
+                }
+            }
+        });
+
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("duplicate C# interface method signature")),
+            "expected duplicate method signature diagnostic, got: {errors:?}"
+        );
+        assert!(!files.contains_key("DupMethods.cs"));
+    }
+
+    #[test]
+    fn infallible_trait_return_is_rejected_by_hir() {
+        let errors = lowering_errors(
+            quote! {
+                #[diplomat::bridge]
+                mod ffi {
+                    pub trait InfallibleTrait {
+                        fn ping(&self) -> u32;
+                    }
+                }
+            },
+            true,
+        );
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("Return type must be a `-> Result<T, E>`")),
+            "expected fallible-return HIR diagnostic, got: {errors:?}"
         );
     }
 }

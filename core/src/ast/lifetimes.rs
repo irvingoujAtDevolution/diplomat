@@ -138,9 +138,11 @@ impl LifetimeEnv {
         self_param: Option<&TraitSelfParam>,
         params: &[Param],
         return_type: Option<&TypeName>,
+        module_location: &SpanLocation,
     ) -> Self {
         let mut this = LifetimeEnv::new();
-        if let syn::TraitItem::Fn(_) = trait_fct_item {
+        if let syn::TraitItem::Fn(fct) = trait_fct_item {
+            this.extend_generics(&fct.sig.generics, module_location);
             if let Some(self_param) = self_param {
                 this.extend_implicit_lifetime_bounds(&self_param.to_typename(), None);
             }

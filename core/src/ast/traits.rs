@@ -101,6 +101,7 @@ impl Trait {
                     self_param.as_ref(),
                     &all_params[..],
                     output_type.as_ref(),
+                    module_location,
                 );
 
                 trait_fcts.push(TraitMethod {

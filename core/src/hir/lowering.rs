@@ -575,6 +575,7 @@ impl<'ast> LoweringContext<'ast> {
             ));
         }
 
+        let mut has_disabled_methods = false;
         let fcts = if attrs.disable {
             Vec::new()
         } else {
@@ -587,6 +588,7 @@ impl<'ast> LoweringContext<'ast> {
                 );
 
                 if trait_method_attrs.disable {
+                    has_disabled_methods = true;
                     continue;
                 }
 
@@ -605,6 +607,7 @@ impl<'ast> LoweringContext<'ast> {
             fcts,
             attrs,
             lifetimes?,
+            has_disabled_methods,
         );
 
         self.attr_validator

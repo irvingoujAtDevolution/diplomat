@@ -70,6 +70,7 @@ pub struct TraitDef {
     pub attrs: Attrs,
     pub lifetimes: LifetimeEnv,
     pub usage: TypingUseInfo,
+    pub has_disabled_methods: bool,
 }
 
 /// Structs that can only be returned from methods.
@@ -221,6 +222,7 @@ impl TraitDef {
         methods: Vec<Callback>,
         attrs: Attrs,
         lifetimes: LifetimeEnv,
+        has_disabled_methods: bool,
     ) -> Self {
         Self {
             docs,
@@ -229,6 +231,7 @@ impl TraitDef {
             attrs,
             lifetimes,
             usage: Default::default(),
+            has_disabled_methods,
         }
     }
 }

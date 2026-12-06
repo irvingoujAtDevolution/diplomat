@@ -295,6 +295,17 @@ impl DotnetErrorType {
         }
     }
 
+    /// Write this error arm into the union field (`(byte)(expr ? 1 : 0)` for
+    /// `bool`, the expression unchanged otherwise). Pairs with
+    /// [`Self::union_field_type`].
+    pub(crate) fn write_union_field(&self, expr: &str) -> String {
+        if self.is_bool() {
+            format!("(byte)({expr} ? 1 : 0)")
+        } else {
+            expr.to_string()
+        }
+    }
+
     pub(crate) fn is_opaque(&self) -> bool {
         matches!(self, DotnetErrorType::Opaque(_))
     }

@@ -409,6 +409,14 @@ impl DotnetReturnType {
         }
     }
 
+    pub(super) fn write_union_field(&self, expr: &str) -> String {
+        if self.is_bool() {
+            format!("(byte)({expr} ? 1 : 0)")
+        } else {
+            expr.to_string()
+        }
+    }
+
     /// PascalCase token for embedding in generated *type names* (result /
     /// option helper structs). Distinct from [`Display`], which renders the
     /// C# type and spells `Unit` / `Write` as the lowercase keyword `void` —
@@ -597,6 +605,18 @@ struct InputLowering {
     /// `Some` for a `ReadOnlyMemory` param the output borrows — pin statements
     /// and the keep-alive edge both derive from it.
     borrowed_slice_pin: Option<SlicePin>,
+
+    /// `Some` for an `impl Trait` parameter. Allocated into `local_name` inside
+    /// a rollback guard and freed on pre-entry P/Invoke binding failure so no
+    /// `GCHandle` leaks.
+    trait_binding: Option<TraitBinding>,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct TraitBinding {
+    pub(super) local_name: String,
+    pub(super) stem: String,
+    pub(super) create_expr: String,
 }
 
 #[derive(Debug, Clone)]
@@ -732,6 +752,14 @@ pub(super) struct DotnetInputs {
     pub(super) keep_alive_targets: Vec<String>,
     /// Pinned borrowed-slice params, in declaration order.
     pub(super) borrowed_slice_pins: Vec<SlicePin>,
+    /// Trait params, in declaration order.
+    pub(super) trait_bindings: Vec<TraitBinding>,
+}
+
+impl DotnetInputs {
+    pub(super) fn has_trait_bindings(&self) -> bool {
+        !self.trait_bindings.is_empty()
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1103,6 +1131,31 @@ impl MethodInfo<'_> {
                 self.return_type,
                 DotnetReturnType::Primitive(_) | DotnetReturnType::Enum(_)
             )
+    }
+
+    pub(super) fn raw_result_type_decl(&self) -> String {
+        if let Some(err) = &self.error_info {
+            return format!("Raw.{}", err.raw_return_type);
+        }
+        if let Some(opt) = self
+            .option_info
+            .as_ref()
+            .and_then(|o| o.raw_option_type.as_ref())
+        {
+            return format!("Raw.{opt}");
+        }
+        match &self.return_type {
+            DotnetReturnType::Primitive(_)
+            | DotnetReturnType::Enum(_)
+            | DotnetReturnType::OwnedByteSlice
+            | DotnetReturnType::BorrowedSpan(_) => self.return_type.raw(),
+            DotnetReturnType::Opaque(_) | DotnetReturnType::Struct(_) => {
+                format!("Raw.{}", self.return_type.raw())
+            }
+            DotnetReturnType::Unit | DotnetReturnType::Write => {
+                unreachable!("raw_result_type_decl called on a void method")
+            }
+        }
     }
 
     pub(super) fn success_result_declaration(&self, owner_name: &str) -> String {
@@ -2399,6 +2452,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         let mut setter_value = None;
         let mut keep_alive_targets = Vec::new();
         let mut borrowed_slice_pins = Vec::new();
+        let mut trait_bindings = Vec::new();
 
         if let Some(s) = &self_lowering {
             raw_params.push(s.raw_param.as_str());
@@ -2463,6 +2517,9 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             if let Some(pin) = &p.borrowed_slice_pin {
                 borrowed_slice_pins.push(pin.clone());
             }
+            if let Some(binding) = &p.trait_binding {
+                trait_bindings.push(binding.clone());
+            }
         }
 
         Some(DotnetInputs {
@@ -2479,6 +2536,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             setter_value,
             keep_alive_targets,
             borrowed_slice_pins,
+            trait_bindings,
         })
     }
 
@@ -2738,6 +2796,44 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                 }
             },
             hir::Type::Callback(callback) => self.lower_callback_input(input_context, callback)?,
+            hir::Type::ImplTrait(trait_path) => {
+                let trait_def = self.tcx.resolve_trait(trait_path.tcx_id);
+                if trait_def.attrs.disable {
+                    self.errors.push_error(format!(
+                        "[.NET backend] parameter `{arg_name}` uses disabled trait `{}`",
+                        trait_def.name
+                    ));
+                    return None;
+                }
+                let Some(lowered) = self.lookup_valid_trait(trait_path.tcx_id) else {
+                    self.errors.push_error(format!(
+                        "[.NET backend] parameter `{arg_name}` uses trait `{}` which was rejected \
+                         during generation",
+                        trait_def.name
+                    ));
+                    return None;
+                };
+                let local_name = Self::unique_local_name(
+                    used_local_names,
+                    format!("{}Trait", input_context.local_base()),
+                );
+                let create_expr = format!("Trait_{}.Create({arg_name})", lowered.stem);
+                InputLowering {
+                    raw_param: format!("DiplomatTraitStruct_{} {raw_name}", lowered.stem),
+                    idiomatic_param: format!("{} {arg_name}", lowered.interface_name),
+                    raw_call_arg: local_name.clone(),
+                    validation_statement: Some(format!(
+                        "if ({arg_name} == null) throw new ArgumentNullException(nameof({arg_name}));"
+                    )),
+                    trait_binding: Some(TraitBinding {
+                        local_name,
+                        stem: lowered.stem,
+                        create_expr,
+                    }),
+                    // No `accessor_value`: a trait object cannot back a property setter.
+                    ..Default::default()
+                }
+            }
             hir::Type::Enum(enum_path) => {
                 // Enums cross the FFI boundary by value as their underlying
                 // integer discriminant. The raw extern and the idiomatic
@@ -2878,6 +2974,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                                 )),
                                 keep_alive_target: None,
                                 borrowed_slice_pin: None,
+                                trait_binding: None,
                             }
                         }
                         hir::StringEncoding::UnvalidatedUtf16 => {
