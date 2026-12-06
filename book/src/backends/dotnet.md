@@ -240,10 +240,10 @@ int four = holder.Call(3);
 ```
 
 A callback can take primitives, enums, structs, strings (`&str`, `&DiplomatUnvalidatedUtf8`,
-`&DiplomatUnvalidatedUtf16`) and immutable primitive slices (`&[u8]`, `&[u16]`, `&[u32]`).
-A callback can return nothing, a primitive, an enum or a struct. Opaques, `Option` and
-`Result` are not supported in callbacks yet; such a method is rejected during generation, so
-disable it with `#[diplomat::attr(dotnet, disable)]`.
+`&DiplomatUnvalidatedUtf16`), immutable primitive slices (`&[u8]`, `&[u16]`, `&[u32]`), and
+owned or borrowed opaques (`Box<T>`, `&T`, `&mut T`, and their `Option` forms). A callback can
+return nothing, a primitive, an enum or a struct. `Result` returns are not supported yet; other
+shapes are rejected during generation, so disable them with `#[diplomat::attr(dotnet, disable)]`.
 
 A string or slice parameter arrives as a zero-copy `ref struct` view over memory Rust owns:
 `DiplomatUtf8Span` for validated UTF-8 `&str` (exposing raw `.Bytes` and explicit `.ToString()`
@@ -265,6 +265,12 @@ public delegate void ReadOnChunkCallback(ReadOnlySpan<byte> arg0);  // inside Re
 
 reader.Read(chunk => total += chunk.Length);
 ```
+
+A borrowed opaque parameter (`&T`, `&mut T`, `Option<&T>`, `Option<&mut T>`) is disposed by the
+callback invoker as soon as the callback returns and is bound to the thread that invoked the
+callback (using it from another thread throws `InvalidOperationException`), so `T` must be marked
+`#[diplomat::attr(dotnet, manually_disposable)]`; that ensures `T` cannot hand out retained
+borrows that outlive the callback.
 
 The delegate stays alive for as long as Rust holds the callback, and is released when Rust
 drops it: at the end of the call for a plain `impl Fn`, or when the Rust value that stored a
