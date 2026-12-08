@@ -113,6 +113,15 @@ pub mod ffi {
                 )
             }
         }
+        #[diplomat::attr(not(dotnet), disable)]
+        pub fn test_owned_opaque_cb(
+            include_optional: bool,
+            cb: impl Fn(&str, Box<CallbackBuffer>, Option<Box<CallbackBuffer>>),
+        ) {
+            let first = Box::new(CallbackBuffer("owned-first".into()));
+            let second = include_optional.then(|| Box::new(CallbackBuffer("owned-second".into())));
+            cb("tag", first, second)
+        }
         #[diplomat::cfg(not(supports = "callback_returns_must_be_fallible"))]
         #[diplomat::attr(kotlin, disable)]
         pub fn test_str_cb_arg(f: impl Fn(&str) -> i32) -> i32 {
@@ -375,6 +384,27 @@ pub mod ffi {
 
         pub fn call(&mut self, a: i32) -> i32 {
             (self.held)(a)
+        }
+    }
+
+    #[diplomat::attr(not(dotnet), disable)]
+    #[diplomat::attr(dotnet, manually_disposable)]
+    #[diplomat::opaque_mut]
+    pub struct CallbackBuffer(String);
+
+    impl CallbackBuffer {
+        #[diplomat::attr(auto, constructor)]
+        pub fn new(v: &str) -> Box<Self> {
+            Box::new(Self(v.to_owned()))
+        }
+
+        pub fn set(&mut self, v: &str) {
+            self.0 = v.to_owned();
+        }
+
+        pub fn get(&self, write: &mut diplomat_runtime::DiplomatWrite) {
+            use std::fmt::Write as _;
+            let _ = write!(write, "{}", self.0);
         }
     }
 

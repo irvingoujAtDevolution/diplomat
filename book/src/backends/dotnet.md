@@ -240,9 +240,10 @@ int four = holder.Call(3);
 ```
 
 A callback can take primitives, enums, structs, strings (`&str`, `&DiplomatUnvalidatedUtf8`,
-`&DiplomatUnvalidatedUtf16`) and immutable primitive slices (`&[u8]`, `&[u16]`, `&[u32]`).
-A callback can return nothing, a primitive, an enum or a struct. Opaques, `Option` and
-`Result` are not supported in callbacks yet; such a method is rejected during generation, so
+`&DiplomatUnvalidatedUtf16`), immutable primitive slices (`&[u8]`, `&[u16]`, `&[u32]`), and
+self-contained owned opaques (`Box<T>` and `Option<Box<T>>`, without non-`'static` inner borrows).
+A callback can return nothing, a primitive, an enum or a struct. Borrowed opaques and `Result`
+returns are not supported in callbacks yet; such a method is rejected during generation, so
 disable it with `#[diplomat::attr(dotnet, disable)]`.
 
 A string or slice parameter arrives as a zero-copy `ref struct` view over memory Rust owns:

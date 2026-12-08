@@ -90,6 +90,21 @@ public partial struct CallbackWrapper
     public delegate bool TestSlicesCbCbCallback(ReadOnlySpan<byte> arg0, ReadOnlySpan<ushort> arg1, ReadOnlySpan<uint> arg2, DiplomatUtf8Span arg3, ReadOnlySpan<byte> arg4, ReadOnlySpan<char> arg5);
 
 
+    public static void TestOwnedOpaqueCb(bool includeOptional, TestOwnedOpaqueCbCbCallback cb)
+    {
+        unsafe
+        {
+            if (cb == null) throw new ArgumentNullException(nameof(cb));
+            Raw.CallbackWrapper.TestOwnedOpaqueCb(includeOptional, Callback_CallbackWrapper_test_owned_opaque_cb_cb.Create(cb));
+        }
+    }
+
+    /// <remarks>
+    /// Each span is a view of memory Rust owns. It is valid only until the callback returns.
+    /// </remarks>
+    public delegate void TestOwnedOpaqueCbCbCallback(DiplomatUtf8Span arg0, CallbackBuffer arg1, CallbackBuffer? arg2);
+
+
     public static int TestStrCbArg(TestStrCbArgFCallback f)
     {
         unsafe

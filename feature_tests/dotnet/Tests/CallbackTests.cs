@@ -169,6 +169,45 @@ public class CallbackTests
     }
 
     [Fact]
+    public void Callback_ReceivesOwnedAndOptionalOwnedOpaques_AndTransfersOwnership()
+    {
+        CallbackBuffer? keptFirst = null;
+        CallbackBuffer? keptSecond = null;
+
+        CallbackWrapper.TestOwnedOpaqueCb(true, (tag, first, second) =>
+        {
+            Assert.Equal("tag", tag.ToString());
+            keptFirst = first;
+            keptSecond = second;
+        });
+
+        using (keptFirst)
+        using (keptSecond)
+        {
+            Assert.NotNull(keptFirst);
+            Assert.NotNull(keptSecond);
+            Assert.Equal("owned-first", keptFirst!.Get());
+            Assert.Equal("owned-second", keptSecond!.Get());
+            keptFirst.Set("still-owned");
+            Assert.Equal("still-owned", keptFirst.Get());
+        }
+
+        CallbackBuffer? keptOnly = null;
+        CallbackWrapper.TestOwnedOpaqueCb(false, (tag, first, second) =>
+        {
+            Assert.Equal("tag", tag.ToString());
+            Assert.Null(second);
+            keptOnly = first;
+        });
+
+        using (keptOnly)
+        {
+            Assert.NotNull(keptOnly);
+            Assert.Equal("owned-first", keptOnly!.Get());
+        }
+    }
+
+    [Fact]
     public void NullCallback_Throws()
     {
         Assert.Throws<ArgumentNullException>(() => CallbackWrapper.TestNoArgs(null!));
