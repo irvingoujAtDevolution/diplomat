@@ -14,6 +14,29 @@ internal interface ILifetimeEdge
     void Release();
 }
 
+internal interface ICallGuard : ILifetimeEdge
+{
+    void CheckForCall();
+}
+
+internal sealed class NonSendGuard : ICallGuard
+{
+    private readonly int _ownerThreadId = Environment.CurrentManagedThreadId;
+
+    public void CheckForCall()
+    {
+        if (Environment.CurrentManagedThreadId != _ownerThreadId)
+        {
+            throw new InvalidOperationException(
+                "This value cannot be used from a different thread than the one that created it.");
+        }
+    }
+
+    public void Release()
+    {
+    }
+}
+
 internal static class LifetimeEdge
 {
     internal static ILifetimeEdge? Move<T>(ref BorrowLease<T>? lease) where T : unmanaged
@@ -110,6 +133,12 @@ internal struct LifetimeEdges
         {
             foreach (ILifetimeEdge? edge in Volatile.Read(ref _edges))
             {
+                if (edge is ICallGuard guard)
+                {
+                    guard.CheckForCall();
+                    continue;
+                }
+
                 ILifetimeEdge? operation = edge switch
                 {
                     IVersionedReference versioned => versioned.LeaseForOperation(),

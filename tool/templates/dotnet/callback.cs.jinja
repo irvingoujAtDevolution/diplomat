@@ -69,7 +69,33 @@ internal static {% if needs_unsafe() %}unsafe {% endif %}class {{ name }}
                 throw;
             }
             {%- endif %}
+            {%- let borrows = scoped_borrows() %}
+            {%- if !borrows.is_empty() %}
+            {%- for borrow in borrows.iter() %}
+            RustHandle<Raw.{{ borrow.wrapper_type }}>? {{ borrow.handle_var }} = null;
+            {%- endfor %}
+            try
+            {
+                {%- for borrow in borrows.iter() %}
+                {%- if borrow.is_optional %}
+                {{ borrow.wrapper_type }}? {{ borrow.managed_var }} = {{ borrow.raw_name }} == null ? null : new {{ borrow.wrapper_type }}({{ borrow.raw_name }}, {{ borrow.wrapper_kind }}, new NonSendGuard());
+                {{ borrow.handle_var }} = {{ borrow.managed_var }}?._diplomatHandle;
+                {%- else %}
+                {{ borrow.wrapper_type }} {{ borrow.managed_var }} = new {{ borrow.wrapper_type }}({{ borrow.raw_name }}, {{ borrow.wrapper_kind }}, new NonSendGuard());
+                {{ borrow.handle_var }} = {{ borrow.managed_var }}._diplomatHandle;
+                {%- endif %}
+                {%- endfor %}
+                {{ call_statement() }}
+            }
+            finally
+            {
+                {%- for borrow in borrows.iter().rev() %}
+                {{ borrow.handle_var }}?.ReleaseWrapper();
+                {%- endfor %}
+            }
+            {%- else %}
             {{ call_statement() }}
+            {%- endif %}
         }
         catch (Exception exception)
         {

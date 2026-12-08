@@ -35,7 +35,9 @@ use crate::dotnet::r#gen::fillable::{
 
 use super::accessor::{AccessorInfo, AccessorKind, AccessorMarshal, AccessorValue};
 use super::{
-    callback::{CallbackValue, DotnetCallback, DotnetCallbackParam, OwnedOpaqueParam},
+    callback::{
+        CallbackValue, DotnetCallback, DotnetCallbackParam, OwnedOpaqueParam, ScopedOpaqueBorrow,
+    },
     DotnetPrimitives, ItemGenContext,
 };
 
@@ -3291,6 +3293,7 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
         for (index, param) in callback.params.iter().enumerate() {
             let name = format!("arg{index}");
             let mut param_needs_unsafe = false;
+            let mut scoped_borrow = None;
             let mut owned_opaque = None;
             let (delegate_arg, raw_decl, managed_expr) = match &param.ty {
                 hir::Type::Primitive(p) => {
@@ -3393,20 +3396,8 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                     param_needs_unsafe = true;
                     (delegate_arg, format!("{raw} {name}"), managed_expr)
                 }
-                hir::Type::Opaque(path) if path.is_owned() => {
+                hir::Type::Opaque(path) => {
                     let ty = self.opaque_name(path);
-                    if path
-                        .lifetimes
-                        .lifetimes()
-                        .any(|l| !matches!(l, hir::MaybeStatic::Static))
-                    {
-                        self.errors.push_error(format!(
-                            "[.NET backend] callback `{arg_name}` takes owned opaque `{ty}` \
-                             carrying a non-`'static` borrow; C# owns the wrapper past the \
-                             callback return so the inner borrow cannot be kept valid"
-                        ));
-                        return None;
-                    }
                     let raw_decl = format!("Raw.{ty}* {name}");
                     let is_optional = path.is_optional();
                     let delegate_arg = if is_optional {
@@ -3415,13 +3406,49 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
                         ty.clone()
                     };
                     let managed_var = format!("managedArg{index}");
-                    owned_opaque = Some(OwnedOpaqueParam {
-                        wrapper_type: ty,
-                        managed_var: managed_var.clone(),
-                        raw_var: format!("rawArg{index}"),
-                        raw_name: name,
-                        is_optional,
-                    });
+                    if path.is_owned() {
+                        if path
+                            .lifetimes
+                            .lifetimes()
+                            .any(|l| !matches!(l, hir::MaybeStatic::Static))
+                        {
+                            self.errors.push_error(format!(
+                                "[.NET backend] callback `{arg_name}` takes owned opaque `{ty}` \
+                                 carrying a non-`'static` borrow; C# owns the wrapper past the \
+                                 callback return so the inner borrow cannot be kept valid"
+                            ));
+                            return None;
+                        }
+                        owned_opaque = Some(OwnedOpaqueParam {
+                            wrapper_type: ty,
+                            managed_var: managed_var.clone(),
+                            raw_var: format!("rawArg{index}"),
+                            raw_name: name,
+                            is_optional,
+                        });
+                    } else {
+                        if !path.resolve(self.tcx).attrs.manually_disposable {
+                            self.errors.push_error(format!(
+                                "[.NET backend] callback `{arg_name}` takes borrowed opaque \
+                                 `{ty}`, which is disposed when the callback returns; mark \
+                                 `{ty}` `#[diplomat::attr(dotnet, manually_disposable)]` so \
+                                 it cannot hand out retained borrows that outlive the callback"
+                            ));
+                            return None;
+                        }
+                        let wrapper_kind = match path.owner.mutability() {
+                            hir::Mutability::Immutable => "WrapperKind.SharedView",
+                            hir::Mutability::Mutable => "WrapperKind.ExclusiveView",
+                        };
+                        scoped_borrow = Some(ScopedOpaqueBorrow {
+                            wrapper_type: ty,
+                            managed_var: managed_var.clone(),
+                            handle_var: format!("arg{index}Handle"),
+                            raw_name: name,
+                            wrapper_kind,
+                            is_optional,
+                        });
+                    }
                     (delegate_arg, raw_decl, managed_var)
                 }
                 other => {
@@ -3436,7 +3463,10 @@ impl<'ctx, 'tcx> ItemGenContext<'ctx, 'tcx> {
             params.push(DotnetCallbackParam {
                 raw_decl,
                 managed_expr,
-                needs_unsafe: param_needs_unsafe || owned_opaque.is_some(),
+                needs_unsafe: param_needs_unsafe
+                    || scoped_borrow.is_some()
+                    || owned_opaque.is_some(),
+                scoped_borrow,
                 owned_opaque,
             });
         }

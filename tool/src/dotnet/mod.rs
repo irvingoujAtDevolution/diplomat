@@ -5254,6 +5254,86 @@ mod test {
     }
 
     #[test]
+    fn callback_borrowed_opaque_parameters_are_invalidated_on_return() {
+        let (files, errors) = run_dotnet_with_callback_refs(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque_mut]
+                #[diplomat::attr(dotnet, manually_disposable)]
+                pub struct Item;
+
+                impl Item {
+                    pub fn run(f: impl Fn(&Item, &mut Item, Option<&Item>)) {
+                        unimplemented!()
+                    }
+                }
+            }
+        });
+
+        assert!(errors.is_empty(), "unexpected diagnostics: {errors:?}");
+        let callback = files
+            .get("Callback_Item_run_f.cs")
+            .expect("expected Callback_Item_run_f.cs output");
+        for expected in [
+            "Item managedArg0 = new Item(arg0, WrapperKind.SharedView, new NonSendGuard());",
+            "arg0Handle = managedArg0._diplomatHandle;",
+            "Item managedArg1 = new Item(arg1, WrapperKind.ExclusiveView, new NonSendGuard());",
+            "arg1Handle = managedArg1._diplomatHandle;",
+            "Item? managedArg2 = arg2 == null ? null : new Item(arg2, WrapperKind.SharedView, new NonSendGuard());",
+            "arg2Handle = managedArg2?._diplomatHandle;",
+            "arg2Handle?.ReleaseWrapper();",
+            "arg1Handle?.ReleaseWrapper();",
+            "arg0Handle?.ReleaseWrapper();",
+        ] {
+            assert!(
+                callback.contains(expected),
+                "missing `{expected}` in:\n{callback}"
+            );
+        }
+    }
+
+    #[test]
+    fn callback_borrowed_non_disposable_opaque_is_rejected() {
+        let (files, errors) = run_dotnet_with_callback_refs(quote! {
+            #[diplomat::bridge]
+            mod ffi {
+                #[diplomat::opaque_mut]
+                pub struct Item;
+
+                impl Item {
+                    pub fn run_shared(f: impl Fn(&Item)) {
+                        unimplemented!()
+                    }
+                    pub fn run_mut(f: impl Fn(&mut Item)) {
+                        unimplemented!()
+                    }
+                    pub fn run_opt(f: impl Fn(Option<&Item>)) {
+                        unimplemented!()
+                    }
+                    pub fn run_owned(f: impl Fn(Box<Item>)) {
+                        unimplemented!()
+                    }
+                }
+            }
+        });
+
+        assert_eq!(errors.len(), 3, "expected 3 diagnostics, got: {errors:?}");
+        for err in &errors {
+            assert!(
+                err.contains("manually_disposable"),
+                "expected manually_disposable diagnostic, got: {err}"
+            );
+        }
+        assert!(!files.contains_key("Callback_Item_run_shared_f.cs"));
+        assert!(!files.contains_key("Callback_Item_run_mut_f.cs"));
+        assert!(!files.contains_key("Callback_Item_run_opt_f.cs"));
+        assert!(
+            files.contains_key("Callback_Item_run_owned_f.cs"),
+            "owned Box<Item> should not require manually_disposable"
+        );
+    }
+
+    #[test]
     fn unsupported_callback_shapes_are_rejected() {
         let cases = [
             (

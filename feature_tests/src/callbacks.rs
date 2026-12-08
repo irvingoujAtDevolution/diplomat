@@ -114,6 +114,13 @@ pub mod ffi {
             }
         }
         #[diplomat::attr(not(dotnet), disable)]
+        pub fn test_disposable_opaque_cb_arg<'a>(
+            cb: impl Fn(&mut CallbackBuffer),
+            a: &'a mut CallbackBuffer,
+        ) {
+            cb(a);
+        }
+        #[diplomat::attr(not(dotnet), disable)]
         pub fn test_owned_opaque_cb(
             include_optional: bool,
             cb: impl Fn(&str, Box<CallbackBuffer>, Option<Box<CallbackBuffer>>),
@@ -121,6 +128,14 @@ pub mod ffi {
             let first = Box::new(CallbackBuffer("owned-first".into()));
             let second = include_optional.then(|| Box::new(CallbackBuffer("owned-second".into())));
             cb("tag", first, second)
+        }
+        #[diplomat::attr(not(dotnet), disable)]
+        pub fn test_shared_and_opt_opaque_cb<'a>(
+            pass_some: bool,
+            a: &'a CallbackBuffer,
+            cb: impl Fn(&CallbackBuffer, Option<&CallbackBuffer>),
+        ) {
+            cb(a, pass_some.then_some(a))
         }
         #[diplomat::cfg(not(supports = "callback_returns_must_be_fallible"))]
         #[diplomat::attr(kotlin, disable)]
