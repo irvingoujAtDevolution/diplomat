@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-528e1644.js";
+            window.path_to_searchindex_js = "../searchindex-d8f20176.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-548185b0.js"></script>
@@ -370,6 +370,92 @@ read-only access instead. Producing an independent <code>T[]</code> is a separat
 <code>GetSpan()</code>’s result wouldn’t keep the owner alive). Other owned string/slice returns
 (<code>Box&lt;str&gt;</code>, <code>Box&lt;[T]&gt;</code> for <code>T</code> other than <code>u8</code>) and <code>&amp;[&amp;str]</code> (<code>&amp;[DiplomatUnvalidatedUtf8Slice]</code>)
 parameters aren’t supported yet.</p>
+<h2 id="callbacks"><a class="header" href="#callbacks">Callbacks</a></h2>
+<p>An <code>impl Fn</code> or <code>impl FnMut</code> parameter becomes a delegate: <code>Action&lt;...&gt;</code> when the callback
+returns <code>Result&lt;(), E&gt;</code>, <code>Func&lt;..., T&gt;</code> when it returns <code>Result&lt;T, E&gt;</code>.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>pub enum CallbackError {
+    #[diplomat::attr(auto, ffi_error)]
+    Ffi,
+    User,
+}
+
+pub fn new(func: impl Fn(i32) -&gt; Result&lt;i32, CallbackError&gt; + 'static) -&gt; Box&lt;CallbackHolder&gt; { ... }
+pub fn call(&amp;self, a: i32) -&gt; i32 { ... }
+<span class="boring">}</span></code></pre>
+<pre><code class="language-csharp">CallbackHolder holder = CallbackHolder.New(v =&gt; v + 1);
+int four = holder.Call(3);
+</code></pre>
+<p>This backend enables <code>callback_returns_must_be_fallible</code>: every callback must return
+<code>Result&lt;T, E&gt;</code>, where <code>E</code> is an enum with one variant marked <code>#[diplomat::attr(auto, ffi_error)]</code>.
+A managed exception cannot unwind across an <code>extern "C"</code> boundary into Rust, so:</p>
+<ul>
+<li>Returning normally sends <code>Ok</code>.</li>
+<li>Throwing the generated <code>{E}Exception</code> with a valid enum variant sends <code>Err(ex.Inner)</code>.</li>
+<li>Returning an invalid enum value (in <code>Ok</code>, in a returned struct’s enum field, or in
+<code>{E}Exception.Inner</code>), or throwing any other exception, sends <code>Err(E.{FfiVariant})</code> back to Rust
+instead of terminating the process. The generated glue does not smuggle the original managed
+<code>Exception</code> out as <code>InnerException</code>; if you want stack traces or rich error details, catch and
+log or record them inside your callback. On .NET Framework (<code>net48</code>), CLR-reinjected
+<code>ThreadAbortException</code> cannot be suppressed by a normal <code>catch</code> block.</li>
+</ul>
+<p>A callback can take primitives, enums, structs, strings (<code>&amp;str</code>, <code>&amp;DiplomatUnvalidatedUtf8</code>,
+<code>&amp;DiplomatUnvalidatedUtf16</code>), immutable primitive slices (<code>&amp;[u8]</code>, <code>&amp;[u16]</code>, <code>&amp;[u32]</code>), and
+self-contained owned opaques (<code>Box&lt;T&gt;</code> and <code>Option&lt;Box&lt;T&gt;&gt;</code>, without non-<code>'static</code> inner borrows).
+The <code>Ok</code> type of the callback’s <code>Result</code> can be <code>()</code>, a primitive, an enum, or a non-zero-sized
+struct. Borrowed opaques and other shapes are rejected during generation, so disable them with
+<code>#[diplomat::attr(dotnet, disable)]</code>.</p>
+<p>A string or slice parameter arrives as a zero-copy <code>ref struct</code> view over memory Rust owns:
+<code>DiplomatUtf8Span</code> for validated UTF-8 <code>&amp;str</code> (exposing raw <code>.Bytes</code> and explicit <code>.ToString()</code>
+decoding), <code>ReadOnlySpan&lt;byte&gt;</code> for <code>&amp;[u8]</code> and <code>&amp;DiplomatUnvalidatedUtf8</code>, <code>ReadOnlySpan&lt;char&gt;</code>
+for <code>&amp;DiplomatUnvalidatedUtf16</code>, and <code>ReadOnlySpan&lt;ushort&gt;</code> / <code>ReadOnlySpan&lt;uint&gt;</code> for <code>&amp;[u16]</code>
+/ <code>&amp;[u32]</code>. The view is valid only until the callback returns; to keep the data, copy it yourself
+with <code>ToArray()</code> or <code>ToString()</code>. <code>Action</code> and <code>Func</code> cannot take a <code>ref struct</code>, so such a
+callback gets its own delegate type, nested in the type that declares the method and named after
+the method and the parameter:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>impl Reader {
+    pub fn read(&amp;self, on_chunk: impl Fn(&amp;[u8]) -&gt; Result&lt;(), CallbackError&gt;) { ... }
+}
+<span class="boring">}</span></code></pre>
+<pre><code class="language-csharp">public delegate void ReadOnChunkCallback(ReadOnlySpan&lt;byte&gt; arg0);  // inside Reader
+
+reader.Read(chunk =&gt; total += chunk.Length);
+</code></pre>
+<p>The delegate stays alive for as long as Rust holds the callback, and is released when Rust
+drops it: at the end of the call for a plain <code>impl Fn</code>, or when the Rust value that stored a
+<code>'static</code> callback is destroyed. Note two things:</p>
+<ul>
+<li>A stored delegate that captures the wrapper of the value storing it keeps that wrapper
+alive forever, because the delegate is only released by the wrapper’s own cleanup. Don’t
+capture the holder in its own callback.</li>
+<li>Rust runs a callback synchronously while the native call is in progress (<code>DiplomatCallback</code> is
+<code>!Send</code>, so stored callbacks run on whichever thread invokes the holder method). Passing a direct
+<code>async void</code> delegate (such as <code>async () =&gt; await ...</code> or a multicast delegate containing one)
+is rejected with <code>ArgumentException</code> before entering Rust; calling an <code>async void</code> helper
+indirectly from a synchronous lambda is not detected. The borrow rules above still apply inside a
+callback: re-entering a value in the middle of a <code>&amp;mut self</code> call throws
+<code>InvalidOperationException</code>, which is caught and returned to Rust as the <code>ffi_error</code> variant
+rather than crashing the process.</li>
+</ul>
+<p>Because C# arrays have no borrow lock, methods that take a borrowed mutable managed array
+(<code>&amp;[u8]</code>, <code>&amp;mut [u8]</code>, <code>&amp;DiplomatUnvalidatedUtf8</code>, <code>&amp;[u32]</code>, <code>&amp;mut [u32]</code>, or a
+borrowed-by-return <code>ReadOnlyMemory</code>) and can re-enter a C# callback — either directly through
+a callback parameter or through an opaque reachable from one — are rejected during generation
+rather than silently copying. Pass an opaque buffer (guarded by <code>RustHandle</code> borrow leases)
+instead, or use <code>&amp;str</code> / <code>&amp;DiplomatUnvalidatedUtf16</code> for text.</p>
+<p>Two static-analysis boundaries apply to that check:</p>
+<ul>
+<li>Because HIR does not distinguish <code>'static</code> from non-<code>'static</code> callbacks or observe Rust
+function bodies, any opaque whose methods take a callback is treated conservatively as
+potentially retaining one.</li>
+<li>Conversely, do not smuggle a callback through interior mutability (<code>RefCell</code>/<code>Mutex</code>) via a
+shared <code>&amp;T</code> parameter or through a Rust <code>static</code>/<code>thread_local!</code> global and invoke it while
+borrowing a mutable managed array (<code>&amp;[u8]</code>/<code>&amp;mut [u8]</code>/<code>&amp;[u32]</code>/<code>&amp;mut [u32]</code>): HIR cannot
+observe those hidden channels. Use an opaque buffer whenever a method may trigger a callback.</li>
+</ul>
 <h2 id="examples"><a class="header" href="#examples">Examples</a></h2>
 <p>The best way to learn to use the .NET backend is to first understand Diplomat generally
 by reading this <a href="../SUMMARY.html">book</a>. Then look at the <code>example</code> and <code>feature_tests</code>
@@ -450,7 +536,7 @@ directories in the Diplomat project.</p>
 <p><input disabled="" type="checkbox" checked=""> <a href="../types/option.html">Options</a></p>
 </li>
 <li>
-<p><input disabled="" type="checkbox"> <a href="../types/callbacks.html">Callbacks</a></p>
+<p><input disabled="" type="checkbox" checked=""> <a href="../types/callbacks.html">Callbacks</a></p>
 </li>
 <li>
 <p><input disabled="" type="checkbox"> <a href="../types/traits.html">Traits</a></p>
